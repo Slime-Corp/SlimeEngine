@@ -282,7 +282,7 @@ the ADR linking to it.
 | [0196](0196-checks-by-hand-on-macos.md) | Checks by hand on macOS | Accepted; amended by 0213 and 0233 |
 | [0197](0197-uwuis-repository-public-from-now.md) | uwui's repository, public from now | Accepted; superseded in part by 0353; amends 0181 and 0190 |
 | [0198](0198-screens-of-reference-and-the-rivals-measured.md) | The screens of reference and the rivals measured | Accepted; amends 0181 and 0194; amended by 0199, 0200, 0201, 0203 and 0213 |
-| [0199](0199-uwuis-targets-tools-and-references-narrowed.md) | uwui's targets, tools and references narrowed | Accepted; superseded in part by 0353; amends 0190 and 0198; amended by 0202, 0203, 0213 and 0266 |
+| [0199](0199-uwuis-targets-tools-and-references-narrowed.md) | uwui's targets, tools and references narrowed | Accepted; superseded in part by 0353 and 0393; amends 0190 and 0198; amended by 0202, 0203, 0213 and 0266 |
 | [0200](0200-applications-measured-from-outside.md) | Applications measured from outside | Accepted; amends 0191 and 0198; amended by 0201 |
 | [0201](0201-the-rivals-narrowed.md) | The rivals narrowed | Accepted; amends 0198 and 0200 |
 | [0202](0202-how-m6d1-compares-ways-of-writing-an-application.md) | How M6d.1 compares ways of writing an application | Accepted; amends 0190, 0194 and 0199; amended by 0204, 0210 and 0212 |
@@ -321,7 +321,7 @@ the ADR linking to it.
 | [0235](0235-content-from-outside-the-tree.md) | Content from outside the tree: the element is uwui's, the player the application's | Accepted; superseded in part by 0354; amends 0171 and 0190 |
 | [0236](0236-one-trial-of-content-from-outside-for-aerith-and-magnolia.md) | One trial of content from outside, for Aerith and Magnolia | Accepted; superseded in part by 0354; amends 0181 and 0213 |
 | [0237](0237-the-users-text-size-and-less-motion-density-and-contrast-by-names.md) | The user's layer: the size of text and less motion as preferences, density and contrast by names | Accepted; superseded in part by 0328; amends 0149, 0223, 0226, 0231 and 0232 |
-| [0238](0238-tokens-typed-named-in-code-declared-by-each-crate.md) | Tokens: the themes' values named in code, typed by kind, declared by each crate | Accepted; superseded in part by 0374; amends 0223, 0229, 0230, 0231 and 0232; amended by 0241 and 0242 |
+| [0238](0238-tokens-typed-named-in-code-declared-by-each-crate.md) | Tokens: the themes' values named in code, typed by kind, declared by each crate | Accepted; superseded in part by 0374 and 0392; amends 0223, 0229, 0230, 0231 and 0232; amended by 0241 and 0242 |
 | [0239](0239-content-made-outside-and-maps-in-the-editor.md) | What a game's content needs: importers, characters, large sources, and maps in the editor | Accepted; superseded in part by 0347; amends 0209 and 0217 |
 | [0240](0240-the-series-input-its-table-and-its-jobs.md) | The series' input, its table and its jobs | Accepted; amends 0195 |
 | [0241](0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md) | Every document of uwui in KDL, read by a reader of its own | Accepted; superseded in part by 0357; amends 0080, 0085, 0141, 0142, 0174, 0181, 0220, 0225, 0229 and 0238 |
@@ -474,3 +474,9 @@ the ADR linking to it.
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |
 | [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) | Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes | Accepted; supersedes in part 0255 |
 | [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) | M6d.10a cut in two: what E1 cannot change decided beside it, the crates' names after | Accepted; supersedes in part 0294 and 0300 |
+| [0391](0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md) | An ADR that moves to uwui keeps its number; uwui's own start at 5001 | Accepted |
+| [0392](0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md) | uwui's own colour: closed, each number named as the screen's or as light's | Accepted; supersedes in part 0238 |
+| [0393](0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md) | uwui's platforms on a page of its own, where "available" names its test | Accepted; supersedes in part 0199 |
+| [0394](0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md) | Each budget of the interface in the repository of the code that it judges | Accepted |
+| [0395](0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md) | The engine keeps its series of compositors, on its own copy of the tools | Accepted |
+| [0396](0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) | uwui's rules for agents its own and short, written as its code arrives | Accepted |
