@@ -269,10 +269,10 @@ pub enum Input<'a> {
     /// deletes as it starts, and takes what it commits as typed text. The cursor that a composition
     /// gives places the caret at its end; from one byte to another it marks the clause being
     /// converted, under a thicker line; none hides the caret. An input method turned off
-    /// ([`Ime::Disabled`](slime_input::Ime::Disabled)) leaves what it composed as typed text, as a
-    /// field that loses the focus keeps it. A field of one line takes a line break as a space.
-    /// Taken when a field holds the focus, and its input did not end since the host last read the
-    /// outputs ([`InputMethod::On`]): the edit was for the input before.
+    /// ([`Ime::Disabled`]) leaves what it composed as typed text, as a field that loses the focus
+    /// keeps it. A field of one line takes a line break as a space. Taken when a field holds the
+    /// focus, and its input did not end since the host last read the outputs
+    /// ([`InputMethod::On`]): the edit was for the input before.
     InputMethod(&'a Ime),
     /// The input method deletes text around the caret: `before` units before the selection, or
     /// before the composition while it composes, and `after` units after it, counted in `unit`.
