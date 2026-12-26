@@ -89,6 +89,16 @@ step() { printf '\n==> %s: %s\n' "$name" "$*"; }
 # Writes an observation, which the report and the comparison read.
 observe() { echo "$1: $2" | tee -a "$observations"; }
 
+# Reads and uses uwui's desktop host's example as a screen reader does, through AT-SPI (ADR-0397).
+screen_reader() {
+    step "uwui's desktop host read and used through AT-SPI"
+    run UWUI_FRAME_SHADOW=1 timeout -k 10 180 scripts/screen-reader-check.sh application \
+        target/debug/examples/application >"$report/screen-reader.txt" 2>&1 ||
+        { cat "$report/screen-reader.txt"; exit 1; }
+    observe "uwui's host's screen readers" \
+        "read and used, $(sed -n 's/^boxes: //p' "$report/screen-reader.txt")"
+}
+
 step "Build"
 # `world` is the game that `edit_window`'s editor plays.
 cargo build --locked --example editor --example window --example world
@@ -382,6 +392,7 @@ if [ "$name" = x11 ]; then
     run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
         the_application_rests_through_a_click_elsewhere 2>"$report/application-elsewhere.log" ||
         { cat "$report/application-elsewhere.log"; exit 1; }
+    screen_reader
 fi
 
 # uwui's bar, where the compositor draws none (ADR-0326): the window moved by its caption, resized
@@ -435,6 +446,8 @@ case "$name" in
             2>"$report/application-scaled.log" | tee "$work/application-scaled.txt" ||
             { cat "$report/application-scaled.log"; exit 1; }
         observe "uwui's host's scale" "$(sed -n 's/^scale: //p' "$work/application-scaled.txt")"
+        # At this scale, and in a frame whose margins uwui draws where the compositor draws none.
+        screen_reader
         ;;
 esac
 stop_compositor
