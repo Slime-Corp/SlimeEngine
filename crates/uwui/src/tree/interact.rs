@@ -220,7 +220,7 @@ pub(super) struct TargetInput {
     panel: Option<super::panel::Grab>,
     /// The draggable element that the pointer pressed, where it pressed it, and whether it moved
     /// far enough since to drag it.
-    drag: Option<(ElementId, [f32; 2], bool)>,
+    pub(super) drag: Option<(ElementId, [f32; 2], bool)>,
     /// The share that the splitter that the pointer holds gave the program last, which its release
     /// commits; none while it has not moved it.
     pub(super) splitting: Option<f32>,
@@ -462,6 +462,9 @@ impl Ui {
                     .retain(|&held| held != button);
                 self.interaction.of_mut(t).held.push(button);
                 let element = self.element_at(t, x, y);
+                if element.is_some_and(|id| !self.takes_pointer_now(id)) {
+                    return true;
+                }
                 let scale = element.map_or(1.0, |id| self.scale_of(id));
                 self.queue(
                     element,
@@ -512,7 +515,7 @@ impl Ui {
                 };
                 // A press on a person's root that takes no action yet is taken, and acts at no
                 // release: it was meant for what stood there before.
-                if !self.takes_action(target, self.interaction.origin) {
+                if !self.takes_pointer_now(target) {
                     return true;
                 }
                 self.interaction.of_mut(t).captured = Some(target);
@@ -576,7 +579,9 @@ impl Ui {
                 // dragged was built away, which let go of the pointer.
                 if let Some(dragging) = self.dragging_on(t) {
                     self.interaction.of_mut(t).drag = None;
-                    if let Some(target) = dragging.target {
+                    if let Some(target) = dragging.target
+                        && self.may_change(dragging.source)
+                    {
                         self.queue(
                             Some(target),
                             ActionKind::Dropped {
@@ -626,11 +631,11 @@ impl Ui {
             None => self.surface_under_pointer(t),
         };
         if let (Some(surface), Some(pointer)) = (surface, self.interaction.of(t).pointer) {
-            let at = self.on_surface(surface, pointer);
-            self.queue(
-                Some(surface),
-                ActionKind::Surface(SurfaceInput::Wheel { delta, at }),
-            );
+            if self.takes_pointer_now(surface) {
+                let at = self.on_surface(surface, pointer);
+                let wheel = SurfaceInput::Wheel { delta, at };
+                self.queue(Some(surface), ActionKind::Surface(wheel));
+            }
             return true;
         }
         let Some(target) =
@@ -702,13 +707,15 @@ impl Ui {
     /// Drops `source`, a draggable element, on `target`, a target of drops, `at` its height from
     /// its top, 0, to its bottom, 1, as a person who dragged it there: the target's
     /// [`ActionKind::Dropped`]. Gives whether it dropped; nothing happens for an element that is no
-    /// such, or that a modal root above its own keeps from input.
+    /// such, that a modal root above its own keeps from input, or that takes no action now
+    /// ([`Element::guarded`](super::Element::guarded)).
     pub fn drop(&mut self, source: ElementId, target: ElementId, at: f32) -> bool {
         let draggable = self.node(source).is_some_and(|node| node.element.draggable);
         let takes = self
             .node(target)
             .is_some_and(|node| node.element.drop_target);
-        if !draggable || !takes || !self.in_scope(source) || !self.in_scope(target) {
+        let reached = |id| self.in_scope(id) && self.may_change(id);
+        if !draggable || !takes || !reached(source) || !reached(target) {
             return false;
         }
         self.queue(
@@ -794,6 +801,13 @@ impl Ui {
                 let surface = match self.interaction.of(t).surface {
                     Some((surface, _)) => surface,
                     None => match self.surface_under_pointer(t) {
+                        // Taken, with its release, and told to no one.
+                        Some(surface) if !self.takes_pointer_now(surface) => {
+                            let held = &mut self.interaction.of_mut(t).held;
+                            held.retain(|&each| each != button);
+                            held.push(button);
+                            return true;
+                        }
                         Some(surface) => {
                             self.interaction.of_mut(t).surface = Some((surface, Vec::new()));
                             // The keys that fly through it type in no field.
@@ -1024,11 +1038,17 @@ impl Ui {
         input.focus.map(|id| (id, input.focus_by))
     }
 
-    /// Gives `t`'s focus back to what held it, in the name of who gave it.
+    /// Gives `t`'s focus back to what held it, in the name of who gave it. Where an agent has it done,
+    /// what guards the element waits: the person's next key was meant for what the agent closed.
     pub(super) fn focus_back(&mut self, t: TargetId, back: Option<Focused>) {
         match back {
             Some((id, by)) => self.as_origin(by, |ui| ui.focus_on(t, Some(id))),
             None => self.focus_on(t, None),
+        }
+        if self.interaction.origin.is_agent()
+            && let Some(focus) = self.interaction.of(t).focus
+        {
+            self.guards_wait_for_focus(focus);
         }
     }
 
@@ -1255,7 +1275,7 @@ impl Ui {
             ActionKind::Placed { origin, size } => {
                 let valid = origin.iter().all(|at| at.is_finite())
                     && size.iter().all(|side| side.is_finite() && *side > 0.0);
-                let Some(root) = action.element.filter(|_| valid) else {
+                let Some(root) = action.element.filter(|&id| valid && self.may_change(id)) else {
                     return;
                 };
                 let Some(Place::Floating { over, .. }) = self.layer_place(root) else {

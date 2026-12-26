@@ -249,7 +249,8 @@ fn box_primitives(
 }
 
 /// Adds to `list` what `root` and the elements below it draw, each before its children, those not
-/// laid out left out; a box that scrolls and a list, their scroll bars after their children, over
+/// laid out left out, and what a clip hides whole, whose glyphs the renderer would look up for
+/// nothing; a box that scrolls and a list, their scroll bars after their children, over
 /// them; a layer's backdrop, or the prompt's of a person's root, first, over the whole window. Gives
 /// how many elements it walked.
 pub(crate) fn gather(ui: &Ui, root: ElementId, list: &mut DisplayList) -> usize {
@@ -275,6 +276,12 @@ pub(crate) fn gather(ui: &Ui, root: ElementId, list: &mut DisplayList) -> usize 
     // An element entered, its own then its children's, or left, what it draws over them; with the
     // opacity of its ancestors and its own.
     let mut visited = 0;
+    let mut push = |primitive: &Primitive, opacity: f32, clip: Option<Rect>| {
+        // Asked before the whole pixels that it is placed on, which its edges rounded outward hold.
+        if !clip.is_some_and(|clip| primitive.hidden_by(clip)) {
+            list.push(primitive.clone().snapped().faded(opacity), clip);
+        }
+    };
     let mut stack = vec![(root, true, 1.0_f32)];
     while let Some((id, entered, opacity)) = stack.pop() {
         let Some(node) = ui.node(id) else {
@@ -283,7 +290,7 @@ pub(crate) fn gather(ui: &Ui, root: ElementId, list: &mut DisplayList) -> usize 
         let clip = node.clip.map(snap);
         if !entered {
             for primitive in ui.bar_primitives(id) {
-                list.push(primitive.snapped().faded(opacity), clip);
+                push(&primitive, opacity, clip);
             }
             continue;
         }
@@ -297,7 +304,7 @@ pub(crate) fn gather(ui: &Ui, root: ElementId, list: &mut DisplayList) -> usize 
                 Some(own) => Some(snap(crate::layout::intersect(node.clip, *own))),
                 None => clip,
             };
-            list.push(primitive.clone().snapped().faded(opacity), clip);
+            push(primitive, opacity, clip);
         }
         if matches!(node.element.kind, Kind::Scroll | Kind::List { .. }) {
             stack.push((id, false, opacity));

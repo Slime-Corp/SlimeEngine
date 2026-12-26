@@ -60,6 +60,54 @@ pub(crate) struct Face {
     pub(crate) color: bool,
     /// The family's name, as fontique, and so a stack, names it.
     pub(crate) family: String,
+    /// How far its glyphs may draw from their origins.
+    pub(crate) reach: Reach,
+}
+
+/// How far the glyphs of a face may draw from their origins, for a size of 1: past the box that the
+/// face says holds all its glyphs (its table `head`), by a quarter, since a variable face says it of
+/// one weight, and by 1 at least, since a color bitmap may leave it; by 2 for a face that says none.
+/// A wide glyph grows with its weight by more than that: [`Reach::right_of`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Reach {
+    pub(crate) left: f32,
+    pub(crate) right: f32,
+    pub(crate) up: f32,
+    pub(crate) down: f32,
+}
+
+impl Reach {
+    /// That of a face whose table `head` is `head`.
+    fn of(head: Option<&[u8]>) -> Self {
+        let at = |place: usize| {
+            let bytes = head?.get(place..place + 2)?;
+            Some([bytes[0], bytes[1]])
+        };
+        let em = at(18).map_or(0.0, |bytes| f32::from(u16::from_be_bytes(bytes)));
+        let edge = |place| at(place).map_or(0.0, |bytes| f32::from(i16::from_be_bytes(bytes)));
+        let [left, bottom, right, top] = [36, 38, 40, 42].map(edge);
+        if em <= 0.0 || left >= right || bottom >= top {
+            return Self {
+                left: 2.0,
+                right: 2.0,
+                up: 2.0,
+                down: 2.0,
+            };
+        }
+        let past = |edge: f32| (edge / em + 0.25).max(1.0);
+        Self {
+            left: past(-left),
+            down: past(-bottom),
+            right: past(right),
+            up: past(top),
+        }
+    }
+
+    /// How far right of its origin a glyph of `advance` may draw, for a size of 1: past its advance,
+    /// which its weight widens, by a quarter at least.
+    pub(crate) fn right_of(&self, advance: f32) -> f32 {
+        self.right.max(advance + 0.25)
+    }
 }
 
 /// Why a font cannot be registered.
@@ -254,7 +302,7 @@ impl Fonts {
         let index = match found {
             Some(index) => index,
             None => {
-                let (color, names) = describe(font.data.data(), font.index);
+                let (color, names, reach) = describe(font.data.data(), font.index);
                 // The name that fontique knows, so that a stack names the family by it.
                 let family = names
                     .iter()
@@ -268,6 +316,7 @@ impl Fonts {
                     coords: coords.to_vec(),
                     color,
                     family,
+                    reach,
                 });
                 self.faces.len() - 1
             }
@@ -304,12 +353,13 @@ fn scripts(text: &str) -> Vec<(Range<usize>, Script)> {
     pieces
 }
 
-/// Whether the face `index` of `data` holds color glyphs, and the names of its family: the
-/// typographic family, then the family.
-fn describe(data: &[u8], index: u32) -> (bool, Vec<String>) {
+/// Whether the face `index` of `data` holds color glyphs, the names of its family, the
+/// typographic family, then the family, and how far its glyphs reach.
+fn describe(data: &[u8], index: u32) -> (bool, Vec<String>, Reach) {
     let Some(font) = swash::FontRef::from_index(data, index as usize) else {
-        return (false, Vec::new());
+        return (false, Vec::new(), Reach::of(None));
     };
+    let reach = Reach::of(font.table(swash::tag_from_bytes(b"head")));
     let color = [b"CBDT", b"sbix", b"COLR"]
         .iter()
         .any(|tag| font.table(swash::tag_from_bytes(tag)).is_some());
@@ -323,12 +373,138 @@ fn describe(data: &[u8], index: u32) -> (bool, Vec<String>) {
         .into_iter()
         .filter_map(name)
         .collect();
-    (color, names)
+    (color, names, reach)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::raster::{GlyphKey, GlyphRasterizer, Representation};
+    use crate::text::{TextBounds, TextStyle};
+
+    /// `font`, a file of one font, whose table `head` says that its glyphs lie within `edges`: left,
+    /// bottom, right, top.
+    fn boxed(mut font: Vec<u8>, edges: [i16; 4]) -> Vec<u8> {
+        let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
+        let mut entries = (0..tables).map(|table| 12 + 16 * table);
+        let head = entries.find(|&at| &font[at..at + 4] == b"head");
+        let place = head.expect("a head") + 8;
+        let bytes = font[place..place + 4].try_into().expect("four bytes");
+        let head = u32::from_be_bytes(bytes) as usize;
+        let edges = edges.map(i16::to_be_bytes);
+        font[head + 36..head + 44].copy_from_slice(edges.as_flattened());
+        font
+    }
+
+    /// Every glyph of the tests' faces draws within its face's reach: thin and black for Noto Sans,
+    /// the only one whose weight varies; and each as if its box were empty, or told of narrow glyphs
+    /// alone, as that of a wide glyph's thin face does.
+    #[test]
+    fn no_glyph_draws_past_its_face_s_reach() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fonts");
+        let mut rasterizer = GlyphRasterizer::new();
+        let mut drawn = 0;
+        for entry in std::fs::read_dir(folder).expect("the tests' fonts") {
+            let path = entry.expect("a file").path();
+            if !path
+                .extension()
+                .is_some_and(|end| end == "ttf" || end == "otf")
+            {
+                continue;
+            }
+            let file = std::fs::read(&path).expect("readable");
+            let empty = boxed(file.clone(), [0; 4]);
+            let narrow = boxed(file.clone(), [0, 0, 1, 1]);
+            for (file, weight) in [
+                (&file, 100.0),
+                (&file, 900.0),
+                (&empty, 900.0),
+                (&narrow, 900.0),
+            ] {
+                let mut fonts = Fonts::new();
+                let names = fonts.register(file.clone()).expect("a font");
+                let style = TextStyle {
+                    fonts: names,
+                    weight,
+                    ..TextStyle::default()
+                };
+                fonts.lay_out("a", &style, 1.0, TextBounds::default());
+                let face = fonts.face(FontId(0));
+                let font = swash::FontRef::from_index(face.data.data(), face.index as usize)
+                    .expect("a font");
+                let glyphs = font.metrics(&[]).glyph_count;
+                let advances = font.glyph_metrics(&face.coords).linear_scale(1.0);
+                let representation = if face.color {
+                    Representation::Color
+                } else {
+                    Representation::Coverage
+                };
+                const SIZE: f32 = 40.0;
+                // A pixel more, which the edges of its outline cover in part.
+                let within = |past: i32, reach: f32| past as f32 <= reach * SIZE + 1.0;
+                for glyph in 0..glyphs {
+                    let (key, _) =
+                        GlyphKey::at(FontId(0), u32::from(glyph), SIZE, 0.0, representation);
+                    let Some(image) = rasterizer.rasterize(&fonts, key) else {
+                        continue;
+                    };
+                    drawn += 1;
+                    let (width, height) = (image.width as i32, image.height as i32);
+                    let reach = face.reach;
+                    let right = reach.right_of(advances.advance_width(glyph));
+                    assert!(
+                        within(-image.left, reach.left)
+                            && within(image.left + width, right)
+                            && within(image.top, reach.up)
+                            && within(height - image.top, reach.down),
+                        "{}, glyph {glyph}: {} {} {width} {height} past {reach:?}",
+                        path.display(),
+                        image.left,
+                        image.top
+                    );
+                }
+            }
+        }
+        assert!(drawn > 1000, "{drawn} glyphs");
+    }
+
+    /// A text reaches as far as the advance of its last glyph asks, where the face's box is narrower.
+    #[test]
+    fn a_text_reaches_past_the_advance_of_its_last_glyph() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fonts/NotoColorEmoji.ttf"
+        );
+        let file = std::fs::read(path).expect("readable");
+        let mut fonts = Fonts::new();
+        let names = fonts.register(boxed(file, [0, 0, 1, 1])).expect("a font");
+        let style = TextStyle {
+            fonts: names,
+            size: 100.0,
+            ..TextStyle::default()
+        };
+        let layout = fonts.lay_out("🦊", &style, 1.0, TextBounds::default());
+        let advance = layout.width();
+        assert!(advance > 100.0, "wider than what a box gives: {advance}");
+        let reach = layout.reach().expect("a glyph");
+        assert!(reach.x + reach.width >= advance + 25.0, "{reach:?}");
+    }
+
+    /// A face that gives no box tells nothing of its glyphs: more room than any gets by default.
+    #[test]
+    fn a_face_without_a_box_reaches_two_ems_each_way() {
+        let mut head = [0; 54];
+        head[18..20].copy_from_slice(&1000_u16.to_be_bytes());
+        for head in [None, Some(&head[..]), Some(&head[..20])] {
+            let Reach {
+                left,
+                right,
+                up,
+                down,
+            } = Reach::of(head);
+            assert_eq!([left, right, up, down], [2.0; 4]);
+        }
+    }
 
     #[test]
     fn a_text_is_cut_into_pieces_by_writing_system_its_spaces_and_marks_with_them() {

@@ -190,22 +190,40 @@ impl Ui {
         }
     }
 
+    /// Whether the picker of another well than the color well `id` is open, and kept from agents: a
+    /// press of `id` by one opens nothing then.
+    #[cfg(feature = "agents")]
+    pub(crate) fn picker_kept(&self, id: ElementId) -> bool {
+        let well = self.picker.as_ref().map(|picker| picker.well);
+        let open = well
+            .filter(|&well| well != id)
+            .and_then(|well| self.owned_layer(well));
+        let is_well = |node: &super::Node| matches!(node.element.kind, Kind::ColorWell { .. });
+        self.node(id).is_some_and(is_well)
+            && open.is_some_and(|open| {
+                let mut layers = self.with_layers_over(open).into_iter();
+                layers.any(|layer| self.kept_from_agents(layer))
+            })
+    }
+
     /// A press of the color well `id`: its picker opens below it, the picker of another well
     /// closing, and its square taking the focus where the keyboard pressed it; or closes when it is
     /// open.
     pub(super) fn press_well(&mut self, id: ElementId) {
         let t = self.input_target(id);
         if let Some(picker) = self.owned_layer(id) {
-            self.close_layer(picker, true);
+            self.leave_layer(picker);
             return;
         }
-        // One picker at a time.
+        // One picker at a time. The person's alone is not an agent's to close, with what they pick
+        // in it.
         if let Some(open) = self
             .picker
             .as_ref()
             .and_then(|picker| self.owned_layer(picker.well))
+            && !self.leave_layer(open)
         {
-            self.close_layer(open, true);
+            return;
         }
         let by_pointer = self.interaction.of(t).by_pointer;
         let layer = Layer {
@@ -318,7 +336,7 @@ impl Ui {
     /// Sets the color well `id` to `color`, its picker showing the hue and the saturation of
     /// `shown`, as the user does: the program reads [`ActionKind::Changed`] where the color changed,
     /// then [`ActionKind::Committed`] for `commit`; the picker, open, shows it. Gives whether `id`
-    /// is a color well.
+    /// is a color well that [takes it now](Ui::may_change).
     pub(crate) fn set_color(
         &mut self,
         id: ElementId,
@@ -326,6 +344,9 @@ impl Ui {
         shown: Hsva,
         commit: bool,
     ) -> bool {
+        if !self.may_change(id) {
+            return false;
+        }
         let Some(node) = self.node_mut(id) else {
             return false;
         };
@@ -369,7 +390,7 @@ impl Ui {
     }
 
     /// Sets the color well `id` to `color` and commits it, as the user does, its picker keeping its
-    /// hue where the color is a gray. Gives whether `id` is a color well.
+    /// hue where the color is a gray. Gives whether `id` is a color well that takes it now.
     pub(crate) fn commit_color(&mut self, id: ElementId, color: LinearColor) -> bool {
         let (hue, saturation) = self
             .well_hsva(id)
@@ -486,7 +507,8 @@ impl Ui {
 
     /// Turns the actions of the open picker's elements into its well's: a channel or a hexadecimal
     /// code committed sets the color, which the program reads as the well's; a channel that is no
-    /// finite number, below 0, or an alpha past 1, and a code that names no color, are given back.
+    /// finite number, below 0, or an alpha past 1, a code that names no color, and what a guarded well
+    /// takes no more since, are given back.
     /// Nothing else that the picker's elements do reaches the program, what its fields hold as they
     /// are typed in nor what its parts are asked.
     pub(super) fn settle_picker_actions(&mut self) {
@@ -519,19 +541,22 @@ impl Ui {
                         values[place] = number;
                         let [r, g, b, a] = values;
                         // The well's change is done by whoever changed the channel.
-                        self.as_origin(action.origin, |ui| {
-                            ui.commit_color(well, LinearColor::rgba(r, g, b, a));
-                        });
+                        let color = LinearColor::rgba(r, g, b, a);
+                        let taken =
+                            self.as_origin(action.origin, |ui| ui.commit_color(well, color));
+                        if !taken {
+                            self.build_picker();
+                        }
                     } else {
                         self.build_picker();
                     }
                 }
                 (None, ActionKind::Committed(FieldValue::Text(text))) if element == code => {
-                    match parse_hex(text) {
-                        Some(color) => {
-                            self.as_origin(action.origin, |ui| ui.commit_color(well, color));
-                        }
-                        None => self.build_picker(),
+                    let taken = parse_hex(text).is_some_and(|color| {
+                        self.as_origin(action.origin, |ui| ui.commit_color(well, color))
+                    });
+                    if !taken {
+                        self.build_picker();
                     }
                 }
                 _ => {}

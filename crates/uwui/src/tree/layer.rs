@@ -460,12 +460,13 @@ impl Ui {
             {
                 continue;
             }
-            self.close_layer(root, true);
+            self.leave_layer(root);
         }
     }
 
     /// Closes `t`'s top layer that closes as the user leaves it, for Escape, while `t`'s focus is
-    /// in it, on what opened it, or nowhere: whether one did.
+    /// in it, on what opened it, or nowhere: whether one did. An agent closes none that is the
+    /// person's alone.
     pub(crate) fn dismiss_top(&mut self, t: TargetId) -> bool {
         let focus = self.interaction.of(t).focus;
         for root in self.roots_on(t).into_iter().rev() {
@@ -486,21 +487,61 @@ impl Ui {
             let reaches = focus.is_none_or(|focus| {
                 self.root_of(focus) == Some(root) || self.within(focus, opener)
             });
-            if reaches {
-                self.close_layer(root, true);
-                return true;
-            }
-            return false;
+            return reaches && self.leave_layer(root);
         }
         false
+    }
+
+    /// Closes the layer `root` as the user leaves it, with those that stand over what it holds: not
+    /// for an agent, where one of them is the person's alone. Gives whether it closed.
+    pub(super) fn leave_layer(&mut self, root: ElementId) -> bool {
+        let layers = self.with_layers_over(root);
+        let reached = layers.into_iter().all(|layer| self.agent_reaches(layer));
+        if reached {
+            self.close_layer(root, true);
+        }
+        reached
     }
 
     /// Closes the layer `root` and the layers that stand over what it holds, the focus going back
     /// to what held it as it opened, or to nothing from a floating panel; `dismissed` when the
     /// user left it, which tells the program, for a layer that it opened.
     pub(crate) fn close_layer(&mut self, root: ElementId, dismissed: bool) {
+        if self.layer_place(root).is_none() {
+            return;
+        }
+        let closing = self.with_layers_over(root);
         // A color well's picker gives the well what was typed or dragged in it first.
-        self.picker_closing(root);
+        for &layer in closing.iter().rev() {
+            self.picker_closing(layer);
+        }
+        let t = self.root_target(root);
+        let input = self.interaction.of(t);
+        let focused = input.focus.and_then(|focus| self.root_of(focus));
+        let left = dismissed || focused.is_some_and(|focused| closing.contains(&focused));
+        // An agent that closes its own keeps no more waiting than what it covered: it would keep
+        // the person from answering, again and again.
+        let tooltip = input.tooltip;
+        if tooltip != Some(root) {
+            if left && !self.interaction.origin.is_agent() {
+                let menus = match self.layer_place(root) {
+                    Some(Place::Beside { element, .. }) if self.is_menu_item(element) => {
+                        self.menus_to(element)
+                    }
+                    _ => Vec::new(),
+                };
+                self.guards_wait_again(t, &menus);
+            } else {
+                for layer in closing.into_iter().filter(|&layer| Some(layer) != tooltip) {
+                    self.guards_wait_under(t, layer);
+                }
+            }
+        }
+        self.take_layer_away(root, dismissed);
+    }
+
+    /// What [`Ui::close_layer`] does once what is guarded waits as it must.
+    fn take_layer_away(&mut self, root: ElementId, dismissed: bool) {
         let Some(held) = self.node_mut(root).and_then(|node| node.layer.take()) else {
             return;
         };
@@ -511,7 +552,7 @@ impl Ui {
                 .and_then(|node| node.layer.as_ref())
                 .map(|held| held.layer.place.anchor());
             if anchor.is_some_and(|anchor| self.root_of(anchor) == Some(root)) {
-                self.close_layer(other, dismissed);
+                self.take_layer_away(other, dismissed);
             }
         }
         let t = self.root_target(root);
@@ -520,9 +561,6 @@ impl Ui {
             .of(t)
             .focus
             .is_some_and(|focus| self.root_of(focus) == Some(root));
-        if (dismissed || focused_inside) && self.interaction.of(t).tooltip != Some(root) {
-            self.guards_wait_again(t);
-        }
         self.remove(root);
         if focused_inside {
             // A floating panel took the focus from no one as it opened, and gives it to no one.

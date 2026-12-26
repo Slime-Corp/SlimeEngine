@@ -6,7 +6,7 @@ devui.world_panel.100k	allocations of a frame standing still	65
 devui.world_panel.100k	bytes allocated by a frame standing still	37402
 devui.world_panel.100k	elements	57
 devui.world_panel.100k	elements visited by a frame standing still	114
-devui.world_panel.100k	items of a frame standing still	77
+devui.world_panel.100k	items of a frame standing still	75
 editor.hierarchy.100k	allocations of a frame standing still	18
 editor.hierarchy.100k	allocations of a pointer's move to another row	0
 editor.hierarchy.100k	allocations of the waits' check after a frame scrolled by a row	4
@@ -23,19 +23,19 @@ editor.hierarchy.100k	elements that the waits read after a pointer's move to ano
 editor.hierarchy.100k	elements that the waits read after a pointer's move to another row, the agents' mark shown	2
 editor.hierarchy.100k	elements that the waits read after an entity renamed	2
 editor.hierarchy.100k	elements visited by a frame standing still	638
-editor.hierarchy.100k	items of a frame standing still	142
+editor.hierarchy.100k	items of a frame standing still	141
 editor.window.entities	allocations of a frame standing still, 100k	70
 editor.window.entities	allocations of a frame standing still, 10k	70
 editor.window.entities	elements visited by a frame standing still, 100k	496
 editor.window.entities	elements visited by a frame standing still, 10k	496
 editor.window.entities	elements, 100k	248
 editor.window.entities	elements, 10k	248
-editor.window.entities	items of a frame standing still, 100k	194
-editor.window.entities	items of a frame standing still, 10k	194
+editor.window.entities	items of a frame standing still, 100k	193
+editor.window.entities	items of a frame standing still, 10k	193
 editor.window.zone	allocations of a frame standing still	68
 editor.window.zone	elements	152
 editor.window.zone	elements visited by a frame standing still	304
-editor.window.zone	items of a frame standing still	138
+editor.window.zone	items of a frame standing still	137
 render.canvas	draws, the editor's screen at 1280 × 800	17
 render.canvas	draws, the editor's screen at 1920 × 1080	17
 render.canvas	draws, the editor's screen at 3840 × 2160	17
@@ -90,6 +90,12 @@ render.unseen.10k	draw calls of the shadow cascades at 3840 × 2160	4
 render.unseen.10k	instances that the scene pass drew at 1280 × 800	0
 render.unseen.10k	instances that the scene pass drew at 1920 × 1080	0
 render.unseen.10k	instances that the scene pass drew at 3840 × 2160	0
+ui.draw.editor	glyphs looked up by a frame after one value of the inspector changed	3901
+ui.draw.editor	glyphs looked up by a frame with nothing changed	3901
+ui.draw.editor	items drawn by a frame after one value of the inspector changed	3235
+ui.draw.editor	items drawn by a frame with nothing changed	3235
+ui.draw.editor	items of a frame after one value of the inspector changed	412
+ui.draw.editor	items of a frame with nothing changed	412
 ui.draw.menu	bytes of the atlas at 1280 × 800	1048576
 ui.draw.menu	bytes of the atlas at 1920 × 1080	1048576
 ui.draw.menu	bytes of the atlas at 3840 × 2160	1048576
@@ -117,30 +123,30 @@ ui.kdl.read	bytes taken reading the most nodes document	150994752
 ui.kdl.read	bytes that the large document holds	24117248
 ui.kdl.read	bytes that the look document holds	188416
 ui.kdl.read	bytes that the most nodes document holds	50331648
-ui.tree.editor	allocations of a frame after one value of the inspector changed	31999
-ui.tree.editor	allocations of a frame standing still	28
-ui.tree.editor	bytes allocated by a frame after one value of the inspector changed	6807316
-ui.tree.editor	bytes allocated by a frame standing still	4565512
+ui.tree.editor	allocations of a frame after one value of the inspector changed	31994
+ui.tree.editor	allocations of a frame standing still	23
+ui.tree.editor	bytes allocated by a frame after one value of the inspector changed	2490148
+ui.tree.editor	bytes allocated by a frame standing still	248328
 ui.tree.editor	elements	12487
 ui.tree.editor	elements visited by a frame standing still	24974
-ui.tree.editor	items of a frame standing still	10719
-ui.tree.editor	items of the first frame	10719
+ui.tree.editor	items of a frame standing still	412
+ui.tree.editor	items of the first frame	412
 ui.tree.list.100k	allocations of a frame standing still	15
 ui.tree.list.100k	bytes allocated by a frame standing still	38456
 ui.tree.list.100k	elements	164
 ui.tree.list.100k	elements visited by a frame standing still	328
 ui.tree.list.100k	items of a frame standing still	110
-ui.tree.look	allocations of a frame of the transition	96816
+ui.tree.look	allocations of a frame of the transition	96811
 ui.tree.look	allocations of reading the editor's default layout	49
 ui.tree.look	allocations of reading the editor's tables of shortcuts	324
 ui.tree.look	allocations of reading the look's documents	3708
-ui.tree.look	allocations of the first frame at twice the size of text	828559
-ui.tree.look	allocations of the frame after the size of text changed	828376
-ui.tree.look	allocations of the frame of the change	109565
-ui.tree.look	allocations of the frame of the change, own styles naming tokens	109913
-ui.tree.look	bytes allocated by a frame of the transition	22271515
-ui.tree.look	bytes allocated by the frame after the size of text changed	71685739
-ui.tree.look	bytes allocated by the frame of the change	24691273
+ui.tree.look	allocations of the first frame at twice the size of text	828553
+ui.tree.look	allocations of the frame after the size of text changed	828370
+ui.tree.look	allocations of the frame of the change	109560
+ui.tree.look	allocations of the frame of the change, own styles naming tokens	109908
+ui.tree.look	bytes allocated by a frame of the transition	18004219
+ui.tree.look	bytes allocated by the frame after the size of text changed	67373563
+ui.tree.look	bytes allocated by the frame of the change	20423977
 ui.tree.look	elements drawn by a frame of the transition	12487
 ui.tree.look	elements styled by the first frame at twice the size of text	12487
 ui.tree.look	elements styled by the frame after the size of text changed	12487

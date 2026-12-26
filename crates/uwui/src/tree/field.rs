@@ -512,9 +512,11 @@ impl Ui {
     /// size, the program reading the change, if any, then the commit; a list to choose from, one of
     /// its options, or else the place of one, from 0, the program reading the change and the commit
     /// when the choice changed; a color well, a hexadecimal code, `#ff8000`, the program reading the
-    /// change, if any, then the commit. The focus stays where it is.
+    /// change, if any, then the commit. The focus stays where it is. Nothing takes a value while it
+    /// waits for the person, nor from an agent what is the person's alone
+    /// ([`Element::guarded`](super::Element::guarded)).
     pub fn set_value(&mut self, id: ElementId, text: &str) -> bool {
-        if !self.focusable(id) || !self.in_scope(id) {
+        if !self.focusable(id) || !self.in_scope(id) || !self.may_change(id) {
             return false;
         }
         let Some(node) = self.node(id) else {
@@ -590,11 +592,13 @@ impl Ui {
     /// that the program made in the place of another, what the person typed there, which the field
     /// that went gave as [`ActionKind::Committed`]
     /// (`docs/adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md`).
-    /// Gives whether `id` is a field of text.
+    /// Gives whether `id` is a field of text, and not the person's alone within an agent's origin
+    /// ([`Ui::as_origin`]).
     pub fn restore_typed(&mut self, id: ElementId, text: &str) -> bool {
-        if !self
-            .node(id)
-            .is_some_and(|node| matches!(node.element.kind, Kind::TextField { .. }))
+        if !self.agent_reaches(id)
+            || !self
+                .node(id)
+                .is_some_and(|node| matches!(node.element.kind, Kind::TextField { .. }))
         {
             return false;
         }
@@ -868,9 +872,19 @@ impl Ui {
     /// holds reaches the queue as [`ActionKind::Committed`] if the user changed it since it took the
     /// focus or since its last commit; the program's text is compared with it from then on
     /// ([`Kind::TextField`]). A field of numbers whose text reads as no number shows again the
-    /// number that the program gave or that it last committed, the later of the two, and gives none.
+    /// number that the program gave or that it last committed, the later of the two, and gives
+    /// none. A field that [takes no action yet](Ui::may_change) keeps what was typed, not committed:
+    /// a later commit gives it.
     pub(crate) fn commit(&mut self, id: ElementId) {
+        if !self.agent_reaches(id) {
+            return;
+        }
+        // Before the wait is asked about: the field may be losing the focus, which its input
+        // method does not outlive.
         self.leave_composition(id);
+        if !self.may_change(id) {
+            return;
+        }
         let Some(node) = self.node_mut(id) else {
             return;
         };
@@ -1103,6 +1117,15 @@ impl Ui {
         if !drag.moved && (x - drag.x).abs() < DRAG_THRESHOLD {
             return;
         }
+        if !self.may_change(id) {
+            return;
+        }
+        let Some(drag) = self
+            .node_mut(id)
+            .and_then(|node| node.field.as_mut()?.drag.as_mut())
+        else {
+            return;
+        };
         drag.moved = true;
         // A method may have begun to compose since the press: the drag's text takes the place of
         // all that the field holds.

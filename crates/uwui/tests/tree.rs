@@ -494,6 +494,78 @@ fn a_box_that_scrolls_moves_its_content_cut_to_its_edges_without_laying_it_out()
     assert_eq!(ui.scroll(scroll), Some([0.0, 100.0]));
 }
 
+/// Rows of 20 pixels in a box of 100 that scrolls, each a box and a text: the list holds those that
+/// show, the shadow and the text of a row that itself does not where they reach into the box, and
+/// each row again once it scrolls into view.
+#[test]
+fn what_a_box_that_scrolls_hides_whole_is_not_in_the_display_list() {
+    let mut ui = ui();
+    give_size(&mut ui, 200.0, 100.0, 1.0);
+    let root = ui.add_root("main", root(LayoutDirection::LeftToRight), |s| s);
+    let cast = Shadow {
+        color: LinearColor::BLACK,
+        offset: [0.0, 12.0],
+        blur: 0.0,
+        ..Shadow::default()
+    };
+    let mut scroll = None;
+    ui.build(root, 0, |children| {
+        let area =
+            Element::scroll().style(|s| sized(s, 200.0, 100.0).direction(FlexDirection::Column));
+        scroll = Some(children.add("area", area, |children| {
+            for index in 0..50_usize {
+                let row = Element::container().style(|s| {
+                    let s = filled(sized(s, 180.0, 20.0), LinearColor::WHITE).shrink(0.0);
+                    if index == 4 { s.shadow(Some(cast)) } else { s }
+                });
+                children.add(index, row, |children| {
+                    let look = |s| {
+                        // The text of row 6, of 60 pixels, leaves its row by some two rows.
+                        let s = text_look(s);
+                        if index == 6 { s.font_size(60.0) } else { s }
+                    };
+                    children.add(
+                        "name",
+                        Element::label(format!("Row {index}")).style(look),
+                        |_| {},
+                    );
+                });
+            }
+        }));
+    });
+    let scroll = scroll.expect("the box");
+    // How many boxes and shadows the list holds, and its texts.
+    let shown = |ui: &mut Ui, offset: f32| {
+        ui.scroll_to(scroll, [0.0, offset]);
+        let (list, _) = ui.frame(TargetId::MAIN);
+        let (mut boxes, mut shadows, mut texts) = (0, 0, Vec::new());
+        for item in list.items() {
+            match &item.primitive {
+                Primitive::Box(shape) if shape.rect.width == 180.0 => boxes += 1,
+                Primitive::Shadow(_) => shadows += 1,
+                Primitive::Text(text) => texts.push(text.layout.text().to_owned()),
+                _ => {}
+            }
+        }
+        (boxes, shadows, texts)
+    };
+    let (boxes, shadows, texts) = shown(&mut ui, 0.0);
+    assert_eq!((boxes, shadows), (5, 1));
+    assert!(texts.len() < 10, "{texts:?}");
+    assert!((0..5).all(|row| texts.contains(&format!("Row {row}"))));
+    // Row 4 is above the box, its shadow still in it.
+    assert_eq!(shown(&mut ui, 105.0).1, 1);
+    assert_eq!(shown(&mut ui, 112.0).1, 0);
+    // Row 6 is above the box, its text still in it.
+    let (boxes, _, texts) = shown(&mut ui, 145.0);
+    assert_eq!(boxes, 6);
+    assert!(texts.contains(&"Row 6".to_owned()), "{texts:?}");
+    let (boxes, _, texts) = shown(&mut ui, 900.0);
+    assert_eq!(boxes, 5);
+    assert!((45..50).all(|row| texts.contains(&format!("Row {row}"))));
+    assert!(!texts.contains(&"Row 0".to_owned()));
+}
+
 #[test]
 fn the_display_list_draws_each_element_before_its_children_as_its_state_and_direction_say() {
     let mut ui = ui();

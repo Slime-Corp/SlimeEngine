@@ -5566,8 +5566,8 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   - The draft, written again after the attack: most widgets are functions that compose, the trait
     keeps to what measures, draws or takes text; the cause of a change goes through signals; the tree,
     not the widget, judges that a person types; things drawn by the thousand are elements first.
-  - Left to [U1](#u1--two-faults-of-uwui-settled-before-the-prototype): two faults of `main`,
-    [in the debt](debt.md). A third, a row that an agent scrolls away while a person types in it, is
+  - Left to [U1](#u1--two-faults-of-uwui-settled-before-the-prototype): two faults of `main`.
+    A third, [in the debt](debt.md), a row that an agent scrolls away while a person types in it, is
     the contract's.
   - Not measured: a modest laptop, the GPU's time and power. The machine was not quiet: the load is
     written beside the figures.
@@ -5586,6 +5586,18 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   - A benchmark of the frame with the renderer's part, its count of glyphs looked up checked by CI.
 - **Done when.** The issue's test and its like for the color well pass; the picture of the editor and of
   uwui's examples is the same to the byte, before and after; the figures are in uwui's measurements.
+- **Done** on 2026-12-26.
+  - A guard holds every layer opened from what it guards, those that the program opens included, and no
+    agent acts in one whose opener is gone. What is not allowed writes no state, for agents and for a
+    person's press or drag in the guard's half second; a guarded field keeps what is typed for a later
+    commit. The program itself still folds a section, chooses a tab or moves two panels at any time.
+    This also gave the person back the list of a guarded choice, where their own choice was refused.
+  - `Primitive::hidden_by` says what a clip hides whole. A text is judged by how far its face's glyphs
+    may draw, not by its box: a text near its clip may stay in the list and draw nothing. The pictures
+    of the editor and of uwui's examples are the same to the byte, on lavapipe and on a real card.
+  - `ui.draw.editor` draws `ui.tree.editor`'s tree. [The figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#what-a-clip-hides-left-out-of-the-display-list-2026-12-26):
+    on that tree, some thirty times fewer glyphs looked up; the editor's own window, whose lists
+    build only the rows that show, costs the same.
 
 ### E1b — The prototype's four first cases
 
