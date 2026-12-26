@@ -468,6 +468,28 @@ mod tests {
         assert!(drawn > 1000, "{drawn} glyphs");
     }
 
+    /// A text reaches as far as the advance of its last glyph asks, where the face's box is narrower.
+    #[test]
+    fn a_text_reaches_past_the_advance_of_its_last_glyph() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fonts/NotoColorEmoji.ttf"
+        );
+        let file = std::fs::read(path).expect("readable");
+        let mut fonts = Fonts::new();
+        let names = fonts.register(boxed(file, [0, 0, 1, 1])).expect("a font");
+        let style = TextStyle {
+            fonts: names,
+            size: 100.0,
+            ..TextStyle::default()
+        };
+        let layout = fonts.lay_out("🦊", &style, 1.0, TextBounds::default());
+        let advance = layout.width();
+        assert!(advance > 100.0, "wider than what a box gives: {advance}");
+        let reach = layout.reach().expect("a glyph");
+        assert!(reach.x + reach.width >= advance + 25.0, "{reach:?}");
+    }
+
     /// A face that gives no box tells nothing of its glyphs: more room than any gets by default.
     #[test]
     fn a_face_without_a_box_reaches_two_ems_each_way() {
