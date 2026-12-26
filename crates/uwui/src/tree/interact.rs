@@ -512,7 +512,7 @@ impl Ui {
                 };
                 // A press on a person's root that takes no action yet is taken, and acts at no
                 // release: it was meant for what stood there before.
-                if !self.takes_action(target, self.interaction.origin) {
+                if !self.may_change(target) {
                     return true;
                 }
                 self.interaction.of_mut(t).captured = Some(target);
@@ -702,13 +702,15 @@ impl Ui {
     /// Drops `source`, a draggable element, on `target`, a target of drops, `at` its height from
     /// its top, 0, to its bottom, 1, as a person who dragged it there: the target's
     /// [`ActionKind::Dropped`]. Gives whether it dropped; nothing happens for an element that is no
-    /// such, or that a modal root above its own keeps from input.
+    /// such, that a modal root above its own keeps from input, or that takes no action now
+    /// ([`Element::guarded`](super::Element::guarded)).
     pub fn drop(&mut self, source: ElementId, target: ElementId, at: f32) -> bool {
         let draggable = self.node(source).is_some_and(|node| node.element.draggable);
         let takes = self
             .node(target)
             .is_some_and(|node| node.element.drop_target);
-        if !draggable || !takes || !self.in_scope(source) || !self.in_scope(target) {
+        let reached = |id| self.in_scope(id) && self.may_change(id);
+        if !draggable || !takes || !reached(source) || !reached(target) {
             return false;
         }
         self.queue(
@@ -794,6 +796,8 @@ impl Ui {
                 let surface = match self.interaction.of(t).surface {
                     Some((surface, _)) => surface,
                     None => match self.surface_under_pointer(t) {
+                        // Taken, and told to no one: nor is its release.
+                        Some(surface) if !self.may_change(surface) => return true,
                         Some(surface) => {
                             self.interaction.of_mut(t).surface = Some((surface, Vec::new()));
                             // The keys that fly through it type in no field.
@@ -1255,7 +1259,7 @@ impl Ui {
             ActionKind::Placed { origin, size } => {
                 let valid = origin.iter().all(|at| at.is_finite())
                     && size.iter().all(|side| side.is_finite() && *side > 0.0);
-                let Some(root) = action.element.filter(|_| valid) else {
+                let Some(root) = action.element.filter(|&id| valid && self.may_change(id)) else {
                     return;
                 };
                 let Some(Place::Floating { over, .. }) = self.layer_place(root) else {

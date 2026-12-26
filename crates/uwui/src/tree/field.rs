@@ -457,9 +457,11 @@ impl Ui {
     /// size, the program reading the change, if any, then the commit; a list to choose from, one of
     /// its options, or else the place of one, from 0, the program reading the change and the commit
     /// when the choice changed; a color well, a hexadecimal code, `#ff8000`, the program reading the
-    /// change, if any, then the commit. The focus stays where it is.
+    /// change, if any, then the commit. The focus stays where it is. Nothing takes a value while it
+    /// waits for the person, nor from an agent what is the person's alone
+    /// ([`Element::guarded`](super::Element::guarded)).
     pub fn set_value(&mut self, id: ElementId, text: &str) -> bool {
-        if !self.focusable(id) || !self.in_scope(id) {
+        if !self.focusable(id) || !self.in_scope(id) || !self.may_change(id) {
             return false;
         }
         let Some(node) = self.node(id) else {
@@ -757,8 +759,12 @@ impl Ui {
     /// focus or since its last commit; the program's text is compared with it from then on
     /// ([`Kind::TextField`]). A field of numbers whose text reads as no number shows again the
     /// number that the program gave or that it last committed, the later of the two, and gives
-    /// none.
+    /// none. A field that [takes no action yet](Ui::may_change) keeps what was typed, not committed:
+    /// a later commit gives it.
     pub(crate) fn commit(&mut self, id: ElementId) {
+        if !self.may_change(id) {
+            return;
+        }
         let Some(node) = self.node_mut(id) else {
             return;
         };

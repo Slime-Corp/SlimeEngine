@@ -199,30 +199,55 @@ impl Ui {
         !self.interaction.origin.is_agent() || !(self.is_persons(id) || self.is_guarded(id))
     }
 
-    /// Whether `id` is guarded, or lies under an element that is
-    /// ([`Element::guarded`](super::Element::guarded)): no agent acts on it.
+    /// Whether what the origin of what the interface does now asks of `id` is allowed
+    /// ([`Ui::takes_action`]): a control asks it before it writes what it holds, so that nothing
+    /// shows what the program is never told.
+    pub(super) fn may_change(&self, id: ElementId) -> bool {
+        self.takes_action(id, self.interaction.origin)
+    }
+
+    /// Whether `id` is guarded, or lies under an element that is, in the layers that stand beside
+    /// or over it too ([`Element::guarded`](super::Element::guarded)): no agent acts on it.
     pub fn is_guarded(&self, id: ElementId) -> bool {
         self.guards_of(id).next().is_some()
     }
 
-    /// The guards that `id` waits for: that of the nearest guarded element, its own or one above it,
-    /// and, below it, those that only the action that an element runs asks for: these make no zone.
+    /// The guards that `id` waits for: that of the nearest guarded element, its own or one that
+    /// [holds it](Ui::holding), and, below it, those that only the action that an element runs asks
+    /// for: these make no zone.
     fn guards_of(&self, id: ElementId) -> impl Iterator<Item = &Guard> {
         // Most interfaces guard nothing: no walk to the root then.
         let guards = &self.persons.guards;
-        let mut at = (!guards.is_empty()).then_some(id);
+        let mut holding = (!guards.is_empty()).then(|| self.holding(id));
         std::iter::from_fn(move || {
-            while let Some(id) = at {
-                let node = self.node(id)?;
-                at = node.parent;
-                if let Some(guard) = guards.iter().find(|each| each.element == id) {
-                    if node.element.guard.is_some() {
-                        at = None;
-                    }
-                    return Some(guard);
-                }
+            let (guard, zone) = holding.as_mut()?.find_map(|(id, node)| {
+                let guard = guards.iter().find(|each| each.element == id)?;
+                Some((guard, node.element.guard.is_some()))
+            })?;
+            if zone {
+                holding = None;
             }
-            None
+            Some(guard)
+        })
+    }
+
+    /// `id`, then what holds it, up to a root: its parents, and, from a layer's root, what the layer
+    /// stands beside or over, a list's choice, a picker's color well or the button of a menu, which
+    /// closes it as it goes.
+    fn holding(&self, id: ElementId) -> impl Iterator<Item = (ElementId, &super::Node)> {
+        let mut at = Some(id);
+        // Two layers placed over each other close at the next frame: until then, no walk goes round
+        // them for ever.
+        let mut layers = self.roots.len();
+        std::iter::from_fn(move || {
+            let id = at?;
+            let node = self.node(id)?;
+            at = node.parent.or_else(|| {
+                let held = node.layer.as_ref()?;
+                layers = layers.checked_sub(1)?;
+                Some(held.layer.place.anchor())
+            });
+            Some((id, node))
         })
     }
 
@@ -313,17 +338,12 @@ impl Ui {
             let Guard { element, rect, .. } = self.persons.guards[at];
             if super::interact::inside(rect, x, y)
                 && self.target_of(element) == Some(t)
-                && !pressed.is_some_and(|pressed| self.lies_in(pressed, element))
+                && !pressed.is_some_and(|id| self.holding(id).any(|(each, _)| each == element))
                 && let Some(from) = &mut self.persons.guards[at].from
             {
                 *from = again.max(*from);
             }
         }
-    }
-
-    /// Whether `id` is `element` or lies under it.
-    fn lies_in(&self, id: ElementId, element: ElementId) -> bool {
-        std::iter::successors(Some(id), |&id| self.node(id)?.parent).any(|each| each == element)
     }
 
     /// `target`'s frame laid its roots out: what it guards takes no action for half a second where

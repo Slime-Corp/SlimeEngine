@@ -41,6 +41,8 @@ mod field;
 mod frame;
 #[cfg(all(test, feature = "agents"))]
 mod guard_tests;
+#[cfg(all(test, feature = "agents"))]
+mod guarded_control_tests;
 mod host;
 mod interact;
 mod layer;
@@ -1030,14 +1032,18 @@ impl Element {
 
     /// The element, which asks something of the person alone, through the buttons that it holds: a
     /// change that an agent proposes, to keep or to refuse. No agent acts on it nor on what it
-    /// holds, nor moves the focus into it, though it reads them as any element. The person's
-    /// presses there act only once half a second passed ([`PERSON_ROOT_DELAY`]) since it first
-    /// showed, moved, asked for another answer, since its window took the focus, since what
-    /// covered it was pressed, moved or went, or since a layer of its window, a tooltip aside, was
-    /// dismissed or gave the focus back, so that a click or a key meant for something else answers
-    /// nothing: nor does a press begun before then, however late it is let go, nor a key held. `answer` names what is asked: the program gives another number whenever what a press
-    /// would answer changes, or what the element holds moves inside it. One guarded element may
-    /// hold another, which then counts its own half second alone.
+    /// holds, nor moves the focus into it, though it reads them as any element. It holds the layers
+    /// that stand beside or over it, or over what it holds, too: the list of a choice, the picker of
+    /// a color well, the menu of a button. The person's presses there act only once half a second
+    /// passed ([`PERSON_ROOT_DELAY`]) since it first showed, moved, asked for another answer, since
+    /// its window took the focus, since what covered it was pressed, moved or went, or since a layer
+    /// of its window, a tooltip aside, was dismissed or gave the focus back, so that a click or a key
+    /// meant for something else answers nothing: nor does a press begun before then, however late it
+    /// is let go, nor a key held. A control that takes no action yet keeps what it shows; a field
+    /// keeps what the person types there, which it commits once it may. `answer` names what is asked:
+    /// the program gives another number whenever what a press would answer changes, or what the
+    /// element holds moves inside it. One guarded element may hold another, which then counts its own
+    /// half second alone.
     ///
     /// Unlike a root of the person's ([`RootSettings::person`]), it stands among the program's
     /// elements, below its dialogs and its menus, and its actions are the program's

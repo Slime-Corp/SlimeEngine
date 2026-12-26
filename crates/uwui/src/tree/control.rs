@@ -437,7 +437,8 @@ impl Ui {
     /// Chooses the tab at `place` of the bar of tabs `bar`, as a press on it does: the builder that
     /// made the bar runs again at the next build, to show its panel. For a control of segments, the
     /// segment at `place` is chosen, which the program reads as actions, changed then committed.
-    /// Nothing happens for a place past its tabs, or an element that is neither.
+    /// Nothing happens for a place past its tabs, an element that is neither, or a segment that takes
+    /// no action yet ([`Element::guarded`](super::Element::guarded)).
     pub fn choose_tab(&mut self, bar: ElementId, place: usize) {
         let Some(node) = self.node_mut(bar) else {
             return;
@@ -445,6 +446,13 @@ impl Ui {
         let tabs = node.children.len();
         let owner = node.owner;
         let segments = matches!(node.element.kind, Kind::Segments { .. });
+        let chosen = node.children.get(place).copied();
+        if segments && !chosen.is_some_and(|segment| self.may_change(segment)) {
+            return;
+        }
+        let Some(node) = self.node_mut(bar) else {
+            return;
+        };
         let Some(Control::Choice { chosen, .. }) = node.control.as_mut() else {
             return;
         };
@@ -545,7 +553,7 @@ impl Ui {
         let Some(&chosen) = self.children(bar).get(target) else {
             return true;
         };
-        if !self.takes_action(chosen, self.interaction.origin) {
+        if !self.may_change(chosen) {
             return true;
         }
         self.choose_tab(bar, target);
@@ -627,7 +635,7 @@ impl Ui {
             (true, true) => (content.x + content.width - x - half) / content.width,
             (false, _) => (y - half - content.y) / content.height,
         };
-        if share.is_finite() {
+        if share.is_finite() && self.may_change(split) {
             self.set_share(split, share);
         }
     }
@@ -663,7 +671,9 @@ impl Ui {
             NamedKey::End => 1.0,
             _ => return false,
         };
-        self.set_share(split, target);
+        if self.may_change(split) {
+            self.set_share(split, target);
+        }
         true
     }
 
@@ -724,8 +734,11 @@ impl Ui {
     /// Gives the program `share` of the two children that the splitter `id` parts, kept so that
     /// neither goes below its least length: [`ActionKind::Changed`] when it differs from the share
     /// that the program gave, and [`ActionKind::Committed`] after it for `commit`. Gives whether
-    /// `id` is a splitter.
+    /// `id` is a splitter that [takes it now](Ui::may_change).
     pub(crate) fn set_splitter(&mut self, id: ElementId, share: f32, commit: bool) -> bool {
+        if !self.may_change(id) {
+            return false;
+        }
         let t = self.input_target(id);
         let Some(&Kind::Splitter { share: given, .. }) =
             self.node(id).map(|node| &node.element.kind)
@@ -864,8 +877,11 @@ impl Ui {
 
     /// Sets the slider `id` to `value`, kept within its bounds and on its steps: the program reads
     /// [`ActionKind::Changed`] when the value changed, and [`ActionKind::Committed`] after it for
-    /// `commit`. Gives whether `id` is a slider.
+    /// `commit`. Gives whether `id` is a slider that [takes it now](Ui::may_change).
     pub(crate) fn set_slider(&mut self, id: ElementId, value: f64, commit: bool) -> bool {
+        if !self.may_change(id) {
+            return false;
+        }
         let Some(node) = self.node_mut(id) else {
             return false;
         };

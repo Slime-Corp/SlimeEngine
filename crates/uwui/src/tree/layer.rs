@@ -465,7 +465,8 @@ impl Ui {
     }
 
     /// Closes `t`'s top layer that closes as the user leaves it, for Escape, while `t`'s focus is
-    /// in it, on what opened it, or nowhere: whether one did.
+    /// in it, on what opened it, or nowhere: whether one did. An agent closes none that is the
+    /// person's alone.
     pub(crate) fn dismiss_top(&mut self, t: TargetId) -> bool {
         let focus = self.interaction.of(t).focus;
         for root in self.roots_on(t).into_iter().rev() {
@@ -486,7 +487,7 @@ impl Ui {
             let reaches = focus.is_none_or(|focus| {
                 self.root_of(focus) == Some(root) || self.within(focus, opener)
             });
-            if reaches {
+            if reaches && self.agent_reaches(root) {
                 self.close_layer(root, true);
                 return true;
             }
