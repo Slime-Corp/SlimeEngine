@@ -2815,7 +2815,7 @@ written for one thread; the lists that a new render pass, interface element or e
 must be added to; a game's rules, which build a window, the GPU and uwui with its view;
 two windowing layers until the engine moves onto uwui's
 ([ADR-0279](adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md)); and uwui's boundary with the engine, followed by one exact commit after the move
-([ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md)), its other questions M6d.10a's and M6d.10b's. The scenarios that check these, and where
+([ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md)), its other questions M6d.10a2's and M6d.10b's. The scenarios that check these, and where
 each stands, are in the quality bar
 ([`ROADMAP.md`](ROADMAP.md#architecture-and-stability)).
 

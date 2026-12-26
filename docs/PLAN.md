@@ -23,7 +23,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
   - Track A, uwui's core: M6d.9a, cut in five
     ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)):
     done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a and
-    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) done; next, E1b, M6d.10a1 beside it, then E1c.
+    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) done, M6d.10a1 beside them; next, E1b, then E1c.
   - Track B, Windows, on hosted machines:
     done to M6d.7c3b and M6d.8c, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines); next,
@@ -61,7 +61,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 | [F1 — Images that never queue up](stage-6d.md#f1--images-that-never-queue-up) | Done |
 | [H1 — Windows' checks by hand, on hosted machines](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) | Done |
 | [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | E1a and U1 done; E1b and E1c planned |
-| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | Cut in two, planned |
+| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 planned |
 | [D1 — The decisions consolidated](stage-6d.md#d1--the-decisions-consolidated) | Planned |
 | [M6d.11 — The move](stage-6d.md#m6d11--the-move) | Planned |
 | [T1 — The tools, ready for agents that write scripts](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts) | Planned, after M6d.11 |
