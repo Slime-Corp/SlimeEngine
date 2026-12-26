@@ -33,7 +33,7 @@ impl Ui {
         if let Some(submenu) = self.submenu_of(id) {
             // The pointer closes the menu of a bar's item.
             if self.interaction.of(t).by_pointer && self.in_menu_bar(id) {
-                self.close_layer(submenu, true);
+                self.leave_layer(submenu);
             } else if !self.interaction.of(t).by_pointer
                 && let Some(first) = self.first_focusable(submenu)
             {
@@ -54,7 +54,7 @@ impl Ui {
                 && self.root_of(element) == root
                 && self.is_menu_item(element)
             {
-                self.close_layer(layer, true);
+                self.leave_layer(layer);
             }
         }
     }
@@ -104,7 +104,7 @@ impl Ui {
             && let Some(root) = self.root_of(id)
             && self.opened_by_item(root)
         {
-            self.close_layer(root, true);
+            self.leave_layer(root);
             return true;
         }
         let Some(menu) = self.menu_of(id) else {
@@ -130,6 +130,23 @@ impl Ui {
         true
     }
 
+    /// The menus that led to `id`, a bar of them included: the one that holds it, the one whose item
+    /// opened that, and so on; none for what stands beside a menu, whatever opened their layer.
+    pub(super) fn menus_to(&self, id: ElementId) -> Vec<ElementId> {
+        let mut menus = Vec::new();
+        let mut in_menu = false;
+        for (each, node) in self.holding(id) {
+            if matches!(node.element.kind, Kind::Menu | Kind::MenuBar) {
+                menus.push(each);
+                in_menu = true;
+            }
+            if node.parent.is_none() && !std::mem::take(&mut in_menu) {
+                break;
+            }
+        }
+        menus
+    }
+
     /// Closes the menus that led to the item `id`: the layer that holds it, and those that hold
     /// the items that opened it, down to the first, with the layers over them.
     fn close_menus(&mut self, id: ElementId) {
@@ -147,7 +164,9 @@ impl Ui {
         }
         if let Some(first) = first {
             let from_bar = self.bar_item_of(first).is_some();
-            self.close_layer(first, true);
+            if !self.leave_layer(first) {
+                return;
+            }
             // A command of a bar's menu gives the focus back to what held it before the keys
             // reached the bar.
             if from_bar && let Some(back) = self.interaction.of_mut(t).bar_before.take() {
@@ -209,7 +228,7 @@ impl Ui {
         };
         let next = items[(at as isize + step).rem_euclid(items.len() as isize) as usize];
         if let Some(menu) = self.submenu_of(item) {
-            self.close_layer(menu, true);
+            self.leave_layer(menu);
         }
         self.focus_on(t, Some(next));
         if open {
@@ -256,7 +275,7 @@ impl Ui {
             .is_some_and(|focus| self.in_menu_bar(focus));
         if on_bar || open.is_some() {
             if let Some(menu) = open {
-                self.close_layer(menu, true);
+                self.leave_layer(menu);
             }
             // What held the focus before the keys reached the bar takes it back; a menu that the
             // pointer opened gave it back as it closed.

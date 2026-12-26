@@ -106,12 +106,16 @@ impl Ui {
     }
 
     /// The pointer let go of the floating panel that `grab` held: the program is told where its
-    /// layer stands, if the pointer moved or sized it.
+    /// layer stands, if the pointer moved or sized it; one that takes no action now goes back to
+    /// where it stood.
     pub(super) fn panel_placed(&mut self, grab: Grab) {
-        let Some(Place::Floating { origin, size, .. }) = self.layer_place(grab.root) else {
+        let Some(Place::Floating { over, origin, size }) = self.layer_place(grab.root) else {
             return;
         };
-        if origin != grab.origin || size != grab.size {
+        if !self.may_change(grab.root) {
+            let (origin, size) = (grab.origin, grab.size);
+            self.set_layer_place(grab.root, Place::Floating { over, origin, size });
+        } else if origin != grab.origin || size != grab.size {
             self.queue(Some(grab.root), ActionKind::Placed { origin, size });
         }
     }

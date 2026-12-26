@@ -515,8 +515,9 @@ impl State {
 /// (`docs/adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md`).
 fn agent_actions(ui: &Ui, meaning: &Meaning) -> impl Iterator<Item = ElementAction> {
     let secret = meaning.role == Role::PasswordInput;
-    // Nothing on what asks something of the person alone ([`Ui::is_guarded`]), as `act` refuses it.
-    let guarded = ui.is_guarded(meaning.id);
+    // Nothing on what asks something of the person alone ([`Ui::is_guarded`]), nor in a layer about
+    // to close, as `act` refuses it.
+    let guarded = ui.kept_from_agents(meaning.id);
     meaning
         .actions
         .iter()
@@ -652,11 +653,22 @@ fn refused(why: impl Into<String>) -> Fault {
     Fault::new(Fault::REFUSED, why)
 }
 
-/// Why no agent acts on the element at `path`, which is guarded ([`Element::guarded`]).
+/// Why no agent acts on the element `id` at `path`, if none does: it is guarded
+/// ([`Element::guarded`]), or lies in a layer that closes at the next frame, what opened it gone.
 ///
 /// [`Element::guarded`]: crate::tree::Element::guarded
-fn guarded(path: &str) -> String {
-    format!("the element `{path}` asks something of the person alone: no agent acts on it")
+fn why_kept(ui: &Ui, id: ElementId, path: &str) -> Option<String> {
+    if ui.is_guarded(id) {
+        Some(format!(
+            "the element `{path}` asks something of the person alone: no agent acts on it"
+        ))
+    } else if ui.opener_gone(id) {
+        Some(format!(
+            "the element `{path}` is about to go: what opened its layer is gone"
+        ))
+    } else {
+        None
+    }
 }
 
 /// Why no agent acts on a target where the person is asked whether one may.
@@ -682,8 +694,8 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
     }
     // Nor on what the program asks of the person alone (`Element::guarded`), a button whose action
     // asks the person among it.
-    if id.is_some_and(|id| ui.is_guarded(id)) {
-        return Err(guarded(path));
+    if let Some(why) = id.and_then(|id| why_kept(ui, id, path)) {
+        return Err(why);
     }
     // Nor, while the person's focus is on what is the person's alone there, through the focus or by
     // moving it: an agent would act on what the person holds, or take it away.
@@ -691,7 +703,7 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
     if moves_focus
         && ui
             .focus_in(target)
-            .is_some_and(|focus| ui.is_persons(focus) || ui.is_guarded(focus))
+            .is_some_and(|focus| ui.kept_from_agents(focus))
     {
         return Err(
             "the person's focus is on what is the person's alone: no agent moves it or acts \
@@ -733,6 +745,13 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
     let kind = match action {
         AgentAction::Press => {
             let id = taking(ui, ElementAction::Press)?;
+            if ui.picker_kept(id) {
+                return Err(
+                    "the picker of another color well is open, and is the person's alone: no agent \
+                     closes it"
+                        .to_owned(),
+                );
+            }
             ui.act(Action {
                 element: Some(id),
                 kind: ActionKind::Press,
@@ -780,8 +799,8 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
             }
             let id = taking(ui, ElementAction::Drop)?;
             let target = element(ui, onto)?;
-            if ui.is_guarded(target) {
-                return Err(guarded(onto));
+            if let Some(why) = why_kept(ui, target, onto) {
+                return Err(why);
             }
             if !ui.drop(id, target, *at) {
                 return Err(format!("the element `{onto}` takes no drop"));

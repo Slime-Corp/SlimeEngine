@@ -33,7 +33,7 @@ The figures are in
 - The editor's real window is well within its budget after one value changed, without signals. Speed
   there is no reason for a new contract.
 - On a large tree, two thirds of the time go to texts that a panel hides whole. Leaving them out
-  needs no contract: it is [a debt](debt.md) of its own.
+  needed no contract: [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) did it.
 
 So the contract is justified by what is wrong or impossible today: a person's typing that moves to
 another row, a program that cannot add a widget, a drawing that no screen reader reads. It must
@@ -117,7 +117,7 @@ tree enforces each rule before a widget is called, and nothing is written before
 2. **An action is the person's unless its declaration says that agents may run it.** The refusal says
    why. A screen reader acts for the person.
 3. **What is guarded is the person's alone**, `Element::guarded`, with all below it *and the layers that
-   it opens*. Today a layer escapes ([#86](https://github.com/Slime-Corp/SlimeEngine/issues/86)).
+   it opens*, as today.
 4. **While a person types, an agent only scrolls that window.** The tree judges it, not the widget: a
    composition under way, text that a widget says is not committed, or a character typed in the last
    five seconds, a first figure to try. A widget can only make this longer. So a terminal, which commits each key at once,
@@ -217,7 +217,7 @@ declares anything, so nobody forgets.
   meaning. It also counts the calls made again though nothing that they read had changed.
 
 **What a frame leaves out** can then grow without a change of the contract: what a clip hides whole,
-first, the debt above; later, the walk over unchanged branches, the part of the list that each element
+first, done by U1; later, the walk over unchanged branches, the part of the list that each element
 gave, the area of the screen that did not change. E1 builds none of the last three. *Q9*: what would each
 save, on the processor and on the GPU, a modest machine included?
 

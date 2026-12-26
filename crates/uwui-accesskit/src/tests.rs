@@ -3,6 +3,7 @@ use slime_color::LinearColor;
 use uwui::action::FieldValue;
 use uwui::style::{Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
+use uwui::time::{FrameShown, Instant};
 use uwui::tree::{Element, ItemMark, RootSettings};
 
 use super::*;
@@ -744,6 +745,43 @@ fn widgets_are_given_with_their_states_and_values_and_take_what_a_screen_reader_
             ActionKind::Committed(FieldValue::Checked(false)),
         ]
     );
+}
+
+/// A guarded section, which waits for the person, folds for a screen reader once it takes a press.
+#[test]
+fn a_guarded_section_waits_for_a_screen_reader_too() {
+    let (mut ui, root) = empty();
+    ui.build(root, 1, |children| {
+        let section = Element::section("Physics", true).guarded(1);
+        children.add("section", section, |_| {});
+    });
+    let frame = |ui: &mut Ui, seconds: u64| {
+        let shown = FrameShown::simulated(Instant::from_nanos(seconds * 1_000_000_000));
+        ui.set_frame_shown(TargetId::MAIN, shown);
+        ui.frame(TargetId::MAIN);
+    };
+    frame(&mut ui, 1);
+    let section = ui.element_by_path("main/section").expect("built");
+    let changes = whole(&mut ui);
+    let node = changes.nodes.iter().find(|node| node.meaning.id == section);
+    let number = NodeId(node.expect("the section").number);
+    for (seconds, action, open) in [
+        (1, AccessAction::Collapse, true),
+        (2, AccessAction::Expand, true),
+        (2, AccessAction::Collapse, false),
+        (2, AccessAction::Collapse, false),
+    ] {
+        frame(&mut ui, seconds);
+        let asked = ActionRequest {
+            action,
+            target_tree: TreeId::ROOT,
+            target_node: number,
+            data: None,
+        };
+        act(&mut ui, TargetId::MAIN, &asked);
+        let state = ui.state(section).expect("there");
+        assert_eq!(state.expanded, open, "{action:?} after {seconds} s");
+    }
 }
 
 #[test]

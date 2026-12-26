@@ -410,7 +410,7 @@ go on with a new device, for which it creates its objects again
 
 **Display list.** What an interface of the engine's UI framework draws in a frame, as data that the
 framework owns and hands over: boxes, shadows, texts laid out and parts of images, each with its
-clip (`uwui::display::DisplayList`). `uwui-render` turns it into a *canvas*,
+clip, those that it hides whole left out (`uwui::display::DisplayList`). `uwui-render` turns it into a *canvas*,
 its texts' glyphs read from the *glyph atlas* ([ADR-0132](adr/0132-the-engines-ui-framework.md),
 [ADR-0139](adr/0139-text-drawn-and-the-display-list.md)).
 
@@ -759,8 +759,8 @@ and memory that runs out as errors, any other error of wgpu a panic, and submits
 ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
 
 **Guarded element.** An element of a program on uwui that asks something of the person alone, such
-as keeping what an agent proposes (`Element::guarded`): no agent acts on it nor on what it holds,
-and it takes no press in the half second after it showed, moved, asked for another answer, its window
+as keeping what an agent proposes (`Element::guarded`): no agent acts on it, on what it holds
+nor on the layers opened from them, and it takes no press in the half second after it showed, moved, asked for another answer, its window
 took the focus, what covered it moved or went, or a menu or a dialog closed, nor one begun before. A
 *person's root* is apart from the program's interface; a guarded element is part of it ([ADR-0377](adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md)).
 

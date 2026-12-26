@@ -77,8 +77,8 @@ guarded door.
   canvas's renderer, whose atlas takes at most `budget` bytes, `GLYPH_ATLAS_BUDGET` by default.
 - `UiRenderer::draw(&mut context, &fonts, &list, images, &target)` records a list over a target
   of the renderer's format, `images` giving the view of each key, and returns its `UiStats`: what
-  the canvas drew, the glyphs drawn, rasterized and left out, the images left out and the atlas's
-  memory. `UiRenderer::draw_canvas(&mut context, &canvas, &images, &target)` records a canvas that
+  the canvas drew, the glyphs looked up, drawn, rasterized and left out, the images left out and the
+  atlas's memory. `UiRenderer::draw_canvas(&mut context, &canvas, &images, &target)` records a canvas that
   a program fills itself, with the same canvas's renderer.
 
 ## A lost device

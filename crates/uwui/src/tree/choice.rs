@@ -17,7 +17,7 @@ impl Ui {
     pub(super) fn press_choice(&mut self, id: ElementId) {
         let t = self.input_target(id);
         if let Some(list) = self.owned_layer(id) {
-            self.close_layer(list, true);
+            self.leave_layer(list);
             return;
         }
         let Some(Kind::Choice { options, .. }) = self.node(id).map(|node| &node.element.kind)
@@ -83,11 +83,12 @@ impl Ui {
             .and_then(|node| node.parent)
             .map(|menu| self.children(menu))
             .and_then(|items| items.iter().position(|&each| each == item));
-        if let Some(root) = self.root_of(item) {
-            self.close_layer(root, false);
-        }
+        // Chosen first: its list closing makes a guarded choice wait again.
         if let Some(place) = place {
             self.choose(owner, place);
+        }
+        if let Some(root) = self.root_of(item) {
+            self.close_layer(root, false);
         }
     }
 
@@ -121,6 +122,16 @@ impl Ui {
             }
             return true;
         }
+        if !self.may_change(id) {
+            return matches!(
+                named,
+                NamedKey::F4
+                    | NamedKey::ArrowDown
+                    | NamedKey::ArrowUp
+                    | NamedKey::Home
+                    | NamedKey::End
+            );
+        }
         let alt = self.interaction.of(t).modifiers.alt;
         let place = match named {
             NamedKey::ArrowDown if alt => {
@@ -145,8 +156,12 @@ impl Ui {
 
     /// Chooses the option at `place` of the list to choose from `id`, as the user does: the program
     /// reads [`ActionKind::Changed`] then [`ActionKind::Committed`] when the choice changed. Gives
-    /// whether `id` is a list to choose from and `place` one of its options.
+    /// whether `id` is a list to choose from that [takes it now](Ui::may_change), and `place` one of
+    /// its options.
     pub(crate) fn choose(&mut self, id: ElementId, place: usize) -> bool {
+        if !self.may_change(id) {
+            return false;
+        }
         let Some(node) = self.node_mut(id) else {
             return false;
         };
