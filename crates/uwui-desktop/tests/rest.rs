@@ -32,11 +32,11 @@
 //! pasted, kept after its program's end`, or `lost`, or why it did not run.
 //!
 //! Where a test drives the compositor's input method (`SLIME_INPUT_METHOD`, by
-//! `scripts/compositor-input.py method`), four more write in the example's fields through it, each
-//! `not run: no input method` elsewhere: what it composes, commits and deletes, the text around the caret
-//! and the caret's place told back; a composition left by the focus, for another field, a secret one or
-//! another window, or ended by the program's own text; a method that ends and another that comes;
-//! the example at rest while its field takes text. They write `method: <what>`.
+//! `scripts/compositor-input.py method`), four more write in the example's fields through it: what
+//! it composes, commits and deletes, the text around the caret and the caret's place told back; a
+//! composition left by the focus, for another field, a secret one or another window, or ended by
+//! the program's own text; a method that ends and another that comes; the example at rest while its
+//! field takes text. Each writes `method: <what>`, or `method: not run: no input method`.
 //!
 //! Where the compositor draws no bar and takes a person's input, one more moves the example's
 //! window by uwui's bar, resizes it by its corner from its frame's margin, clicks in the margin
@@ -1423,7 +1423,7 @@ fn an_input_method_writes_in_a_field() {
     method.does("edit");
     example.holds(NAME, "日本の");
     if method.is("yuna") {
-        println!("method: composed and written");
+        println!("method: composed, written");
         example.end_on_sigterm();
         return;
     }
@@ -1445,7 +1445,7 @@ fn an_input_method_writes_in_a_field() {
         }
         method.does("edit");
     }
-    println!("method: composed, written, deleted, the text and the place told");
+    println!("method: composed, written, deleted, told");
     example.end_on_sigterm();
 }
 
@@ -1519,7 +1519,7 @@ fn a_composition_left_is_kept_and_nothing_of_it_comes_late() {
     until_told(&method, &example, 7);
     method.does("edit commit=！");
     example.holds(NAME, "new日よ！");
-    println!("method: kept as it is left, for a field, a secret, a window");
+    println!("method: kept when left");
     example.end_on_sigterm();
 }
 
@@ -1543,7 +1543,7 @@ fn an_input_method_ends_and_another_comes() {
         return;
     };
     if !method.is("sway") {
-        println!("method: not run: it does not end here");
+        println!("method: never ends");
         example.end_on_sigterm();
         return;
     }
@@ -1556,7 +1556,7 @@ fn an_input_method_ends_and_another_comes() {
     method.is_told(&["focus=6 anchor=6", "text=にほ"]);
     method.does("edit commit=ん");
     example.holds(NAME, "にほん");
-    println!("method: ended, and another came");
+    println!("method: ends, another comes");
     example.end_on_sigterm();
 }
 
@@ -1570,7 +1570,7 @@ fn a_field_that_takes_text_rests() {
     if let Err(error) = at_rest(&example) {
         panic!("{error}");
     }
-    println!("method: at rest while it composes");
+    println!("method: at rest");
     example.end_on_sigterm();
 }
 
