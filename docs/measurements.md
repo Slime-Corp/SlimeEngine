@@ -6968,3 +6968,23 @@ and by MCP's hints; 100 of its bytes, which say more of what is refused, came af
 
 The feature `agents` adds 1,026.5 KiB, 6.9 %, to `uwui-desktop`'s `application` example, a release
 build stripped: from 15,338,560 to 16,389,728 bytes.
+
+## M6d.8b, a key of an input method, Ryzen 7 7800X3D
+
+Without a window, in a release build, on 2026-12-26: 300 edits of an input method, two that compose
+and one that commits in turn, in a field of several lines; the edit with the interface's next frame,
+then what the desktop host reads and copies of the field to tell the method. Three runs, the median
+one by its median, on a machine that other sessions kept busy (a load of 14 to 18 on 16 threads): the
+figures are upper bounds. The program that measured was thrown away.
+
+| Field | Edit and frame, median | 99th percentile | Told to the method, median | 99th percentile |
+|---|---|---|---|---|
+| 100 bytes | 0.09 ms | 0.16 ms | 1.0 µs | 5.7 µs |
+| 8,000 bytes | 1.91 ms | 2.41 ms | 8.4 µs | 12.6 µs |
+| 100,000 bytes | 23.3 ms | 47.8 ms | 11.3 µs | 16.4 µs |
+
+The method costs a field nothing to speak of. The edit is the layout of the whole text again, as for any key
+([`debt.md`](debt.md)).
+
+The series' tests of the desktop host, `rest`, take 132 s in Yuna, for a limit of 180 s; the example,
+composing in a field, asks no frame and wakes for nothing while watched at rest, in Yuna, sway and KWin.
