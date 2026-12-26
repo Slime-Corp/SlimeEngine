@@ -2,7 +2,9 @@
 
 - Status: Accepted; supersedes in part
   [0283](0283-uwuis-widgets-and-a-programs-on-one-public-path.md) (when and how the public path is
-  designed)
+  designed); superseded in part by
+  [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) (how E1 is cut, its
+  prototype's base and cases)
 - Date: 2026-11-17
 
 ## Context
