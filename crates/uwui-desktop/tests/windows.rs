@@ -106,6 +106,10 @@
 //! nothing on the clipboard; the example at rest after; then a copy made as the example ends, which
 //! outlives it. It leaves its text on the machine's clipboard.
 //!
+//! Others read and use the example through UI Automation, as Narrator does
+//! (`docs/adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md`):
+//! they are in `windows/screen_readers.rs`.
+//!
 //! The last two run the blank window,
 //! `examples/blank.rs`, which presents its first image, writes it in its trace, and ends with
 //! status 0 when asked to close; with `--fullscreen`, its window covers its display, without a
@@ -239,6 +243,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use windows_sys::core::{BOOL, PCWSTR, PWSTR};
 
 mod common;
+#[path = "windows/screen_readers.rs"]
+mod screen_readers;
 
 use common::{ADD, example, traced};
 use uwui::host::BAR_HEIGHT;

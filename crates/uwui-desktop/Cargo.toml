@@ -52,9 +52,11 @@ uwui = { workspace = true, features = ["editor-look"] }
 # (ADR-0329); the example's cloak of its own window; the clipboard as another program holds it
 # (ADR-0379).
 [target.'cfg(windows)'.dev-dependencies]
-# The session's input method, which the Windows test changes through COM's interfaces.
+# The session's input method, which the Windows test changes through COM's interfaces, and UI
+# Automation, through which it reads the example as a screen reader does (ADR-0397).
 windows = { workspace = true, features = [
     "Win32_System_Com",
+    "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_TextServices",
 ] }
