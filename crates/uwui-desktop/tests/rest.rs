@@ -31,6 +31,13 @@
 //! between the two, by the keys in a field and as a program does; it writes `clipboard: copied and
 //! pasted, kept after its program's end`, or `lost`, or why it did not run.
 //!
+//! Where a test drives the compositor's input method (`SLIME_INPUT_METHOD`, by
+//! `scripts/compositor-input.py method`), four more write in the example's fields through it, each
+//! `not run: no input method` elsewhere: what it composes, commits and deletes, the text around the caret
+//! and the caret's place told back; a composition left by the focus, for another field, a secret one or
+//! another window, or ended by the program's own text; a method that ends and another that comes;
+//! the example at rest while its field takes text. They write `method: <what>`.
+//!
 //! Where the compositor draws no bar and takes a person's input, one more moves the example's
 //! window by uwui's bar, resizes it by its corner from its frame's margin, clicks in the margin
 //! beyond the edges' reach, which passes through, maximizes it, without margins, restores and
@@ -98,6 +105,7 @@ use std::time::{Duration, Instant};
 
 mod common;
 
+use common::input_method::Method;
 use common::{ADD, example, traced};
 
 /// How long the program is watched: the quality bar's window of rest.
@@ -1345,6 +1353,226 @@ fn a_text_is_copied_and_pasted_between_programs() {
 
 /// A token of activation that no compositor gave, which the example's start passes on all the same.
 const TOKEN: &str = "uwui-desktop-test-token";
+
+/// The bar's field of the example, and those that `fields` shows, by their paths.
+const NAME: &str = "main/window/bar/name";
+const NOTES: &str = "main/window/fields/notes";
+const SECRET: &str = "main/window/fields/secret";
+
+/// The example started with its log in `log`, its fields shown, that of its bar in focus, and the input
+/// method that the test drives, which was told the field; none where there is none.
+fn written_through_a_method(log: &str) -> Option<(Example, Method)> {
+    let Some(method) = Method::of_the_environment() else {
+        println!("method: not run: no input method");
+        return None;
+    };
+    let mut example = Example::start_with(log, "", true);
+    example.command("fields", "showing the fields");
+    example.command(&format!("focus {NAME}"), "focusing");
+    method.is_told(&["told on"]);
+    Some((example, method))
+}
+
+impl Example {
+    /// Waits until its field at `path` holds `text`, for 5 s at most.
+    fn holds(&mut self, path: &str, text: &str) {
+        let expected = format!("holds {text}");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let held = self.asked(&format!("holds {path}"));
+            if held == expected.trim_end() || held == expected {
+                return;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "{path}: {held:?}, not {expected:?}"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// How many times it sent `request` of its text input.
+    fn told_its_method(&self, request: &str) -> usize {
+        let sent = format!(".{request}(");
+        let lines = self.read_log();
+        let lines = lines.lines();
+        lines
+            .filter(|line| line.contains("-> zwp_text_input_v3") && line.contains(&sent))
+            .count()
+    }
+}
+
+#[test]
+fn an_input_method_writes_in_a_field() {
+    let Some((mut example, method)) = written_through_a_method("method.log") else {
+        return;
+    };
+    // Composed, then written, the caret's box told as it moves.
+    let moved = example.told_its_method("set_cursor_rectangle");
+    method.does("edit composing=にほ");
+    example.holds(NAME, "にほ");
+    method.does("edit composing=にほん");
+    example.holds(NAME, "にほん");
+    method.does("edit commit=日本");
+    example.holds(NAME, "日本");
+    let now = example.told_its_method("set_cursor_rectangle");
+    assert!(now >= moved + 2, "the box told {moved} times, then {now}");
+    // The two at once, and nothing composed any more.
+    method.does("edit commit=の composing=ご");
+    example.holds(NAME, "日本のご");
+    method.does("edit");
+    example.holds(NAME, "日本の");
+    if method.is("yuna") {
+        println!("method: composed and written");
+        example.end_on_sigterm();
+        return;
+    }
+    // The text around the caret told back, then a deletion across characters of three bytes.
+    method.is_told(&["focus=9 anchor=9", "text=日本の"]);
+    method.does("edit delete=6,0 commit=é");
+    example.holds(NAME, "日é");
+    method.is_told(&["focus=5 anchor=5", "text=日é"]);
+    // A clause converted, marked from its start: the method's window beside it, not at the caret.
+    if method.is("sway") {
+        method.does("edit composing=いろは marked=9-9");
+        example.holds(NAME, "日éいろは");
+        let caret = example.last_box();
+        method.does("edit composing=いろは marked=0-3");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while example.last_box()[0] >= caret[0] {
+            assert!(Instant::now() < deadline, "the box stays at the caret");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        method.does("edit");
+    }
+    println!("method: composed, written, deleted, the text and the place told");
+    example.end_on_sigterm();
+}
+
+impl Example {
+    /// The box that it last told its input method, in logical pixels: its left, its top, its width
+    /// and its height.
+    fn last_box(&self) -> [f64; 4] {
+        let log = self.read_log();
+        let call = last_call(&log, ".set_cursor_rectangle(").expect("a box told");
+        let sides: Vec<f64> = call.iter().filter_map(|side| side.parse().ok()).collect();
+        sides.try_into().expect("four sides")
+    }
+}
+
+#[test]
+fn a_composition_left_is_kept_and_nothing_of_it_comes_late() {
+    let Some((mut example, method)) = written_through_a_method("method-left.log") else {
+        return;
+    };
+    // Left for a field of several lines, then for a secret, whose text no one is told.
+    method.does("edit composing=にほ");
+    example.holds(NAME, "にほ");
+    example.command(&format!("focus {NOTES}"), "focusing");
+    if !method.is("yuna") {
+        method.is_told(&["told on", "multiline=1", "text="]);
+    }
+    example.holds(NAME, "にほ");
+    example.holds(NOTES, "");
+    until_told(&method, &example, 2);
+    method.does("edit composing=か");
+    example.holds(NOTES, "か");
+    example.command(&format!("focus {SECRET}"), "focusing");
+    until_told(&method, &example, 3);
+    method.does("edit commit=pass");
+    example.holds(SECRET, "pass");
+    example.holds(NOTES, "か");
+    if !method.is("yuna") {
+        method.is_told(&["secret=1", "focus=0 anchor=0 text="]);
+    }
+    let log = example.read_log();
+    assert!(
+        !log.contains("set_surrounding_text(\"p"),
+        "the secret is told"
+    );
+    // The program's own text ends what is composed, and the method writes after it.
+    example.command(&format!("focus {NAME}"), "focusing");
+    until_told(&method, &example, 4);
+    method.does("edit composing=ん");
+    example.holds(NAME, "にほん");
+    example.command("write new", "writing");
+    example.holds(NAME, "new");
+    until_told(&method, &example, 5);
+    method.does("edit commit=日");
+    example.holds(NAME, "new日");
+    // Another window takes the keyboard, then gives it back.
+    method.does("edit composing=よ");
+    example.holds(NAME, "new日よ");
+    example.command("window", "opened window 1");
+    let left = Instant::now() + Duration::from_secs(5);
+    while example.told_its_method("disable") < 5 {
+        assert!(Instant::now() < left, "the first window's input is not off");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    example.holds(NAME, "new日よ");
+    example.command("focus other/panel/name", "focusing");
+    until_told(&method, &example, 6);
+    method.does("edit commit=る");
+    example.holds("other/panel/name", "る");
+    example.command("close 1", "closing window 1");
+    assert_eq!(example.next_line("the window closed"), "window 1 closed");
+    until_told(&method, &example, 7);
+    method.does("edit commit=！");
+    example.holds(NAME, "new日よ！");
+    println!("method: kept as it is left, for a field, a secret, a window");
+    example.end_on_sigterm();
+}
+
+/// Waits until `example` turned its input on `times` times and `method` is told a field.
+fn until_told(method: &Method, example: &Example, times: usize) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while example.told_its_method("enable") < times {
+        assert!(
+            Instant::now() < deadline,
+            "{} inputs started, not {times}",
+            example.told_its_method("enable")
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    method.is_told(&["told on"]);
+}
+
+#[test]
+fn an_input_method_ends_and_another_comes() {
+    let Some((mut example, method)) = written_through_a_method("method-ends.log") else {
+        return;
+    };
+    if !method.is("sway") {
+        println!("method: not run: it does not end here");
+        example.end_on_sigterm();
+        return;
+    }
+    method.does("edit composing=にほ");
+    example.holds(NAME, "にほ");
+    method.does("leave");
+    example.holds(NAME, "にほ");
+    method.does("come");
+    until_told(&method, &example, 2);
+    method.is_told(&["focus=6 anchor=6", "text=にほ"]);
+    method.does("edit commit=ん");
+    example.holds(NAME, "にほん");
+    println!("method: ended, and another came");
+    example.end_on_sigterm();
+}
+
+#[test]
+fn a_field_that_takes_text_rests() {
+    let Some((mut example, method)) = written_through_a_method("method-rests.log") else {
+        return;
+    };
+    method.does("edit composing=に");
+    example.holds(NAME, "に");
+    if let Err(error) = at_rest(&example) {
+        panic!("{error}");
+    }
+    println!("method: at rest while it composes");
+    example.end_on_sigterm();
+}
 
 #[test]
 fn the_window_draws_at_the_scale_that_the_compositor_prefers() {

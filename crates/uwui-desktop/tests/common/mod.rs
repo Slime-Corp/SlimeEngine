@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 #[cfg(feature = "agents")]
 pub mod agents;
+#[cfg(target_os = "linux")]
+pub mod input_method;
 
 /// The example named `name`, built in this test's profile. Cargo puts it in `<profile>/examples/`,
 /// as its book documents, and, with its default build directory, this test below the same

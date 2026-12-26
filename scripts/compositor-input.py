@@ -13,6 +13,7 @@ Mutter, XTest for X11 (`xdotool`).
     scripts/compositor-input.py press             # the primary button pressed, held
     scripts/compositor-input.py release           # the primary button let go
     scripts/compositor-input.py give apart|in-a-row   # to sway or Yuna: a series of inputs
+    scripts/compositor-input.py method sway|kwin|yuna <socket>   # an input method, which a test drives
 
 `serve` holds a virtual keyboard and a virtual pointer for as long as it runs, and takes the other
 commands on a Unix socket, whose path `SLIME_COMPOSITOR_INPUT` gives them. A device made for each
@@ -21,6 +22,18 @@ clients that the seat has a keyboard, then none, and the keys between reach no w
 scripts/compositors.sh and scripts/check.sh serve; slime-mcp's `compositor` test and
 uwui-desktop's `rest` test send. scripts/host-cost.py holds a `Wlroots` itself, and turns the
 wheel through its `scroll`; `give`, for scripts/input-to-present.sh, holds one for its series.
+
+`method` is an input method that a test drives, uwui-desktop's `input_method`, through the socket
+that `SLIME_INPUT_METHOD` names (docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md):
+sway takes it as a client of input-method-v2; KWin starts it itself, `--inputmethod`, and speaks
+input-method-v1; for Yuna, whose own method no client replaces, it starts a Yuna of its own,
+`yuna mcp`, types through its tools, and writes the display of its seat, `display <path>`. It takes a
+line for each command, its texts without a space, and answers `done`, `told ...` or the error:
+
+    edit [delete=<before>,<after>] [commit=<text>] [composing=<text>] [marked=<from>-<to>]
+    told      # what the compositor told it of the field: `told on secret=0 multiline=1 focus=3 anchor=3 text=abc`
+    leave     # goes, as a method that ends; to sway alone
+    come      # comes back
 
 sway and Yuna take wlroots' protocols, spoken here on the Wayland socket itself; KWin and Mutter
 give a socket of libei on the session bus, as the desktop's portal would, without its dialog:
@@ -31,6 +44,7 @@ is called through ctypes: the signatures below are those of libei 1.6's `libei.h
 
 import array
 import ctypes
+import json
 import os
 import select
 import socket
@@ -75,15 +89,20 @@ def keys_of(text):
     return keys
 
 
-class Wlroots:
-    """A virtual keyboard and a virtual pointer of wlroots, on the compositor's Wayland socket,
-    spoken without a library: each message is the object's id, its size and opcode, then its
-    arguments, each 32 bits (wayland.freedesktop.org/docs/html/ch04.html, "Wire Format")."""
+class Wayland:
+    """A client of the compositor's Wayland socket, spoken without a library: each message is the
+    object's id, its size and opcode, then its arguments, each 32 bits
+    (wayland.freedesktop.org/docs/html/ch04.html, "Wire Format")."""
 
-    def __init__(self):
-        path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"])
-        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.socket.connect(path)
+    def __init__(self, wanted):
+        """Connects, as `WAYLAND_SOCKET` or `WAYLAND_DISPLAY` say, and binds the globals of the
+        interfaces `wanted`, kept in that order in `bound`."""
+        if inherited := os.environ.pop("WAYLAND_SOCKET", None):
+            self.socket = socket.socket(fileno=int(inherited))
+        else:
+            path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"])
+            self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.socket.connect(path)
         self.next_id = 2
         self.received = b""
         registry = self.new_id()
@@ -95,22 +114,9 @@ class Wlroots:
                 globals_.update([self.global_of(body)])
 
         self.roundtrip(on_global)
-        wanted = ["wl_seat", "zwp_virtual_keyboard_manager_v1", "zwlr_virtual_pointer_manager_v1"]
         if missing := [name for name in wanted if name not in globals_]:
             sys.exit(f"compositor-input: the compositor gives no {missing}")
-        seat, keyboards, pointers = (self.bind(registry, globals_[name], name) for name in wanted)
-        self.keyboard, self.pointer = self.new_id(), self.new_id()
-        # zwp_virtual_keyboard_manager_v1.create_virtual_keyboard, then its keymap; then
-        # zwlr_virtual_pointer_manager_v1.create_virtual_pointer.
-        self.send(keyboards, 0, struct.pack("<II", seat, self.keyboard))
-        keymap = KEYMAP.encode() + b"\0"
-        fd = os.memfd_create("slime-keymap")
-        os.write(fd, keymap)
-        self.send(self.keyboard, 0, struct.pack("<II", 1, len(keymap)), [fd])
-        os.close(fd)
-        self.send(pointers, 0, struct.pack("<II", seat, self.pointer))
-        self.roundtrip(lambda *_: None)
-        self.held = 0
+        self.bound = [self.bind(registry, globals_[name], name) for name in wanted]
 
     def new_id(self):
         self.next_id += 1
@@ -167,6 +173,35 @@ class Wlroots:
                 sys.exit("compositor-input: the compositor closed the connection")
             self.received += data
 
+    def dispatch(self):
+        """Reads what the compositor sent meanwhile, so that its buffer never fills."""
+        self.roundtrip(lambda *_: None)
+
+    def fileno(self):
+        return self.socket.fileno()
+
+
+class Wlroots(Wayland):
+    """A virtual keyboard and a virtual pointer of wlroots."""
+
+    def __init__(self):
+        super().__init__(
+            ["wl_seat", "zwp_virtual_keyboard_manager_v1", "zwlr_virtual_pointer_manager_v1"]
+        )
+        seat, keyboards, pointers = self.bound
+        self.keyboard, self.pointer = self.new_id(), self.new_id()
+        # zwp_virtual_keyboard_manager_v1.create_virtual_keyboard, then its keymap; then
+        # zwlr_virtual_pointer_manager_v1.create_virtual_pointer.
+        self.send(keyboards, 0, struct.pack("<II", seat, self.keyboard))
+        keymap = KEYMAP.encode() + b"\0"
+        fd = os.memfd_create("slime-keymap")
+        os.write(fd, keymap)
+        self.send(self.keyboard, 0, struct.pack("<II", 1, len(keymap)), [fd])
+        os.close(fd)
+        self.send(pointers, 0, struct.pack("<II", seat, self.pointer))
+        self.roundtrip(lambda *_: None)
+        self.held = 0
+
     @staticmethod
     def now():
         return int(time.monotonic() * 1000) & 0xFFFFFFFF
@@ -208,13 +243,6 @@ class Wlroots:
             self.held &= ~MODIFIERS.get(key, 0)
             self.send(self.keyboard, 2, struct.pack("<IIII", self.held, 0, 0, 0))
         self.roundtrip(lambda *_: None)
-
-    def dispatch(self):
-        """Reads what the compositor sent meanwhile, so that its buffer never fills."""
-        self.roundtrip(lambda *_: None)
-
-    def fileno(self):
-        return self.socket.fileno()
 
 
 # A keymap of the US layout, which the compositor compiles from its own XKB files.
@@ -432,6 +460,202 @@ class Xtest:
         pass
 
 
+def text_of(body, at=0):
+    """The string at `at` of a message's arguments, and where the next argument starts."""
+    (length,) = struct.unpack_from("<I", body, at)
+    return body[at + 4 : at + 4 + max(length, 1) - 1].decode(), at + 4 + length + -length % 4
+
+
+class Method(Wayland):
+    """An input method that a test drives: what the compositor told it of the field, and the edits
+    asked of it. It takes no key."""
+
+    def __init__(self, wanted):
+        self.on = False
+        self.forget()
+        super().__init__(wanted)
+
+    def forget(self):
+        self.text, self.focus, self.anchor, self.hint, self.purpose = "", 0, 0, 0, 0
+
+    def told(self):
+        self.dispatch()
+        # The protocols' `password`, 8, and their hint `multiline`, 0x200.
+        return (
+            f"told {'on' if self.on else 'off'} secret={int(self.purpose == 8)}"
+            f" multiline={int(bool(self.hint & 0x200))}"
+            f" focus={self.focus} anchor={self.anchor} text={self.text}"
+        )
+
+    def surrounding(self, body):
+        self.text, at = text_of(body)
+        self.focus, self.anchor = struct.unpack_from("<II", body, at)
+
+    def dispatch(self):
+        self.roundtrip(self.event)
+
+
+class MethodV2(Method):
+    """sway's, through input-method-v2: each edit is applied whole at its `commit`."""
+
+    def __init__(self):
+        self.method, self.serial = None, 0
+        super().__init__(["wl_seat", "zwp_input_method_manager_v2"])
+        self.come()
+
+    def come(self):
+        self.serial = 0
+        self.method = self.new_id()
+        # zwp_input_method_manager_v2.get_input_method.
+        self.send(self.bound[1], 0, struct.pack("<II", self.bound[0], self.method))
+        self.dispatch()
+
+    def leave(self):
+        self.send(self.method, 6, b"")
+        self.on = False
+        self.dispatch()
+
+    def event(self, sender, opcode, body):
+        if sender != self.method:
+            return
+        if opcode == 0:  # activate: what the field was before is told no more
+            self.on = True
+            self.forget()
+        elif opcode == 1:
+            self.on = False
+        elif opcode == 2:
+            self.surrounding(body)
+        elif opcode == 4:
+            self.hint, self.purpose = struct.unpack("<II", body)
+        elif opcode == 5:
+            self.serial += 1
+        elif opcode == 6:
+            sys.exit("compositor-input: the seat has another input method")
+
+    def edit(self, delete, commit, composing, marked):
+        self.dispatch()
+        if delete != (0, 0):
+            self.send(self.method, 2, struct.pack("<II", *delete))
+        if commit:
+            self.send(self.method, 0, self.string(commit))
+        if composing:
+            arguments = self.string(composing) + struct.pack("<ii", *marked)
+            self.send(self.method, 1, arguments)
+        self.send(self.method, 3, struct.pack("<I", self.serial))
+        self.dispatch()
+
+
+class MethodV1(Method):
+    """KWin's, through input-method-v1, which starts it: a context for each field, whose edits KWin
+    gives apart. It marks no clause."""
+
+    def __init__(self):
+        self.context, self.serial = None, 0
+        super().__init__(["zwp_input_method_v1"])
+        self.dispatch()
+
+    def event(self, sender, opcode, body):
+        if sender == self.bound[0]:
+            (context,) = struct.unpack("<I", body)
+            if opcode == 0:
+                self.context, self.on, self.serial = context, True, 0
+                self.forget()
+            else:
+                # zwp_input_method_context_v1.destroy; another may have been activated before.
+                self.send(context, 0, b"")
+                if context == self.context:
+                    self.context, self.on = None, False
+        elif sender == self.context and opcode == 0:
+            self.surrounding(body)
+        elif sender == self.context and opcode == 2:
+            self.hint, self.purpose = struct.unpack("<II", body)
+        elif sender == self.context and opcode == 4:
+            (self.serial,) = struct.unpack("<I", body)
+
+    def edit(self, delete, commit, composing, marked):
+        self.dispatch()
+        if self.context is None:
+            raise ValueError("no field takes text")
+        serial = struct.pack("<I", self.serial)
+        if delete != (0, 0):
+            self.send(self.context, 5, struct.pack("<iI", -delete[0], sum(delete)))
+        if commit or delete != (0, 0):
+            self.send(self.context, 1, serial + self.string(commit))
+        if composing or not commit:
+            self.send(self.context, 4, struct.pack("<i", marked[1]))
+            self.send(self.context, 2, serial + self.string(composing) + self.string(composing))
+        self.dispatch()
+
+
+class MethodYuna:
+    """Yuna's own, through a server of its tools for agents, `yuna mcp`, which holds a display for
+    the seat made here: no client of Yuna's is a method. It deletes nothing, marks no clause and
+    tells only whether a field takes text."""
+
+    def __init__(self):
+        self.server = subprocess.Popen(
+            ["yuna", "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        )
+        self.asked = 0
+        client = {"name": "compositor-input", "version": "0"}
+        self.ask(
+            "initialize",
+            {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client},
+        )
+        self.write({"method": "notifications/initialized"})
+        size = {"width": 1920, "height": 1080, "rate": 60, "scale": 1.5}
+        seat = self.tool("seat", action="create", **size)
+        self.seat = seat["seat"]
+        print(f"display {seat['socket']}", flush=True)
+
+    def write(self, message):
+        self.server.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+        self.server.stdin.flush()
+
+    def ask(self, method, parameters):
+        self.asked += 1
+        self.write({"id": self.asked, "method": method, "params": parameters})
+        for line in self.server.stdout:
+            answer = json.loads(line)
+            if answer.get("id") == self.asked:
+                if "error" in answer:
+                    raise RuntimeError(answer["error"])
+                return answer["result"]
+        sys.exit("compositor-input: yuna mcp ended")
+
+    def tool(self, name, **arguments):
+        result = self.ask("tools/call", {"name": name, "arguments": arguments})
+        text = result["content"][0]["text"]
+        if result.get("isError"):
+            raise RuntimeError(text)
+        return json.loads(text)
+
+    def told(self):
+        on = self.tool("keyboard", action="get", seat=self.seat)["text_field"]
+        return f"told {'on' if on else 'off'}"
+
+    def edit(self, delete, commit, composing, _marked):
+        if delete != (0, 0):
+            raise ValueError("Yuna's method deletes nothing")
+        if commit:
+            self.tool("keyboard", action="type", seat=self.seat, text=commit)
+        if composing or not commit:
+            self.tool("keyboard", action="preedit", seat=self.seat, text=composing)
+
+
+def edit_of(words):
+    """The edit that the words of `edit` say, as `Method.edit` takes it: the caret after what is
+    composed, unless they mark another part."""
+    given = dict(word.split("=", 1) for word in words)
+    if unknown := given.keys() - {"delete", "commit", "composing", "marked"}:
+        raise ValueError(f"no part {sorted(unknown)} of an edit")
+    before, after = (int(count) for count in given.get("delete", "0,0").split(","))
+    composing = given.get("composing", "")
+    end = len(composing.encode())
+    first, last = (int(byte) for byte in given.get("marked", f"{end}-{end}").split("-"))
+    return (before, after), given.get("commit", ""), composing, (first, last)
+
+
 def position(words):
     """The position that `move-to` names, which must lie in the output."""
     x, y = (float(word) for word in words)
@@ -472,8 +696,7 @@ def give(series):
 
 
 def serve(compositor, path):
-    """Holds the compositor's devices, and runs each command that a client sends, a line each,
-    answering `done` or the error."""
+    """Holds the compositor's devices, and runs each command that a client sends."""
     devices = {
         "sway": Wlroots,
         "yuna": Wlroots,
@@ -481,6 +704,44 @@ def serve(compositor, path):
         "mutter": lambda: Libei("mutter"),
         "x11": Xtest,
     }[compositor]()
+
+    def run(words):
+        if words[:1] == ["move-to"] and len(words) == 3:
+            devices.move_to(*position(words[1:]))
+        elif words[:1] == ["key"] and len(words) == 2:
+            devices.key(keys_of(words[1]))
+        elif words == ["click"]:
+            devices.click()
+        elif words in (["press"], ["release"]):
+            devices.button(words == ["press"])
+        else:
+            raise ValueError(f"no command {' '.join(words)!r}")
+
+    listen(devices, path, run)
+
+
+def serve_method(compositor, path):
+    """Is the compositor's input method, and runs each command that a client sends."""
+    method = {"sway": MethodV2, "kwin": MethodV1, "yuna": MethodYuna}[compositor]()
+
+    def run(words):
+        if words == ["told"]:
+            return method.told()
+        if words[:1] == ["edit"]:
+            method.edit(*edit_of(words[1:]))
+        elif words in (["leave"], ["come"]) and hasattr(method, words[0]):
+            getattr(method, words[0])()
+        else:
+            raise ValueError(f"no command {' '.join(words)!r}")
+        return None
+
+    listen(method, path, run)
+
+
+def listen(devices, path, run):
+    """Gives `run` the words of each command that a client sends to the socket `path`, a line
+    each, and answers what it gives, else `done`, or its error; reads meanwhile what the compositor
+    sends to `devices`."""
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(path)
     listener.listen()
@@ -496,17 +757,7 @@ def serve(compositor, path):
         with client, client.makefile("rw") as stream:
             words = stream.readline().split()
             try:
-                if words[:1] == ["move-to"] and len(words) == 3:
-                    devices.move_to(*position(words[1:]))
-                elif words[:1] == ["key"] and len(words) == 2:
-                    devices.key(keys_of(words[1]))
-                elif words == ["click"]:
-                    devices.click()
-                elif words in (["press"], ["release"]):
-                    devices.button(words == ["press"])
-                else:
-                    raise ValueError(f"no command {' '.join(words)!r}")
-                answer = "done"
+                answer = run(words) or "done"
             except (ValueError, RuntimeError, subprocess.CalledProcessError) as error:
                 answer = f"error: {error}"
             stream.write(answer + "\n")
@@ -537,6 +788,12 @@ def main():
         and arguments[1] in ("sway", "yuna", "kwin", "mutter", "x11")
     ):
         serve(arguments[1], arguments[2])
+    elif (
+        arguments[:1] == ["method"]
+        and len(arguments) == 3
+        and arguments[1] in ("sway", "kwin", "yuna")
+    ):
+        serve_method(arguments[1], arguments[2])
     elif (
         (arguments[:1] == ["move-to"] and len(arguments) == 3)
         or (arguments[:1] == ["key"] and len(arguments) == 2)
