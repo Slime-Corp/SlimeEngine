@@ -10,7 +10,8 @@
   wait for), [0213](0213-uwuis-reach-its-lead-its-themes-and-agents.md) (`uwui bundle` packages
   macOS) and [0266](0266-uwui-targets-the-owners-shell-its-lock-and-login-screens-and-what-yuna-draws.md) (the owner's shell, its lock and login screens and what Yuna draws are
   targets again); superseded in part by
-  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (when `uwui new` and `uwui bundle` come)
+  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (when `uwui new` and `uwui bundle` come) and
+  [0393](0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md) (the matrix of platforms and functions)
 - Date: 2026-11-06
 
 ## Context

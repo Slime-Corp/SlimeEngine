@@ -643,7 +643,7 @@ day ([ADR-0212](adr/0212-a-functions-body-reloaded-through-subsecond-and-dx.md))
   never shown here, its cause not found;
   [ADR-0212](adr/0212-a-functions-body-reloaded-through-subsecond-and-dx.md) stands, none of the
   rivals timed reloading Rust faster than `dx` allows; the open decision closed in
-  [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#the-first-stage-the-foundations-and-four-programs).
+  [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages).
 - **Measured.** From a change saved to the first frame that shows it, the median of 21; the state
   that each keeps, measured as its process and its window kept, the rest read in uwui's survey. In
   [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-rivals-reloads-2026-11-07).
@@ -3998,7 +3998,8 @@ check no longer waits for the owner nor for a virtual machine.
   new direct dependencies. The first adds some 67 crates and a thread: the start is measured before
   the choice of a default.
 - **Done when.** The example's tree is read, and its button pressed, over AT-SPI on a private bus and
-  through UI Automation on CI's Windows; CI is green.
+  through UI Automation on CI's Windows; CI is green; the cells of uwui's
+  [page of platforms](https://github.com/Slime-Corp/uwui/blob/main/docs/platforms.md) name the tests.
 - **By hand.** Orca on the owner's desktop, Narrator on a Windows PC.
 - **To know.**
   - Windows asks for the tree (`WM_GETOBJECT`) at any time: the layer answers without the host, and
@@ -5655,14 +5656,20 @@ that M6d.10a names a crate, M6d.10a2 does.
 - **Goal.** uwui's repository is ready to receive its code. Builds nothing.
 - **When M6d.10a2 begins.** After [M7.2a](stage-7.md#m72a--the-simulations-host-apart) if that one is about to be merged; it never
   waits for it.
-- **M6d.10a1 delivers.** Put to the owner, then recorded: how uwui's ADRs are numbered; uwui's own
-  colour, its type and first meaning, which M6d.11 builds
-  ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md));
-  a matrix of uwui's platforms and functions, each available, experimental, planned or not checked
-  ([ADR-0199](adr/0199-uwuis-targets-tools-and-references-narrowed.md)), which its CI follows, on the
-  platforms that [ADR-0353](adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) keeps;
-  which repository holds the interface's budgets; how the engine keeps a series of compositors for
-  its platform layer; the least of uwui's `AGENTS.md` and roadmap that its first session needs.
+- **M6d.10a1.** Done on 2026-12-26: six decisions of the owner's, each in its ADR. What each asks of
+  M6d.11 is in [its sheet](#m6d11--the-move).
+  - An ADR that moves keeps its number, and uwui's own start at 5001
+    ([ADR-0391](adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md)).
+  - uwui's own colour: one closed type
+    ([ADR-0392](adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md)).
+  - uwui's platforms, on a page that names each function's test, written in uwui's repository
+    ([ADR-0393](adr/0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md)).
+  - Each budget of the interface in the repository of the code that it judges
+    ([ADR-0394](adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md)).
+  - The engine keeps its series of compositors, on its own copy of the tools
+    ([ADR-0395](adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md)).
+  - uwui's rules for agents, its own, written as its code arrives
+    ([ADR-0396](adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md)).
 - **M6d.10a2 delivers.** Put to the owner, then recorded: the crates that leave, on what E1 found, and
   their names, that of the crate that holds the colour among them, each then kept on crates.io by a
   version 0.0.0 at the owner's go
@@ -5720,7 +5727,9 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   then, for each topic, one ADR that supersedes those it replaces, the rule in force stated whole,
   written by one agent and checked by another against the ADRs that it replaces;
   Stage 6d's own ADRs among the topics, D1 among its milestones; the documents that link to a
-  superseded ADR pointed at its successor; the index written again (`scripts/adr-index.py`).
+  superseded ADR pointed at its successor, the comments of the code too
+  ([ADR-0391](adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md)); the index written again
+  (`scripts/adr-index.py`).
 - **Done when.** No ADR in force is amended; each topic's ADR has been checked against those it
   replaces; `scripts/check.sh` passes; the owner has validated the cut of topics.
 - **Measured.** The ADRs in force and their words, before and after.
@@ -5753,8 +5762,28 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   winit, by `cargo tree` as uwui's crates are; the quality bar's scenario of a new major version
   then names that check instead of review
   ([`ROADMAP.md`](ROADMAP.md#architecture-and-stability)).
+- **Delivers too,** decided by M6d.10a1:
+  - The ADRs of uwui's topics, whole, their numbers kept; `scripts/adr-index.py` in both repositories, taking an
+    absolute link to the other's, and a sentence in each index on the numbers that jump or left; the links and
+    the comments of the engine's code that cite an ADR that left, made absolute ([ADR-0391](adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md)).
+  - uwui's `Color`, closed, in place of `LinearColor` and of the token's kind `theme::Color`, OKLCH moved
+    into it, no image changed ([ADR-0392](adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md)).
+  - uwui's `docs/platforms.md`: each cell read again, M6d.8d's tests among them, the script that checks it, the
+    rows of uwui's host from [`compositors.md`](compositors.md)
+    ([ADR-0393](adr/0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md)).
+  - The benchmarks that need uwui's crates alone, with their counters, and a copy of their harness free of the
+    engine's crates; `ui.tree.look` split, its tree and its targets leaving; `render.canvas`, `render.frame` and
+    the `ui.draw` ones stay; the scenarios of architecture and stability that judge uwui's code ([ADR-0394](adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md)). Those that stay, and the examples, read
+    uwui's fonts and texts of test by their paths: they need them otherwise.
+  - The series of compositors in both repositories, each with its rows and its copy of the tools
+    ([ADR-0395](adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md)).
+  - uwui's `AGENTS.md`, by the nine points of
+    [ADR-0396](adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md), and its parts of
+    `ARCHITECTURE.md`, `debt.md`, `glossary.md`, `dependencies.md` and `CONTRIBUTING.md`; the account of this stage taken out of uwui's
+    roadmap.
+- **Size.** Judged at its start, on this list; cut, with the owner, if one session cannot hold it.
 - **Done when.** Both repositories' CI are green; the editor draws as before, in its image tests;
-  the engine's budgets are unchanged.
+  the budgets of both repositories are unchanged.
 - **Measured.** Both CIs' times; the engine's build time.
 
 ### T1 — The tools, ready for agents that write scripts
