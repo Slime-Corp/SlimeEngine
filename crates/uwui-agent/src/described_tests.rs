@@ -1,4 +1,4 @@
-//! The core's messages and the interface's family, each held to its version by its description
+//! The core's messages, the interface's family and the declared actions', each held to its version by its description
 //! (`docs/adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md`).
 //! A change of their messages fails here until their description is written again, and their
 //! version raised where `crate::description` says.
@@ -9,7 +9,7 @@ use schemars::{JsonSchema, schema_for};
 
 use crate::description::{Description, Kind, WRITE_VARIABLE, check};
 use crate::session::{Cancel, Subscription};
-use crate::{CORE_VERSION, Fault, Hello, Level, Welcome, interface};
+use crate::{CORE_VERSION, Fault, Hello, Level, Welcome, actions, interface};
 
 /// Where the families' descriptions are kept.
 fn directory() -> &'static Path {
@@ -63,6 +63,38 @@ fn the_core_is_described() {
         .unwrap_or_else(|error| panic!("{error}"));
 }
 
+#[test]
+fn the_actions_family_is_described() {
+    let mut family = Description::new();
+    for (kind, messages, tag, content) in [
+        (
+            Kind::Request,
+            schema::<actions::Request>(),
+            "method",
+            Some("params"),
+        ),
+        (Kind::Reply, schema::<actions::Reply>(), "reply", None),
+    ] {
+        family
+            .tagged(kind, &messages, tag, content, |_| true)
+            .expect("described");
+    }
+    check(
+        directory(),
+        actions::FAMILY,
+        actions::VERSION,
+        &family,
+        write(),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+    let level = |method: &str, params: &str| {
+        let params = params.parse().expect("JSON");
+        crate::read_call::<actions::Request>(method, params).map(|request| request.asks())
+    };
+    assert_eq!(level("actions/list", r#"{"text": ""}"#), Ok(Level::Look));
+    assert_eq!(level("actions/run", r#"{"name": "a"}"#), Ok(Level::Act));
+}
+
 /// The requests of the interface's family.
 fn interface_requests() -> Description {
     let mut family = Description::new();
@@ -101,8 +133,7 @@ fn the_interface_s_family_is_described() {
 }
 
 /// Every request of the interface's family asks its level: those that read, to look; each action,
-/// to act, but a command by its name, which no agent that the person let in may give. An action or
-/// a request added without its line here fails.
+/// to act. An action or a request added without its line here fails.
 #[test]
 fn every_request_of_the_interface_asks_its_level() {
     let reads = [
@@ -126,7 +157,6 @@ fn every_request_of_the_interface_asks_its_level() {
         ("right", ""),
         ("accept", ""),
         ("cancel", ""),
-        ("command", r#", "name": "undo""#),
     ];
     let level = |method: &str, params: &str| {
         crate::read_call::<interface::Request>(method, params.parse().expect("JSON"))
@@ -138,12 +168,7 @@ fn every_request_of_the_interface_asks_its_level() {
     }
     for (kind, rest) in actions {
         let params = format!(r#"{{"element": "a", "action": {{"kind": "{kind}"{rest}}}}}"#);
-        let asks = if kind == "command" {
-            Level::Everything
-        } else {
-            Level::Act
-        };
-        assert_eq!(level("interface/act", &params), asks, "{kind}");
+        assert_eq!(level("interface/act", &params), Level::Act, "{kind}");
     }
     for line in interface_requests().lines() {
         let method = line.split(' ').nth(1).expect("a method");

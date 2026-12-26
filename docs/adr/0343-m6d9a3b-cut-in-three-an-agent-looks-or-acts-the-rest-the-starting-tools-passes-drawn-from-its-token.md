@@ -8,7 +8,9 @@
   [0340](0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md)
   (how the log tells the tool that drives for the person); superseded in part by
   [0360](0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)
-  (what the person decides of a level, and whom a pass lets in)
+  (what the person decides of a level, and whom a pass lets in) and
+  [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)
+  (a command by its name)
 - Date: 2026-12-24
 
 ## Context

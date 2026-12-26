@@ -29,8 +29,8 @@ pub enum Level {
     Look,
     /// It does what a person could do in the program's window.
     Act,
-    /// It asks what the person lends to no agent too: a command by any name, a run saved or loaded
-    /// at any path, the window that shows the mark minimized. The tool that started the program has
+    /// It asks what the person lends to no agent too: a run saved or loaded at any path, the window
+    /// that shows the mark minimized. The tool that started the program has
     /// it.
     Everything,
 }

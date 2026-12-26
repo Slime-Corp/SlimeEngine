@@ -16,6 +16,8 @@ blake3.workspace = true
 # The token, 128 bits drawn from the system's randomness, and the number of a program's lists
 # (ADR-0122, ADR-0260).
 getrandom.workspace = true
+# The messages of uwui's families, written and read as one (ADR-0386).
+serde.workspace = true
 thiserror.workspace = true
 # The connections accepted and refused.
 tracing.workspace = true
@@ -46,7 +48,3 @@ windows-sys = { workspace = true, features = [
     "Win32_System_Pipes",
     "Win32_System_Threading",
 ] }
-
-[dev-dependencies]
-# The tests' family of messages, written through serde as the engine's are.
-serde.workspace = true

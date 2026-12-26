@@ -92,6 +92,11 @@ editor's other panels come with Stage 6c's next milestones.
   buttons to its gestures over the viewport, `Primary` naming Ctrl, or ⌘ on macOS; and what Blender's way changes of it,
   `editor-blender.keys.kdl`, laid over it when the user chooses it. The shortcuts below write Ctrl
   as Linux and Windows show it.
+- What an agent saw last of the history and of the selection, and what it copied (`src/seen.rs`): its
+  *Undo*, *Redo* and jump in the history, and what it does to the selection, are refused once
+  another changed them, until it reads the history again; and what changes the level, the selection
+  or the level open, while the person types in a field that shows them
+  (`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`).
 - `run(&Program)`: the editor's program, which a game's editor package calls with the game's level,
   key, cooked data and types, and the `editor` example with the yard's. An application of
   `slime-app` whose simulation is the editor's core and whose presentation is its window, both

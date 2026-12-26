@@ -135,6 +135,9 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
 - `Editing`, with the `development` feature: what the simulation of an editor answers besides, which
   `run_editor` runs in place of `run`. A game implements none of it: its run refuses what a tool
   asks of an editor. `edit` answers the requests (`docs/adr/0135-the-editors-program.md`);
+  `actions` tells what it declares and may run now, and `run` runs one for an agent and says what
+  came of it, where a game's are its interface's
+  (`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`);
   `edits_wait` says when those that change the level or the selection wait, with the values that
   tools set and the commands that they apply, as while a person drags a handle, the channel keeping
   them meanwhile (`docs/adr/0161-the-open-step-and-the-handles.md`); `wait` answers a request that
@@ -382,7 +385,8 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
   directory. The prompt and the mark are drawn over the window's image once the captures of the
   frame read it, so that no agent sees them
   (`docs/adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md`).
-  While the prompt shows, an agent's keys (`play/press`), its captures and its minimizing of the
+  While the prompt shows, an agent's keys (`play/press`), its edits of a level or a world, its
+  actions, its captures and its minimizing of the
   window are refused. A run without a window asks no one; in a windowed one, a grant lets its agent
   in only once the presentation's interface shows the mark, and a hello that comes before waits for
   the person. An agent's key let go (`play/release`) is taken still, so that no key stays held.

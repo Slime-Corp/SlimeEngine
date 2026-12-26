@@ -42,9 +42,19 @@ import time
 # The keys that the series types, as Linux's input codes name them (linux/input-event-codes.h),
 # which libei and wlroots' virtual keyboard take, and as X11's keysyms name them, which `xdotool`
 # takes.
-KEYS = {"ctrl": 29, "a": 30, "s": 31, "c": 46, "v": 47, "tab": 15, "enter": 28}
+KEYS = {
+    "ctrl": 29,
+    "a": 30,
+    "s": 31,
+    "c": 46,
+    "v": 47,
+    "space": 57,
+    "backspace": 14,
+    "tab": 15,
+    "enter": 28,
+}
 # The keysyms that `xdotool` takes for the keys whose names are not theirs.
-X11_KEYSYMS = {"tab": "Tab", "enter": "Return"}
+X11_KEYSYMS = {"backspace": "BackSpace", "tab": "Tab", "enter": "Return"}
 # The modifiers' bits in the keymap below, which wlroots' virtual keyboard must be told.
 MODIFIERS = {"ctrl": 4}
 # The primary button, as Linux's input codes name it, which libei and wlroots' virtual pointer take.

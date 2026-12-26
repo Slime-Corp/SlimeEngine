@@ -11,10 +11,12 @@ use std::time::Instant;
 use slime_assets::{AssetId, CookedAssets};
 use slime_channel::Author;
 use slime_world::{Command, PersistentId};
+use uwui::action::Origin;
 use uwui::declaration::Call;
 
 use crate::eyes::Eyes;
 use crate::history::HistoryStep;
+use crate::operation::Operation;
 use crate::program::Lighting;
 use crate::proposal::{Draft, Side, one_line};
 
@@ -49,6 +51,10 @@ pub(crate) struct State {
     pub(crate) unwritten: usize,
     /// What is selected.
     pub(crate) selection: Vec<PersistentId>,
+    /// Whether the person is typing in a field that what is selected, or the level, fills or may
+    /// take away: a name in the hierarchy, a value of the components panel; not a search. The core
+    /// keeps the agents from changing either meanwhile.
+    pub(crate) typing: bool,
     /// The levels opened last, the last first, by their whole paths.
     pub(crate) recent: Vec<PathBuf>,
     /// The file of the user's state directory that keeps which keys the user chose, Blender's way
@@ -95,11 +101,11 @@ pub(crate) struct State {
     pub(crate) console_revision: u64,
     /// Whether Play ran since the program started: the window shows the console then.
     pub(crate) played: bool,
-    /// What the editor copied last ([`Editor::copy`](crate::Editor::copy)), which it pastes
+    /// What the person copied last ([`Editor::copy`](crate::Editor::copy)), which they paste
     /// without a window, and which the window puts on the system's clipboard
     /// (`docs/adr/0162-creating-copying-and-arranging.md`).
     pub(crate) clipboard: Option<String>,
-    /// How many copies the editor made, counted up at each, so that the window puts each on the
+    /// How many copies the person made, counted up at each, so that the window puts each on the
     /// system's clipboard once.
     pub(crate) copies: u64,
     /// What the window asks of the core, which the core answers at its next update.
@@ -116,6 +122,34 @@ pub(crate) struct State {
     /// What the user hid and locked in the level open, forgotten when another opens
     /// (`docs/adr/0169-the-eye-and-the-lock.md`).
     pub(crate) eyes: Eyes,
+}
+
+impl State {
+    /// The operations that find nothing to do now or may, by their names, each with why it cannot
+    /// run, none when it can: what the window's menus grey and agents are told.
+    pub(crate) fn unavailable(&self) -> [(&'static str, Option<&'static str>); 2] {
+        let why = |steps: &[ShownStep], why| steps.is_empty().then_some(why);
+        [
+            (
+                Operation::EditUndo.name(),
+                why(&self.done, "no step is done"),
+            ),
+            (
+                Operation::EditRedo.name(),
+                why(&self.undone, "no step is undone"),
+            ),
+        ]
+    }
+}
+
+/// What the actions of `author` on the window's interface are of: an author that nobody knows is an
+/// agent of no session, and never taken for the person.
+pub(crate) fn origin_of(author: Option<&Author>) -> Origin {
+    match author {
+        Some(Author::Person) => Origin::Person,
+        Some(Author::Agent(agent)) => Origin::Agent(agent.session),
+        _ => Origin::Agent(0),
+    }
 }
 
 /// How many lines of the game's log the console keeps.
@@ -328,8 +362,6 @@ pub(crate) enum Request {
     },
     /// The level written back to its file.
     Write,
-    /// The operations, listed.
-    Operations,
     /// Where the game that Play runs listens, and its token.
     Played,
     /// An operation to run.
@@ -446,6 +478,7 @@ mod tests {
                 label,
                 made,
                 moved: None,
+                recovered: false,
             });
             assert_eq!(ShownStep::follow(&mut shown, steps), changes, "{now:?}");
             if stays {

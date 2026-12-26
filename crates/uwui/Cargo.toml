@@ -18,16 +18,19 @@ editor-look = []
 # `host::Person`: a person's input given without a time nor a target, for tests and benchmarks
 # alone, so that a host has one way to give input, `Ui::event` (ADR-0253).
 test-input = []
-# `agents`: the answers to the interface's family, whose messages `uwui-agent` holds, given to the
-# host that serves agents; it serves nothing by itself, and a build for shipping leaves it out
-# (ADR-0246, ADR-0259).
-agents = ["dep:uwui-agent"]
+# `agents`: the answers to the families of the interface and of the declared actions, whose messages
+# `uwui-agent` holds, given to the host that serves agents; it serves nothing by itself. Each
+# application chooses whether its shipped build has it (ADR-0246, ADR-0259, ADR-0386).
+agents = ["dep:serde_json", "dep:uwui-agent"]
 
 [dependencies]
 # Text shaped, ordered, broken into lines and laid out, the fonts found by fontique, which parley
 # re-exports; fontique named for its feature that loads fontconfig at run time (ADR-0136).
 fontique.workspace = true
 parley.workspace = true
+# The JSON Schema of a declared action's arguments, and their values, with the feature `agents`
+# (ADR-0386).
+serde_json = { workspace = true, optional = true }
 # The writing system of each character, by which the system's font found for it is named.
 icu_properties.workspace = true
 # The colors of what a display list draws, as every crate that holds a color names them (ADR-0045).

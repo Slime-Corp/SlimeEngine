@@ -116,9 +116,8 @@ The tools, each described to the agent by the server itself, with its parameters
   person gave this agent lets it in at once. `stop_game` detaches from it, and it runs on. One
   program at a time, started or attached to. An attached program lets the agent look alone, or act
   as a person could in its window, as the person chose: `attach_program` says which, and the person
-  changes it at any time at the mark in the program's window. It refuses a command by its name,
-  `save_game`, `load_game` and `minimize_game`, which only the server that started the program may
-  ask
+  changes it at any time at the mark in the program's window. It refuses `save_game`, `load_game`
+  and `minimize_game`, which only the server that started the program may ask
   ([ADR-0343](../../docs/adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md),
   [ADR-0360](../../docs/adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)).
 - `game_state`, `pause`, `resume`, `step` and `set_speed`: the host's controls of game time, and the
@@ -170,7 +169,7 @@ The tools, each described to the agent by the server itself, with its parameters
   (`docs/adr/0152-the-dev-overlay-on-the-engines-interface.md`), or drops one that drags onto
   another, at a place from its top to its bottom, as a row of the editor's hierarchy onto another
   (`docs/adr/0168-rearranging-the-hierarchy.md`); menus, their bar and floating
-  panels are pressed as buttons are; or it moves the focus, accepts, cancels or gives a command, as
+  panels are pressed as buttons are; or it moves the focus, accepts or cancels, as
   keys do; `capture_element` gives the part of the image where one shows; `element_style` says
   where the code that wrote an element's own style is, each call's file, line and column, with the
   fields that it set, each with its state and the theme's token that gives its value, if any.
@@ -210,10 +209,13 @@ The tools, each described to the agent by the server itself, with its parameters
   changes nothing until they keep it, open to an agent that only looks; and what became of it, at
   once or, with `wait`, in seconds, at most 50, once they answered
   (`docs/adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md`).
-- `list_operations` and `run_operation`: an editor's operations, every action that its menus, its
-  shortcuts and its palette run, listed with their parameters and what they change, and one run
-  by its name with its arguments, as a person runs it
-  (`docs/adr/0156-the-editors-window-and-its-operations.md`). An editor that the server started
+- `list_actions` and `run_action`: the actions that the program declares, an editor's operations or
+  what a game's interface declares, listed by their names, or whole, with the schemas of their
+  arguments, for those that a text finds; and one run by its name, which tells whether it is done,
+  started or handed to the program, and the steps that an undo took back, with their authors. An
+  action of the person's alone is refused, and one of the window's in a run without one. `played:
+  true` asks the game that the editor plays, once `drive_played_game` drives it
+  (`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`). An editor that the server started
   opens no dialog of the system, which an agent could not see: *Open a level…* waits for the
   level's path, typed in its field, or the agent gives it `file.open`
   (`docs/adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md`).
@@ -288,7 +290,8 @@ of *Hunna Wood*'s zone, changes one of the game's components, creates an entity 
 another, undoes, redoes and writes the zone; it needs the zone cooked, and `scripts/check.sh` runs
 it with the tests that read the zone. `tests/compositor.rs` starts the `editor` example on a copy of the yard in a compositor of the
 series and, where the compositor takes input, moves the pointer into its window and makes a round
-trip through the system's clipboard with keys typed through the compositor
+trip through the system's clipboard with keys typed through the compositor, and
+checks that no agent changes the field meanwhile
 (`docs/adr/0195-a-series-of-headless-compositors.md`); `scripts/compositors.sh` runs it in each, and
 reads the editor's log, which it names. `tests/resources.rs` is a measure, not a check: it drives
 `hunnawood-editor` in a window on a copy of the zone, then the game, and reads their memory, their

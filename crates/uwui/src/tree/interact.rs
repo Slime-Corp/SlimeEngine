@@ -15,7 +15,7 @@ use super::meaning::Mark;
 use super::{Element, ElementId, ElementState, ItemMark, Kind, LayoutDirection, Node, Place, Ui};
 use crate::DocumentErrors;
 use crate::action::{Action, ActionKind, Intent, Origin, SurfaceInput};
-use crate::declaration::{Actions, Asks, Call, Declaration};
+use crate::declaration::{Actions, Call, Declaration};
 use crate::host::TargetId;
 use crate::shortcuts::{self, Binding, Platform, Shortcuts};
 use crate::style::Display;
@@ -1339,6 +1339,14 @@ impl Ui {
         {
             return;
         }
+        // Nor does it take the focus from a field that the person is typing in: what it holds would be
+        // committed half typed, and the keys that follow would go elsewhere.
+        if self.interaction.origin.is_agent()
+            && self.interaction.of(t).focus != id
+            && self.typing_in(t)
+        {
+            return;
+        }
         // An agent never takes the focus from a person's root.
         if self
             .interaction
@@ -1352,8 +1360,8 @@ impl Ui {
             // A field that the focus leaves commits what the user typed; its caret goes, and its
             // input ends.
             if Some(before) != id && self.node(before).is_some_and(|node| node.field.is_some()) {
-                // What a field holds uncommitted the person typed: an agent's value commits at once.
-                self.as_origin(Origin::Person, |ui| ui.commit(before));
+                // The person's, who alone leaves a field half typed: an agent's value commits at once.
+                self.commit(before);
                 self.mark_paint(before);
                 self.interaction.of_mut(t).told.input_ended();
                 self.drop_field_reads(t);
@@ -1377,6 +1385,17 @@ impl Ui {
             });
             self.mark_paint(id);
         }
+    }
+
+    /// Whether the person is typing in the field that holds the focus of `target`: what they changed
+    /// there, or what an input method composes, is not committed yet. An agent's value, committed at
+    /// once, never counts. What a program does for an agent then leaves that field as it is: the
+    /// interface keeps its focus from an agent ([`Ui::as_origin`]), and the program, what would take
+    /// the field away.
+    pub fn typing_in(&self, target: TargetId) -> bool {
+        self.focus_in(target)
+            .and_then(|focus| self.node(focus)?.field.as_ref())
+            .is_some_and(|field| field.is_half_typed())
     }
 
     /// Takes the actions that the program declares, in place of those before: what the shortcuts,
@@ -1452,6 +1471,12 @@ impl Ui {
         self.interaction.unavailable.get(name).map(String::as_str)
     }
 
+    /// Why each action that the program said cannot run now cannot, by its name.
+    #[cfg(feature = "agents")]
+    pub(crate) fn all_unavailable(&self) -> &HashMap<String, String> {
+        &self.interaction.unavailable
+    }
+
     /// `id` was given an action to run, another, or none any more: it shows disabled if that one
     /// cannot run now.
     pub(super) fn grey_as_its_action(&mut self, id: ElementId) {
@@ -1515,14 +1540,22 @@ impl Ui {
     }
 
     /// Whether `origin` may have the program run `call`: one that this interface's set declares,
-    /// and, for an agent, that does not ask the person ([`Asks::Person`]).
+    /// and, for an agent, that does not ask the person
+    /// ([`Asks::Person`](crate::declaration::Asks::Person)).
     pub(crate) fn may_run(&self, call: &Call, origin: Origin) -> bool {
         let actions = &self.interaction.actions_declared;
-        actions.declares(call)
-            && !(origin.is_agent()
-                && actions
-                    .get(call.name())
-                    .is_none_or(|declared| declared.asks() == Asks::Person))
+        // An interface has the program's window.
+        actions.declares(call) && actions.allowed(call.name(), origin, true).is_ok()
+    }
+
+    /// Whether an element that is the person's alone ([`Element::guarded`](super::Element::guarded))
+    /// runs the action `name` now: an agent that ran it by its name would go round the guard.
+    #[cfg(feature = "agents")]
+    pub(crate) fn guards_action(&self, name: &str) -> bool {
+        self.running().any(|(id, node)| {
+            let runs = node.element.runs.as_ref();
+            runs.is_some_and(|call| call.name() == name) && self.is_guarded(id)
+        })
     }
 
     /// Whether the agents that the person lets act may have the program run `call`.

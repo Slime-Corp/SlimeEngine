@@ -19,6 +19,7 @@ mod proposal;
 mod proposal_bar;
 mod recent;
 mod saving;
+mod seen;
 mod session;
 mod shared;
 mod signature;

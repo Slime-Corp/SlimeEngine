@@ -341,6 +341,11 @@ impl Field {
         true
     }
 
+    /// Whether it holds what the user typed and has not committed.
+    pub(crate) fn is_half_typed(&self) -> bool {
+        self.edited || self.compose.is_some()
+    }
+
     /// Commits what the field of `kind` holds, as [`Ui::commit`] says: gives the value committed,
     /// if the user changed it, and whether its text changed, to be laid out again. What an input
     /// method composes is kept as typed.

@@ -6942,3 +6942,29 @@ btrfs without compression.
 
 `build-override` kept `debug = true` in these runs; [ADR-0385](adr/0385-debug-builds-with-line-tables-only-a-profile-for-the-debugger.md)
 gives it the line tables too, which was not timed apart.
+
+## M6d.9b2, the declared actions as tools
+
+The start of the engine's MCP server, then of the `editor` example without a window through it, on the
+yard, on 2026-12-26, on the Ryzen 7 7800X3D: release builds, 40 runs of each in five series, before
+and after in turn, the load between 5.2 and 5.6 for 16 threads. Before is `d3fbc7a5`, whose tools are
+`list_operations` and `run_operation`; after is M6d.9b2's tree, with `list_actions` and `run_action`. Each
+figure is a median, with the quartiles where they differ from it.
+
+| What | Before | After |
+|---|---|---|
+| Server started and initialized | 1.36 ms (1.31 to 1.44) | 1.38 ms (1.34 to 1.44) |
+| Its tools listed, since the start | 1.67 ms (1.62 to 1.76) | 1.70 ms (1.65 to 1.76) |
+| The tools' list | 30,716 bytes | 32,886 bytes |
+| The server's memory (Pss) | 4.88 MiB | 5.13 MiB |
+| `start_game` answered, the editor listening | 1.94 ms (1.87 to 1.99) | 1.96 ms (1.88 to 2.05) |
+| The editor's actions listed | 16.1 ms (15.9 to 16.3) | 16.3 ms (15.9 to 16.5) |
+| Their list, as the agent reads it | 3,403 bytes | 1,898 bytes |
+| The editor's memory (Pss) | 12.77 MiB | 13.00 MiB |
+
+The start is the same within its spread. The list waits for the editor's next frame, which its run
+without a window paces. The tools' list grows by the two tools' results, told in their descriptions,
+and by MCP's hints; 100 of its bytes, which say more of what is refused, came after the runs.
+
+The feature `agents` adds 1,026.5 KiB, 6.9 %, to `uwui-desktop`'s `application` example, a release
+build stripped: from 15,338,560 to 16,389,728 bytes.

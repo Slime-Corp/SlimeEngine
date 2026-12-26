@@ -9,7 +9,7 @@ engine's MCP server, tests, and later the editor
 The engine's families on the session of uwui's core for agents (`uwui-agent`,
 `docs/adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md`), carried by
 uwui's channel for agents (`uwui-channel`) since M6d.9a3a2b: `play`,
-`world`, `editing` and `interface`, each at its version (`FAMILIES`). They hold the host's
+`world`, `editing`, `interface` and `actions`, each at its version (`FAMILIES`). They hold the host's
 controls (pause, resume, speed, steps, stop), the game's window minimized
 (`docs/adr/0187-a-hidden-window-at-rest.md`), commands that set
 a part of a component, the world's commands applied from their texts, which an editor sends the game
@@ -21,9 +21,12 @@ of its views read and changed (`docs/adr/0127-the-settings-of-a-view.md`), its r
 saved to a file and loaded from one (`docs/adr/0125-saves-per-scene.md`), and an editor's requests
 (`Request::Edit`): steps of commands as text, undo and redo, its history, its journal by pages,
 waiting at its end for the entries written next, its selection
-and its level written back (`docs/adr/0135-the-editors-program.md`), its operations listed and run
-by name (`docs/adr/0156-the-editors-window-and-its-operations.md`), and where the game that it plays
-listens, with a pass into it (`docs/adr/0165-editing-while-playing.md`). The interface's family is
+and its level written back (`docs/adr/0135-the-editors-program.md`), and where the game that it plays
+listens, with a pass into it (`docs/adr/0165-editing-while-playing.md`). The family of the declared
+actions is uwui's, `uwui_agent::actions`, re-exported as `actions`, carried as `Request::Actions` and
+`Reply::Actions`: an editor's operations, or what a game's interface declares, listed and run by name
+(`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`).
+The interface's family is
 uwui's own: its messages are `uwui_agent::interface`'s, re-exported as `interface`, carried as
 `Request::Interface` and `Reply::Interface`, and `uwui` answers them with its feature `agents`
 (`docs/adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md`):

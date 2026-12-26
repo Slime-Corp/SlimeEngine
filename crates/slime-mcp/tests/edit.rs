@@ -57,6 +57,185 @@ fn log_cursor(session: &mut Session, arguments: serde_json::Value) -> String {
         .to_owned()
 }
 
+/// What an action that goes on after its answer is told.
+const STARTED: &str = "started: it goes on after this answer";
+
+/// The operations that make a step, each with its arguments, what is selected first, and the
+/// operations run before it, which it needs.
+fn steps() -> Vec<(
+    &'static str,
+    serde_json::Value,
+    &'static str,
+    Vec<&'static str>,
+)> {
+    let bare = |name, selected| (name, json!({}), selected, vec![]);
+    let after = |name, selected, before| (name, json!({}), selected, vec![before]);
+    vec![
+        bare("edit.create", "yard/lamp 3"),
+        bare("edit.delete", "yard/lamp 3"),
+        bare("edit.duplicate", "yard/lamp 3"),
+        after("edit.paste", "yard/lamp 3", "edit.copy"),
+        bare("edit.group", "yard/lamp 3"),
+        after("edit.repeat", "yard/lamp 3", "edit.nudge_left"),
+        bare("edit.nudge_left", "yard/lamp 3"),
+        bare("edit.nudge_right", "yard/lamp 3"),
+        bare("edit.nudge_forward", "yard/lamp 3"),
+        bare("edit.nudge_back", "yard/lamp 3"),
+        bare("edit.nudge_up", "yard/lamp 3"),
+        bare("edit.nudge_down", "yard/lamp 3"),
+        (
+            "edit.place",
+            json!({ "prefab": "lamp.scene" }),
+            "yard/lamp 3",
+            vec![],
+        ),
+        // Lamp 2 stands on the sample's floor.
+        after("edit.drop", "yard/lamp 2", "edit.nudge_up"),
+        after("edit.drop_bottom", "yard/lamp 2", "edit.nudge_up"),
+        bare("hierarchy.move_up", "yard/lamp 2"),
+        bare("hierarchy.move_down", "yard/lamp 2"),
+        bare("hierarchy.indent", "yard/lamp 3"),
+        after("hierarchy.outdent", "yard/lamp 3", "hierarchy.indent"),
+        ("file.new_part", json!({ "name": "north" }), "yard", vec![]),
+        // The file that the one before made, made again.
+        (
+            "hierarchy.move_to_file",
+            json!({ "file": "north" }),
+            "yard/lamp 3",
+            vec!["edit.redo"],
+        ),
+    ]
+}
+
+/// The names that a line of `list_actions` gives after `family`.
+fn names<'a>(said: &'a str, family: &str) -> Vec<&'a str> {
+    let line = said
+        .lines()
+        .find_map(|line| line.strip_prefix(family)?.strip_prefix(": "));
+    line.map_or(Vec::new(), |names| names.split(", ").collect())
+}
+
+/// Every operation of the editor run by the agent without a window, by its name: those that make a
+/// step undone as a person undoes them, the level then as it was; those that work in the window
+/// alone, and the person's, refused saying so; none forgotten. Ends the editor, by the last.
+fn every_operation(session: &mut Session, level: &str) {
+    let (said, _) = session.tool("list_actions", json!({}));
+    // Every family's line, before those of what cannot run now.
+    let (declared, _) = said[0].split_once("\nnot now:\n").expect("some barred");
+    let mut left: Vec<&str> = declared
+        .lines()
+        .filter_map(|line| line.split_once(": "))
+        .flat_map(|(_, names)| names.split(", "))
+        .collect();
+    assert!(left.len() > steps().len(), "{said:?}");
+    let mut taken = |name: &str| {
+        let at = left.iter().position(|each| *each == name);
+        left.remove(at.unwrap_or_else(|| panic!("{name} declared once")));
+    };
+    let run = |session: &mut Session, name: &str, arguments: &serde_json::Value| {
+        let (said, _) = session.tool(
+            "run_action",
+            json!({ "name": name, "arguments": arguments }),
+        );
+        said[0].clone()
+    };
+
+    let mut alone = names(&said[0], "window");
+    let persons = [names(&said[0], "settings"), names(&said[0], "agents")].concat();
+    assert_eq!(persons.len(), 4, "{persons:?}");
+    alone.extend(&persons);
+    let why = [
+        "it works on what the program's window shows, and this run has no window",
+        "the person's alone",
+    ];
+    let told: Vec<&str> = why.iter().flat_map(|why| names(&said[0], why)).collect();
+    let mut barred = told.clone();
+    barred.sort_unstable();
+    let mut expected = alone.clone();
+    expected.sort_unstable();
+    assert_eq!(barred, expected, "listed as barred");
+    for name in alone {
+        let (said, result) = session.try_tool("run_action", json!({ "name": name }));
+        assert_eq!(result["isError"], json!(true), "{name}: {said:?}");
+        let why = if persons.contains(&name) {
+            "the person's alone"
+        } else {
+            "this run has no window"
+        };
+        assert!(said[0].contains(why), "{name}: {said:?}");
+        taken(name);
+    }
+
+    // What the level holds, by its entities and where the lamps that the operations move stand.
+    let state = |session: &mut Session| {
+        let mut said = session.tool("list_entities", json!({ "filter": "" })).0;
+        for lamp in ["yard/lamp 2", "yard/lamp 3"] {
+            said.extend(session.tool("inspect_entity", json!({ "entity": lamp })).0);
+        }
+        said
+    };
+    let done = |session: &mut Session| {
+        let (said, _) = session.tool("editor_history", json!({}));
+        let steps = said[0].lines().find_map(|line| {
+            line.strip_prefix("steps done, the oldest first: ")
+                .map(|steps| steps.matches("; ").count() + 1)
+        });
+        steps.expect("steps")
+    };
+    for (name, arguments, selected, before) in steps() {
+        session.tool("select", json!({ "selection": [selected] }));
+        let (was, stood) = (state(session), done(session));
+        for name in before {
+            run(session, name, &json!({}));
+        }
+        // A step done again selects what it selected.
+        session.tool("select", json!({ "selection": [selected] }));
+        let ran = done(session);
+        assert_eq!(run(session, name, &arguments), "done", "{name}");
+        assert_eq!(done(session), ran + 1, "{name}: one step");
+        let undone = run(session, "edit.undo", &json!({}));
+        assert!(undone.starts_with("done\nundone: "), "{name}: {undone}");
+        assert!(undone.ends_with(", made by you"), "{name}: {undone}");
+        if ran > stood {
+            run(session, "edit.go_to_step", &json!({ "steps": stood }));
+        }
+        assert_eq!(state(session), was, "{name}: undone");
+        taken(name);
+    }
+
+    // The others, played above for some.
+    session.tool("select", json!({ "selection": ["yard/lamp 3"] }));
+    for (name, arguments) in [
+        ("edit.copy", json!({})),
+        ("edit.redo", json!({})),
+        ("edit.select_none", json!({})),
+        ("file.save", json!({})),
+        ("file.open", json!({ "path": level })),
+    ] {
+        assert!(run(session, name, &arguments).starts_with("done"), "{name}");
+        taken(name);
+    }
+    for name in [
+        "edit.undo",
+        "edit.go_to_step",
+        "play.start",
+        "play.pause",
+        "play.step",
+        "play.speed",
+        "play.stop",
+        "file.quit",
+    ] {
+        taken(name);
+    }
+    assert_eq!(run(session, "file.quit", &json!({})), STARTED);
+    assert_eq!(left, [""; 0], "operations that this session runs not");
+    let started = std::time::Instant::now();
+    while !session.try_tool("game_state", json!({})).0[0].contains("the game ended") {
+        assert!(started.elapsed() < Duration::from_secs(30), "it quits");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 fn main() {
     let server = server();
     let target = server.parent().expect("the target directory");
@@ -184,26 +363,24 @@ fn main() {
         "undone: {said}"
     );
     // Undone by the operation's name, as a person undoes it from the menu or with Ctrl+Z.
-    let (said, _) = session.tool("list_operations", json!({}));
+    let (said, _) = session.tool("list_actions", json!({ "text": "open" }));
     assert!(
-        said[0].contains("edit.undo: Undo; changes the history")
-            && said[0].contains("file.open (path): Open a level; changes the file"),
+        said[0].contains("edit.undo undoes the last thing done")
+            && said[0].contains("file.open — Open a level: ")
+            && said[0].contains(r#""path":{"description":"#),
         "{said:?}"
     );
-    let (said, _) = session.tool("run_operation", json!({ "name": "edit.undo" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "edit.undo" }));
+    assert_eq!(said, ["done\nundone: \"Light the yard\", made by you"]);
     let (said, _) = session.tool("list_entities", json!({ "filter": "torch" }));
     assert!(!said[0].contains("yard/torch-0rdx"), "undone: {said:?}");
     // Without a window, the window's operations are refused, and no step enters the history.
-    let (said, result) = session.try_tool("run_operation", json!({ "name": "view.palette" }));
+    let (said, result) = session.try_tool("run_action", json!({ "name": "view.palette" }));
     assert_eq!(result["isError"], json!(true), "{said:?}");
-    assert!(said[0].contains("needs the editor's window"), "{said:?}");
-    let (said, result) = session.try_tool(
-        "run_operation",
-        json!({ "name": "file.open", "arguments": [] }),
-    );
+    assert!(said[0].contains("this run has no window"), "{said:?}");
+    let (said, result) = session.try_tool("run_action", json!({ "name": "file.open" }));
     assert_eq!(result["isError"], json!(true), "{said:?}");
-    assert!(said[0].contains("takes 1 arguments"), "{said:?}");
+    assert!(said[0].contains("needs `path`"), "{said:?}");
     session.tool("redo", json!({}));
     let (said, _) = session.tool("editor_history", json!({}));
     assert!(
@@ -219,7 +396,7 @@ fn main() {
     for what in [
         "made a step of 4 commands",
         "set `translation.x` of `Transform` of \"yard/lamp 2\"",
-        "ran the operation \"edit.undo\"",
+        "asked for \"edit.undo\"",
         "did a step again",
     ] {
         assert!(
@@ -314,8 +491,8 @@ fn main() {
     assert!(said[0].starts_with("next: "), "{said:?}");
     assert!(said[1].starts_with("# select\nselection = "), "{said:?}");
     session.tool("select", json!({ "selection": ["yard/torch-0rdx"] }));
-    let (said, _) = session.tool("run_operation", json!({ "name": "file.save" }));
-    assert_eq!(said, [written_whole.as_str()]);
+    let (said, _) = session.tool("run_action", json!({ "name": "file.save" }));
+    assert_eq!(said, [format!("done\n{written_whole}")]);
     let (said, _) = session.tool("editor_history", json!({}));
     assert!(
         said[0].contains("steps that the level's file does not hold: 0;"),
@@ -418,7 +595,7 @@ fn main() {
         json!({ "label": "Put a lamp up", "commands": over_the_floor, "selection": ["yard/lamp 2"] }),
     );
     assert!(lamp(&mut session, "lamp 2").contains("y = 3.0"));
-    let (said, _) = session.tool("run_operation", json!({ "name": "edit.drop" }));
+    let (said, _) = session.tool("run_action", json!({ "name": "edit.drop" }));
     assert_eq!(said, ["done"]);
     let (said, _) = session.tool("editor_history", json!({}));
     assert!(said[0].contains("\"Drop on what lies below\""), "{said:?}");
@@ -438,7 +615,7 @@ fn main() {
         ("edit.copy", ""),
         ("edit.paste", "Paste"),
     ] {
-        let (said, _) = session.tool("run_operation", json!({ "name": name }));
+        let (said, _) = session.tool("run_action", json!({ "name": name }));
         assert_eq!(said, ["done"], "{name}");
         if label.is_empty() {
             continue;
@@ -457,8 +634,8 @@ fn main() {
     // A lamp placed by its prefab's source file, as the palette of prefabs places it; the history
     // gone one step back, then forth (`docs/adr/0163-placing-prefabs-and-the-history-panel.md`).
     let (said, _) = session.tool(
-        "run_operation",
-        json!({ "name": "edit.place", "arguments": ["lamp.scene"] }),
+        "run_action",
+        json!({ "name": "edit.place", "arguments": { "prefab": "lamp.scene" } }),
     );
     assert_eq!(said, ["done"]);
     let (said, _) = session.tool("editor_history", json!({}));
@@ -469,14 +646,14 @@ fn main() {
     // Placed again by its asset ID, as the palette places it, where the lamp just placed stands;
     // the level itself, and what the cooked data does not hold, refused.
     let (said, _) = session.tool(
-        "run_operation",
-        json!({ "name": "edit.place", "arguments": [LAMP] }),
+        "run_action",
+        json!({ "name": "edit.place", "arguments": { "prefab": LAMP } }),
     );
     assert_eq!(said, ["done"]);
     for refused in ["yard.scene", "nothing.scene"] {
         let (said, result) = session.try_tool(
-            "run_operation",
-            json!({ "name": "edit.place", "arguments": [refused] }),
+            "run_action",
+            json!({ "name": "edit.place", "arguments": { "prefab": refused } }),
         );
         assert_eq!(result["isError"], json!(true), "{refused}: {said:?}");
         assert!(
@@ -491,12 +668,15 @@ fn main() {
         .nth(1)
         .and_then(|rest| rest.lines().next())
         .map_or(0, |steps| steps.matches('"').count() / 2);
-    for (steps, placed) in [(done - 1, false), (done, true)] {
+    for (steps, placed, moved) in [(done - 1, false, "undone"), (done, true, "done again")] {
         let (said, _) = session.tool(
-            "run_operation",
-            json!({ "name": "edit.go_to_step", "arguments": [steps.to_string()] }),
+            "run_action",
+            json!({ "name": "edit.go_to_step", "arguments": { "steps": steps } }),
         );
-        assert_eq!(said, ["done"]);
+        assert_eq!(
+            said,
+            [format!("done\n{moved}: \"Place a prefab\", made by you")]
+        );
         let (said, _) = session.tool("editor_history", json!({}));
         // The last of the line of the steps done.
         let last_done = said[0]
@@ -512,8 +692,8 @@ fn main() {
     let (said, result) = session.try_tool("drive_played_game", json!({ "played": true }));
     assert_eq!(result["isError"], json!(true), "{said:?}");
     assert!(said[0].contains("no game plays"), "{said:?}");
-    let (said, _) = session.tool("run_operation", json!({ "name": "play.start" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "play.start" }));
+    assert_eq!(said, [STARTED]);
     let played = |session: &mut Session, what: &str| {
         let started = std::time::Instant::now();
         loop {
@@ -623,8 +803,8 @@ fn main() {
     // (`docs/adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md`).
     session.tool("drive_played_game", json!({ "played": false }));
     played(&mut session, "Play: game time paused, at the speed 1");
-    let (said, _) = session.tool("run_operation", json!({ "name": "play.pause" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "play.pause" }));
+    assert_eq!(said, [format!("{STARTED}\nit resumes")]);
     played(&mut session, "Play: game time runs, at the speed 1");
     session.tool("drive_played_game", json!({ "played": true }));
     session.tool("resume", json!({}));
@@ -635,22 +815,34 @@ fn main() {
         in_editor.contains("y = 4.0") && !in_editor.contains("z = 9.0"),
         "{in_editor}"
     );
-    for (name, arguments) in [
-        ("play.pause", vec![]),
-        ("play.step", vec![]),
-        ("play.speed", vec!["0.5"]),
+    for (name, arguments, told) in [
+        ("play.pause", json!({}), "\nit pauses"),
+        ("play.step", json!({}), ""),
+        ("play.speed", json!({ "speed": 0.5 }), ""),
     ] {
         let (said, _) = session.tool(
-            "run_operation",
+            "run_action",
             json!({ "name": name, "arguments": arguments }),
         );
-        assert_eq!(said, ["done"], "{name}");
+        assert_eq!(said, [format!("{STARTED}{told}")], "{name}");
     }
+    let (said, result) = session.try_tool(
+        "run_action",
+        json!({ "name": "play.speed", "arguments": { "speed": 1e9 } }),
+    );
+    assert_eq!(result["isError"], json!(true), "{said:?}");
+    assert!(said[0].contains("from 0.01 to 100"), "{said:?}");
     // Stopped while the game's tools drive it: the first that finds it gone points them back at
     // the editor, once the game, which says that it stopped meanwhile, closed its channel.
     session.tool("drive_played_game", json!({ "played": true }));
-    let (said, _) = session.tool("run_operation", json!({ "name": "play.stop" }));
-    assert_eq!(said, ["done"]);
+    // The game's own actions, none without a window, and the editor's all along.
+    let (said, _) = session.tool("list_actions", json!({ "played": true }));
+    assert_eq!(
+        said,
+        ["the game that the editor plays:", "no action on this page"]
+    );
+    let (said, _) = session.tool("run_action", json!({ "name": "play.stop" }));
+    assert_eq!(said, [STARTED]);
     let started = std::time::Instant::now();
     loop {
         let (said, result) = session.try_tool("game_state", json!({}));
@@ -670,14 +862,14 @@ fn main() {
         "select",
         json!({ "selection": ["yard/lamp 1/post", "yard/lamp 3"] }),
     );
-    let (said, result) = session.try_tool("run_operation", json!({ "name": "edit.group" }));
+    let (said, result) = session.try_tool("run_action", json!({ "name": "edit.group" }));
     assert_eq!(result["isError"], json!(true), "{said:?}");
     assert!(said[0].contains("belongs to a placement"), "{said:?}");
     // A lamp moved into the one above it and out again by the keys' operations, each a step
     // (`docs/adr/0168-rearranging-the-hierarchy.md`).
     session.tool("select", json!({ "selection": ["yard/lamp 3"] }));
     for name in ["hierarchy.indent", "hierarchy.outdent"] {
-        let (said, _) = session.tool("run_operation", json!({ "name": name }));
+        let (said, _) = session.tool("run_action", json!({ "name": name }));
         assert_eq!(said, ["done"], "{name}");
     }
     let (said, _) = session.tool("editor_history", json!({}));
@@ -686,7 +878,7 @@ fn main() {
             && said[0].contains("Move out of the parent"),
         "{said:?}"
     );
-    session.tool("stop_game", json!({}));
+    every_operation(&mut session, &level.display().to_string());
 
     drop(session);
     let status = child.wait().expect("the server ends");

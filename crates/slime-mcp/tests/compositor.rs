@@ -1,10 +1,11 @@
 //! How the editor's window adapts to a compositor of the series
 //! (`docs/adr/0195-a-series-of-headless-compositors.md`): it starts the `editor` example on a copy
 //! of the yard through the engine's MCP server and, where the compositor takes input, moves the
-//! pointer into the window, which then shows a cursor, types a key into the palette's field, and
-//! makes a round trip through the system's clipboard: a text given to the field, selected and
-//! copied with Ctrl+A and Ctrl+C, the field emptied, then the text pasted with Ctrl+V, as a person
-//! types them, through the compositor.
+//! pointer into the window, which then shows a cursor, types a text into the palette's field, and
+//! makes a round trip through the system's clipboard: the text selected and copied with Ctrl+A and
+//! Ctrl+C, the field emptied with Backspace, then the text pasted with Ctrl+V, as a person types
+//! them, through the compositor. The person's keys do it all, since an agent does nothing to a
+//! window while the person types in one of its fields: the session checks that too.
 //!
 //! `scripts/compositors.sh` runs it in each compositor of the series, with `WAYLAND_DEBUG` set, so
 //! that the editor's log holds the protocols that it used: the script reads them there, and this
@@ -35,8 +36,10 @@ use serde_json::json;
 use interface::{act, path_of};
 use session::{Session, server};
 
-/// The text that goes through the clipboard: a person's, with a space.
-const COPIED: &str = "slime clipboard";
+/// The text that goes through the clipboard, with a space, and the keys that type it, among those
+/// that `scripts/compositor-input.py` knows.
+const COPIED: &str = "a sac";
+const COPIED_KEYS: [&str; 5] = ["a", "space", "s", "a", "c"];
 
 /// Gives the compositor a person's input, through the tool of its family.
 fn input(workspace: &Path, arguments: &[&str]) {
@@ -61,14 +64,18 @@ fn holding(session: &mut Session, path: &str) -> String {
         .map_or_else(String::new, |(text, _)| text.to_owned())
 }
 
-/// What the field at `path` holds once it holds a text, which a key typed through the compositor
-/// gives it at the frame after; none if it holds none within 3 s.
-fn filled(session: &mut Session, path: &str) -> Option<String> {
-    (0..30).find_map(|_| {
-        let text = holding(session, path);
+/// What the field at `path` holds once it holds `text`, which the keys typed through the compositor
+/// give it at the frames after; what it holds at the end if that is not so within 3 s.
+fn once_holding(session: &mut Session, path: &str, text: &str) -> String {
+    let mut held = holding(session, path);
+    for _ in 0..30 {
+        if held == text {
+            break;
+        }
         thread::sleep(Duration::from_millis(100));
-        (!text.is_empty()).then_some(text)
-    })
+        held = holding(session, path);
+    }
+    held
 }
 
 fn main() {
@@ -125,43 +132,42 @@ fn main() {
         // Into the window, which a compositor places in the middle of its output or from its
         // corner, wide enough to hold the middle: the window then shows a cursor.
         input(&workspace, &["move-to", "960", "540"]);
-        let (said, _) = session.tool("run_operation", json!({ "name": "view.palette" }));
-        assert_eq!(said, ["done"]);
+        let (said, _) = session.tool("run_action", json!({ "name": "view.palette" }));
+        assert!(said[0].starts_with("given"), "{said:?}");
         let field = path_of(&mut session, "SearchInput", "command");
-        // A key typed through the compositor reaches the field: without it, a paste that brings
+        // The keys typed through the compositor reach the field: without them, a paste that brings
         // nothing would say nothing of the clipboard.
         act(&mut session, "focus", &field, json!({}));
-        input(&workspace, &["key", "s"]);
-        let typed = filled(&mut session, &field);
-        assert_eq!(
-            typed.as_deref(),
-            Some("s"),
-            "the key typed reached no field"
+        for key in COPIED_KEYS {
+            input(&workspace, &["key", key]);
+        }
+        let typed = once_holding(&mut session, &field, COPIED);
+        assert_eq!(typed, COPIED, "the keys typed did not reach the field");
+        // From the person's first key, the field is theirs.
+        let (refused, _) = session.try_tool(
+            "act_on_interface",
+            json!({ "action": "set_value", "element": field, "value": "" }),
         );
-        act(
-            &mut session,
-            "set_value",
-            &field,
-            json!({ "value": COPIED }),
+        assert!(
+            refused[0].contains("the person is typing in a field"),
+            "{refused:?}"
         );
-        act(&mut session, "focus", &field, json!({}));
         input(&workspace, &["key", "ctrl+a"]);
         input(&workspace, &["key", "ctrl+c"]);
-        act(&mut session, "set_value", &field, json!({ "value": "" }));
-        act(&mut session, "focus", &field, json!({}));
+        input(&workspace, &["key", "backspace"]);
+        let emptied = once_holding(&mut session, &field, "");
+        assert_eq!(emptied, "", "Backspace did not empty the field");
         input(&workspace, &["key", "ctrl+v"]);
         // The paste reaches the field at the frame after the keys; none comes without a clipboard,
         // which a compositor that gives no protocol of the clipboard's managers leaves the
         // editor (docs/debt.md).
-        let pasted = filled(&mut session, &field);
-        match pasted {
-            Some(text) => {
-                assert_eq!(text, COPIED);
-                println!("clipboard: round trip");
-            }
-            None => println!("clipboard: nothing pasted"),
+        let pasted = once_holding(&mut session, &field, COPIED);
+        if pasted.is_empty() {
+            println!("clipboard: nothing pasted");
+        } else {
+            assert_eq!(pasted, COPIED);
+            println!("clipboard: round trip");
         }
-        session.tool("act_on_interface", json!({ "action": "cancel" }));
     }
 
     let (stopped, _) = session.tool("stop_game", json!({}));

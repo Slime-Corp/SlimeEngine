@@ -14,7 +14,7 @@ M6d.9a3b2: the transport, on Unix sockets and Windows' named pipes, generic over
 that a host serves (`Families`); the person's consent: a door that asks, one hello at a time, the
 person's grants kept hashed, the agents attached for the mark, a tool that attaches with a grant
 or none. `slime-app` serves the engine's families through it, and `uwui-desktop`, with its feature
-`agents`, the interface's alone (`Interface`). M6d.7d1: macOS. On Linux, macOS and Windows alone:
+`agents`, uwui's own (`Uwui`). M6d.7d1: macOS. On Linux, macOS and Windows alone:
 elsewhere, a program does not listen and a tool connects to none.
 
 ## Role
@@ -132,7 +132,8 @@ elsewhere, a program does not listen and a tool connects to none.
 ## Entry points
 
 - `Families`: a host's families, at their versions, and their messages read and written;
-  `Interface`, the interface's family alone, which a program on uwui alone serves.
+  `Uwui`, uwui's own, the interface's and the declared actions', which a program on uwui alone
+  serves.
 - `Listener::open(token, door, grants, program, wake)`: the program's end; `Listener::round` and
   `Listener::next` take the requests, `Incoming::answer` answers one, `Listener::publish` leaves
   an event for those subscribed; `Incoming::session` numbers the session that a request came on,

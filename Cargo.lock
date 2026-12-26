@@ -3817,6 +3817,7 @@ dependencies = [
  "fontique",
  "icu_properties",
  "parley",
+ "serde_json",
  "slime-color",
  "slime-input",
  "swash",

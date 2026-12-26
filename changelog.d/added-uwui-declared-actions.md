@@ -17,5 +17,3 @@
   `slime_editor::OPERATIONS`): *Undo* and *Redo* are greyed
   while nothing is to undo or to do again, and *Repeat the last operation* repeats the last step of
   who asks it, never an agent's for the person.
-- **Breaking.** An agent's command by its name (`interface/act`) is refused unless the program
-  declares it for agents.

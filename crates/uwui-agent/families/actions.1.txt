@@ -1,0 +1,40 @@
+# The messages of the family `actions`, version 1: one line for each message, value and field,
+# read from their types (`uwui_agent::description`). Written by the family's test with UWUI_DESCRIBE=write.
+reply actions
+reply actions . object
+reply actions actions array
+reply actions actions[] object
+reply actions actions[].asks string
+reply actions actions[].description string optional
+reply actions actions[].family string
+reply actions actions[].label string
+reply actions actions[].name string
+reply actions actions[].parameters any optional
+reply actions actions[].unavailable string|null optional
+reply actions actions[].undoable boolean optional
+reply actions next string|null optional
+reply actions redo string|null optional
+reply actions undo string|null optional
+reply ran
+reply ran . object
+reply ran outcome string
+reply ran says array optional
+reply ran says[] string
+reply ran steps array optional
+reply ran steps[] object
+reply ran steps[].agent string|null optional
+reply ran steps[].author string
+reply ran steps[].label string
+reply ran steps[].undone boolean
+reply ran steps[].yours boolean optional
+request actions/list
+request actions/list . object
+request actions/list bytes integer|null format="uint64" minimum=0 optional
+request actions/list cursor string|null optional
+request actions/list limit integer|null format="uint64" minimum=0 optional
+request actions/list text string
+request actions/run
+request actions/run . object
+request actions/run arguments object additionalProperties=true optional
+request actions/run name string
+request actions/run target integer|null format="uint32" minimum=0 optional

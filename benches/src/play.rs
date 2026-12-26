@@ -5,13 +5,14 @@
 //! measures from the request to the first time that the game tells it no longer holds its time.
 //! The editor's log, the game's in it, is kept in the run's directory, `editor.log`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use slime_channel::{Client, Edit, Named, Reply, Request, launch};
+use slime_channel::{Client, Named, Pending, Reply, Request, actions, launch};
 
 use crate::measure::{Context, Row};
 
@@ -224,19 +225,22 @@ fn plays(client: &mut Client) -> Result<[Vec<Duration>; 3], String> {
     Ok(times)
 }
 
-/// Runs the editor's operation `name` through `client`.
+/// Runs the editor's operation `name` through `client`: started, it may still be under way.
 fn operation(client: &mut Client, name: &str) -> Result<(), String> {
-    let request = Request::Edit {
-        edit: Edit::Run {
-            name: name.to_owned(),
-            arguments: Vec::new(),
-        },
+    let failed = |why: String| format!("{name}: {why}");
+    let run = actions::Request::Run {
+        name: name.to_owned(),
+        arguments: BTreeMap::new(),
+        target: None,
     };
-    match client.request(&request) {
-        Ok((Reply::Done, _)) => Ok(()),
-        Ok((Reply::Failed { message, .. }, _)) => Err(format!("{name}: {message}")),
-        Ok((reply, _)) => Err(format!("{name}: {reply:?}")),
-        Err(error) => Err(format!("{name}: {error}")),
+    let (method, params) = uwui_agent::call(&run).map_err(|error| failed(error.to_string()))?;
+    let answered = client
+        .send_call(&method, params)
+        .and_then(Pending::wait_outcome);
+    match answered {
+        Ok((Ok(_), _)) => Ok(()),
+        Ok((Err(fault), _)) => Err(failed(fault.message)),
+        Err(error) => Err(failed(error.to_string())),
     }
 }
 
@@ -297,6 +301,8 @@ fn until<T>(
 
 #[cfg(test)]
 mod tests {
+    use slime_channel::{Door, Grants, Listener, Token};
+
     use super::*;
 
     #[test]
@@ -308,5 +314,48 @@ mod tests {
             Some([2125, 300, 140].map(Duration::from_millis))
         );
         assert_eq!(control("Play: the game runs"), None);
+    }
+
+    /// An editor is asked its operations as the channel carries them: one that it runs, and one
+    /// that it refuses, saying why.
+    #[test]
+    fn an_operation_reaches_the_editor_and_its_refusal_comes_back() {
+        let token = Token::generate().expect("random bits");
+        let door = Door::closed();
+        let listener = Listener::open(Some(token.clone()), door, Grants::for_the_run(), "", || {})
+            .expect("it listens");
+        let address = listener.address().clone();
+        let editor = std::thread::spawn(move || {
+            let mut asked = Vec::new();
+            while asked.len() < 2 {
+                let Some(incoming) = listener.next() else {
+                    std::thread::sleep(Duration::from_millis(1));
+                    continue;
+                };
+                let Request::Actions {
+                    request: actions::Request::Run { name, .. },
+                } = incoming.request()
+                else {
+                    panic!("{:?}", incoming.request());
+                };
+                asked.push(name.clone());
+                let reply = match name.as_str() {
+                    "play.start" => Reply::Actions {
+                        reply: actions::Reply::ran(actions::STARTED),
+                    },
+                    _ => Reply::refused("no game plays".to_owned()),
+                };
+                incoming.answer(reply);
+            }
+            // The last answer is read before the listener goes.
+            (asked, listener)
+        });
+        let named = Named::new("benches", "0");
+        let mut client = Client::connect(&address, &token, &named, &named).expect("let in");
+        assert_eq!(operation(&mut client, "play.start"), Ok(()));
+        let refused = operation(&mut client, "play.stop").expect_err("refused");
+        assert!(refused.contains("play.stop: no game plays"), "{refused}");
+        let (asked, _listener) = editor.join().expect("it ends");
+        assert_eq!(asked, ["play.start", "play.stop"]);
     }
 }

@@ -1,4 +1,4 @@
-# The messages of the family `editing`, version 3: one line for each message, value and field,
+# The messages of the family `editing`, version 4: one line for each message, value and field,
 # read from their types (`uwui_agent::description`). Written by the family's test with UWUI_DESCRIBE=write.
 reply done
 reply done . object
@@ -90,15 +90,6 @@ reply logs lines[].cut boolean optional
 reply logs lines[].number integer format="uint64" minimum=0
 reply logs lines[].text string
 reply logs partial boolean optional
-reply operations
-reply operations . object
-reply operations operations array
-reply operations operations[] object
-reply operations operations[].changes string
-reply operations operations[].label string
-reply operations operations[].name string
-reply operations operations[].parameters array
-reply operations operations[].parameters[] string
 reply picked
 reply picked . object
 reply picked entity object
@@ -156,7 +147,6 @@ request editing/journal . object
 request editing/journal bytes integer|null format="uint64" minimum=0 optional
 request editing/journal cursor string|null optional
 request editing/journal wait boolean optional
-request editing/operations
 request editing/played
 request editing/proposal
 request editing/proposal . object
@@ -169,11 +159,6 @@ request editing/propose commands[] string
 request editing/propose title string
 request editing/propose words string
 request editing/redo
-request editing/run
-request editing/run . object
-request editing/run arguments array
-request editing/run arguments[] string
-request editing/run name string
 request editing/select
 request editing/select . object
 request editing/select selection array

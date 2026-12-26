@@ -79,7 +79,7 @@ fn the_family_of_editing_is_described() {
 }
 
 /// Every request of the engine's families, with parameters that read, and the level that it asks.
-const ASKED: [(&str, &str, Level); 39] = [
+const ASKED: [(&str, &str, Level); 38] = [
     ("play/state", "null", Level::Look),
     ("play/capture", r#"{"view": ""}"#, Level::Look),
     ("play/pick", r#"{"view": "", "x": 1, "y": 1}"#, Level::Look),
@@ -115,7 +115,6 @@ const ASKED: [(&str, &str, Level); 39] = [
     ("world/apply", r#"{"commands": []}"#, Level::Act),
     ("editing/history", "null", Level::Look),
     ("editing/journal", "{}", Level::Look),
-    ("editing/operations", "null", Level::Look),
     ("editing/played", "null", Level::Look),
     (
         "editing/propose",
@@ -133,11 +132,6 @@ const ASKED: [(&str, &str, Level); 39] = [
     ("editing/select", r#"{"selection": []}"#, Level::Act),
     ("editing/write", "null", Level::Act),
     (
-        "editing/run",
-        r#"{"name": "group", "arguments": []}"#,
-        Level::Act,
-    ),
-    (
         "interface/elements",
         r#"{"role": "", "name": ""}"#,
         Level::Look,
@@ -154,11 +148,8 @@ const ASKED: [(&str, &str, Level); 39] = [
         r#"{"element": "a", "action": {"kind": "press"}}"#,
         Level::Act,
     ),
-    (
-        "interface/act",
-        r#"{"element": "", "action": {"kind": "command", "name": "undo"}}"#,
-        Level::Everything,
-    ),
+    ("actions/list", r#"{"text": ""}"#, Level::Look),
+    ("actions/run", r#"{"name": "file.save"}"#, Level::Act),
 ];
 
 /// Each request that the families describe reaches the program from a session whose level holds

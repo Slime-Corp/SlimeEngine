@@ -479,15 +479,11 @@ impl Run {
     /// Plays the zone from the editor until the game gives control, then stops it, and waits until
     /// it stopped cleanly.
     fn play(&mut self) {
-        assert_eq!(
-            self.tool("run_operation", json!({ "name": "play.start" })),
-            "done"
-        );
+        let said = self.tool("run_action", json!({ "name": "play.start" }));
+        assert!(said.starts_with("started"), "{said}");
         self.wait_for("Play: the game gave control", PLAY_LIMIT);
-        assert_eq!(
-            self.tool("run_operation", json!({ "name": "play.stop" })),
-            "done"
-        );
+        let said = self.tool("run_action", json!({ "name": "play.stop" }));
+        assert!(said.starts_with("started"), "{said}");
         let ended = self.wait_for("Play: the game stopped", STOP_LIMIT);
         assert!(ended.contains(" INFO "), "not stopped cleanly: {ended}");
     }

@@ -391,7 +391,8 @@ impl<F: Families> Client<F> {
     /// # Errors
     ///
     /// [`ChannelError::Session`] when the program does not serve the request's family on this
-    /// connection, or the request is larger than 1 MiB, or asks the interface, which
+    /// connection, or the request is larger than 1 MiB, or is of a family that the program's own
+    /// requests only carry, as the interface's and the declared actions', which
     /// [`Client::send_call`] sends, each of which sends nothing and leaves the connection usable;
     /// [`ChannelError::Io`] of the kind `TimedOut` when no place freed in time, which sends
     /// nothing either; [`ChannelError::Broken`] once the connection broke; [`ChannelError::Io`]
@@ -407,7 +408,8 @@ impl<F: Families> Client<F> {
     ///
     /// # Errors
     ///
-    /// As [`Client::send`], but that it sends a request of any family, the interface's included.
+    /// As [`Client::send`], but that it sends a request of any family, the interface's and the
+    /// declared actions' included.
     pub fn send_call(&self, method: &str, params: Value) -> Result<Pending<F>, ChannelError> {
         self.send_with(|session| session.request(method, params.clone()))
     }

@@ -32,13 +32,15 @@ pub enum Changes {
     Window,
     /// The program: quitting it.
     Program,
+    /// What the person set for every run of the editor: their keys, their panels' places.
+    Settings,
     /// Which agents reach the editor.
     Agents,
 }
 
 impl Changes {
     /// The family of the operations that change it: `history`, `file`, `selection`, `level`,
-    /// `clipboard`, `play`, `window`, `program`, `agents`.
+    /// `clipboard`, `play`, `window`, `program`, `settings`, `agents`.
     pub fn family(self) -> &'static str {
         match self {
             Self::History => "history",
@@ -49,17 +51,20 @@ impl Changes {
             Self::Play => "play",
             Self::Window => "window",
             Self::Program => "program",
+            Self::Settings => "settings",
             Self::Agents => "agents",
         }
     }
 
-    /// What it asks of who changes it: an agent that the person lets act changes all but who
-    /// reaches the editor. Turning the listening on would open the door to every agent that the
+    /// What it asks of who changes it: an agent that the person lets act changes all but the
+    /// person's settings, which outlive the run and which no undo gives back
+    /// (`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`), and
+    /// who reaches the editor. Turning the listening on would open the door to every agent that the
     /// person once granted always
     /// (`docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md`).
     pub fn asks(self) -> Asks {
         match self {
-            Self::Agents => Asks::Person,
+            Self::Settings | Self::Agents => Asks::Person,
             Self::History
             | Self::File
             | Self::Selection
@@ -143,9 +148,9 @@ operations! {
     EditDuplicate: "edit.duplicate", "Duplicate", Level,
         "Copies what is selected, in the same place, without touching the clipboard, and selects the copy.";
     EditCopy: "edit.copy", "Copy", Clipboard,
-        "Copies what is selected to the clipboard.";
+        "Copies what is selected to the clipboard; an agent's copy goes to one of its own, not to the person's.";
     EditPaste: "edit.paste", "Paste", Level,
-        "Pastes the entities that the clipboard holds, and selects them.";
+        "Pastes the entities that the clipboard holds, and selects them; an agent pastes what it copied.";
     EditGroup: "edit.group", "Group", Level,
         "Puts what is selected under a new entity, `group`, at its middle, each entity staying where it is, and selects the group.";
     EditRepeat: "edit.repeat", "Repeat the last operation", Level,
@@ -238,11 +243,11 @@ operations! {
         "Closes a panel of the window.";
     ViewOpenPanel: "view.open_panel", "Open a panel", Window,
         "Shows a panel of the window, where it was when it closed.";
-    ViewResetLayout: "view.reset_layout", "Reset layout", Window,
+    ViewResetLayout: "view.reset_layout", "Reset layout", Settings,
         "Lays the panels out as the project does.";
-    ViewKeysDefault: "view.keys_default", "Keys of most editors", Window,
+    ViewKeysDefault: "view.keys_default", "Keys of most editors", Settings,
         "Uses the keys of most editors, from now on.";
-    ViewKeysBlender: "view.keys_blender", "Keys of Blender", Window,
+    ViewKeysBlender: "view.keys_blender", "Keys of Blender", Settings,
         "Uses the keys of Blender, from now on.";
     ViewPalette: "view.palette", "Find an operation", Window,
         "Opens the palette, which finds an operation by its name.";
@@ -326,11 +331,45 @@ impl Operation {
             .map_err(|refused| refused.to_string())
     }
 
+    /// Whether it changes, copies or renames what is selected, whichever entities those are, or
+    /// selects from there: an agent runs it on the selection that it saw last alone.
+    pub(crate) fn is_on_the_selection(self) -> bool {
+        matches!(
+            self,
+            Self::EditDelete
+                | Self::EditDuplicate
+                | Self::EditCopy
+                | Self::EditGroup
+                | Self::EditNudgeLeft
+                | Self::EditNudgeRight
+                | Self::EditNudgeForward
+                | Self::EditNudgeBack
+                | Self::EditNudgeUp
+                | Self::EditNudgeDown
+                | Self::EditDrop
+                | Self::EditDropBottom
+                | Self::EditRename
+                | Self::HierarchyMoveUp
+                | Self::HierarchyMoveDown
+                | Self::HierarchyOutdent
+                | Self::HierarchyIndent
+                | Self::HierarchyMoveToFile
+                | Self::HierarchyPrevious
+                | Self::HierarchyNext
+                | Self::HierarchyFold
+                | Self::HierarchyUnfold
+        )
+    }
+
     /// Its parameters, in their order.
     fn parameters(self) -> Vec<Parameter> {
         let panels = || PANELS.iter().map(|&(name, _)| name);
         match self {
-            Self::FileOpen => vec![Parameter::path("path", "The level's scene file.")],
+            Self::FileOpen => vec![Parameter::path(
+                "path",
+                "The level's scene file; a relative path starts from the directory that the editor was \
+                 started in.",
+            )],
             Self::FileNewPart => vec![Parameter::text(
                 "name",
                 "The file's name in the level, `north` for north.scene.",
@@ -349,7 +388,7 @@ impl Operation {
             )],
             Self::PlaySpeed => vec![Parameter::number(
                 "speed",
-                "How many times faster than real time, above 0: 1 for real time.",
+                "How many times faster than real time, from 0.01 to 100: 1 for real time.",
             )],
             Self::ViewMovePanel => vec![
                 Parameter::one_of("panel", "The panel.", panels()),
@@ -371,8 +410,16 @@ impl Operation {
     /// What the editor declares of it.
     fn declared(self) -> Declaration {
         let changes = self.changes();
-        let mut declared =
-            Declaration::new(self.name(), self.label(), changes.family()).described(self.does());
+        // What an agent must have seen, which the session asks (`crate::seen`).
+        let asked = if changes == Changes::History {
+            " An agent that did not see the history as it is now is refused."
+        } else if self.is_on_the_selection() {
+            " An agent that did not see what is selected now is refused."
+        } else {
+            ""
+        };
+        let mut declared = Declaration::new(self.name(), self.label(), changes.family())
+            .described(format!("{}{asked}", self.does()));
         for parameter in self.parameters() {
             declared = declared.takes(parameter);
         }
@@ -382,7 +429,10 @@ impl Operation {
         if changes == Changes::Level {
             declared = declared.undoable();
         }
-        if matches!(changes, Changes::Window | Changes::Agents) {
+        if matches!(
+            changes,
+            Changes::Window | Changes::Settings | Changes::Agents
+        ) {
             declared = declared.in_the_window();
         }
         match self {
@@ -447,12 +497,18 @@ mod tests {
     }
 
     #[test]
-    fn the_persons_alone_are_those_that_change_who_reaches_the_editor() {
+    fn the_persons_alone_are_their_settings_and_who_reaches_the_editor() {
         let persons: Vec<&str> = actions()
             .iter()
             .filter(|declared| declared.asks() == Asks::Person)
             .map(Declaration::name)
             .collect();
-        assert_eq!(persons, ["file.listen_for_agents"]);
+        let expected = [
+            "file.listen_for_agents",
+            "view.reset_layout",
+            "view.keys_default",
+            "view.keys_blender",
+        ];
+        assert_eq!(persons, expected);
     }
 }

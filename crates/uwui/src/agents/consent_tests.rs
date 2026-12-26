@@ -234,7 +234,7 @@ fn the_prompt_names_the_agent_its_client_and_the_executable() {
 }
 
 /// No agent lists, finds, waits on, captures, styles or acts on the prompt, by an element, an
-/// intent or a command, and none acts on its window while it shows; what an agent asks of the
+/// intent or a declared action's name, and none acts on its window while it shows; what an agent asks of the
 /// interface itself, its press or `Accept` through the focus, queues nothing there.
 #[test]
 fn no_agent_answers_the_prompt() {
@@ -255,14 +255,7 @@ fn no_agent_answers_the_prompt() {
     );
     assert!(refused(agent_act(&mut ui, &once_path, AgentAction::Press)).contains("no element"));
     assert!(refused(agent_act(&mut ui, &once_path, AgentAction::Focus)).contains("no element"));
-    for action in [
-        AgentAction::Accept,
-        AgentAction::Next,
-        AgentAction::Cancel,
-        AgentAction::Command {
-            name: "allow".to_owned(),
-        },
-    ] {
+    for action in [AgentAction::Accept, AgentAction::Next, AgentAction::Cancel] {
         assert!(
             refused(agent_act(&mut ui, "", action)).contains("asks the person"),
             "refused while the prompt shows"
@@ -271,6 +264,10 @@ fn no_agent_answers_the_prompt() {
     assert!(
         refused(agent_act(&mut ui, "main/app", AgentAction::Press)).contains("asks the person")
     );
+    for target in [None, Some(0)] {
+        let run = super::actions::barred(&ui, "allow", target);
+        assert!(run.is_err_and(|fault| fault.message.contains("asks the person")));
+    }
     let rect = ui.rect(once).expect("laid out");
     let Ok(Reply::Elements { elements, .. }) = reply(
         &mut ui,
@@ -820,8 +817,8 @@ fn a_root_moved_onto_the_prompt_s_target_stands_below_it() {
     assert_eq!(ui.roots().last(), Some(&prompt.root()));
 }
 
-/// What the person typed and did not commit is committed as the person's, though an agent's
-/// focus elsewhere commits it.
+/// What the person typed and did not commit no agent's focus elsewhere commits: the person's does,
+/// as theirs.
 #[test]
 fn what_the_person_typed_is_committed_as_the_person_s() {
     let (mut ui, _) = interface();
@@ -829,10 +826,10 @@ fn what_the_person_typed_is_committed_as_the_person_s() {
     ui.set_focus(Some(note));
     assert!(ui.restore_typed(note, "typed by the person"));
     let _ = ui.take_actions();
-    assert_eq!(
-        agent_act(&mut ui, "main/app", AgentAction::Focus),
-        Ok(Reply::Done)
-    );
+    let why = refused(agent_act(&mut ui, "main/app", AgentAction::Focus));
+    assert!(why.contains("the person is typing"), "{why}");
+    assert_eq!(ui.take_actions(), []);
+    ui.set_focus(None);
     let commits: Vec<Origin> = ui
         .take_actions()
         .into_iter()

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use uwui_agent::interface::{Action, Reply, Request};
 use uwui_agent::{Fault, Named};
-use uwui_channel::{ChannelError, Client, Interface, Token};
+use uwui_channel::{ChannelError, Client, Token, Uwui, UwuiReply};
 
 /// Where the example's elements lie in its interface: its button *Agents*, the segment of the
 /// prompt that lets an agent act, its button that allows the agent this time, and the mark's button
@@ -23,7 +23,7 @@ pub const DETACH: &str = "agents-mark/panel/#1/detach";
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// An agent's connection, or why it has none, with the grant that the person gave.
-type Attached = Result<(Client<Interface>, Option<Token>), ChannelError>;
+type Attached = Result<(Client<Uwui>, Option<Token>), ChannelError>;
 
 /// Reads a line of the example's command `where`: the element's middle in pixels of its window's
 /// image, and whether it takes the person's input; none where no such element shows.
@@ -69,13 +69,22 @@ pub fn attaching(pid: u32) -> JoinHandle<Attached> {
 }
 
 /// What `client` answers `request`, as a reply of the interface's family.
-fn ask(client: &Client<Interface>, request: &Request) -> Result<Reply, Fault> {
-    let answer = client.send(request).expect("sent").wait_for(PATIENCE);
-    answer.expect("answered").0
+fn ask(client: &Client<Uwui>, request: &Request) -> Result<Reply, Fault> {
+    let request = request.clone().into();
+    let answer = client.send(&request).expect("sent").wait_for(PATIENCE);
+    interface(answer.expect("answered").0)
+}
+
+/// `reply`, which the interface's family gives.
+fn interface(reply: Result<UwuiReply, Fault>) -> Result<Reply, Fault> {
+    match reply? {
+        UwuiReply::Interface(reply) => Ok(reply),
+        other => panic!("another family's: {other:?}"),
+    }
 }
 
 /// Presses the element at `path`.
-fn press(client: &Client<Interface>, path: &str) {
+fn press(client: &Client<Uwui>, path: &str) {
     let request = Request::Act {
         element: path.to_owned(),
         action: Action::Press,
@@ -87,7 +96,7 @@ fn press(client: &Client<Interface>, path: &str) {
 /// Drives the example as the agent that the person allowed: finds its elements, none of the mark's
 /// among them; presses *Agents*, which is the person's alone and does nothing; presses *Add*, whose row the example writes on `lines`; waits for the dialog that
 /// *About* opens then closes it; and is refused a capture, which the host does not give yet.
-pub fn drives(client: &Client<Interface>, lines: &mpsc::Receiver<String>) {
+pub fn drives(client: &Client<Uwui>, lines: &mpsc::Receiver<String>) {
     let every = Request::Elements {
         role: String::new(),
         name: String::new(),
@@ -122,10 +131,10 @@ pub fn drives(client: &Client<Interface>, lines: &mpsc::Receiver<String>) {
         limit: None,
         bytes: None,
     };
-    let waiting = client.send(&dialog).expect("sent");
+    let waiting = client.send(&dialog.into()).expect("sent");
     press(client, "main/window/bar/about");
     let (reply, _) = waiting.wait_for(PATIENCE).expect("answered");
-    let Ok(Reply::Waited { elements, .. }) = reply else {
+    let Ok(Reply::Waited { elements, .. }) = interface(reply.clone()) else {
         panic!("the dialog is not waited: {reply:?}");
     };
     assert_eq!(elements.len(), 1, "{elements:?}");
@@ -139,7 +148,7 @@ pub fn drives(client: &Client<Interface>, lines: &mpsc::Receiver<String>) {
 }
 
 /// Waits until the program let `client` go, as the person asked of the mark.
-pub fn detached(client: &Client<Interface>) {
+pub fn detached(client: &Client<Uwui>) {
     let deadline = Instant::now() + PATIENCE;
     while !client.is_broken() {
         assert!(Instant::now() < deadline, "still attached");

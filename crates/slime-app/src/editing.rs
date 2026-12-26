@@ -58,6 +58,30 @@ pub trait Editing: Simulation {
         time_up: &mut dyn FnMut() -> bool,
     ) -> Result<slime_channel::Reply, AppError>;
 
+    /// What agents are told of the actions that the editor declares, its operations: `None`, by
+    /// default, leaves them to what its interface declares, as a game's are, none without one
+    /// (`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`).
+    fn actions(&self) -> Option<uwui::agents::actions::Offer<'_>> {
+        None
+    }
+
+    /// Runs `call`, one of [`actions`](Self::actions) that `author` asks through the development
+    /// channel, checked against what they declare and against what the interface keeps for the
+    /// person: what came of it, as far as the editor knows. By default refused.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot run, which a tool reads as a refusal.
+    fn run(
+        &mut self,
+        world: &mut World,
+        call: uwui::declaration::Call,
+        author: &slime_channel::Author,
+    ) -> Result<slime_channel::actions::Reply, AppError> {
+        let _ = (world, author);
+        Err(format!("the program does not run `{}`", call.name()).into())
+    }
+
     /// Answers what a tool asks of an editor that waits, a page of the journal from its end or a
     /// proposal, with `wait` ([`Edit::Journal`](slime_channel::Edit::Journal),
     /// [`Edit::Proposal`](slime_channel::Edit::Proposal)): `None` while what it waits for has
@@ -114,10 +138,10 @@ pub trait Editing: Simulation {
     /// Whether what a tool asks of an editor that changes its level or what it selects waits: as
     /// an editor's requests do while a person's gesture is under way
     /// (`docs/adr/0161-the-open-step-and-the-handles.md`). The development channel keeps them, the
-    /// editor's requests but those that read its history, its journal, its operations or the game
-    /// that it plays, and the values set and commands applied, in their order, and answers them at
-    /// the first frame at which it no longer does, through [`edit`](Self::edit) and
-    /// [`apply_for`](Self::apply_for); the tool waits meanwhile. What a tool reads is answered at
+    /// editor's requests but those that read its history, its journal or the game that it plays,
+    /// the actions run, and the values set and commands applied, in their order, and answers them
+    /// at the first frame at which it no longer does, through [`edit`](Self::edit),
+    /// [`run`](Self::run) and [`apply_for`](Self::apply_for); the tool waits meanwhile. What a tool reads is answered at
     /// once. By default, never.
     fn edits_wait(&self) -> bool {
         false
@@ -182,6 +206,27 @@ impl Rules<'_> {
         match self {
             Self::Game(_) => Err(NOT_AN_EDITOR.into()),
             Self::Editor(editor) => editor.edit(world, edit, author, page, time_up),
+        }
+    }
+
+    /// [`Editing::actions`]; a game's are those of its interface.
+    pub(crate) fn actions(&self) -> Option<uwui::agents::actions::Offer<'_>> {
+        match self {
+            Self::Game(_) => None,
+            Self::Editor(editor) => editor.actions(),
+        }
+    }
+
+    /// [`Editing::run`], which a game refuses.
+    pub(crate) fn run(
+        &mut self,
+        world: &mut World,
+        call: uwui::declaration::Call,
+        author: &slime_channel::Author,
+    ) -> Result<slime_channel::actions::Reply, AppError> {
+        match self {
+            Self::Game(_) => Err(NOT_AN_EDITOR.into()),
+            Self::Editor(editor) => editor.run(world, call, author),
         }
     }
 

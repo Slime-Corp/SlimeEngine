@@ -23,9 +23,9 @@ use tokio::io::{
     AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines, ReadHalf, WriteHalf,
 };
 use uwui_agent::Fault;
-use uwui_mcp::{Answer, Carrier, Sent, Tools, agent_of, interface_family, text};
+use uwui_mcp::{Answer, Carrier, Sent, Tools, actions_family, agent_of, interface_family, text};
 
-use memory::{Memory, buttons, chooser, panel};
+use memory::{Memory, acting, buttons, chooser, panel};
 
 /// How long a test waits for any one message of the server.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -51,6 +51,7 @@ impl Server {
             tools: Arc::new(
                 Tools::new(OWN, Self::own_tools())
                     .with(interface_family())
+                    .and_then(|tools| tools.with(actions_family()))
                     .expect("no name taken twice"),
             ),
         }
@@ -284,6 +285,8 @@ async fn the_interface_s_tools_read_and_use_an_interface_of_two_targets() {
             "element_at",
             "element_style",
             "find_elements",
+            "list_actions",
+            "run_action",
             "wait_for_elements"
         ]
     );
@@ -549,6 +552,69 @@ async fn a_call_that_its_agent_cancels_cancels_its_request_and_gives_no_answer()
         1,
         "the program was told once"
     );
+}
+
+/// The names of a program's actions come at once, though what is said of them fills more than a
+/// page.
+#[tokio::test]
+async fn the_names_of_many_actions_come_at_once() {
+    let memory = Memory::paged(acting(500), Some(100));
+    let send: Sends = Arc::new(move |method, params| memory.send(method, params));
+    let mut agent = Agent::handshake(send, "a test").await;
+    let (said, _) = agent.tool("list_actions", json!({})).await;
+    assert!(!said[0].starts_with("next"), "{}", said[0]);
+    assert_eq!(said[0].matches("page.go_").count(), 500);
+    let (said, _) = agent
+        .tool("list_actions", json!({ "text": "page.go_" }))
+        .await;
+    assert!(said[0].starts_with("next"), "{}", said[0]);
+}
+
+/// The actions that a program declares: named by families, their pages gathered; one found, told
+/// whole; run by its name; and refused saying why.
+#[tokio::test]
+async fn a_program_s_actions_are_listed_and_run_by_their_names() {
+    let memory = Memory::paged(acting(3), Some(2));
+    let send: Sends = Arc::new(move |method, params| memory.send(method, params));
+    let mut agent = Agent::handshake(send, "a test").await;
+    let (said, _) = agent.tool("list_actions", json!({})).await;
+    assert_eq!(
+        said,
+        [
+            "page: page.go_0, page.go_1, page.go_2\nfile: file.open, file.listen\nnot now:\nthe \
+          person's alone: file.listen"
+        ]
+    );
+    let (said, _) = agent.tool("list_actions", json!({ "text": "Open" })).await;
+    let [found] = &said[..] else {
+        panic!("{said:?}");
+    };
+    for held in [
+        "file.open — Open: Opens a file.",
+        r#""path":{"description":"The file.""#,
+    ] {
+        assert!(found.contains(held), "{held}: {found}");
+    }
+    let run = |name: &str, arguments: Value| json!({ "name": name, "arguments": arguments });
+    let (said, _) = agent
+        .tool("run_action", run("file.open", json!({ "path": "a" })))
+        .await;
+    assert!(said[0].starts_with("given to the program"), "{said:?}");
+    let (said, _) = agent
+        .tool("run_action", json!({ "name": "page.go_0", "target": 2 }))
+        .await;
+    assert!(said[0].starts_with("given to the program"), "{said:?}");
+    for (asked, why) in [
+        (run("file.open", json!({ "path": 1 })), "`path`"),
+        (run("file.open", json!({})), "`path`"),
+        (run("file.none", json!({})), "declares no action"),
+        (run("file.listen", json!({})), "the person's alone"),
+        (json!({ "name": "page.go_0", "target": 9 }), "numbered 9"),
+    ] {
+        let (said, result) = agent.tool("run_action", asked).await;
+        assert_eq!(result["isError"], json!(true), "{said:?}");
+        assert!(said[0].contains(why), "{why}: {said:?}");
+    }
 }
 
 #[tokio::test]

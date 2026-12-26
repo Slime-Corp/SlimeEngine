@@ -44,6 +44,8 @@ pub(crate) struct Step {
     pub(crate) commands: Vec<Held>,
     pub(crate) before: Vec<PersistentId>,
     pub(crate) after: Vec<PersistentId>,
+    /// Whether an earlier run of the editor made it.
+    pub(crate) recovered: bool,
 }
 
 impl Step {
@@ -75,6 +77,10 @@ pub struct HistoryStep<'h> {
     /// Who undid it, or did it again after undoing it, last, and when; none for a step never
     /// undone.
     pub moved: Option<&'h Signature>,
+    /// Whether an earlier run of the editor made it, which this one recovered from its journal: the
+    /// numbers of the agents' sessions start again at each run, and that of its author may be
+    /// another's now.
+    pub recovered: bool,
 }
 
 impl<'h> From<&'h Step> for HistoryStep<'h> {
@@ -83,6 +89,7 @@ impl<'h> From<&'h Step> for HistoryStep<'h> {
             label: &step.label,
             made: &step.made,
             moved: step.moved.as_ref(),
+            recovered: step.recovered,
         }
     }
 }
@@ -108,6 +115,12 @@ impl Default for History {
 }
 
 impl History {
+    /// Notes that an earlier run made every step held.
+    pub(crate) fn recovered(&mut self) {
+        let steps = self.done.iter_mut().chain(&mut self.undone);
+        steps.for_each(|(step, _)| step.recovered = true);
+    }
+
     /// Adds a step done: a new one forgets the steps undone, one done again does not.
     pub(crate) fn push_done(&mut self, step: Step, new: bool) {
         if new {

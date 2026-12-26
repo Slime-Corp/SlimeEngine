@@ -20,7 +20,9 @@ pub const FAMILY: &str = "interface";
 /// 5: a secret field's role, `PasswordInput`, whose value no element gives and which no action
 /// sets
 /// (`docs/adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md`).
-pub const VERSION: u32 = 5;
+/// 6: no action gives a command by its name, which the family of the declared actions runs
+/// ([`actions`](crate::actions)).
+pub const VERSION: u32 = 6;
 
 /// The events that the family declares: none.
 pub const EVENTS: &[&str] = &[];
@@ -76,15 +78,16 @@ pub enum Request {
         target: Option<u32>,
     },
     /// Does `action` in the interface, as a person's input would: the interface takes it at once,
-    /// and the program reads what it asks as it goes on. Refused for a path that names no element,
+    /// and the program reads what it asks as it goes on. Refused while the program asks the person
+    /// whether an agent may drive it, and, but for a scroll, while the person types in a field of
+    /// the same window; for a path that names no element,
     /// for an action that the element does not take now, as a disabled button's press, for an
-    /// action that needs an element and names none, for a navigation intent or a command that
-    /// names one, for an offset that is not finite, and for a place in a target of drops outside
-    /// 0 to 1.
+    /// action that needs an element and names none, for a navigation intent that names one, for an
+    /// offset that is not finite, and for a place in a target of drops outside 0 to 1.
     #[serde(rename = "interface/act")]
     Act {
-        /// The element, by its path; empty for an action of no element, a navigation intent or a
-        /// command, which reaches the focus of the active target, as a key does.
+        /// The element, by its path; empty for a navigation intent, which reaches the focus of the
+        /// active target, as a key does.
         element: String,
         /// What to do.
         action: Action,
@@ -150,9 +153,7 @@ pub enum Request {
 }
 
 impl Request {
-    /// The level that it asks of its session: an act does what the person could do there, but a
-    /// command by its name, which nothing checks until programs declare theirs, and which no
-    /// window offers by any name
+    /// The level that it asks of its session: an act does what the person could do there
     /// (`docs/adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md`).
     pub fn asks(&self) -> Level {
         match self {
@@ -161,22 +162,7 @@ impl Request {
             | Self::CaptureElement { .. }
             | Self::Style { .. }
             | Self::Wait { .. } => Level::Look,
-            Self::Act { action, .. } => match action {
-                Action::Command { .. } => Level::Everything,
-                Action::Press
-                | Action::Focus
-                | Action::Scroll { .. }
-                | Action::SetValue { .. }
-                | Action::Drop { .. }
-                | Action::Next
-                | Action::Previous
-                | Action::Up
-                | Action::Down
-                | Action::Left
-                | Action::Right
-                | Action::Accept
-                | Action::Cancel => Level::Act,
-            },
+            Self::Act { .. } => Level::Act,
         }
     }
 }
@@ -278,11 +264,33 @@ pub enum Action {
     Accept,
     /// Cancels, as Escape does.
     Cancel,
-    /// Gives the program a command, as a shortcut does.
-    Command {
-        /// The command's name, `undo`.
-        name: String,
-    },
+}
+
+impl Request {
+    /// What it does in the interface, as a program's log says it, `pressed "main/open"`, and never
+    /// the text that it gave, as agents read logs; none for a request that only reads.
+    pub fn told(&self) -> Option<String> {
+        let Self::Act { element, action } = self else {
+            return None;
+        };
+        let done = match action {
+            Action::Press => "pressed",
+            Action::Focus => "focused",
+            Action::Scroll { .. } => "scrolled",
+            Action::SetValue { .. } => "set the value of",
+            Action::Drop { onto, .. } => return Some(format!("dropped {element:?} on {onto:?}")),
+            // The navigation, which names no element.
+            Action::Next => return Some("moved to the next element".to_owned()),
+            Action::Previous => return Some("moved to the previous element".to_owned()),
+            Action::Up => return Some("moved up".to_owned()),
+            Action::Down => return Some("moved down".to_owned()),
+            Action::Left => return Some("moved left".to_owned()),
+            Action::Right => return Some("moved right".to_owned()),
+            Action::Accept => return Some("accepted".to_owned()),
+            Action::Cancel => return Some("cancelled".to_owned()),
+        };
+        Some(format!("{done} {element:?}"))
+    }
 }
 
 /// An element of an interface, as a list of elements names it. Each of its texts is cut where it
@@ -389,9 +397,7 @@ mod tests {
             },
             Request::Act {
                 element: String::new(),
-                action: Action::Command {
-                    name: "undo".to_owned(),
-                },
+                action: Action::Next,
             },
             Request::CaptureElement {
                 element: "main/open".to_owned(),
@@ -427,6 +433,28 @@ mod tests {
             assert!(method.starts_with("interface/"), "{method}");
             assert_eq!(read_call::<Request>(&method, params), Ok(request));
         }
+    }
+
+    /// What a log says of an act holds the element and the action, never what was typed.
+    #[test]
+    fn an_act_is_told_without_the_text_that_it_gave() {
+        let told = |element: &str, action| {
+            let element = element.to_owned();
+            Request::Act { element, action }.told()
+        };
+        let value = "a password".to_owned();
+        assert_eq!(
+            told("form/key\n", Action::SetValue { value }).as_deref(),
+            Some(r#"set the value of "form/key\n""#)
+        );
+        let onto = "list/b".to_owned();
+        assert_eq!(
+            told("list/a", Action::Drop { onto, at: 0.5 }).as_deref(),
+            Some(r#"dropped "list/a" on "list/b""#)
+        );
+        assert_eq!(told("", Action::Accept).as_deref(), Some("accepted"));
+        let element = "main".to_owned();
+        assert_eq!(Request::Style { element }.told(), None, "it reads alone");
     }
 
     #[test]

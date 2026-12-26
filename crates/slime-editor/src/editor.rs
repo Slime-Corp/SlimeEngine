@@ -770,6 +770,7 @@ impl Editor {
                 commands: undo,
                 before: before.clone(),
                 after: self.selection.clone(),
+                recovered: false,
             },
             true,
         );
@@ -935,6 +936,7 @@ impl Editor {
             commands,
             before,
             after,
+            recovered,
         } = step;
         let sent = self.applied.is_some().then(|| texts_of(&commands));
         match self.run(world, commands) {
@@ -948,6 +950,7 @@ impl Editor {
                     commands: redo,
                     before,
                     after,
+                    recovered,
                 });
                 self.written.position -= 1;
                 self.journal(world, &current, || journal::moved(world, "undo", &by))?;
@@ -963,6 +966,7 @@ impl Editor {
                         commands,
                         before,
                         after,
+                        recovered,
                     },
                     false,
                 );
@@ -993,6 +997,7 @@ impl Editor {
             commands,
             before,
             after,
+            recovered,
         } = step;
         let sent = self.applied.is_some().then(|| texts_of(&commands));
         match self.run(world, commands) {
@@ -1007,6 +1012,7 @@ impl Editor {
                         commands: undo,
                         before,
                         after,
+                        recovered,
                     },
                     false,
                 );
@@ -1023,6 +1029,7 @@ impl Editor {
                     commands,
                     before,
                     after,
+                    recovered,
                 });
                 Err(error)
             }
@@ -1349,6 +1356,7 @@ impl Editor {
                 })?;
             editor.recovered += 1;
         }
+        editor.history.recovered();
         let mark_lost = editor.level.meet_the_disk(world)?;
         if mark_lost {
             editor.written.written();

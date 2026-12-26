@@ -9,10 +9,11 @@
 //! tests run.
 //!
 //! Its tools stand on uwui's MCP library, by families of the core for agents, each in a module of
-//! its own: `play`, `world`, `editing`, and the library's `interface`; this file holds the server's
+//! its own: `play`, `world`, `editing`, `actions`, and the library's `interface`; this file holds the server's
 //! own tools and the carrier that takes every family's requests to the game
 //! (`docs/adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md`).
 
+mod actions;
 mod describe;
 mod editing;
 mod play;
@@ -60,7 +61,7 @@ const INSTRUCTIONS: &str = "Drives a game built with SlimeEngine, or its editor,
      development channel. `start_game` starts one, `stop_game` ends it; an editor is started as a \
      game is (`cargo run --example editor -- --level <a copy of a level> --journal <a file of \
      its own>`), and opens a window unless it is started with `--headless`. Once an editor plays \
-     its level (`run_operation` `play.start`), `drive_played_game` points the game's tools, and \
+     its level (`run_action` `play.start`), `drive_played_game` points the game's tools, and \
      the interface's, at the game that it plays, and back at the editor; the editor's tools \
      reach the editor all along, and a step that it makes reaches the game a moment after it \
      answers. `stop_game` ends the editor, and the game that it plays with it; `play.stop` ends \
@@ -198,6 +199,7 @@ impl Server {
             .with(play::family())?
             .with(world::family())?
             .with(editing::family())?
+            .with(actions::family())?
             .with(interface_family())?;
         Ok(Self {
             game: Arc::new(Mutex::new(GameState::Absent)),
@@ -611,6 +613,30 @@ impl Server {
             route: connection(&self.game, family)?,
         })
     }
+
+    /// The carrier held to the program whose actions are asked: the one that the server started or
+    /// attached to, whatever the game's tools drive, or, with `played`, the game that it plays,
+    /// while they drive it.
+    pub(crate) fn acting(&self, played: bool) -> Result<Pinned, String> {
+        let route = if played {
+            // The route of a game's tool.
+            let route = connection(&self.game, slime_channel::PLAY)?;
+            if !route.to_played {
+                return Err(
+                    "the game's tools drive no game that an editor plays: `drive_played_game` \
+                     points them at it"
+                        .to_owned(),
+                );
+            }
+            route
+        } else {
+            Route::to(running(&mut locked(&self.game))?)
+        };
+        Ok(Pinned {
+            game: Arc::clone(&self.game),
+            route,
+        })
+    }
 }
 
 impl Pinned {
@@ -925,7 +951,7 @@ impl Server {
                        changes something, and its person reads that it asked. Once attached, the \
                        game's tools drive it as one that \
                        `start_game` started, but the program does for this agent only what a person could \
-                       do in its window: it refuses commands by name, `save_game`, `load_game` and \
+                       do in its window: it refuses the person's own actions, `save_game`, `load_game` and \
                        `minimize_game`. `stop_game` detaches, leaving it running. The server \
                        never attaches again by itself: once the connection is lost, attach again. \
                        One program at a time."
@@ -1184,8 +1210,8 @@ mod tests {
         let paragraphs: Vec<&str> = instructions.split("\n\n").collect();
         assert_eq!(
             paragraphs.len(),
-            5,
-            "its own, then play, world, editing, interface"
+            6,
+            "its own, then play, world, editing, actions, interface"
         );
         assert!(paragraphs[0].starts_with("Drives a game built with SlimeEngine"));
     }

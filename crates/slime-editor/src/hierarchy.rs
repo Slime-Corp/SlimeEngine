@@ -501,7 +501,12 @@ impl Hierarchy {
             if action.kind != ActionKind::Press {
                 return true;
             }
-            let chosen = self.select(row.entity, selection, modifiers);
+            // The keys held are the person's: an agent's press selects the row alone.
+            let held = match action.origin.is_agent() {
+                true => slime_platform::Modifiers::default(),
+                false => modifiers,
+            };
+            let chosen = self.select(row.entity, selection, held);
             // Its own selection needs no showing.
             self.quiet = true;
             let request = Request::Select(identities(world, &chosen));
@@ -594,8 +599,9 @@ impl Hierarchy {
 
     /// Runs `operation`, one of the hierarchy's, on what is selected, `selection`: the row above or
     /// below selected, a row folded or its parent selected, unfolded or its first child selected,
-    /// the rename of the entity selected started. Gives the core's requests that it makes; none for
-    /// an operation that is not the hierarchy's.
+    /// the rename of the entity selected started. An agent does nothing of it while the person
+    /// renames an entity, whose field it would take away. Gives the core's requests that it makes;
+    /// none for an operation that is not the hierarchy's.
     pub(crate) fn run(
         &mut self,
         operation: Operation,
@@ -603,6 +609,10 @@ impl Hierarchy {
         selection: &[Entity],
         by: Origin,
     ) -> Option<Vec<Request>> {
+        let the_persons = !self.renaming_by.is_agent() || self.rename_typed.is_some();
+        if by.is_agent() && self.renaming.is_some() && the_persons {
+            return Some(Vec::new());
+        }
         let current = selection.last().copied();
         let at = current.and_then(|entity| self.index_of(entity));
         let chosen = match operation {

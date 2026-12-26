@@ -13,11 +13,14 @@ pub use uwui_channel::{
 
 pub use message::{
     AgentLimit, ComponentText, Edit, EditorFile, EditorHistory, EntitySummary, Event, GameState,
-    GameTime, LogLine, OperationSummary, Reply, Request, StepAgent, StepAuthor, StepAuthors,
-    ViewSummary,
+    GameTime, LogLine, Reply, Request, StepAgent, StepAuthor, StepAuthors, ViewSummary,
+    written_in_words,
 };
 /// Why a request failed, with its code: what [`Reply::Failed`] carries.
 pub use uwui_agent::Fault;
+/// The declared actions' family, whose requests and replies [`Request::Actions`] and
+/// [`Reply::Actions`] carry: uwui's own too.
+pub use uwui_agent::actions;
 /// The interface's family, whose requests and replies [`Request::Interface`] and
 /// [`Reply::Interface`] carry: uwui's own, which `uwui` answers with its feature `agents`.
 pub use uwui_agent::interface;
@@ -99,14 +102,19 @@ pub const EDITING: &str = "editing";
 /// that family alone, and the rest is served
 /// (`docs/adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md`). The
 /// version of the core's session is `uwui_agent::CORE_VERSION`.
-pub const FAMILIES: [(&str, u32, &[&str]); 4] = [
-    (PLAY, 1, &["time"]),
-    (WORLD, 2, &[]),
-    (EDITING, 3, &[]),
+pub const FAMILIES: [(&str, u32, &[&str]); 5] = [
+    (PLAY, 2, &["time"]),
+    (WORLD, 3, &[]),
+    (EDITING, 4, &[]),
     (
         uwui_agent::interface::FAMILY,
         uwui_agent::interface::VERSION,
         uwui_agent::interface::EVENTS,
+    ),
+    (
+        uwui_agent::actions::FAMILY,
+        uwui_agent::actions::VERSION,
+        uwui_agent::actions::EVENTS,
     ),
 ];
 

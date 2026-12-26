@@ -1,5 +1,5 @@
 //! The family `editing` as tools: an agent edits an editor's level, by steps of commands, by its
-//! history and its selection, by its operations, or proposes a step to the person, whose answer it
+//! history and its selection, or proposes a step to the person, whose answer it
 //! waits for; and it reads its journal by pages, waiting at its end for the steps that the editor
 //! makes next.
 
@@ -23,9 +23,9 @@ const INSTRUCTIONS: &str = "An editor's tools reach the editor, whatever the gam
      the person keeps it, for an agent that only looks or a change that the person should see \
      first, and `read_proposal` waits for their answer, `undo` and `redo` undo and make it again, `select` selects \
      entities, `editor_history` says its steps and selection, `editor_journal` gives its journal \
-     by pages and waits at its end for the next steps, `write_level` writes the level back to its \
-     files, `list_operations` lists every action of its menus, shortcuts and palette, and \
-     `run_operation` runs one by its name, as a person does.";
+     by pages and waits at its end for the next steps, and `write_level` writes the level back to \
+     its files. What the person or another agent changes meanwhile, read again first: undoing, and \
+     what acts on the selection, is refused to an agent that did not see them.";
 
 /// The family `editing`, for the server.
 pub(crate) fn family() -> Family<Server> {
@@ -45,7 +45,7 @@ pub(crate) struct EditStep {
     /// `Delete` (entity), `Reparent` (entity, parent, rank, file), `Insert` (entity, component,
     /// value), `Remove` (entity, component). In a level of several files, `file` says which holds
     /// an entity put under the level's root, by its name in `editor_history`; what is below an
-    /// entity is in its file. The operation `file.new_part` makes a file. An entity that a command
+    /// entity is in its file. The action `file.new_part` makes a file. An entity that a command
     /// creates is named under the level's key, `yard/<a name and six letters or digits>`; entities
     /// are under the level's root.
     commands: Vec<String>,
@@ -59,17 +59,6 @@ pub(crate) struct EditStep {
 pub(crate) struct Select {
     /// The entities to select, by persistent identity; empty for none.
     selection: Vec<String>,
-}
-
-/// What `run_operation` takes.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub(crate) struct RunOperation {
-    /// The operation's name, as `list_operations` lists it: `edit.undo`, `file.open`.
-    name: String,
-    /// Its arguments, as text, in the order of its parameters: a level's path for `file.open`;
-    /// left out for none.
-    #[serde(default)]
-    arguments: Vec<String>,
 }
 
 /// What `editor_journal` takes.
@@ -186,12 +175,17 @@ impl Server {
         )
     }
 
-    #[tool(description = "In an editor, undoes the last step done.")]
+    #[tool(
+        description = "In an editor, undoes the last step done, as you saw it in `editor_history`."
+    )]
     async fn undo(&self, context: RequestContext<RoleServer>) -> Result<CallToolResult, McpError> {
         Ok(self.answer(&Edit::Undo, &context).await)
     }
 
-    #[tool(description = "In an editor, does again the last step undone.")]
+    #[tool(
+        description = "In an editor, does again the last step undone, as you saw it in \
+                       `editor_history`."
+    )]
     async fn redo(&self, context: RequestContext<RoleServer>) -> Result<CallToolResult, McpError> {
         Ok(self.answer(&Edit::Redo, &context).await)
     }
@@ -273,32 +267,6 @@ impl Server {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         Ok(self.answer(&Edit::Write, &context).await)
-    }
-
-    #[tool(
-        description = "An editor's operations, every action that its menus, its shortcuts and its \
-                       palette run: each name, its parameters, its label, and what it changes: \
-                       the history, the level's file, the selection, the level by a step, what \
-                       it copied, the window or the program."
-    )]
-    async fn list_operations(
-        &self,
-        context: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
-        Ok(self.answer(&Edit::Operations, &context).await)
-    }
-
-    #[tool(
-        description = "In an editor, runs an operation by its name, as `list_operations` lists it, \
-                       with its arguments as text in the order of its parameters, as a person runs \
-                       it from a menu, a shortcut or the palette."
-    )]
-    async fn run_operation(
-        &self,
-        Parameters(RunOperation { name, arguments }): Parameters<RunOperation>,
-        context: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
-        Ok(self.answer(&Edit::Run { name, arguments }, &context).await)
     }
 }
 

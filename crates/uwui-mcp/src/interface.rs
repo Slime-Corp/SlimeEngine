@@ -61,9 +61,7 @@ pub struct ActOnInterface {
     /// field, a slider, two panels, a list to choose from or a color well, or `drop` a draggable
     /// element `onto` a target, which must take it, as `find_elements` lists; or, without an
     /// element, `next`, `previous`, `up`, `down`, `left`, `right` to move the focus as Tab and the
-    /// arrows do, `accept` as Enter does, `cancel` as Escape does, `command` to give the command
-    /// named `command` as a shortcut does, which a program that this server only attached to
-    /// refuses.
+    /// arrows do, `accept` as Enter does, `cancel` as Escape does.
     pub action: String,
     /// The element, by the path that `find_elements` gives: `main/bar/open`.
     pub element: Option<String>,
@@ -71,8 +69,6 @@ pub struct ActOnInterface {
     pub x: Option<f32>,
     /// For `scroll`, the offset from its top.
     pub y: Option<f32>,
-    /// For `command`, the command's name: `undo`.
-    pub command: Option<String>,
     /// For `drop`, the target, by its path: a row of a list that takes rows dropped onto it,
     /// `main/rows/#3`, or a field that takes a name, `main/rows/#5/content/name`.
     pub onto: Option<String>,
@@ -134,7 +130,7 @@ const INTERFACE: &str = "A program's interface is read and used as a person uses
      `find_elements` lists its elements by role and name, each with its path, `element_at` names \
      the one at a pixel, `act_on_interface` presses, focuses or scrolls one, gives a field, a \
      slider, two panels, a list to choose from or a color well a value, drops one onto another, \
-     or moves the focus, accepts, cancels or gives a command as keys do, `capture_element` shows \
+     or moves the focus, accepts or cancels as keys do, `capture_element` shows \
      one, `element_style` says where the code that wrote its own style is, and \
      `wait_for_elements` waits for elements to come, change or go.";
 
@@ -168,7 +164,10 @@ fn interface_tools<S: Carrier>() -> ToolRouter<S> {
 }
 
 /// The tool `name`, described by `description`, whose parameters are a `T`.
-fn tool<T: schemars::JsonSchema + 'static>(name: &'static str, description: &'static str) -> Tool {
+pub(crate) fn tool<T: schemars::JsonSchema + 'static>(
+    name: &'static str,
+    description: &'static str,
+) -> Tool {
     let schema = schema_for_input::<T>().expect("a tool's parameters are an object");
     Tool::new(name, description, schema)
 }
@@ -191,8 +190,7 @@ const ELEMENT_AT: &str = "The element of the program's interface at a pixel of i
 const ACT_ON_INTERFACE: &str = "Acts in the program's interface as a person would: presses a button, \
      gives an element the focus, scrolls a box or a list, or gives a field, a slider, two panels, \
      a list to choose from or a color well a value, as if a person replaced what it holds and \
-     committed, which must take it now; or moves the focus, accepts, cancels or gives a command, \
-     as keys do. The program reads what it asks as its frame goes on.";
+     committed, which must take it now; or moves the focus, accepts or cancels, as keys do. The program reads what it asks as its frame goes on.";
 
 const CAPTURE_ELEMENT: &str = "The part of the program's image where an element of its interface \
      shows, by the path that `find_elements` gives, once its next frame is drawn.";
@@ -394,14 +392,10 @@ fn action(act: &ActOnInterface) -> Result<Action, String> {
         "right" => Action::Right,
         "accept" => Action::Accept,
         "cancel" => Action::Cancel,
-        "command" => match &act.command {
-            Some(name) => Action::Command { name: name.clone() },
-            None => return Err("`command` needs `command`, the command's name".to_owned()),
-        },
         other => {
             return Err(format!(
                 "no action `{other}`: `press`, `focus`, `scroll`, `set_value`, `drop`, `next`, \
-                 `previous`, `up`, `down`, `left`, `right`, `accept`, `cancel` or `command`"
+                 `previous`, `up`, `down`, `left`, `right`, `accept` or `cancel`"
             ));
         }
     })

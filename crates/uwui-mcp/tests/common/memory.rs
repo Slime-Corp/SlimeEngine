@@ -14,6 +14,7 @@ use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, Instant};
 use uwui::tree::{Element, RootSettings, Ui};
+use uwui_agent::actions;
 use uwui_agent::interface::{self, Reply, Request};
 use uwui_agent::page::Page;
 use uwui_agent::{
@@ -176,7 +177,10 @@ impl Session {
 /// sender is left: after each request, frames the targets, and answers the waits met; `held`
 /// counts the waits that it holds.
 fn serve(mut ui: Ui, jobs: &mpsc::Receiver<Job>, items: Option<u64>, held: &AtomicUsize) {
-    let families = vec![Family::new(interface::FAMILY, interface::VERSION)];
+    let families = vec![
+        Family::new(interface::FAMILY, interface::VERSION),
+        Family::new(actions::FAMILY, actions::VERSION),
+    ];
     let mut program =
         ProgramSession::new("memory", families.clone(), Vec::new(), InFlight::DEFAULT);
     let mut tool = ToolSession::new();
@@ -321,11 +325,23 @@ fn taken(
         }
         other => return Some(Err(format!("the program read {other:?}"))),
     };
-    let request: Request = match uwui_agent::read_call(&format!("{family}/{name}"), params) {
+    let method = format!("{family}/{name}");
+    let page = session.page();
+    if family == actions::FAMILY {
+        let outcome = uwui_agent::read_call(&method, params)
+            .and_then(|request| {
+                uwui::agents::actions::answer(ui, &request, SESSION, page, || false)
+            })
+            .and_then(|reply| {
+                uwui_agent::write(&reply)
+                    .map_err(|error| Fault::new(Fault::INVALID, error.to_string()))
+            });
+        return Some(session.answer(id, outcome, &[]));
+    }
+    let request: Request = match uwui_agent::read_call(&method, params) {
         Ok(request) => request,
         Err(fault) => return Some(session.answer(id, Err(fault), &[])),
     };
-    let page = session.page();
     if let Request::Wait { .. } = request {
         let outcome = match uwui::agents::wait(ui, waits, &request, page, || false) {
             Ok(Waiting::Reply(reply)) => written(&reply),
@@ -426,6 +442,29 @@ pub fn chooser() -> Ui {
     });
     ui.frame(TargetId::MAIN);
     ui
+}
+
+/// [`panel`], of a program that declares `count` actions that take nothing, `page.go_0` and on,
+/// `file.open`, which takes a path, and `file.listen`, the person's alone.
+pub fn acting(count: usize) -> impl FnOnce() -> Ui + Send + 'static {
+    use uwui::declaration::{Actions, Declaration, Parameter};
+
+    move || {
+        let mut ui = panel();
+        let go = (0..count).map(|at| {
+            Declaration::new(format!("page.go_{at}"), format!("Page {at}"), "page")
+                .described("Shows a page.")
+                .for_agents()
+        });
+        let open = Declaration::new("file.open", "Open", "file")
+            .described("Opens a file.")
+            .takes(Parameter::path("path", "The file."))
+            .for_agents();
+        let listen = Declaration::new("file.listen", "Let agents in", "file");
+        let actions = Actions::new(go.chain([open, listen])).expect("a set");
+        ui.set_actions(actions);
+        ui
+    }
 }
 
 /// An interface of `count` buttons, each named by its number after `named`, on the main target,

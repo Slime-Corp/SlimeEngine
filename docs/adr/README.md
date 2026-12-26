@@ -239,7 +239,7 @@ the ADR linking to it.
 | [0153](0153-tab-and-f6-in-a-games-interface.md) | Tab and F6 in a game's interface | Accepted; amends 0142 and 0152; amended by 0172 |
 | [0154](0154-floating-panels-and-held-keys.md) | Floating panels and held keys | Accepted; amends 0142 and 0150 |
 | [0155](0155-the-editors-design.md) | The editor's design | Accepted; superseded in part by 0362 and 0374; amends 0021, 0072, 0076, 0089, 0091, 0110, 0112, 0121, 0122, 0123, 0131 and 0134; amended by 0156, 0158, 0159, 0160, 0161, 0162, 0172, 0174, 0175, 0177 and 0228 |
-| [0156](0156-the-editors-window-and-its-operations.md) | The editor's window and its operations | Accepted; amends 0021, 0135, 0143 and 0155; amended by 0185 and 0267 |
+| [0156](0156-the-editors-window-and-its-operations.md) | The editor's window and its operations | Accepted; superseded in part by 0386; amends 0021, 0135, 0143 and 0155; amended by 0185 and 0267 |
 | [0157](0157-dialogs-the-cursor-held-and-the-gpus-identity.md) | Dialogs, the cursor held and the GPU's identity | Accepted; amends 0150 |
 | [0158](0158-the-viewport.md) | The viewport | Accepted; amends 0041, 0127 and 0155; amended by 0159 and 0160 |
 | [0159](0159-picking-and-the-selection.md) | Picking and the selection | Accepted; amends 0115, 0127, 0129, 0155 and 0158; amended by 0160 |
@@ -426,7 +426,7 @@ the ADR linking to it.
 | [0340](0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md) | The authors of an editor's steps, kept: the time a number, agents alone named in the panel, the log without values | Accepted; superseded in part by 0343 |
 | [0341](0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md) | Windows' images' times from DXGI's statistics, borrowed from wgpu; frames just in time there asked for until measured on a graphics card | Accepted; supersedes in part 0309, 0317 and 0320 |
 | [0342](0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md) | M6d.7d2 cut in two; uwui's layer on AppKit, through objc2; a window's size drawn within its change; macOS 15 at least, CI on macOS 26 | Accepted; supersedes in part 0338 |
-| [0343](0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md) | M6d.9a3b cut in three; an agent looks or acts, the rest is the starting tool's; passes drawn from its token | Accepted; supersedes in part 0165, 0209, 0333 and 0340; superseded in part by 0360 |
+| [0343](0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md) | M6d.9a3b cut in three; an agent looks or acts, the rest is the starting tool's; passes drawn from its token | Accepted; supersedes in part 0165, 0209, 0333 and 0340; superseded in part by 0360 and 0386 |
 | [0344](0344-images-that-never-queue-up.md) | Images that never queue up: two at most for the GPU to finish, the wait in the loop | Accepted; supersedes in part 0187 |
 | [0345](0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md) | The engine's runtime beside uwui's stages, its design and a trial first | Accepted; supersedes 0287 and 0301; supersedes in part 0190 and 0220; superseded in part by 0354, 0368 and 0373 |
 | [0346](0346-three-games-lead-realistic-in-two-views-stylised-action-2d-a-minute-of-play-for-the-others.md) | Three games lead: realistic in two views, stylised action, 2D; a minute of play for the others | Accepted; supersedes in part 0207 and 0219 |
@@ -465,7 +465,8 @@ the ADR linking to it.
 | [0379](0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md) | The clipboard always read through the system, its text carried within the loop | Accepted; supersedes in part 0255 |
 | [0380](0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md) | M6d.8 cut by subject in five; the middle button's paste with the desktop's settings | Accepted; supersedes in part 0270 |
 | [0381](0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md) | An input a named value placed in its step, a game's own commands, and the frame after a change | Accepted; supersedes in part 0378 |
-| [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md) | The declared action: a name, typed parameters, the person's by default, checked against three systems | Accepted; supersedes in part 0293 |
+| [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md) | The declared action: a name, typed parameters, the person's by default, checked against three systems | Accepted; supersedes in part 0293; superseded in part by 0386 |
 | [0383](0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md) | A level of several files saved whole, through a record beside it | Accepted |
 | [0384](0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md) | X11's clipboard: a copy at the person's time, a read at the server's | Accepted |
 | [0385](0385-debug-builds-with-line-tables-only-a-profile-for-the-debugger.md) | Debug builds with line tables only, a profile for the debugger | Accepted; supersedes in part 0104 |
+| [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382 |

@@ -3,6 +3,7 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 
+pub mod actions;
 mod consent;
 pub mod description;
 mod error;

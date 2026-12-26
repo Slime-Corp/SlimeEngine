@@ -36,6 +36,8 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use crate::action::Origin;
+
 /// A text of a declaration: written in the program's code, or made as it starts.
 type Text = Cow<'static, str>;
 
@@ -318,6 +320,15 @@ impl Parameter {
         }
     }
 
+    /// The refusal of a value of another kind, that a call of `action` gives.
+    pub(crate) fn wrong(&self, action: &str) -> CallError {
+        CallError::Wrong {
+            action: action.to_owned(),
+            parameter: self.name.to_string(),
+            expected: self.expected(),
+        }
+    }
+
     /// What it takes, as an error says it.
     fn expected(&self) -> String {
         match &self.kind {
@@ -522,6 +533,13 @@ pub enum CallError {
         /// What it takes.
         expected: String,
     },
+    /// An action of the person's alone ([`Asks::Person`]), asked by an agent.
+    #[error("`{0}` is the person's alone: no agent runs it, whatever the person lent it")]
+    Persons(String),
+    /// An action that needs the program's window ([`Declaration::in_the_window`]), in a run without
+    /// one.
+    #[error("`{0}` works on what the program's window shows, and this run has no window")]
+    NeedsWindow(String),
 }
 
 fn taken(takes: &[String]) -> String {
@@ -670,6 +688,32 @@ impl Actions {
         })
     }
 
+    /// The declaration of the action `name`, which `origin` may run in a run of the program that has
+    /// a window or not, `windowed`: the one rule that an agent's call by its name, its press and the
+    /// program's own core ask.
+    ///
+    /// # Errors
+    ///
+    /// [`CallError::Undeclared`]; [`CallError::Persons`] for an agent's run of what asks the person;
+    /// [`CallError::NeedsWindow`].
+    pub fn allowed(
+        &self,
+        name: &str,
+        origin: Origin,
+        windowed: bool,
+    ) -> Result<&Declaration, CallError> {
+        let declared = self
+            .get(name)
+            .ok_or_else(|| CallError::Undeclared(name.to_owned()))?;
+        if origin.is_agent() && declared.asks == Asks::Person {
+            return Err(CallError::Persons(name.to_owned()));
+        }
+        if declared.needs_window && !windowed {
+            return Err(CallError::NeedsWindow(name.to_owned()));
+        }
+        Ok(declared)
+    }
+
     /// The call of the action `name`, which takes no parameter: what a key, a button or a line of
     /// the palette runs.
     ///
@@ -714,11 +758,7 @@ impl Actions {
                 });
             };
             let parameter = &parameters[place];
-            let read = parameter.read(value).ok_or_else(|| CallError::Wrong {
-                action: name.to_owned(),
-                parameter: argument.to_owned(),
-                expected: parameter.expected(),
-            })?;
+            let read = parameter.read(value).ok_or_else(|| parameter.wrong(name))?;
             values[place] = Some(read);
         }
         let arguments = parameters

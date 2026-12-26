@@ -1,6 +1,7 @@
 //! The families that a host serves, read into its own types.
 
-use uwui_agent::{AgentError, Family, Fault, Level, Value, interface};
+use serde::{Deserialize, Serialize};
+use uwui_agent::{AgentError, Family, Fault, Level, Value, actions, interface};
 
 use crate::error::ChannelError;
 
@@ -99,39 +100,94 @@ pub trait Families: 'static {
     }
 }
 
-/// The interface's family alone, `uwui_agent::interface`: what a program on uwui alone serves, and
-/// what a tool that drives only interfaces speaks. A reply is the family's, or the fault that
-/// refuses the request; the family declares no event.
+/// uwui's own families: what a program on uwui alone serves, and what a tool that drives only such
+/// programs speaks: the interface's, `uwui_agent::interface`, and the declared actions',
+/// `uwui_agent::actions`. A reply is its family's, or the fault that refuses the request; neither
+/// declares an event.
 #[derive(Debug)]
 #[allow(clippy::exhaustive_structs, reason = "a name, which nothing makes")]
-pub struct Interface;
+pub struct Uwui;
 
-/// The events of [`Interface`]: none.
+/// A request of [`Uwui`], of either family.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+#[allow(
+    clippy::exhaustive_enums,
+    reason = "a host answers every family that it serves"
+)]
+pub enum UwuiRequest {
+    /// Of the interface's.
+    Interface(interface::Request),
+    /// Of the declared actions'.
+    Actions(actions::Request),
+}
+
+impl From<interface::Request> for UwuiRequest {
+    fn from(request: interface::Request) -> Self {
+        Self::Interface(request)
+    }
+}
+
+impl From<actions::Request> for UwuiRequest {
+    fn from(request: actions::Request) -> Self {
+        Self::Actions(request)
+    }
+}
+
+/// What a host answers to a [`UwuiRequest`], of the same family, but a refusal. The families name
+/// no two replies alike, by which one is read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[allow(clippy::exhaustive_enums, reason = "as its request")]
+pub enum UwuiReply {
+    /// Of the interface's.
+    Interface(interface::Reply),
+    /// Of the declared actions'.
+    Actions(actions::Reply),
+}
+
+impl From<interface::Reply> for UwuiReply {
+    fn from(reply: interface::Reply) -> Self {
+        Self::Interface(reply)
+    }
+}
+
+impl From<actions::Reply> for UwuiReply {
+    fn from(reply: actions::Reply) -> Self {
+        Self::Actions(reply)
+    }
+}
+
+/// The events of [`Uwui`]: none.
 #[derive(Debug)]
-#[allow(clippy::exhaustive_enums, reason = "the family declares no event")]
+#[allow(clippy::exhaustive_enums, reason = "the families declare no event")]
 pub enum NoEvent {}
 
-impl Families for Interface {
-    type Request = interface::Request;
-    type Reply = Result<interface::Reply, Fault>;
+impl Families for Uwui {
+    type Request = UwuiRequest;
+    type Reply = Result<UwuiReply, Fault>;
     type Event = NoEvent;
 
-    const FAMILIES: &'static [(&'static str, u32, &'static [&'static str])] =
-        &[(interface::FAMILY, interface::VERSION, interface::EVENTS)];
+    const FAMILIES: &'static [(&'static str, u32, &'static [&'static str])] = &[
+        (interface::FAMILY, interface::VERSION, interface::EVENTS),
+        (actions::FAMILY, actions::VERSION, actions::EVENTS),
+    ];
 
-    fn read_request(
-        _family: &str,
-        method: &str,
-        params: Value,
-    ) -> Result<interface::Request, Fault> {
-        uwui_agent::read_call(method, params)
+    fn read_request(family: &str, method: &str, params: Value) -> Result<UwuiRequest, Fault> {
+        match family {
+            actions::FAMILY => uwui_agent::read_call(method, params).map(UwuiRequest::Actions),
+            _ => uwui_agent::read_call(method, params).map(UwuiRequest::Interface),
+        }
     }
 
-    fn asks(request: &interface::Request) -> Level {
-        request.asks()
+    fn asks(request: &UwuiRequest) -> Level {
+        match request {
+            UwuiRequest::Interface(request) => request.asks(),
+            UwuiRequest::Actions(request) => request.asks(),
+        }
     }
 
-    fn write_request(request: &interface::Request) -> Result<(String, Value), ChannelError> {
+    fn write_request(request: &UwuiRequest) -> Result<(String, Value), ChannelError> {
         Ok(uwui_agent::call(request)?)
     }
 
@@ -165,7 +221,7 @@ impl Families for Interface {
     fn read_event(method: &str, _params: Value) -> Result<NoEvent, Fault> {
         Err(Fault::new(
             Fault::NO_METHOD,
-            format!("the interface's family declares no event, `{method}` neither"),
+            format!("uwui's families declare no event, `{method}` neither"),
         ))
     }
 }
@@ -199,6 +255,9 @@ pub(crate) mod testing {
         Capture { view: String },
         #[serde(rename = "play/apply")]
         Apply { commands: Vec<String> },
+        /// Asks what the person lends to no agent.
+        #[serde(rename = "play/save")]
+        Save,
         /// Crosses as the request of `editing` that it holds.
         #[serde(skip)]
         Edit { edit: Edit },
@@ -292,6 +351,7 @@ pub(crate) mod testing {
         fn asks(request: &Request) -> Level {
             match request {
                 Request::State => Level::Look,
+                Request::Save => Level::Everything,
                 Request::Interface { request } => request.asks(),
                 _ => Level::Act,
             }
@@ -354,28 +414,62 @@ pub(crate) mod testing {
 mod tests {
     use super::*;
 
-    /// A program on uwui alone serves the interface's family alone; its requests, its replies and
-    /// its faults read back as they were written, a request of another family refused.
+    /// A program on uwui alone serves uwui's families: their requests, replies and faults read back
+    /// as they were written, a request of another family refused.
     #[test]
-    fn the_interface_s_family_reads_back_what_it_writes() {
-        assert_eq!(Interface::families().len(), 1);
-        assert_eq!(Interface::events(), Vec::<String>::new());
-        let request = interface::Request::CaptureElement {
-            element: "main/open".to_owned(),
-        };
-        let (method, params) = Interface::write_request(&request).expect("written");
-        let read = Interface::read_request(interface::FAMILY, &method, params.clone());
-        assert_eq!(read, Ok(request));
-        assert!(Interface::read_request("play", "play/pause", params).is_err());
+    fn uwui_s_families_read_back_what_they_write() {
+        assert_eq!(Uwui::families().len(), 2);
+        assert_eq!(Uwui::events(), Vec::<String>::new());
+        let requests: [(&str, Level, UwuiRequest); 2] = [
+            (
+                interface::FAMILY,
+                Level::Look,
+                interface::Request::CaptureElement {
+                    element: "main/open".to_owned(),
+                }
+                .into(),
+            ),
+            (
+                actions::FAMILY,
+                Level::Act,
+                actions::Request::Run {
+                    name: "file.save".to_owned(),
+                    arguments: Default::default(),
+                    target: None,
+                }
+                .into(),
+            ),
+        ];
+        for (family, asks, request) in requests {
+            let (method, params) = Uwui::write_request(&request).expect("written");
+            assert!(method.starts_with(family), "{method}");
+            assert_eq!(Uwui::asks(&request), asks);
+            let read = Uwui::read_request(family, &method, params.clone());
+            assert_eq!(read, Ok(request));
+            assert!(Uwui::read_request(family, "play/pause", params).is_err());
+        }
 
+        let actions = actions::Reply::Actions {
+            actions: Vec::new(),
+            next: None,
+            undo: None,
+            redo: None,
+        };
         for reply in [
-            Ok(interface::Reply::Done),
+            Ok(interface::Reply::Done.into()),
+            Ok(interface::Reply::Elements {
+                elements: Vec::new(),
+                next: None,
+            }
+            .into()),
+            Ok(actions.into()),
+            Ok(actions::Reply::ran(actions::GIVEN).into()),
             Err(Fault::new(Fault::REFUSED, "no")),
         ] {
-            let written = Interface::write_reply(&reply).expect("written");
-            let read = Interface::read_reply(written).expect("read");
+            let written = Uwui::write_reply(&reply).expect("written");
+            let read = Uwui::read_reply(written).expect("read");
             assert_eq!(read, reply);
         }
-        assert!(Interface::read_event("interface/none", Value::Null).is_err());
+        assert!(Uwui::read_event("interface/none", Value::Null).is_err());
     }
 }

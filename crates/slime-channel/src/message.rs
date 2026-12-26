@@ -1,7 +1,7 @@
 //! The messages of the protocol, and their encoding.
 
 use serde::{Deserialize, Serialize};
-use uwui_agent::{Fault, Level, Value, interface};
+use uwui_agent::{Fault, Level, Value, actions, interface};
 
 use uwui_agent::AgentError;
 use uwui_channel::ChannelError;
@@ -21,10 +21,11 @@ pub enum AgentLimit {
 }
 
 /// What a tool asks a game once its hello is welcomed, each answered by a [`Reply`]: requests of
-/// the families of play, the world, editing and the interface ([`FAMILIES`](crate::FAMILIES)), each
-/// named on the wire by its method, `play/pause`. Its `serde` form writes and reads every request
-/// but [`Request::Edit`] and [`Request::Interface`], which cross as the requests of their families
-/// that they hold, `editing/undo`, `interface/elements`: serializing them alone fails, and reading
+/// the families of play, the world, editing, the interface and the declared actions
+/// ([`FAMILIES`](crate::FAMILIES)), each named on the wire by its method, `play/pause`. Its `serde`
+/// form writes and reads every request but [`Request::Edit`], [`Request::Interface`] and
+/// [`Request::Actions`], which cross as the requests of their families that they hold,
+/// `editing/undo`, `interface/elements`, `actions/run`: serializing them alone fails, and reading
 /// never gives them.
 ///
 /// Entities are named by their persistent identities, `zone/door`; components by their types'
@@ -231,6 +232,15 @@ pub enum Request {
         /// What it asks.
         request: interface::Request,
     },
+    /// Asks for the actions that the program declares, as their family says
+    /// (`docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md`),
+    /// answered by [`Reply::Actions`]: an editor's, its operations; a game's, what its interface
+    /// declares, none in a game without one.
+    #[serde(skip)]
+    Actions {
+        /// What it asks.
+        request: actions::Request,
+    },
 }
 
 /// What a tool asks an editor ([`Request::Edit`]). Entities are named by their persistent
@@ -313,25 +323,11 @@ pub enum Edit {
     /// Writes the level back to its file: [`Reply::Written`].
     #[serde(rename = "editing/write")]
     Write,
-    /// The editor's operations, every action that its menus, its shortcuts, its palette and agents
-    /// run by name: [`Reply::Operations`].
-    #[serde(rename = "editing/operations")]
-    Operations,
     /// Where the game that the editor plays listens, and the pass that lets the agent in there at
     /// the level that it has in the editor now: [`Reply::Played`]. It fails while no game plays, or
     /// one starts.
     #[serde(rename = "editing/played")]
     Played,
-    /// Runs the operation `name` with `arguments`, each given as text, in the order of the
-    /// operation's parameters: the operation's reply, [`Reply::Done`] or what it gives, as
-    /// [`Reply::Written`] for writing the level.
-    #[serde(rename = "editing/run")]
-    Run {
-        /// The operation's name: `edit.undo`.
-        name: String,
-        /// Its arguments, as text: a path for `file.open`.
-        arguments: Vec<String>,
-    },
     /// Proposes a step to the person at the editor, which changes nothing of the level, its
     /// history, its journal nor the game that it plays: [`Reply::Proposed`], once the editor
     /// checked it as it checks [`Edit::Step`], on a copy of the level. The person sees it in the
@@ -394,36 +390,32 @@ impl Request {
             }
             Self::Edit { edit } => edit.asks(),
             Self::Interface { request } => request.asks(),
+            Self::Actions { request } => request.asks(),
         }
     }
 }
 
 impl Edit {
-    /// The level that it asks of its session ([`Request::asks`]). An operation is one that a menu
-    /// runs, whatever it changes. [`Edit::Played`] asks to look: the game that the editor plays
-    /// lets the agent in at the level that it has in the editor. So does [`Edit::Propose`], which
-    /// changes nothing until the person keeps it.
+    /// The level that it asks of its session ([`Request::asks`]). [`Edit::Played`] asks to look:
+    /// the game that the editor plays lets the agent in at the level that it has in the editor. So
+    /// does [`Edit::Propose`], which changes nothing until the person keeps it.
     pub fn asks(&self) -> Level {
         match self {
             Self::History
             | Self::Journal { .. }
-            | Self::Operations
             | Self::Played
             | Self::Propose { .. }
             | Self::Proposal { .. } => Level::Look,
-            Self::Step { .. }
-            | Self::Undo
-            | Self::Redo
-            | Self::Select { .. }
-            | Self::Write
-            | Self::Run { .. } => Level::Act,
+            Self::Step { .. } | Self::Undo | Self::Redo | Self::Select { .. } | Self::Write => {
+                Level::Act
+            }
         }
     }
 }
 
 /// What a game answers to a [`Request`]. Its `serde` form writes and reads every reply but
-/// [`Reply::Interface`], which crosses as the reply of the interface's family that it holds:
-/// serializing it alone fails, and reading never gives it.
+/// [`Reply::Interface`] and [`Reply::Actions`], which cross as the replies of uwui's families that
+/// they hold: serializing them alone fails, and reading never gives them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -542,11 +534,6 @@ pub enum Reply {
         /// draws the pass from.
         token: String,
     },
-    /// An editor's operations, in the order of its registry.
-    Operations {
-        /// The operations.
-        operations: Vec<OperationSummary>,
-    },
     /// A step proposed, which waits for the person's answer ([`Edit::Propose`]).
     Proposed {
         /// Its number, given to no other proposal of the run.
@@ -570,24 +557,41 @@ pub enum Reply {
         /// The reply.
         reply: interface::Reply,
     },
+    /// What the program answers of the actions that it declares, to a [`Request::Actions`]: crosses,
+    /// and is read, as [`Reply::Interface`] is.
+    #[serde(skip)]
+    Actions {
+        /// The reply.
+        reply: actions::Reply,
+    },
 }
 
-/// An operation of an editor, as [`Reply::Operations`] lists it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-pub struct OperationSummary {
-    /// The name that runs it: `file.save`.
-    pub name: String,
-    /// What a person reads in a menu or the palette: `Save`.
-    pub label: String,
-    /// The names of its parameters, in the order of [`Edit::Run`]'s arguments: `path`.
-    pub parameters: Vec<String>,
-    /// What it changes: `history`, a step undone or done again; `file`, the level's file or which
-    /// level is open; `selection`, what is selected; `level`, the level, by a step that enters the
-    /// history, as dropping what is selected does; `clipboard`, what the editor copied; `window`,
-    /// what the editor's window shows; `program`, whether it runs. Those of `level` alone make
-    /// steps, besides the commands of [`Edit::Step`].
-    pub changes: String,
+/// What a level written says to who reads words, of what [`Reply::Written`] holds: its `files`, then
+/// what they could not hold, those that wait and those left as they are, a list each.
+pub fn written_in_words(
+    left_out: &[String],
+    files: &[String],
+    waiting: &[String],
+    apart: &[String],
+) -> Vec<String> {
+    let mut whole = "the level is written".to_owned();
+    if left_out.is_empty() && waiting.is_empty() && apart.is_empty() {
+        whole.push_str(", whole");
+    }
+    if !files.is_empty() {
+        whole.push_str(&format!(": {}", files.join(", ")));
+    }
+    let mut said = vec![whole];
+    for (what, those) in [
+        ("its files could not hold:", left_out),
+        ("files that wait to be written:", waiting),
+        ("files left as they are:", apart),
+    ] {
+        if !those.is_empty() {
+            said.push(format!("{what}\n{}", those.join("\n")));
+        }
+    }
+    said
 }
 
 /// A file of an editor's level.
@@ -805,7 +809,7 @@ impl Event {
 }
 
 impl Request {
-    /// The method and the parameters that carry the request. A request of the interface's family
+    /// The method and the parameters that carry the request. A request of one of uwui's families
     /// is refused, in words that say how to send it: a tool sends it at the core's level
     /// ([`Client::send_call`]), and reads its answer as its family's reply, whose JSON may read as
     /// one of the game's own, as an image.
@@ -814,9 +818,9 @@ impl Request {
     pub(crate) fn call(&self) -> Result<(String, Value), ChannelError> {
         Ok(match self {
             Self::Edit { edit } => uwui_agent::call(edit)?,
-            Self::Interface { .. } => {
+            Self::Interface { .. } | Self::Actions { .. } => {
                 return Err(ChannelError::Session(uwui_agent::AgentError::Unwritable(
-                    "a request of the interface's family is sent with `Client::send_call`, its \
+                    "a request of uwui's families is sent with `Client::send_call`, its \
                      answer read as the family's reply"
                         .into(),
                 )));
@@ -831,6 +835,9 @@ impl Request {
             EDITING => uwui_agent::read_call(method, params).map(|edit| Self::Edit { edit }),
             interface::FAMILY => {
                 uwui_agent::read_call(method, params).map(|request| Self::Interface { request })
+            }
+            actions::FAMILY => {
+                uwui_agent::read_call(method, params).map(|request| Self::Actions { request })
             }
             _ => uwui_agent::read_call(method, params),
         }
@@ -861,15 +868,17 @@ impl Reply {
         Ok(match self {
             Self::Failed { code, message } => Err(Fault::new(*code, message.clone())),
             Self::Interface { reply } => Ok(uwui_agent::write(reply)?),
+            Self::Actions { reply } => Ok(uwui_agent::write(reply)?),
             reply => Ok(uwui_agent::write(reply)?),
         })
     }
 
-    /// How many bytes of JSON it writes as [`Reply::outcome`] writes it, the interface's own reply
+    /// How many bytes of JSON it writes as [`Reply::outcome`] writes it, a reply of uwui's families
     /// counted as its family writes it: what the listener counts of an answer that waits.
     pub(crate) fn json_size(&self) -> usize {
         match self {
             Self::Interface { reply } => uwui_agent::json_size(reply),
+            Self::Actions { reply } => uwui_agent::json_size(reply),
             reply => uwui_agent::json_size(reply),
         }
     }
@@ -1043,13 +1052,11 @@ mod tests {
                     wait: true,
                 },
             },
-            Request::Edit {
-                edit: Edit::Operations,
-            },
-            Request::Edit {
-                edit: Edit::Run {
+            Request::Actions {
+                request: actions::Request::Run {
                     name: text("file.open"),
-                    arguments: vec![text("/levels/yard.scene")],
+                    arguments: [(text("path"), text("/levels/yard.scene").into())].into(),
+                    target: None,
                 },
             },
             Request::Interface {
@@ -1072,9 +1079,10 @@ mod tests {
             },
         ];
         for request in requests {
-            // A tool sends the interface's requests at the core's level.
+            // A tool sends the requests of uwui's families at the core's level.
             let (method, params) = match &request {
                 Request::Interface { request } => uwui_agent::call(request).expect("written"),
+                Request::Actions { request } => uwui_agent::call(request).expect("written"),
                 request => request.call().expect("written"),
             };
             let (family, _) = method.split_once('/').expect("a family's method");
@@ -1247,14 +1255,6 @@ mod tests {
                 state: text("gone"),
                 why: Some(text("another level was opened")),
             },
-            Reply::Operations {
-                operations: vec![OperationSummary {
-                    name: text("file.open"),
-                    label: text("Open"),
-                    parameters: vec![text("path")],
-                    changes: text("file"),
-                }],
-            },
         ];
         for reply in replies {
             let outcome = reply.outcome().expect("written");
@@ -1268,7 +1268,7 @@ mod tests {
             );
             assert_eq!(Reply::read(outcome).expect("read"), reply);
         }
-        // A reply of the interface's family crosses as the family writes it.
+        // A reply of uwui's families crosses as its family writes it.
         let image = interface::Reply::Image {
             width: 4,
             height: 2,
@@ -1282,6 +1282,11 @@ mod tests {
             outcome.map(uwui_agent::read::<interface::Reply>),
             Ok(Ok(image))
         );
+        let ran = actions::Reply::ran(actions::DONE);
+        let outcome = Reply::Actions { reply: ran.clone() }
+            .outcome()
+            .expect("written");
+        assert_eq!(outcome.map(uwui_agent::read::<actions::Reply>), Ok(Ok(ran)));
     }
 
     #[test]

@@ -1,0 +1,162 @@
+# The messages of the family `world`, version 3: one line for each message, value and field,
+# read from their types (`uwui_agent::description`). Written by the family's test with UWUI_DESCRIBE=write.
+reply done
+reply done . object
+reply entities
+reply entities . object
+reply entities entities array
+reply entities entities[] object
+reply entities entities[].cut array optional
+reply entities entities[].cut[] string
+reply entities entities[].identity string
+reply entities entities[].name string
+reply entities next string|null optional
+reply entity
+reply entity . object
+reply entity components array
+reply entity components[] object
+reply entity components[].name string
+reply entity components[].value string
+reply entity entity object
+reply entity entity.cut array optional
+reply entity entity.cut[] string
+reply entity entity.identity string
+reply entity entity.name string
+reply entity parent string
+reply history
+reply history . object
+reply history history object
+reply history history.agents array optional
+reply history history.agents[] object
+reply history history.agents[].client string
+reply history history.agents[].client_version string
+reply history history.agents[].executable string|null optional
+reply history history.agents[].name string
+reply history history.agents[].session integer format="uint64" minimum=0
+reply history history.agents[].version string
+reply history history.done array
+reply history history.done[] string
+reply history history.done_by array optional
+reply history history.done_by[] object
+reply history history.done_by[].made object
+reply history history.done_by[].made.agent integer|null format="uint32" minimum=0 optional
+reply history history.done_by[].made.at integer|null format="uint64" minimum=0 optional
+reply history history.done_by[].made.author string
+reply history history.done_by[].moved choice optional
+reply history history.done_by[].moved<StepAuthor> object
+reply history history.done_by[].moved<StepAuthor>.agent integer|null format="uint32" minimum=0 optional
+reply history history.done_by[].moved<StepAuthor>.at integer|null format="uint64" minimum=0 optional
+reply history history.done_by[].moved<StepAuthor>.author string
+reply history history.done_by[].moved<null> null
+reply history history.files array optional
+reply history history.files[] object
+reply history history.files[].id string
+reply history history.files[].path string
+reply history history.journal string
+reply history history.level string
+reply history history.recovered integer format="uint64" minimum=0
+reply history history.selection array
+reply history history.selection[] string
+reply history history.undone array
+reply history history.undone[] string
+reply history history.undone_by array optional
+reply history history.undone_by[] object
+reply history history.undone_by[].made object
+reply history history.undone_by[].made.agent integer|null format="uint32" minimum=0 optional
+reply history history.undone_by[].made.at integer|null format="uint64" minimum=0 optional
+reply history history.undone_by[].made.author string
+reply history history.undone_by[].moved choice optional
+reply history history.undone_by[].moved<StepAuthor> object
+reply history history.undone_by[].moved<StepAuthor>.agent integer|null format="uint32" minimum=0 optional
+reply history history.undone_by[].moved<StepAuthor>.at integer|null format="uint64" minimum=0 optional
+reply history history.undone_by[].moved<StepAuthor>.author string
+reply history history.undone_by[].moved<null> null
+reply history history.unwritten integer format="uint64" minimum=0
+reply image
+reply image . object
+reply image height integer format="uint32" minimum=0
+reply image width integer format="uint32" minimum=0
+reply journal
+reply journal . object
+reply journal end string|null optional
+reply journal lossy boolean optional
+reply journal next string|null optional
+reply journal text string
+reply logs
+reply logs . object
+reply logs lines array
+reply logs lines[] object
+reply logs lines[].cut boolean optional
+reply logs lines[].number integer format="uint64" minimum=0
+reply logs lines[].text string
+reply logs partial boolean optional
+reply picked
+reply picked . object
+reply picked entity object
+reply picked entity.cut array optional
+reply picked entity.cut[] string
+reply picked entity.identity string
+reply picked entity.name string
+reply picked found boolean
+reply played
+reply played . object
+reply played address string
+reply played token string
+reply proposal
+reply proposal . object
+reply proposal state string
+reply proposal why string|null optional
+reply proposed
+reply proposed . object
+reply proposed proposal integer format="uint64" minimum=0
+reply report
+reply report . object
+reply report text string
+reply state
+reply state . object
+reply state state object
+reply state state.entities integer format="uint64" minimum=0
+reply state state.frame integer format="uint64" minimum=0
+reply state state.frame_ms number format="double"
+reply state state.game_seconds number format="double"
+reply state state.held boolean
+reply state state.longest_frame_ms number format="double"
+reply state state.paused boolean
+reply state state.real_seconds number format="double"
+reply state state.reports array
+reply state state.reports[] string
+reply state state.speed number format="double"
+reply state state.steps integer format="uint64" minimum=0
+reply state state.views array
+reply state state.views[] object
+reply state state.views[].name string
+reply state state.views[].settings string
+reply written
+reply written . object
+reply written apart array optional
+reply written apart[] string
+reply written files array optional
+reply written files[] string
+reply written left_out array
+reply written left_out[] string
+reply written waiting array optional
+reply written waiting[] string
+request world/apply
+request world/apply . object
+request world/apply commands array
+request world/apply commands[] string
+request world/entities
+request world/entities . object
+request world/entities bytes integer|null format="uint64" minimum=0 optional
+request world/entities cursor string|null optional
+request world/entities filter string
+request world/entities limit integer|null format="uint64" minimum=0 optional
+request world/entity
+request world/entity . object
+request world/entity entity string
+request world/set_property
+request world/set_property . object
+request world/set_property component string
+request world/set_property entity string
+request world/set_property path string
+request world/set_property value string

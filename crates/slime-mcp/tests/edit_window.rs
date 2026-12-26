@@ -141,9 +141,9 @@ fn main() {
         !said.iter().any(|text| text.contains("notifications/")),
         "the hint went: {said:?}"
     );
-    let (said, _) = session.tool("list_operations", json!({}));
+    let (said, _) = session.tool("list_actions", json!({ "text": "palette" }));
     assert!(
-        said[0].contains("view.palette: Find an operation; changes the window"),
+        said[0].contains("view.palette — Find an operation: "),
         "{said:?}"
     );
     // A step, then undone by the operation's name, as Ctrl+Z or the Edit menu undoes it.
@@ -158,8 +158,8 @@ fn main() {
     );
     let status = path_of(&mut session, "Label", "1 step not written");
     assert!(status.starts_with("editor/window/status/"), "{status}");
-    let (said, _) = session.tool("run_operation", json!({ "name": "edit.undo" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "edit.undo" }));
+    assert!(said[0].ends_with(", made by you"), "{said:?}");
     let (said, _) = session.tool("editor_history", json!({}));
     assert!(
         said[0].contains("steps undone, the next to redo first: \"Light the yard\""),
@@ -191,12 +191,12 @@ fn main() {
             && said[0].contains("\nagent 1: \"edit-window\" "),
         "{said:?}"
     );
-    let (said, _) = session.tool("run_operation", json!({ "name": "edit.undo" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "edit.undo" }));
+    assert!(said[0].ends_with(", made by you"), "{said:?}");
     path_of(&mut session, "Label", "all written");
     // The window's operations run in the window: the palette, found by its field.
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.palette" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "view.palette" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     let field = path_of(&mut session, "SearchInput", "command");
     assert!(field.starts_with("palette/"), "{field}");
     session.tool("act_on_interface", json!({ "action": "cancel" }));
@@ -246,8 +246,8 @@ fn main() {
     );
     let (said, _) = session.tool("select", json!({ "selection": ["yard/lamp 1"] }));
     assert_eq!(said, ["done"]);
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.frame_selection" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "view.frame_selection" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     let (_, captured) = session.tool("capture", json!({ "view": "viewport" }));
     assert_ne!(
         image(&captured).2,
@@ -288,8 +288,8 @@ fn main() {
         );
     }
     // The View menu's modes, by their operations' names, as the viewport's settings say.
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.shade_base_color" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "view.shade_base_color" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     let shading = until(
         "the base color's mode",
         || session.tool("game_state", json!({})).0,
@@ -299,12 +299,12 @@ fn main() {
         shading[0].contains("view `viewport`, its settings:"),
         "{shading:?}"
     );
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.shade_lit" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "view.shade_lit" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     // Two viewports, the second captured and reported by its name, then one again
     // (`docs/adr/0160-two-viewports-and-blenders-way.md`).
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.split" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "view.split" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     let second = until(
         "the second viewport drawn",
         || session.try_tool("capture", json!({ "view": "viewport 2" })),
@@ -314,16 +314,16 @@ fn main() {
     assert!(width > 200, "{width}");
     let (said, _) = session.tool("read_report", json!({ "name": "viewport 2" }));
     assert!(said[0].contains("draws = "), "{said:?}");
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.split" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "view.split" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     // The panels in regions of tabs (`docs/adr/0172-regions-of-tabs.md`): the history moved by its
     // operation's name to the window's right edge, where its tab shows, and the border between the
     // left column and the rest given a share, as a person drags it.
     let (said, _) = session.tool(
-        "run_operation",
-        json!({ "name": "view.move_panel", "arguments": ["history", "right"] }),
+        "run_action",
+        json!({ "name": "view.move_panel", "arguments": { "panel": "history", "to": "right" } }),
     );
-    assert_eq!(said, ["done"]);
+    assert!(said[0].starts_with("given"), "{said:?}");
     let tab = path_of(&mut session, "Tab", "History");
     assert_eq!(
         tab,
@@ -354,18 +354,18 @@ fn main() {
     // A panel floated, and another closed and opened again where it was
     // (`docs/adr/0174-layouts-kept-floating-panels-and-closed-panels.md`).
     let (said, _) = session.tool(
-        "run_operation",
-        json!({ "name": "view.move_panel", "arguments": ["console", "float"] }),
+        "run_action",
+        json!({ "name": "view.move_panel", "arguments": { "panel": "console", "to": "float" } }),
     );
-    assert_eq!(said, ["done"]);
+    assert!(said[0].starts_with("given"), "{said:?}");
     let floating = path_of(&mut session, "Pane", "Console");
     assert!(floating.starts_with("floating console/"), "{floating}");
     let components = path_of(&mut session, "Tab", "Components");
     let (said, _) = session.tool(
-        "run_operation",
-        json!({ "name": "view.close_panel", "arguments": ["components"] }),
+        "run_action",
+        json!({ "name": "view.close_panel", "arguments": { "panel": "components" } }),
     );
-    assert_eq!(said, ["done"]);
+    assert!(said[0].starts_with("given"), "{said:?}");
     until(
         "the components closed",
         || {
@@ -375,10 +375,10 @@ fn main() {
         |said| said.iter().all(|text| !text.contains(" — ")),
     );
     let (said, _) = session.tool(
-        "run_operation",
-        json!({ "name": "view.open_panel", "arguments": ["components"] }),
+        "run_action",
+        json!({ "name": "view.open_panel", "arguments": { "panel": "components" } }),
     );
-    assert_eq!(said, ["done"]);
+    assert!(said[0].starts_with("given"), "{said:?}");
     assert_eq!(path_of(&mut session, "Tab", "Components"), components);
     // Open a level…, from the File menu: a program that a tool started opens no dialog of the
     // system, which the agent could not see, and its layer waits for the path, typed.
@@ -483,8 +483,8 @@ fn main() {
         "{said:?}"
     );
     // Quit by its name: the window closes at once.
-    let (said, _) = session.tool("run_operation", json!({ "name": "file.quit" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "file.quit" }));
+    assert!(said[0].starts_with("started"), "{said:?}");
     let ended = until(
         "the editor's end",
         || session.try_tool("game_state", json!({})).0,
@@ -495,29 +495,25 @@ fn main() {
     );
     assert!(ended[0].contains("exit status: 0"), "{ended:?}");
     // Started again, it shows the layout as it was left, kept in the state directory of the
-    // session's own; Reset layout gives the default again.
+    // session's own, which no agent resets.
     let (said, _) = session.tool("start_game", json!({ "command": command }));
     assert!(said[0].contains("editor runs"), "{said:?}");
     assert_eq!(path_of(&mut session, "Tab", "History"), tab);
     let floating = path_of(&mut session, "Pane", "Console");
     assert!(floating.starts_with("floating console/"), "{floating}");
-    let (said, _) = session.tool("run_operation", json!({ "name": "view.reset_layout" }));
-    assert_eq!(said, ["done"]);
-    until(
-        "the default layout",
-        || {
-            let tab = json!({ "role": "Tab", "name": "History" });
-            session.tool("find_elements", tab).0
-        },
-        |said| {
-            said[0].starts_with("editor/window/dock/split hierarchy/split viewport/stack history/")
-        },
+    let (said, result) = session.try_tool("run_action", json!({ "name": "view.reset_layout" }));
+    assert_eq!(result["isError"], json!(true), "{said:?}");
+    assert!(said[0].contains("the person's alone"), "{said:?}");
+    assert_eq!(
+        path_of(&mut session, "Tab", "History"),
+        tab,
+        "left as it was"
     );
     // Played, the game that the editor plays is reached by the interface's tools too while the
     // game's tools drive it, and the editor's interface again once they drive the editor
     // (`docs/adr/0165-editing-while-playing.md`).
-    let (said, _) = session.tool("run_operation", json!({ "name": "play.start" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "play.start" }));
+    assert!(said[0].starts_with("started"), "{said:?}");
     // Play builds the game first, then starts it in its own window: up to a minute on lavapipe, as
     // the headless session gives it.
     let started = std::time::Instant::now();
@@ -536,12 +532,13 @@ fn main() {
         driven[0].contains("drive the game that the editor plays"),
         "{driven:?}"
     );
-    // The command `world` opens the `world` example's world panel, in its dev overlay, as F2 does.
-    let (said, _) = session.tool(
-        "act_on_interface",
-        json!({ "action": "command", "command": "world" }),
-    );
-    assert_eq!(said, ["done"]);
+    // The action `world` opens the `world` example's world panel, in its dev overlay, as F2 does:
+    // the game's own, where the editor's are listed all along.
+    let (said, _) = session.tool("run_action", json!({ "name": "world", "played": true }));
+    assert_eq!(said[0], "the game that the editor plays:");
+    assert!(said[1].starts_with("given"), "{said:?}");
+    let (said, _) = session.tool("list_actions", json!({ "text": "play.stop" }));
+    assert!(said[0].contains("play.stop — Stop: "), "{said:?}");
     assert_eq!(path_of(&mut session, "Pane", "World"), "world/panel");
     let in_game = every_element(&mut session, json!({}));
     assert!(
@@ -549,15 +546,20 @@ fn main() {
         "the game's interface, not the editor's: {in_game:?}"
     );
     session.tool("drive_played_game", json!({ "played": false }));
+    // What was meant for the game never reaches the editor in its place: it still runs below.
+    let quit = json!({ "name": "file.quit", "played": true });
+    let (said, result) = session.try_tool("run_action", quit);
+    assert_eq!(result["isError"], json!(true), "{said:?}");
+    assert!(said[0].contains("drive no game"), "{said:?}");
     let in_editor = every_element(&mut session, json!({ "role": "MenuBar" }));
     assert!(
         in_editor.iter().any(|line| line.starts_with("editor/")),
         "the editor's interface again: {in_editor:?}"
     );
-    let (said, _) = session.tool("run_operation", json!({ "name": "play.stop" }));
-    assert_eq!(said, ["done"]);
-    let (said, _) = session.tool("run_operation", json!({ "name": "file.quit" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "play.stop" }));
+    assert!(said[0].starts_with("started"), "{said:?}");
+    let (said, _) = session.tool("run_action", json!({ "name": "file.quit" }));
+    assert!(said[0].starts_with("started"), "{said:?}");
     until(
         "the editor's second end",
         || session.try_tool("game_state", json!({})).0,

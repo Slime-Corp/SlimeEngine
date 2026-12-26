@@ -79,7 +79,7 @@ MIT OR Apache-2.0.
     that each run holds by a file's lock and removes at its end, which the next start finds when
     the run did not end and tells; the hours of use, the runs and the crashes counted.
   - `agents`, with the feature `agents` alone: the program's channel for agents, the listener that
-    `uwui-channel` gives, on the interface's family. It listens once the person turned it on,
+    `uwui-channel` gives, on uwui's families, the interface's and the declared actions'. It listens once the person turned it on,
     `UWUI_AGENTS=listen` as the program starts or `Windows::listen_for_agents`; takes the agents'
     requests within a budget of each turn; refuses their acts while the *prompt* asks the person
     whether an agent may drive the program, and their captures always; holds their waits until a

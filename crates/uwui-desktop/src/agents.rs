@@ -1,6 +1,6 @@
 //! The host's channel for agents, behind the feature `agents`: the listener that agents attach to
-//! once the person turned listening on, the requests of the interface's family served at each turn,
-//! and the prompt and the mark shown to the person
+//! once the person turned listening on, the requests of uwui's families, the interface's and the
+//! declared actions', served at each turn, and the prompt and the mark shown to the person
 //! (`docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md`,
 //! `docs/adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md`).
 //! Part of the host's core, tested without a window.
@@ -18,15 +18,15 @@ use std::path::PathBuf;
 use std::task::Waker;
 use std::time::Duration;
 
-use uwui::agents::consent::Person;
+use uwui::agents::consent::{self, Person};
 use uwui::agents::{Answer, WaitId, Waiting, Waits};
 use uwui::host::TargetId;
 use uwui::tree::Ui;
 use uwui_agent::interface::{Reply, Request};
-use uwui_agent::{Door, Fault};
+use uwui_agent::{Door, Fault, Level};
 use uwui_channel::{
-    AGENTS_ENV_VAR, AGENTS_LISTEN, Grants, Incoming, Interface, Listener, MAX_WAITS, busy,
-    in_rounds, within,
+    AGENTS_ENV_VAR, AGENTS_LISTEN, Families, Grants, Incoming, Listener, MAX_WAITS, Uwui,
+    UwuiReply, UwuiRequest, busy, in_rounds, within,
 };
 
 use crate::app::Windows;
@@ -54,7 +54,7 @@ pub(crate) struct Served {
     /// Whether it took a request, whose answer may wait for a frame, a hidden window's too: the
     /// host has each window run one, as an event from outside does, whichever turn took it.
     pub(crate) took: bool,
-    /// Whether an agent acted on the interface, whose outputs the host then serves as after the
+    /// Whether an agent acted, on the interface or by a declared action, whose outputs the host then serves as after the
     /// person's input.
     pub(crate) acted: bool,
 }
@@ -72,13 +72,13 @@ pub(crate) struct Agents {
     /// Whether the person or the application turned listening on.
     wanted: bool,
     /// The listener, from the first time that listening was turned on.
-    listener: Option<Listener<Interface>>,
+    listener: Option<Listener<Uwui>>,
     /// The prompt and the marks.
     person: Person,
     /// The waits on the interface that uwui holds, and their requests in the order that they came,
     /// each with its target.
     waits: Waits,
-    held: Vec<(Incoming<Interface>, WaitId, TargetId)>,
+    held: Vec<(Incoming<Uwui>, WaitId, TargetId)>,
     /// The window that last took the keyboard's focus, where a prompt opens first.
     active: Option<TargetId>,
     /// Whether a window showed at the last turn, with the mark of the agents attached.
@@ -203,7 +203,7 @@ impl Agents {
             },
             |agents, incoming, share| {
                 served.took = true;
-                served.acted |= matches!(incoming.request(), Request::Act { .. });
+                served.acted |= Uwui::asks(incoming.request()) != Level::Look;
                 agents.take(ui, windows, incoming, share);
             },
         );
@@ -212,47 +212,60 @@ impl Agents {
 
     /// Answers `incoming`, or holds it while it waits; a list's page takes at most `share` of
     /// time, past its floor.
-    fn take(
-        &mut self,
-        ui: &mut Ui,
-        windows: &Windows,
-        incoming: Incoming<Interface>,
-        share: Duration,
-    ) {
-        let refused = |why: &str| Err(Fault::new(Fault::REFUSED, why));
+    fn take(&mut self, ui: &mut Ui, windows: &Windows, incoming: Incoming<Uwui>, share: Duration) {
         let reply = match incoming.request() {
-            Request::Wait { .. } => {
+            UwuiRequest::Interface(Request::Wait { .. }) => {
                 self.wait(ui, windows, incoming, share);
                 return;
             }
+            request => self.answer(ui, request, &incoming, share),
+        };
+        if reply.is_ok() {
+            log(&incoming);
+        }
+        incoming.answer(reply);
+    }
+
+    /// The answer to `request`, that of `incoming`, which waits for nothing.
+    fn answer(
+        &self,
+        ui: &mut Ui,
+        request: &UwuiRequest,
+        incoming: &Incoming<Uwui>,
+        share: Duration,
+    ) -> Result<UwuiReply, Fault> {
+        let refused = |why: &str| Err(Fault::new(Fault::REFUSED, why));
+        if Uwui::asks(request) != Level::Look {
             // On every window, the one that asks or not: the person's answer comes first.
-            Request::Act { .. } if self.person.asks() => refused(ASKS_PERSON),
-            Request::Act { .. } if !self.marked => refused(NO_WINDOW),
-            Request::CaptureElement { .. } => refused(NO_CAPTURE),
-            request => {
-                let (agent, page) = (incoming.session(), incoming.page());
-                match uwui::agents::answer(ui, request, agent, page, within(share)) {
-                    Ok(Answer::Reply(reply)) => Ok(reply),
-                    Ok(_) => refused(NO_CAPTURE),
-                    Err(fault) => Err(fault),
+            if self.person.asks() {
+                return refused(ASKS_PERSON);
+            }
+            if !self.marked {
+                return refused(NO_WINDOW);
+            }
+        }
+        let (agent, page) = (incoming.session(), incoming.page());
+        match request {
+            UwuiRequest::Interface(Request::CaptureElement { .. }) => refused(NO_CAPTURE),
+            UwuiRequest::Interface(request) => {
+                match uwui::agents::answer(ui, request, agent, page, within(share))? {
+                    Answer::Reply(reply) => Ok(reply.into()),
+                    _ => refused(NO_CAPTURE),
                 }
             }
-        };
-        incoming.answer(reply);
+            UwuiRequest::Actions(request) => {
+                Ok(uwui::agents::actions::answer(ui, request, agent, page, within(share))?.into())
+            }
+        }
     }
 
     /// Asks uwui the wait on a window's elements that `incoming` makes: answers it when it is met
     /// now, or refused, on a target that no window of `windows` shows, whose frames would never
     /// check it; else holds it until [`Agents::check`] finds it met, but past [`MAX_WAITS`] of its
     /// connection, answered `BUSY`.
-    fn wait(
-        &mut self,
-        ui: &mut Ui,
-        windows: &Windows,
-        incoming: Incoming<Interface>,
-        share: Duration,
-    ) {
-        let Request::Wait { target, .. } = incoming.request() else {
+    fn wait(&mut self, ui: &mut Ui, windows: &Windows, incoming: Incoming<Uwui>, share: Duration) {
+        let UwuiRequest::Interface(request @ Request::Wait { target, .. }) = incoming.request()
+        else {
             unreachable!("only waits are asked of uwui's waits");
         };
         let target = TargetId(*target);
@@ -261,9 +274,9 @@ impl Agents {
             incoming.answer(Err(Fault::new(Fault::REFUSED, message)));
             return;
         }
-        let (request, page) = (incoming.request(), incoming.page());
+        let page = incoming.page();
         match uwui::agents::wait(ui, &mut self.waits, request, page, within(share)) {
-            Ok(Waiting::Reply(reply)) => incoming.answer(Ok(reply)),
+            Ok(Waiting::Reply(reply)) => incoming.answer(Ok(reply.into())),
             Ok(Waiting::Held(wait)) => {
                 let holds = self.held.iter().map(|(held, ..)| held);
                 let holds = holds.filter(|held| held.same_connection(&incoming));
@@ -327,10 +340,13 @@ impl Agents {
                 incoming.cancel();
                 continue;
             }
-            let (request, page) = (incoming.request(), incoming.page());
+            let UwuiRequest::Interface(request) = incoming.request() else {
+                unreachable!("only waits on the interface are held");
+            };
+            let page = incoming.page();
             let reply: Result<Reply, Fault> =
                 uwui::agents::met(ui, request, &met, page, within(share));
-            incoming.answer(reply);
+            incoming.answer(reply.map(UwuiReply::from));
         }
     }
 
@@ -357,6 +373,19 @@ impl Agents {
     }
 }
 
+/// Logs what the agent of `incoming` did, once it did it: its act on the interface, or the declared
+/// action that it asked for, by its name; never what it gave them, as agents read logs.
+fn log(incoming: &Incoming<Uwui>) {
+    let did = match incoming.request() {
+        UwuiRequest::Interface(request) => request.told(),
+        UwuiRequest::Actions(request) => request.told(),
+    };
+    if let Some(did) = did {
+        let agent = incoming.agent();
+        tracing::info!(agent = %consent::shown_name(&agent.agent.name), session = agent.session, "an agent {did}");
+    }
+}
+
 /// Whether `value`, that of `UWUI_AGENTS` in the environment, has the program listen as it starts:
 /// `listen`, and no other.
 fn listens_from_the_start(value: Option<&OsStr>) -> bool {
@@ -365,16 +394,20 @@ fn listens_from_the_start(value: Option<&OsStr>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::Arc;
     use std::task::Wake;
     use std::thread::{self, JoinHandle};
     use std::time::Instant;
 
     use slime_input::{ButtonState, MouseButton, Pointer};
+    use uwui::action::{ActionKind, Origin};
+    use uwui::declaration::{Actions, Declaration};
     use uwui::host::{Event, Input, TargetSize};
     use uwui::text::Fonts;
     use uwui::time::{EventTime, FrameShown, Instant as UiInstant};
     use uwui::tree::{Element, RootSettings};
+    use uwui_agent::actions;
     use uwui_agent::interface::Action;
     use uwui_agent::{Level, Named};
     use uwui_channel::{ChannelError, Client, Pending, Token};
@@ -396,7 +429,7 @@ mod tests {
     }
 
     /// An agent's connection, or why it has none, with the grant that the person gave.
-    type Attached = Result<(Client<Interface>, Option<Token>), ChannelError>;
+    type Attached = Result<(Client<Uwui>, Option<Token>), ChannelError>;
 
     /// The host's turns, run by hand, over an interface of a button, `open`, on each window.
     struct Bench {
@@ -415,9 +448,16 @@ mod tests {
                 return None;
             }
             let waker = Waker::from(Arc::new(Unparks(thread::current())));
+            let mut ui = Ui::new(Fonts::new());
+            let save = Declaration::new("file.save", "Save", "file").described("Saves.");
+            let declared = Actions::new([
+                save.for_agents(),
+                Declaration::new("file.listen", "Let agents in", "file"),
+            ]);
+            ui.set_actions(declared.expect("a set"));
             let mut bench = Self {
                 agents: Agents::listening_as("a test of uwui-desktop".to_owned(), None, waker),
-                ui: Ui::new(Fonts::new()),
+                ui,
                 windows: Windows::new(WindowSettings::new("a window", "org.example.Test")),
                 now: Duration::from_secs(1),
             };
@@ -514,7 +554,7 @@ mod tests {
         }
 
         /// An agent attached, as the person allows it to act this time.
-        fn attached(&mut self) -> Client<Interface> {
+        fn attached(&mut self) -> Client<Uwui> {
             let attaching = self.attaching();
             self.until("no agent asked", |bench| bench.agents.person.asks());
             self.click("agents-prompt/panel/texts/may/level/act", TargetId::MAIN);
@@ -540,28 +580,54 @@ mod tests {
         }
 
         /// Sends `request`, and runs turns until the host took it.
-        fn sent(&mut self, client: &Client<Interface>, request: &Request) -> Pending<Interface> {
-            let pending = client.send(request).expect("sent");
+        fn sent(
+            &mut self,
+            client: &Client<Uwui>,
+            request: &(impl Clone + Into<UwuiRequest>),
+        ) -> Pending<Uwui> {
+            let pending = client.send(&request.clone().into()).expect("sent");
             self.came();
             self.turn();
             pending
         }
 
         /// What the host answers `request`.
-        fn answer(
-            &mut self,
-            client: &Client<Interface>,
-            request: &Request,
-        ) -> Result<Reply, Fault> {
+        fn answer(&mut self, client: &Client<Uwui>, request: &Request) -> Result<Reply, Fault> {
             outcome(self.sent(client, request))
+        }
+
+        /// What the host answers an agent that asks the declared action `name`.
+        fn run(&mut self, client: &Client<Uwui>, name: &str) -> Result<actions::Reply, Fault> {
+            let run = actions::Request::Run {
+                name: name.to_owned(),
+                arguments: BTreeMap::new(),
+                target: None,
+            };
+            self.actions(client, &run)
+        }
+
+        /// What the host answers `request`, of the declared actions.
+        fn actions(
+            &mut self,
+            client: &Client<Uwui>,
+            request: &actions::Request,
+        ) -> Result<actions::Reply, Fault> {
+            let answered = self.sent(client, request).wait_for(PATIENCE);
+            match answered.expect("answered").0? {
+                UwuiReply::Actions(reply) => Ok(reply),
+                other => panic!("another family's: {other:?}"),
+            }
         }
     }
 
-    fn outcome(pending: Pending<Interface>) -> Result<Reply, Fault> {
-        pending.wait_for(PATIENCE).expect("answered").0
+    fn outcome(pending: Pending<Uwui>) -> Result<Reply, Fault> {
+        match pending.wait_for(PATIENCE).expect("answered").0? {
+            UwuiReply::Interface(reply) => Ok(reply),
+            other => panic!("another family's: {other:?}"),
+        }
     }
 
-    fn refused(reply: Result<Reply, Fault>) -> String {
+    fn refused(reply: Result<impl std::fmt::Debug, Fault>) -> String {
         let fault = reply.expect_err("refused");
         assert_eq!(fault.code, Fault::REFUSED, "{fault:?}");
         fault.message
@@ -620,6 +686,57 @@ mod tests {
         }
     }
 
+    /// The first page of every declared action.
+    fn every() -> actions::Request {
+        actions::Request::List {
+            text: String::new(),
+            cursor: None,
+            limit: None,
+            bytes: None,
+        }
+    }
+
+    /// An agent reads the actions that the program declares and runs one by its name, which the
+    /// program takes at the same turn as the agent's; the person's alone and one that it does not
+    /// declare are refused for what they are, not for the agent's level.
+    #[test]
+    fn an_agent_runs_the_declared_actions_but_the_person_s() {
+        let Some(mut bench) = Bench::new() else {
+            return;
+        };
+        let client = bench.attached();
+        let listed = bench.actions(&client, &every());
+        let Ok(actions::Reply::Actions { actions, .. }) = listed else {
+            panic!("{listed:?}");
+        };
+        let asks: Vec<_> = actions
+            .iter()
+            .map(|action| (action.name.as_str(), action.asks.as_str()))
+            .collect();
+        assert_eq!(asks, [("file.save", "act"), ("file.listen", "person")]);
+
+        let run = actions::Request::Run {
+            name: "file.save".to_owned(),
+            arguments: BTreeMap::new(),
+            target: Some(0),
+        };
+        let pending = client.send(&run.into()).expect("sent");
+        bench.came();
+        assert!(bench.turn().acted, "the host serves what it did");
+        let ran = pending.wait_for(PATIENCE).expect("answered").0;
+        assert_eq!(ran, Ok(actions::Reply::ran(actions::GIVEN).into()));
+        let given = bench.ui.take_actions();
+        assert_eq!(given.len(), 1, "{given:?}");
+        assert!(matches!(&given[0].kind, ActionKind::Run(call) if call.name() == "file.save"));
+        assert!(matches!(given[0].origin, Origin::Agent(_)));
+
+        let why = refused(bench.run(&client, "file.listen"));
+        assert!(why.contains("the person's alone"), "{why}");
+        let why = refused(bench.run(&client, "file.erase"));
+        assert!(why.contains("declares no action"), "{why}");
+        assert_eq!(bench.ui.take_actions(), []);
+    }
+
     /// An agent let in to look, as the prompt has it unless the person chooses otherwise, reads the
     /// interface and changes nothing of it: the mark says that it asked, no prompt opens, and it
     /// acts once the person lets it from there, until they take that back.
@@ -643,6 +760,8 @@ mod tests {
         let marked = |bench: &Bench| bench.ui.element_by_path(&asked).is_some();
         let denied = |bench: &mut Bench| {
             let fault = bench.answer(&client, &press()).expect_err("it looks alone");
+            assert_eq!(fault.code, Fault::NOT_ALLOWED, "{fault:?}");
+            let fault = bench.run(&client, "file.save").expect_err("nor runs");
             assert_eq!(fault.code, Fault::NOT_ALLOWED, "{fault:?}");
             assert_eq!(bench.ui.take_actions(), [], "nothing reached the program");
         };
@@ -679,7 +798,9 @@ mod tests {
         bench.until("no prompt", |bench| bench.ui.asks_person(side));
         assert!(!bench.ui.asks_person(TargetId::MAIN), "one prompt alone");
         assert_eq!(refused(bench.answer(&client, &press())), ASKS_PERSON);
+        assert_eq!(refused(bench.run(&client, "file.save")), ASKS_PERSON);
         assert_eq!(bench.ui.take_actions(), []);
+        assert!(bench.actions(&client, &every()).is_ok(), "it lists nothing");
         let met = bench.answer(&client, &wait_for("Open", TargetId::MAIN));
         assert!(matches!(met, Ok(Reply::Waited { .. })), "{met:?}");
 
@@ -753,16 +874,16 @@ mod tests {
             limit: None,
             bytes: None,
         };
+        let page = page.into();
         let mut sent = Vec::new();
         for _ in 0..4 {
             sent.push(client.send(&page).expect("sent"));
         }
-        let pressed = client
-            .send(&Request::Act {
-                element: "main/#1".to_owned(),
-                action: Action::Press,
-            })
-            .expect("sent");
+        let press = Request::Act {
+            element: "main/#1".to_owned(),
+            action: Action::Press,
+        };
+        let pressed = client.send(&press.into()).expect("sent");
         let deadline = Instant::now() + PATIENCE;
         let mut acted = false;
         while !acted {
@@ -833,6 +954,8 @@ mod tests {
         bench.ui.remove_target(TargetId::MAIN);
         bench.turn();
         assert_eq!(refused(bench.answer(&client, &cancel)), NO_WINDOW);
+        assert_eq!(refused(bench.run(&client, "file.save")), NO_WINDOW);
+        assert!(bench.actions(&client, &every()).is_ok(), "it lists nothing");
         assert!(bench.ui.take_actions().is_empty(), "the program reads it");
         let reads = Request::Elements {
             role: String::new(),

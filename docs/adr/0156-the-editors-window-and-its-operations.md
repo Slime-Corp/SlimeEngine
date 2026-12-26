@@ -8,7 +8,9 @@
   [0143](0143-what-agents-see-of-the-interface.md) (roots are named in paths by their keys);
   amended by [0185](0185-rest-checked-in-ci.md) (a program sets its frames on demand while it runs)
   and [0267](0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md) (a page of
-  the journal answered apart from the one handler)
+  the journal answered apart from the one handler); superseded in part by
+  [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)
+  (how agents list and run the editor's operations)
 - Date: 2026-10-28
 
 ## Context

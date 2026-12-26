@@ -11,8 +11,8 @@
 //! (`docs/adr/0150-layers.md`): it chooses the quality of shadows by the text of an option, reads
 //! the list's tooltip as its description, opens the bar's menus, shows the floating panel of
 //! statistics through an item that *View* holds, and opens a recent level through *File*'s submenu,
-//! whose menus then close; it gives a command that the example tells of in a notification, and
-//! finds a command in the palette of commands, which it gives, and opens and closes the sheet of
+//! whose menus then close; it runs an action that the example tells of in a notification, and
+//! finds an action in the palette of commands, which it runs, and opens and closes the sheet of
 //! shortcuts. It gives the light's color well a hexadecimal code
 //! (`docs/adr/0152-the-dev-overlay-on-the-engines-interface.md`).
 //!
@@ -302,18 +302,12 @@ fn main() {
     assert_eq!(menus, ["no element on this page"], "the menus closed");
 
     // A command that the example tells of in a notification, as a shortcut gives it.
-    let (said, _) = session.tool(
-        "act_on_interface",
-        json!({ "action": "command", "command": "save" }),
-    );
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "save" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     path_of(&mut session, "Status", "yard.scene is saved");
     // The palette of commands: what is given its field finds the commands, a press gives one.
-    let (said, _) = session.tool(
-        "act_on_interface",
-        json!({ "action": "command", "command": "palette" }),
-    );
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "palette" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     let field = path_of(&mut session, "SearchInput", "command");
     act(
         &mut session,
@@ -325,11 +319,8 @@ fn main() {
     act(&mut session, "press", &found, json!({}));
     told(&mut session, "statistics hidden");
     // The sheet of shortcuts, opened by its command, read, and closed as Escape closes it.
-    let (said, _) = session.tool(
-        "act_on_interface",
-        json!({ "action": "command", "command": "shortcuts" }),
-    );
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "shortcuts" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     path_of(&mut session, "Dialog", "Keyboard shortcuts");
     let (said, _) = session.tool("act_on_interface", json!({ "action": "cancel" }));
     assert_eq!(said, ["done"]);

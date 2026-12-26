@@ -825,7 +825,6 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Pasting reads any text in the system's clipboard, and refuses what is not a copy or changes what it does not create.
   A copy keeps an ID's last word of four or six letters, and drops one that holds a digit, as the editor's IDs end.
   So an ID of six letters that the editor made stays, `torch-abcdef`, and grows a suffix at each copy.
-  With a window, an agent's `edit.paste` is answered before the window pastes, two frames later: the host answers the window's read of the clipboard after the frame that asked it, and the window makes its request at the next ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)).
   A shortcut that a field of one line does not take reaches the editor while the field holds the focus: Ctrl and the up arrow in a number of the world panel nudge what is selected, and Ctrl+D duplicates it.
 - **What an agent proposes** ([ADR-0377](adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md)).
   It is kept or refused whole; ticking some of its changes waits for the agent's tile ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)).
@@ -1383,6 +1382,12 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   *Look* reads everything, the paths of the code's files that `interface/style` gives included.
   The levels bind a program, not `slime-mcp`'s own tools (`start_game`, `cook`, `run_tests`), which the agent's client allows or not.
   Followed when a program shows agents what a person must be able to withhold, or when agents prove who they are.
+- **What agents run by name has limits** ([ADR-0386](adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)).
+  An operation that works on the editor's window, and any action of a program without an editor's core, is answered `given`: whether it failed shows in the window alone. Followed when a program needs to tell uwui how an action ended.
+  `editing/undo`, `editing/redo` and `editing/write` do what the actions `edit.undo`, `edit.redo` and `file.save` do, under the same rules: two ways, one of which goes when the family next changes its version.
+  A program built with uwui's feature `agents` listens when `UWUI_AGENTS=listen` is in its environment, a shipped one too: who can set it can already run what they want as the person.
+  What the person put below an entity that an agent saw selected goes with it when the agent deletes it, unseen: the selection did not change. *Undo* gives it back. Followed when agents and people work on the same entities at once.
+  To run one action, an agent is let read all that the program shows and do all that a person could: no level holds the declared actions alone.
 - **A windowed run that panics is checked under Wayland alone** ([ADR-0298](adr/0298-a-panic-ends-a-run-without-stop-the-same-rule-in-both-hosts.md)).
   `slime-app`'s windowed driver catches a panic in each call that the event loop makes of it (`crates/slime-app/src/windowed.rs`); `windowed_lifecycle.rs` checks it in a headless Yuna.
   On Windows, while the user resizes or moves the window, the loop does not ask the driver whether to end until the user lets go: a panic then leaves the window on screen, undrawn, until that moment, which nobody has seen.

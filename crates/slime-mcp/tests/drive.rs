@@ -146,15 +146,12 @@ fn main() {
     session.tool("load_game", file);
     let (loaded, _) = session.tool("inspect_entity", json!({ "entity": "hero" }));
     assert_eq!(place(&loaded), place(&walked), "{loaded:?}");
-    // The dev overlay, its panels opened by the commands that F1 and F2 give: its statistics'
+    // The dev overlay, its panels opened by the actions that F1 and F2 run: its statistics'
     // slider sets the speed of game time; its world panel, filtered by name, selects the hero, whose
     // field of the direction it looks in, in degrees, changes it through a command.
     for panel in ["statistics", "world"] {
-        let (said, _) = session.tool(
-            "act_on_interface",
-            json!({ "action": "command", "command": panel }),
-        );
-        assert_eq!(said, ["done"], "{panel}");
+        let (said, _) = session.tool("run_action", json!({ "name": panel }));
+        assert!(said[0].starts_with("given"), "{panel}: {said:?}");
     }
     let slider = path_of(&mut session, "Slider", "game time");
     act(&mut session, "set_value", &slider, json!({ "value": "2" }));
@@ -207,11 +204,8 @@ fn main() {
     );
     std::thread::sleep(Duration::from_millis(500));
     assert!(!session.answered(closing), "the world panel is open");
-    let (said, _) = session.tool(
-        "act_on_interface",
-        json!({ "action": "command", "command": "world" }),
-    );
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "world" }));
+    assert!(said[0].starts_with("given"), "{said:?}");
     let (said, _) = session.tool_answer(closing);
     assert!(!said[0].contains("nothing met"), "{said:?}");
     assert!(said[0].ends_with("no element matches"), "{said:?}");

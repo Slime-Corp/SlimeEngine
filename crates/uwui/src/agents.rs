@@ -35,6 +35,9 @@ use crate::style::Display;
 use crate::theme::StateName;
 use crate::tree::{ElementAction, ElementId, ElementState, Meaning, Role, Ui};
 
+pub mod actions;
+#[cfg(test)]
+mod actions_tests;
 pub mod consent;
 #[cfg(test)]
 mod consent_tests;
@@ -88,11 +91,11 @@ pub struct Shown {
 ///
 /// A [`Fault`] of the code `REFUSED` for a path that names no element, or an element of the
 /// person's alone, which no agent learns of, an element that does not show, an action on a target
-/// where the person is asked, or through a focus that the person's root holds, an action that the
-/// element does not take now, as a disabled button's press, an action
-/// that needs an element and names none, a navigation intent or a command that names one, a
-/// command that the program does not declare, or declares the person's
-/// ([`Asks::Person`](crate::declaration::Asks::Person)), an offset that is not finite, and a place in a target of drops outside 0 to 1; of the code
+/// where the person is asked, an action but a scroll on one where they are typing in a field
+/// ([`Ui::typing_in`]), an action through a focus that the person's root holds, an action that the
+/// element does not take now, as a disabled button's press,
+/// an action that needs an element and names none, a navigation intent that names one, an offset
+/// that is not finite, and a place in a target of drops outside 0 to 1; of the code
 /// `STALE` for a cursor of another process or interface, and `BAD_PARAMS` for one that does not
 /// read, or of another list or filter; `NO_METHOD` for a wait, `interface/wait`, which a host that
 /// holds its [`Waits`] answers through [`wait`].
@@ -656,6 +659,15 @@ fn guarded(path: &str) -> String {
     format!("the element `{path}` asks something of the person alone: no agent acts on it")
 }
 
+/// Why no agent acts on a target where the person is asked whether one may.
+const ASKS_PERSON: &str = "the program asks the person whether an agent may drive it: no agent acts on its window \
+     meanwhile";
+
+/// Why no agent acts on a target where the person is typing in a field ([`Ui::typing_in`]): what the
+/// field holds would be replaced, or committed half typed, and the keys that follow go elsewhere.
+const PERSON_TYPES: &str = "the person is typing in a field: no agent acts on its window until the \
+                            field is done with";
+
 /// Does `action` in `ui`, on the element at `path`, or on none for an empty path, as a person's
 /// input would, for `origin`; or says why it cannot.
 fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<(), String> {
@@ -666,11 +678,7 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
     // While the person is asked on a target, the host takes nothing that an agent sends there.
     let target = id.map_or_else(|| ui.active_target(), |id| ui.input_target(id));
     if ui.asks_person(target) {
-        return Err(
-            "the program asks the person whether an agent may drive it: no agent acts on its \
-             window meanwhile"
-                .to_owned(),
-        );
+        return Err(ASKS_PERSON.to_owned());
     }
     // Nor on what the program asks of the person alone (`Element::guarded`), a button whose action
     // asks the person among it.
@@ -690,6 +698,11 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
              through it"
                 .to_owned(),
         );
+    }
+    // Nor while the person types there, but to see more of the interface: a value may be for that
+    // very field, and what a press or a drop changes may take it away.
+    if !matches!(action, AgentAction::Scroll { .. }) && ui.typing_in(target) {
+        return Err(PERSON_TYPES.to_owned());
     }
     // The element of an action that needs one, which it takes now.
     let taking = |ui: &Ui, wanted: ElementAction| {
@@ -783,21 +796,12 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
         AgentAction::Right => ActionKind::Intent(Intent::Right),
         AgentAction::Accept => ActionKind::Intent(Intent::Accept),
         AgentAction::Cancel => ActionKind::Intent(Intent::Cancel),
-        AgentAction::Command { name } => {
-            let call = ui.actions().bare_call(name);
-            let call = call.map_err(|refused| refused.to_string())?;
-            if !ui.may_run(&call, origin) {
-                return Err(format!("`{name}` is the person's alone: no agent runs it"));
-            }
-            ActionKind::Run(call)
-        }
         // An action that `uwui-agent` gained and that this program does not do yet.
         _ => return Err("the program does not do this action".to_owned()),
     };
     if id.is_some() {
         return Err(
-            "a navigation intent or a command names no element: it reaches the focus, as a key does"
-                .to_owned(),
+            "a navigation intent names no element: it reaches the focus, as a key does".to_owned(),
         );
     }
     // As a key gives them, to the element that holds the active target's focus.
@@ -1052,34 +1056,6 @@ mod tests {
         assert_eq!(given.len(), 1);
         assert_eq!(given[0].kind, ActionKind::Run(calls[0].clone()));
         assert!(given[0].origin.is_agent());
-    }
-
-    /// An agent's command runs a declared action, by its name, and is refused, saying why, where the
-    /// program declares none such or keeps it for the person.
-    #[test]
-    fn a_command_that_names_no_declared_action_is_refused() {
-        let mut ui = interface();
-        let declared = Actions::new([
-            Declaration::new("save", "Save", "file")
-                .described("Saves.")
-                .for_agents(),
-            Declaration::new("listen", "Let agents in", "file"),
-        ]);
-        ui.set_actions(declared.expect("a set of actions"));
-        let command = |name: &str| AgentAction::Command {
-            name: name.to_owned(),
-        };
-        let why = refusal(act(&mut ui, "", command("erase")));
-        assert!(why.contains("declares no action `erase`"), "{why}");
-        let why = refusal(act(&mut ui, "", command("listen")));
-        assert!(why.contains("the person's alone"), "{why}");
-        assert_eq!(ui.take_actions(), []);
-        assert_eq!(act(&mut ui, "", command("save")), Ok(Reply::Done));
-        let given = ui.take_actions();
-        assert!(
-            matches!(&given[..], [Action { kind: ActionKind::Run(call), .. }]
-            if call.name() == "save")
-        );
     }
 
     /// An agent reads a secret field's role and name, never its text nor its mask, and does not

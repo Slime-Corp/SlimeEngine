@@ -5197,6 +5197,20 @@ Cut in two
   them; no argument in a log.
 - **Done when.** The rest of the card above holds.
 - **Measured.** The MCP server's start, before and after.
+- **Result.** Done on 2026-12-26
+  ([ADR-0386](adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)):
+  - The family `actions`, version 1, lists and runs what a program declares, in the editor with and
+    without its window, in games and in applications on uwui; `list_actions` and `run_action` are its
+    tools. The two ways before it are gone.
+  - A session test runs each of the editor's operations through the MCP server without a window, and
+    undoes each one that makes a step; those of the window and the person's are refused, saying why.
+  - The owner chose: each application says whether its shipped build answers agents; an agent that did
+    not see the last change of the history or of the selection reads it again before it undoes or
+    changes them; the editor's layout reset and its sets of keys are the person's alone.
+  - The design was attacked before it was finished. Found then: an agent could undo the person's step,
+    paste over what they had copied, and read `done` for what had only begun.
+  - The server starts as fast as before ([`measurements.md`](measurements.md#m6d9b2-the-declared-actions-as-tools)).
+  - Left for later ([`debt.md`](debt.md)): an operation of the window tells no outcome.
 
 ### V1 — uwui's documents versioned
 
@@ -5613,6 +5627,24 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a an
 - **Done when.** Both repositories' CI are green; the editor draws as before, in its image tests;
   the engine's budgets are unchanged.
 - **Measured.** Both CIs' times; the engine's build time.
+
+### T1 — The tools, ready for agents that write scripts
+
+The owner's request of 2026-12-26: after [M6d.11](#m6d11--the-move), beside any other milestone, which it
+holds up in nothing.
+
+- **Goal.** An agent that calls the tools from a script it writes (*code mode*, which the agent's own
+  program gives) reads each result without guessing, and reads without asking the person.
+- **Crates.** uwui's MCP library, in uwui's repository; `slime-mcp`, in the engine's.
+- **Delivers.** Each tool's result told, and MCP's hints, reads only or may destroy, on every tool, as
+  `list_actions` and `run_action` have them since M6d.9b2; the library asking both of every tool that a
+  server declares. No tool that runs a script: agents bring their own.
+- **To settle.** How a result is told, in the description or by MCP's `outputSchema`: the owner's,
+  in an ADR, once it is checked that no agent loses a tool's images by it.
+- **Done when.** A test refuses a tool without its result told or its hints; one scenario of the editor,
+  its entities read, some changed, then undone, is played by Codex and by OpenCode from a script and
+  by direct calls; CI is green in both repositories.
+- **Measured.** That scenario's tokens, calls and time, each way; the tools' list, before and after.
 
 ### M6d.12 — The audit of Stage 6d
 

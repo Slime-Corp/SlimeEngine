@@ -1,4 +1,4 @@
-# The messages of the family `play`, version 1: one line for each message, value and field,
+# The messages of the family `play`, version 2: one line for each message, value and field,
 # read from their types (`uwui_agent::description`). Written by the family's test with UWUI_DESCRIBE=write.
 event play/time
 event play/time . object
@@ -95,15 +95,6 @@ reply logs lines[].cut boolean optional
 reply logs lines[].number integer format="uint64" minimum=0
 reply logs lines[].text string
 reply logs partial boolean optional
-reply operations
-reply operations . object
-reply operations operations array
-reply operations operations[] object
-reply operations operations[].changes string
-reply operations operations[].label string
-reply operations operations[].name string
-reply operations operations[].parameters array
-reply operations operations[].parameters[] string
 reply picked
 reply picked . object
 reply picked entity object

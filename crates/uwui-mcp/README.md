@@ -13,8 +13,8 @@ Its name is provisional: the names of uwui's crates are settled at M6d.10a
 
 ## Status
 
-M6d.9a2c4a: the library, the interface's family as its tools, a server's tools gathered by
-families, and the bound of the tools that wait for a change. The engine's MCP server,
+M6d.9b2: the library, the families of the interface and of the declared actions as its tools, a
+server's tools gathered by families, and the bound of the tools that wait for a change. The engine's MCP server,
 `slime-mcp`, serves every tool through it, its own families `play`, `world` and `editing` among
 them; the engine answers the interface's waits (ADR-0316). No program of its own: uwui's MCP
 server as a program comes with a carrier of uwui's own, `uwui dev`'s, at uwui's first stage
@@ -44,6 +44,11 @@ server as a program comes with a carrier of uwui's own, `uwui dev`'s, at uwui's 
   to, and gives `after`, the handle of the elements seen, which its next call takes to see each
   change once
   ([ADR-0314](../../docs/adr/0314-m6d9a2c4-cut-in-two-an-interfaces-wait-gives-the-elements-seen-as-after.md)).
+- `actions_family` gives the declared actions' family likewise: `list_actions`, their names by
+  families, or whole with the schemas of their arguments for those that a text finds, and
+  `run_action`. `actions_tools`, `list_actions` and `run_action` are its parts, for a server that
+  chooses which of two programs it asks
+  ([ADR-0386](../../docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)).
 - `waited` asks a request that the program holds until a change comes, at most a bound: once the
   bound passed, it cancels the request through the core's cancel, never by dropping it, so that
   the program frees its place, and gives none. Every tool that waits takes it, each at most
@@ -94,7 +99,7 @@ The rustdoc holds each item's contract.
 
 ## Dependencies
 
-- `uwui-agent`: the core's messages and the interface's family.
+- `uwui-agent`: the core's messages, and the families of the interface and of the declared actions.
 - `rmcp`, with `tokio`, its runtime: MCP's official SDK in Rust; `serde` and `serde_json` read the
   tools' parameters and the families' answers.
 - `png` and `base64`: a capture returned as a PNG image, in base64 as MCP carries it.

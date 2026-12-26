@@ -29,6 +29,8 @@ M6d.9a3b1: the level of a session, and the one that each request asks
 M6d.9a3b2: the level that the person chooses, which the welcome says, and a detach that holds for
 the run
 ([ADR-0360](../../docs/adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)).
+M6d.9b2: the family of the declared actions, `actions` 1
+([ADR-0386](../../docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)).
 Previews before applying are a program's own, in a zone of `uwui` that no agent presses
 ([ADR-0377](../../docs/adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md)).
 
@@ -117,7 +119,7 @@ Previews before applying are a program's own, in a zone of `uwui` that no agent 
   or of another list or filter `BAD_PARAMS`. `cut` cuts a text to a number of bytes of JSON, so
   that no item is larger than a page; `json_char_size` gives the bytes of JSON of one character,
   which `cut` counts, and which a page of a text counts too.
-- `interface` holds the messages of the interface's family, uwui's own, version 5: an interface's
+- `interface` holds the messages of the interface's family, uwui's own, version 6: an interface's
   elements listed by pages, each with its target, the element at a pixel of a target, an action done as a
   person's input would, an element's part of its target's image, where the code that wrote an
   element's own style is, and a wait for elements to match a role, a name and states, or for none
@@ -128,6 +130,10 @@ Previews before applying are a program's own, in a zone of `uwui` that no agent 
   uwui. `uwui` answers them with its feature `agents`; a host carries them, as `slime-channel`
   does. The module stands apart from the core, so that it can become a crate of its own without a
   change of the wire.
+- `actions` holds those of the family of the actions that a program declares: a page of them, each with
+  a JSON Schema of its arguments, whether it is the person's alone and why it cannot run now; and one
+  run by its name, whose reply says how far it is and which steps it moved
+  ([ADR-0386](../../docs/adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)).
 - Each family's messages, and the core's own, are described in `families/`, one line for each
   value and field, and held to their versions by a test: `description`'s rustdoc gives the rule,
   and [`CONTRIBUTING.md`](../../CONTRIBUTING.md#making-a-change) what a change of them does. The

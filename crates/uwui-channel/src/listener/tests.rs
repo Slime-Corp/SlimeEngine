@@ -2405,14 +2405,9 @@ fn served(listener: &Listener, client: &Client, request: &Request) {
     assert!(matches!(answered, Ok((Reply::Done, _))), "{answered:?}");
 }
 
-/// Sends a command given by its name, which the widest level alone gives.
-fn command(client: &Client) -> Result<Pending, ChannelError> {
-    let params = r#"{"element": "", "action": {"kind": "command", "name": "undo"}}"#;
-    client.send_call("interface/act", params.parse().expect("JSON"))
-}
-
 /// A request past its session's level is refused, the program seeing nothing of it, and those that
-/// follow it are served; an agent that the person let in acts, but gives no command by its name.
+/// follow it are served; an agent that the person let in acts, but asks nothing that the person lends to
+/// none.
 #[test]
 fn a_request_past_its_session_s_level_is_refused_and_the_next_served() {
     let (listener, token) = opened();
@@ -2437,13 +2432,7 @@ fn a_request_past_its_session_s_level_is_refused_and_the_next_served() {
     assert!(matches!(past.wait(), Ok((Reply::Failed { .. }, _))));
     assert!(matches!(next.wait(), Ok((Reply::Done, _))));
     let widest = connect(&token);
-    let commanded = command(&widest).expect("sent");
-    let incoming = taken(&listener);
-    assert_eq!(Test::asks(incoming.request()), Level::Everything);
-    incoming.answer(Reply::Interface {
-        reply: interface::Reply::Done,
-    });
-    assert!(matches!(commanded.wait_outcome(), Ok((Ok(_), _))));
+    served(&listener, &widest, &Request::Save);
 
     listener.set_asks(true);
     let attach = attaching(&listener, "an agent", None);
@@ -2452,7 +2441,10 @@ fn a_request_past_its_session_s_level_is_refused_and_the_next_served() {
     let (allowed, _) = ended(attach).expect("welcomed");
     assert_eq!(listener.level(let_in.session), Some(Level::Act));
     served(&listener, &allowed, &Request::Pause);
-    assert_eq!(refused(&listener, command(&allowed)), Fault::NOT_ALLOWED);
+    assert_eq!(
+        refused(&listener, allowed.send(&Request::Save)),
+        Fault::NOT_ALLOWED
+    );
 }
 
 /// An agent that the person lets look alone acts no more at once, what it queued included, by none
@@ -2980,7 +2972,10 @@ fn an_agent_let_in_to_look_changes_nothing_until_the_person_lets_it_act() {
     assert_eq!(marked(&listener), (Level::Act, false));
     served(&listener, &client, &Request::Pause);
     // What the person can lend to no agent is not said to them.
-    assert_eq!(refused(&listener, command(&client)), Fault::NOT_ALLOWED);
+    assert_eq!(
+        refused(&listener, client.send(&Request::Save)),
+        Fault::NOT_ALLOWED
+    );
     assert_eq!(marked(&listener), (Level::Act, false));
     assert!(listener.decide(Decision::LookOnly(session)).is_some());
     assert_eq!(marked(&listener), (Level::Look, false));

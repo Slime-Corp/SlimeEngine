@@ -7,8 +7,8 @@
 //! unless they choose *Act*: it changes nothing until the person's click on *Act* in the mark lets
 //! it, then drives it; a second agent's `attach_program` waits while the first, attached, sends
 //! `accept`, which leaves the prompt as it is, and is refused by the person, then refused at once
-//! for the run. The first gives no command by its name, nor saves nor minimizes the program, which
-//! it did not start. *Always allow this agent*, *Act* chosen, gives the first a grant, which lets
+//! for the run. The first runs the actions that the program declares for agents, and neither saves nor
+//! minimizes the program, which it did not start. *Always allow this agent*, *Act* chosen, gives the first a grant, which lets
 //! it in without a prompt, to act, once the example runs again; once the example ends under it, the
 //! server never attaches again by itself. A capture of the window leaves the mark out: the two that
 //! the agent takes, allowed this time then always, hold the same pixels where the mark lies, though
@@ -237,8 +237,8 @@ fn lowered_with_the_editor(workspace: &Path, assets: &Path, home: &Path) {
     ]);
     let (said, _) = session.tool("start_game", json!({ "command": command }));
     let pid = rest::pid(&said[0], &editor);
-    let (said, _) = session.tool("run_operation", json!({ "name": "play.start" }));
-    assert_eq!(said, ["done"]);
+    let (said, _) = session.tool("run_action", json!({ "name": "play.start" }));
+    assert!(said[0].starts_with("started"), "{said:?}");
     let until = Instant::now() + Duration::from_secs(120);
     let driven = loop {
         let (said, result) = session.try_tool("drive_played_game", json!({ "played": true }));
@@ -276,7 +276,7 @@ fn lowered_with_the_editor(workspace: &Path, assets: &Path, home: &Path) {
     // It still reads the game, and the editor refuses its changes as well.
     session.tool("game_state", json!({}));
     session.tool("drive_played_game", json!({ "played": false }));
-    let (said, result) = session.try_tool("run_operation", json!({ "name": "play.stop" }));
+    let (said, result) = session.try_tool("run_action", json!({ "name": "play.stop" }));
     assert_eq!(result["isError"], json!(true), "the editor too: {said:?}");
     // Driven anew, the game takes the agent at the editor's level.
     let (said, _) = session.tool("drive_played_game", json!({ "played": true }));
@@ -397,6 +397,12 @@ fn main() {
         refused && said.contains("the person lets this agent look"),
         "{said}"
     );
+    let (said, result) = first.try_tool("run_action", json!({ "name": "switch-theme" }));
+    assert_eq!(result["isError"], json!(true), "{said:?}");
+    assert!(
+        said[0].contains("the person lets this agent look"),
+        "{said:?}"
+    );
     thread::sleep(SEEING);
     assert_eq!(prompts(&log), before, "a prompt opened");
     click_in_mark(&workspace, running.id(), ACT);
@@ -408,13 +414,16 @@ fn main() {
         pressed = presses(&mut first);
     }
     assert_eq!(pressed.0, "done", "it drives the example");
-    // As the person could, and no more: a command by its name, and what hides the mark, are for
-    // the tool that starts a program.
+    // The actions that the program declares are run by their names, and no other.
+    for _ in 0..2 {
+        let (said, _) = first.tool("run_action", json!({ "name": "switch-theme" }));
+        assert!(said[0].starts_with("given to the program"), "{said:?}");
+    }
+    let (said, result) = first.try_tool("run_action", json!({ "name": "palette.open" }));
+    assert_eq!(result["isError"], json!(true), "{said:?}");
+    assert!(said[0].contains("palette.open"), "{said:?}");
+    // As the person could, and no more: what hides the mark is for the tool that starts a program.
     for (tool, params) in [
-        (
-            "act_on_interface",
-            json!({ "action": "command", "command": "palette.open" }),
-        ),
         ("minimize_game", json!({})),
         ("save_game", json!({ "file": home.join("a save") })),
     ] {

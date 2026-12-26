@@ -71,10 +71,16 @@ impl Ui {
     /// whatever their case, the names where they start words and follow each other first; with
     /// nothing typed, every command, in their order. They scroll within most of the window's
     /// height, the chosen one kept in sight. Once an agent opened it or wrote in its field, Enter
-    /// runs no action that asks the person ([`Asks::Person`](crate::declaration::Asks)).
+    /// runs no action that asks the person ([`Asks::Person`](crate::declaration::Asks)). Opened for
+    /// an agent ([`Ui::as_origin`]), it replaces no palette that the person opened, nor opens while
+    /// they type in a field ([`Ui::typing_in`]): their Enter would run what they did not choose.
     pub fn open_palette_of(&mut self, hint: &str, commands: Vec<(String, Call)>) {
-        self.close_palette();
         let t = self.interaction.active();
+        let the_persons = self.palette.as_ref().is_some_and(|open| !open.by_an_agent);
+        if self.interaction.origin.is_agent() && (the_persons || self.typing_in(t)) {
+            return;
+        }
+        self.close_palette();
         let Some(root) = self.own_layer(t, "palette") else {
             return;
         };

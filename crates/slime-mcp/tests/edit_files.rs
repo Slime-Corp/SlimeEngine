@@ -63,8 +63,8 @@ fn main() {
     session.tool("start_game", json!({ "command": command }));
 
     let new_part = |session: &mut Session, name: &str| {
-        let made = json!({ "name": "file.new_part", "arguments": [name] });
-        let (said, _) = session.tool("run_operation", made);
+        let made = json!({ "name": "file.new_part", "arguments": { "name": name } });
+        let (said, _) = session.tool("run_action", made);
         assert_eq!(said, ["done"], "{name}");
     };
     new_part(&mut session, "north");
@@ -95,7 +95,7 @@ fn main() {
     }
 
     // Played as the editor holds it, two of its files on no disk yet.
-    session.tool("run_operation", json!({ "name": "play.start" }));
+    session.tool("run_action", json!({ "name": "play.start" }));
     let started = Instant::now();
     loop {
         let (said, _) = session.tool("read_logs", json!({}));
@@ -114,7 +114,7 @@ fn main() {
         assert!(said[0].contains(lamp), "in the game: {said:?}");
     }
     session.tool("drive_played_game", json!({ "played": false }));
-    session.tool("run_operation", json!({ "name": "play.stop" }));
+    session.tool("run_action", json!({ "name": "play.stop" }));
 
     let (said, _) = session.tool("write_level", json!({}));
     for file in ["yard.scene", "north.scene", "south.scene"] {

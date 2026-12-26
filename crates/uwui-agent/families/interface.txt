@@ -1,4 +1,4 @@
-# The messages of the family `interface`, version 5: one line for each message, value and field,
+# The messages of the family `interface`, version 6: one line for each message, value and field,
 # read from their types (`uwui_agent::description`). Written by the family's test with UWUI_DESCRIBE=write.
 reply done
 reply done . object
@@ -66,9 +66,6 @@ request interface/act action<kind="accept"> object
 request interface/act action<kind="accept">.kind string const="accept"
 request interface/act action<kind="cancel"> object
 request interface/act action<kind="cancel">.kind string const="cancel"
-request interface/act action<kind="command"> object
-request interface/act action<kind="command">.kind string const="command"
-request interface/act action<kind="command">.name string
 request interface/act action<kind="down"> object
 request interface/act action<kind="down">.kind string const="down"
 request interface/act action<kind="drop"> object

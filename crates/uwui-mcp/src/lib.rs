@@ -3,6 +3,7 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 
+mod actions;
 mod agent;
 mod carrier;
 mod family;
@@ -10,6 +11,9 @@ mod interface;
 mod pages;
 mod result;
 
+pub use actions::{
+    ActionsPage, ListActions, RunAction, actions_family, actions_tools, list_actions, run_action,
+};
 pub use agent::{MAX_NAME, MAX_VERSION, agent_of};
 pub use carrier::{Answer, Carrier, MOST_WAIT, Sent, ask, request, waited};
 pub use family::{Family, Owner, Taken, Tools};

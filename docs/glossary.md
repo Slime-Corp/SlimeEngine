@@ -361,7 +361,9 @@ of uwui's generates them from the style's types
 
 **Declared action.** An action that a program declares once, by a name such as `file.save`, a label,
 its parameters and what it asks of who runs it, for its menus, its *shortcuts*, its palette and
-agents (`uwui::declaration`, [ADR-0382](adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md)).
+agents (`uwui::declaration`, [ADR-0382](adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md)),
+who list and run them by the *family* `actions`
+([ADR-0386](adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)).
 
 **Definition of done.** The conditions a milestone must meet before it is reported as finished,
 listed in [`AGENTS.md`](../AGENTS.md#definition-of-done).
@@ -566,8 +568,10 @@ weight among them: what draws a run of *glyphs* ([ADR-0136](adr/0136-the-interfa
 `play/pause`, versioned on its own: a tool and a program that speak another version of one refuse
 that family alone. The engine's are `play`, `world` and `editing` (`slime-channel`,
 [ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)); uwui's
-is `interface`, which `uwui` answers with its feature `agents` and the engine's channel carries
-([ADR-0259](adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md)).
+are `interface` and `actions`, the *declared actions*, which `uwui` answers with its feature `agents`
+and the engine's channel carries
+([ADR-0259](adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md),
+[ADR-0386](adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)).
 In uwui's *MCP* library, a family's tools come together as a `uwui_mcp::Family`, with its paragraph
 of the server's instructions; a server's own tools, which send no request of the core, are none
 ([ADR-0274](adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md)).

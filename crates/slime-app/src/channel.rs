@@ -4,7 +4,7 @@
 //! where the person turned listening on answers the agents that the person allows
 //! (`docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md`).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{IsTerminal as _, Write as _};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
@@ -14,8 +14,8 @@ use slime_channel::page::{Listing, Page, Pager, cut};
 use slime_channel::{
     AGENTS_ENV_VAR, AGENTS_LISTEN, ANNOUNCEMENT, Agent, AgentLimit, Author, ComponentText,
     Decision, Door, Edit, EntitySummary, Event, Fault, GameState, GameTime, Grants, Incoming,
-    Level, Listener, MAX_WAITS, Named, Reply, Request, TOKEN_ENV_VAR, Token, ViewSummary, busy,
-    in_rounds, interface, not_allowed, within,
+    Level, Listener, MAX_WAITS, Named, Reply, Request, TOKEN_ENV_VAR, Token, ViewSummary, actions,
+    busy, in_rounds, interface, not_allowed, within,
 };
 use slime_gfx::{Gpu, Image, RenderTarget};
 use slime_platform::KeyCode;
@@ -23,8 +23,10 @@ use slime_reflect::{Kind, Path, Registry, Value};
 use slime_serialize::{Composer, Document, Mode};
 use slime_sim::Control;
 use slime_world::{Command, Entity, Identities, Name, PersistentId, SceneLibrary, World};
+use uwui::agents::actions::{Asked, Offer, barred};
 use uwui::agents::consent::Person;
 use uwui::agents::{Answer, WaitId, Waiting, Waits};
+use uwui::declaration::Actions;
 use uwui::host::TargetId;
 use uwui::tree::Ui;
 
@@ -964,6 +966,11 @@ impl DevChannel {
             // As a wake, which a hidden window heeds too.
             control.waker().wake();
         }
+        // While the person is asked, no agent changes what they look at, whichever way it asks; the
+        // editor goes on driving the game that it plays, for the person.
+        if changes_an_editor(request) && !incoming.for_the_person() && asks_person(presentation) {
+            return failed(ASKS_PERSON);
+        }
         match request {
             Request::State => Reply::State {
                 state: self.state(host, presentation, views, frames),
@@ -1097,7 +1104,7 @@ impl DevChannel {
                 failed("a run without a window shows no image")
             }
             Request::Interface { request } => {
-                let act = act(request);
+                let act = request.told();
                 if act.is_some() {
                     host.shell.acts(incoming.agent());
                 }
@@ -1112,6 +1119,28 @@ impl DevChannel {
                     && !matches!(reply, Reply::Failed { .. })
                 {
                     self.log(incoming, format_args!("{act} in the interface"));
+                }
+                reply
+            }
+            Request::Actions { request } => {
+                let act = request.told();
+                if act.is_some() {
+                    host.shell.acts(incoming.agent());
+                }
+                let reply = answer_actions(
+                    host.sim.world_mut(),
+                    rules,
+                    presentation,
+                    request,
+                    incoming.agent(),
+                    incoming.page(),
+                    within(share),
+                )
+                .map_or_else(Reply::from, |reply| Reply::Actions { reply });
+                if let Some(act) = act
+                    && !matches!(reply, Reply::Failed { .. })
+                {
+                    self.log(incoming, format_args!("{act}"));
                 }
                 reply
             }
@@ -1278,36 +1307,6 @@ fn author(incoming: &Incoming) -> Author {
     Author::Agent(incoming.agent().clone())
 }
 
-/// What `request` does in the interface, as the log says it: none when it only reads.
-fn act(request: &interface::Request) -> Option<String> {
-    let interface::Request::Act { element, action } = request else {
-        return None;
-    };
-    let done = match action {
-        interface::Action::Press => "pressed",
-        interface::Action::Focus => "focused",
-        interface::Action::Scroll { .. } => "scrolled",
-        interface::Action::SetValue { .. } => "set the value of",
-        interface::Action::Drop { onto, .. } => {
-            return Some(format!("dropped {element:?} on {onto:?}"));
-        }
-        // Not its name, any text that an agent chooses, as no program declares its commands yet.
-        interface::Action::Command { .. } => return Some("gave a command".to_owned()),
-        // The navigation, which names no element.
-        interface::Action::Next => return Some("moved to the next element".to_owned()),
-        interface::Action::Previous => return Some("moved to the previous element".to_owned()),
-        interface::Action::Up => return Some("moved up".to_owned()),
-        interface::Action::Down => return Some("moved down".to_owned()),
-        interface::Action::Left => return Some("moved left".to_owned()),
-        interface::Action::Right => return Some("moved right".to_owned()),
-        interface::Action::Accept => return Some("accepted".to_owned()),
-        interface::Action::Cancel => return Some("cancelled".to_owned()),
-        // One that the family gains later, whose fields may hold a text.
-        _ => return Some("made an act".to_owned()),
-    };
-    Some(format!("{done} {element:?}"))
-}
-
 /// What `edit` does to an editor, as the log says it: none when it only reads.
 fn edited(edit: &Edit) -> Option<String> {
     Some(match edit {
@@ -1316,15 +1315,10 @@ fn edited(edit: &Edit) -> Option<String> {
         Edit::Redo => "did a step again".to_owned(),
         Edit::Select { selection } => format!("selected {} entities", selection.len()),
         Edit::Write => "wrote the level".to_owned(),
-        Edit::Run { name, .. } => format!("ran the operation {name:?}"),
         Edit::Propose { commands, .. } => {
             format!("proposed a step of {} commands", commands.len())
         }
-        Edit::History
-        | Edit::Journal { .. }
-        | Edit::Operations
-        | Edit::Played
-        | Edit::Proposal { .. } => return None,
+        Edit::History | Edit::Journal { .. } | Edit::Played | Edit::Proposal { .. } => return None,
     })
 }
 
@@ -1472,6 +1466,47 @@ fn answer_interface(
         )),
         Err(error) => Reply::from(error),
     }
+}
+
+/// What `agent` is answered of the actions that the program declares: an editor's, which `rules`
+/// run and say what came of; a game's, which its interface declares and is given; none in a game
+/// without an interface. What the interface keeps for the person is refused of both
+/// ([`barred`]).
+fn answer_actions(
+    world: &mut World,
+    rules: &mut Rules<'_>,
+    presentation: &mut dyn Presentation,
+    request: &actions::Request,
+    agent: &Agent,
+    page: Page,
+    time_up: impl FnMut() -> bool,
+) -> Result<actions::Reply, Fault> {
+    let none = Actions::default();
+    let offer = match (rules.actions(), presentation.ui()) {
+        (Some(offer), _) => offer,
+        (None, Some(ui)) => {
+            return uwui::agents::actions::answer(ui, request, agent.session, page, time_up);
+        }
+        (None, None) => Offer {
+            actions: &none,
+            windowed: false,
+            unavailable: HashMap::new(),
+        },
+    };
+    let (call, target) = match uwui::agents::actions::read(&offer, request, page, time_up)? {
+        Asked::Listed(reply) => return Ok(reply),
+        Asked::Run { call, target } => (call, target),
+    };
+    match presentation.ui() {
+        Some(ui) => {
+            barred(ui, call.name(), target)?;
+        }
+        None if target.is_some() => return Err(Fault::new(Fault::REFUSED, NO_INTERFACE)),
+        None => {}
+    }
+    rules
+        .run(world, call, &Author::Agent(agent.clone()))
+        .map_err(|error| Fault::new(Fault::REFUSED, crate::error_chain(&*error)))
 }
 
 /// The part of the window's image where the element at `path` of `ui` shows, or why it shows
@@ -1786,7 +1821,28 @@ fn changes_an_editor(request: &Request) -> bool {
     match request {
         Request::Edit { edit } => edited(edit).is_some(),
         Request::SetProperty { .. } | Request::Apply { .. } => true,
-        _ => false,
+        // What an editor's action changes is known once it ran: each waits.
+        Request::Actions { request } => request.asks() != Level::Look,
+        Request::State
+        | Request::Pause
+        | Request::Resume
+        | Request::Step { .. }
+        | Request::Speed { .. }
+        | Request::Stop
+        | Request::Minimize
+        | Request::LimitAgent { .. }
+        | Request::Entities { .. }
+        | Request::Entity { .. }
+        | Request::Press { .. }
+        | Request::Release { .. }
+        | Request::Report { .. }
+        | Request::SetViewSettings { .. }
+        | Request::Capture { .. }
+        | Request::Interface { .. }
+        | Request::Pick { .. }
+        | Request::Logs { .. }
+        | Request::Save { .. }
+        | Request::Load { .. } => false,
     }
 }
 
@@ -1800,8 +1856,25 @@ fn asks_a_frame(request: &Request) -> bool {
         | Request::Step { .. }
         | Request::Speed { .. }
         | Request::Load { .. } => true,
-        Request::Interface { request } => act(request).is_some(),
-        request => changes_an_editor(request),
+        Request::Interface { request } => request.asks() != Level::Look,
+        Request::Edit { .. }
+        | Request::SetProperty { .. }
+        | Request::Apply { .. }
+        | Request::Actions { .. } => changes_an_editor(request),
+        Request::State
+        | Request::Stop
+        | Request::Minimize
+        | Request::LimitAgent { .. }
+        | Request::Entities { .. }
+        | Request::Entity { .. }
+        | Request::Press { .. }
+        | Request::Release { .. }
+        | Request::Report { .. }
+        | Request::SetViewSettings { .. }
+        | Request::Capture { .. }
+        | Request::Pick { .. }
+        | Request::Logs { .. }
+        | Request::Save { .. } => false,
     }
 }
 
@@ -2395,6 +2468,202 @@ mod tests {
         assert_eq!((found[1].name.as_str(), found[1].cut.len()), ("after", 0));
     }
 
+    /// An editor that declares three actions and keeps those that it ran, with their agents'
+    /// sessions: `file.open`, which takes a path, `view.palette`, which needs the window, and
+    /// `agents.listen`, the person's alone.
+    struct Acting {
+        actions: Actions,
+        windowed: bool,
+        busy: bool,
+        ran: Vec<(String, u64)>,
+    }
+
+    impl Acting {
+        fn new(windowed: bool) -> Self {
+            use uwui::declaration::{Declaration, Parameter};
+
+            let actions = Actions::new([
+                Declaration::new("file.open", "Open", "file")
+                    .described("Opens a level.")
+                    .takes(Parameter::path("path", "The level."))
+                    .for_agents(),
+                Declaration::new("view.palette", "Palette", "window")
+                    .described("Opens the palette.")
+                    .for_agents()
+                    .in_the_window(),
+                Declaration::new("agents.listen", "Listen", "agents"),
+            ]);
+            Self {
+                actions: actions.expect("declared"),
+                windowed,
+                busy: false,
+                ran: Vec::new(),
+            }
+        }
+    }
+
+    impl Simulation for Acting {}
+
+    impl Editing for Acting {
+        edits_nothing!();
+        waits_for_nothing!();
+
+        fn edits_wait(&self) -> bool {
+            self.busy
+        }
+
+        fn actions(&self) -> Option<Offer<'_>> {
+            Some(Offer {
+                actions: &self.actions,
+                windowed: self.windowed,
+                unavailable: HashMap::new(),
+            })
+        }
+
+        fn run(
+            &mut self,
+            _world: &mut World,
+            call: uwui::declaration::Call,
+            author: &Author,
+        ) -> Result<actions::Reply, crate::AppError> {
+            if call.name() == "file.open" && call.text("path") == "none" {
+                return Err("no such level".into());
+            }
+            let Author::Agent(agent) = author else {
+                panic!("an agent asks: {author:?}");
+            };
+            self.ran.push((call.name().to_owned(), agent.session));
+            Ok(actions::Reply::ran(actions::DONE))
+        }
+    }
+
+    /// The parameters of `actions/run` for `name` with `arguments`, in JSON.
+    fn running<T>(name: &str, arguments: &str) -> T
+    where
+        T: std::str::FromStr,
+        T::Err: std::fmt::Debug,
+    {
+        format!(r#"{{ "name": "{name}", "arguments": {arguments} }}"#)
+            .parse()
+            .expect("JSON")
+    }
+
+    /// An editor's actions are listed and run by their names through the channel, by the agent that
+    /// asks, a frame following a run; what an editor does not run is refused saying why, and logged
+    /// no more than what an action was given.
+    #[test]
+    fn an_editor_s_actions_are_run_by_their_names_for_the_agent_that_asks() {
+        let mut bench = Bench::new();
+        let (tool, session) = bench.agent("acts", Level::Act);
+        let mut editor = Acting::new(false);
+        let mut ask = |editor: &mut Acting, method: &str, params| {
+            let sent = tool.send_call(method, params).expect("sent");
+            let _ = bench.host.sim.take_wake();
+            let lines = logged(|| bench.take(editor, &mut ()));
+            let (told, _) = outcome(sent).expect("answered");
+            (told, lines, bench.host.sim.take_wake())
+        };
+        let (listed, _, frame) = ask(
+            &mut editor,
+            "actions/list",
+            r#"{ "text": "" }"#.parse().expect("JSON"),
+        );
+        let listed = listed.expect("listed").to_string();
+        assert!(!frame, "a list changes nothing");
+        for held in ["file.open", "view.palette", "agents.listen", "window"] {
+            assert!(listed.contains(held), "{held}: {listed}");
+        }
+
+        let secret = "hunter2";
+        let given = running("file.open", &format!(r#"{{ "path": "{secret}" }}"#));
+        let (ran, lines, frame) = ask(&mut editor, "actions/run", given);
+        assert!(ran.expect("ran").to_string().contains("done"));
+        assert!(frame, "what it changed is for the next frame");
+        assert_eq!(editor.ran, [("file.open".to_owned(), session)]);
+        let said = |lines: &[String], text: &str| lines.iter().any(|line| line.contains(text));
+        assert!(said(&lines, r#"asked for "file.open""#), "{lines:?}");
+        assert!(!said(&lines, secret), "{lines:?}");
+
+        for (name, arguments, why) in [
+            ("file.open", r#"{ "path": "none" }"#, "no such level"),
+            ("file.open", "{}", "path"),
+            ("file.none", "{}", "file.none"),
+            ("view.palette", "{}", "window"),
+            ("agents.listen", "{}", "person"),
+        ] {
+            let (ran, lines, _) = ask(&mut editor, "actions/run", running(name, arguments));
+            let fault = ran.expect_err("refused");
+            assert_eq!(fault.code, Fault::REFUSED, "{name}: {fault:?}");
+            assert!(fault.message.contains(why), "{name}: {fault:?}");
+            assert!(!said(&lines, "asked for"), "{name}: {lines:?}");
+        }
+        let elsewhere = r#"{ "name": "file.open", "arguments": { "path": "a" }, "target": 0 }"#;
+        let elsewhere = elsewhere.parse().expect("JSON");
+        let (ran, ..) = ask(&mut editor, "actions/run", elsewhere);
+        assert_eq!(ran.expect_err("no window").message, NO_INTERFACE);
+        assert_eq!(editor.ran.len(), 1);
+    }
+
+    /// A game's actions are those that its interface declares, given to it as the agent's; a game
+    /// without an interface lists none and runs none.
+    #[test]
+    fn a_game_s_actions_are_those_of_its_interface() {
+        use uwui::action::{ActionKind, Origin};
+
+        let mut panel = Panel::new();
+        panel.ui.set_actions(Acting::new(true).actions);
+        let _ = panel.ui.take_actions();
+        let mut world = World::new();
+        let mut game = ();
+        let mut rules = Rules::Game(&mut game);
+        let agent = Agent {
+            agent: Named::new("plays", ""),
+            client: Named::new("slime-app's tests", ""),
+            executable: None,
+            session: 7,
+        };
+        let page = Page::new(1, usize::MAX);
+        let mut ask = |presentation: &mut dyn Presentation, request: &actions::Request| {
+            answer_actions(
+                &mut world,
+                &mut rules,
+                presentation,
+                request,
+                &agent,
+                page,
+                || false,
+            )
+        };
+        let run = actions::Request::Run {
+            name: "view.palette".to_owned(),
+            arguments: [].into(),
+            target: None,
+        };
+        let list = actions::Request::List {
+            text: String::new(),
+            cursor: None,
+            limit: None,
+            bytes: None,
+        };
+        assert_eq!(
+            ask(&mut panel, &run),
+            Ok(actions::Reply::ran(actions::GIVEN))
+        );
+        let given = panel.ui.take_actions();
+        assert_eq!(given.len(), 1);
+        assert_eq!(given[0].origin, Origin::Agent(7));
+        assert!(matches!(&given[0].kind, ActionKind::Run(call) if call.name() == "view.palette"));
+        for (presentation, count) in [(&mut panel as &mut dyn Presentation, 3), (&mut (), 0)] {
+            let Ok(actions::Reply::Actions { actions, .. }) = ask(presentation, &list) else {
+                panic!("listed");
+            };
+            assert_eq!(actions.len(), count);
+        }
+        let refused = ask(&mut (), &run).expect_err("refused");
+        assert_eq!(refused.code, Fault::REFUSED);
+        assert!(refused.message.contains("view.palette"), "{refused:?}");
+    }
+
     /// Opens a dialog in [`Panel`]'s window, on a root of its own, which the test frames and
     /// removes.
     fn open_dialog(panel: &mut Panel) -> uwui::tree::ElementId {
@@ -2450,6 +2719,11 @@ mod tests {
     /// What the listener answers a request that the game drops as it stops.
     const STOPPED: &str = "the program has stopped";
 
+    /// What an agent that comes without a pass gets: its connection, and the grant that the person
+    /// may give it.
+    type Attached =
+        Result<(slime_channel::Client, Option<slime_channel::Token>), slime_channel::ChannelError>;
+
     impl Bench {
         fn new() -> Self {
             Self::granting(Grants::for_the_run())
@@ -2476,6 +2750,19 @@ mod tests {
                 tool,
                 host: AppHost::new(&crate::AppConfig::default()),
             }
+        }
+
+        /// An agent named `name` that comes without a pass, once the channel holds it for the
+        /// person's answer, and what lets it in or not.
+        fn asks_the_person(&self, name: &'static str) -> std::thread::JoinHandle<Attached> {
+            let address = self.channel.listener.address().clone();
+            let attaching = std::thread::spawn(move || {
+                let agent = slime_channel::Named::new(name, "1");
+                let server = slime_channel::Named::new("an MCP server", "1");
+                slime_channel::Client::attach(&address, None, &agent, &server, |_| {})
+            });
+            self.until(|channel| channel.listener.asked().is_some());
+            attaching
         }
 
         /// Connects an agent named `name`, which the token's pass lets in at `level`, and gives
@@ -2629,41 +2916,6 @@ mod tests {
     /// Whether `ui` gives as many readers of meaning as an interface holds: none is left by waits.
     fn readers_free(ui: &mut Ui) -> bool {
         (0..uwui::tree::MEANING_READERS).all(|_| ui.add_meaning_reader(TargetId::MAIN).is_some())
-    }
-
-    /// What the log says of an act holds the element and the action, never what was typed, nor a
-    /// command's name, which may be any text.
-    #[test]
-    fn an_act_is_said_without_the_text_that_it_gave() {
-        let said = |element: &str, action| {
-            act(&interface::Request::Act {
-                element: element.to_owned(),
-                action,
-            })
-        };
-        let value = "a password".to_owned();
-        assert_eq!(
-            said("form/key\n", interface::Action::SetValue { value }).as_deref(),
-            Some(r#"set the value of "form/key\n""#)
-        );
-        let onto = "list/b".to_owned();
-        assert_eq!(
-            said("list/a", interface::Action::Drop { onto, at: 0.5 }).as_deref(),
-            Some(r#"dropped "list/a" on "list/b""#)
-        );
-        let name = "a password".to_owned();
-        assert_eq!(
-            said("", interface::Action::Command { name }).as_deref(),
-            Some("gave a command")
-        );
-        assert_eq!(
-            said("", interface::Action::Accept).as_deref(),
-            Some("accepted")
-        );
-        let read = interface::Request::Style {
-            element: "main".to_owned(),
-        };
-        assert_eq!(act(&read), None, "it reads alone");
     }
 
     /// What is logged on the test's thread while `run` runs, a line an event.
@@ -3179,6 +3431,63 @@ mod tests {
         }
     }
 
+    /// While the person is asked whether an agent may enter, nothing that another one asks reaches
+    /// the level, by whichever family.
+    #[test]
+    fn no_edit_of_an_agent_s_reaches_the_editor_while_the_person_is_asked() {
+        let mut bench = Bench::new();
+        let (agent, _) = bench.agent("acts", Level::Act);
+        bench.channel.set_listening(true);
+        let mut panel = Panel::new();
+        bench.start(&mut Journal, &mut panel);
+        let attaching = bench.asks_the_person("another");
+        bench.start(&mut Journal, &mut panel);
+        assert!(panel.ui.asks_person(TargetId::MAIN), "the prompt shows");
+        let selection = vec!["yard/well".to_owned()];
+        let edits = [
+            Edit::Undo,
+            Edit::Redo,
+            Edit::Write,
+            Edit::Select { selection },
+        ];
+        let applied = Request::Apply {
+            commands: vec!["[Delete]\nentity = \"yard/well\"\n".to_owned()],
+        };
+        let set = Request::SetProperty {
+            entity: "yard/well".to_owned(),
+            component: "Name".to_owned(),
+            path: "0".to_owned(),
+            value: "\"dry\"".to_owned(),
+        };
+        let edits = edits.map(|edit| Request::Edit { edit }).into_iter();
+        for request in edits.chain([applied, set]) {
+            let sent = agent.send(&request).expect("sent");
+            bench.take(&mut Journal, &mut panel);
+            match sent.wait() {
+                Ok((Reply::Failed { message, .. }, _)) => assert!(
+                    message.contains("asks the person"),
+                    "{request:?}: {message}"
+                ),
+                other => panic!("refused, not {other:?}"),
+            }
+        }
+        // What only reads is answered.
+        let read = agent
+            .send(&Request::Edit {
+                edit: Edit::History,
+            })
+            .expect("sent");
+        bench.take(&mut Journal, &mut panel);
+        assert!(!format!("{:?}", read.wait()).contains("asks the person"));
+        person_clicks(
+            &mut panel.ui,
+            "agents-prompt/panel/buttons/refuse",
+            Duration::from_secs(5),
+        );
+        bench.start(&mut Journal, &mut panel);
+        assert!(attaching.join().expect("it ends").is_err(), "refused");
+    }
+
     /// An agent without a token waits for the person: the prompt opens on the interface at the
     /// tools' turn; meanwhile an agent's keys are refused, and its `Accept` leaves the prompt as
     /// it is; the person's click on *Allow this time* welcomes it, and the mark names it until the
@@ -3190,19 +3499,21 @@ mod tests {
         let mut panel = Panel::new();
         // The door opens at the frame that finds the interface.
         bench.start(&mut Journal, &mut panel);
-        let address = bench.channel.listener.address().clone();
-        let attaching = std::thread::spawn(move || {
-            let agent = slime_channel::Named::new("claude", "1");
-            let server = slime_channel::Named::new("an MCP server", "1");
-            slime_channel::Client::attach(&address, None, &agent, &server, |_| {})
-        });
-        let until = Instant::now() + PATIENCE;
-        while bench.channel.listener.asked().is_none() {
-            assert!(Instant::now() < until, "no agent asked");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        bench.start(&mut Journal, &mut panel);
+        // An action asked before the prompt waits, as the person's gesture is under way.
+        let mut editor = Acting::new(true);
+        editor.busy = true;
+        let waited = running("view.palette", "{}");
+        let waited = bench.tool.send_call("actions/run", waited).expect("sent");
+        bench.take(&mut editor, &mut panel);
+        assert_eq!(bench.channel.edits.len(), 1);
+        let attaching = bench.asks_the_person("claude");
+        bench.start(&mut editor, &mut panel);
         assert!(panel.ui.asks_person(TargetId::MAIN), "the prompt shows");
+        editor.busy = false;
+        bench.start(&mut editor, &mut panel);
+        let refused = fault_of(outcome(waited));
+        assert!(refused.message.contains("asks the person"), "{refused:?}");
+        assert_eq!(editor.ran, [], "nothing ran under the prompt");
         // The tool that started the program, driving it, is refused its keys meanwhile, and its
         // `Accept` answers nothing.
         // Nor is the window that asks minimized under the person's eyes.
