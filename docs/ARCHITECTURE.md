@@ -1944,7 +1944,8 @@ ui.frame(target) -> (DisplayList, FrameStats)    that target's roots alone, at i
 ├── each element placed on its root, scrolled content moved and cut, a root from right to left
 │   mirrored; an element whose box moved is drawn again
 ├── each element drawn again where it changed: its shadow, box, text or image, kept
-└── the display list gathered, each element before its children, with its clip; a target with a
+└── the display list gathered, each element before its children, with its clip, what the clip hides
+    whole left out (Primitive::hidden_by); a target with a
     window's frame, its window first (DisplayList::window, ADR-0328)
 ```
 
