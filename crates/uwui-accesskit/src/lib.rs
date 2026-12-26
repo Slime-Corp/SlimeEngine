@@ -206,17 +206,25 @@ impl ScreenReaderTree {
             ui.meaning_of(id)
                 .is_some_and(|meaning| meaning.actions.contains(&wanted))
         };
+        let press = Action {
+            element: Some(id),
+            kind: ActionKind::Press,
+            origin: Origin::Person,
+        };
         match (request.action, &request.data) {
-            (AccessAction::Click, _) if takes(ui, ElementAction::Press) => ui.act(Action {
-                element: Some(id),
-                kind: ActionKind::Press,
-                origin: Origin::Person,
-            }),
-            // A section opened or folded.
+            (AccessAction::Click, _) if takes(ui, ElementAction::Press) => ui.act(press),
+            // A section opened or folded, as its press does it: one that waits for the person
+            // (`Element::guarded`) waits here too.
             (AccessAction::Expand | AccessAction::Collapse, _)
                 if takes(ui, ElementAction::Press) =>
             {
-                ui.set_open(id, request.action == AccessAction::Expand);
+                let open = request.action == AccessAction::Expand;
+                if ui
+                    .meaning_of(id)
+                    .is_some_and(|meaning| folds(meaning.role) && meaning.state.expanded != open)
+                {
+                    ui.act(press);
+                }
             }
             // A field clicked takes the focus, as a press of the pointer gives it.
             (AccessAction::Click | AccessAction::Focus, _) => ui.set_focus(Some(id)),
@@ -417,7 +425,7 @@ fn element_nodes(node: &MeaningNode, nodes: &mut Vec<(NodeId, Node)>) {
     element.add_action(AccessAction::ScrollIntoView);
     for action in &meaning.actions {
         match action {
-            ElementAction::Press if matches!(meaning.role, Role::Details | Role::Pane) => {
+            ElementAction::Press if folds(meaning.role) => {
                 element.add_action(AccessAction::Click);
                 element.add_action(if meaning.state.expanded {
                     AccessAction::Collapse
@@ -534,6 +542,11 @@ fn number_of(value: &str) -> Option<f64> {
             unit.then(|| number.trim().parse::<f64>().ok()).flatten()
         })
         .filter(|number| number.is_finite())
+}
+
+/// Whether an element of `role` opens and folds as it is pressed: a section, a floating panel.
+fn folds(role: Role) -> bool {
+    matches!(role, Role::Details | Role::Pane)
 }
 
 /// AccessKit's role of `role`, of the same name, a button for a button that toggles.

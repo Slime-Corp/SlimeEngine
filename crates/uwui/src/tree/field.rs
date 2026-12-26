@@ -592,11 +592,13 @@ impl Ui {
     /// that the program made in the place of another, what the person typed there, which the field
     /// that went gave as [`ActionKind::Committed`]
     /// (`docs/adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md`).
-    /// Gives whether `id` is a field of text.
+    /// Gives whether `id` is a field of text, and not the person's alone within an agent's origin
+    /// ([`Ui::as_origin`]).
     pub fn restore_typed(&mut self, id: ElementId, text: &str) -> bool {
-        if !self
-            .node(id)
-            .is_some_and(|node| matches!(node.element.kind, Kind::TextField { .. }))
+        if !self.agent_reaches(id)
+            || !self
+                .node(id)
+                .is_some_and(|node| matches!(node.element.kind, Kind::TextField { .. }))
         {
             return false;
         }
@@ -1106,6 +1108,15 @@ impl Ui {
         if !drag.moved && (x - drag.x).abs() < DRAG_THRESHOLD {
             return;
         }
+        if !self.may_change(id) {
+            return;
+        }
+        let Some(drag) = self
+            .node_mut(id)
+            .and_then(|node| node.field.as_mut()?.drag.as_mut())
+        else {
+            return;
+        };
         drag.moved = true;
         // A method may have begun to compose since the press: the drag's text takes the place of
         // all that the field holds.

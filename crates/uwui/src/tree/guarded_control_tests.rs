@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use slime_color::LinearColor;
-use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
+use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui_agent::Fault;
 use uwui_agent::interface::{Action as AgentAction, Request};
 use uwui_agent::page::Page;
@@ -22,24 +22,24 @@ use crate::time::{FrameShown, Instant};
 const SHOWN: Instant = Instant::from_nanos(1_000_000_000);
 
 /// The number of the agent's session.
-const AGENT: u64 = 7;
+pub(super) const AGENT: u64 = 7;
 
 /// An interface of one root, `main`, whose clock the test moves.
-struct Shown {
-    ui: Ui,
-    root: ElementId,
+pub(super) struct Shown {
+    pub(super) ui: Ui,
+    pub(super) root: ElementId,
     now: Duration,
 }
 
 impl Shown {
     /// A window as tall as `height`, of `element` alone, named `it`.
-    fn of(height: u32, element: Element) -> Self {
+    pub(super) fn of(height: u32, element: Element) -> Self {
         Self::building(height, |children| {
             children.add("it", element, |_| {});
         })
     }
 
-    fn building(height: u32, build: impl FnOnce(&mut super::Children<'_>)) -> Self {
+    pub(super) fn building(height: u32, build: impl FnOnce(&mut super::Children<'_>)) -> Self {
         let mut ui = Ui::new(Fonts::new());
         let size = TargetSize::new([800, height], 1.0).expect("a size");
         ui.set_target_size(TargetId::MAIN, size);
@@ -54,28 +54,34 @@ impl Shown {
         shown
     }
 
-    fn frame(&mut self) {
+    pub(super) fn frame(&mut self) {
         self.ui
             .set_frame_shown(TargetId::MAIN, FrameShown::simulated(SHOWN + self.now));
         self.ui.frame(TargetId::MAIN);
     }
 
+    /// A frame, `milliseconds` later.
+    pub(super) fn after(&mut self, milliseconds: u64) {
+        self.now += Duration::from_millis(milliseconds);
+        self.frame();
+    }
+
     /// The half second of what is guarded passes.
-    fn wait(&mut self) {
+    pub(super) fn wait(&mut self) {
         self.now += PERSON_ROOT_DELAY;
         self.frame();
     }
 
-    fn at(&self, path: &str) -> ElementId {
+    pub(super) fn at(&self, path: &str) -> ElementId {
         self.ui.element_by_path(path).expect("built")
     }
 
-    fn it(&self) -> ElementId {
+    pub(super) fn it(&self) -> ElementId {
         self.at("main/it")
     }
 
     /// The person's press of `id`, as a key gives it.
-    fn press(&mut self, id: ElementId) {
+    pub(super) fn press(&mut self, id: ElementId) {
         self.ui.act(Action {
             element: Some(id),
             kind: ActionKind::Press,
@@ -84,17 +90,28 @@ impl Shown {
         self.frame();
     }
 
-    /// The person's click in the middle of `id`.
-    fn click(&mut self, id: ElementId) {
+    /// The pointer comes over the middle of `id`, which it gives.
+    pub(super) fn point_at(&mut self, id: ElementId) -> [f32; 2] {
         let rect = self.ui.rect(id).expect("laid out");
-        self.ui
-            .pointer_moved(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+        let [x, y] = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0];
+        self.ui.pointer_moved(x, y);
+        [x, y]
+    }
+
+    /// Gives the main button to the interface; gives whether it took it.
+    pub(super) fn button(&mut self, state: ButtonState) -> bool {
+        self.ui.pointer_button(MouseButton::Left, state)
+    }
+
+    /// The person's click in the middle of `id`.
+    pub(super) fn click(&mut self, id: ElementId) {
+        self.point_at(id);
         for state in [ButtonState::Pressed, ButtonState::Released] {
-            self.ui.pointer_button(MouseButton::Left, state);
+            self.button(state);
         }
     }
 
-    fn key(&mut self, named: NamedKey) {
+    pub(super) fn key(&mut self, named: NamedKey) {
         self.ui.key(&KeyEvent {
             physical: KeyCode::Unidentified,
             logical: Key::Named(named),
@@ -104,8 +121,19 @@ impl Shown {
         });
     }
 
+    /// The key that types `letter`.
+    fn letter(&mut self, letter: char) {
+        self.ui.key(&KeyEvent {
+            physical: KeyCode::Unidentified,
+            logical: Key::Character(letter.to_string()),
+            text: Some(letter.to_string()),
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+    }
+
     /// What the agent is answered when it asks `action` of the element at `path`.
-    fn asked(&mut self, path: &str, action: AgentAction) -> Result<(), Fault> {
+    pub(super) fn asked(&mut self, path: &str, action: AgentAction) -> Result<(), Fault> {
         let request = Request::Act {
             element: path.to_owned(),
             action,
@@ -115,7 +143,7 @@ impl Shown {
     }
 
     /// Asserts that the agent is refused `action` on the element at `path`, which is guarded.
-    fn refused(&mut self, path: &str, action: AgentAction) {
+    pub(super) fn refused(&mut self, path: &str, action: AgentAction) {
         self.at(path);
         let fault = self.asked(path, action).expect_err(path);
         assert_eq!(fault.code, Fault::REFUSED);
@@ -123,7 +151,7 @@ impl Shown {
     }
 
     /// The values that the program reads since the last call.
-    fn values(&mut self) -> Vec<ActionKind> {
+    pub(super) fn values(&mut self) -> Vec<ActionKind> {
         let actions = self.ui.take_actions().into_iter();
         actions.map(|action| action.kind).collect()
     }
@@ -134,7 +162,7 @@ fn told(value: &FieldValue) -> [ActionKind; 2] {
     [ActionKind::Changed, ActionKind::Committed].map(|kind| kind(value.clone()))
 }
 
-fn sized(element: Element) -> Element {
+pub(super) fn sized(element: Element) -> Element {
     element.style(|s| {
         s.width(Dimension::Pixels(200.0))
             .height(Dimension::Pixels(40.0))
@@ -398,6 +426,138 @@ fn no_key_moves_a_control_that_waits() {
     assert_eq!(shown.ui.split_share(it), Some(0.5));
 }
 
+/// Nor do the keys of a choice open its list or choose, while it waits.
+#[test]
+fn no_key_opens_a_choice_that_waits_nor_chooses_in_it() {
+    for (alt, named) in [
+        (false, NamedKey::Enter),
+        (false, NamedKey::Space),
+        (false, NamedKey::F4),
+        (true, NamedKey::ArrowDown),
+        (false, NamedKey::ArrowUp),
+        (false, NamedKey::Home),
+    ] {
+        let mut shown = Shown::of(600, choice());
+        let it = shown.it();
+        shown.ui.set_focus(Some(it));
+        let mut modifiers = Modifiers::default();
+        modifiers.alt = alt;
+        shown.ui.modifiers(modifiers);
+        shown.key(named);
+        let open = shown.ui.state(it).expect("built").expanded;
+        assert_eq!((open, shown.ui.chosen(it)), (false, Some(1)), "{named:?}");
+        assert_eq!(shown.values(), [], "{named:?}");
+        shown.wait();
+        shown.key(named);
+        let open = shown.ui.state(it).expect("built").expanded;
+        assert!(open || shown.ui.chosen(it) == Some(0), "{named:?}, later");
+    }
+}
+
+/// What the pointer drags stays where it was as its element waits again: the handle of two panels, the
+/// number of a field.
+#[test]
+fn nothing_dragged_moves_once_its_element_waits_again() {
+    let split = Element::split(true, 0.5).style(|s| s.control_size(20.0));
+    for (name, element) in [
+        ("two panels", split),
+        ("a number", Element::number_field(1.0, 1.0)),
+    ] {
+        let mut shown = Shown::building(600, |children| {
+            children.add("it", sized(element).guarded(1), |panels| {
+                if name == "two panels" {
+                    for side in ["one", "two"] {
+                        panels.add(side, Element::container(), |_| {});
+                    }
+                }
+            });
+        });
+        shown.wait();
+        let it = shown.it();
+        let holds = |ui: &Ui| (ui.split_share(it), ui.field_text(it).map(str::to_owned));
+        let before = holds(&shown.ui);
+        let [x, y] = shown.point_at(it);
+        shown.button(ButtonState::Pressed);
+        shown.ui.pointer_moved(x + 10.0, y);
+        let dragged = holds(&shown.ui);
+        assert_ne!(dragged, before, "{name}");
+        shown.ui.guards_wait_again(TargetId::MAIN, None);
+        shown.ui.pointer_moved(x + 60.0, y);
+        assert_eq!(holds(&shown.ui), dragged, "{name}");
+    }
+}
+
+/// A channel and a code committed in the picker of a well that waits by the time the program reads:
+/// the well tells nothing, and they show its color again.
+#[test]
+fn a_channel_and_a_code_refused_show_the_color_again() {
+    let red = LinearColor::rgb(1.0, 0.0, 0.0);
+    for (path, typed, shows) in [
+        ("colors/picker/#0/G", "01", "0"),
+        ("colors/picker/code", "#ffff00", "#ff0000"),
+    ] {
+        let mut shown = Shown::of(600, sized(Element::color_well(red)).guarded(1));
+        shown.wait();
+        let it = shown.it();
+        shown.click(it);
+        shown.frame();
+        let field = shown.at(path);
+        assert_eq!(shown.ui.field_text(field), Some(shows), "{path}, at first");
+        shown.ui.set_focus(Some(field));
+        if !shown.ui.restore_typed(field, typed) {
+            // Without a font, a letter comes after what the field of numbers holds.
+            shown.letter('1');
+        }
+        assert_eq!(shown.ui.field_text(field), Some(typed), "{path}");
+        shown.key(NamedKey::Enter);
+        shown.ui.guards_wait_again(TargetId::MAIN, None);
+        assert_eq!(shown.values(), [], "{path}");
+        shown.frame();
+        assert_eq!(shown.ui.field_text(field), Some(shows), "{path}");
+        assert_eq!(shown.ui.color(it), Some(red), "{path}");
+    }
+}
+
+/// What only the interface keeps, a fold, a tab, the share of two panels, and a text given back: the
+/// program sets it at any time, an agent never where the person is asked.
+#[test]
+fn an_agent_sets_nothing_through_the_program_s_own_calls() {
+    let mut shown = Shown::building(600, |children| {
+        children.add(
+            "section",
+            sized(Element::section("S", true)).guarded(1),
+            |_| {},
+        );
+        children.add("split", sized(Element::split(true, 0.5)).guarded(1), |_| {});
+        children.add("tabs", Element::tab_bar(0).guarded(1), |bar| {
+            for title in ["One", "Two"] {
+                bar.add(title, sized(Element::tab(title)), |_| {});
+            }
+        });
+        children.add("field", sized(Element::text_field("a")).guarded(1), |_| {});
+    });
+    let [section, split, tabs, field] =
+        ["section", "split", "tabs", "field"].map(|name| shown.at(&format!("main/{name}")));
+    let set = |ui: &mut Ui| {
+        ui.set_open(section, false);
+        ui.choose_tab(tabs, 1);
+        [ui.set_share(split, 0.25), ui.restore_typed(field, "b")]
+    };
+    let holds = |ui: &Ui| {
+        let open = ui.state(section).expect("built").expanded;
+        let text = ui.field_text(field).map(str::to_owned);
+        (open, ui.split_share(split), ui.chosen(tabs), text)
+    };
+    let before = holds(&shown.ui);
+    let agent = Origin::Agent(AGENT);
+    assert_eq!(shown.ui.as_origin(agent, set), [false; 2]);
+    assert_eq!(holds(&shown.ui), before);
+    // Its own, as the elements first show.
+    assert_eq!(set(&mut shown.ui), [true; 2]);
+    let after = (false, Some(0.25), Some(1), Some("b".to_owned()));
+    assert_eq!(holds(&shown.ui), after);
+}
+
 /// What the person types in a field that waits is theirs: Enter commits nothing yet, and loses
 /// nothing.
 #[test]
@@ -461,19 +621,77 @@ fn nothing_guarded_is_dropped_or_dropped_on() {
     }
 }
 
-/// A surface pressed too early reads neither the press nor its release.
+/// Nor does the pointer drop a source that waits again, or that asks another answer, since it was
+/// pressed.
+#[test]
+fn a_guarded_source_that_waits_again_as_it_is_dragged_is_not_dropped() {
+    let build = |children: &mut super::Children<'_>, answer: u64| {
+        let source = sized(Element::button("source")).draggable().guarded(answer);
+        children.add("source", source, |_| {});
+        let target = sized(Element::button("target")).drop_target();
+        children.add("target", target, |_| {});
+    };
+    for how in ["left alone", "waits again", "asks another answer"] {
+        let mut shown = Shown::building(600, |children| build(children, 1));
+        shown.wait();
+        let [source, target] = ["main/source", "main/target"].map(|path| shown.at(path));
+        shown.point_at(source);
+        shown.button(ButtonState::Pressed);
+        shown.point_at(target);
+        shown.frame();
+        match how {
+            "waits again" => shown.ui.guards_wait_again(TargetId::MAIN, None),
+            "asks another answer" => {
+                let root = shown.root;
+                shown.ui.build(root, 2, |children| build(children, 2));
+                shown.frame();
+                shown.wait();
+                shown.point_at(target);
+            }
+            _ => {}
+        }
+        shown.button(ButtonState::Released);
+        let told = usize::from(how == "left alone");
+        assert_eq!(shown.values().len(), told, "{how}");
+    }
+}
+
+/// A guarded element that holds another: each counts its own half second.
+#[test]
+fn a_guarded_element_in_another_counts_its_own_half_second_alone() {
+    let build = |children: &mut super::Children<'_>, outer: u64, inner: u64| {
+        let holder = Element::container().guarded(outer);
+        children.add("it", holder, |children| {
+            children.add("inner", sized(Element::button("In")).guarded(inner), |_| {});
+            children.add("plain", sized(Element::button("Out")), |_| {});
+        });
+    };
+    for (outer, inner, acts) in [(2, 1, "inner"), (1, 2, "plain")] {
+        let mut shown = Shown::building(600, |children| build(children, 1, 1));
+        shown.wait();
+        let root = shown.root;
+        shown
+            .ui
+            .build(root, 2, |children| build(children, outer, inner));
+        shown.frame();
+        for name in ["inner", "plain"] {
+            let id = shown.at(&format!("main/it/{name}"));
+            shown.press(id);
+            let told = usize::from(name == acts);
+            assert_eq!(shown.values().len(), told, "{name}, {outer}, {inner}");
+        }
+    }
+}
+
+/// A surface pressed too early reads neither the press nor its release, both taken from the host.
 #[test]
 fn a_surface_that_waits_reads_no_part_of_a_press() {
     let surface = sized(Element::surface(ImageKey(1))).guarded(1);
     let mut shown = Shown::of(600, surface);
     shown.ui.pointer_moved(5.0, 5.0);
-    shown
-        .ui
-        .pointer_button(MouseButton::Left, ButtonState::Pressed);
+    assert!(shown.button(ButtonState::Pressed));
     shown.wait();
-    shown
-        .ui
-        .pointer_button(MouseButton::Left, ButtonState::Released);
+    assert!(shown.button(ButtonState::Released));
     assert_eq!(shown.values(), []);
     let it = shown.it();
     shown.click(it);
@@ -526,16 +744,12 @@ fn a_panel_that_waits_stands_where_the_program_has_it() {
     ];
     for (waits, stands) in [(true, [100.0, 100.0]), (false, [130.0, 100.0])] {
         shown.ui.pointer_moved(middle[0], middle[1]);
-        shown
-            .ui
-            .pointer_button(MouseButton::Left, ButtonState::Pressed);
+        shown.button(ButtonState::Pressed);
         shown.ui.pointer_moved(middle[0] + 30.0, middle[1]);
         if waits {
-            shown.ui.guards_wait_again(TargetId::MAIN);
+            shown.ui.guards_wait_again(TargetId::MAIN, None);
         }
-        shown
-            .ui
-            .pointer_button(MouseButton::Left, ButtonState::Released);
+        shown.button(ButtonState::Released);
         assert_eq!(shown.ui.layer_place(root), Some(place(it, stands)));
         assert_eq!(shown.values().len(), usize::from(!waits));
         shown.wait();

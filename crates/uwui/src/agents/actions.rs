@@ -399,7 +399,7 @@ pub fn barred(ui: &Ui, name: &str, target: Option<u32>) -> Result<Option<Element
     };
     ui.roots_on(on)
         .into_iter()
-        .find(|&root| !ui.is_persons(root) && !ui.is_guarded(root))
+        .find(|&root| !ui.kept_from_agents(root))
         .map(Some)
         .ok_or_else(|| refused(format!("the program shows no window numbered {target}")))
 }

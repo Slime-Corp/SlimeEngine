@@ -129,7 +129,7 @@ impl Ui {
             Input::Focus(true) => {
                 self.interaction.activate(t);
                 self.person_roots_focused(t);
-                self.guards_wait_again(t);
+                self.guards_wait_again(t, None);
                 false
             }
             Input::Focus(false) => {

@@ -353,8 +353,12 @@ impl Track {
 impl Ui {
     /// Opens the section or the floating panel `id`, or folds it, as a press on its header does:
     /// what it holds is laid out, drawn and reached again, or no longer. Nothing happens for
-    /// another element.
+    /// another element, nor, within an agent's origin ([`Ui::as_origin`]), for one that is the
+    /// person's alone; a guarded one that waits is set, as the program is told of nothing.
     pub fn set_open(&mut self, id: ElementId, open: bool) {
+        if !self.agent_reaches(id) {
+            return;
+        }
         let Some(node) = self.node(id) else {
             return;
         };
@@ -437,9 +441,13 @@ impl Ui {
     /// Chooses the tab at `place` of the bar of tabs `bar`, as a press on it does: the builder that
     /// made the bar runs again at the next build, to show its panel. For a control of segments, the
     /// segment at `place` is chosen, which the program reads as actions, changed then committed.
-    /// Nothing happens for a place past its tabs, an element that is neither, or a segment that takes
-    /// no action yet ([`Element::guarded`](super::Element::guarded)).
+    /// Nothing happens for a place past its tabs, an element that is neither, a segment that takes
+    /// no action yet ([`Element::guarded`](super::Element::guarded)), nor, within an agent's origin
+    /// ([`Ui::as_origin`]), for a bar that is the person's alone.
     pub fn choose_tab(&mut self, bar: ElementId, place: usize) {
+        if !self.agent_reaches(bar) {
+            return;
+        }
         let Some(node) = self.node_mut(bar) else {
             return;
         };
@@ -571,8 +579,12 @@ impl Ui {
     }
 
     /// Sets the share of the length of `split` that its first panel takes, within 0 and 1: it is
-    /// laid out again. Gives whether `split` is two panels and a handle.
+    /// laid out again. Gives whether `split` is two panels and a handle, and not the person's alone
+    /// within an agent's origin ([`Ui::as_origin`]).
     pub fn set_share(&mut self, split: ElementId, share: f32) -> bool {
+        if !self.agent_reaches(split) {
+            return false;
+        }
         let Some(node) = self.node_mut(split) else {
             return false;
         };

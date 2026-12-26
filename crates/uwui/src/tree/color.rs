@@ -190,13 +190,29 @@ impl Ui {
         }
     }
 
+    /// Whether the picker of another well than the color well `id` is open, and kept from agents: a
+    /// press of `id` by one opens nothing then.
+    #[cfg(feature = "agents")]
+    pub(crate) fn picker_kept(&self, id: ElementId) -> bool {
+        let well = self.picker.as_ref().map(|picker| picker.well);
+        let open = well
+            .filter(|&well| well != id)
+            .and_then(|well| self.owned_layer(well));
+        let is_well = |node: &super::Node| matches!(node.element.kind, Kind::ColorWell { .. });
+        self.node(id).is_some_and(is_well)
+            && open.is_some_and(|open| {
+                let mut layers = self.with_layers_over(open).into_iter();
+                layers.any(|layer| self.kept_from_agents(layer))
+            })
+    }
+
     /// A press of the color well `id`: its picker opens below it, the picker of another well
     /// closing, and its square taking the focus where the keyboard pressed it; or closes when it is
     /// open.
     pub(super) fn press_well(&mut self, id: ElementId) {
         let t = self.input_target(id);
         if let Some(picker) = self.owned_layer(id) {
-            self.close_layer(picker, true);
+            self.leave_layer(picker);
             return;
         }
         // One picker at a time. The person's alone is not an agent's to close, with what they pick
@@ -205,11 +221,9 @@ impl Ui {
             .picker
             .as_ref()
             .and_then(|picker| self.owned_layer(picker.well))
+            && !self.leave_layer(open)
         {
-            if !self.agent_reaches(open) {
-                return;
-            }
-            self.close_layer(open, true);
+            return;
         }
         let by_pointer = self.interaction.of(t).by_pointer;
         let layer = Layer {

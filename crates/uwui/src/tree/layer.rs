@@ -460,7 +460,7 @@ impl Ui {
             {
                 continue;
             }
-            self.close_layer(root, true);
+            self.leave_layer(root);
         }
     }
 
@@ -487,13 +487,20 @@ impl Ui {
             let reaches = focus.is_none_or(|focus| {
                 self.root_of(focus) == Some(root) || self.within(focus, opener)
             });
-            if reaches && self.agent_reaches(root) {
-                self.close_layer(root, true);
-                return true;
-            }
-            return false;
+            return reaches && self.leave_layer(root);
         }
         false
+    }
+
+    /// Closes the layer `root` as the user leaves it, with those that stand over what it holds: not
+    /// for an agent, where one of them is the person's alone. Gives whether it closed.
+    pub(super) fn leave_layer(&mut self, root: ElementId) -> bool {
+        let layers = self.with_layers_over(root);
+        let reached = layers.into_iter().all(|layer| self.agent_reaches(layer));
+        if reached {
+            self.close_layer(root, true);
+        }
+        reached
     }
 
     /// Closes the layer `root` and the layers that stand over what it holds, the focus going back
@@ -521,8 +528,18 @@ impl Ui {
             .of(t)
             .focus
             .is_some_and(|focus| self.root_of(focus) == Some(root));
-        if (dismissed || focused_inside) && self.interaction.of(t).tooltip != Some(root) {
-            self.guards_wait_again(t);
+        // Not as an agent closes its own: it would keep the person from answering, again and again.
+        let by_agent = self.interaction.origin.is_agent();
+        if (dismissed || focused_inside)
+            && self.interaction.of(t).tooltip != Some(root)
+            && !by_agent
+        {
+            // As a submenu closes, the person goes on in the menu that opened it.
+            let stays = match held.layer.place {
+                Place::Beside { element, .. } if self.is_menu_item(element) => Some(element),
+                _ => None,
+            };
+            self.guards_wait_again(t, stays);
         }
         self.remove(root);
         if focused_inside {
@@ -538,6 +555,9 @@ impl Ui {
                     }),
             };
             self.focus_back(t, back);
+            if by_agent && let Some(focus) = self.interaction.of(t).focus {
+                self.guards_wait_for_focus(focus);
+            }
         }
         if held.quiet {
             self.forget_own_layer(root);

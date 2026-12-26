@@ -43,6 +43,8 @@ mod frame;
 mod guard_tests;
 #[cfg(all(test, feature = "agents"))]
 mod guarded_control_tests;
+#[cfg(all(test, feature = "agents"))]
+mod guarded_layer_tests;
 mod host;
 mod interact;
 mod layer;
@@ -1036,13 +1038,22 @@ impl Element {
     /// change that an agent proposes, to keep or to refuse. No agent acts on it nor on what it
     /// holds, nor moves the focus into it, though it reads them as any element. It holds the layers
     /// that stand beside or over it, or over what it holds, too: the list of a choice, the picker of
-    /// a color well, the menu of a button. The person's presses there act only once half a second
+    /// a color well, the menu of a button; no agent acts in one whose opener is gone either, which the
+    /// next frame closes. The person's presses there act only once half a second
     /// passed ([`PERSON_ROOT_DELAY`]) since it first showed, moved, asked for another answer, since
     /// its window took the focus, since what covered it was pressed, moved or went, or since a layer
     /// of its window, a tooltip aside, was dismissed or gave the focus back, so that a click or a key
     /// meant for something else answers nothing: nor does a press begun before then, however late it
-    /// is let go, nor a key held. A control that takes no action yet keeps what it shows; a field
-    /// keeps what the person types there, which it commits once it may. `answer` names what is asked:
+    /// is let go, nor a key held, nor what a press dragged. A submenu that closes keeps the menu that
+    /// opened it at work; and a layer that it holds, pressed or gone where it covered the element, has
+    /// only the pointer's presses on the element itself wait, not what the person does in its layers.
+    /// A layer has no half second of its own: its buttons act as soon as it shows or is uncovered,
+    /// where the element's own time passed. A program that opens one under the pointer by itself
+    /// guards what it holds. A control that takes no action yet keeps what it shows; a field keeps
+    /// what the person types there, which a later commit gives; a code typed in a color's picker that
+    /// closes meanwhile is given up. The program's own calls set at any time what only the interface
+    /// keeps, an open section, the share of two panels ([`Ui::set_open`], [`Ui::set_share`]): an
+    /// agent's never do. `answer` names what is asked:
     /// the program gives another number whenever what a press would answer changes, or what the
     /// element holds moves inside it. One guarded element may hold another, which then counts its own
     /// half second alone.
@@ -2168,8 +2179,9 @@ impl Ui {
     }
 
     /// Draws `target`'s frame: lays out its roots where something changed, draws again what
-    /// changed, and gives what its roots draw, in the order they were added, and what it did. The
-    /// host gives its time first ([`Ui::set_frame_shown`]), and its size whenever it changed
+    /// changed, and gives what its roots draw, in the order they were added, without what a clip
+    /// hides whole ([`Primitive::hidden_by`](crate::display::Primitive::hidden_by)), and what it did.
+    /// The host gives its time first ([`Ui::set_frame_shown`]), and its size whenever it changed
     /// ([`Ui::set_target_size`]), which the frame lays its roots out at.
     ///
     /// Only `target`'s roots are styled, stepped, laid out, drawn and gathered; what another

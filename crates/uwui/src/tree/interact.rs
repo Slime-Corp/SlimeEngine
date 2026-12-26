@@ -220,7 +220,7 @@ pub(super) struct TargetInput {
     panel: Option<super::panel::Grab>,
     /// The draggable element that the pointer pressed, where it pressed it, and whether it moved
     /// far enough since to drag it.
-    drag: Option<(ElementId, [f32; 2], bool)>,
+    pub(super) drag: Option<(ElementId, [f32; 2], bool)>,
     /// The share that the splitter that the pointer holds gave the program last, which its release
     /// commits; none while it has not moved it.
     pub(super) splitting: Option<f32>,
@@ -512,7 +512,7 @@ impl Ui {
                 };
                 // A press on a person's root that takes no action yet is taken, and acts at no
                 // release: it was meant for what stood there before.
-                if !self.may_change(target) {
+                if !self.may_change(target) || self.just_uncovered(target) {
                     return true;
                 }
                 self.interaction.of_mut(t).captured = Some(target);
@@ -576,7 +576,9 @@ impl Ui {
                 // dragged was built away, which let go of the pointer.
                 if let Some(dragging) = self.dragging_on(t) {
                     self.interaction.of_mut(t).drag = None;
-                    if let Some(target) = dragging.target {
+                    if let Some(target) = dragging.target
+                        && self.may_change(dragging.source)
+                    {
                         self.queue(
                             Some(target),
                             ActionKind::Dropped {
@@ -796,8 +798,15 @@ impl Ui {
                 let surface = match self.interaction.of(t).surface {
                     Some((surface, _)) => surface,
                     None => match self.surface_under_pointer(t) {
-                        // Taken, and told to no one: nor is its release.
-                        Some(surface) if !self.may_change(surface) => return true,
+                        // Taken, with its release, and told to no one.
+                        Some(surface)
+                            if !self.may_change(surface) || self.just_uncovered(surface) =>
+                        {
+                            let held = &mut self.interaction.of_mut(t).held;
+                            held.retain(|&each| each != button);
+                            held.push(button);
+                            return true;
+                        }
                         Some(surface) => {
                             self.interaction.of_mut(t).surface = Some((surface, Vec::new()));
                             // The keys that fly through it type in no field.

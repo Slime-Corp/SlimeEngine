@@ -17,7 +17,7 @@ impl Ui {
     pub(super) fn press_choice(&mut self, id: ElementId) {
         let t = self.input_target(id);
         if let Some(list) = self.owned_layer(id) {
-            self.close_layer(list, true);
+            self.leave_layer(list);
             return;
         }
         let Some(Kind::Choice { options, .. }) = self.node(id).map(|node| &node.element.kind)
@@ -121,6 +121,16 @@ impl Ui {
                 self.focus_on(t, Some(item));
             }
             return true;
+        }
+        if !self.may_change(id) {
+            return matches!(
+                named,
+                NamedKey::F4
+                    | NamedKey::ArrowDown
+                    | NamedKey::ArrowUp
+                    | NamedKey::Home
+                    | NamedKey::End
+            );
         }
         let alt = self.interaction.of(t).modifiers.alt;
         let place = match named {

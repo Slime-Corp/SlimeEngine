@@ -74,14 +74,19 @@ struct Guard {
     /// What lay over it in its target's last frame: once that goes or uncovers more of it, the next
     /// key or click may still be meant for that.
     covered: Covered,
+    /// The time from which a press of the pointer on the element itself acts, once a layer that it
+    /// holds uncovered it or was pressed over it. What the layers hold does not wait for it: the
+    /// person is at work there.
+    uncovered: Option<Instant>,
 }
 
-/// What lies over a guarded element: a modal root, wherever it stands, and the box of it that the
-/// other roots above its own hide, together.
+/// What lies over a guarded element: a modal root, wherever it stands, and the boxes of it that the
+/// other roots above its own hide, together: those of the layers that it holds, and the others.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Covered {
     modal: bool,
     by_others: Rect,
+    by_own: Rect,
 }
 
 impl Ui {
@@ -186,17 +191,40 @@ impl Ui {
             return !origin.is_agent() && guards.all(acts);
         }
         let Some(root) = self.person_root_of(id) else {
-            return true;
+            return !origin.is_agent() || !self.opener_gone(id);
         };
         let takes_away = root.takes_away.iter().find(|each| each.element == id);
         let from = takes_away.map_or(root.from, |each| each.from);
         !origin.is_agent() && from.is_some_and(|from| self.now >= from)
     }
 
-    /// Whether an agent may give `id` the focus: any element but those of a person's root, and
-    /// those guarded.
+    /// Whether an agent may give `id` the focus: any element but those of a person's root, those
+    /// guarded, and those of a layer about to close.
     pub(super) fn agent_reaches(&self, id: ElementId) -> bool {
-        !self.interaction.origin.is_agent() || !(self.is_persons(id) || self.is_guarded(id))
+        !self.interaction.origin.is_agent() || !self.kept_from_agents(id)
+    }
+
+    /// Whether no agent acts on `id`: it lies in a person's root or is guarded, or in a layer that is
+    /// about to close, which may have been guarded.
+    pub(crate) fn kept_from_agents(&self, id: ElementId) -> bool {
+        self.is_persons(id) || self.is_guarded(id) || self.opener_gone(id)
+    }
+
+    /// Whether `id` lies in a layer whose opener is gone, which the next frame closes: nothing says
+    /// any more whether a guard held it, so that no agent acts there.
+    pub(crate) fn opener_gone(&self, id: ElementId) -> bool {
+        let last = self.holding(id).last();
+        last.and_then(|(_, node)| node.layer.as_ref())
+            .is_some_and(|held| self.node(held.layer.place.anchor()).is_none())
+    }
+
+    /// Whether a press of the pointer on `id` may be meant for a layer that the guarded element
+    /// holding `id` opened, and that lay there less than half a second ago.
+    pub(super) fn just_uncovered(&self, id: ElementId) -> bool {
+        self.guards_of(id).any(|guard| {
+            guard.uncovered.is_some_and(|from| self.now < from)
+                && self.root_of(guard.element) == self.root_of(id)
+        })
     }
 
     /// Whether what the origin of what the interface does now asks of `id` is allowed
@@ -296,6 +324,7 @@ impl Ui {
                     rect: Rect::default(),
                     from: None,
                     covered: Covered::default(),
+                    uncovered: None,
                 });
                 self.mark_paint(id);
             }
@@ -304,15 +333,17 @@ impl Ui {
     }
 
     /// Lets go of a press of the pointer held on what `guard`, a guarded element, holds: begun for
-    /// what it asked before, it acts at no release.
+    /// what it asked before, it acts at no release, nor drops what it dragged.
     fn drop_press_in(&mut self, guard: ElementId) {
         let Some(t) = self.target_of(guard) else {
             return;
         };
-        let held = self.interaction.of(t).captured.filter(|&held| {
-            let mut guards = self.guards_of(held);
-            guards.any(|each| each.element == guard)
-        });
+        let holds = |&held: &ElementId| self.guards_of(held).any(|each| each.element == guard);
+        let input = self.interaction.of(t);
+        let held = input.captured.filter(holds);
+        if input.drag.is_some_and(|(source, ..)| holds(&source)) {
+            self.interaction.of_mut(t).drag = None;
+        }
         if let Some(held) = held {
             self.interaction.of_mut(t).captured = None;
             self.change_state(held, |state| state.pressed = false);
@@ -327,7 +358,8 @@ impl Ui {
 
     /// A press came at `x` and `y` on `t`: a guarded element that lies there under something else,
     /// a menu or a dialog, takes no action for half a second, since the second click of a double
-    /// click would reach it once what covered it went.
+    /// click would reach it once what covered it went; under a layer that it holds, no press of the
+    /// pointer alone.
     pub(super) fn guards_pressed_over(&mut self, t: TargetId, [x, y]: [f32; 2]) {
         if self.persons.guards.is_empty() {
             return;
@@ -336,12 +368,16 @@ impl Ui {
         let again = self.now + PERSON_ROOT_DELAY;
         for at in 0..self.persons.guards.len() {
             let Guard { element, rect, .. } = self.persons.guards[at];
-            if super::interact::inside(rect, x, y)
-                && self.target_of(element) == Some(t)
-                && !pressed.is_some_and(|id| self.holding(id).any(|(each, _)| each == element))
-                && let Some(from) = &mut self.persons.guards[at].from
-            {
-                *from = again.max(*from);
+            if !super::interact::inside(rect, x, y) || self.target_of(element) != Some(t) {
+                continue;
+            }
+            let held = pressed.filter(|&id| self.holding(id).any(|(each, _)| each == element));
+            let on_it = held.is_some_and(|id| self.root_of(id) == self.root_of(element));
+            let guard = &mut self.persons.guards[at];
+            if held.is_none() {
+                guard.from = guard.from.map(|from| again.max(from));
+            } else if !on_it {
+                guard.uncovered = guard.uncovered.max(Some(again));
             }
         }
     }
@@ -358,6 +394,7 @@ impl Ui {
                 rect,
                 from,
                 covered,
+                ..
             } = self.persons.guards[at];
             if self.target_of(element) != Some(target) {
                 continue;
@@ -365,7 +402,8 @@ impl Ui {
             let shown = self.rect(element).unwrap_or_default();
             let covers = Covered {
                 modal: !self.in_scope(element),
-                by_others: self.hidden_by_others(target, element, shown),
+                by_others: self.hidden_by_roots(target, element, shown, false),
+                by_own: self.hidden_by_roots(target, element, shown, true),
             };
             let guard = &mut self.persons.guards[at];
             guard.rect = shown;
@@ -375,21 +413,25 @@ impl Ui {
             if from.is_none() || shown != rect || uncovered {
                 guard.from = Some(ready);
                 self.drop_press_in(element);
+            } else if !holds(covers.by_own, covered.by_own) {
+                guard.uncovered = Some(ready);
             }
         }
         held.is_some() && self.interaction.of(target).captured.is_none()
     }
 
     /// The box of `rect`, where `element` shows on `t`, that the roots above its own hide, tooltips
-    /// aside, which the pointer passes through: all that they hide, in one box; empty for none.
-    fn hidden_by_others(&self, t: TargetId, element: ElementId, rect: Rect) -> Rect {
+    /// aside, which the pointer passes through: all that those that `element` holds hide, or, not
+    /// `own`, all that the others do, in one box; empty for none.
+    fn hidden_by_roots(&self, t: TargetId, element: ElementId, rect: Rect, own: bool) -> Rect {
         let tooltip = self.interaction.of(t).tooltip;
-        let own = self.root_of(element);
+        let below = self.root_of(element);
         self.roots_on(t)
             .into_iter()
-            .skip_while(|&root| Some(root) != own)
+            .skip_while(|&root| Some(root) != below)
             .skip(1)
             .filter(|&root| Some(root) != tooltip)
+            .filter(|&root| self.holding(root).any(|(each, _)| each == element) == own)
             .filter_map(|root| {
                 let over = self.rect(root)?;
                 let (left, top) = (over.x.max(rect.x), over.y.max(rect.y));
@@ -409,14 +451,31 @@ impl Ui {
 
     /// `target`'s window took the focus, or a layer of its closed by the person's act or gave the
     /// focus back: what it guards takes no action for half a second again, so that the click that
-    /// brought the window forward or closed a menu, or a second press of Enter, answers nothing.
-    pub(super) fn guards_wait_again(&mut self, target: TargetId) {
+    /// brought the window forward or closed a menu, or a second press of Enter, answers nothing; but
+    /// what holds `stays`, an element that the person is still at work beside.
+    pub(super) fn guards_wait_again(&mut self, target: TargetId, stays: Option<ElementId>) {
         let again = self.now + PERSON_ROOT_DELAY;
         for at in 0..self.persons.guards.len() {
-            if self.target_of(self.persons.guards[at].element) == Some(target)
+            let element = self.persons.guards[at].element;
+            if stays.is_some_and(|id| self.holding(id).any(|(each, _)| each == element)) {
+                continue;
+            }
+            if self.target_of(element) == Some(target)
                 && let Some(from) = &mut self.persons.guards[at].from
             {
                 *from = again.max(*from);
+            }
+        }
+    }
+
+    /// What guards `id`, which took the focus back from a layer that an agent closed, takes no action
+    /// for half a second: the person's next key was meant for that layer.
+    pub(super) fn guards_wait_for_focus(&mut self, id: ElementId) {
+        let again = self.now + PERSON_ROOT_DELAY;
+        let holding: Vec<ElementId> = self.guards_of(id).map(|guard| guard.element).collect();
+        for guard in &mut self.persons.guards {
+            if holding.contains(&guard.element) {
+                guard.from = guard.from.map(|from| again.max(from));
             }
         }
     }
@@ -680,4 +739,13 @@ impl Ui {
             self.mark_place_below(root);
         }
     }
+}
+
+/// Whether `outer` holds all of `inner`, an empty box in any.
+fn holds(outer: Rect, inner: Rect) -> bool {
+    inner == Rect::default()
+        || outer.x <= inner.x
+            && outer.y <= inner.y
+            && outer.x + outer.width >= inner.x + inner.width
+            && outer.y + outer.height >= inner.y + inner.height
 }
