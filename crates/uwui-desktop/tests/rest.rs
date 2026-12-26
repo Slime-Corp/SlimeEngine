@@ -1547,11 +1547,6 @@ fn until_told(method: &Method, example: &Example, times: usize) {
         std::thread::sleep(Duration::from_millis(10));
     }
     method.is_told(&["told on"]);
-    // KWin, of version 2, takes the caret's box with the next image alone: one follows.
-    while method.is("kwin") && !example.presents_after("enable") {
-        assert!(Instant::now() < deadline, "no image follows the input");
-        std::thread::sleep(Duration::from_millis(10));
-    }
 }
 
 #[test]
@@ -1584,6 +1579,20 @@ fn a_field_that_takes_text_rests() {
     };
     method.does("edit composing=に");
     example.holds(NAME, "に");
+    // Still, so that no image comes but for the input: a text of the program's starts another, on
+    // once its own image is drawn. KWin, of version 2, takes its box with the next one alone.
+    if let Err(error) = settled(&example) {
+        panic!("{error}");
+    }
+    example.command("write new", "writing");
+    until_told(&method, &example, 2);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while method.is("kwin") && !example.presents_after("enable") {
+        assert!(Instant::now() < deadline, "no image follows the input");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    method.does("edit composing=に");
+    example.holds(NAME, "newに");
     if let Err(error) = at_rest(&example) {
         panic!("{error}");
     }
