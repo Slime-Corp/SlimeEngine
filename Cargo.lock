@@ -3961,6 +3961,8 @@ dependencies = [
  "uwui-time",
  "wayland-client",
  "wayland-protocols",
+ "windows",
+ "windows-core",
  "windows-sys 0.61.2",
  "x11rb",
  "xkbcommon-dl",

@@ -5,7 +5,8 @@ platform's signal of frames, given to the host above it, `uwui-desktop`. It know
 interface nor the GPU
 ([ADR-0279](../../docs/adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md)).
 It speaks each platform itself, not through winit: Wayland through `wayland-client`, X11
-through `x11rb`, Win32 through `windows-sys`, and AppKit through `objc2`'s bindings
+through `x11rb`, Win32 through `windows-sys`, its text services through `windows`, and AppKit
+through `objc2`'s bindings
 ([ADR-0270](../../docs/adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md),
 [ADR-0311](../../docs/adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md),
 [ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
@@ -216,20 +217,22 @@ onto it.
   transfer has its end whatever the other program does (`transfer`), and as the run ends well, the
   layer lets a desktop read a fresh copy, a second at most. Windows' is given whole at once, tried
   again while another program holds the clipboard, and read on a thread that ends with the read.
-- Gives a field's input method, on Wayland (`Layer::start_text`, `Layer::update_text`,
+- Gives a field's input method, on Wayland and Windows (`Layer::start_text`, `Layer::update_text`,
   `Layer::stop_text`, `Input::Text`;
-  [ADR-0387](../../docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)):
+  [ADR-0387](../../docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md),
+  [ADR-0389](../../docs/adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)):
   the host tells the field, the layer gives the method's edits whole. The core holds the contract and
   cuts the text told (`text`); Wayland's rules, tested without a compositor, go through
   `text-input-v3` (`wayland::text`): one input ended before the next starts, nothing told twice, a
-  secret's text never.
+  secret's text never. Windows' go through its Text Services Framework (`windows::text`), started
+  with the first field: a store answers it from a copy of the field (`win32_text`, tested on every
+  platform), never reaches the host, and gives a secret to no method.
 - Holds the keyboard's code of libxkbcommon, Linux's (`xkb`): the platform's keymap, as a text on
   Wayland or read from the X server, its state, the compose tables of the person's locale, each
   key turned into `slime-input`'s `KeyEvent`.
 
 What waits for its milestone: on macOS, the keyboard, the focus, the wake that the system tells
-and the clipboard (M6d.7d3); Windows' input methods (M6d.8c), whose text reaches the layer
-meanwhile as an unnamed key's ([`debt.md`](../../docs/debt.md)).
+and the clipboard (M6d.7d3).
 
 ## Entry points
 
@@ -311,6 +314,21 @@ them. It checks:
 - each cursor's shape as XFixes shows it, made again only when the X resources change;
 - the maximize, the restore and the minimize asked of a window manager;
 - the scale and the smallest size that the X resources' `Xft.dpi` gives.
+
+The test `tsf`, on Windows, `cargo test -p uwui-windowing --test tsf -- --test-threads=1`, plays an
+input method on the run's own thread, through Windows' text services, and a person's keys. It needs
+a desktop whose foreground a new window takes, as CI's runner has: it types there. It checks:
+
+- what is composed, its caret and its clause, accepted, and an emoji written alone, each edit whole;
+  a word corrected away from the caret, a selection deleted; an edit that no message brings;
+- the keys that the method takes and those that it leaves, all pressed at once, written in their
+  order; the host turning while the method reads the messages itself, and the run ended there;
+- what the program writes beside a composition, which goes on; a composition kept as the window, or
+  another program, takes the keyboard, as a field starts or stops, in a secret, which has no method,
+  and at the run's end; the method back after another program, or once the text services gave their
+  focus elsewhere;
+- the place told to the method, as the box or the window moves; a thread that the text services
+  refuse, whose keys come as they are.
 
 The test `x11_clipboard`, run the same way on such a server, plays the other program of the clipboard:
 

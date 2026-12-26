@@ -855,6 +855,7 @@ impl running::Platform for Platform {
             woken: self.asks.take_woken(),
             resumed,
             reopened: false,
+            more: false,
             clipboard: self.told.clipboard.transfers.take_answers(),
         })
     }

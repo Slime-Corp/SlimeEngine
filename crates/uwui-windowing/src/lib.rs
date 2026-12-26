@@ -33,7 +33,8 @@
 //! of libxkbcommon (`xkb`); the clipboard's text goes from program to program within that wait,
 //! under one set of limits (`transfer`).
 //! Windows has its own, on Win32 (`windows`), which shares the clock; its keyboard's translation
-//! (`win32_keys`) knows Win32 by its numbers alone, so that every platform tests it
+//! (`win32_keys`) knows Win32 by its numbers alone, and its copy of the field that an input method
+//! writes in (`win32_text`) knows nothing of it, so that every platform tests both
 //! (`docs/adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md`).
 //! macOS has its own, on AppKit (`macos`), which shares the clock; its mouse's translation
 //! (`appkit_pointer`) knows AppKit by its numbers alone, tested on every platform too
@@ -104,6 +105,13 @@ mod win32_cover;
     allow(dead_code, reason = "Windows' layer alone gives its messages")
 )]
 mod win32_keys;
+// The field that Windows' Text Services Framework reads and edits, in its units: compiled and
+// tested on every platform, used by Windows' layer alone.
+#[cfg_attr(
+    not(windows),
+    allow(dead_code, reason = "Windows' layer alone gives it to TSF")
+)]
+mod win32_text;
 
 mod clock;
 #[cfg(windows)]
@@ -491,6 +499,11 @@ pub struct Happened {
     /// The answers of the clipboard's reads that ended ([`Layer::read_clipboard`]), each once: its
     /// text, or none where it holds none, or the program that holds it did not give it.
     pub clipboard: Vec<(ClipboardRead, Option<String>)>,
+    /// More of the person's input waits already, which the next turn gives at once: a host draws
+    /// this turn's then, rather than an image for each key where its images take longer than the
+    /// keys. Told on Windows alone, where a field that takes text has a turn for each key; for a
+    /// twentieth of a second at most, after which an image is due.
+    pub more: bool,
 }
 
 /// A read of the clipboard that the host asked ([`Layer::read_clipboard`]), which its answer
@@ -797,7 +810,8 @@ impl Layer<'_> {
     /// window before is over, and none of it that comes late reaches this field. A window has one
     /// field at most, the last started. Gives the start, which the edits name; none where the
     /// platform gives no input method, which the host then tells nothing more of the field: on
-    /// Wayland, a compositor without `text-input-v3`, and every other platform yet.
+    /// Wayland, a compositor without `text-input-v3`; on Windows, where its text services do not
+    /// start; on X11 and macOS, always yet. On Windows, the first call of the run starts them.
     pub fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
         if !self.platform.has(window) {
             return None;

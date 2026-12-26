@@ -588,6 +588,7 @@ impl<A: App> Host<A> {
             resumed,
             reopened,
             clipboard,
+            more,
         } = happened;
         let everywhere = woken || terminated || resumed.is_some();
         for shown in &mut self.windows {
@@ -848,6 +849,11 @@ impl<A: App> Host<A> {
             let shown = &mut self.windows[at];
             // Not sized yet, or closed in this turn: its surface goes at the layer's `closing`.
             if shown.surface.is_none() || layer.raw_handles(shown.window).is_none() {
+                continue;
+            }
+            // The next turn draws what waits too.
+            if more {
+                earlier(now);
                 continue;
             }
             if let Some(remade) = shown.remake.next() {

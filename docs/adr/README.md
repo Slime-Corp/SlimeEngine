@@ -472,3 +472,4 @@ the ADR linking to it.
 | [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382 |
 | [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145 |
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |
+| [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) | Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes | Accepted |

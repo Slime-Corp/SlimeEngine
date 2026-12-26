@@ -1373,6 +1373,7 @@ impl running::Platform for Platform {
             woken: self.asks.take_woken(),
             resumed,
             reopened: false,
+            more: false,
             clipboard: self.clipboard.take_answers(),
         })
     }

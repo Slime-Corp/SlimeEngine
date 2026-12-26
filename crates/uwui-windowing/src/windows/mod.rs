@@ -70,6 +70,8 @@
 //!   `SC_KEYMENU` answered by the layer. The focus, `WM_SETFOCUS` and `WM_KILLFOCUS`; the keys held
 //!   forgotten as it goes, and at the end of a modal loop, which takes the keys meanwhile; at each
 //!   turn, a Shift or Windows key found up told released.
+//! - *The input methods* (`text`): the field that the host tells, given to Windows' Text Services
+//!   Framework, whose edits come back whole, in their order among the keys.
 //! - *The clipboard* (`clipboard`): its Unicode text, given whole at the copy, read on a thread that
 //!   ends with the read.
 //! - *The clock*: the performance counter, which counts sleep (`crate::clock`); a resume is told at
@@ -80,7 +82,10 @@
 //! of Win32, and within the host's own (a title set, a swap chain resized), which may send messages
 //! to any window, so that no borrow is held across a call of Win32 that may send one.
 
-#![expect(unsafe_code, reason = "Win32's calls, through windows-sys")]
+#![expect(
+    unsafe_code,
+    reason = "Win32's calls, through windows-sys, and TSF's, through windows"
+)]
 
 mod clipboard;
 mod cover;
@@ -89,6 +94,7 @@ mod keyboard;
 mod life;
 mod pointer;
 mod signal;
+mod text;
 mod timer;
 mod touch;
 mod window;
@@ -137,6 +143,7 @@ use self::clipboard::Clipboard;
 use self::cover::Cover;
 use self::life::{CloakHook, Hidden, Notices};
 use self::signal::Signals;
+use self::text::Texts;
 use self::timer::{Deadlines, Poster};
 use self::window::Window;
 use crate::anchor::Anchor;
@@ -148,18 +155,19 @@ use crate::win32_cover as rules;
 use crate::win32_keys::{Keys, Layout, Stamp};
 use crate::{
     Activation, ClipboardRead, Control, Drawn, Edge, Error, Happened, Input, Opening, Region,
-    WindowId,
+    TextCause, TextField, TextStart, WindowId,
 };
 
 /// The layer's own messages, all posted to its window of messages: another thread woke the loop
 /// (no parameter), a display's refresh came (the display's number, the refresh's count), the
 /// deadline passed (none), other windows cover a window or no longer do (the window's number, 1
-/// where covered), a read of the clipboard ended (none).
+/// where covered), a read of the clipboard ended (none), an input method edited its text (none).
 const WAKE: u32 = WM_APP;
 const SIGNAL: u32 = WM_APP + 1;
 const DEADLINE: u32 = WM_APP + 2;
 const COVERED: u32 = WM_APP + 3;
 const CLIPBOARD: u32 = WM_APP + 4;
+const TEXT: u32 = WM_APP + 5;
 /// The timer of the window of messages that a turn put off for input waits for.
 const PUT_OFF: usize = 1;
 /// Its timer that a copy refused by another program's open clipboard waits for.
@@ -255,6 +263,14 @@ struct Run {
     layout: RefCell<Layout>,
     /// The window that holds the keyboard's focus.
     focused: Cell<Option<WindowId>>,
+    /// The fields that take text, and the input methods.
+    texts: Texts,
+    /// The window whose message the layer's wait hands out now, until its procedure takes it.
+    dispatched: Cell<HWND>,
+    /// Whether the message in hand was read by a loop that is not the layer's.
+    foreign: Cell<bool>,
+    /// Whether a message was posted for the turn that a foreign loop owes.
+    asked_turn: Cell<bool>,
     /// The window last activated, which a window opened next opens beside.
     last_active: Cell<Option<WindowId>>,
     /// Whether the session is locked, as a window was told last: a window opened then starts hidden.
@@ -295,6 +311,10 @@ impl Run {
             keys: RefCell::default(),
             layout: RefCell::default(),
             focused: Cell::new(None),
+            texts: Texts::default(),
+            dispatched: Cell::new(std::ptr::null_mut()),
+            foreign: Cell::new(false),
+            asked_turn: Cell::new(false),
             last_active: Cell::new(None),
             locked: Cell::new(false),
             session_ended: Cell::new(false),
@@ -349,11 +369,20 @@ impl Run {
             .ask(monitor, clock::now())
     }
 
-    /// Gives the host `inputs` of `window`, each at `at`.
+    /// Gives the host `inputs` of `window`, each at `at`, after what an input method did before
+    /// them.
     fn tell(&self, window: WindowId, at: EventTime, inputs: impl IntoIterator<Item = Input>) {
+        self.fold_text();
+        self.push(window, at, inputs);
+    }
+
+    fn push(&self, window: WindowId, at: EventTime, inputs: impl IntoIterator<Item = Input>) {
         let mut told = self.inputs.borrow_mut();
         let before = told.len();
-        told.extend(inputs.into_iter().map(|input| (at, window, input)));
+        for input in inputs {
+            self.note_for_text(&input);
+            told.push((at, window, input));
+        }
         if told.len() > before {
             self.pending.set(true);
         }
@@ -386,11 +415,17 @@ impl Run {
                 // SAFETY: the message just taken.
                 unsafe {
                     TranslateMessage(&raw const message);
+                    self.dispatched.set(message.hwnd);
                     DispatchMessageW(&raw const message);
                 }
+                self.dispatched.set(std::ptr::null_mut());
                 self.lent.resume();
                 if self.ended.get() {
                     return Waited::Ended;
+                }
+                self.settle_text();
+                if self.text_waits() {
+                    return Waited::Ready;
                 }
             }
             // A sent message, which `PeekMessageW` hands the procedure itself, may have ended the
@@ -442,7 +477,10 @@ impl Run {
         if let Some(focused) = self.focused.get() {
             self.tell_keys(focused, found);
         }
+        self.fold_text();
         self.pending.set(false);
+        self.asked_turn.set(false);
+        let more = self.text_taken(input_waits());
         let inputs = std::mem::take(&mut *self.inputs.borrow_mut());
         let windows = self
             .windows()
@@ -457,6 +495,7 @@ impl Run {
             woken: asks.is_some_and(|asks| asks.take_woken()),
             resumed,
             reopened: false,
+            more,
             clipboard: self.clipboard.take_answers(),
         }
     }
@@ -677,6 +716,11 @@ impl Run {
                 self.pending.set(true);
                 Some(0)
             }
+            TEXT => {
+                self.settle_text();
+                self.gather_text_focus();
+                Some(0)
+            }
             WM_TIMER if wparam == CLIPBOARD_AGAIN => {
                 self.clipboard.again(self.messages.get(), &self.wakes);
                 Some(0)
@@ -685,12 +729,43 @@ impl Run {
         }
     }
 
-    /// Turns the host from within Win32's modal loop, where something came or the deadline passed;
-    /// never while a panic is held, which the layer's wait resumes. Resumed here, it would unwind
-    /// to the procedure, which would hold it and end the modal loop again, by a message that would
-    /// come back here, and so on until the stack ran out.
+    /// Handles by `handle` a message that `hwnd`'s procedure is given, knowing whether a loop that
+    /// is not the layer's read it: Win32's modal loop, or one that an input method runs of its own,
+    /// as Microsoft's Korean one does while its list of Chinese characters is open. Only a message
+    /// `posted` tells so: any call of Win32's hands out those that are sent.
+    fn within<R>(&self, hwnd: HWND, posted: bool, handle: impl FnOnce() -> R) -> R {
+        let own = self.dispatched.get() == hwnd;
+        if own {
+            self.dispatched.set(std::ptr::null_mut());
+        }
+        let before = self.foreign.replace(posted && !own);
+        let handled = handle();
+        self.foreign.set(before);
+        handled
+    }
+
+    /// Asks for a turn by a message, which a foreign loop hands out, where something came by a
+    /// message that the layer's wait did not hand out itself: only while a field is open to the
+    /// input methods, whose loops tell nothing of themselves.
+    fn ask_turn_within(&self) {
+        let waits = self.pending.get() && self.text_is_open() && self.lent.ready();
+        if waits && !self.ended.get() && !self.asked_turn.replace(true) {
+            // SAFETY: the run's window of messages; no pointer is passed.
+            unsafe { PostMessageW(self.messages.get(), TEXT, 0, 0) };
+        }
+    }
+
+    /// Whether a loop that is not the layer's reads the messages.
+    fn in_foreign_loop(&self) -> bool {
+        self.in_modal() || self.foreign.get()
+    }
+
+    /// Turns the host from within a loop that is not the layer's, where something came or the
+    /// deadline passed; never while a panic is held, which the layer's wait resumes. Resumed here,
+    /// it would unwind to the procedure, which would hold it and end the modal loop again, by a
+    /// message that would come back here, and so on until the stack ran out.
     fn turn_within(self: &Rc<Self>) {
-        if !self.in_modal() || self.ended.get() || !self.lent.ready() {
+        if !self.in_foreign_loop() || self.ended.get() || !self.lent.ready() {
             return;
         }
         if !self.pending.get() && !self.due() {
@@ -709,6 +784,8 @@ impl Run {
             Control::Exit => {
                 self.ended.set(true);
                 self.end_modal();
+                // An input method that lost its text ends its loop.
+                self.stop_texts();
             }
         }
     }
@@ -727,7 +804,7 @@ impl Run {
             unsafe { KillTimer(hwnd, PUT_OFF) };
             self.put_off.set(false);
         }
-        if self.in_modal() && (self.pending.get() || self.due()) && input_waits() {
+        if self.in_foreign_loop() && (self.pending.get() || self.due()) && input_waits() {
             if self.put_off.get() {
                 return;
             }
@@ -791,6 +868,7 @@ impl Run {
             return Err(error);
         }
         self.next.set(id.next());
+        self.text_window_opens(hwnd);
         // In the run's windows first, so that a panic held during the creation destroys it as the
         // run ends.
         self.windows.borrow_mut().push(Rc::clone(&window));
@@ -914,6 +992,7 @@ impl Run {
             windows.remove(at)
         };
         let hwnd = window.hwnd();
+        self.stop_text(id);
         self.with_cover(|cover| cover.forget(id, hwnd));
         drop(window.notices.take());
         if self.last_active.get() == Some(id) {
@@ -1051,9 +1130,15 @@ unsafe extern "system" fn procedure(
         window.made(hwnd);
     }
     let handled = catch_unwind(AssertUnwindSafe(|| {
-        let answer = window.message(message, wparam, lparam);
-        window.run.turn_within();
-        answer
+        let own = window.run.dispatched.get() == hwnd;
+        window.run.within(hwnd, false, || {
+            let answer = window.message(message, wparam, lparam);
+            window.run.turn_within();
+            if !own {
+                window.run.ask_turn_within();
+            }
+            answer
+        })
     }));
     if message == WM_NCDESTROY {
         // SAFETY: as above; the window's last message.
@@ -1098,9 +1183,13 @@ unsafe extern "system" fn messages_procedure(
         return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
     };
     let handled = catch_unwind(AssertUnwindSafe(|| {
-        let answer = run.message(message, wparam, lparam);
-        run.turn_within_after_input(hwnd, message, wparam);
-        answer
+        // The layer's own messages and its timers, all posted.
+        let posted = message >= WM_APP || message == WM_TIMER;
+        run.within(hwnd, posted, || {
+            let answer = run.message(message, wparam, lparam);
+            run.turn_within_after_input(hwnd, message, wparam);
+            answer
+        })
     }));
     if message == WM_NCDESTROY {
         // SAFETY: as above; the window's last message.
@@ -1308,6 +1397,18 @@ impl running::Platform for View<'_> {
         self.0.clipboard.read(&self.0.wakes)
     }
 
+    fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
+        self.0.start_text(window, field)
+    }
+
+    fn update_text(&mut self, window: WindowId, field: TextField, _: TextCause) {
+        self.0.update_text(window, field);
+    }
+
+    fn stop_text(&mut self, window: WindowId) {
+        self.0.stop_text(window);
+    }
+
     fn ask_signal(&mut self, window: WindowId) -> u64 {
         self.0
             .window(window)
@@ -1498,6 +1599,18 @@ impl running::Platform for Platform {
         View(&self.run).read_clipboard()
     }
 
+    fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
+        View(&self.run).start_text(window, field)
+    }
+
+    fn update_text(&mut self, window: WindowId, field: TextField, cause: TextCause) {
+        View(&self.run).update_text(window, field, cause);
+    }
+
+    fn stop_text(&mut self, window: WindowId) {
+        View(&self.run).stop_text(window);
+    }
+
     /// What the program copied is Windows' already, unless another program holds the clipboard.
     fn end(&mut self) {
         let run = &self.run;
@@ -1523,6 +1636,7 @@ impl Drop for Platform {
         drop(run.cover.take());
         drop(run.signals.take());
         *run.wakes.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        run.stop_texts();
         // Each window's registrations undone while it lives, then the window; the windows taken
         // out first, so that no borrow of the run is held while Windows sends their messages.
         let windows = std::mem::take(&mut *run.windows.borrow_mut());
