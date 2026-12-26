@@ -130,6 +130,23 @@ impl Ui {
         true
     }
 
+    /// The menus that led to `id`, a bar of them included: the one that holds it, the one whose item
+    /// opened that, and so on; none for what stands beside a menu, whatever opened their layer.
+    pub(super) fn menus_to(&self, id: ElementId) -> Vec<ElementId> {
+        let mut menus = Vec::new();
+        let mut in_menu = false;
+        for (each, node) in self.holding(id) {
+            if matches!(node.element.kind, Kind::Menu | Kind::MenuBar) {
+                menus.push(each);
+                in_menu = true;
+            }
+            if node.parent.is_none() && !std::mem::take(&mut in_menu) {
+                break;
+            }
+        }
+        menus
+    }
+
     /// Closes the menus that led to the item `id`: the layer that holds it, and those that hold
     /// the items that opened it, down to the first, with the layers over them.
     fn close_menus(&mut self, id: ElementId) {
@@ -257,10 +274,8 @@ impl Ui {
             .focus
             .is_some_and(|focus| self.in_menu_bar(focus));
         if on_bar || open.is_some() {
-            if let Some(menu) = open
-                && !self.leave_layer(menu)
-            {
-                return true;
+            if let Some(menu) = open {
+                self.leave_layer(menu);
             }
             // What held the focus before the keys reached the bar takes it back; a menu that the
             // pointer opened gave it back as it closed.
@@ -353,24 +368,6 @@ impl Ui {
             at = node.parent;
         }
         None
-    }
-
-    /// The menus that led to the layer `root`: the one whose item opened it, a bar of menus included,
-    /// and so on to the first; none for a layer that no item of a menu opened.
-    pub(super) fn menus_to(&self, root: ElementId) -> Vec<ElementId> {
-        let mut menus = Vec::new();
-        let mut at = Some(root);
-        while let Some(Place::Beside { element, .. }) = at.and_then(|root| self.layer_place(root))
-            && self.is_menu_item(element)
-        {
-            menus.extend(if self.in_menu_bar(element) {
-                self.node(element).and_then(|node| node.parent)
-            } else {
-                self.menu_of(element)
-            });
-            at = self.root_of(element);
-        }
-        menus
     }
 
     /// Whether `id` is an item of a menu.

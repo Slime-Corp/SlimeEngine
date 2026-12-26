@@ -924,7 +924,8 @@ impl Element {
     }
 
     /// An item of a menu, with its label, the chord of its shortcut as the user reads it, empty for
-    /// none, and its mark.
+    /// none, and its mark. It stands in an [`Element::menu`] or an [`Element::menu_bar`], which the
+    /// arrows move in.
     pub fn menu_item(
         label: impl Into<String>,
         shortcut: impl Into<String>,

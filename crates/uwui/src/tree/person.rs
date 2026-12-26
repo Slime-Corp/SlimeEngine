@@ -208,8 +208,8 @@ impl Ui {
         if guards.peek().is_some() {
             let acts = |guard: &Guard| {
                 let spared = guard.spared.as_ref().filter(|spared| {
-                    let mut holding = self.holding(id);
-                    holding.any(|(each, _)| spared.menus.contains(&each))
+                    let mut menus = self.menus_to(id).into_iter();
+                    menus.any(|menu| spared.menus.contains(&menu))
                 });
                 let from = spared.map(|spared| spared.from).or(guard.from);
                 from.is_some_and(|from| self.now >= from)
@@ -294,7 +294,7 @@ impl Ui {
     /// `id`, then what holds it, up to a root: its parents, and, from a layer's root, what the layer
     /// stands beside or over, a list's choice, a picker's color well or the button of a menu, which
     /// closes it as it goes.
-    fn holding(&self, id: ElementId) -> impl Iterator<Item = (ElementId, &super::Node)> {
+    pub(super) fn holding(&self, id: ElementId) -> impl Iterator<Item = (ElementId, &super::Node)> {
         let mut at = Some(id);
         // Two layers placed over each other close at the next frame: until then, no walk goes round
         // them for ever.
@@ -343,6 +343,7 @@ impl Ui {
         match (at, answer) {
             (Some(at), Some(_)) => {
                 self.persons.guards[at].from = None;
+                self.persons.guards[at].spared = None;
                 self.drop_press_in(id);
                 // Its half second starts at a frame, which nothing else may ask for.
                 self.mark_paint(id);
@@ -500,7 +501,7 @@ impl Ui {
             // What the menus said before this wait, or before the one that spared them.
             let spared = guard.spared.take();
             let before = spared
-                .filter(|spared| menus.iter().all(|menu| spared.menus.contains(menu)))
+                .filter(|spared| menus.iter().any(|menu| spared.menus.contains(menu)))
                 .map_or(from, |spared| spared.from);
             guard.wait(again);
             if !menus.is_empty() {
@@ -520,6 +521,12 @@ impl Ui {
             .and_then(|node| node.layer.as_ref())
             .is_some_and(|held| held.layer.modal);
         let over = self.rect(layer).unwrap_or_default();
+        let above: Vec<ElementId> = self
+            .roots
+            .iter()
+            .copied()
+            .skip_while(|&root| root != layer)
+            .collect();
         let again = self.now + PERSON_ROOT_DELAY;
         for at in 0..self.persons.guards.len() {
             let Guard { element, rect, .. } = self.persons.guards[at];
@@ -527,7 +534,12 @@ impl Ui {
                 && rect.x < over.x + over.width
                 && over.y < rect.y + rect.height
                 && rect.y < over.y + over.height;
-            if !(modal || covers) || self.target_of(element) != Some(target) {
+            if !(modal || covers)
+                || self.target_of(element) != Some(target)
+                || self
+                    .root_of(element)
+                    .is_some_and(|root| above.contains(&root))
+            {
                 continue;
             }
             let own = !modal && self.holding(layer).any(|(each, _)| each == element);

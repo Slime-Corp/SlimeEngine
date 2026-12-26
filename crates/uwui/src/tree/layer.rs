@@ -524,7 +524,12 @@ impl Ui {
         let tooltip = input.tooltip;
         if tooltip != Some(root) {
             if left && !self.interaction.origin.is_agent() {
-                let menus = self.menus_to(root);
+                let menus = match self.layer_place(root) {
+                    Some(Place::Beside { element, .. }) if self.is_menu_item(element) => {
+                        self.menus_to(element)
+                    }
+                    _ => Vec::new(),
+                };
                 self.guards_wait_again(t, &menus);
             } else {
                 for layer in closing.into_iter().filter(|&layer| Some(layer) != tooltip) {

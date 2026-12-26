@@ -7,7 +7,7 @@ use uwui_agent::interface::Action as AgentAction;
 
 use super::guarded_control_tests::{AGENT, Shown, sized};
 use super::{Along, Element, ElementId, ItemMark, Layer, Place, Side};
-use crate::action::{Action, ActionKind, Origin};
+use crate::action::{Action, ActionKind, FieldValue, Origin};
 use crate::display::ImageKey;
 use crate::host::{Person as _, TargetId};
 use crate::style::{Dimension, FlexDirection, StyleBuilder};
@@ -653,4 +653,256 @@ fn a_click_meant_for_a_layer_that_an_agent_closed_answers_nothing() {
     shown.wait();
     shown.click(keep);
     assert!(pressed(&mut shown, keep), "later");
+}
+
+/// Another answer asked waits in the menus too, whose submenu closed long before.
+#[test]
+fn a_menu_spared_waits_as_another_answer_is_asked() {
+    let mut shown = menu_and_submenu();
+    let one = shown.at("sub/menu/one");
+    shown.ui.set_focus(Some(one));
+    shown.key(NamedKey::ArrowLeft);
+    shown.wait();
+    shown.wait();
+    let (main, c) = (shown.root, shown.at("menu/menu/C"));
+    shown.ui.build(main, 2, |children| {
+        children.add("it", sized(Element::button("Answer")).guarded(2), |_| {});
+    });
+    shown.values();
+    shown.click(c);
+    assert!(
+        !pressed(&mut shown, c),
+        "before a frame shows what is asked"
+    );
+}
+
+/// What stands beside a menu waits as a submenu closes, though an item of a bar opened their layer.
+#[test]
+fn what_stands_beside_a_menu_waits_whatever_opened_their_layer() {
+    let mut shown = Shown::building(600, |children| {
+        children.add("bar", Element::menu_bar(), |bar| {
+            let item = Element::menu_item("File", "", ItemMark::Submenu);
+            bar.add("File", sized(item).guarded(1), |_| {});
+        });
+    });
+    shown.wait();
+    let file = shown.at("main/bar/File");
+    shown.click(file);
+    let column = |s: StyleBuilder| s.direction(FlexDirection::Column);
+    let layer = beside(file, Side::Below);
+    let root = shown.ui.open_layer("popover", layer, column);
+    shown.ui.build(root, 1, |children| {
+        children.add("menu", Element::menu(), |menu| {
+            let item = Element::menu_item("X", "", ItemMark::Submenu);
+            menu.add("X", sized(item), |_| {});
+        });
+        children.add("keep", sized(Element::button("Keep")), |_| {});
+    });
+    shown.frame();
+    shown.wait();
+    let (x, keep) = (shown.at("popover/menu/X"), shown.at("popover/keep"));
+    shown.click(x);
+    open_menu(
+        &mut shown,
+        "sub",
+        beside(x, Side::End),
+        &[("one", false, false)],
+    );
+    shown.wait();
+    shown.wait();
+    shown.click(keep);
+    assert!(shown.ui.element_by_path("sub").is_none(), "closed");
+    assert!(!pressed(&mut shown, keep));
+}
+
+/// Submenus closed one after the other by the keys, faster than half a second: each key acts.
+#[test]
+fn the_keys_of_a_person_quick_in_submenus_all_act() {
+    let mut shown = menu_and_submenu();
+    let a = shown.at("menu/menu/A");
+    let one = shown.at("sub/menu/one");
+    shown.ui.set_focus(Some(one));
+    shown.key(NamedKey::ArrowLeft);
+    shown.after(80);
+    shown.key(NamedKey::ArrowRight);
+    open_menu(
+        &mut shown,
+        "sub",
+        beside(a, Side::End),
+        &[("X", true, false)],
+    );
+    shown.after(80);
+    let x = shown.at("sub/menu/X");
+    shown.key(NamedKey::ArrowRight);
+    open_menu(
+        &mut shown,
+        "deeper",
+        beside(x, Side::End),
+        &[("one", false, false)],
+    );
+    shown.after(80);
+    shown.key(NamedKey::ArrowLeft);
+    shown.after(80);
+    shown.values();
+    shown.key(NamedKey::ArrowRight);
+    assert!(pressed(&mut shown, x));
+}
+
+/// A layer that goes keeps waiting what it covered, before the next frame, a modal one all that lies
+/// below it, and nothing that lies above it.
+#[test]
+fn a_layer_that_goes_keeps_waiting_what_lay_below_it_alone() {
+    for modal in [false, true] {
+        for guard_above in [false, true] {
+            let mut shown = Shown::building(600, |children| {
+                let keep = sized(Element::button("Keep"));
+                children.add("keep", keep.guarded(1), |_| {});
+            });
+            let main = shown.root;
+            // Over the window's button, or, modal, beside it.
+            let point = if modal { [300.0, 100.0] } else { [0.0, 0.0] };
+            let layer = Layer {
+                place: Place::At { over: main, point },
+                modal,
+                dismiss: false,
+            };
+            let note = open(&mut shown, "note", layer, &[]);
+            shown.ui.build(note, 2, |children| {
+                children.add("said", sized(Element::label("Said")), |_| {});
+            });
+            let path = if guard_above {
+                let root = open(&mut shown, "above", layer, &[]);
+                shown.ui.build(root, 2, |children| {
+                    let keep = sized(Element::button("Keep"));
+                    children.add("keep", keep.guarded(1), |_| {});
+                });
+                "above/keep"
+            } else {
+                "main/keep"
+            };
+            shown.frame();
+            shown.wait();
+            shown.wait();
+            let keep = shown.at(path);
+            shown.ui.remove(note);
+            shown.click(keep);
+            let told = pressed(&mut shown, keep);
+            assert_eq!(told, guard_above, "modal: {modal}");
+        }
+    }
+}
+
+/// Layers placed beside items of their own, or of each other, by a program's mistake: the next frame
+/// closes them.
+#[test]
+fn menus_that_open_each_other_close_at_the_next_frame() {
+    let mut shown = Shown::of(600, sized(Element::button("Open")));
+    let it = shown.it();
+    for (name, side) in [("one", Side::Below), ("two", Side::End)] {
+        open_menu(&mut shown, name, beside(it, side), &[("A", true, false)]);
+    }
+    let items = ["one/menu/A", "two/menu/A"].map(|path| shown.at(path));
+    let [one, two] = ["one", "two"].map(|path| shown.at(path));
+    shown
+        .ui
+        .set_layer_place(one, beside(items[1], Side::End).place);
+    shown
+        .ui
+        .set_layer_place(two, beside(items[0], Side::End).place);
+    shown.key(NamedKey::Escape);
+    shown.frame();
+    let mut left = ["one", "two"].into_iter();
+    assert!(left.all(|path| shown.ui.element_by_path(path).is_none()));
+}
+
+/// A popover that closes over a well tells first what was typed in the well's picker.
+#[test]
+fn a_popover_that_closes_tells_what_was_typed_in_its_picker() {
+    let mut shown = Shown::of(600, sized(Element::button("Answer")).guarded(1));
+    shown.wait();
+    let layer = beside(shown.it(), Side::Below);
+    let root = open(&mut shown, "popover", layer, &[]);
+    shown.ui.build(root, 2, |children| {
+        let well = Element::color_well(LinearColor::rgb(1.0, 0.0, 0.0));
+        children.add("well", sized(well), |_| {});
+    });
+    shown.frame();
+    shown.wait();
+    let well = shown.at("popover/well");
+    shown.click(well);
+    shown.frame();
+    let code = shown.at("colors/picker/code");
+    shown.ui.set_focus(Some(code));
+    assert!(shown.ui.restore_typed(code, "#00ff00"));
+    shown.values();
+    shown.ui.close_layer(root, true);
+    let green = FieldValue::Color(LinearColor::rgb(0.0, 1.0, 0.0));
+    let told = shown.values();
+    assert!(told.contains(&ActionKind::Committed(green)), "{told:?}");
+}
+
+/// A menu that a submenu's closing spared waits as any other for what comes after: what covered the
+/// button that opened it goes, or the button moves.
+#[test]
+fn a_menu_spared_waits_for_what_comes_after() {
+    for how in ["a note over the button goes", "the button moves"] {
+        let mut shown = menu_and_submenu();
+        let one = shown.at("sub/menu/one");
+        shown.ui.set_focus(Some(one));
+        shown.key(NamedKey::ArrowLeft);
+        shown.wait();
+        shown.wait();
+        let (main, c) = (shown.root, shown.at("menu/menu/C"));
+        if how == "the button moves" {
+            shown.ui.build(main, 2, |children| {
+                children.add("before", sized(Element::label("Before")), |_| {});
+                children.add("it", sized(Element::button("Answer")).guarded(1), |_| {});
+            });
+            shown.frame();
+        } else {
+            // Nothing in it takes the focus.
+            let note = open(&mut shown, "note", layer_over(main), &[]);
+            shown.ui.build(note, 2, |children| {
+                children.add("said", sized(Element::label("Said")), |_| {});
+            });
+            shown.frame();
+            shown.wait();
+            shown.wait();
+            shown.ui.remove(note);
+        }
+        shown.values();
+        shown.click(c);
+        assert!(!pressed(&mut shown, c), "{how}");
+    }
+}
+
+/// The program closes a popover while the person is in a list that it holds: their next key, once the
+/// focus is back on what is guarded, answers nothing.
+#[test]
+fn a_key_meant_for_a_list_in_a_popover_that_goes_answers_nothing() {
+    let mut shown = Shown::building(600, |children| {
+        children.add("other", sized(Element::button("Other")), |_| {});
+        children.add("keep", sized(Element::button("Keep")).guarded(1), |_| {});
+    });
+    shown.wait();
+    let (keep, other) = (shown.at("main/keep"), shown.at("main/other"));
+    shown.ui.set_focus(Some(keep));
+    let root = open(&mut shown, "popover", beside(other, Side::Below), &[]);
+    shown.ui.build(root, 2, |children| {
+        let list = Element::choice(["a", "b"], 0);
+        children.add("list", sized(list), |_| {});
+    });
+    shown.frame();
+    let list = shown.at("popover/list");
+    shown.ui.set_focus(Some(list));
+    shown.key(NamedKey::Enter);
+    shown.frame();
+    shown.wait();
+    let chosen = shown.at("choices/options/#0");
+    assert_eq!(shown.ui.focus(), Some(chosen));
+    shown.ui.remove(root);
+    assert_eq!(shown.ui.focus(), Some(keep), "the focus comes back");
+    shown.values();
+    shown.key(NamedKey::Enter);
+    assert!(!pressed(&mut shown, keep));
 }
