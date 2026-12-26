@@ -84,18 +84,12 @@ impl Fields {
 
 /// The field of `target` as its `input` starts, its box at `area`.
 fn started(ui: &mut Ui, target: TargetId, input: TextInput, area: Option<Rect>) -> TextField {
-    let mut field = TextField {
-        purpose: if input.secret {
-            TextPurpose::Secret
-        } else {
-            TextPurpose::Text
-        },
-        multiline: input.multiline,
-        text: String::new(),
-        anchor: 0,
-        focus: 0,
-        area: area.map_or([0.0; 4], sides),
-    };
+    let mut field = TextField::default();
+    if input.secret {
+        field.purpose = TextPurpose::Secret;
+    }
+    field.multiline = input.multiline;
+    field.area = area.map_or([0.0; 4], sides);
     read_text(&mut field, ui, target);
     field
 }

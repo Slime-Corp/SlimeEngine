@@ -6,7 +6,8 @@ use std::ops::Range;
 
 /// The field that takes text in a window, as its input method is told of it
 /// ([`Layer::start_text`](crate::Layer::start_text)).
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TextField {
     /// What it takes.
     pub purpose: TextPurpose,
@@ -76,7 +77,9 @@ pub enum TextCause {
 
 /// An edit of the input method's, made whole, in this order: the text around the selection
 /// deleted, `commit` written in place of the selection or of what was composed, then `composing`
-/// shown at the caret, which is not the field's text yet. Every count is in bytes of UTF-8.
+/// shown at the caret, in place of the selection too, which is not the field's text yet. An edit
+/// that writes nothing and composes nothing leaves the selection. Every count is in bytes of
+/// UTF-8.
 #[derive(Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TextEdit {
@@ -202,12 +205,8 @@ mod tests {
     #[test]
     fn no_text_is_written_in_a_log() {
         let field = TextField {
-            purpose: TextPurpose::Text,
-            multiline: false,
             text: "my words".to_owned(),
-            anchor: 0,
-            focus: 0,
-            area: [0.0; 4],
+            ..TextField::default()
         };
         let edit = TextEdit {
             commit: "my words".to_owned(),

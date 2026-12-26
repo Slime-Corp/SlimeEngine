@@ -33,7 +33,6 @@ use std::fmt::{self, Write as _};
 use std::panic::{self, AssertUnwindSafe};
 use std::time::SystemTime;
 
-use slime_input::Ime;
 use uwui::host::{
     BAR_HEIGHT, Edge, Event, Input, Margins, PointKind, ReadId, TargetId, TargetSize, Tiled,
     WindowButton, WindowFrame, WindowRequest, WindowShape,
@@ -1445,9 +1444,6 @@ fn give<A: App>(
     match &input {
         Given::Text { start, edit } if served.fields.holds(window, *start) => {
             text_input::events(edit, &mut event);
-        }
-        Given::TextLeft { start } if served.fields.holds(window, *start) => {
-            event(Input::InputMethod(&Ime::Disabled));
         }
         input => {
             if let Some(input) = translated(input) {

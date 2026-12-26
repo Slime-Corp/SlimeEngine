@@ -10,14 +10,17 @@
 //!   by `disable`, then waits for `wl_display.sync` before the next `enable`: Mutter commits what
 //!   its method composed once disabled, and names in its `done` the last commit that it saw, so
 //!   that the text would reach the next field if its input were already on. What comes meanwhile
-//!   goes nowhere, and so does a `done` older than the commit that turned the input on.
+//!   goes nowhere, and so does a `done` older than the commit that turned the input on, until one
+//!   answers it: niri and COSMIC then name an older one for an edit that crossed a commit, which
+//!   the protocol asks to apply.
 //! - *A window left turns its input off, and on again once entered*: sway gives a method back to no
 //!   other client.
 //! - *Every state sent is answered*, by a `done` that says again what is composed: one that changes
 //!   nothing is told to no one, and nothing is sent that the compositor has, else the two would
 //!   answer each other for ever.
-//! - *What the method's own edit changed waits* until the compositor's `done` counts every commit
-//!   sent, as the protocol asks; what anything else changed goes at once.
+//! - *What changed goes at once*, by the method's own edit too, where the protocol would have it wait
+//!   for a `done` that counts every commit: Yuna sends none until its method's next edit, and what
+//!   is told is always the field as it is.
 
 use std::ops::Range;
 
@@ -49,6 +52,9 @@ trait Asks {
     fn area(&mut self, area: [i32; 4]);
     /// Applies what was asked since the last.
     fn commit(&mut self);
+    /// Asks the on-screen keyboard, which version 1 shows by itself, from version 2 on: whether it
+    /// was asked, by a request that the next commit applies.
+    fn panel(&mut self) -> bool;
     /// Asks a notice once the compositor did all that was asked before.
     fn sync(&mut self);
 }
@@ -61,8 +67,13 @@ enum State {
     Off,
     /// Turned off: the compositor's notice is awaited before it is turned on again.
     Ending,
-    /// On since the commit of the number `since`, the compositor told `sent`.
-    On { since: u32, sent: Sent },
+    /// On since the commit of the number `since`, which a `done` `answered` or not yet, the
+    /// compositor told `sent`.
+    On {
+        since: u32,
+        answered: bool,
+        sent: Sent,
+    },
 }
 
 /// What the compositor was last told of the field.
@@ -82,7 +93,8 @@ impl Sent {
         let [x, y, width, height] = field.area.map(f64::from);
         let (left, top) = ((x / scale).floor(), (y / scale).floor());
         let (right, bottom) = (((x + width) / scale).ceil(), ((y + height) / scale).ceil());
-        let around = around.map(|(text, focus, anchor)| (text.to_owned(), focus, anchor));
+        // The protocol's texts end at a NUL: a space in its place, as many bytes.
+        let around = around.map(|(text, focus, anchor)| (text.replace('\0', " "), focus, anchor));
         Self {
             around,
             // A box of no width marks nothing for some methods.
@@ -121,8 +133,6 @@ struct Core {
     state: State,
     /// The commits sent: the serial that a `done` of the last state names.
     commits: u32,
-    /// Whether the last `done` came before the compositor read every commit sent.
-    late: bool,
     /// What the method shows being composed in the window.
     composing: Composing,
     /// What it asked since its last `done`.
@@ -188,29 +198,39 @@ impl Core {
         }
     }
 
-    /// The input method came to `window`.
-    fn enter(&mut self, window: Option<WindowId>, asks: &mut impl Asks) {
+    /// The input method came to `window`: gives it if an input starts there.
+    fn enter(&mut self, window: Option<WindowId>, asks: &mut impl Asks) -> Option<WindowId> {
         self.end(asks);
         self.entered = window;
         self.begin(asks);
+        self.on()
     }
 
-    /// The input method left the window that it was in: gives that window and its field's start if
-    /// it composed there.
-    fn leave(&mut self, asks: &mut impl Asks) -> Option<(WindowId, TextStart)> {
-        let left = self.composes();
+    /// The window where the input is on.
+    fn on(&self) -> Option<WindowId> {
+        let on = matches!(self.state, State::On { .. });
+        self.entered.filter(|_| on)
+    }
+
+    /// The input method left the window that it was in: gives the edit that writes what it
+    /// composed there, as [`Core::done`].
+    fn leave(&mut self, asks: &mut impl Asks) -> Option<(WindowId, (TextStart, TextEdit))> {
+        let left = self.left();
         self.end(asks);
         self.entered = None;
         left
     }
 
-    /// The window where the input method composes, and its field's start.
-    fn composes(&self) -> Option<(WindowId, TextStart)> {
-        let taking = self
-            .fields
-            .iter()
-            .find(|each| Some(each.window) == self.entered)?;
-        (!self.composing.0.is_empty()).then_some((taking.window, taking.start))
+    /// The edit that writes what the input method composes; none where it composes nothing.
+    fn left(&mut self) -> Option<(WindowId, (TextStart, TextEdit))> {
+        let (commit, _) = std::mem::take(&mut self.composing);
+        let window = self.entered?;
+        let start = self.field(window)?.start;
+        let edit = TextEdit {
+            commit,
+            ..TextEdit::default()
+        };
+        (!edit.commit.is_empty()).then_some((window, (start, edit)))
     }
 
     /// Turns the input off, if it is on: what the method composed is over.
@@ -225,12 +245,15 @@ impl Core {
         }
     }
 
-    /// The compositor did all that ended the last input: the next may start.
-    fn synced(&mut self, asks: &mut impl Asks) {
-        if self.state == State::Ending {
-            self.state = State::Off;
-            self.begin(asks);
+    /// The compositor did all that ended the last input: the next may start. Gives the window
+    /// where it does.
+    fn synced(&mut self, asks: &mut impl Asks) -> Option<WindowId> {
+        if self.state != State::Ending {
+            return None;
         }
+        self.state = State::Off;
+        self.begin(asks);
+        self.on()
     }
 
     /// Turns the input on, if it is off and the window that has the input method takes text.
@@ -252,8 +275,13 @@ impl Core {
         self.commit(asks);
         self.state = State::On {
             since: self.commits,
+            answered: false,
             sent,
         };
+        // To an input that is on already: KWin shows nothing for another.
+        if asks.panel() {
+            self.commit(asks);
+        }
     }
 
     /// Tells the compositor what changed of the field since it was last told, if anything did.
@@ -267,9 +295,6 @@ impl Core {
             .find(|each| Some(each.window) == self.entered);
         let Some(told) = told else { return };
         let Some(cause) = told.changed else { return };
-        if cause == TextCause::InputMethod && self.late {
-            return;
-        }
         told.changed = None;
         let now = Sent::of(&told.field, told.scale);
         if now == *sent {
@@ -298,15 +323,19 @@ impl Core {
     /// The compositor's `done`, which counts `serial` commits: gives the edit that the method
     /// makes, the window that takes it and its field's start.
     fn done(&mut self, serial: u32) -> Option<(WindowId, (TextStart, TextEdit))> {
-        self.late = serial != self.commits;
         let pending = std::mem::take(&mut self.pending);
-        let State::On { since, .. } = self.state else {
+        let State::On {
+            since, answered, ..
+        } = &mut self.state
+        else {
             return None;
         };
-        // Older than the commit that turned the input on, whatever the count's wrap.
-        if (serial.wrapping_sub(since) as i32) < 0 {
+        // Older than the commit that turned the input on, whatever the count's wrap: for the input
+        // before.
+        if !*answered && (serial.wrapping_sub(*since) as i32) < 0 {
             return None;
         }
+        *answered = true;
         let window = self.entered?;
         let start = self.field(window)?.start;
         let (text, marked) = pending.composing;
@@ -351,6 +380,9 @@ pub(super) struct TextInputs {
     pub(super) manager: Option<zwp_text_input_manager_v3::ZwpTextInputManagerV3>,
     input: Option<zwp_text_input_v3::ZwpTextInputV3>,
     core: Core,
+    /// The window where an input just started without an image to follow, whose box the compositor
+    /// takes, from version 2 on, with the window's next one.
+    pub(super) unplaced: Option<WindowId>,
 }
 
 /// The notice of [`Asks::sync`].
@@ -419,6 +451,14 @@ impl Asks for Asked<'_> {
         }
     }
 
+    fn panel(&mut self) -> bool {
+        let input = self.input.filter(|input| input.version() >= 2);
+        if let Some(input) = input {
+            input.show_input_panel();
+        }
+        input.is_some()
+    }
+
     fn sync(&mut self) {
         self.connection.display().sync(self.queue, Synced);
     }
@@ -447,11 +487,11 @@ impl TextInputs {
             .map(|manager| manager.get_text_input(seat, queue, ()));
     }
 
-    /// The seat went, and its input method with it: gives the window that it composed in, if any,
-    /// and its field's start.
-    pub(super) fn seat_gone(&mut self) -> Option<(WindowId, TextStart)> {
+    /// The seat went, and its input method with it: gives the edit that writes what it composed,
+    /// as [`Core::leave`].
+    pub(super) fn seat_gone(&mut self) -> Option<(WindowId, (TextStart, TextEdit))> {
         self.input.take()?.destroy();
-        let left = self.core.composes();
+        let left = self.core.left();
         // The next seat's text input counts from nothing; the fields told stay.
         self.core = Core {
             fields: std::mem::take(&mut self.core.fields),
@@ -510,14 +550,15 @@ impl TextInputs {
         (connection, queue): (&Connection, &QueueHandle<Told>),
     ) {
         let (core, mut asked) = self.with(connection, queue);
-        core.enter(window, &mut asked);
+        let started = core.enter(window, &mut asked);
+        self.started(started);
     }
 
-    /// The input method left: gives the window that it composed in, if any, and its field's start.
+    /// The input method left ([`Core::leave`]).
     fn left(
         &mut self,
         (connection, queue): (&Connection, &QueueHandle<Told>),
-    ) -> Option<(WindowId, TextStart)> {
+    ) -> Option<(WindowId, (TextStart, TextEdit))> {
         let (core, mut asked) = self.with(connection, queue);
         core.leave(&mut asked)
     }
@@ -525,7 +566,20 @@ impl TextInputs {
     /// The compositor did all that ended the last input.
     fn synced(&mut self, (connection, queue): (&Connection, &QueueHandle<Told>)) {
         let (core, mut asked) = self.with(connection, queue);
-        core.synced(&mut asked);
+        let started = core.synced(&mut asked);
+        self.started(started);
+    }
+
+    /// An input started in `window`, if in any, between two turns of the host.
+    fn started(&mut self, window: Option<WindowId>) {
+        if window.is_some()
+            && self
+                .input
+                .as_ref()
+                .is_some_and(|input| input.version() >= 2)
+        {
+            self.unplaced = window;
+        }
     }
 }
 
@@ -551,8 +605,8 @@ impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for Told {
                 told.text.entered(window_of(&surface), (connection, queue));
             }
             Event::Leave { .. } => {
-                if let Some((window, start)) = told.text.left((connection, queue)) {
-                    told.text_left(window, start, clock::now());
+                if let Some((window, edit)) = told.text.left((connection, queue)) {
+                    told.text_edited(window, edit, clock::now());
                 }
             }
             Event::PreeditString {
@@ -604,9 +658,9 @@ impl Dispatch<wl_callback::WlCallback, Synced> for Told {
 mod tests {
     use super::*;
 
-    /// What the compositor was asked, in order, in words.
+    /// What the compositor was asked, in order, in words, and whether it is of version 2.
     #[derive(Default)]
-    struct Asked(Vec<String>);
+    struct Asked(Vec<String>, bool);
 
     impl Asks for Asked {
         fn enable(&mut self) {
@@ -630,6 +684,9 @@ mod tests {
         fn commit(&mut self) {
             self.0.push("commit".to_owned());
         }
+        fn panel(&mut self) -> bool {
+            self.1
+        }
         fn sync(&mut self) {
             self.0.push("sync".to_owned());
         }
@@ -647,12 +704,11 @@ mod tests {
     /// A field that holds `text`, its caret at its end.
     fn field(text: &str) -> TextField {
         TextField {
-            purpose: TextPurpose::Text,
-            multiline: false,
             text: text.to_owned(),
             anchor: text.len(),
             focus: text.len(),
             area: [10.0, 20.0, 1.0, 16.0],
+            ..TextField::default()
         }
     }
 
@@ -740,7 +796,7 @@ mod tests {
         let (mut core, mut asked) = on("");
         core.start(A, field(""), 1.0, &mut asked);
         core.stop(A, &mut asked);
-        core.synced(&mut asked);
+        assert_eq!(core.synced(&mut asked), None);
         assert_eq!(asked.take(), ["disable", "commit", "sync"]);
         assert_eq!(core.state, State::Off);
     }
@@ -749,12 +805,16 @@ mod tests {
     fn a_window_left_turns_its_input_off_and_on_again_once_entered() {
         let (mut core, mut asked) = on("ab");
         assert!(composes(&mut core, "x").is_some());
-        let left = Some((A, TextStart(1)));
-        assert_eq!(core.leave(&mut asked), left, "it composed there");
+        let written = TextEdit {
+            commit: "x".to_owned(),
+            ..TextEdit::default()
+        };
+        let left = Some((A, (TextStart(1), written)));
+        assert_eq!(core.leave(&mut asked), left, "what it composed there");
         assert_eq!(asked.take(), ["disable", "commit", "sync"]);
         core.enter(Some(A), &mut asked);
         assert!(asked.take().is_empty(), "the notice first");
-        core.synced(&mut asked);
+        assert_eq!(core.synced(&mut asked), Some(A));
         assert_eq!(asked.take()[0], "enable");
         // What was composed there before is not composed any more.
         assert_eq!(core.leave(&mut asked), None);
@@ -816,28 +876,65 @@ mod tests {
     }
 
     #[test]
-    fn what_the_method_changed_waits_until_the_compositor_read_every_commit() {
+    fn what_changed_is_told_at_once_with_who_changed_it() {
         let (mut core, mut asked) = on("");
         core.update(A, field("a"), 1.0, TextCause::Other);
         core.flush(&mut asked);
         assert_eq!(asked.take(), ["a 1 1", "another", "commit"]);
-        // A `done` that has not seen it is applied, and what it changed waits for the next.
+        // A `done` that has not seen it is applied, and what it changed waits for no other, which
+        // may never come.
         core.pending.commit = "b".to_owned();
         assert!(core.done(core.commits - 1).is_some());
         core.update(A, field("ab"), 1.0, TextCause::InputMethod);
         core.flush(&mut asked);
-        assert!(asked.take().is_empty());
-        assert_eq!(core.done(core.commits), None);
-        core.flush(&mut asked);
         assert_eq!(asked.take(), ["ab 2 2", "commit"]);
-        // A key's change goes at once, and takes the method's with it.
-        core.pending.commit = "c".to_owned();
-        assert!(core.done(core.commits - 1).is_some());
-        core.update(A, field("abc"), 1.0, TextCause::InputMethod);
+        // The method's change and a key's before they are told: the key's.
         core.update(A, field("abcd"), 1.0, TextCause::Other);
-        core.update(A, field("abcd"), 1.0, TextCause::InputMethod);
+        core.update(A, field("abcde"), 1.0, TextCause::InputMethod);
         core.flush(&mut asked);
-        assert_eq!(asked.take(), ["abcd 4 4", "another", "commit"]);
+        assert_eq!(asked.take(), ["abcde 5 5", "another", "commit"]);
+    }
+
+    #[test]
+    fn an_edit_that_crossed_a_commit_is_applied_whatever_commit_it_names() {
+        // Smithay, under niri and COSMIC, names the commit 0 then.
+        let (mut core, mut asked) = on("");
+        assert!(composes(&mut core, "한").is_some());
+        let mut moved = field("");
+        moved.area[0] = 30.0;
+        core.update(A, moved, 1.0, TextCause::InputMethod);
+        core.flush(&mut asked);
+        core.pending.commit = "한".to_owned();
+        let edit =
+            |given: Option<(WindowId, (TextStart, TextEdit))>| given.map(|(_, (_, e))| e.commit);
+        assert_eq!(edit(core.done(0)).as_deref(), Some("한"));
+        // For the next field, what the method answered to the one before still goes nowhere.
+        core.start(A, field(""), 1.0, &mut asked);
+        core.synced(&mut asked);
+        core.pending.commit = "old".to_owned();
+        assert_eq!(core.done(0), None);
+        assert_eq!(core.done(core.commits), None);
+        core.pending.commit = "new".to_owned();
+        assert_eq!(edit(core.done(0)).as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn an_on_screen_keyboard_is_asked_once_the_input_is_on() {
+        let (mut core, mut asked) = (Core::default(), Asked(Vec::new(), true));
+        core.start(A, field("ab"), 1.0, &mut asked);
+        assert_eq!(core.enter(Some(A), &mut asked), Some(A));
+        assert_eq!(asked.take()[4..], ["commit", "commit"]);
+        assert_eq!(core.commits, 2);
+        // The first commit's `done` answers the input.
+        core.pending.commit = "a".to_owned();
+        assert!(core.done(1).is_some());
+    }
+
+    #[test]
+    fn a_nul_is_told_as_a_space() {
+        // The library that writes the requests panics at one.
+        let sent = Sent::of(&field("a\0é\0"), 1.0);
+        assert_eq!(sent.around, Some(("a é ".to_owned(), 5, 5)));
     }
 
     #[test]

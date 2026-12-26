@@ -1408,20 +1408,12 @@ fn an_input_method_writes_in_a_field() {
         return;
     };
     // Composed, then written, the caret's box told as it moves.
-    let moved = example.told_its_method("set_cursor_rectangle");
-    method.does("edit composing=にほ");
-    example.holds(NAME, "にほ");
-    method.does("edit composing=にほん");
-    example.holds(NAME, "にほん");
-    method.does("edit commit=日本");
-    example.holds(NAME, "日本");
-    let now = example.told_its_method("set_cursor_rectangle");
-    assert!(now >= moved + 2, "the box told {moved} times, then {now}");
+    example.is_edited(&method, "composing=にほ", "にほ");
+    example.is_edited(&method, "composing=にほん", "にほん");
+    example.is_edited(&method, "commit=日本", "日本");
     // The two at once, and nothing composed any more.
-    method.does("edit commit=の composing=ご");
-    example.holds(NAME, "日本のご");
-    method.does("edit");
-    example.holds(NAME, "日本の");
+    example.is_edited(&method, "commit=の composing=ご", "日本のご");
+    example.is_edited(&method, "", "日本の");
     if method.is("yuna") {
         println!("method: composed, written");
         example.end_on_sigterm();
@@ -1429,20 +1421,13 @@ fn an_input_method_writes_in_a_field() {
     }
     // The text around the caret told back, then a deletion across characters of three bytes.
     method.is_told(&["focus=9 anchor=9", "text=日本の"]);
-    method.does("edit delete=6,0 commit=é");
-    example.holds(NAME, "日é");
+    example.is_edited(&method, "delete=6,0 commit=é", "日é");
     method.is_told(&["focus=5 anchor=5", "text=日é"]);
     // A clause converted, marked from its start: the method's window beside it, not at the caret.
     if method.is("sway") {
-        method.does("edit composing=いろは marked=9-9");
-        example.holds(NAME, "日éいろは");
-        let caret = example.last_box();
-        method.does("edit composing=いろは marked=0-3");
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while example.last_box()[0] >= caret[0] {
-            assert!(Instant::now() < deadline, "the box stays at the caret");
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        let caret = example.is_edited(&method, "composing=いろは marked=9-9", "日éいろは");
+        let clause = example.is_edited(&method, "composing=いろは marked=0-3", "日éいろは");
+        assert!(clause < caret, "the box at {clause}, the caret at {caret}");
         method.does("edit");
     }
     println!("method: composed, written, deleted, told");
@@ -1450,6 +1435,24 @@ fn an_input_method_writes_in_a_field() {
 }
 
 impl Example {
+    /// Has `method` make `edit` in the bar's field, which then holds `text`: gives the left of the
+    /// box that it tells the method next, which the edit moves. A compositor may drop an edit that
+    /// crosses what the field tells: the next one waits for it, as a person's next key does.
+    fn is_edited(&mut self, method: &Method, edit: &str, text: &str) -> f64 {
+        let before = self.last_box()[0];
+        method.does(format!("edit {edit}").trim_end());
+        self.holds(NAME, text);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let left = self.last_box()[0];
+            if left != before {
+                return left;
+            }
+            assert!(Instant::now() < deadline, "the box stays at {left}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     /// The box that it last told its input method, in logical pixels: its left, its top, its width
     /// and its height.
     fn last_box(&self) -> [f64; 4] {

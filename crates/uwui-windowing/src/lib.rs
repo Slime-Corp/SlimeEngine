@@ -219,21 +219,16 @@ pub enum Input {
     /// The window took the keyboard's focus, or lost it.
     Focus(bool),
     /// The input method edits the field that takes text in the window ([`Layer::start_text`]), in
-    /// its order among the keys: a key that it took is given by its edit alone.
+    /// its order among the keys: a key that it took is given by its edit alone. Where the method
+    /// leaves the field while it composes, as the window loses the focus or the method itself goes,
+    /// an edit writes what it composed. A field that takes text has its method again once it comes
+    /// back, without a word of the host's.
     Text {
         /// The start of the field that it edits: the host leaves an edit that names another start
         /// than the window's last, asked while the edit was on its way.
         start: TextStart,
         /// The edit.
         edit: TextEdit,
-    },
-    /// The input method left the window's field while it composed there, and what it composed is no
-    /// longer its own: the window lost the focus, or the method itself went. The host decides what
-    /// becomes of it. A field that takes text still has its method again, once it comes back,
-    /// without a word of the host's.
-    TextLeft {
-        /// The start of the field that it left, as [`Input::Text`] names it.
-        start: TextStart,
     },
 }
 
@@ -520,7 +515,8 @@ pub struct WindowHappened {
     /// gives). A platform may tell none for some images: the host never waits for one.
     pub presentations: Vec<Presentation>,
     /// The platform lost what the window showed, as X11 does where nothing keeps a covered
-    /// window's image: the next image must be drawn and presented again.
+    /// window's image, or takes with the next one what the layer told it since, as Wayland the
+    /// place of an input method's window: the next image must be drawn and presented again.
     pub exposed: bool,
 }
 

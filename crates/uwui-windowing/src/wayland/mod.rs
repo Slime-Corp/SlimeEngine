@@ -651,16 +651,17 @@ impl Platform {
             }
         });
         let fractional = told.fractional_scale;
+        let id = window.id;
         let mut happened = WindowHappened {
             configured,
             drawn: None,
             close_asked: std::mem::take(&mut told.close),
             signal: told.signal.take(),
             presentations: std::mem::take(&mut told.presentations),
-            // The compositor keeps the window's image.
-            exposed: false,
+            // The compositor keeps the window's image, but takes the box of an input that starts
+            // after it with the next one.
+            exposed: self.told.text.unplaced.take_if(|at| *at == id).is_some(),
         };
-        let id = window.id;
         window.scale = Scale {
             fractional,
             integer: self.told.integer_scale(id),

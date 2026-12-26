@@ -80,6 +80,9 @@ OUTPUT = (1920, 1080)
 # How long a compositor may take to answer, to give a seat or its devices.
 SETUP_SECONDS = 10
 
+# How long an input method that a test drives hears nothing of the field before it edits it.
+SETTLED_SECONDS = 0.03
+
 
 def keys_of(text):
     """The keys of `ctrl+a`, each known."""
@@ -494,6 +497,13 @@ class Method(Wayland):
     def dispatch(self):
         self.roundtrip(self.event)
 
+    def settle(self):
+        """Waits until the field is told no more, as between two of a person's keys: sway drops an
+        edit that crosses what the field tells, and a person would type it again."""
+        self.dispatch()
+        while select.select([self], [], [], SETTLED_SECONDS)[0]:
+            self.dispatch()
+
 
 class MethodV2(Method):
     """sway's, through input-method-v2: each edit is applied whole at its `commit`."""
@@ -533,7 +543,7 @@ class MethodV2(Method):
             sys.exit("compositor-input: the seat has another input method")
 
     def edit(self, delete, commit, composing, marked):
-        self.dispatch()
+        self.settle()
         if delete != (0, 0):
             self.send(self.method, 2, struct.pack("<II", *delete))
         if commit:
@@ -573,7 +583,7 @@ class MethodV1(Method):
             (self.serial,) = struct.unpack("<I", body)
 
     def edit(self, delete, commit, composing, marked):
-        self.dispatch()
+        self.settle()
         if self.context is None:
             raise ValueError("no field takes text")
         serial = struct.pack("<I", self.serial)

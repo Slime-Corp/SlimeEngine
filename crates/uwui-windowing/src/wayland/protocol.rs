@@ -894,8 +894,8 @@ impl Told {
         self.touch_gone(received);
         self.keyboard_gone(received);
         self.clipboard.seat_gone();
-        if let Some((window, start)) = self.text.seat_gone() {
-            self.text_left(window, start, received);
+        if let Some((window, edit)) = self.text.seat_gone() {
+            self.text_edited(window, edit, received);
         }
         // Its last press names nothing on another seat.
         self.serial = None;
@@ -947,13 +947,6 @@ impl Told {
     ) {
         self.keys.repeat.stop();
         let input = Input::Text { start, edit };
-        self.push(EventTime::received(received), window, input);
-    }
-
-    /// The input method left the field started at `start` in `window` while it composed there, at
-    /// `received`.
-    pub(super) fn text_left(&mut self, window: WindowId, start: TextStart, received: Instant) {
-        let input = Input::TextLeft { start };
         self.push(EventTime::received(received), window, input);
     }
 
