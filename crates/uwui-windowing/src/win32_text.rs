@@ -570,6 +570,7 @@ mod tests {
         composed(&mut copy, "に");
         assert!(copy.fold().is_some());
         assert_eq!(copy.leave(), Some(edit("に", "", None)));
+        assert_eq!(copy.composition(), None);
         let mut copy = FieldCopy::new(&field("a|"));
         assert_eq!(copy.leave(), None);
     }
@@ -593,9 +594,19 @@ mod tests {
             ..TextEdit::default()
         };
         assert_eq!(copy.fold(), Some(deleted));
+        assert_eq!(brought(&mut copy), (vec![], false));
         copy.taken();
         copy.tell(&field("one | three"));
         assert_eq!(brought(&mut copy), (vec![], false));
+        // Composed over, then dropped: it is gone all the same.
+        let mut copy = FieldCopy::new(&field("one |two| three"));
+        composed(&mut copy, "2");
+        assert_eq!(copy.fold(), Some(edit("", "2", Some(1..1))));
+        copy.write(4..5, &[]);
+        copy.compose(None);
+        assert_eq!(copy.fold(), Some(TextEdit::default()));
+        assert_eq!(brought(&mut copy), (vec![], false));
+        assert_eq!(shown(&copy), "one | three");
         // Moved alone: the host's comes back.
         let mut copy = FieldCopy::new(&field("one |two| three"));
         copy.select(0..3);
@@ -690,6 +701,17 @@ mod tests {
         assert_eq!(brought(&mut copy).0, vec![(1, 4, 3)]);
         assert_eq!(shown(&copy), "a3z|d");
         assert_eq!(copy.fold(), None);
+        // What the program selects meanwhile is not what the composition replaced.
+        composed(&mut copy, "x");
+        assert!(copy.fold().is_some());
+        copy.taken();
+        copy.tell(&field("a|3|d"));
+        composed(&mut copy, "xy");
+        assert!(copy.fold().is_some());
+        copy.write(3..5, &[]);
+        copy.compose(None);
+        assert_eq!(copy.fold(), Some(TextEdit::default()));
+        assert_eq!(shown_after(&mut copy), "a|3|d");
     }
 
     #[test]
@@ -722,6 +744,10 @@ mod tests {
         assert_eq!(shown(&copy), "a\nb\nc|");
         composed(&mut copy, "d\r\ne");
         assert_eq!(copy.fold(), Some(edit("", "d\ne", Some(3..3))));
+        let mut copy = FieldCopy::new(&field("a|b"));
+        copy.write(2..2, &units("\r\n"));
+        copy.select(1..1);
+        assert_eq!(copy.fold().expect("an edit").write_after, "b\n");
         // The host's own stay.
         let mut copy = FieldCopy::new(&field("a\r\n|"));
         copy.write(3..3, &units("b"));
@@ -735,7 +761,12 @@ mod tests {
             ..field(text)
         };
         let mut copy = FieldCopy::new(&told(10, "日bcd|efgh"));
-        // Forward by the first character, a letter written, another at the end.
+        // Forward by the first character alone, and back.
+        copy.tell(&told(13, "bcd|efgh"));
+        assert_eq!(brought(&mut copy), (vec![(0, 1, 0)], false));
+        copy.tell(&told(10, "日bcd|efgh"));
+        assert_eq!(brought(&mut copy), (vec![(0, 0, 1)], false));
+        // Forward again, a letter written, another at the end.
         copy.tell(&told(13, "bcdX|efghi"));
         assert_eq!(brought(&mut copy), (vec![(0, 1, 0), (3, 7, 9)], true));
         assert_eq!(shown(&copy), "bcdX|efghi");
@@ -770,7 +801,21 @@ mod tests {
             copy.tell(&field(other));
             assert_eq!(brought(&mut copy).0, vec![(1, 3, 3)], "{other}");
         }
+        // A clause that the method ends within one, and a host's caret within a character.
+        copy.compose(Some(1..3));
+        copy.mark(vec![Clause {
+            range: 0..1,
+            converted: true,
+        }]);
+        assert_eq!(copy.fold().expect("an edit").marked, Some(0..4));
+        let within = TextField {
+            anchor: 1,
+            focus: 3,
+            ..field("é日|")
+        };
+        assert_eq!(FieldCopy::new(&within).selection(), 0..1);
         // Half a pair written alone takes the place of a character that is none.
+        let mut copy = FieldCopy::new(&field("a😀|b"));
         copy.write(3..3, &[0xD83C]);
         assert_eq!(copy.fold().expect("an edit").commit, "\u{FFFD}");
     }
@@ -801,8 +846,7 @@ mod tests {
         assert_eq!(copy.fold().expect("an edit").marked, Some(4..4));
         // Its caret alone, then its clauses alone, several of them converted.
         copy.select(2..2);
-        let edit = copy.fold().expect("the caret");
-        assert_eq!((edit.composing.as_str(), edit.marked), ("wxyz", Some(1..1)));
+        assert_eq!(copy.fold(), Some(edit("", "wxyz", Some(1..1))));
         let clause = |range, converted| Clause { range, converted };
         copy.mark(vec![
             clause(0..1, false),
@@ -819,6 +863,24 @@ mod tests {
         assert!(copy.reselect(), "it moves");
         assert_eq!(copy.selection(), 5..5);
         assert!(!copy.reselect(), "once");
+        // What is written beside it leaves it where it is.
+        copy.write(5..6, &units("c"));
+        assert_eq!(copy.composition(), Some(1..5));
+        // Composed elsewhere, though every text stays the same.
+        let mut copy = FieldCopy::new(&field("x|x"));
+        assert!(!copy.changed());
+        copy.mark(vec![clause(0..1, true)]);
+        assert!(!copy.changed(), "nothing is composed");
+        composed(&mut copy, "x");
+        assert_eq!(copy.fold(), Some(edit("", "x", Some(1..1))));
+        copy.compose(Some(0..1));
+        copy.select(1..1);
+        let elsewhere = TextEdit {
+            delete_before: 1,
+            write_after: "x".to_owned(),
+            ..edit("", "x", Some(1..1))
+        };
+        assert_eq!(copy.fold(), Some(elsewhere));
     }
 
     #[test]
