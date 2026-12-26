@@ -329,8 +329,9 @@ CI's `macos` job runs it; `scripts/check.sh lint` lints it for macOS.
 
 `uwui`, the interface it hosts; `uwui-windowing`, the platform layer below it; `uwui-render` and
 wgpu, which draw it; `raw-window-handle`, the window's pointers given to wgpu; `pollster`, which
-waits for wgpu's requests; `slime-input`, what an input method composes; `tracing`; with the feature `agents`, `uwui-agent`, the messages of
-uwui's core for agents, and `uwui-channel`, which carries them; for its tests, on Windows,
+waits for wgpu's requests; `slime-input`, what an input method composes; `tracing`; with the feature
+`agents`, `uwui-agent`, the messages of uwui's core for agents, and `uwui-channel`, which carries
+them; for its tests, on Windows,
 `windows-sys`, through which its Windows test reads the example's threads, finds its window,
 moves the mouse, sends keys, injects touch and the pen and sends the session's notices, and the `application`
 example cloaks its own window; and on macOS, `libc` and bindings to Apple's frameworks, `objc2`'s,
