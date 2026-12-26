@@ -1,0 +1,1 @@
+- A window's title that holds a NUL no longer ends an application on uwui's desktop host, on Wayland.
