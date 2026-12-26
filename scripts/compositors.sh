@@ -15,8 +15,9 @@
 # sessions of the editor and of the game, which find them at rest, and minimizes the game
 # (slime-mcp's `edit_window` and `drive`); runs uwui's desktop host's example, at rest, typed
 # into, and reads who draws its bar and how its cursor is set; copies and pastes between two of it;
-# where uwui draws the bar, moves, resizes, maximizes, restores, minimizes and closes the window
-# by it; then reads the window's scale, the engine's and the host's, on an output at a fractional
+# writes in it through an input method that a test drives, where the compositor takes one; where uwui
+# draws the bar, moves, resizes, maximizes, restores, minimizes and closes the window by it; then
+# reads the window's scale, the engine's and the host's, on an output at a fractional
 # scale. What it observes must match the compositor's column of docs/compositors.md, or
 # it fails. Its report, logs and figures go to target/compositors/<compositor>/; drawn with
 # lavapipe, on a session bus of its own. It fetches and cooks the game's zone first, as
@@ -67,10 +68,11 @@ observations=$report/observations.txt
 work=$(mktemp -d)
 compositor_pid=
 input_pid=
-# Stops the input's server, then the compositor, each by its own pid, killed if it has not ended
+method_pid=
+# Stops the input's servers, then the compositor, each by its own pid, killed if it has not ended
 # within 10 s.
 stop_compositor() {
-    for pid in $input_pid $compositor_pid; do
+    for pid in $input_pid $method_pid $compositor_pid; do
         kill "$pid" 2>/dev/null || true
         for _ in $(seq 100); do
             kill -0 "$pid" 2>/dev/null || break
@@ -79,7 +81,7 @@ stop_compositor() {
         kill -KILL "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
     done
-    input_pid= compositor_pid=
+    input_pid= method_pid= compositor_pid=
 }
 trap 'stop_compositor; rm -rf "$work"' EXIT
 
@@ -102,9 +104,10 @@ cargo run --locked --release -p slime-cook -- cook games/hunnawood/assets/zone t
 
 # The compositor's output: 1920 by 1080 logical pixels, refreshing at 240 Hz where it can.
 # Starts the compositor at the scale given, and sets the environment through which programs reach
-# it; its own files go to the work directory, never the user's.
+# it; its own files go to the work directory, never the user's. KWin, which starts its input method
+# itself, is given the program that a second argument names.
 start_compositor() {
-    local scale=$1
+    local scale=$1 method=${2:-}
     stop_compositor
     rm -rf "$work/runtime" "$work/home"
     mkdir -m 700 "$work/runtime"
@@ -112,14 +115,14 @@ start_compositor() {
     export XDG_RUNTIME_DIR=$work/runtime
     export XDG_CONFIG_HOME=$work/home/config XDG_DATA_HOME=$work/home/data
     export XDG_STATE_HOME=$work/home/state XDG_CACHE_HOME=$work/home/cache
-    unset WAYLAND_DISPLAY DISPLAY SLIME_COMPOSITOR_INPUT
+    unset WAYLAND_DISPLAY DISPLAY SLIME_COMPOSITOR_INPUT SLIME_INPUT_METHOD
     # KWin and Mutter draw with EGL on the CPU, as on CI's runners, which have no GPU. nixpkgs'
     # loader of EGL finds the system's drivers in /run/opengl-driver on NixOS, and none elsewhere:
     # there it is given nixpkgs' Mesa, which, given on NixOS, would mix with the system's.
     local egl=(env LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe)
     [ -d /run/opengl-driver/share/glvnd/egl_vendor.d ] ||
         egl+=(__EGL_VENDOR_LIBRARY_FILENAMES="$SLIME_MESA_EGL")
-    local log=$report/compositor-$scale.log socket=slime-series
+    local log=$report/compositor-$scale${method:+-method}.log socket=slime-series
     case "$name" in
         yuna)
             # Floating, a window opens at the size that it asks, as in Mutter, rather than in a
@@ -140,7 +143,7 @@ start_compositor() {
             # its settings changes. `--scale` is lost to the output's settings, which KWin writes
             # at its first start: they are given the scale, and KWin started again.
             local kwin=("${egl[@]}" kwin_wayland --virtual --socket $socket --width 1920 --height 1080
-                --no-lockscreen)
+                --no-lockscreen ${method:+--inputmethod "$method"})
             if [ "$scale" != 1 ]; then
                 "${kwin[@]}" >"$log" 2>&1 &
                 compositor_pid=$!
@@ -216,6 +219,29 @@ json.dump(settings, open(path, "w"), indent=4)' "$XDG_CONFIG_HOME/kwinoutputconf
     done
     [ -S "$input" ] || { echo "the input's server did not start:"; cat "$report/input-$scale.log"; exit 1; }
     export SLIME_COMPOSITOR_INPUT=$input
+}
+
+# Starts the input method that uwui's host's tests drive (scripts/compositor-input.py), and sets the
+# environment through which they reach it: a client of sway's; KWin's own, in a KWin started for it;
+# Yuna's, whose agents alone drive it, in a Yuna of theirs, whose display the tests are given.
+start_method() {
+    local socket=$work/method.socket log=$report/method.log
+    local serve=("$PWD/scripts/compositor-input.py" method "$name" "$socket")
+    if [ "$name" = kwin ]; then
+        printf '#!%s\nexec %s >"%s" 2>&1\n' "$BASH" "${serve[*]@Q}" "$PWD/$log" >"$work/method"
+        chmod +x "$work/method"
+        start_compositor 1 "$work/method"
+    else
+        "${serve[@]}" >"$work/method.told" 2>"$log" &
+        method_pid=$!
+    fi
+    for _ in $(seq 200); do
+        [ -S "$socket" ] && break
+        sleep 0.1
+    done
+    [ -S "$socket" ] || { echo "the input method did not start:"; cat "$log"; exit 1; }
+    export SLIME_INPUT_METHOD=$socket
+    [ "$name" != yuna ] || export WAYLAND_DISPLAY="$(sed -n 's/^display //p' "$work/method.told")"
 }
 
 # A program of the engine's, drawn with lavapipe, without the series' bus, as CI runs it.
@@ -368,6 +394,24 @@ if [ "$name" != x11 ]; then
         { cat "$report/application-bar.log"; exit 1; }
     observe "uwui's host's bar's parts" "$(sed -n 's/^bar: //p' "$work/application-bar.txt")"
 fi
+
+# An input method (ADR-0387), which Mutter takes from GNOME Shell alone, and which X11's layer does
+# not serve.
+case "$name" in
+    yuna | sway | kwin)
+        step "uwui's desktop host written in through an input method, which a test drives"
+        start_method
+        run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
+            --test-threads=1 --exact an_input_method_writes_in_a_field \
+            a_composition_left_is_kept_and_nothing_of_it_comes_late \
+            an_input_method_ends_and_another_comes a_field_that_takes_text_rests \
+            2>"$report/application-method.log" | tee "$work/application-method.txt" ||
+            { cat "$report/application-method.log" "$report/method.log"; exit 1; }
+        observe "uwui's host's input method" \
+            "$(sed -n 's/^\(test .* \.\.\. \)\{0,1\}method: //p' "$work/application-method.txt" |
+                paste -s -d ';' | sed 's/;/; /g')"
+        ;;
+esac
 
 step "Scale: the window example on an output at a fractional scale"
 case "$name" in

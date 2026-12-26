@@ -70,6 +70,24 @@ serve_input() {
     exit 1
 }
 
+# Serves an input method that a test drives, in a Yuna of its own, on the socket `$runtime/method`,
+# which `SLIME_INPUT_METHOD` gives the tests; writes its display in `$runtime/method.told`.
+serve_method() {
+    local pid
+    XDG_RUNTIME_DIR=$runtime scripts/compositor-input.py method yuna "$runtime/method" \
+        >"$runtime/method.told" 2>"$runtime/method.log" &
+    pid=$!
+    started+=("$pid")
+    for _ in $(seq 200); do
+        [ -S "$runtime/method" ] && return
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    echo "the input method did not start:"
+    cat "$runtime/method.log"
+    exit 1
+}
+
 if runs lint; then
     step "Formatting"
     cargo fmt --all --check
@@ -458,6 +476,17 @@ if runs windowed; then
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_input" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         SLIME_COMPOSITOR_INPUT="$runtime/input" timeout -k 10 180 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 ||
         { cat "$runtime/yuna_input.log"; exit 1; }
+    # The same application written in through an input method (ADR-0387): what it composes, commits
+    # and deletes, a composition left for another field or window, at rest while it composes. Yuna
+    # gives its method to an agent alone: scripts/compositor-input.py drives it as one, in a Yuna of
+    # its own, whose display it tells. The series does the same in sway and KWin.
+    serve_method
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$(sed -n 's/^display //p' "$runtime/method.told")" \
+        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_SERIES=yuna SLIME_INPUT_METHOD="$runtime/method" \
+        timeout -k 10 60 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 --exact \
+        an_input_method_writes_in_a_field a_composition_left_is_kept_and_nothing_of_it_comes_late \
+        a_field_that_takes_text_rests ||
+        { cat "$runtime/method.log"; exit 1; }
     # Agents attach to the `interface` example, started listening as a person would, through the
     # MCP server: the person allows one to look by the keys through the seat, then to act by a click
     # in the mark, refuses another, whose prompt an attached agent's `accept` leaves as it is, and

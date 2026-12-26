@@ -236,6 +236,11 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **uwui's desktop host has no clipboard on macOS, no input method on X11, and loses a copy where the desktop keeps none** ([ADR-0379](adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md), [ADR-0384](adr/0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md), [ADR-0380](adr/0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md)).
   On macOS, fields copy and paste nothing until M6d.7d3.
   On X11, a person who composes, Chinese, Japanese or Korean, on Xfce, MATE, i3 or KDE's X11 session, composes nothing there; dead keys and Compose work. Left out, the owner's choice; reopened if a person asks for it.
+  On Wayland ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)), an on-screen keyboard is asked and never seen, and niri and COSMIC, whose numbers a test plays, are not run.
+  sway drops, without a word, an edit that a method sends as the field tells a change.
+  Each change of the field copies up to 8,000 bytes of its text to the layer, and a selection whole, however long; only what differs is sent.
+  Of version 2's hints of what is composed, the clause alone is read: a `prediction`, a text that the person did not type, shows as composed, and is kept as typed when the focus leaves.
+  The on-screen keyboard is asked as an input starts alone: once the person closed it, a tap in the same field does not bring it back.
   On Linux, a copy goes as its program ends, unless the desktop has a manager of the clipboard; one made before a press of the person's does nothing, on Wayland before a window of the program had the keyboard or a press, nor what `App::stop` copies. A copy asked without a press, as an assistive technology does, names the last press: it does nothing once another program copied since.
   A text past 16 MiB, or as many units of Windows' UTF-16, is not pasted, and nothing but the log tells the person.
   On Wayland, a paste asked within some 50 ms of its holder's end may give nothing; an old X11 program that offers `STRING` alone, in Latin-1, has its accents replaced.
@@ -1025,12 +1030,13 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Escape in a field leaves the focus, which commits what the user typed rather than giving back what it held.
   Each edit lays the field's whole text out again, at a cost that grows with its length: about 1.1 ms for 4,000 bytes on the high tier, so about a quarter of a second for each keystroke in a field of 1 MB.
   A field undoes up to 100 edits, each a whole copy of its text, and forgets them when the program gives it another text.
-  A field has no length that it holds at most, and no text hidden as a password's: a huge text pasted is taken whole, the owner's choice ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)). Past about 0.5 MB, one field's layout outweighs the cache of laid-out texts, 32 MiB at some 50 bytes for each byte of text, which then lays the other texts out again; not measured.
+  A field has no length that it holds at most, so that a huge text pasted is taken whole, the owner's choice ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)). Past about 0.5 MB, one field's layout outweighs the cache of laid-out texts, 32 MiB at some 50 bytes for each byte of text, which then lays the other texts out again; not measured.
   Followed by a milestone of its own, among the [ideas waiting for their milestone](PLAN.md#ideas-waiting-for-their-milestone): undo by edits, the layout by paragraph, a large layout outside the cache's budget, and a maximum length that the program sets, counted in graphemes, the cut told to the person.
   A field of numbers has no bounds, and reads a full stop alone as its decimal mark, whatever the user's language.
   A field of numbers without a prefix is dragged only while it does not hold the focus.
   The input method's window is placed beside the caret as the last frame drew it.
-  It is turned off and on again as each field's input starts, another field or the same one focused again, which ends a composition that the focus left: with Microsoft's of Japanese, seen on 2026-12-25, what was composed is dropped, not kept in the field, and the next starts clean; [M6d.8b and M6d.8c](stage-6d.md#m6d8b--input-methods-on-wayland) check it with the desktop host's input methods.
+  In the engine's host, winit turns it off and on again as each field's input starts, and applies an edit whatever input it was for: on GNOME, a syllable left by the focus, kept in its field, may be written in the next one too. uwui's desktop host waits instead ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)); followed as the engine moves onto its platform layer ([ADR-0279](adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md)).
+  A key that an input method passes on while it composes edits nothing and runs no shortcut, since [ADR-0145](adr/0145-text-edited.md): Ctrl+S then does nothing.
   A text that the program gives while an input method composes, which the field reads without the composition, is left aside: a field clears itself once the composition ends.
   The clipboard holds text alone.
   A cut deletes what it wrote whether or not the host has a clipboard: uwui does not know; the undo gives it back.
@@ -1085,8 +1091,8 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A host that gives every move pays a hit test for each.
   The outputs tell the window only what changed since the run last read them: a presentation must give the same interface at every call once it gave one (`Presentation::ui`), or the window keeps the cursor and the input method that the interface asked before; no presentation gives another, and the contract stays until one does ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md)).
   The cost of a move on the lowest machine that the quality bar names is not measured: that machine is not set up yet ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
-  The moves between two frames, the wheel's phase, a field's purpose, the pointer's entering and whether the cursor shows are not built: no code reads them.
-  The surrounding text is not told as an output after each change: its reader is [M6d.8b](stage-6d.md#m6d8b--input-methods-on-wayland)'s input methods ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)); the kinds of a point came at M6d.7e2a ([ADR-0326](adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md)).
+  The moves between two frames, the wheel's phase, a field's purpose but a secret's, the pointer's entering and whether the cursor shows are not built: no code reads them.
+  The kinds of a point came at M6d.7e2a ([ADR-0326](adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md)).
   A question over a field of 4,000 bytes whose long word follows text of two directions costs about 0.2 ms, ten times as much as over one direction, the character at a point included; the cause, found neither in uwui nor yet in parley, is not known ([`measurements.md`](measurements.md#m6d5c2-the-clipboard-and-the-hosts-questions)).
   Followed by a layer's own target with its reader; the pen, inertial scrolling and the hosts of Android and the web, which read the rest.
 - **Starting many transitions at once looks each one up in the list of those under way** ([ADR-0232](adr/0232-transitions-read-the-derives-colours-and-share-what-they-show.md)).
@@ -1379,9 +1385,9 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   The editor's own window hardly pays it, since its lists build only the rows that show. To be settled by U1.
 - **No benchmark that CI runs counts what the renderer's processor time holds for an interface.**
   `ui.tree.editor` stops at the display list, which hid the cost above; `editor.window.entities` times it whole, by hand. To be settled by U1.
-- **A secret field's text stays in memory, and input methods are not told it is secret** ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)).
+- **A secret field's text stays in memory, and the engine's host does not tell input methods it is secret** ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)).
   `Element::secret_field` keeps its text in a `String`, as every field does: its copies are freed without being cleared, and may land in a core dump.
-  The input method is not told the field's purpose, so it may compose, suggest or learn what is typed there; a platform's own password field turns it off.
+  In the engine's host, winit's, the input method is not told, so it may compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland. winit's `set_ime_purpose` would tell it there.
   The program receives the text in its actions, which a `Debug` print would show.
   Screen readers cannot follow its caret nor tell each character typed: it gives them no runs, as ADR-0319 chose, where AccessKit's adapters read the runs of a text, here of its mask, for both.
   Followed at uwui's first stage ([`uwui-needs.md`](uwui-needs.md)).

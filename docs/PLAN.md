@@ -25,9 +25,9 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
     done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a done; next,
     [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype), then E1b and E1c, before M6d.10a.
   - Track B, Windows, on hosted machines:
-    done to M6d.7c3b and M6d.8a2, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
+    done to M6d.7c3b and M6d.8b, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines); next,
-    [M6d.8b](stage-6d.md#m6d8b--input-methods-on-wayland) to [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows), by subject.
+    [M6d.8c](stage-6d.md#m6d8c--input-methods-on-windows), then [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows).
   - Track C, macOS, likewise: done to [M6d.7d2b](stage-6d.md#m6d7d2b--macoss-sizes-several-windows-and-an-application-without-one);
     the rest waits for uwui's 1.0. [What wakes a program at rest](measurements.md#what-wakes-a-program-at-rest-on-macos) found.
   - Track D, the runtime: [`stage-7.md`](stage-7.md), its order and rules; its
@@ -54,7 +54,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 | [M6d.4, M6d.5, M6d.6 — The canvas, the host's API, the compositors](stage-6d.md#m6d4--the-canvas-in-uwui-on-wgpu) | Done |
 | [M6d.7a1 to M6d.7e2c2 — The host: core, Wayland, X11, Windows, several windows, uwui's frame](stage-6d.md#m6d7a1--the-hosts-core-and-its-wayland-window) | Done |
 | [M6d.7d — The rest of M6d.7](stage-6d.md#m6d7d--macos) | M6d.7d1 and M6d.7d2 done; M6d.7d3 and M6d.7d4 after uwui's 1.0 |
-| [M6d.8 — The desktop host: clipboard, input methods, accessibility](stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility) | M6d.8a1 and M6d.8a2 done; M6d.8b to M6d.8d planned |
+| [M6d.8 — The desktop host: clipboard, input methods, accessibility](stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility) | M6d.8a1, M6d.8a2 and M6d.8b done; M6d.8c and M6d.8d planned |
 | [M6d.9a — One core for agents, and its MCP server, to previews in the editor](stage-6d.md#m6d9a1a--the-new-wire-under-todays-meaning) | Done |
 | [M6d.9b — Actions declared once](stage-6d.md#m6d9b--actions-declared-once) | Done |
 | [V1, S1a to S1c, R1 — Documents versioned, saves migrated, Rust 1.100](stage-6d.md#v1--uwuis-documents-versioned) | Done |
@@ -157,7 +157,8 @@ names that virtual machine. The owner keeps what those machines cannot tell.
   `<program's name>.layout.kdl`; an editor before 0.7 started after it, which keeps its own.
 - **Input methods as the host's outputs** (M6d.5c1): on the owner's Linux desktop with an input
   method of Japanese or Chinese: a composition in a field of the editor, its window beside the moving caret; the focus moved to
-  another field and back, mid-composition, each composition ended and the next starting clean.
+  another field and back, mid-composition, each composition kept as typed and the next starting
+  clean. The same in uwui's `application` example (M6d.8b).
 - **The clipboard through the outputs** (M6d.5c2): on the owner's Linux desktop, copy, cut and paste in a field of the editor, by the keys and between it and
   another program; the editor's own copy and paste of entities; on macOS, whether ⌘V asks the
   person before the engine reads, in a field and for the editor's paste.

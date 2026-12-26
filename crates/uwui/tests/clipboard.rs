@@ -285,7 +285,7 @@ fn a_paste_while_an_input_method_composes_keeps_what_it_composed_and_ends_its_in
     // The host is told that the field's input starts again, which ends what the method composed.
     assert_eq!(
         ui.outputs(MAIN).input_method,
-        Some(uwui::host::InputMethod::On)
+        Some(uwui::host::InputMethod::On(uwui::host::TextInput::default()))
     );
     // What it composes next starts after the paste.
     let _ = give(&mut ui, Input::InputMethod(&preedit));

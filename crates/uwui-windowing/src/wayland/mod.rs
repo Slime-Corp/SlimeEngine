@@ -20,6 +20,8 @@
 //! - *Touch*: each finger of `wl_touch` a pointer of its own, named anew at each touch.
 //! - *The keyboard*: its keys through libxkbcommon (`crate::xkb`), their times anchored as the
 //!   pointer's; their repeat, the layer's own (`repeat`); the focus and the modifiers.
+//! - *The input method* (`text`): `text-input-v3`, on while a field takes text in the window that
+//!   has it.
 //! - *The clipboard* (`clipboard`): the core protocol's data device; its text read and written
 //!   through pipes within the loop's own wait (`crate::transfer`).
 //! - *The scale*: `wp_fractional_scale_v1` with `wp_viewporter`, the image
@@ -39,6 +41,7 @@
 mod clipboard;
 mod protocol;
 mod repeat;
+mod text;
 
 use std::ptr::NonNull;
 use std::sync::Arc;
@@ -67,7 +70,7 @@ use crate::clock::{self, Suspends};
 use crate::wake::{self, Asks};
 use crate::{
     Activation, Allows, ClipboardRead, Configured, Drawn, Edge, Error, Happened, Opening, Shape,
-    WindowHappened, WindowId, running,
+    TextCause, TextField, TextStart, WindowHappened, WindowId, running,
 };
 
 use crate::wait::Waits;
@@ -389,6 +392,10 @@ impl Platform {
         if told.clipboard.manager.is_none() {
             tracing::warn!("the compositor gives no wl_data_device_manager: no copy, no paste");
         }
+        told.text.manager = globals.bind(&handle, 1..=2, ()).ok();
+        if told.text.manager.is_none() {
+            tracing::info!("the compositor gives no zwp_text_input_v3: no input method writes");
+        }
         protocol::bind_globals(
             &mut told,
             globals.registry(),
@@ -491,8 +498,9 @@ impl Platform {
         });
         let xdg_surface = globals.base.get_xdg_surface(&surface, handle, id);
         let toplevel = xdg_surface.get_toplevel(handle, id);
-        toplevel.set_title(opening.title.clone());
-        toplevel.set_app_id(opening.app_id.clone());
+        toplevel.set_title(without_nul(&opening.title));
+        let app_id = without_nul(&opening.app_id);
+        toplevel.set_app_id(app_id.clone());
         // Without xdg-decoration, the host draws the bar; with it, the compositor says before
         // the first configure, and the sizes follow then.
         let host_bar = globals.decorations.is_none() && opening.bar > 0;
@@ -532,7 +540,7 @@ impl Platform {
             },
             objects,
             surface: pointer,
-            app_id: opening.app_id,
+            app_id,
             sized: false,
             logical,
             floating: logical,
@@ -575,6 +583,12 @@ impl Platform {
         if let Err(error) = self.connection.flush() {
             tracing::debug!(%error, "a request waits for the next turn");
         }
+    }
+
+    /// The physical pixels per logical one that `window` draws at.
+    fn scale_of(&self, window: WindowId) -> f64 {
+        self.window(window)
+            .map_or(1.0, |window| window.scaled.scale)
     }
 
     fn window_mut(&mut self, window: WindowId) -> Option<&mut Window> {
@@ -638,16 +652,17 @@ impl Platform {
             }
         });
         let fractional = told.fractional_scale;
+        let id = window.id;
         let mut happened = WindowHappened {
             configured,
             drawn: None,
             close_asked: std::mem::take(&mut told.close),
             signal: told.signal.take(),
             presentations: std::mem::take(&mut told.presentations),
-            // The compositor keeps the window's image.
-            exposed: false,
+            // The compositor keeps the window's image, but takes the box of an input that starts
+            // after it with the next one.
+            exposed: self.told.text.unplaced.take_if(|at| *at == id).is_some(),
         };
-        let id = window.id;
         window.scale = Scale {
             fractional,
             integer: self.told.integer_scale(id),
@@ -676,6 +691,7 @@ impl Platform {
             .into_iter()
             .chain(self.told.keys.repeat.deadline())
             .min();
+        self.told.text.flush(&self.connection, &self.handle);
         loop {
             // Events already read, by Vulkan's driver among others, are dispatched first.
             let Some(guard) = self.queue.prepare_read() else {
@@ -868,9 +884,26 @@ impl running::Platform for Platform {
         self.told.clipboard.read(&self.connection, &self.handle)
     }
 
+    fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
+        let scale = self.scale_of(window);
+        let to = (&self.connection, &self.handle);
+        self.told.text.start(to, window, field, scale)
+    }
+
+    fn update_text(&mut self, window: WindowId, field: TextField, cause: TextCause) {
+        let scale = self.scale_of(window);
+        self.told.text.update(window, field, scale, cause);
+    }
+
+    fn stop_text(&mut self, window: WindowId) {
+        let to = (&self.connection, &self.handle);
+        self.told.text.stop(to, window);
+    }
+
     fn end(&mut self) {
         // The person sees the program gone at once.
         for window in std::mem::take(&mut self.windows) {
+            self.stop_text(window.id);
             self.told.closed(window.id);
         }
         let ending = clock::now();
@@ -900,6 +933,7 @@ impl running::Platform for Platform {
     }
 
     fn destroy(&mut self, window: WindowId) {
+        self.stop_text(window);
         self.told.closed(window);
         self.sized.retain(|(each, _)| *each != window);
         // Its objects go as it drops.
@@ -926,7 +960,7 @@ impl running::Platform for Platform {
 
     fn set_title(&mut self, window: WindowId, title: &str) {
         if let Some(window) = self.window(window) {
-            window.objects.toplevel.set_title(title.to_owned());
+            window.objects.toplevel.set_title(without_nul(title));
         }
     }
 
@@ -982,9 +1016,7 @@ impl running::Platform for Platform {
             return;
         };
         // In the surface's logical pixels.
-        let scale = self
-            .window(window)
-            .map_or(1.0, |window| window.scaled.scale);
+        let scale = self.scale_of(window);
         let logical = |at: f32| (f64::from(at) / scale).round() as i32;
         toplevel.show_window_menu(&seat, serial, logical(x), logical(y));
         self.flush();
@@ -1013,6 +1045,8 @@ impl running::Platform for Platform {
         let handle = self.handle.clone();
         let presentation = self.globals.presentation.clone();
         let compositor = self.globals.compositor.clone();
+        // The input method's box goes with the image that shows it there.
+        self.told.text.flush(&self.connection, &self.handle);
         let Some(window) = self.window_mut(window) else {
             return 0;
         };
@@ -1078,6 +1112,12 @@ fn activate_at_start(globals: &Globals, objects: &Objects) {
             "the compositor gives no xdg_activation_v1: the start's token goes unused"
         ),
     }
+}
+
+/// `text` as a request carries it: its library panics at a NUL, where the protocol's texts end. A
+/// space takes its place, as many bytes.
+fn without_nul(text: &str) -> String {
+    text.replace('\0', " ")
 }
 
 /// A side of a size for the protocol, which counts in `i32`: zero for none.

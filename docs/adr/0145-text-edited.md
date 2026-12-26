@@ -5,7 +5,8 @@
   input methods and keeps a field's text, parley giving the selection's moves) and
   [0142](0142-input-and-focus.md) (`slime-app`, not each program, gives the window's events to a
   presentation's interface, which takes a press on what it draws, and every press and key while a
-  modal root is open; fields hold the focus too)
+  modal root is open; fields hold the focus too); superseded in part by
+  [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) (a composition that the focus leaves)
 - Date: 2026-10-26
 
 ## Context

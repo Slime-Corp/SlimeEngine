@@ -51,6 +51,7 @@ A cell that starts with "—" is not observed: what it says comes from elsewhere
 | uwui's host's losses | drawn again | drawn again | drawn again | drawn again | drawn again |
 | uwui's host's windows | two at rest, closed one by one | two at rest, closed one by one | two at rest, closed one by one | two at rest, closed one by one | two at rest, closed one by one |
 | uwui's host's clipboard | copied and pasted, lost after its program's end | copied and pasted, lost after its program's end | copied and pasted, lost after its program's end | copied and pasted, kept after its program's end | copied and pasted, lost after its program's end |
+| uwui's host's input method | kept when left; at rest; never ends; composed, written | kept when left; at rest; ends, another comes; composed, written, deleted, told | kept when left; at rest; never ends; composed, written, deleted, told | — GNOME Shell's alone, checked by hand | — not served |
 
 The rows:
 
@@ -132,6 +133,14 @@ The rows:
   manager's, none running under Xvfb
   ([ADR-0379](adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md),
   [ADR-0384](adr/0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md)).
+- **uwui's host's input method**: the same example's fields written in through the compositor's input
+  method, `zwp_text_input_v3`, which the test drives (its tests `rest`): what it composes, commits
+  and deletes around the caret, the text and the caret's place told back to it; a composition kept as
+  its field, or its window, is left, or ended by the program's own text, none of it coming late in
+  the next field; a method that ends, and another that comes; the example at rest while its field
+  takes text. sway takes the method as a client, and KWin starts it. Yuna's is for agents alone: it
+  deletes nothing, and tells it only that a field takes text
+  ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
 - **uwui's host's frame**: where uwui draws the frame, the same example, its shadow forced on
   lavapipe, gives the compositor its window's shape with its images, as its protocol tells: the
   window within margins of its surface, wider below; its geometry, the window's size; an input
@@ -152,6 +161,10 @@ The rows:
   ([ADR-0379](adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md)).
   Mutter alone keeps a copy once its program ended; it refuses, without a word, a second copy that
   names the same press while the first lives, which the host lets go of before.
+- **Input methods.** sway takes any program that speaks `zwp_input_method_v2`, KWin the one that its
+  settings name, Yuna its own. Mutter gives a program none: GNOME's is IBus, through GNOME Shell. When
+  the window loses the keyboard, KWin writes what was being composed, sway, Yuna and GNOME leave it to
+  the program. GNOME sends what it composed in the last field after the next one started.
 - **A minimized window.** sway minimizes nothing, and Xvfb, without a window manager, iconifies
   nothing: the window stays shown, and the game rightly draws its frames. Mutter configures a
   minimized window again about 3 s later, which wakes the game once, then leaves it at rest.
@@ -176,5 +189,7 @@ The rows:
 - The shadow of uwui's frame on a screen: Mutter's headless output keeps no image to read, so
   GNOME's is checked by hand, and uwui draws no frame in Yuna.
 - On X11, decorations, a window manager's minimizing and its cursors: Xvfb runs no window manager.
+- Real input methods, with their dictionaries and their windows: tried by hand, headless, fcitx5 in
+  sway and KWin, IBus in GNOME Shell.
 - KWin at 240 Hz, which its virtual output does not give.
 - Windows and macOS, tested on CI's hosted machines, and by hand for what those lack.

@@ -216,13 +216,20 @@ onto it.
   transfer has its end whatever the other program does (`transfer`), and as the run ends well, the
   layer lets a desktop read a fresh copy, a second at most. Windows' is given whole at once, tried
   again while another program holds the clipboard, and read on a thread that ends with the read.
+- Gives a field's input method, on Wayland (`Layer::start_text`, `Layer::update_text`,
+  `Layer::stop_text`, `Input::Text`;
+  [ADR-0387](../../docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)):
+  the host tells the field, the layer gives the method's edits whole. The core holds the contract and
+  cuts the text told (`text`); Wayland's rules, tested without a compositor, go through
+  `text-input-v3` (`wayland::text`): one input ended before the next starts, nothing told twice, a
+  secret's text never.
 - Holds the keyboard's code of libxkbcommon, Linux's (`xkb`): the platform's keymap, as a text on
   Wayland or read from the X server, its state, the compose tables of the person's locale, each
   key turned into `slime-input`'s `KeyEvent`.
 
 What waits for its milestone: on macOS, the keyboard, the focus, the wake that the system tells
-and the clipboard (M6d.7d3); input methods (M6d.8b, M6d.8c), an input method's text reaching
-Windows' layer meanwhile as an unnamed key's ([`debt.md`](../../docs/debt.md)).
+and the clipboard (M6d.7d3); Windows' input methods (M6d.8c), whose text reaches the layer
+meanwhile as an unnamed key's ([`debt.md`](../../docs/debt.md)).
 
 ## Entry points
 

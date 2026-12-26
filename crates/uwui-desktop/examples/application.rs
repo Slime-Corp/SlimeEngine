@@ -64,6 +64,12 @@
 //! - `paste` reads the clipboard as a program does (`Ui::read_clipboard`): `pasted <bytes>
 //!   <text>`, the text's first [`SHOWN`] characters, its line breaks written `\n`; `pasted nothing`
 //!   where it holds no text. `paste after <text>` copies the text in the same step, before.
+//! - `fields` shows two fields more below the bar, `secret` and `notes`, one of a secret and one of
+//!   several lines, and one in each other window: `showing the fields`. `focus <path>` gives the
+//!   focus to the element at a path as a program does: `focusing`, or `nowhere`. `holds <path>`
+//!   writes the text that the field there holds, with what an input method composes: `holds
+//!   <text>`, its line breaks written `\n`. `write <text>` gives the bar's field another text as a
+//!   program does: `writing`.
 //! - `stay` has the program stay open without a window from now on, on macOS alone
 //!   (`App::stays_open`): `staying open`. Opened again from the Dock, it writes `reopened` and opens
 //!   another window, as `window` does.
@@ -161,6 +167,8 @@ struct Application {
     stays: bool,
     /// Whether the bar of progress without a share shows, with `spin`.
     spinning: bool,
+    /// Whether the fields `secret` and `notes` show, with `fields`.
+    fields: bool,
     /// Whether each step lasts [`SLOW`], with `slow`.
     slow: bool,
     /// The other windows that it opened, each its target, its root and its button *Close*.
@@ -180,6 +188,8 @@ enum Commands {
 #[derive(Clone, Copy, Default)]
 struct Buttons {
     add: Option<ElementId>,
+    /// The bar's field, whose text names the next row.
+    name: Option<ElementId>,
     remove: Option<ElementId>,
     about: Option<ElementId>,
     /// Turns listening for agents on, or off.
@@ -314,6 +324,28 @@ impl App for Application {
                     self.spinning = true;
                     self.revision += 1;
                 }
+                "fields" => {
+                    println!("showing the fields");
+                    self.fields = true;
+                    self.revision += 1;
+                }
+                command if command.starts_with("focus ") => {
+                    let element = ui.element_by_path(command["focus ".len()..].trim());
+                    if element.is_some() {
+                        ui.set_focus(element);
+                    }
+                    println!("{}", element.map_or("nowhere", |_| "focusing"));
+                }
+                command if command.starts_with("holds ") => {
+                    let element = ui.element_by_path(command["holds ".len()..].trim());
+                    let text = element.and_then(|element| ui.field_text(element));
+                    println!("holds {}", text.unwrap_or_default().replace('\n', "\\n"));
+                }
+                command if command.starts_with("write ") => {
+                    println!("writing");
+                    self.name = command["write ".len()..].to_owned();
+                    self.revision += 1;
+                }
                 "slow" => {
                     println!("slowing");
                     self.slow = true;
@@ -389,7 +421,9 @@ impl App for Application {
                     closing.push(target);
                 }
                 ActionKind::Intent(Intent::Cancel) => self.close_dialog(ui),
-                ActionKind::Committed(FieldValue::Text(name)) => self.name = name,
+                ActionKind::Committed(FieldValue::Text(name)) if element == self.buttons.name => {
+                    self.name = name;
+                }
                 ActionKind::Run(call) => match call.name() {
                     "fullscreen" => {
                         self.filling_asked = true;
@@ -538,9 +572,9 @@ impl Application {
             s.direction(FlexDirection::Column)
         });
         let mut close = None;
-        let spinning = self.spinning;
+        let shows = self.shows();
         ui.build(root, self.revision, |children| {
-            close = Some(build_other(children, target, spinning));
+            close = Some(build_other(children, target, shows));
         });
         if let Some(close) = close {
             self.others.push((target, root, close));
@@ -573,12 +607,21 @@ impl Application {
         }
     }
 
+    /// What the commands had every window show more.
+    fn shows(&self) -> Shows {
+        Shows {
+            progress: self.spinning,
+            fields: self.fields,
+        }
+    }
+
     /// Builds the other windows' roots and the main root where what they show changed, and the
     /// list's rows that show.
     fn build(&mut self, ui: &mut Ui) {
+        let shows = self.shows();
         for &(target, root, _) in &self.others {
             ui.build(root, self.revision, |children| {
-                build_other(children, target, self.spinning);
+                build_other(children, target, shows);
             });
         }
         let Some(root) = self.root else {
@@ -587,9 +630,8 @@ impl Application {
         let (mut buttons, mut list) = (Buttons::default(), None);
         let count = self.rows.len();
         let name = self.name.as_str();
-        let spinning = self.spinning;
         ui.build(root, self.revision, |children| {
-            build(children, name, count, spinning, &mut buttons, &mut list);
+            build(children, name, count, shows, &mut buttons, &mut list);
         });
         if buttons.add.is_some() {
             self.buttons = buttons;
@@ -664,9 +706,18 @@ impl Application {
     }
 }
 
-/// Builds another window's root, the window of `target`: its number, the bar of progress where
-/// `spinning`, and its button *Close*, which it answers.
-fn build_other(children: &mut Children<'_>, target: TargetId, spinning: bool) -> ElementId {
+/// What commands had the windows show more.
+#[derive(Clone, Copy)]
+struct Shows {
+    /// The bar of progress without a share, with `spin`.
+    progress: bool,
+    /// The fields, with `fields`.
+    fields: bool,
+}
+
+/// Builds another window's root, the window of `target`: its number, what it `shows` more, and its
+/// button *Close*, which it answers.
+fn build_other(children: &mut Children<'_>, target: TargetId, shows: Shows) -> ElementId {
     let mut close = None;
     let panel = Element::container()
         .style(|s| {
@@ -679,7 +730,11 @@ fn build_other(children: &mut Children<'_>, target: TargetId, spinning: bool) ->
     children.add("panel", panel, |children| {
         let text = format!("Window {}", target.0);
         children.add("text", Element::label(text.as_str()), |_| {});
-        if spinning {
+        if shows.fields {
+            let field = Element::text_field("").style(|s| sized(s, 200.0, 28.0));
+            children.add("name", field.named("other name"), |_| {});
+        }
+        if shows.progress {
             let progress = Element::progress(None).style(|s| sized(s, 88.0, 4.0));
             children.add("progress", progress, |_| {});
         }
@@ -694,7 +749,7 @@ fn build(
     children: &mut Children<'_>,
     name: &str,
     count: usize,
-    spinning: bool,
+    shows: Shows,
     buttons: &mut Buttons,
     list: &mut Option<ElementId>,
 ) {
@@ -723,17 +778,28 @@ fn build(
             let field = Element::text_field(name)
                 .style(|s| sized(s, 200.0, 28.0))
                 .named("name");
-            children.add("name", field, |_| {});
+            buttons.name = Some(children.add("name", field, |_| {}));
             buttons.about = Some(children.add("about", button("About"), |_| {}));
             #[cfg(feature = "agents")]
             {
                 buttons.agents = Some(children.add("agents", button("Agents"), |_| {}));
             }
-            if spinning {
+            if shows.progress {
                 let progress = Element::progress(None).style(|s| sized(s, 88.0, 4.0));
                 children.add("progress", progress, |_| {});
             }
         });
+        if shows.fields {
+            let row = Element::container()
+                .style(|s| s.padding(12.0).column_gap(8.0))
+                .class("bar");
+            children.add("fields", row, |children| {
+                let secret = Element::secret_field("").style(|s| sized(s, 200.0, 28.0));
+                children.add("secret", secret.named("secret"), |_| {});
+                let notes = Element::text_area("").style(|s| sized(s, 300.0, 64.0));
+                children.add("notes", notes.named("notes"), |_| {});
+            });
+        }
         let panel = Element::container()
             .style(|s| s.grow(1.0).min_height(Dimension::Pixels(0.0)).padding(12.0))
             .class("panel");
