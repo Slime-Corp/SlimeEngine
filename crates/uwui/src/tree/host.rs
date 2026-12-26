@@ -161,12 +161,12 @@ impl Ui {
     /// What `target` shows of the interface and changed since the host last read it: the
     /// pointer's shape where its pointer is; the input method, on as a field's input starts, off
     /// once no field holds its focus; the caret's box of its field that takes text, and whether the
-    /// text around it changed; the text to write on the clipboard and the reads asked of it, a field's on its own target and the
-    /// program's on the active one. The host reads them after each frame, and after an event
-    /// whose effect it shows at once, a key of paste, whose read a platform that asks the person
-    /// before a program reads lets through only in answer to the key; a target that the interface
-    /// does not know has none. They are the host's alone: what another reader takes, the host is not
-    /// told.
+    /// text around it changed; the text to write on the clipboard and the reads asked of it, a
+    /// field's on its own target and the program's on the active one. The host reads them after each
+    /// frame, and after an event whose effect it shows at once, a key of paste, whose read a
+    /// platform that asks the person before a program reads lets through only in answer to the key; a
+    /// target that the interface does not know has none. They are the host's alone: what another
+    /// reader takes, the host is not told.
     pub fn outputs(&mut self, target: TargetId) -> Outputs {
         if !self.interaction.knows(target) {
             return Outputs::default();

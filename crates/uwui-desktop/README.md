@@ -145,12 +145,16 @@ MIT OR Apache-2.0.
   nor `0`, forces the shadow, as the series does on lavapipe; where the surface offers no premultiplied alpha
   ([ADR-0328](../../docs/adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md),
   [ADR-0332](../../docs/adr/0332-the-frames-shadow-forced-by-a-variable-of-the-environment-its-pixels-read-on-westons-screen.md)).
+- Lets an input method write in the interface's fields, on Wayland (`text_input`): tells its
+  platform layer the field that takes text, as uwui's outputs say, and gives the interface the
+  method's edits
+  ([ADR-0387](../../docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
 - Holds its frames on Windows while other windows cover all of its window, as its platform layer
   tells it; `UWUI_COVERED_DRAWS`, set neither empty nor `0`, keeps such a window drawing
   ([ADR-0322](../../docs/adr/0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md)).
 
 What waits for its milestone: on macOS, what its platform layer leaves to M6d.7d3
-([`uwui-windowing`](../uwui-windowing/README.md)); input methods (M6d.8b, M6d.8c) and screen
+([`uwui-windowing`](../uwui-windowing/README.md)); input methods on Windows (M6d.8c) and screen
 readers (M6d.8d).
 With the feature `agents`, a capture asked by an agent is refused, and no tool starts an
 application with a token of its own.
@@ -325,9 +329,8 @@ CI's `macos` job runs it; `scripts/check.sh lint` lints it for macOS.
 
 `uwui`, the interface it hosts; `uwui-windowing`, the platform layer below it; `uwui-render` and
 wgpu, which draw it; `raw-window-handle`, the window's pointers given to wgpu; `pollster`, which
-waits for wgpu's requests; `tracing`; with the feature `agents`, `uwui-agent`, the messages of
-uwui's core for agents, and `uwui-channel`, which carries them; its tests, `slime-input`'s
-pointers; on Windows,
+waits for wgpu's requests; `slime-input`, what an input method composes; `tracing`; with the feature `agents`, `uwui-agent`, the messages of
+uwui's core for agents, and `uwui-channel`, which carries them; for its tests, on Windows,
 `windows-sys`, through which its Windows test reads the example's threads, finds its window,
 moves the mouse, sends keys, injects touch and the pen and sends the session's notices, and the `application`
 example cloaks its own window; and on macOS, `libc` and bindings to Apple's frameworks, `objc2`'s,

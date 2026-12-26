@@ -3167,8 +3167,8 @@ impl<'a> Children<'a> {
                 // otherwise. It is read at each build, the element unchanged too: the text that
                 // the program gave before, given again once the user committed another, replaces
                 // it.
-                // An input method that composes there goes on in no text but its own, and in no other
-                // kind of input.
+                // An input method that composes there goes on in no text but its own, and in no
+                // other kind of input.
                 let given = field::given(&element.kind);
                 let other_input =
                     field::input_of(&node.element.kind) != field::input_of(&element.kind);

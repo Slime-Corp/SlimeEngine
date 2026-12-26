@@ -725,7 +725,7 @@ impl Ui {
     }
 
     /// What [`Input::InputMethod`](crate::host::Input::InputMethod) does; gives whether a field
-    /// took it: none the edit of an input that ended since the host last read the outputs, which the
+    /// took it: not the edit of an input that ended since the host last read the outputs, which the
     /// host has not ended yet for its method.
     pub(super) fn ime_input(&mut self, t: TargetId, ime: &Ime) -> bool {
         let Some(focus) = self.focused_field(t) else {
@@ -860,12 +860,11 @@ impl Ui {
     }
 
     /// Commits the field `id`, as Enter, the focus leaving, the release of a drag or an agent's
-    /// `Accept` does: the text that an input method composes is kept as typed, and what the field holds
-    /// reaches the queue as [`ActionKind::Committed`] if the user changed it since it took the
+    /// `Accept` does: the text that an input method composes is kept as typed, and what the field
+    /// holds reaches the queue as [`ActionKind::Committed`] if the user changed it since it took the
     /// focus or since its last commit; the program's text is compared with it from then on
     /// ([`Kind::TextField`]). A field of numbers whose text reads as no number shows again the
-    /// number that the program gave or that it last committed, the later of the two, and gives
-    /// none.
+    /// number that the program gave or that it last committed, the later of the two, and gives none.
     pub(crate) fn commit(&mut self, id: ElementId) {
         self.leave_composition(id);
         let Some(node) = self.node_mut(id) else {
