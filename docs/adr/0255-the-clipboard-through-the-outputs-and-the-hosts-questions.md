@@ -9,6 +9,7 @@
   [0256](0256-each-root-on-its-target-each-target-its-input-the-active-target-m6d5c3-cut-in-two.md) (the program's clipboard on the active target);
   superseded in part by [0326](0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md) (the kinds of a point)
   and by [0379](0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md) (a pasted text's most)
+  and by [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) (the deletion around the caret)
 - Date: 2026-11-13
 
 ## Context

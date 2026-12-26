@@ -391,9 +391,11 @@ fn the_input_method_deletes_around_the_caret_in_the_unit_it_counts() {
         repeat: false,
     };
     let _ = give(&mut ui, Input::Key(&arrow));
-    let delete = |before, after, unit| Input::DeleteAround {
+    let delete = |before, after, unit| Input::EditAround {
         before,
         after,
+        selection: false,
+        write_after: "",
         unit,
     };
     assert_eq!(give(&mut ui, delete(1, 0, TextUnit::Utf8)), Answer::Taken);
@@ -424,9 +426,11 @@ fn the_input_method_deletes_around_the_caret_in_the_unit_it_counts() {
 fn a_deletion_around_keeps_the_selection_and_the_composition() {
     let (mut ui, ids) = fields(&["one two three"]);
     ui.select_text(ids[0], 4, 7);
-    let delete = |before, after| Input::DeleteAround {
+    let delete = |before, after| Input::EditAround {
         before,
         after,
+        selection: false,
+        write_after: "",
         unit: TextUnit::Utf8,
     };
     let _ = give(&mut ui, delete(1, 1));
@@ -436,6 +440,32 @@ fn a_deletion_around_keeps_the_selection_and_the_composition() {
         (answer.text.as_str(), answer.anchor, answer.focus),
         ("two", 0, 3)
     );
+    // The selection asked too: the caret in its place.
+    let _ = give(
+        &mut ui,
+        Input::EditAround {
+            before: 1,
+            after: 0,
+            selection: true,
+            write_after: "",
+            unit: TextUnit::Utf8,
+        },
+    );
+    assert_eq!(ui.field_text(ids[0]), Some("onthree"));
+    let answer = around(&mut ui, 9, 9, TextUnit::Utf8).expect("a field holds the focus");
+    assert_eq!((answer.anchor, answer.focus), (2, 2));
+    // Written after it, the caret before what is written, in place of what is deleted there.
+    let after = |after, write_after| Input::EditAround {
+        before: 0,
+        after,
+        selection: false,
+        write_after,
+        unit: TextUnit::Utf8,
+    };
+    let _ = give(&mut ui, after(2, "é\n"));
+    assert_eq!(ui.field_text(ids[0]), Some("oné ree"), "on one line");
+    let answer = around(&mut ui, 9, 9, TextUnit::Utf8).expect("a field holds the focus");
+    assert_eq!((answer.anchor, answer.focus), (2, 2));
     // While an input method composes, counted from the composition's ends, which stays.
     let (mut ui, ids) = fields(&["ab"]);
     let preedit = Ime::Preedit {
@@ -447,6 +477,11 @@ fn a_deletion_around_keeps_the_selection_and_the_composition() {
     assert_eq!(ui.field_text(ids[0]), Some("a日"));
     let answer = around(&mut ui, 9, 9, TextUnit::Utf8).expect("a field holds the focus");
     assert_eq!(answer.composition, Some(1..4));
+    let _ = give(&mut ui, after(0, "本"));
+    assert_eq!(ui.field_text(ids[0]), Some("a日本"));
+    let answer = around(&mut ui, 9, 9, TextUnit::Utf8).expect("a field holds the focus");
+    assert_eq!((answer.composition, answer.focus), (Some(1..4), 4));
+    let _ = give(&mut ui, after(3, ""));
     // One edit, which an undo gives back.
     let _ = commit(&mut ui, "日");
     let undo = KeyEvent {
@@ -618,9 +653,11 @@ fn a_press_in_a_field_while_an_input_method_composes_keeps_what_it_composed() {
     // What edits after it reads the selection that the drag made.
     let _ = give(
         &mut ui,
-        Input::DeleteAround {
+        Input::EditAround {
             before: 1,
             after: 1,
+            selection: false,
+            write_after: "",
             unit: TextUnit::Utf8,
         },
     );

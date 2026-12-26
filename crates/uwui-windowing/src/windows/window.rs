@@ -805,6 +805,10 @@ impl Window {
 
     /// The window took the keyboard's focus, or lost it.
     fn focus(&self, focused: bool) {
+        if !focused {
+            // Before the host hears that the focus goes, which ends what a field composes.
+            self.run.leave_text();
+        }
         let mut told = Vec::new();
         self.run.keys.borrow_mut().focus(
             focused,
@@ -814,6 +818,9 @@ impl Window {
         );
         self.run.focused.set(focused.then_some(self.id));
         self.run.tell_keys(self.id, told);
+        if focused {
+            self.run.open_text(self.id);
+        }
     }
 
     /// The mouse lies in `area`, its leaving it followed: told at once where it lies outside
@@ -1265,6 +1272,7 @@ impl Window {
                 }
                 if changed {
                     self.own_event(rules::EVENT_OBJECT_LOCATIONCHANGE);
+                    self.run.text_moved(self.id);
                 }
                 // Windows' own handling sends `WM_SIZE` and `WM_MOVE`.
                 None

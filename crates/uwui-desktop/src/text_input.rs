@@ -131,11 +131,13 @@ fn read_text(field: &mut TextField, ui: &mut Ui, target: TargetId) {
     );
     let TextAround {
         text,
+        start,
         anchor,
         focus,
         ..
     } = around.unwrap_or_default();
-    (field.text, field.anchor, field.focus) = (text, anchor, focus);
+    (field.text, field.start) = (text, start);
+    (field.anchor, field.focus) = (anchor, focus);
 }
 
 /// A box as the layer takes it: its left, its top, its width and its height.
@@ -144,14 +146,18 @@ fn sides(rect: Rect) -> [f32; 4] {
 }
 
 /// Gives `event` what `edit` asks of the interface, in its order: the text deleted around what was
-/// composed, the text written in place of it, then what is composed now, which without a text
-/// written replaces what was, be it by nothing.
+/// composed or selected, with the selection where the edit says so, and what is written after it,
+/// the text written in place of it, then what is composed now, which without a text written replaces
+/// what was, be it by nothing.
 pub(crate) fn events(edit: &TextEdit, mut event: impl FnMut(Input<'_>)) {
     let (before, after) = (edit.delete_before, edit.delete_after);
-    if (before, after) != (0, 0) {
-        event(Input::DeleteAround {
+    let writes = edit.delete_selection || !edit.write_after.is_empty();
+    if (before, after) != (0, 0) || writes {
+        event(Input::EditAround {
             before,
             after,
+            selection: edit.delete_selection,
+            write_after: &edit.write_after,
             unit: TextUnit::Utf8,
         });
     }
@@ -271,6 +277,31 @@ mod tests {
         edit.commit = "!".to_owned();
         assert_eq!(edited(&mut ui, &mut field, &edit), Some(Cause::InputMethod));
         assert_eq!(field.text, "aü!");
+    }
+
+    #[test]
+    fn a_selection_is_deleted_alone_where_an_edit_says_so() {
+        let (mut ui, mut field) = focused(Element::text_field("one two"));
+        // The focus given by the program selects nothing.
+        let id = ui.focus().expect("the field");
+        assert!(ui.select_text(id, 3, 7));
+        assert_eq!(
+            edited(&mut ui, &mut field, &TextEdit::default()),
+            Some(Cause::Other)
+        );
+        assert_eq!((field.anchor, field.focus), (3, 7), "left by an empty edit");
+        let mut edit = TextEdit::default();
+        edit.delete_selection = true;
+        assert_eq!(edited(&mut ui, &mut field, &edit), Some(Cause::InputMethod));
+        assert_eq!((field.text.as_str(), field.focus), ("one", 3));
+    }
+
+    #[test]
+    fn a_long_texts_part_is_told_with_its_place() {
+        let text = "é".repeat(TextField::AROUND);
+        let (_, field) = focused(Element::text_field(text.as_str()));
+        assert_eq!((field.start, field.text.len()), (4000, 4000));
+        assert_eq!(field.focus, 4000);
     }
 
     #[test]

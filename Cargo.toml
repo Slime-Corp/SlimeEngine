@@ -50,6 +50,11 @@ nu-ansi-term = "0.50.3"
 # an unsound function of `rustix::fs` that the engine does not call.
 rustix = { version = "1.1.6", default-features = false, features = ["std", "time"] }
 windows-sys = { version = "0.61.2", features = ["Win32_System_Performance", "Win32_System_WindowsProgramming"] }
+# Windows only: COM's interfaces of the Text Services Framework, which input methods write by, for
+# uwui's desktop host's layer; `windows-sys` holds none. Its attribute that implements one writes
+# paths into `windows-core`. Both at the version that wgpu and AccessKit already build.
+windows = { version = "0.62.2", default-features = false, features = ["std"] }
+windows-core = { version = "0.62.2", default-features = false, features = ["std"] }
 # What macOS alone gives a program through its C library, for uwui's channel for agents: a socket's
 # peer, a process's executable, the user's folder (ADR-0338); for uwui's desktop host, its two
 # clocks (ADR-0342). Already built, for most of the workspace's dependencies.

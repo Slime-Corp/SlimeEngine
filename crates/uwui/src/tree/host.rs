@@ -145,11 +145,13 @@ impl Ui {
                 taken
             }
             Input::InputMethod(ime) => self.ime_input(t, ime),
-            Input::DeleteAround {
+            Input::EditAround {
                 before,
                 after,
+                selection,
+                write_after,
                 unit,
-            } => self.delete_around(t, before, after, unit),
+            } => self.edit_around(t, [before, after], selection, write_after, unit),
             Input::Copy => self.copy_input(t, false),
             Input::Cut => self.copy_input(t, true),
             Input::Paste(text) => self.paste_input(t, text),

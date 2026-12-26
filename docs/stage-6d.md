@@ -3033,7 +3033,7 @@ The second part of M6d.7c ([ADR-0317](adr/0317-m6d7c-cut-in-three-windows-on-win
     back and touch untried in CI, the ADR behind the code; all fixed, with tests.
   - Measured ([`measurements.md`](measurements.md#m6d7c2-windows-keyboard-focus-and-touch)): every
     CI job within 20 minutes, `windows (host)` 5 min 12 s.
-  - Left for later ([`debt.md`](debt.md)): an input method's composition at M6d.8c; the pen's
+  - Left for later ([`debt.md`](debt.md)): the pen's
     pressure and tilt at uwui's first stage; the first of two Shift keys let go told late; a
     pointer whose capture Windows changes to the window itself; what CI's runner cannot show, the
     person's layouts, AltGr, dead keys, a touch screen, a pen, the media keys, by hand.
@@ -3969,6 +3969,26 @@ check no longer waits for the owner nor for a virtual machine.
   - An edit that writes nothing leaves the selection: the contract cannot say yet that a method
     deleted the selection alone.
   - Not tried: the emoji panel, dictation, the touch keyboard and its corrections far from the caret.
+- **By hand.** On a Windows 11 PC ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+- **Result.** Done on 2026-12-26
+  ([ADR-0389](adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)):
+  the `windows` crate, the owner's choice, for TSF alone.
+  - Microsoft's Japanese, Pinyin and Korean methods, the emoji panel, the touch keyboard, dead keys and
+    AltGr write in the example on a hosted Windows Server 2025, by captures and by what its fields held.
+  - The contract gained where a field's text starts, an edit that deletes the selection alone, and a text
+    written after the caret, which Korean's list of Chinese characters needs.
+  - The attack on the design, then the real methods, changed it: the host's word waits while a method
+    composes; a turn follows each key; the host turns within the loop that Korean's list runs.
+  - A test failed once in twenty, and was right: TSF, which hears late that the keyboard is the
+    program's, took its focus back from the field. The layer now watches it.
+  - `tests/tsf.rs` plays a method through the real TSF; another test types with Microsoft's Japanese
+    method. Both run on CI's Windows. Of 28 faults put in on purpose, a test sees each,
+    one of them some twice in a hundred of its runs: a composition left to end with its document.
+  - The closing review found what neither had: half a character beside what is composed panicked; an
+    installer that ends the run, or a host that panics, within a loop that a method runs, never came out
+    of it; a method that insists on its caret held the run. Each has its test.
+  - Not tried: dictation, without a microphone there; Bopomofo, which composes nothing in that machine's
+    Notepad either; a second screen and other scales.
 
 ### M6d.8d — Screen readers on Linux and Windows
 

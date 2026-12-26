@@ -3897,6 +3897,7 @@ dependencies = [
  "uwui-render",
  "uwui-windowing",
  "wgpu",
+ "windows",
  "windows-sys 0.61.2",
 ]
 
@@ -3961,6 +3962,8 @@ dependencies = [
  "uwui-time",
  "wayland-client",
  "wayland-protocols",
+ "windows",
+ "windows-core",
  "windows-sys 0.61.2",
  "x11rb",
  "xkbcommon-dl",

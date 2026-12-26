@@ -733,17 +733,8 @@ impl Ui {
         if self.interaction.of(t).told.ends() {
             return false;
         }
-        let input = self.node(focus).map(|node| input_of(&node.element.kind));
-        let one_line = input.is_some_and(|input| !input.multiline);
-        // A line break in a field of one line is a space, as pasted: as many bytes, so that the
-        // cursor within stays true.
-        let taken = |text: &str| {
-            if one_line {
-                text.replace(['\r', '\n'], " ")
-            } else {
-                text.to_owned()
-            }
-        };
+        let one_line = self.of_one_line(focus);
+        let taken = |text: &str| written(text, one_line);
         self.edit_by_method(focus, |field| match ime {
             Ime::Preedit { text, cursor } => {
                 let text = taken(text);
@@ -790,13 +781,20 @@ impl Ui {
         true
     }
 
-    /// What [`Input::DeleteAround`](crate::host::Input::DeleteAround) does; gives whether a field
-    /// took it, as [`Ui::ime_input`].
-    pub(super) fn delete_around(
+    /// Whether the field `id` is of one line.
+    fn of_one_line(&self, id: ElementId) -> bool {
+        let input = self.node(id).map(|node| input_of(&node.element.kind));
+        input.is_some_and(|input| !input.multiline)
+    }
+
+    /// What [`Input::EditAround`](crate::host::Input::EditAround) does; gives whether a field took
+    /// it, as [`Ui::ime_input`].
+    pub(super) fn edit_around(
         &mut self,
         t: TargetId,
-        before: usize,
-        after: usize,
+        [before, after]: [usize; 2],
+        selection: bool,
+        write_after: &str,
         unit: TextUnit,
     ) -> bool {
         let Some(focus) = self.focused_field(t) else {
@@ -805,8 +803,9 @@ impl Ui {
         if self.interaction.of(t).told.ends() {
             return false;
         }
+        let write_after = written(write_after, self.of_one_line(focus));
         self.edit_by_method(focus, |field| {
-            // As winit asks it: what the input method composes taken out, the text around deleted,
+            // As winit asks it: what the input method composes taken out, the text around edited,
             // what it composes put back, so that an undo gives back the text without it.
             let composed = field.compose.clone().map(|range| {
                 let (_, caret) = field.ends();
@@ -822,22 +821,30 @@ impl Ui {
             let from =
                 kept.start - whole_characters(field.text[..kept.start].chars().rev(), before, unit);
             let to = kept.end + whole_characters(field.text[kept.end..].chars(), after, unit);
-            let deleted = from != kept.start || to != kept.end;
-            if deleted {
+            let selection = selection && !kept.is_empty();
+            let edited = selection || from != kept.start || field.text[kept.end..to] != write_after;
+            if edited {
                 field.remember(true);
-                field.text.replace_range(kept.end..to, "");
+                field.text.replace_range(kept.end..to, &write_after);
+                if selection {
+                    field.text.replace_range(kept.clone(), "");
+                }
                 field.text.replace_range(from..kept.start, "");
                 field.edited = true;
             }
             let shift = kept.start - from;
-            field.pending = Some((anchor - shift, caret - shift));
+            field.pending = Some(if selection {
+                (from, from)
+            } else {
+                (anchor - shift, caret - shift)
+            });
             if let Some((text, caret)) = composed {
                 let start = kept.start - shift;
                 field.text.insert_str(start, &text);
                 field.compose = Some(start..start + text.len());
                 field.pending = Some((start + caret, start + caret));
             }
-            deleted
+            edited
         });
         true
     }
@@ -1900,6 +1907,16 @@ fn text_end(selection: &Selection, layout: &Layout<()>, extend: bool) -> Selecti
         selection.extend(end)
     } else {
         end.into()
+    }
+}
+
+/// `text` as an input method writes it in a field: a line break in a field of one line is a space,
+/// as pasted, of as many bytes, so that a place within stays true.
+fn written(text: &str, one_line: bool) -> String {
+    if one_line {
+        text.replace(['\r', '\n'], " ")
+    } else {
+        text.to_owned()
     }
 }
 

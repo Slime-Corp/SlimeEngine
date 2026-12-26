@@ -68,8 +68,7 @@ is hidden where the method hides it. The method's window is placed beside the cl
 
 ## Alternatives considered
 
-- **The composition dropped,** as before, and as Microsoft's methods of Japanese and Chinese do. The
-  person loses words that they saw in the field.
+- **The composition dropped,** as before. The person loses words that they saw in the field.
 - **What is composed and what is committed as separate events,** as winit gives them: their order
   within a `done` is lost, and the interface may draw a state between the two.
 - **The host asked at once, by a call of the layer:** TSF needs an answer in the middle of the

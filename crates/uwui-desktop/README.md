@@ -145,7 +145,7 @@ MIT OR Apache-2.0.
   nor `0`, forces the shadow, as the series does on lavapipe; where the surface offers no premultiplied alpha
   ([ADR-0328](../../docs/adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md),
   [ADR-0332](../../docs/adr/0332-the-frames-shadow-forced-by-a-variable-of-the-environment-its-pixels-read-on-westons-screen.md)).
-- Lets an input method write in the interface's fields, on Wayland (`text_input`): tells its
+- Lets an input method write in the interface's fields, on Wayland and Windows (`text_input`): tells its
   platform layer the field that takes text, as uwui's outputs say, and gives the interface the
   method's edits
   ([ADR-0387](../../docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
@@ -154,8 +154,7 @@ MIT OR Apache-2.0.
   ([ADR-0322](../../docs/adr/0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md)).
 
 What waits for its milestone: on macOS, what its platform layer leaves to M6d.7d3
-([`uwui-windowing`](../uwui-windowing/README.md)); input methods on Windows (M6d.8c) and screen
-readers (M6d.8d).
+([`uwui-windowing`](../uwui-windowing/README.md)); screen readers (M6d.8d).
 With the feature `agents`, a capture asked by an agent is refused, and no tool starts an
 application with a token of its own.
 [`debt.md`](../../docs/debt.md) holds the rest.
@@ -302,7 +301,13 @@ while it is dragged: the test turns that setting on for the session where
 is off. Another test sets the display to 1920 × 1080 and changes its scale, by one
 step and two, there and back three times, where
 `UWUI_TEST_SETS_SCALE=1` asks, as there too, and finds the window's size in logical pixels kept;
-elsewhere it writes that it did not. Each run keeps its state in a directory of its own, which `LOCALAPPDATA` names. CI's
+elsewhere it writes that it did not. Another gives the session Microsoft's Japanese input method,
+where `UWUI_TEST_SETS_INPUT_METHOD=1` asks, as there too, and gives the one before back, the Japanese
+one left among the person's: what is
+composed, converted and accepted in the example's fields, kept in a field left for another, typed as
+plain keys in a secret, and closed in the middle of a composition
+([ADR-0389](../../docs/adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)).
+Each run keeps its state in a directory of its own, which `LOCALAPPDATA` names. CI's
 `windows (host)` job runs it on its runner's desktop; `scripts/check.sh lint` lints it for
 Windows.
 

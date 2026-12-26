@@ -17,6 +17,10 @@ pub struct TextField {
     /// [`TextField::AROUND`] bytes at most on each side; empty for a secret, whose text the layer
     /// tells no one in any case. The layer tells as much of it as its platform carries.
     pub text: String,
+    /// Where `text` starts in the whole field, in bytes: more than zero in a long text alone. Told
+    /// so that a platform whose methods hold places in the text keeps them as the part told slides
+    /// along it.
+    pub start: usize,
     /// Where the selection started, in bytes of `text`.
     pub anchor: usize,
     /// Where its caret is, in bytes of `text`: the anchor's place where nothing is selected.
@@ -53,6 +57,7 @@ impl std::fmt::Debug for TextField {
         f.debug_struct("TextField")
             .field("purpose", &self.purpose)
             .field("multiline", &self.multiline)
+            .field("start", &self.start)
             .field("bytes", &self.text.len())
             .field("area", &self.area)
             .finish_non_exhaustive()
@@ -66,8 +71,8 @@ pub enum TextPurpose {
     /// Any text.
     #[default]
     Text,
-    /// A secret, a password: its input method is told so, which neither shows, keeps nor completes
-    /// what is typed.
+    /// A secret, a password. On Wayland, its input method is told so, which neither shows, keeps
+    /// nor completes what is typed; on Windows, it has none.
     Secret,
 }
 
@@ -85,10 +90,10 @@ pub enum TextCause {
 }
 
 /// An edit of the input method's, made whole, in this order: the text around the selection
-/// deleted, `commit` written in place of the selection or of what was composed, then `composing`
-/// shown at the caret, in place of the selection too, which is not the field's text yet. An edit
-/// that writes nothing and composes nothing leaves the selection. Every count is in bytes of
-/// UTF-8.
+/// deleted, and the selection where `delete_selection` says so, `write_after` written after it,
+/// `commit` written in place of the selection or of what was composed, then `composing` shown at the
+/// caret, in place of the selection too, which is not the field's text yet. Every count is in bytes
+/// of UTF-8.
 #[derive(Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TextEdit {
@@ -96,6 +101,13 @@ pub struct TextEdit {
     pub delete_before: usize,
     /// How many to delete after it.
     pub delete_after: usize,
+    /// Whether the selected text is deleted: an edit that writes nothing and composes nothing
+    /// leaves it otherwise.
+    pub delete_selection: bool,
+    /// The text written after the selection, or after what was composed, in place of what is
+    /// deleted there: the caret stays before it. Empty for none, but where a method composes in the
+    /// middle of a word, or writes away from the caret.
+    pub write_after: String,
     /// The text written, the caret after it; empty for none.
     pub commit: String,
     /// All that the method composes from now on; empty for nothing.
@@ -111,6 +123,8 @@ impl std::fmt::Debug for TextEdit {
         f.debug_struct("TextEdit")
             .field("delete_before", &self.delete_before)
             .field("delete_after", &self.delete_after)
+            .field("delete_selection", &self.delete_selection)
+            .field("write_after_bytes", &self.write_after.len())
             .field("commit_bytes", &self.commit.len())
             .field("composing_bytes", &self.composing.len())
             .finish_non_exhaustive()
@@ -123,7 +137,10 @@ impl std::fmt::Debug for TextEdit {
 /// to the part's edge. No character is cut.
 #[cfg_attr(
     not(target_os = "linux"),
-    allow(dead_code, reason = "Wayland's layer alone tells a text yet")
+    allow(
+        dead_code,
+        reason = "Wayland's protocol alone carries a part of the text told"
+    )
 )]
 pub(crate) fn excerpt(
     text: &str,
@@ -218,6 +235,7 @@ mod tests {
             ..TextField::default()
         };
         let edit = TextEdit {
+            write_after: "my words".to_owned(),
             commit: "my words".to_owned(),
             composing: "my words".to_owned(),
             ..TextEdit::default()

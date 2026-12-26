@@ -141,6 +141,7 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test compositor --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p uwui-desktop --features agents --test rest --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p uwui-desktop --features agents --test windows --target x86_64-pc-windows-msvc -- -D warnings
+    cargo clippy --locked -p uwui-windowing --test tsf --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
     step "Clippy for macOS (compiles uwui's code for macOS without a Mac)"
@@ -342,7 +343,7 @@ if runs lint; then
     fi
     # The host speaks no platform itself: its layer does.
     host_direct=$(cargo tree --locked -p uwui-desktop -e normal --target all --depth 1 --prefix none)
-    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows-sys|objc2|objc2-[a-z-]+) ' \
+    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows|windows-core|windows-sys|objc2|objc2-[a-z-]+) ' \
         <<< "$host_direct"; then
         echo "uwui-desktop speaks a platform through the crates above: only its layer may"
         exit 1

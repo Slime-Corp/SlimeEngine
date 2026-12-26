@@ -97,6 +97,18 @@ objc2-quartz-core = { workspace = true, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
+# The Text Services Framework, by which input methods, the emoji panel and dictation write in a
+# field: COM's interfaces, which windows-sys holds none of, and the attribute that implements one
+# (ADR-0389).
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_UI_TextServices",
+] }
+windows-core.workspace = true
 # Win32 spoken by the layer itself: its window, messages and threads' waits, each display's scale,
 # the mouse, touch and the pen through pointer messages, the keyboard and its layouts, DWM's period,
 # the display driver's vertical blank, and the host's clock, the performance counter against the
@@ -123,6 +135,7 @@ windows-sys = { workspace = true, features = [
     "Win32_System_WindowsProgramming",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Input_Pointer",
     "Win32_UI_Shell",
@@ -136,4 +149,9 @@ test = false
 
 [[test]]
 name = "x11_clipboard"
+test = false
+
+# An input method that the test plays, on Windows' desktop: CI's Windows job of the host runs it.
+[[test]]
+name = "tsf"
 test = false

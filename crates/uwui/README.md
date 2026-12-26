@@ -106,7 +106,7 @@ Its logo is not under the code's licenses: its author keeps its rights, and
   pointer, the wheel, the modifiers, the keys and input methods, in the types of `slime-input`,
   each event with its *target*, where it came, and its time, each answered at once, taken or not,
   which a game then leaves; the moves of a frame gathered by the host, as one; the platform's
-  copy, cut and paste, the answer to a read of the clipboard, an input method's deletion around
+  copy, cut and paste, the answer to a read of the clipboard, an input method's edit around
   the caret, and the window's focus given or taken, which ends a drag and Alt alone
   (`docs/adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md`).
   The host tells the program that the system resumed, with the time suspended (`Ui::resumed`), an
