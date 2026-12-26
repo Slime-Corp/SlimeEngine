@@ -6983,8 +6983,29 @@ figures are upper bounds. The program that measured was thrown away.
 | 8,000 bytes | 1.91 ms | 2.41 ms | 8.4 µs | 12.6 µs |
 | 100,000 bytes | 23.3 ms | 47.8 ms | 11.3 µs | 16.4 µs |
 
-The method costs a field nothing to speak of. The edit is the layout of the whole text again, as for any key
-([`debt.md`](debt.md)).
+The method costs a field nothing to speak of. The edit is the layout of the whole text again, as for
+any key ([`debt.md`](debt.md)).
 
 The series' tests of the desktop host, `rest`, take 132 s in Yuna, for a limit of 180 s; the example,
 composing in a field, asks no frame and wakes for nothing while watched at rest, in Yuna, sway and KWin.
+
+CI's jobs on 2026-12-26, on the pull request (`faf171d9`) then on `main` (`ad0b9897`), the same code:
+
+| Job | Pull request | `main` |
+|---|---|---|
+| `check (headless)` | 13 min 18 s | 15 min 3 s |
+| `check (windowed)` | 13 min 22 s | 12 min 14 s |
+| `check (game)` | 12 min 52 s | 10 min 4 s |
+| `check (lint)` | 10 min 16 s | 10 min 17 s |
+| `windows (tests)` | 16 min 44 s | 16 min 53 s |
+| `windows-release` | 18 min 13 s | 12 min 58 s |
+| `macos` | 14 min 36 s | 15 min 6 s |
+| `compositors (yuna)` | 18 min 28 s | 18 min 42 s |
+| `compositors (sway)` | 20 min 12 s | 16 min 29 s |
+| `compositors (kwin)` | 18 min 42 s | 15 min 19 s |
+| `compositors (mutter)` | 15 min 30 s | 13 min 49 s |
+| `compositors (x11)` | 21 min 7 s | 16 min 54 s |
+
+Two passed the limit of 20 minutes on the pull request, `x11` among them, which runs none of the new
+tests: the runners' speed, as before ([`debt.md`](debt.md)). The input method's tests take 16 s in
+sway's.
