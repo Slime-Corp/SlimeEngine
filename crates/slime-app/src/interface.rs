@@ -112,7 +112,7 @@ impl Shown {
         }
         if let Some(input_method) = outputs.input_method {
             self.allow_ime(window, false);
-            if input_method == InputMethod::On {
+            if let InputMethod::On(_) = input_method {
                 self.allow_ime(window, true);
             }
         }

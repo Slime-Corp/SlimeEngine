@@ -3167,13 +3167,24 @@ impl<'a> Children<'a> {
                 // otherwise. It is read at each build, the element unchanged too: the text that
                 // the program gave before, given again once the user committed another, replaces
                 // it.
+                // An input method that composes there goes on in no text but its own, and in no other
+                // kind of input.
                 let given = field::given(&element.kind);
-                if let (Some(text), Some(field)) = (given, node.field.as_mut())
-                    && field.give(&text, &element.kind)
-                {
-                    self.ui.mark_layout(id);
-                    self.ui.mark_paint(id);
-                    self.ui.mark_meaning(id);
+                let other_input =
+                    field::input_of(&node.element.kind) != field::input_of(&element.kind);
+                if let (Some(text), Some(field)) = (given, node.field.as_mut()) {
+                    let composed = field.compose.is_some();
+                    let taken = field.give(&text, &element.kind);
+                    if taken {
+                        self.ui.mark_layout(id);
+                        self.ui.mark_paint(id);
+                        self.ui.mark_meaning(id);
+                    }
+                    if composed && taken {
+                        self.ui.input_ended(id);
+                    } else if other_input {
+                        self.ui.leave_composition(id);
+                    }
                 }
                 // A check box's or a slider's value, under the same rule.
                 let node = self.ui.node_mut(id).expect("kept");

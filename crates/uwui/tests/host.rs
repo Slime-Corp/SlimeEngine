@@ -9,7 +9,7 @@ use std::time::Duration;
 use slime_input::{ButtonState, CursorShape, MouseButton, Pointer, PointerId};
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::host::TargetSize;
-use uwui::host::{Answer, Event, Input, InputMethod, Outputs, Person, TargetId};
+use uwui::host::{Answer, Event, Input, InputMethod, Outputs, Person, TargetId, TextInput};
 use uwui::style::{Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, FrameShown, Instant};
@@ -208,7 +208,10 @@ fn the_outputs_tell_the_input_method_on_as_each_fields_input_starts_and_its_care
     let main = TargetId::MAIN;
     ui.set_focus(Some(text));
     let outputs = ui.outputs(main);
-    assert_eq!(outputs.input_method, Some(InputMethod::On));
+    assert_eq!(
+        outputs.input_method,
+        Some(InputMethod::On(TextInput::default()))
+    );
     let area = outputs
         .input_area
         .expect("the caret told with the input's start");
@@ -221,7 +224,9 @@ fn the_outputs_tell_the_input_method_on_as_each_fields_input_starts_and_its_care
     // Each field that takes the focus starts an input of its own.
     for id in [search, lines, number] {
         ui.set_focus(Some(id));
-        assert_eq!(ui.outputs(main).input_method, Some(InputMethod::On));
+        let mut input = TextInput::default();
+        input.multiline = id == lines;
+        assert_eq!(ui.outputs(main).input_method, Some(InputMethod::On(input)));
     }
     // The caret moved by typing: its box told once the frame laid it out, the input going on.
     ui.set_focus(Some(text));
@@ -237,7 +242,10 @@ fn the_outputs_tell_the_input_method_on_as_each_fields_input_starts_and_its_care
     // The focus lost and taken back before the host reads: the composition ended, a new input.
     ui.set_focus(None);
     ui.set_focus(Some(text));
-    assert_eq!(ui.outputs(main).input_method, Some(InputMethod::On));
+    assert_eq!(
+        ui.outputs(main).input_method,
+        Some(InputMethod::On(TextInput::default()))
+    );
     // No focus: off, once.
     ui.set_focus(None);
     assert_eq!(ui.outputs(main).input_method, Some(InputMethod::Off));

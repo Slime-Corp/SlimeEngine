@@ -1355,7 +1355,7 @@ impl Ui {
                 // What a field holds uncommitted the person typed: an agent's value commits at once.
                 self.as_origin(Origin::Person, |ui| ui.commit(before));
                 self.mark_paint(before);
-                self.interaction.of_mut(t).told.field_left();
+                self.interaction.of_mut(t).told.input_ended();
                 self.drop_field_reads(t);
             }
             self.change_state(before, |state| {

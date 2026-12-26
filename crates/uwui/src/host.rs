@@ -266,8 +266,11 @@ pub enum Input<'a> {
     Key(&'a KeyEvent),
     /// An input method turned on or off, composed or committed text: the field that holds the
     /// focus shows what it composes, under a line, in place of its selection, which a composition
-    /// deletes as it starts, and takes what it commits as typed text. Taken when a field holds the
-    /// focus.
+    /// deletes as it starts, and takes what it commits as typed text. The cursor that a composition
+    /// gives places the caret at its end; from one byte to another it marks the clause being
+    /// converted, under a thicker line; none hides the caret. An input method turned off
+    /// ([`Ime::Disabled`](slime_input::Ime::Disabled)) leaves what it composed as typed text, as a
+    /// field that loses the focus keeps it. Taken when a field holds the focus.
     InputMethod(&'a Ime),
     /// The input method deletes text around the caret: `before` units before the selection, or
     /// before the composition while it composes, and `after` units after it, counted in `unit`.
@@ -473,10 +476,17 @@ pub struct Outputs {
     pub cursor: Option<CursorShape>,
     /// The input method's state: [`InputMethod::On`] each time a field's input starts.
     pub input_method: Option<InputMethod>,
-    /// The caret's box of the field that takes text, beside which an input method places its
-    /// window, in the target's physical pixels, as the field was last laid out: told with each
-    /// [`InputMethod::On`], and when it moves.
+    /// The box beside which an input method places its window, in the target's physical pixels, as
+    /// the field was last laid out: the caret's in the field that takes text, or that of the
+    /// clause being converted while the input method marks one ([`Input::InputMethod`]); told with
+    /// each [`InputMethod::On`], and when it moves.
     pub input_area: Option<Rect>,
+    /// Who changed the text around the caret of the field that takes text, or its selection, since
+    /// the host last read: what a host gives its platform's input method again, asked through
+    /// [`Ui::text_around`](crate::tree::Ui::text_around). What the input method composes is not
+    /// that text, and is not told. None with an [`InputMethod::On`], whose input the host gives
+    /// whole.
+    pub text_changed: Option<TextCause>,
     /// The text to put on the clipboard, the last written since the host read: a field's copy or
     /// cut, by its keys or the platform's [`Input::Copy`] and [`Input::Cut`], or the program's
     /// ([`Ui::write_clipboard`](crate::tree::Ui::write_clipboard)). The host writes it before it
@@ -763,9 +773,37 @@ pub enum InputMethod {
     #[default]
     Off,
     /// A field's input starts: another field took the focus, or the one that held it lost it and
-    /// took it again, which ended what it composed. The host ends what the input method composed
-    /// and turns it on, off then on where its platform has no other way, as winit has none.
-    On,
+    /// took it again, took a text that the input method did not compose while it composed, or
+    /// became another kind of input. What the input method composed before is over: the host ends
+    /// it, writes none of it that comes late, and turns the input method on for the input given,
+    /// off then on where its platform has no other way, as winit has none.
+    On(TextInput),
+}
+
+/// What an input method is told of the field whose input starts ([`InputMethod::On`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct TextInput {
+    /// Whether the field holds a secret ([`Kind::TextField`](crate::tree::Kind::TextField)'s
+    /// `secret`): the host tells the input method so, which then neither learns nor shows what is
+    /// typed, and never gives it the text around the caret, which
+    /// [`Ui::text_around`](crate::tree::Ui::text_around) refuses.
+    pub secret: bool,
+    /// Whether it takes several lines.
+    pub multiline: bool,
+}
+
+/// Who changed the text around the caret ([`Outputs::text_changed`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::exhaustive_enums,
+    reason = "the input method, or anything else"
+)]
+pub enum TextCause {
+    /// The input method's own edits alone: a commit, a deletion.
+    InputMethod,
+    /// Anything else: a key, the pointer, a paste, the program, an agent.
+    Other,
 }
 
 #[cfg(feature = "test-input")]

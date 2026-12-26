@@ -611,7 +611,7 @@ fn a_press_in_a_field_while_an_input_method_composes_keeps_what_it_composed() {
     assert_eq!(ui.field_text(ids[0]), Some("ab日本"));
     assert_eq!(
         ui.outputs(MAIN).input_method,
-        Some(uwui::host::InputMethod::On)
+        Some(uwui::host::InputMethod::On(uwui::host::TextInput::default()))
     );
     let answer = around(&mut ui, 9, 9, TextUnit::Utf8).expect("a field holds the focus");
     assert_eq!(answer.composition, None);

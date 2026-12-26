@@ -15,7 +15,7 @@ use slime_input::{
 use uwui::action::{ActionKind, FieldValue};
 use uwui::display::Primitive;
 use uwui::host::TargetSize;
-use uwui::host::{InputMethod, Person, TargetId};
+use uwui::host::{InputMethod, Person, TargetId, TextInput};
 use uwui::shortcuts::{Platform, Shortcuts};
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
@@ -263,7 +263,7 @@ fn an_input_method_composes_text_which_one_undo_takes_back() {
     assert!(!ui.ime(&preedit("に")), "no field holds the focus");
     ui.set_focus(Some(field));
     assert!(
-        input_method(&mut ui) == Some(InputMethod::On),
+        input_method(&mut ui) == Some(InputMethod::On(TextInput::default())),
         "the input method on for the field"
     );
     ui.ime(&Ime::Enabled);
@@ -277,10 +277,14 @@ fn an_input_method_composes_text_which_one_undo_takes_back() {
     ui.ime(&Ime::Commit("日本".to_owned()));
     assert_eq!(ui.field_text(field), Some("日本"));
     assert_eq!(values(&mut ui), [r#"changed "日本""#]);
-    // A composition given up leaves nothing.
+    // One given up leaves nothing; one that its method leaves is kept, as typed.
+    ui.ime(&preedit("ご"));
+    ui.ime(&preedit(""));
+    assert_eq!(ui.field_text(field), Some("日本"));
     ui.ime(&preedit("ご"));
     ui.ime(&Ime::Disabled);
-    assert_eq!(ui.field_text(field), Some("日本"));
+    assert_eq!(ui.field_text(field), Some("日本ご"));
+    assert_eq!(values(&mut ui), [r#"changed "日本ご""#]);
     chord(&mut ui, control(), &typed("z"));
     assert_eq!(
         ui.field_text(field),
@@ -478,7 +482,7 @@ fn a_composition_leaves_the_text_whole_however_it_starts_and_ends() {
     assert_eq!(values(&mut ui), [r#"changed "日""#]);
     chord(&mut ui, control(), &typed("z"));
     assert_eq!(ui.field_text(field), Some("keep it"));
-    // The focus leaving while it composes takes the composition away, which commits nothing.
+    // The focus leaving while it composes keeps the composition, as typed, then committed.
     ui.set_focus(Some(button));
     ui.take_actions();
     ui.set_focus(Some(field));
@@ -486,8 +490,11 @@ fn a_composition_leaves_the_text_whole_however_it_starts_and_ends() {
     ui.ime(&preedit("ご"));
     assert_eq!(ui.field_text(field), Some("keep itご"));
     ui.set_focus(Some(button));
-    assert_eq!(ui.field_text(field), Some("keep it"));
-    assert!(values(&mut ui).is_empty());
+    assert_eq!(ui.field_text(field), Some("keep itご"));
+    assert_eq!(
+        values(&mut ui),
+        [r#"changed "keep itご""#, r#"committed "keep itご""#]
+    );
 }
 
 #[test]
