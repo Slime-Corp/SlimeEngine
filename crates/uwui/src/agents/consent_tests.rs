@@ -905,6 +905,9 @@ fn screen_readers_read_the_prompt_and_the_mark() {
         ui.meaning_of(id).expect("read").role
     };
     assert_eq!(role(&ui, "agents-prompt/panel"), Role::Dialog);
+    // The question alone is said as it comes, without the name that the agent gives itself.
+    assert_eq!(role(&ui, "agents-prompt/panel/texts/title"), Role::Alert);
+    assert_eq!(role(&ui, "agents-prompt/panel/texts/agent"), Role::Label);
     assert_eq!(role(&ui, "agents-mark/panel"), Role::Status);
 }
 

@@ -286,6 +286,9 @@ pub struct Meaning {
     /// ([`ElementState::expanded`]): an item of a menu that opens a submenu, a list to choose
     /// from.
     pub popup: bool,
+    /// Whether its root is modal, which keeps the elements of the roots below from input while it
+    /// is open.
+    pub modal: bool,
     /// What can be done to it now: none, for an element that a modal root above its own keeps
     /// from input.
     pub actions: Vec<ElementAction>,
@@ -615,7 +618,8 @@ impl Ui {
             if self.pressable(id) {
                 actions.push(ElementAction::Press);
             }
-            if self.focusable(id) {
+            // The window's frame takes no focus.
+            if self.focusable(id) && !self.in_frame(id) {
                 actions.push(ElementAction::Focus);
                 if node.field.is_some()
                     || matches!(
@@ -708,6 +712,9 @@ impl Ui {
                     Kind::Section { .. } | Kind::FloatingPanel { .. }
                 ),
             popup: opens_popup(&element.kind),
+            modal: self
+                .root_settings(id)
+                .is_some_and(|settings| settings.modal),
             actions,
             bounds,
         })

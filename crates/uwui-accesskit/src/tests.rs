@@ -432,8 +432,14 @@ fn a_modal_root_gives_a_whole_update_that_the_tree_takes() {
     let mut changes = Changes::default();
     tree.update_and_process_changes(update, &mut changes);
     let state = tree.state();
-    let top: Vec<AccessRole> = state.root().children().map(|node| node.role()).collect();
-    assert_eq!(top.last(), Some(&AccessRole::Dialog));
+    let top: Vec<_> = state.root().children().collect();
+    let dialog = top.last().expect("the dialog");
+    assert_eq!(dialog.role(), AccessRole::Dialog);
+    assert!(dialog.is_modal());
+    assert!(
+        dialog.children().all(|button| !button.is_modal()),
+        "the dialog alone says it"
+    );
     // The buttons below take nothing; the dialog's button holds the focus.
     let bar = state.root().children().next().expect("the bar");
     assert!(
@@ -1065,6 +1071,35 @@ fn notifications_are_read_as_they_come_a_warning_at_once() {
             (AccessRole::Alert, Some(Live::Assertive))
         ]
     );
+    // Their buttons are not: "Saved", never "Saved, close".
+    for node in &nodes {
+        let buttons: Vec<Live> = node.children().map(|button| button.live()).collect();
+        assert_eq!(buttons, [Live::Off]);
+    }
+}
+
+/// A dialog in a layer that leaves the rest to the person, as the sheet of the shortcuts, is not
+/// modal; and a status made of a text is read with it.
+#[test]
+fn a_dialog_of_a_root_that_is_not_modal_is_not_told_modal_and_a_status_is_read_by_its_text() {
+    let (mut ui, root) = empty();
+    ui.build(root, 1, |children| {
+        let dialog = Element::container().role(Role::Dialog);
+        children.add("dialog", dialog, |_| {});
+        let status = Element::container().role(Role::Status);
+        children.add("status", status, |children| {
+            children.add("text", Element::label("3 errors"), |_| {});
+        });
+    });
+    ui.frame(TargetId::MAIN);
+    let mut readers = ScreenReaderTree::new(TargetId::MAIN);
+    let tree = Tree::new(readers.read(&mut ui, true, false, SIZE), true);
+    let state = tree.state();
+    let nodes: Vec<_> = state.root().children().collect();
+    assert_eq!(nodes[0].role(), AccessRole::Dialog);
+    assert!(!nodes[0].is_modal());
+    let text = nodes[1].children().next().expect("its text");
+    assert_eq!(text.live(), Live::Polite);
 }
 
 #[test]

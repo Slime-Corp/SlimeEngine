@@ -381,7 +381,19 @@ fn element_nodes(node: &MeaningNode, nodes: &mut Vec<(NodeId, Node)>) {
     match meaning.role {
         Role::Status => element.set_live(Live::Polite),
         Role::Alert => element.set_live(Live::Assertive),
+        // What lies in it is read with it, by AccessKit's inheritance, but for the controls that it
+        // offers.
+        _ if meaning
+            .actions
+            .iter()
+            .any(|action| matches!(action, ElementAction::Press | ElementAction::SetValue)) =>
+        {
+            element.set_live(Live::Off);
+        }
         _ => {}
+    }
+    if meaning.role == Role::Dialog && meaning.modal {
+        element.set_modal();
     }
     if meaning.popup {
         element.set_has_popup(match meaning.role {
