@@ -1369,7 +1369,8 @@ fn written_through_a_method(log: &str) -> Option<(Example, Method)> {
     let mut example = Example::start_with(log, "", true);
     example.command("fields", "showing the fields");
     example.command(&format!("focus {NAME}"), "focusing");
-    method.is_told(&["told on"]);
+    // Its own input: the method may still be told of an example that just ended.
+    until_told(&method, &example, 1);
     Some((example, method))
 }
 
