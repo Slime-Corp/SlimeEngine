@@ -551,6 +551,9 @@ impl Example {
             .env("WAYLAND_DEBUG", "client")
             .env("XDG_ACTIVATION_TOKEN", token)
             .env("XDG_STATE_HOME", state)
+            // The developer's screen reader, if one runs, neither reads the example nor wakes it:
+            // scripts/screen-reader-check.sh gives one of its own.
+            .env_remove("DBUS_SESSION_BUS_ADDRESS")
             .stdout(Stdio::piped())
             .stderr(log_file)
             .spawn()
@@ -1696,6 +1699,7 @@ fn the_blank_window_presents_its_first_image_and_ends_on_a_signal() {
         Command::new(&blank)
             .env("UWUI_TRACE", &trace)
             .env("XDG_STATE_HOME", &directory)
+            .env_remove("DBUS_SESSION_BUS_ADDRESS")
             .stdout(Stdio::null())
             .spawn()
             .expect("the blank window starts"),

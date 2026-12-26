@@ -129,6 +129,11 @@ impl Element {
         unsafe { self.0.CurrentIsKeyboardFocusable() }.is_ok_and(|focusable| focusable.as_bool())
     }
 
+    fn focused(&self) -> bool {
+        // SAFETY: as above.
+        unsafe { self.0.CurrentHasKeyboardFocus() }.is_ok_and(|focused| focused.as_bool())
+    }
+
     fn secret(&self) -> bool {
         // SAFETY: as above.
         unsafe { self.0.CurrentIsPassword() }.is_ok_and(|secret| secret.as_bool())
@@ -223,6 +228,20 @@ fn a_screen_reader_reads_the_application_and_acts_in_it() {
         let button = client.find(window, UIA_ButtonControlTypeId, name);
         assert!(!button.focusable(), "{name:?} takes the focus");
     }
+
+    // The element that takes the keys, once the window has the keyboard.
+    example.command("focus main/window/bar/about", "focusing");
+    let about = client.find(window, UIA_ButtonControlTypeId, "About");
+    assert!(
+        // SAFETY: a call without arguments.
+        within(PATIENCE, || unsafe { GetForegroundWindow() } == window),
+        "the window never came to the foreground: {}",
+        foreground()
+    );
+    assert!(
+        within(PATIENCE, || about.focused()),
+        "*About* holds the focus, and is not told so"
+    );
 
     // A field given a value, which the example reads as committed; a secret, never spelled.
     client
@@ -396,7 +415,9 @@ fn a_screen_reader_answers_the_question_about_an_agent() {
         .join()
         .expect("joined")
         .expect("let in by the person");
-    client.press(window, "Detach");
+    // The mark's button, which says whom it lets go, as `agents::attaching` names it.
+    let detach = format!("Detach a test's agent, {}", std::process::id());
+    client.press(window, &detach);
     agents::detached(&agent);
     ends(example);
 }

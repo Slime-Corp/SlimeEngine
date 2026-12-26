@@ -361,6 +361,14 @@ def use(program, log):
     example.told("added Added 1")
     places(example, app)
 
+    # The element that takes the keys, where the compositor gave the window the keyboard.
+    if re.search(r"wl_keyboard[#@]\d+\.enter\(", example.written()):
+        example.command("focus main/window/bar/about", "focusing")
+        about = until("*About*", lambda: find(app, "button", "About"))
+        focused = lambda: about.get_state_set().contains(Atspi.StateType.FOCUSED)
+        until("the focus on *About*", focused)
+        print("focus: told")
+
     # A field given a value, which the example reads as committed; a secret, never spelled.
     entry = until("the field", lambda: find(app, "entry", "name"))
     if not Atspi.EditableText.set_text_contents(entry, "by a reader"):
@@ -463,11 +471,11 @@ def use(program, log):
     until("the example gone from AT-SPI", lambda: came() is None)
     example.rests("without a reader")
     example.command("spin", "spinning")
-    for _ in range(30):
+    # The last of each pair of asks comes while the window is told what changed for the one before.
+    for turn in range(60):
         bus.turn(True)
-        time.sleep(0.03)
+        time.sleep(0.02 + 0.001 * (turn % 17))
         bus.turn(False)
-        time.sleep(0.02)
     bus.turn(True)
     app = until("the example's tree again", came)
     until("its window again", lambda: windows(app) == ["After lose surface"])
@@ -486,6 +494,11 @@ def use(program, log):
         example.command("fields", "showing the fields")
         press(app, "Add")
         example.told("added told")
+        # A notification goes at its time, which no ask brings.
+        example.command("notify Gone soon", "notifying")
+        shows = lambda: any("Gone soon" in node.get_name() for node in walk(app))
+        until("the notification", shows)
+        until("the notification gone", lambda: not shows(), seconds=15.0)
         example.rests("minimized, once it was used")
         print("hidden: read, used and at rest")
     example.ends()

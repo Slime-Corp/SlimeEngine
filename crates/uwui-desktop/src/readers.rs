@@ -112,3 +112,107 @@ impl Readers {
         Some(update)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use uwui::host::TargetSize;
+    use uwui::text::Fonts;
+    use uwui::tree::{Element, ElementId, RootSettings};
+
+    use super::*;
+
+    /// An interface whose window holds one button, laid out by no frame yet, and its root.
+    fn interface() -> (Ui, ElementId) {
+        let mut ui = Ui::new(Fonts::new());
+        let size = TargetSize::new([400, 300], 1.0).expect("a size");
+        ui.set_target_size(TargetId::MAIN, size);
+        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
+        ui.build(root, 0, |children| {
+            children.add("go", Element::button("Go"), |_| {});
+        });
+        (ui, root)
+    }
+
+    fn window(title: &str) -> WindowNode {
+        WindowNode {
+            title: title.to_owned(),
+            bounds: Rect::new(0.0, 0.0, 400.0, 300.0),
+            space: Affine::IDENTITY,
+        }
+    }
+
+    /// The names that `update` gives.
+    fn names(update: &TreeUpdate) -> Vec<&str> {
+        let nodes = update.nodes.iter();
+        nodes.filter_map(|(_, node)| node.label()).collect()
+    }
+
+    #[test]
+    fn a_window_asked_before_its_first_frame_is_told_whole_after_it() {
+        let (mut ui, _) = interface();
+        let mut readers = Readers::new(TargetId::MAIN);
+        // No one reads it: nothing is told, whatever is drawn.
+        readers.framed();
+        assert_eq!(readers.update(&mut ui, window("one")), None);
+
+        let mut readers = Readers::new(TargetId::MAIN);
+        readers.told(&mut ui, Reads::Tree);
+        assert_eq!(readers.update(&mut ui, window("one")), None);
+        ui.frame(TargetId::MAIN);
+        readers.framed();
+        let whole = readers.update(&mut ui, window("one")).expect("the tree");
+        assert!(whole.tree.is_some());
+        assert_eq!(names(&whole), ["one", "Go"]);
+        // Nothing ran since.
+        assert_eq!(readers.update(&mut ui, window("one")), None);
+        // Asked again by another reader, at rest: whole again, without a frame.
+        readers.told(&mut ui, Reads::Tree);
+        let again = readers.update(&mut ui, window("one")).expect("the tree");
+        assert_eq!(names(&again), ["one", "Go"]);
+    }
+
+    #[test]
+    fn a_window_whose_title_box_or_scale_changes_at_rest_is_told_again() {
+        let (mut ui, _) = interface();
+        let mut readers = Readers::new(TargetId::MAIN);
+        readers.told(&mut ui, Reads::Tree);
+        ui.frame(TargetId::MAIN);
+        readers.framed();
+        assert!(readers.update(&mut ui, window("one")).is_some());
+        let mut now = window("two");
+        let renamed = readers.update(&mut ui, now.clone()).expect("its title");
+        assert!(renamed.tree.is_none());
+        assert_eq!(names(&renamed), ["two"]);
+        now.bounds = Rect::new(24.0, 24.0, 376.0, 276.0);
+        let moved = readers.update(&mut ui, now.clone()).expect("its box");
+        assert_eq!(moved.nodes[0].1.bounds(), Some(now.bounds));
+        now.space = Affine::scale(0.5);
+        let scaled = readers.update(&mut ui, now.clone()).expect("its scale");
+        assert_eq!(scaled.nodes[0].1.transform(), Some(&now.space));
+        assert_eq!(readers.update(&mut ui, now), None);
+    }
+
+    /// The interface holds 64 readers of its meaning at once: a window that closes, or that no one
+    /// reads any more, leaves its own.
+    #[test]
+    fn what_reads_no_more_is_let_go_of_the_interface() {
+        let (mut ui, _) = interface();
+        ui.frame(TargetId::MAIN);
+        for each in 0..200 {
+            let mut readers = Readers::new(TargetId::MAIN);
+            readers.framed();
+            readers.told(&mut ui, Reads::Tree);
+            assert!(
+                readers.update(&mut ui, window("one")).is_some(),
+                "the interface holds no more reader after {each}"
+            );
+            if each % 2 == 0 {
+                readers.told(&mut ui, Reads::Gone);
+            } else {
+                readers.closes(&mut ui);
+            }
+            readers.framed();
+            assert_eq!(readers.update(&mut ui, window("two")), None);
+        }
+    }
+}
