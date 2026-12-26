@@ -63,7 +63,7 @@ pub(super) struct PersonRoots {
 }
 
 /// An element that asks something of the person alone ([`Element::guarded`](super::Element::guarded)).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Guard {
     element: ElementId,
     /// Where its target's last frame showed it.
@@ -78,6 +78,25 @@ struct Guard {
     /// holds uncovered it or was pressed over it. What the layers hold does not wait for it: the
     /// person is at work there.
     uncovered: Option<Instant>,
+    /// The menus that do not wait with the rest of it.
+    spared: Option<Spared>,
+}
+
+/// The menus that led to a submenu that closed: the person goes on in them, while what lies beside
+/// them waits for half a second.
+#[derive(Clone, Debug)]
+struct Spared {
+    menus: Vec<ElementId>,
+    /// The time from which what they hold takes actions: what the guard said before.
+    from: Instant,
+}
+
+impl Guard {
+    /// Takes no action before `until`, the menus spared before included.
+    fn wait(&mut self, until: Instant) {
+        self.from = self.from.map(|from| until.max(from));
+        self.spared = None;
+    }
 }
 
 /// What lies over a guarded element: a modal root, wherever it stands, and the boxes of it that the
@@ -187,7 +206,14 @@ impl Ui {
     pub(super) fn takes_action(&self, id: ElementId, origin: Origin) -> bool {
         let mut guards = self.guards_of(id).peekable();
         if guards.peek().is_some() {
-            let acts = |guard: &Guard| guard.from.is_some_and(|from| self.now >= from);
+            let acts = |guard: &Guard| {
+                let spared = guard.spared.as_ref().filter(|spared| {
+                    let mut holding = self.holding(id);
+                    holding.any(|(each, _)| spared.menus.contains(&each))
+                });
+                let from = spared.map(|spared| spared.from).or(guard.from);
+                from.is_some_and(|from| self.now >= from)
+            };
             return !origin.is_agent() && guards.all(acts);
         }
         let Some(root) = self.person_root_of(id) else {
@@ -220,11 +246,17 @@ impl Ui {
 
     /// Whether a press of the pointer on `id` may be meant for a layer that the guarded element
     /// holding `id` opened, and that lay there less than half a second ago.
-    pub(super) fn just_uncovered(&self, id: ElementId) -> bool {
+    fn just_uncovered(&self, id: ElementId) -> bool {
         self.guards_of(id).any(|guard| {
             guard.uncovered.is_some_and(|from| self.now < from)
                 && self.root_of(guard.element) == self.root_of(id)
         })
+    }
+
+    /// Whether the pointer's press, or its wheel, on `id` acts now: neither before its half second
+    /// passed, nor just after a layer that it holds uncovered it.
+    pub(super) fn takes_pointer_now(&self, id: ElementId) -> bool {
+        self.may_change(id) && !self.just_uncovered(id)
     }
 
     /// Whether what the origin of what the interface does now asks of `id` is allowed
@@ -325,6 +357,7 @@ impl Ui {
                     from: None,
                     covered: Covered::default(),
                     uncovered: None,
+                    spared: None,
                 });
                 self.mark_paint(id);
             }
@@ -375,7 +408,7 @@ impl Ui {
             let on_it = held.is_some_and(|id| self.root_of(id) == self.root_of(element));
             let guard = &mut self.persons.guards[at];
             if held.is_none() {
-                guard.from = guard.from.map(|from| again.max(from));
+                guard.wait(again);
             } else if !on_it {
                 guard.uncovered = guard.uncovered.max(Some(again));
             }
@@ -412,6 +445,7 @@ impl Ui {
                 || covered.by_others != Rect::default() && covered.by_others != covers.by_others;
             if from.is_none() || shown != rect || uncovered {
                 guard.from = Some(ready);
+                guard.spared = None;
                 self.drop_press_in(element);
             } else if !holds(covers.by_own, covered.by_own) {
                 guard.uncovered = Some(ready);
@@ -452,18 +486,56 @@ impl Ui {
     /// `target`'s window took the focus, or a layer of its closed by the person's act or gave the
     /// focus back: what it guards takes no action for half a second again, so that the click that
     /// brought the window forward or closed a menu, or a second press of Enter, answers nothing; but
-    /// what holds `stays`, an element that the person is still at work beside.
-    pub(super) fn guards_wait_again(&mut self, target: TargetId, stays: Option<ElementId>) {
+    /// what `menus` hold, where the person goes on.
+    pub(super) fn guards_wait_again(&mut self, target: TargetId, menus: &[ElementId]) {
         let again = self.now + PERSON_ROOT_DELAY;
         for at in 0..self.persons.guards.len() {
-            let element = self.persons.guards[at].element;
-            if stays.is_some_and(|id| self.holding(id).any(|(each, _)| each == element)) {
+            if self.target_of(self.persons.guards[at].element) != Some(target) {
                 continue;
             }
-            if self.target_of(element) == Some(target)
-                && let Some(from) = &mut self.persons.guards[at].from
-            {
-                *from = again.max(*from);
+            let guard = &mut self.persons.guards[at];
+            let Some(from) = guard.from else {
+                continue;
+            };
+            // What the menus said before this wait, or before the one that spared them.
+            let spared = guard.spared.take();
+            let before = spared
+                .filter(|spared| menus.iter().all(|menu| spared.menus.contains(menu)))
+                .map_or(from, |spared| spared.from);
+            guard.wait(again);
+            if !menus.is_empty() {
+                guard.spared = Some(Spared {
+                    menus: menus.to_vec(),
+                    from: before,
+                });
+            }
+        }
+    }
+
+    /// The layer `layer` of `target` is about to close: what it covers waits at once, since a click
+    /// meant for it may come before the next frame ([`Ui::guards_laid_out`]).
+    pub(super) fn guards_wait_under(&mut self, target: TargetId, layer: ElementId) {
+        let modal = self
+            .node(layer)
+            .and_then(|node| node.layer.as_ref())
+            .is_some_and(|held| held.layer.modal);
+        let over = self.rect(layer).unwrap_or_default();
+        let again = self.now + PERSON_ROOT_DELAY;
+        for at in 0..self.persons.guards.len() {
+            let Guard { element, rect, .. } = self.persons.guards[at];
+            let covers = over.x < rect.x + rect.width
+                && rect.x < over.x + over.width
+                && over.y < rect.y + rect.height
+                && rect.y < over.y + over.height;
+            if !(modal || covers) || self.target_of(element) != Some(target) {
+                continue;
+            }
+            let own = !modal && self.holding(layer).any(|(each, _)| each == element);
+            let guard = &mut self.persons.guards[at];
+            if own {
+                guard.uncovered = guard.uncovered.max(Some(again));
+            } else {
+                guard.wait(again);
             }
         }
     }
@@ -475,7 +547,7 @@ impl Ui {
         let holding: Vec<ElementId> = self.guards_of(id).map(|guard| guard.element).collect();
         for guard in &mut self.persons.guards {
             if holding.contains(&guard.element) {
-                guard.from = guard.from.map(|from| again.max(from));
+                guard.wait(again);
             }
         }
     }

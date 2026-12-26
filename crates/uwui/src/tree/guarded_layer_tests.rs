@@ -2,14 +2,14 @@
 //! hand for the person who works in them.
 
 use slime_color::LinearColor;
-use slime_input::{ButtonState, NamedKey};
+use slime_input::{ButtonState, MouseButton, NamedKey, ScrollDelta};
 use uwui_agent::interface::Action as AgentAction;
 
 use super::guarded_control_tests::{AGENT, Shown, sized};
 use super::{Along, Element, ElementId, ItemMark, Layer, Place, Side};
 use crate::action::{Action, ActionKind, Origin};
 use crate::display::ImageKey;
-use crate::host::Person as _;
+use crate::host::{Person as _, TargetId};
 use crate::style::{Dimension, FlexDirection, StyleBuilder};
 
 fn beside(element: ElementId, side: Side) -> Layer {
@@ -17,6 +17,19 @@ fn beside(element: ElementId, side: Side) -> Layer {
         element,
         side,
         along: Along::Start,
+    };
+    Layer {
+        place,
+        modal: false,
+        dismiss: true,
+    }
+}
+
+/// A layer that lies over `element`.
+fn layer_over(element: ElementId) -> Layer {
+    let place = Place::At {
+        over: element,
+        point: [0.0, 0.0],
     };
     Layer {
         place,
@@ -57,6 +70,12 @@ fn open_menu(shown: &mut Shown, key: &str, layer: Layer, items: &[(&str, bool, b
         });
     });
     shown.frame();
+}
+
+/// Whether the program reads a press of `id` since the last call.
+fn pressed(shown: &mut Shown, id: ElementId) -> bool {
+    let mut actions = shown.ui.take_actions().into_iter();
+    actions.any(|action| action.element == Some(id) && action.kind == ActionKind::Press)
 }
 
 /// The menu of a guarded button, the submenu of its item `A` open for a second, beside `B`, which
@@ -108,6 +127,107 @@ fn the_person_goes_on_in_a_guarded_menu_as_its_submenu_closes() {
     shown.key(NamedKey::ArrowDown);
     shown.key(NamedKey::ArrowRight);
     assert!(shown.values().contains(&ActionKind::Press), "the keys");
+
+    // Two submenus, one from the other: closed together by a rest on an item of the first menu, or
+    // one by one by the click itself.
+    for rests in [true, false] {
+        let mut shown = menu_and_submenu();
+        let a = shown.at("menu/menu/A");
+        shown.ui.remove(shown.at("sub"));
+        let layer = beside(a, Side::End);
+        open_menu(&mut shown, "sub", layer, &[("X", true, false)]);
+        let x = shown.at("sub/menu/X");
+        let layer = beside(x, Side::End);
+        open_menu(&mut shown, "deeper", layer, &[("one", false, false)]);
+        shown.wait();
+        shown.wait();
+        let c = shown.at("menu/menu/C");
+        if rests {
+            shown.point_at(c);
+            shown.frame();
+            shown.after(300);
+            assert!(shown.ui.element_by_path("sub").is_none(), "both close");
+        }
+        shown.click(c);
+        let told = shown.values();
+        assert!(told.contains(&ActionKind::Press), "after a rest: {rests}");
+    }
+}
+
+/// But the click or the key that closes a menu presses nothing that lies beside the menus: a guarded
+/// pane that holds a bar and a button, a popover that holds a menu and one.
+#[test]
+fn what_closes_a_menu_presses_nothing_beside_it() {
+    for by_key in [false, true] {
+        let mut shown = Shown::building(600, |children| {
+            children.add("pane", Element::container().guarded(1), |pane| {
+                pane.add("bar", Element::menu_bar(), |bar| {
+                    let item = Element::menu_item("File", "", ItemMark::Submenu);
+                    bar.add("File", sized(item), |_| {});
+                });
+                pane.add("keep", sized(Element::button("Keep")), |_| {});
+            });
+        });
+        shown.wait();
+        let (keep, file) = (shown.at("main/pane/keep"), shown.at("main/pane/bar/File"));
+        if by_key {
+            shown.ui.set_focus(Some(keep));
+            shown.key(NamedKey::F10);
+            shown.key(NamedKey::Enter);
+        } else {
+            shown.click(file);
+        }
+        let layer = beside(file, Side::Below);
+        open_menu(&mut shown, "menu", layer, &[("C", false, false)]);
+        shown.wait();
+        shown.wait();
+        shown.values();
+        if by_key {
+            shown.key(NamedKey::Enter);
+            shown.after(100);
+            assert_eq!(shown.ui.focus(), Some(keep), "the focus comes back");
+            shown.values();
+            shown.key(NamedKey::Enter);
+        } else {
+            shown.click(keep);
+        }
+        assert!(shown.ui.element_by_path("menu").is_none(), "closed");
+        assert!(!pressed(&mut shown, keep), "by a key: {by_key}");
+        shown.frame();
+        shown.wait();
+        shown.click(keep);
+        assert!(pressed(&mut shown, keep), "later, by a key: {by_key}");
+    }
+
+    let mut shown = Shown::of(600, sized(Element::button("Answer")).guarded(1));
+    shown.wait();
+    let it = shown.it();
+    let popover = |s: StyleBuilder| s.direction(FlexDirection::Column);
+    let root = shown
+        .ui
+        .open_layer("popover", beside(it, Side::Below), popover);
+    shown.ui.build(root, 1, |children| {
+        children.add("menu", Element::menu(), |menu| {
+            let item = Element::menu_item("A", "", ItemMark::Submenu);
+            menu.add("A", sized(item), |_| {});
+        });
+        children.add("keep", sized(Element::button("Keep")), |_| {});
+    });
+    shown.frame();
+    shown.wait();
+    let (a, keep) = (shown.at("popover/menu/A"), shown.at("popover/keep"));
+    shown.click(a);
+    open_menu(
+        &mut shown,
+        "sub",
+        beside(a, Side::End),
+        &[("one", false, false)],
+    );
+    shown.wait();
+    shown.wait();
+    shown.click(keep);
+    assert!(shown.ui.element_by_path("sub").is_none(), "closed");
+    assert!(!pressed(&mut shown, keep), "beside a menu in a popover");
 }
 
 /// A panel of a guarded element, which the person drags off it: put where it is let go.
@@ -194,16 +314,7 @@ fn a_click_meant_for_a_note_does_not_press_what_opened_it() {
         let it = shown.it();
         shown.click(it);
         assert_eq!(shown.values(), [ActionKind::Press]);
-        let place = Place::At {
-            over: it,
-            point: [0.0, 0.0],
-        };
-        let layer = Layer {
-            place,
-            modal: false,
-            dismiss: true,
-        };
-        let root = open(&mut shown, "note", layer, &[]);
+        let root = open(&mut shown, "note", layer_over(it), &[]);
         shown.ui.build(root, 2, |children| {
             children.add("said", sized(Element::label("Said")), |_| {});
         });
@@ -225,6 +336,81 @@ fn a_click_meant_for_a_note_does_not_press_what_opened_it() {
         shown.wait();
         shown.click(it);
         assert_eq!(shown.values(), [ActionKind::Press], "later");
+    }
+}
+
+/// But a note of a guarded button that goes keeps nothing waiting in another layer of the button's.
+#[test]
+fn a_note_that_goes_leaves_the_other_layers_of_its_opener_at_hand() {
+    let mut shown = Shown::of(600, sized(Element::button("Answer")).guarded(1));
+    shown.wait();
+    let it = shown.it();
+    shown.click(it);
+    let note = open(&mut shown, "note", layer_over(it), &[]);
+    shown.ui.build(note, 2, |children| {
+        children.add("said", sized(Element::label("Said")), |_| {});
+    });
+    open(&mut shown, "popover", beside(it, Side::End), &["keep"]);
+    shown.wait();
+    shown.wait();
+    shown.ui.remove(note);
+    let keep = shown.at("popover/keep");
+    shown.click(keep);
+    assert!(pressed(&mut shown, keep), "before the next frame");
+    shown.frame();
+    shown.click(keep);
+    assert!(pressed(&mut shown, keep), "after it");
+}
+
+/// Nor does a note give the guarded surface that it uncovered any part of a press, the menu of the
+/// second button, or the wheel, while the surface may have been pressed for it.
+#[test]
+fn what_is_meant_for_a_note_reaches_no_surface_under_it() {
+    let surface = sized(Element::surface(ImageKey(1))).guarded(1);
+    let mut shown = Shown::of(600, surface);
+    shown.wait();
+    let it = shown.it();
+    let root = open(&mut shown, "note", layer_over(it), &[]);
+    shown.ui.build(root, 2, |children| {
+        children.add("said", sized(Element::label("Said")), |_| {});
+    });
+    shown.frame();
+    shown.wait();
+    shown.wait();
+    shown.ui.remove(root);
+    shown.frame();
+    for later in [false, true] {
+        shown.click(it);
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            shown.ui.pointer_button(MouseButton::Right, state);
+        }
+        shown.ui.wheel(ScrollDelta::Lines { x: 0.0, y: 1.0 });
+        assert_eq!(shown.values().is_empty(), !later, "later: {later}");
+        shown.wait();
+    }
+
+    // The second button asks for no menu either, on what is no surface.
+    let mut shown = Shown::of(600, sized(Element::button("Answer")).guarded(1));
+    shown.wait();
+    let it = shown.it();
+    shown.click(it);
+    shown.values();
+    let root = open(&mut shown, "note", layer_over(it), &[]);
+    shown.ui.build(root, 2, |children| {
+        children.add("said", sized(Element::label("Said")), |_| {});
+    });
+    shown.frame();
+    shown.wait();
+    shown.wait();
+    shown.ui.remove(root);
+    shown.point_at(it);
+    for told in [0, 1] {
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            shown.ui.pointer_button(MouseButton::Right, state);
+        }
+        assert_eq!(shown.values().len(), told);
+        shown.frame();
+        shown.wait();
     }
 }
 
@@ -275,6 +461,13 @@ fn no_agent_acts_in_a_layer_whose_opener_is_gone() {
         assert_eq!(shown.ui.focus(), focus, "{path}");
         let fault = shown.asked(path, action).expect_err(path);
         assert!(fault.message.contains("is gone"), "{path}: {fault:?}");
+        // Nor through the focus that the layer holds.
+        shown.ui.set_focus(Some(id));
+        if shown.ui.focus() == Some(id) {
+            for action in [AgentAction::Accept, AgentAction::Next, AgentAction::Cancel] {
+                shown.asked("", action).expect_err(path);
+            }
+        }
         assert_eq!(shown.values(), [], "{path}");
         shown.frame();
         assert!(shown.ui.element_by_path(path).is_none(), "{path}");
@@ -384,4 +577,80 @@ fn a_key_meant_for_a_layer_that_an_agent_closed_answers_nothing() {
     shown.wait();
     shown.key(NamedKey::Enter);
     assert_eq!(shown.values(), [ActionKind::Press]);
+}
+
+/// The person comes to a bar's menu from what is guarded, by F10: an agent that closes the menu sends
+/// their next Enter to nothing; and where it cannot close it, it leaves them the focus.
+#[test]
+fn an_agent_in_a_bar_s_menu_sends_no_key_to_what_is_guarded() {
+    for guarded_submenu in [false, true] {
+        let mut shown = Shown::building(600, |children| {
+            children.add("bar", Element::menu_bar(), |bar| {
+                let item = Element::menu_item("File", "", ItemMark::Submenu);
+                bar.add("File", sized(item), |_| {});
+            });
+            children.add("keep", sized(Element::button("Keep")).guarded(1), |_| {});
+        });
+        shown.wait();
+        let (keep, file) = (shown.at("main/keep"), shown.at("main/bar/File"));
+        shown.ui.set_focus(Some(keep));
+        shown.key(NamedKey::F10);
+        shown.key(NamedKey::Enter);
+        // To the side of the bar, over nothing that is guarded.
+        let layer = beside(file, Side::End);
+        let items = [("A", true, guarded_submenu), ("C", false, false)];
+        open_menu(&mut shown, "menu", layer, &items);
+        shown.wait();
+        shown.wait();
+        if guarded_submenu {
+            shown.key(NamedKey::ArrowRight);
+            let a = shown.at("menu/menu/A");
+            open_menu(
+                &mut shown,
+                "sub",
+                beside(a, Side::End),
+                &[("one", false, false)],
+            );
+            shown.wait();
+            shown.wait();
+        }
+        let focus = shown.ui.focus();
+        let _ = shown.asked("menu/menu/C", AgentAction::Press);
+        shown.after(100);
+        shown.values();
+        let expected = if guarded_submenu { focus } else { Some(keep) };
+        assert_eq!(shown.ui.focus(), expected, "guarded: {guarded_submenu}");
+        shown.key(NamedKey::Enter);
+        assert!(!pressed(&mut shown, keep), "guarded: {guarded_submenu}");
+    }
+}
+
+/// A click meant for a list that lies over what is guarded, which an agent has just closed, before the
+/// next frame: it answers nothing.
+#[test]
+fn a_click_meant_for_a_layer_that_an_agent_closed_answers_nothing() {
+    let mut shown = Shown::building(600, |children| {
+        let column = Element::container().style(|s| s.direction(FlexDirection::Column));
+        children.add("column", column, |children| {
+            let list = Element::choice(["a", "b", "c"], 0);
+            children.add("other", sized(list), |_| {});
+            children.add("keep", sized(Element::button("Keep")).guarded(1), |_| {});
+        });
+    });
+    shown.wait();
+    let press = AgentAction::Press;
+    assert_eq!(shown.asked("main/column/other", press.clone()), Ok(()));
+    shown.frame();
+    shown.wait();
+    shown.wait();
+    let keep = shown.at("main/column/keep");
+    let [x, y] = shown.point_at(keep);
+    assert_ne!(shown.ui.element_at(TargetId::MAIN, x, y), Some(keep));
+    assert_eq!(shown.asked("main/column/other", press), Ok(()));
+    shown.click(keep);
+    assert!(!pressed(&mut shown, keep));
+    shown.wait();
+    shown.wait();
+    shown.click(keep);
+    assert!(pressed(&mut shown, keep), "later");
 }

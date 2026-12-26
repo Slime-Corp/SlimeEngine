@@ -703,7 +703,7 @@ fn act(ui: &mut Ui, path: &str, action: &AgentAction, origin: Origin) -> Result<
     if moves_focus
         && ui
             .focus_in(target)
-            .is_some_and(|focus| ui.is_persons(focus) || ui.is_guarded(focus))
+            .is_some_and(|focus| ui.kept_from_agents(focus))
     {
         return Err(
             "the person's focus is on what is the person's alone: no agent moves it or acts \

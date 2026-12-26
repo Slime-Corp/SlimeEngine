@@ -462,6 +462,9 @@ impl Ui {
                     .retain(|&held| held != button);
                 self.interaction.of_mut(t).held.push(button);
                 let element = self.element_at(t, x, y);
+                if element.is_some_and(|id| !self.takes_pointer_now(id)) {
+                    return true;
+                }
                 let scale = element.map_or(1.0, |id| self.scale_of(id));
                 self.queue(
                     element,
@@ -512,7 +515,7 @@ impl Ui {
                 };
                 // A press on a person's root that takes no action yet is taken, and acts at no
                 // release: it was meant for what stood there before.
-                if !self.may_change(target) || self.just_uncovered(target) {
+                if !self.takes_pointer_now(target) {
                     return true;
                 }
                 self.interaction.of_mut(t).captured = Some(target);
@@ -628,11 +631,11 @@ impl Ui {
             None => self.surface_under_pointer(t),
         };
         if let (Some(surface), Some(pointer)) = (surface, self.interaction.of(t).pointer) {
-            let at = self.on_surface(surface, pointer);
-            self.queue(
-                Some(surface),
-                ActionKind::Surface(SurfaceInput::Wheel { delta, at }),
-            );
+            if self.takes_pointer_now(surface) {
+                let at = self.on_surface(surface, pointer);
+                let wheel = SurfaceInput::Wheel { delta, at };
+                self.queue(Some(surface), ActionKind::Surface(wheel));
+            }
             return true;
         }
         let Some(target) =
@@ -799,9 +802,7 @@ impl Ui {
                     Some((surface, _)) => surface,
                     None => match self.surface_under_pointer(t) {
                         // Taken, with its release, and told to no one.
-                        Some(surface)
-                            if !self.may_change(surface) || self.just_uncovered(surface) =>
-                        {
+                        Some(surface) if !self.takes_pointer_now(surface) => {
                             let held = &mut self.interaction.of_mut(t).held;
                             held.retain(|&each| each != button);
                             held.push(button);
@@ -1037,11 +1038,17 @@ impl Ui {
         input.focus.map(|id| (id, input.focus_by))
     }
 
-    /// Gives `t`'s focus back to what held it, in the name of who gave it.
+    /// Gives `t`'s focus back to what held it, in the name of who gave it. Where an agent has it done,
+    /// what guards the element waits: the person's next key was meant for what the agent closed.
     pub(super) fn focus_back(&mut self, t: TargetId, back: Option<Focused>) {
         match back {
             Some((id, by)) => self.as_origin(by, |ui| ui.focus_on(t, Some(id))),
             None => self.focus_on(t, None),
+        }
+        if self.interaction.origin.is_agent()
+            && let Some(focus) = self.interaction.of(t).focus
+        {
+            self.guards_wait_for_focus(focus);
         }
     }
 

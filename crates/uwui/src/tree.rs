@@ -1044,9 +1044,12 @@ impl Element {
     /// its window took the focus, since what covered it was pressed, moved or went, or since a layer
     /// of its window, a tooltip aside, was dismissed or gave the focus back, so that a click or a key
     /// meant for something else answers nothing: nor does a press begun before then, however late it
-    /// is let go, nor a key held, nor what a press dragged. A submenu that closes keeps the menu that
-    /// opened it at work; and a layer that it holds, pressed or gone where it covered the element, has
-    /// only the pointer's presses on the element itself wait, not what the person does in its layers.
+    /// is let go, nor a key held, nor what a press dragged. A submenu that closes keeps the menus that
+    /// led to it at work, not what lies beside them; and a layer that it holds, pressed or gone where
+    /// it covered the element, has only the pointer on the element itself wait, not what the person
+    /// does in its layers. A layer that an agent closes makes only what it covered wait, and what
+    /// takes the focus back: an agent whose own list lies over the element can still keep it waiting,
+    /// by opening and closing it, never answer it.
     /// A layer has no half second of its own: its buttons act as soon as it shows or is uncovered,
     /// where the element's own time passed. A program that opens one under the pointer by itself
     /// guards what it holds. A control that takes no action yet keeps what it shows; a field keeps
