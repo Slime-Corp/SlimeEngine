@@ -7041,3 +7041,23 @@ What TSF and the methods take is theirs, and was not measured: a hosted machine 
 
 On those machines, the 18 tests of `tsf` take about 2.2 s, and the one that types with Microsoft's
 Japanese method 5 to 8 s.
+
+CI's jobs on 2026-12-26, on the pull request (`8841c018`) then on `main` (`7e9e87ff`), the same code:
+
+| Job | Pull request | `main` |
+|---|---|---|
+| `check (headless)` | 12 min 17 s | 15 min 14 s |
+| `check (windowed)` | 12 min 31 s | 13 min 11 s |
+| `check (game)` | 9 min 23 s | 12 min 51 s |
+| `check (lint)` | 13 min 1 s | 8 min 30 s |
+| `windows (host)` | 9 min 42 s | 10 min 52 s |
+| `windows (tests)` | 16 min 16 s | 17 min 52 s |
+| `windows-release` | 17 min 58 s | 17 min 40 s |
+| `macos` | 14 min 32 s | 15 min 30 s |
+| `compositors (yuna)` | 16 min 50 s | 19 min 3 s |
+| `compositors (sway)` | 19 min 20 s | 16 min 31 s |
+| `compositors (kwin)` | 14 min 2 s | 13 min 49 s |
+| `compositors (mutter)` | 16 min 25 s | 15 min 12 s |
+| `compositors (x11)` | 16 min 39 s | 18 min 3 s |
+
+All within the limit of 20 minutes. The new tests run in `windows (host)`.
