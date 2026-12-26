@@ -5512,8 +5512,8 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     drawn, taking input and the focus, giving its meaning and actions, carrying a theme's parts and
     states; its kind registered for layouts and style sheets, its styles declared outside uwui;
     items keyed by what they show, their state following the key, and what two equal keys do; the
-    kinds of change and what the display list keeps across frames between `uwui` and `uwui-render`,
-    meaning kept with what is kept; what reading a signal of a scope disposed does; how long
+    kinds of change, with room for a display list kept across frames later, the meaning computed from
+    the tree; what reading a signal of a scope disposed does; how long
     `Ui::build` stays public. Text and pointers as ADR-0284 and ADR-0285 shaped them.
 - **Done when.** The owner has validated the contract's ADRs. On the prototype: what a person typed
   and composed in a row follows its item through a reorder; the moving indicator draws one element
@@ -5531,7 +5531,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   with what counts as an answer.
 - **Done** on 2026-12-26.
   - The profile, in [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#one-value-of-the-inspector-changed-2026-12-26):
-    the editor's window holds its budget five times over without signals; most of a large tree's frame
+    the editor's window holds its budget without signals; most of a large tree's frame
     goes to texts that a clip hides whole.
   - The survey, [its section 11](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#11-what-an-element-is-a-programs-widget-an-items-identity-what-is-drawn-again):
     eighteen references.
@@ -5539,7 +5539,8 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     keeps to what measures, draws or takes text; the cause of a change goes through signals; the tree,
     not the widget, judges that a person types; things drawn by the thousand are elements first.
   - Left to [U1](#u1--two-faults-of-uwui-settled-before-the-prototype): two faults of `main`,
-    [in the debt](debt.md).
+    [in the debt](debt.md). A third, a row that an agent scrolls away while a person types in it, is
+    the contract's.
   - Not measured: a modest laptop, the GPU's time and power. The machine was not quiet: the load is
     written beside the figures.
 
@@ -5567,7 +5568,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
 - **First.** The signals of `m6d1c-bench` (`benches/src/prototypes/signals`, `Ui::change`) brought onto
   `main`: 966 commits apart, with conflicts in `uwui`'s tree, layout and painting.
 - **Done when.** Each step's question has an answer in the draft, a figure or a test behind it; or the
-  trait fell, and the owner was told.
+  trait or the rules fell, and the owner was told.
 
 ### E1c — The five other cases, Yuna, the decisions
 
