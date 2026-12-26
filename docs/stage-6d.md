@@ -3984,6 +3984,9 @@ check no longer waits for the owner nor for a virtual machine.
   - `tests/tsf.rs` plays a method through the real TSF; another test types with Microsoft's Japanese
     method. Both run on CI's Windows. Of 28 faults put in on purpose, a test sees each,
     one of them some twice in a hundred of its runs: a composition left to end with its document.
+  - The closing review found what neither had: half a character beside what is composed panicked; an
+    installer that ends the run, or a host that panics, within a loop that a method runs, never came out
+    of it; a method that insists on its caret held the run. Each has its test.
   - Not tried: dictation, without a microphone there; Bopomofo, which composes nothing in that machine's
     Notepad either; a second screen and other scales.
 

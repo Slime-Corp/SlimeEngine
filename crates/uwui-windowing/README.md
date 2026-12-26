@@ -320,10 +320,11 @@ input method on the run's own thread, through Windows' text services, and a pers
 a desktop whose foreground a new window takes, as CI's runner has: it types there. No input method of
 Windows' is in use on it: it would take the test's keys. It checks:
 
-- what is composed, its caret and its clause, accepted, and an emoji written alone, each edit whole;
+- what is composed, its caret and its selection, accepted, and an emoji written alone, each edit whole;
   a word corrected away from the caret, a selection deleted; an edit that no message brings;
 - the keys that the method takes and those that it leaves, all pressed at once, written in their
-  order; the host turning while the method reads the messages itself, and the run ended there;
+  order; the host turning while the method reads the messages itself, and the run ended there by the
+  host, its panic or an installer; a method that moves its caret back each time, or edits as it is told;
 - what the program writes beside a composition, which goes on; a composition kept as the window, or
   another program, takes the keyboard, as a field starts or stops, in a secret, which has no method,
   and at the run's end; the method back after another program, or once the text services gave their

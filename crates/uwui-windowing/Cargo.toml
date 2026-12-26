@@ -99,7 +99,7 @@ objc2-quartz-core = { workspace = true, features = [
 [target.'cfg(windows)'.dependencies]
 # The Text Services Framework, by which input methods, the emoji panel and dictation write in a
 # field: COM's interfaces, which windows-sys holds none of, and the attribute that implements one
-# (ADR-0387).
+# (ADR-0389).
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

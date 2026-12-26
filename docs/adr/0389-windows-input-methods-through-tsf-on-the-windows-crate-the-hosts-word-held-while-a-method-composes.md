@@ -1,6 +1,6 @@
 # 0389. Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes
 
-- Status: Accepted
+- Status: Accepted; supersedes in part [0255](0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md) (the deletion around the caret)
 - Date: 2026-12-26
 
 ## Context
@@ -56,7 +56,14 @@ before the next key is read.
 - `TextEdit::write_after`, a text written after the caret, for a method that composes in the middle
   of a word: Korean's, writing the first syllable of two as a Chinese character.
 
-In uwui, `Input::DeleteAround` becomes `Input::EditAround`, which carries both last.
+In uwui, `Input::EditAround { before, after, selection, write_after, unit }` takes the place of
+`Input::DeleteAround`: it deletes `before` units before the selection, or before the composition while
+one is shown, and `after` units after it, then writes `write_after` there, which the caret stays
+before. The composition stays, and the selection unless `selection` deletes it. A count past the
+text's end stops there; one that ends inside a character deletes up to that character alone. One edit,
+which typing joins in one undo; the composition is taken out first and put back, so that the undo
+gives back the text without it. Android's count from the selection while composing is its host's to
+translate.
 
 ## Alternatives considered
 
@@ -83,8 +90,8 @@ In uwui, `Input::DeleteAround` becomes `Input::EditAround`, which carries both l
 - TSF does not start on a thread that the program put in COM's apartment of several threads: no
   method writes there.
 - Microsoft's Japanese and Chinese methods leave their text in place as the program ends their
-  composition, in the 14 cases logged; ADR-0387 says that they drop it. Its decision stands: the
-  layer writes what is composed itself, before the focus goes.
+  composition, in the 14 cases logged. The layer still writes what is composed itself, before the
+  focus goes: a method may do otherwise.
 - One place composes at a time; a second composition is refused.
 - What stays open is in [`debt.md`](../debt.md).
 

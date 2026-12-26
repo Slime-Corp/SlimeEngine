@@ -402,6 +402,9 @@ impl FieldCopy {
             return None;
         }
         let marked = self.whole(marked);
+        // Half a pair at the composition's edge, whose other half lies outside, stays half.
+        let within = |at: usize| at.clamp(composed.start, composed.end);
+        let marked = within(marked.start)..within(marked.end);
         let bytes = |at: usize| String::from_utf16_lossy(&self.units[composed.start..at]).len();
         Some(bytes(marked.start)..bytes(marked.end))
     }
@@ -759,13 +762,78 @@ mod tests {
         copy.write(1..2, &units("🎉"));
         let written = copy.fold().expect("an edit");
         assert_eq!((written.delete_before, written.commit.as_str()), (4, "🎉"));
-        // From one emoji to another that shares a half.
         copy.taken();
         copy.tell(&field("a😀|b"));
         assert_eq!(brought(&mut copy).0, vec![(1, 3, 3)]);
+        // From one emoji to another that shares its first half, then its second.
+        for other in ["a😁|b", "a🨁|b"] {
+            copy.tell(&field(other));
+            assert_eq!(brought(&mut copy).0, vec![(1, 3, 3)], "{other}");
+        }
         // Half a pair written alone takes the place of a character that is none.
         copy.write(3..3, &[0xD83C]);
         assert_eq!(copy.fold().expect("an edit").commit, "\u{FFFD}");
+    }
+
+    #[test]
+    fn half_a_pair_beside_what_is_composed_stays_out_of_it() {
+        // The first half before it, or the second after it.
+        for (text, at, composed) in [(0xD83D, 1, 0xDE00), (0xDE00, 0, 0xD83D)] {
+            let mut copy = FieldCopy::new(&field("|"));
+            copy.write(0..0, &[text]);
+            copy.compose(Some(at..at));
+            copy.write(at..at, &[composed]);
+            copy.mark(vec![Clause {
+                range: 0..1,
+                converted: true,
+            }]);
+            let edit = copy.fold().expect("an edit");
+            assert_eq!(edit.composing, "\u{FFFD}");
+            assert_eq!(edit.marked, Some(0..3));
+        }
+    }
+
+    #[test]
+    fn what_moves_without_a_text_is_told_where_an_edit_says_it() {
+        let mut copy = FieldCopy::new(&field("a|b"));
+        copy.compose(Some(1..1));
+        copy.write(1..1, &units("wxyz"));
+        assert_eq!(copy.fold().expect("an edit").marked, Some(4..4));
+        // Its caret alone, then its clauses alone, several of them converted.
+        copy.select(2..2);
+        let edit = copy.fold().expect("the caret");
+        assert_eq!((edit.composing.as_str(), edit.marked), ("wxyz", Some(1..1)));
+        let clause = |range, converted| Clause { range, converted };
+        copy.mark(vec![
+            clause(0..1, false),
+            clause(1..2, true),
+            clause(2..3, true),
+            clause(3..4, false),
+        ]);
+        assert_eq!(copy.fold().expect("the clauses").marked, Some(1..3));
+        assert_eq!(copy.fold(), None, "the same again");
+        // A caret put beside what is composed, which no edit says, is told back within it.
+        copy.mark(Vec::new());
+        copy.select(6..6);
+        assert_eq!(copy.fold().expect("no caret").marked, None);
+        assert!(copy.reselect(), "it moves");
+        assert_eq!(copy.selection(), 5..5);
+        assert!(!copy.reselect(), "once");
+    }
+
+    #[test]
+    fn a_selection_tells_its_moving_end() {
+        let told = |anchor, focus| TextField {
+            text: "abc".to_owned(),
+            anchor,
+            focus,
+            ..TextField::default()
+        };
+        let mut copy = FieldCopy::new(&told(2, 1));
+        assert_eq!((copy.selection(), copy.backward()), (1..2, true));
+        copy.compose(Some(1..2));
+        assert!(!copy.backward(), "a method's own selection");
+        assert!(!FieldCopy::new(&told(1, 2)).backward());
     }
 
     /// A generator of numbers that repeats from its seed: xorshift.

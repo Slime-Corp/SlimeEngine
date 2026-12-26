@@ -161,13 +161,15 @@ use crate::{
 /// The layer's own messages, all posted to its window of messages: another thread woke the loop
 /// (no parameter), a display's refresh came (the display's number, the refresh's count), the
 /// deadline passed (none), other windows cover a window or no longer do (the window's number, 1
-/// where covered), a read of the clipboard ended (none), an input method edited its text (none).
+/// where covered), a read of the clipboard ended (none), an input method edited its text (none), the
+/// input methods lose their text as the run ends (none).
 const WAKE: u32 = WM_APP;
 const SIGNAL: u32 = WM_APP + 1;
 const DEADLINE: u32 = WM_APP + 2;
 const COVERED: u32 = WM_APP + 3;
 const CLIPBOARD: u32 = WM_APP + 4;
 const TEXT: u32 = WM_APP + 5;
+const TEXTS_END: u32 = WM_APP + 6;
 /// The timer of the window of messages that a turn put off for input waits for.
 const PUT_OFF: usize = 1;
 /// Its timer that a copy refused by another program's open clipboard waits for.
@@ -529,8 +531,14 @@ impl Run {
         !self.modal.borrow().is_empty()
     }
 
-    /// Ends every modal loop that runs: a menu, a move, a resize.
+    /// Ends every modal loop that runs, for good: a menu, a move, a resize, and an input method's
+    /// own, which its text gone ends. By a message, as this may be called within a call of the text
+    /// services', which hold the text locked.
     fn end_modal(&self) {
+        if self.text_is_open() {
+            // SAFETY: the run's window of messages; no pointer is passed.
+            unsafe { PostMessageW(self.messages.get(), TEXTS_END, 0, 0) };
+        }
         let mut windows: Vec<HWND> = self.modal.borrow().iter().map(|&(hwnd, _)| hwnd).collect();
         windows.dedup();
         // SAFETY: calls of the windows' own thread; `EndMenu` ends the thread's menu, if any.
@@ -726,6 +734,10 @@ impl Run {
                 self.gather_text_focus();
                 Some(0)
             }
+            TEXTS_END => {
+                self.stop_texts();
+                Some(0)
+            }
             WM_TIMER if wparam == CLIPBOARD_AGAIN => {
                 self.clipboard.again(self.messages.get(), &self.wakes);
                 Some(0)
@@ -789,8 +801,6 @@ impl Run {
             Control::Exit => {
                 self.ended.set(true);
                 self.end_modal();
-                // An input method that lost its text ends its loop.
-                self.stop_texts();
             }
         }
     }

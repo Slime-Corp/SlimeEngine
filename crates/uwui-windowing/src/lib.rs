@@ -810,8 +810,9 @@ impl Layer<'_> {
     /// window before is over, and none of it that comes late reaches this field. A window has one
     /// field at most, the last started. Gives the start, which the edits name; none where the
     /// platform gives no input method, which the host then tells nothing more of the field: on
-    /// Wayland, a compositor without `text-input-v3`; on Windows, where its text services do not
-    /// start; on X11 and macOS, always yet. On Windows, the first call of the run starts them.
+    /// Wayland, a compositor without `text-input-v3`; on Windows, a secret, or where its text
+    /// services do not start; on X11 and macOS, always yet. On Windows, the first field that is no
+    /// secret starts them.
     pub fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
         if !self.platform.has(window) {
             return None;
@@ -821,8 +822,9 @@ impl Layer<'_> {
 
     /// The field that takes text in `window` changed, by `cause`: its text, its selection or its
     /// box; its purpose and its lines are those that it started with. The host tells it after the
-    /// input method's edits too, which it may have cut or refused; told often, it reaches the
-    /// platform once a turn, if anything differs. Nothing where no field takes text.
+    /// input method's edits too, which it may have cut or refused. Told often, it reaches a Wayland
+    /// compositor once a turn, if anything differs; Windows' text services at each call, what
+    /// differs alone. Nothing where no field takes text.
     pub fn update_text(&mut self, window: WindowId, field: TextField, cause: TextCause) {
         if self.platform.has(window) {
             self.platform.update_text(window, field, cause);

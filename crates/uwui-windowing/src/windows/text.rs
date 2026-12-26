@@ -152,10 +152,11 @@ impl Service {
                 )?,
             };
             let empty = manager.CreateDocumentMgr()?;
-            let client = manager.Activate()?;
             let source: ITfSource = manager.cast()?;
             let sink: ITfThreadMgrEventSink = Focus(Rc::downgrade(run)).into();
             let cookie = source.AdviseSink(&ITfThreadMgrEventSink::IID, &sink)?;
+            // Last: what fails before it leaves nothing to undo.
+            let client = manager.Activate()?;
             Ok(Self {
                 manager,
                 client,
@@ -179,10 +180,11 @@ impl Service {
             let owner: IUnknown = object.cast()?;
             manager.CreateContext(self.client, 0, &owner, &raw mut context, &raw mut edits)?;
             let context = context.ok_or(Error::from_hresult(TF_E_NOOBJECT))?;
-            manager.Push(&context)?;
             let source: ITfSource = context.cast()?;
             let sink: ITfTextEditSink = object.cast()?;
             let cookie = source.AdviseSink(&ITfTextEditSink::IID, &sink)?;
+            // Last: what fails before it leaves nothing to undo.
+            manager.Push(&context)?;
             Ok(Document {
                 window,
                 start,
@@ -225,9 +227,8 @@ impl Document {
     fn close(&self) {
         // SAFETY: the objects are alive, and the cookie is the one that the source gave.
         let closed = unsafe {
-            self.source
-                .UnadviseSink(self.cookie)
-                .and_then(|()| self.manager.Pop(TF_POPF_ALL))
+            let silent = self.source.UnadviseSink(self.cookie);
+            self.manager.Pop(TF_POPF_ALL).and(silent)
         };
         if let Err(error) = closed {
             tracing::debug!(%error, "a field's document did not close");
@@ -259,9 +260,10 @@ impl Texts {
 }
 
 impl Run {
-    /// The window `hwnd` opens: before any field takes text, no method takes its keys.
+    /// The window `hwnd` opens: before any field takes text, or where TSF does not start, no method
+    /// takes its keys.
     pub(super) fn text_window_opens(&self, hwnd: HWND) {
-        if self.texts.service.get().is_none() {
+        if self.texts.started().is_none() {
             // SAFETY: a live window of this thread; no context is named, which takes its own.
             unsafe { ImmAssociateContextEx(hwnd, std::ptr::null_mut(), 0) };
         }
@@ -278,14 +280,15 @@ impl Run {
             return None;
         }
         let started = self.texts.service.get_or_init(|| {
-            for window in self.windows() {
-                associate(window.hwnd());
-            }
-            Service::start(self)
+            let service = Service::start(self)
                 .inspect_err(|error| {
                     tracing::warn!(%error, "Windows' text services: an input method writes in no field");
                 })
-                .ok()
+                .ok()?;
+            for window in self.windows() {
+                associate(window.hwnd());
+            }
+            Some(service)
         });
         if started.is_none() {
             return None;

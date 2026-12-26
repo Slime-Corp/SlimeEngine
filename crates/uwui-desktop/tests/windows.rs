@@ -1502,7 +1502,7 @@ fn a_name_typed_into_the_field_is_the_row_that_add_makes() {
 }
 
 /// Microsoft's Japanese input method given to the session's programs, the one before given back
-/// when this drops.
+/// when this drops: it stays among those that the person may choose.
 struct Japanese {
     profiles: ITfInputProcessorProfileMgr,
     before: TF_INPUTPROCESSORPROFILE,

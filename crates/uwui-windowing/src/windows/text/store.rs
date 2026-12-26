@@ -48,6 +48,25 @@ pub(super) struct Looks {
     pub(super) attributes: ITfDisplayAttributeMgr,
 }
 
+impl Looks {
+    /// Whether the look that TSF numbers `look` is that of a clause being converted.
+    fn converted(&self, look: i32) -> Result<bool> {
+        let (mut info, mut look_of) = (None, TF_DISPLAYATTRIBUTE::default());
+        // SAFETY: the objects are alive, and each pointer is to a local that outlives its call;
+        // none is asked for the method's class.
+        unsafe {
+            let guid = self.categories.GetGUID(look.cast_unsigned())?;
+            let class = std::ptr::null_mut();
+            self.attributes
+                .GetDisplayAttributeInfo(&guid, &raw mut info, class)?;
+            info.ok_or(Error::from_hresult(E_FAIL))?
+                .GetAttributeInfo(&raw mut look_of)?;
+        }
+        let converted = [TF_ATTR_TARGET_CONVERTED, TF_ATTR_TARGET_NOTCONVERTED];
+        Ok(converted.contains(&look_of.bAttr))
+    }
+}
+
 /// One field's text, from its start to its end, which the run and TSF's object share.
 pub(super) struct Store {
     run: Weak<Run>,
@@ -71,7 +90,13 @@ pub(super) struct Store {
     unplaced: Cell<bool>,
     /// A message waits that leads to a turn.
     posted: Cell<bool>,
+    /// How many times TSF was told the selection since an edit of its own or a word of the host's.
+    told_back: Cell<u8>,
 }
+
+/// How many times the host's selection is told in a row to a method that moves it each time: it
+/// would hold the thread, no key read.
+const TOLD_BACK: u8 = 8;
 
 /// The object given to TSF, which stays on the windows' thread.
 #[implement(
@@ -104,6 +129,7 @@ impl Store {
             stale: Cell::new(false),
             unplaced: Cell::new(false),
             posted: Cell::new(false),
+            told_back: Cell::new(0),
         }
     }
 
@@ -117,7 +143,11 @@ impl Store {
             return None;
         }
         self.stale.set(true);
-        self.copy.borrow_mut().fold()
+        let edit = self.copy.borrow_mut().fold();
+        if edit.is_some() {
+            self.told_back.set(0);
+        }
+        edit
     }
 
     /// The edit that writes what is composed, as the field is left; none where nothing is.
@@ -138,6 +168,7 @@ impl Store {
         }
         self.copy.borrow_mut().tell(field);
         self.stale.set(true);
+        self.told_back.set(0);
         self.bring();
     }
 
@@ -162,7 +193,9 @@ impl Store {
                 }
             }
             let moved = self.copy.borrow_mut().reselect();
-            if moved && mask & TS_AS_SEL_CHANGE != 0 {
+            let told = self.told_back.get();
+            if moved && mask & TS_AS_SEL_CHANGE != 0 && told < TOLD_BACK {
+                self.told_back.set(told + 1);
                 // SAFETY: the sink is alive.
                 noted(unsafe { sink.OnSelectionChange() });
             }
@@ -269,22 +302,11 @@ impl Store {
                 let Some(look) = i32::try_from(&value).ok().filter(|look| *look != 0) else {
                     continue;
                 };
-                let guid = self.looks.categories.GetGUID(look.cast_unsigned())?;
-                let mut info = None;
-                let class = std::ptr::null_mut();
-                self.looks
-                    .attributes
-                    .GetDisplayAttributeInfo(&guid, &raw mut info, class)?;
-                let mut look = TF_DISPLAYATTRIBUTE::default();
-                info.ok_or(Error::from_hresult(E_FAIL))?
-                    .GetAttributeInfo(&raw mut look)?;
                 let within = |at: usize| at.clamp(composed.start, composed.end) - composed.start;
                 clauses.push(Clause {
                     range: within(extent.start)..within(extent.end),
-                    converted: matches!(
-                        look.bAttr,
-                        TF_ATTR_TARGET_CONVERTED | TF_ATTR_TARGET_NOTCONVERTED
-                    ),
+                    // TSF knows no look of a method that is not in use.
+                    converted: self.looks.converted(look).unwrap_or(false),
                 });
             }
         }

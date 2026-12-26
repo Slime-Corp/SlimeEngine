@@ -7009,3 +7009,15 @@ CI's jobs on 2026-12-26, on the pull request (`faf171d9`) then on `main` (`ad0b9
 Two passed the limit of 20 minutes on the pull request, `x11` among them, which runs none of the new
 tests: the runners' speed, as before ([`debt.md`](debt.md)). The input method's tests take 16 s in
 sway's.
+
+## M6d.8c, a key of Windows' input method, Ryzen 7 7800X3D
+
+What the layer keeps of a field for TSF (ADR-0389), alone, without Windows, in a release build, on
+2026-12-26: a key that composes, its edit told to the host, then the host's word taken, in a field of
+which 8,000 bytes are told. A key takes 16 to 21 µs, 54 µs at worst. The program that measured was
+thrown away.
+
+What TSF and the methods take is theirs, and was not measured: a hosted machine tells no speed.
+
+On those machines, the 18 tests of `tsf` take about 2.2 s, and the one that types with Microsoft's
+Japanese method 5 to 8 s.

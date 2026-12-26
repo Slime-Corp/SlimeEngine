@@ -38,21 +38,23 @@ use windows::Win32::UI::TextServices::{
     ITfCompositionSink_Impl, ITfContext, ITfContextComposition, ITfContextView, ITfDocumentMgr,
     ITfEditRecord, ITfEditSession, ITfEditSession_Impl, ITfInsertAtSelection, ITfRange,
     ITfRangeACP, ITfSource, ITfTextEditSink, ITfTextEditSink_Impl, ITfTextLayoutSink,
-    ITfTextLayoutSink_Impl, ITfThreadMgr, TF_AE_NONE, TF_DEFAULT_SELECTION, TF_ES_READWRITE,
-    TF_ES_SYNC, TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE, TfLayoutCode,
+    ITfTextLayoutSink_Impl, ITfThreadMgr, TF_AE_NONE, TF_DEFAULT_SELECTION, TF_ES_ASYNC,
+    TF_ES_READWRITE, TF_ES_SYNC, TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE, TfLayoutCode,
 };
 use windows::core::{BOOL, Interface, Ref, Result, implement};
 use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::UI::Input::Ime::ImmGetContext;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_HOME, VK_MENU,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CWPSTRUCT, CallNextHookEx, CreateWindowExW, DestroyWindow, DispatchMessageW,
-    GetForegroundWindow, GetWindowThreadProcessId, HC_ACTION, HHOOK, MSG, PM_REMOVE, PeekMessageW,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetWindowPos,
-    SetWindowsHookExW, UnhookWindowsHookEx, WH_CALLWNDPROC, WH_GETMESSAGE, WINDOWS_HOOK_ID,
-    WM_KEYDOWN, WM_NULL, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    ENDSESSION_CLOSEAPP, GetForegroundWindow, GetWindowThreadProcessId, HC_ACTION, HHOOK, MSG,
+    PM_REMOVE, PeekMessageW, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW,
+    SetForegroundWindow, SetWindowPos, SetWindowsHookExW, UnhookWindowsHookEx, WH_CALLWNDPROC,
+    WH_GETMESSAGE, WINDOWS_HOOK_ID, WM_ENDSESSION, WM_KEYDOWN, WM_NULL, WS_OVERLAPPEDWINDOW,
+    WS_VISIBLE,
 };
 
 /// How long the script waits for what a turn must show.
@@ -315,7 +317,11 @@ impl Stage {
         self.give(|host, _| host.method().list.get())
     }
 
-    fn until_listed(&self) {
+    /// Has the method compose, then open its list, within whose loop the run is from then on.
+    fn open_list(&self) {
+        self.give(|host, _| host.method().take_keys());
+        press("GH");
+        self.shows("[g]|");
         let limit = Instant::now() + LIMIT;
         while !self.lists() {
             assert!(Instant::now() < limit, "the method's list is not open");
@@ -694,22 +700,9 @@ impl Method {
                 let (mut text, mut count) = ([0; 4096], 0);
                 range.GetText(cookie, 0, &mut text, &raw mut count)?;
                 let count = usize::try_from(count).expect("a small count");
-                let mut selection = [TF_SELECTION::default()];
-                let mut fetched = 0;
-                context.GetSelection(
-                    cookie,
-                    TF_DEFAULT_SELECTION,
-                    &mut selection,
-                    &raw mut fetched,
-                )?;
-                let [selection] = selection;
-                let range = std::mem::ManuallyDrop::into_inner(selection.range);
-                let (mut start, mut length) = (0, 0);
-                let range: ITfRangeACP = range.expect("a selection").cast()?;
-                range.GetExtent(&raw mut start, &raw mut length)?;
                 Ok((
                     String::from_utf16_lossy(&text[..count]),
-                    start..start + length,
+                    selected(context, cookie)?,
                 ))
             }
         })
@@ -950,6 +943,101 @@ impl ITfTextEditSink_Impl for Selected_Impl {
     }
 }
 
+/// After how many notices a method that insists gives up, so that a test which fails ends.
+const PATIENCE: usize = 10_000;
+
+thread_local! {
+    /// How many times a method answered a notice, on this thread.
+    static ASKED: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Asks TSF for `work` later, as it can: within a notice, a method may have nothing now.
+fn later(client: u32, context: &ITfContext, work: Work) -> Result<()> {
+    let session: ITfEditSession = Session(RefCell::new(Some(work))).into();
+    // SAFETY: the context and the session are alive for the call.
+    unsafe { context.RequestEditSession(client, &session, TF_ES_ASYNC | TF_ES_READWRITE)? }.ok()
+}
+
+/// The selection, in units, as the session or the notice that `cookie` names reads it.
+fn selected(context: &ITfContext, cookie: u32) -> Result<Range<i32>> {
+    let mut selection = [TF_SELECTION::default()];
+    let (mut fetched, mut start, mut length) = (0, 0, 0);
+    // SAFETY: the context is alive, and every pointer is to a local that outlives its call.
+    unsafe {
+        context.GetSelection(
+            cookie,
+            TF_DEFAULT_SELECTION,
+            &mut selection,
+            &raw mut fetched,
+        )?;
+        let [selection] = selection;
+        let range = std::mem::ManuallyDrop::into_inner(selection.range);
+        let range: ITfRangeACP = range.expect("a selection").cast()?;
+        range.GetExtent(&raw mut start, &raw mut length)?;
+    }
+    Ok(start..start + length)
+}
+
+fn put_at_start(context: &ITfContext, cookie: u32) -> Result<()> {
+    // SAFETY: the context is alive, within the session that `cookie` names.
+    let start = unsafe { context.GetStart(cookie)? };
+    select(context, cookie, &start)
+}
+
+/// A method that wants its caret at the text's start, and puts it there again each time that it
+/// is told it elsewhere.
+#[implement(ITfTextEditSink, Agile = false)]
+struct Insists(u32);
+
+impl ITfTextEditSink_Impl for Insists_Impl {
+    fn OnEndEdit(
+        &self,
+        context: Ref<ITfContext>,
+        cookie: u32,
+        _: Ref<ITfEditRecord>,
+    ) -> Result<()> {
+        let context = context.ok()?;
+        if ASKED.get() < PATIENCE && selected(context, cookie)?.end != 0 {
+            ASKED.set(ASKED.get() + 1);
+            let again = context.clone();
+            let work = Box::new(move |cookie| {
+                let _ = put_at_start(&again, cookie);
+            });
+            later(self.0, context, work)?;
+        }
+        Ok(())
+    }
+}
+
+/// A method that writes an exclamation mark after the program's first change that it hears of.
+#[implement(ITfTextEditSink, Agile = false)]
+struct Answers(u32);
+
+impl ITfTextEditSink_Impl for Answers_Impl {
+    fn OnEndEdit(&self, context: Ref<ITfContext>, _: u32, _: Ref<ITfEditRecord>) -> Result<()> {
+        if ASKED.replace(1) == 0 {
+            let context = context.ok()?;
+            let again = context.clone();
+            let work = Box::new(move |cookie| {
+                // SAFETY: the context is alive, within the session that `cookie` names.
+                let _ = again.cast::<ITfInsertAtSelection>().and_then(|at| unsafe {
+                    let none = INSERT_TEXT_AT_SELECTION_FLAGS(0);
+                    at.InsertTextAtSelection(cookie, none, &wide("!"))
+                });
+            });
+            later(self.0, context, work)?;
+        }
+        Ok(())
+    }
+}
+
+fn hear(method: &Method, sink: &ITfTextEditSink) -> Result<()> {
+    let source: ITfSource = method.context()?.cast()?;
+    // SAFETY: the objects are alive for the call; the context's end ends the notices.
+    unsafe { source.AdviseSink(&ITfTextEditSink::IID, sink)? };
+    Ok(())
+}
+
 #[test]
 fn a_method_composes_in_the_text_then_writes() {
     play(Field::new("a😀b|c"), |stage| {
@@ -1098,10 +1186,7 @@ fn the_keys_that_a_method_takes_and_the_others_keep_their_order() {
 #[test]
 fn the_host_turns_while_a_method_reads_the_messages_itself() {
     play(Field::new("|"), |stage| {
-        stage.give(|host, _| host.method().take_keys());
-        press("GH");
-        stage.shows("[g]|");
-        stage.until_listed();
+        stage.open_list();
         // Turns that a wake brings, then one that a message of the window alone does.
         stage.change(|field| field.area[0] += 1.0);
         let turns = stage.until("a word", |_| true).turns;
@@ -1131,10 +1216,7 @@ fn the_host_turns_while_a_method_reads_the_messages_itself() {
     // The run ends within the method's loop, which the end of its composition ends.
     let began = Instant::now();
     play(Field::new("|"), |stage| {
-        stage.give(|host, _| host.method().take_keys());
-        press("GH");
-        stage.shows("[g]|");
-        stage.until_listed();
+        stage.open_list();
     });
     assert!(began.elapsed() < LIMIT, "it ends at once");
 }
@@ -1382,9 +1464,74 @@ fn a_thread_that_windows_text_services_refuse_has_its_keys_alone() {
                 layer.start_text(WindowId::FIRST, host.seen.field.told()),
                 None
             );
+            // SAFETY: the test's own window, in front, of this thread; a context, which it has not,
+            // would be the thread's own.
+            let context = unsafe { ImmGetContext(GetForegroundWindow()) };
+            assert!(context.is_null(), "no method takes its keys");
         });
         press("3");
         stage.shows("3|");
         stage.give(|_, layer| layer.stop_text(WindowId::FIRST));
     });
+}
+
+#[test]
+fn an_edit_asked_while_the_program_tells_comes_after() {
+    play(Field::new("a|"), |stage| {
+        stage.method(|method| hear(method, &Answers(method.client).into()));
+        stage.change(|field| field.write("b"));
+        stage.shows("ab!|");
+        assert_eq!(stage.method(|method| method.read()).0, "ab!");
+    });
+}
+
+#[test]
+fn a_method_that_insists_on_its_caret_does_not_hold_the_run() {
+    play(Field::new("ab|"), |stage| {
+        stage.method(|method| {
+            hear(method, &Insists(method.client).into())?;
+            method.edit(put_at_start)
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        let began = Instant::now();
+        let asked = stage.give(|_, _| ASKED.get());
+        assert!(
+            asked < 100,
+            "the caret told back {asked} times, a turn after {:?}",
+            began.elapsed()
+        );
+    });
+}
+
+#[test]
+fn an_installer_ends_a_run_within_a_methods_loop() {
+    let began = Instant::now();
+    play(Field::new("|"), |stage| {
+        stage.open_list();
+        // SAFETY: the test's own window, in front, told the session's end as Windows'
+        // Restart Manager does.
+        unsafe {
+            let flags = isize::try_from(ENDSESSION_CLOSEAPP).expect("a small flag");
+            SendMessageW(GetForegroundWindow(), WM_ENDSESSION, 1, flags);
+        }
+    });
+    let took = began.elapsed();
+    assert!(took < LIMIT, "it ends at once, not after {took:?}");
+}
+
+#[test]
+fn a_panic_of_the_host_within_a_methods_loop_ends_the_run() {
+    let began = Instant::now();
+    let ran = std::panic::catch_unwind(|| {
+        play(Field::new("|"), |stage| {
+            stage.open_list();
+            let task: Task = Box::new(|_, _| panic!("the host's own mistake"));
+            let tasks = stage.tasks.as_ref().expect("the stage lives");
+            tasks.send(task).expect("the run lives");
+            stage.waker.wake_by_ref();
+        });
+    });
+    assert!(ran.is_err(), "the panic is the program's");
+    let took = began.elapsed();
+    assert!(took < LIMIT, "it ends at once, not after {took:?}");
 }

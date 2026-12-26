@@ -71,8 +71,8 @@ pub enum TextPurpose {
     /// Any text.
     #[default]
     Text,
-    /// A secret, a password: its input method is told so, which neither shows, keeps nor completes
-    /// what is typed.
+    /// A secret, a password. On Wayland, its input method is told so, which neither shows, keeps
+    /// nor completes what is typed; on Windows, it has none.
     Secret,
 }
 

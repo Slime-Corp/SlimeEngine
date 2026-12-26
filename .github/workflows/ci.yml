@@ -194,7 +194,7 @@ jobs:
           exit "$failed"
         # Where the runner drags an outline rather than the window, the resize test turns the
         # window's content on for the session of this throwaway machine, whose display's scale and
-        # input method other tests change, then put back. The runner injects touch
+        # input method other tests change, then put back, but for the method, left among the user's. The runner injects touch
         # and the pen, and its shell shows Snap Layouts: their tests fail rather than passing
         # untried.
         env:

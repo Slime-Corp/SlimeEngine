@@ -302,7 +302,8 @@ is off. Another test sets the display to 1920 × 1080 and changes its scale, by 
 step and two, there and back three times, where
 `UWUI_TEST_SETS_SCALE=1` asks, as there too, and finds the window's size in logical pixels kept;
 elsewhere it writes that it did not. Another gives the session Microsoft's Japanese input method,
-where `UWUI_TEST_SETS_INPUT_METHOD=1` asks, as there too, and gives the one before back: what is
+where `UWUI_TEST_SETS_INPUT_METHOD=1` asks, as there too, and gives the one before back, the Japanese
+one left among the person's: what is
 composed, converted and accepted in the example's fields, kept in a field left for another, typed as
 plain keys in a secret, and closed in the middle of a composition
 ([ADR-0389](../../docs/adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)).
