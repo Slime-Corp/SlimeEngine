@@ -12,6 +12,7 @@ use uwui::host::{
     Event, Input, InputMethod, Outputs, Person, TargetId, TargetSize, TextCause, TextInput,
     TextQuery, TextUnit,
 };
+use uwui::shortcuts::Platform;
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, Instant};
@@ -41,6 +42,7 @@ impl Fields {
             .register(std::fs::read(path).expect("the test font"))
             .expect("a font");
         let mut ui = Ui::new(fonts);
+        ui.set_platform(Platform::Linux);
         ui.set_target_size(MAIN, TargetSize::new([400, 300], 1.0).expect("a size"));
         let settings = RootSettings {
             direction: LayoutDirection::LeftToRight,
