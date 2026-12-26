@@ -487,8 +487,13 @@ impl Told {
         });
     }
 
-    /// The time of an event that the compositor stamped `millis`, received at `received`.
+    /// The time of an event that the compositor stamped `millis`, received at `received`. Zero is
+    /// no time: KWin gives it to every key that an input method gives back, and a key placed so
+    /// far in the past would repeat at once.
     fn time(&mut self, millis: u32, received: Instant) -> EventTime {
+        if millis == 0 {
+            return EventTime::received(received);
+        }
         EventTime::anchored(self.anchor.time(millis, received))
     }
 
@@ -1773,6 +1778,9 @@ mod tests {
         assert_eq!(told.keys.repeat.deadline(), Some(at(5_240)));
         told.keyboard(key(1_235, 30, false), at(5_235));
         assert_eq!(told.keys.repeat.deadline(), None);
+        // A key without a time, given back by an input method, repeats from its reception.
+        told.keyboard(key(0, 30, true), at(9_000));
+        assert_eq!(told.keys.repeat.deadline(), Some(at(9_200)));
     }
 
     #[test]
