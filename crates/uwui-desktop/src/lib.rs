@@ -67,6 +67,7 @@ mod pacing;
 mod recovery;
 mod session;
 mod statistics;
+mod text_input;
 mod trace;
 
 pub use app::{App, Asked, Close, Look, Window, WindowSettings, Windows};
