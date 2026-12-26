@@ -5524,7 +5524,7 @@ track B between two of its parts ([ADR-0304](adr/0304-rust-1100-in-a-milestone-o
 
 ### E1 — The element's contract
 
-Not a milestone of agents': uwui's core, on track A after M6d.9b and before M6d.10a, while track B
+Not a milestone of agents': uwui's core, on track A after M6d.9b and before M6d.10a2, while track B
 goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md)).
 
 - **Goal.** One contract for what an element of uwui is, designed whole and tried on a prototype
@@ -5647,14 +5647,15 @@ change what left goes back to the owner first.
 
 ### M6d.10a — What the move needs
 
+Cut in two ([ADR-0390](adr/0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md)): M6d.10a1 beside
+[E1b](#e1b--the-prototypes-four-first-cases), what E1 cannot change; M6d.10a2 after
+[E1c](#e1c--the-five-other-cases-yuna-the-decisions), the crates and their names. Where a document says
+that M6d.10a names a crate, M6d.10a2 does.
+
 - **Goal.** uwui's repository is ready to receive its code. Builds nothing.
-- **When.** After [M7.2a](stage-7.md#m72a--the-simulations-host-apart) if that one is about to be merged; it never
+- **When M6d.10a2 begins.** After [M7.2a](stage-7.md#m72a--the-simulations-host-apart) if that one is about to be merged; it never
   waits for it.
-- **Delivers.** Put to the owner, then recorded: how uwui's ADRs are numbered; the moved crates'
-  names, each then kept on crates.io by a version 0.0.0 at the owner's go
-  ([ADR-0290](adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md)), and those of
-  the facade and the reader of the system's preferences
-  ([ADR-0226](adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)); uwui's own
+- **M6d.10a1 delivers.** Put to the owner, then recorded: how uwui's ADRs are numbered; uwui's own
   colour, its type and first meaning, which M6d.11 builds
   ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md));
   a matrix of uwui's platforms and functions, each available, experimental, planned or not checked
@@ -5662,7 +5663,14 @@ change what left goes back to the owner first.
   platforms that [ADR-0353](adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) keeps;
   which repository holds the interface's budgets; how the engine keeps a series of compositors for
   its platform layer; the least of uwui's `AGENTS.md` and roadmap that its first session needs.
-- **Done when.** The owner has validated these decisions; each is recorded in an ADR.
+- **M6d.10a2 delivers.** Put to the owner, then recorded: the crates that leave, on what E1 found, and
+  their names, that of the crate that holds the colour among them, each then kept on crates.io by a
+  version 0.0.0 at the owner's go
+  ([ADR-0290](adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md)), and those of
+  the facade and the reader of the system's preferences
+  ([ADR-0226](adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)); any decision
+  of M6d.10a1 that E1 contradicts.
+- **Done when,** for each. The owner has validated its decisions; each is recorded in an ADR.
 
 ### M6d.10b — uwui's first stage planned
 
@@ -5703,7 +5711,7 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
 
 ### D1 — The decisions consolidated
 
-Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a and M6d.11
+Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 and M6d.11
 ([ADR-0281](adr/0281-decisions-written-whole-consolidated-before-the-move-the-changelog-in-fragments.md)).
 
 - **Goal.** One ADR read for each topic: every rule spread across amendments stated whole, before

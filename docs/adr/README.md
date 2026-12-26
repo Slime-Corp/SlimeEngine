@@ -377,13 +377,13 @@ the ADR linking to it.
 | [0291](0291-a-panic-says-why-no-bare-unwrap-outside-tests.md) | A panic says why: no bare `unwrap` outside tests | Accepted |
 | [0292](0292-a-quick-check-without-nix-when-contributions-open.md) | A quick check without Nix, when contributions open | Accepted; superseded in part by 0353 |
 | [0293](0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md) | Actions declared once in uwui's core; undo and the journal the program's | Accepted; supersedes in part 0218; superseded in part by 0382 |
-| [0294](0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md) | The element's contract designed by E1, before M6d.10, on a prototype thrown away | Accepted; supersedes in part 0283; superseded in part by 0388 |
+| [0294](0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md) | The element's contract designed by E1, before M6d.10, on a prototype thrown away | Accepted; supersedes in part 0283; superseded in part by 0388 and 0390 |
 | [0295](0295-each-familys-messages-described-and-held-to-its-version-from-m6d9a2c.md) | Each family's messages described and held to its version, from M6d.9a2c | Accepted; supersedes in part 0278; superseded in part by 0308 |
 | [0296](0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md) | `slime-color` stays in the engine, uwui gets a colour of its own; `slime-input` leaves with uwui | Accepted; supersedes in part 0181 and 0276 |
 | [0297](0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md) | One crate of safe files, and the editor's journal versioned, built by S1 | Accepted |
 | [0298](0298-a-panic-ends-a-run-without-stop-the-same-rule-in-both-hosts.md) | A panic ends a run without `stop`: the same rule in both hosts | Accepted |
 | [0299](0299-what-an-agent-reads-before-a-crate-the-crates-status-in-its-readme-alone.md) | What an agent reads before a crate; a crate's status in its README alone | Accepted |
-| [0300](0300-m6d10-cut-in-two-what-the-move-needs-before-it-uwuis-first-stage-planned-after.md) | M6d.10 cut in two: what the move needs before it, uwui's first stage planned after | Accepted; superseded in part by 0354 |
+| [0300](0300-m6d10-cut-in-two-what-the-move-needs-before-it-uwuis-first-stage-planned-after.md) | M6d.10 cut in two: what the move needs before it, uwui's first stage planned after | Accepted; superseded in part by 0354 and 0390 |
 | [0301](0301-the-engine-ported-at-the-end-of-each-of-uwuis-stages-its-wait-weighed-again-at-m6d10b.md) | The engine ported at the end of each of uwui's stages, its wait weighed again at M6d.10b | Superseded by 0345; supersedes 0277 |
 | [0302](0302-m6d7a2b-cut-in-three-the-platform-layer-runs-the-loop-waylands-mouse-and-touch.md) | M6d.7a2b cut in three; the platform layer runs the loop; Wayland's mouse and touch | Accepted |
 | [0303](0303-s1-cut-in-three-safe-files-the-editors-journal-saves-migrated.md) | S1 cut in three: safe files, the editor's journal, saves migrated | Accepted |
@@ -473,3 +473,4 @@ the ADR linking to it.
 | [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145 |
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |
 | [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) | Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes | Accepted; supersedes in part 0255 |
+| [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) | M6d.10a cut in two: what E1 cannot change decided beside it, the crates' names after | Accepted; supersedes in part 0294 and 0300 |

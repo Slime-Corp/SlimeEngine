@@ -4,7 +4,8 @@
   [0283](0283-uwuis-widgets-and-a-programs-on-one-public-path.md) (when and how the public path is
   designed); superseded in part by
   [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) (how E1 is cut, its
-  prototype's base and cases, what the display list keeps across frames)
+  prototype's base and cases, what the display list keeps across frames); superseded in part by
+  [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) (E1's place before M6d.10)
 - Date: 2026-11-17
 
 ## Context

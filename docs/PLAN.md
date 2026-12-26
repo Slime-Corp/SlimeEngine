@@ -23,7 +23,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
   - Track A, uwui's core: M6d.9a, cut in five
     ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)):
     done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a and
-    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) done; next, E1b, then E1c, before M6d.10a.
+    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) done; next, E1b, M6d.10a1 beside it, then E1c.
   - Track B, Windows, on hosted machines:
     done to M6d.7c3b and M6d.8c, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines); next,
@@ -35,8 +35,8 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
     [M7.2b2](stage-7.md#m72b2--the-same-bits-on-every-system).
   - Track E, levels of several files, beside Track D: M6c.6a1 and M6c.6a2a done; next,
     [M6c.6a2b](stage-6c.md#m6c6--levels-of-several-files-and-links).
-  - M6d.10a, D1, M6d.11, M6d.10b and M6d.12 run alone, in this order
-    ([ADR-0300](adr/0300-m6d10-cut-in-two-what-the-move-needs-before-it-uwuis-first-stage-planned-after.md)).
+  - M6d.10a2, D1, M6d.11, M6d.10b and M6d.12 run alone, in this order
+    ([ADR-0390](adr/0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md)).
   - After M6d.11, beside the others: [T1](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts), the owner's request.
   - Timed measures and shared files: one session at a time.
 - Waiting for the owner: deleting the branches `m6d1b-bench`, `m6d4a-prototype` and
@@ -61,7 +61,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 | [F1 — Images that never queue up](stage-6d.md#f1--images-that-never-queue-up) | Done |
 | [H1 — Windows' checks by hand, on hosted machines](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) | Done |
 | [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | E1a and U1 done; E1b and E1c planned |
-| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | Planned |
+| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | Cut in two, planned |
 | [D1 — The decisions consolidated](stage-6d.md#d1--the-decisions-consolidated) | Planned |
 | [M6d.11 — The move](stage-6d.md#m6d11--the-move) | Planned |
 | [T1 — The tools, ready for agents that write scripts](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts) | Planned, after M6d.11 |

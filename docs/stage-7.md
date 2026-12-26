@@ -36,15 +36,15 @@ to [`history.md`](history.md) and this file is removed; its text stays in git.
 |---|---|---|
 | The design | [M7.0a](#m70a--the-minutes-of-play), [M7.0b](#m70b--the-trial), [M7.0c](#m70c--the-contracts-decided) | now, in this order |
 | The foundations | [M7.1](#m71--an-asset-kind-in-one-place); [M6c.6a](stage-6c.md#m6c6--levels-of-several-files-and-links), levels of several files | now, beside the design, one at a time |
-| The host | [M7.2a](#m72a--the-simulations-host-apart), then [M7.2b1 to M7.2b3](#m72b1--steps-and-commands-alone-change-the-world) | after M7.0c, [M6d.9a3b](stage-6d.md#m6d9a3b--rights-and-previews-before-applying) and [F1](stage-6d.md#f1--images-that-never-queue-up); if it is not merged when [M6d.10a](stage-6d.md#m6d10a--what-the-move-needs) is ready, M6d.10a goes first and it follows the move, but M7.2b1, which M6d.11 waits for |
-| Agents compare | [M7.3](#m73--what-agents-compare-and-find) | after [M6d.9b](stage-6d.md#m6d9b--actions-declared-once); before M6d.10a, or after the move |
-| The first new crates | [M7.5a to M7.5d](#the-new-crates-during-uwuis-move), side by side | from M6d.10a to M6d.12, on their branch, nothing merged |
+| The host | [M7.2a](#m72a--the-simulations-host-apart), then [M7.2b1 to M7.2b3](#m72b1--steps-and-commands-alone-change-the-world) | after M7.0c, [M6d.9a3b](stage-6d.md#m6d9a3b--rights-and-previews-before-applying) and [F1](stage-6d.md#f1--images-that-never-queue-up); if it is not merged when [M6d.10a2](stage-6d.md#m6d10a--what-the-move-needs) is ready, M6d.10a2 goes first and it follows the move, but M7.2b1, which M6d.11 waits for |
+| Agents compare | [M7.3](#m73--what-agents-compare-and-find) | after [M6d.9b](stage-6d.md#m6d9b--actions-declared-once); before M6d.10a2, or after the move |
+| The first new crates | [M7.5a to M7.5d](#the-new-crates-during-uwuis-move), side by side | from M6d.10a2 to M6d.12, on their branch, nothing merged |
 | The systems | [M7.4](#m74--gamesopen-world-in-hunna-woods-place), then [M7.6 to M7.11](#what-follows-cut-when-it-begins) | after uwui's move, M6d.11 and M6d.12 |
 | What draws an interface, and the end | [M7.12 to M7.17](#the-last-part) | panels after uwui's Stage 1, games' interfaces after its Stage 2 |
 
 M7.0c cut the stage: what comes first is written whole, the rest is cut when it begins
 ([ADR-0373](adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md)). In the host's row, a
-part not merged when M6d.10a is ready follows the move, but M7.2b1: M6d.11 waits for it
+part not merged when M6d.10a2 is ready follows the move, but M7.2b1: M6d.11 waits for it
 ([ADR-0378](adr/0378-the-simulations-host-in-a-crate-of-its-own-its-queue-bounded-an-editor-a-trait-apart.md)).
 
 ## Rules of the track
@@ -371,7 +371,7 @@ part not merged when M6d.10a is ready follows the move, but M7.2b1: M6d.11 waits
 
 ## The new crates, during uwui's move
 
-From M6d.10a to M6d.12, on their branch, nothing merged: each stands alone, on `slime-tasks`,
+From M6d.10a2 to M6d.12, on their branch, nothing merged: each stands alone, on `slime-tasks`,
 `slime-assets`, `slime-cook`'s `Cooker` and the engine's mathematics at most, and changes no crate that
 exists. Each is tried by its own tests, and they may run side by side. Each puts its dependencies to the
 owner first. If M7.2b2 has not built the engine's mathematics, that crate comes first here, alone, with

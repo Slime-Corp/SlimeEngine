@@ -1,7 +1,8 @@
 # 0300. M6d.10 cut in two: what the move needs before it, uwui's first stage planned after
 
 - Status: Accepted; superseded in part by
-  [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) (what is left to M6d.10b)
+  [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) (what is left to M6d.10b); superseded in part by
+  [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) (M6d.10a's place, the order of the stage's end)
 - Date: 2026-11-17
 
 ## Context
