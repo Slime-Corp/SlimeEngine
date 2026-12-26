@@ -27,6 +27,9 @@ slime-input.workspace = true
 # Warnings of what the host leaves aside: a frame not drawn.
 tracing.workspace = true
 uwui.workspace = true
+# What the interface means, as the tree that the layer's adapters give screen readers, and what they
+# ask of it (ADR-0146, ADR-0261).
+uwui-accesskit.workspace = true
 # The interface's family and the consent's types, with the feature `agents` (ADR-0259).
 uwui-agent = { workspace = true, optional = true }
 # The listener that agents attach to, with the feature `agents` (ADR-0321).

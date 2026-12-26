@@ -47,6 +47,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 use std::task::Waker;
 
+use accesskit::{Affine, TreeUpdate, Vec2};
 use raw_window_handle::{
     RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle,
 };
@@ -67,10 +68,11 @@ use wayland_protocols::xdg::decoration::zv1::client::{
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
 
 use crate::clock::{self, Suspends};
+use crate::readers::Reader;
 use crate::wake::{self, Asks};
 use crate::{
-    Activation, Allows, ClipboardRead, Configured, Drawn, Edge, Error, Happened, Opening, Shape,
-    TextCause, TextField, TextStart, WindowHappened, WindowId, running,
+    Activation, Allows, ClipboardRead, Configured, Drawn, Edge, Error, Happened, Input, Opening,
+    Shape, TextCause, TextField, TextStart, WindowHappened, WindowId, running,
 };
 
 use crate::wait::Waits;
@@ -320,6 +322,7 @@ struct Sent {
 /// A window of the layer.
 struct Window {
     id: WindowId,
+    reader: Reader,
     objects: Objects,
     /// The window's surface, which `objects` keeps live.
     surface: NonNull<std::ffi::c_void>,
@@ -531,6 +534,7 @@ impl Platform {
         let logical = with_bar(opening.size, bar);
         self.windows.push(Window {
             id,
+            reader: Reader::new(self.asks.waker()),
             scaled: scale.drawn(logical, objects.fractional.is_some()),
             shape: None,
             sent: Sent {
@@ -662,6 +666,7 @@ impl Platform {
             // The compositor keeps the window's image, but takes the box of an input that starts
             // after it with the next one.
             exposed: self.told.text.unplaced.take_if(|at| *at == id).is_some(),
+            reader: window.reader.take(),
         };
         window.scale = Scale {
             fractional,
@@ -827,6 +832,14 @@ impl running::Platform for Platform {
                 activation.activate(token, &window.objects.surface);
             }
         }
+        for &(_, window, ref input) in &self.told.inputs {
+            if let (&Input::Focus(focused), Some(window)) = (
+                input,
+                self.windows.iter_mut().find(|each| each.id == window),
+            ) {
+                window.reader.focus(focused);
+            }
+        }
         let mut windows = Vec::new();
         for at in 0..self.windows.len() {
             let happened = self.window_happened(at);
@@ -837,6 +850,7 @@ impl running::Platform for Platform {
                 signal,
                 presentations,
                 exposed,
+                reader,
             } = &happened;
             if configured.is_some()
                 || drawn.is_some()
@@ -844,6 +858,7 @@ impl running::Platform for Platform {
                 || signal.is_some()
                 || !presentations.is_empty()
                 || *exposed
+                || reader.is_some()
             {
                 windows.push((self.windows[at].id, happened));
             }
@@ -957,6 +972,20 @@ impl running::Platform for Platform {
 
     fn waker(&self) -> Waker {
         self.asks.waker()
+    }
+
+    fn update_reader(&mut self, window: WindowId, update: TreeUpdate) {
+        if let Some(window) = self.window_mut(window) {
+            window.reader.update(update);
+        }
+    }
+
+    fn reader_space(&self, window: WindowId) -> Affine {
+        self.window(window).map_or(Affine::IDENTITY, |window| {
+            let margins = window.shape.unwrap_or_default().margins;
+            let corner = Vec2::new(f64::from(margins.left), f64::from(margins.top));
+            Affine::translate(-corner) * Affine::scale(1.0 / window.scaled.scale)
+        })
     }
 
     fn set_title(&mut self, window: WindowId, title: &str) {
