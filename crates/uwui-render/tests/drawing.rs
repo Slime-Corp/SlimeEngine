@@ -419,12 +419,16 @@ fn what_a_clip_is_said_to_hide_draws_nothing() {
     let mut fonts = fonts();
     let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
     let style = |size| TextStyle {
-        fonts: vec!["Noto Sans".to_owned(), "Noto Color Emoji".to_owned()],
+        fonts: ["Noto Sans", "Noto Sans Thai", "Noto Color Emoji"]
+            .map(str::to_owned)
+            .to_vec(),
         size,
         ..TextStyle::default()
     };
     // Marks stacked far above and below their line, a letter whose tail leaves its box, an emoji.
-    let stacked = format!("a{}{}", "\u{301}".repeat(6), "\u{323}".repeat(6));
+    let stacked =
+        ['\u{e48}', '\u{e38}'].map(|mark| format!("\u{e01}{}", mark.to_string().repeat(6)));
+    let stacked = stacked.join(" ");
     let texts = [(stacked.as_str(), 10.0), ("jÅf", 14.0), ("🦊", 12.0)].map(|(text, size)| {
         Arc::new(fonts.lay_out(text, &style(size), 1.0, TextBounds::default()))
     });

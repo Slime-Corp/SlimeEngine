@@ -621,24 +621,25 @@ impl TextLayout {
                 } else {
                     Representation::Coverage
                 };
-                let glyphs: Vec<Glyph> = glyph_run
-                    .positioned_glyphs()
-                    .map(|glyph| Glyph {
-                        id: glyph.id,
-                        x: glyph.x,
-                        y: glyph.y,
-                    })
-                    .collect();
                 let reach = fonts.face(font).reach;
                 let size = run.font_size();
-                for glyph in &glyphs {
-                    reached = [
-                        reached[0].min(glyph.x - reach.left * size),
-                        reached[1].min(glyph.y - reach.up * size),
-                        reached[2].max(glyph.x + reach.right * size),
-                        reached[3].max(glyph.y + reach.down * size),
-                    ];
-                }
+                let glyphs: Vec<Glyph> = glyph_run
+                    .positioned_glyphs()
+                    .map(|glyph| {
+                        let right = reach.right_of(glyph.advance / size) * size;
+                        reached = [
+                            reached[0].min(glyph.x - reach.left * size),
+                            reached[1].min(glyph.y - reach.up * size),
+                            reached[2].max(glyph.x + right),
+                            reached[3].max(glyph.y + reach.down * size),
+                        ];
+                        Glyph {
+                            id: glyph.id,
+                            x: glyph.x,
+                            y: glyph.y,
+                        }
+                    })
+                    .collect();
                 self.runs.push(GlyphRun {
                     font,
                     size,

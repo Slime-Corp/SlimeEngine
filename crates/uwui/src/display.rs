@@ -9,7 +9,8 @@ use crate::Rect;
 use crate::text::TextLayout;
 
 /// What an interface draws in a frame: boxes, their shadows, texts and images, in the order they
-/// are pushed, each over those before it (`docs/adr/0132-the-engines-ui-framework.md`,
+/// are pushed, each over those before it; an interface pushes none that its clip hides whole
+/// ([`Primitive::hidden_by`]) (`docs/adr/0132-the-engines-ui-framework.md`,
 /// `docs/adr/0139-text-drawn-and-the-display-list.md`). It is owned data, `Send` and `'static`, so
 /// that a frame built on one thread is drawn on another, as the frame contract asks
 /// (`docs/adr/0111-the-frame-contract.md`); its texts are shared with the
