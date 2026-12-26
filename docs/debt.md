@@ -1276,7 +1276,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   uwui's public enumerations are `#[non_exhaustive]`: `uwui-render`, `uwui-accesskit`, the engine and the examples match them with a behaviour for the cases they do not know, nothing drawn, a plain container read.
   A case added is followed through them by hand and by their tests; nightly's `non_exhaustive_omitted_patterns` would name the cases that a wildcard hides, and is not stable.
 - **An element of a new kind can be made only inside uwui** ([ADR-0283](adr/0283-uwuis-widgets-and-a-programs-on-one-public-path.md)).
-  `Kind` lists 28 kinds, their behaviour is private (`tree/control.rs`), and uwui's public traits are sealed.
+  `Kind` lists 29 kinds, their behaviour is private (`tree/control.rs`), and uwui's public traits are sealed.
   A surface declares its role and name, but not its actions: a screen reader or an agent cannot use what a program draws in it (`tree/meaning.rs`).
   An application forks uwui to add a widget; each widget built before the public path has to move onto it.
   The path is designed by [E1](stage-6d.md#e1--the-elements-contract), with the rest of the element's contract, before M6d.10a; M6d.10b places the surface's actions ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md)).
@@ -1369,6 +1369,22 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   When rows added above a rename move its field to the next row, the field built there holds the entity's name for one frame, until the commit of the field that went gives back what the person typed (`crates/slime-editor/src/hierarchy.rs`).
   The text comes back before any key reaches the new field; only the frame shows.
   Followed at [E1](stage-6d.md#e1--the-elements-contract), whose items keyed by what they show keep the field itself.
+- **An agent chooses in the open list of a guarded choice** ([#86](https://github.com/Slime-Corp/SlimeEngine/issues/86)).
+  A layer is a root of its own, which the guard of the element that opened it does not reach (`crates/uwui/src/tree/person.rs`, `guards_of`).
+  The choice is written before its action is refused, so that the list shows what the agent chose, and the program is told nothing.
+  A color well reads the same way.
+  No program guards either today; E1a's review found it. To be settled by [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype).
+- **An agent that scrolls a list commits what a person is typing in one of its rows.**
+  While a person types, an agent may still scroll (`crates/uwui/src/agents.rs`); the list then drops the row that left, whose field commits the half-typed text (`crates/uwui/src/tree.rs`, `free_subtree`).
+  Read, not run, by E1a's reviews. The person's own scroll does the same.
+  Followed at [E1](stage-6d.md#e1--the-elements-contract), whose contract holds the row in which a person is busy.
+- **The renderer looks up the glyphs of texts that a clip hides whole**
+  ([measured by E1a](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#one-value-of-the-inspector-changed-2026-12-26)).
+  `Ui::frame` gives every primitive (`crates/uwui/src/paint.rs`, `gather`), and `uwui-render`'s canvas drops the hidden ones after it looked up their glyphs.
+  On `ui.tree.editor`'s tree, whose panels build all their rows, that is two thirds of the frame; leaving them out gives the same picture.
+  The editor's own window hardly pays it, since its lists build only the rows that show. To be settled by U1.
+- **No benchmark that CI runs counts what the renderer's processor time holds for an interface.**
+  `ui.tree.editor` stops at the display list, which hid the cost above; `editor.window.entities` times it whole, by hand. To be settled by U1.
 - **A secret field's text stays in memory, and the engine's host does not tell input methods it is secret** ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)).
   `Element::secret_field` keeps its text in a `String`, as every field does: its copies are freed without being cleared, and may land in a core dump.
   In the engine's host, winit's, the input method is not told, so it may compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland. winit's `set_ime_purpose` would tell it there.
