@@ -92,7 +92,8 @@ after.
   debug build, the one that a developer plays most. Their medians compare with the time within which
   [ADR-0110](../docs/adr/0110-how-the-editor-runs-a-games-code.md) asks that Play give control on
   the game's largest level.
-- `ui.tree.list.100k`'s 90th percentile compares with the budget of a list's frame that
+- `ui.tree.list.100k`'s 90th percentile compares with the budget of a list's frame, in
+  [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#budgets), that
   [ADR-0140](../docs/adr/0140-the-tree-of-elements.md) sets on the development machine, an AMD
   Ryzen 7 5800X: scrolled by 7 pixels a frame over rows of 20, one frame in three builds rows,
   and the median measures those that only move them.
@@ -111,7 +112,7 @@ after.
   submissions, in which the GPU waits: it is the GPU's work for the frame, not a frame time
   ([`GpuTimer`](../crates/slime-gfx/src/timer.rs)).
 - `render.canvas`'s and `ui.draw.menu`'s GPU times compare with the interface's budget on each tier,
-  scaled to the RX 6900 XT by ADR-0114's ratios, which [ADR-0137](../docs/adr/0137-the-canvas.md)
+  in [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#budgets), scaled to the RX 6900 XT by ADR-0114's ratios, which [ADR-0137](../docs/adr/0137-the-canvas.md)
   sets. On another GPU, a figure compares with a budget once multiplied by that GPU's calibration
   ratio ([ADR-0335](../docs/adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)). Their target is 8-bit sRGB, as a window's image is, so that the colors mix as sRGB values.
   The budget counts what the interface adds to a frame over a view
