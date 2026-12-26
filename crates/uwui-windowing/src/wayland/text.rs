@@ -375,6 +375,8 @@ impl Core {
         let edit = TextEdit {
             delete_before,
             delete_after,
+            // The protocol deletes around the selection alone.
+            delete_selection: false,
             commit: pending.commit,
             composing: composing.0,
             marked: composing.1,
@@ -896,6 +898,7 @@ mod tests {
             commit: "é".to_owned(),
             composing: "にほん".to_owned(),
             marked: Some(0..3),
+            ..TextEdit::default()
         };
         assert_eq!(core.done(core.commits), Some((A, (TextStart(1), whole))));
         // Version 2's hint marks the clause, where the cursor alone says none; places inside a

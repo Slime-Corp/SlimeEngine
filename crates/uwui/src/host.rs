@@ -276,14 +276,17 @@ pub enum Input<'a> {
     InputMethod(&'a Ime),
     /// The input method deletes text around the caret: `before` units before the selection, or
     /// before the composition while it composes, and `after` units after it, counted in `unit`.
-    /// The selection and the composition stay; a count past the text's end stops there, and one
-    /// that ends inside a character deletes up to that character alone, never half of it. One
-    /// edit, which typing joins in one undo. Taken as [`Input::InputMethod`] is.
+    /// The composition stays, and the selection unless `selection` deletes it too; a count past the
+    /// text's end stops there, and one that ends inside a character deletes up to that character
+    /// alone, never half of it. One edit, which typing joins in one undo. Taken as
+    /// [`Input::InputMethod`] is.
     DeleteAround {
         /// How many units before.
         before: usize,
         /// How many units after.
         after: usize,
+        /// Whether the selected text goes too, with nothing written in its place.
+        selection: bool,
         /// The unit counted.
         unit: TextUnit,
     },

@@ -793,6 +793,7 @@ impl Ui {
         t: TargetId,
         before: usize,
         after: usize,
+        selection: bool,
         unit: TextUnit,
     ) -> bool {
         let Some(focus) = self.focused_field(t) else {
@@ -818,15 +819,23 @@ impl Ui {
             let from =
                 kept.start - whole_characters(field.text[..kept.start].chars().rev(), before, unit);
             let to = kept.end + whole_characters(field.text[kept.end..].chars(), after, unit);
-            let deleted = from != kept.start || to != kept.end;
+            let selection = selection && !kept.is_empty();
+            let deleted = selection || from != kept.start || to != kept.end;
             if deleted {
                 field.remember(true);
                 field.text.replace_range(kept.end..to, "");
+                if selection {
+                    field.text.replace_range(kept.clone(), "");
+                }
                 field.text.replace_range(from..kept.start, "");
                 field.edited = true;
             }
             let shift = kept.start - from;
-            field.pending = Some((anchor - shift, caret - shift));
+            field.pending = Some(if selection {
+                (from, from)
+            } else {
+                (anchor - shift, caret - shift)
+            });
             if let Some((text, caret)) = composed {
                 let start = kept.start - shift;
                 field.text.insert_str(start, &text);

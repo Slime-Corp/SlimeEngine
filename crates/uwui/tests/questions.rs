@@ -394,6 +394,7 @@ fn the_input_method_deletes_around_the_caret_in_the_unit_it_counts() {
     let delete = |before, after, unit| Input::DeleteAround {
         before,
         after,
+        selection: false,
         unit,
     };
     assert_eq!(give(&mut ui, delete(1, 0, TextUnit::Utf8)), Answer::Taken);
@@ -427,6 +428,7 @@ fn a_deletion_around_keeps_the_selection_and_the_composition() {
     let delete = |before, after| Input::DeleteAround {
         before,
         after,
+        selection: false,
         unit: TextUnit::Utf8,
     };
     let _ = give(&mut ui, delete(1, 1));
@@ -436,6 +438,19 @@ fn a_deletion_around_keeps_the_selection_and_the_composition() {
         (answer.text.as_str(), answer.anchor, answer.focus),
         ("two", 0, 3)
     );
+    // The selection asked too: the caret in its place.
+    let _ = give(
+        &mut ui,
+        Input::DeleteAround {
+            before: 1,
+            after: 0,
+            selection: true,
+            unit: TextUnit::Utf8,
+        },
+    );
+    assert_eq!(ui.field_text(ids[0]), Some("onthree"));
+    let answer = around(&mut ui, 9, 9, TextUnit::Utf8).expect("a field holds the focus");
+    assert_eq!((answer.anchor, answer.focus), (2, 2));
     // While an input method composes, counted from the composition's ends, which stays.
     let (mut ui, ids) = fields(&["ab"]);
     let preedit = Ime::Preedit {
@@ -621,6 +636,7 @@ fn a_press_in_a_field_while_an_input_method_composes_keeps_what_it_composed() {
         Input::DeleteAround {
             before: 1,
             after: 1,
+            selection: false,
             unit: TextUnit::Utf8,
         },
     );

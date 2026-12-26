@@ -148,8 +148,9 @@ impl Ui {
             Input::DeleteAround {
                 before,
                 after,
+                selection,
                 unit,
-            } => self.delete_around(t, before, after, unit),
+            } => self.delete_around(t, before, after, selection, unit),
             Input::Copy => self.copy_input(t, false),
             Input::Cut => self.copy_input(t, true),
             Input::Paste(text) => self.paste_input(t, text),

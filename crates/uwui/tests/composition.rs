@@ -299,6 +299,7 @@ fn a_deletion_around_a_composition_that_joins_the_character_before_leaves_it() {
     let input = Input::DeleteAround {
         before: 1,
         after: 0,
+        selection: false,
         unit: TextUnit::Utf8,
     };
     assert!(made.ui.event(Event::new(MAIN, time, input)).taken());
@@ -331,6 +332,7 @@ fn an_edit_on_its_way_as_its_input_ends_is_left() {
     let before = Input::DeleteAround {
         before: 1,
         after: 0,
+        selection: false,
         unit: TextUnit::Utf8,
     };
     assert!(!give(&mut made, before));
@@ -369,6 +371,7 @@ fn who_changed_the_text_around_the_caret_is_told_once_and_what_is_composed_never
         let input = Input::DeleteAround {
             before,
             after: 0,
+            selection: false,
             unit: TextUnit::Utf8,
         };
         let _ = made.ui.event(uwui::host::Event::new(MAIN, time, input));
