@@ -83,6 +83,9 @@ mod fingers;
 )]
 mod lent;
 mod running;
+// The field that an input method writes in, and its edits.
+mod text;
+pub use text::{TextCause, TextEdit, TextField, TextPurpose, TextStart};
 mod wake;
 // Whether other windows cover a window on Windows, by their rectangles: compiled and tested on
 // every platform, used by Windows' layer alone.
@@ -215,6 +218,18 @@ pub enum Input {
     Modifiers(Modifiers),
     /// The window took the keyboard's focus, or lost it.
     Focus(bool),
+    /// The input method edits the field that takes text in the window ([`Layer::start_text`]), in
+    /// its order among the keys: a key that it took is given by its edit alone. Where the method
+    /// leaves the field while it composes, as the window loses the focus or the method itself goes,
+    /// an edit writes what it composed. A field that takes text has its method again once it comes
+    /// back, without a word of the host's.
+    Text {
+        /// The start of the field that it edits: the host leaves an edit that names another start
+        /// than the window's last, asked while the edit was on its way.
+        start: TextStart,
+        /// The edit.
+        edit: TextEdit,
+    },
 }
 
 /// The platform's choice of the window's size and states, which the next image shows.
@@ -500,7 +515,8 @@ pub struct WindowHappened {
     /// gives). A platform may tell none for some images: the host never waits for one.
     pub presentations: Vec<Presentation>,
     /// The platform lost what the window showed, as X11 does where nothing keeps a covered
-    /// window's image: the next image must be drawn and presented again.
+    /// window's image, or takes with the next one what the layer told it since, as Wayland the
+    /// place of an input method's window: the next image must be drawn and presented again.
     pub exposed: bool,
 }
 
@@ -774,6 +790,37 @@ impl Layer<'_> {
     /// for the manager that X11 has the layer hand it to.
     pub fn write_clipboard(&mut self, text: String) {
         self.platform.write_clipboard(text);
+    }
+
+    /// `field` starts to take text in `window`: the window's input method, which writes there from
+    /// then on ([`Input::Text`]), while the window has the keyboard. What it composed in the
+    /// window before is over, and none of it that comes late reaches this field. A window has one
+    /// field at most, the last started. Gives the start, which the edits name; none where the
+    /// platform gives no input method, which the host then tells nothing more of the field: on
+    /// Wayland, a compositor without `text-input-v3`, and every other platform yet.
+    pub fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
+        if !self.platform.has(window) {
+            return None;
+        }
+        self.platform.start_text(window, field)
+    }
+
+    /// The field that takes text in `window` changed, by `cause`: its text, its selection or its
+    /// box; its purpose and its lines are those that it started with. The host tells it after the
+    /// input method's edits too, which it may have cut or refused; told often, it reaches the
+    /// platform once a turn, if anything differs. Nothing where no field takes text.
+    pub fn update_text(&mut self, window: WindowId, field: TextField, cause: TextCause) {
+        if self.platform.has(window) {
+            self.platform.update_text(window, field, cause);
+        }
+    }
+
+    /// `window` takes no more text: its input method is off there, the keys the host's alone. What
+    /// it composed is over, as with [`Layer::start_text`].
+    pub fn stop_text(&mut self, window: WindowId) {
+        if self.platform.has(window) {
+            self.platform.stop_text(window);
+        }
     }
 
     /// Asks the clipboard's text, after what the host wrote before: answered once, at a later turn

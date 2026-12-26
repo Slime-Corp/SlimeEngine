@@ -94,8 +94,8 @@ impl Shown {
     /// forbidden. The run shows them after each frame, an image drawn or not, and right after
     /// each event that the interface took, so that a paste lands in the step of its key, which
     /// macOS is expected to let a program read without asking the person, not yet checked. Gives
-    /// whether it answered a read, whose paste the next frame shows. winit 0.30 tells an input
-    /// method no field's purpose but a password's and a terminal's, which uwui has none of.
+    /// whether it answered a read, whose paste the next frame shows. The input method is not
+    /// told that a field is a secret, which winit 0.30 could tell on Wayland (`docs/debt.md`).
     pub(crate) fn show(&mut self, window: &Window, ui: Option<&mut Ui>, time: EventTime) -> bool {
         let Some(ui) = ui else {
             if std::mem::take(&mut self.by_interface) {
@@ -112,7 +112,7 @@ impl Shown {
         }
         if let Some(input_method) = outputs.input_method {
             self.allow_ime(window, false);
-            if input_method == InputMethod::On {
+            if let InputMethod::On(_) = input_method {
                 self.allow_ime(window, true);
             }
         }

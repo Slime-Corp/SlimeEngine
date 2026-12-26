@@ -130,13 +130,13 @@ impl Ui {
     }
 
     /// The field that holds the focus on `target`, which the host's questions are about; none for a
-    /// secret field, of which the host learns nothing.
+    /// secret field, of which the host learns nothing, nor for one that shows its secret.
     fn asked_field(&self, target: TargetId) -> Option<ElementId> {
         self.focused_field(target).filter(|&id| {
             !self
                 .node(id)
                 .and_then(|node| node.field.as_ref())
-                .is_some_and(|field| field.secret)
+                .is_some_and(|field| field.was_secret)
         })
     }
 

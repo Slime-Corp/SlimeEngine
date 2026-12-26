@@ -228,7 +228,7 @@ the ADR linking to it.
 | [0142](0142-input-and-focus.md) | Input and focus | Accepted; amends 0131; amended by 0145, 0150, 0152, 0153, 0154, 0160, 0241 and 0268 |
 | [0143](0143-what-agents-see-of-the-interface.md) | What agents see of the interface | Accepted; amends 0122, 0132 and 0140; amended by 0146, 0156, 0259 and 0260 |
 | [0144](0144-the-cooked-zones-key-in-ci.md) | The cooked zone's key in CI | Accepted; amends 0104 |
-| [0145](0145-text-edited.md) | Text edited | Accepted; amends 0131, 0132 and 0142 |
+| [0145](0145-text-edited.md) | Text edited | Accepted; superseded in part by 0387; amends 0131, 0132 and 0142 |
 | [0146](0146-screen-readers.md) | Screen readers | Accepted; amends 0122, 0132, 0140 and 0143; amended by 0147 and 0181 |
 | [0147](0147-the-screen-readers-check-in-ci.md) | The screen readers' check in CI | Accepted; amends 0146 |
 | [0148](0148-widgets.md) | Widgets | Accepted; amends 0131 and 0132; amended by 0149 |
@@ -470,4 +470,5 @@ the ADR linking to it.
 | [0384](0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md) | X11's clipboard: a copy at the person's time, a read at the server's | Accepted |
 | [0385](0385-debug-builds-with-line-tables-only-a-profile-for-the-debugger.md) | Debug builds with line tables only, a profile for the debugger | Accepted; supersedes in part 0104 |
 | [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382 |
+| [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145 |
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |

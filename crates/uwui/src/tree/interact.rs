@@ -1367,7 +1367,7 @@ impl Ui {
                 // The person's, who alone leaves a field half typed: an agent's value commits at once.
                 self.commit(before);
                 self.mark_paint(before);
-                self.interaction.of_mut(t).told.field_left();
+                self.interaction.of_mut(t).told.input_ended();
                 self.drop_field_reads(t);
             }
             self.change_state(before, |state| {
@@ -2232,6 +2232,7 @@ impl Ui {
             .is_some_and(|id| !alive(&self.slots, id))
         {
             self.drop_field_reads(t);
+            self.interaction.of_mut(t).told.input_ended();
         }
         let input = self.interaction.of_mut(t);
         for id in [&mut input.hovered, &mut input.captured, &mut input.focus] {

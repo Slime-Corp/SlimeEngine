@@ -780,7 +780,9 @@ impl Element {
     }
 
     /// A field of one line of a secret, holding `text`, as a password: drawn masked, its text read
-    /// by the program alone ([`Kind::TextField`]'s `secret`).
+    /// by the program alone ([`Kind::TextField`]'s `secret`). To show it, as the person asks, build
+    /// an [`Element::text_field`] in its place under the same key: the input method is still told a
+    /// secret, which it is not of a field that was never one.
     pub fn secret_field(text: impl Into<String>) -> Self {
         let kind = Kind::TextField {
             text: text.into(),
@@ -3173,13 +3175,24 @@ impl<'a> Children<'a> {
                 // otherwise. It is read at each build, the element unchanged too: the text that
                 // the program gave before, given again once the user committed another, replaces
                 // it.
+                // An input method that composes there goes on in no text but its own, and in no
+                // other kind of input.
                 let given = field::given(&element.kind);
-                if let (Some(text), Some(field)) = (given, node.field.as_mut())
-                    && field.give(&text, &element.kind)
-                {
-                    self.ui.mark_layout(id);
-                    self.ui.mark_paint(id);
-                    self.ui.mark_meaning(id);
+                let other_input =
+                    field::input_of(&node.element.kind) != field::input_of(&element.kind);
+                if let (Some(text), Some(field)) = (given, node.field.as_mut()) {
+                    let composed = field.compose.is_some();
+                    let taken = field.give(&text, &element.kind);
+                    if taken {
+                        self.ui.mark_layout(id);
+                        self.ui.mark_paint(id);
+                        self.ui.mark_meaning(id);
+                    }
+                    if composed && taken {
+                        self.ui.input_ended(id);
+                    } else if other_input {
+                        self.ui.leave_composition(id);
+                    }
                 }
                 // A check box's or a slider's value, under the same rule.
                 let node = self.ui.node_mut(id).expect("kept");

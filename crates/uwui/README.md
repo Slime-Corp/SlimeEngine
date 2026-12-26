@@ -114,10 +114,12 @@ Its logo is not under the code's licenses: its author keeps its rights, and
   (`docs/adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md`).
   After each frame and each event that it took, the host reads what each target
   shows and asks (`Ui::outputs`), only what changed: the pointer's shape; the input method on as a
-  field's input starts, off once no field holds the focus; the caret's box; the text to write on
-  the clipboard and the reads of it asked, numbered, each answered by an event; what the window's
-  frame asks of the platform. The outputs are
-  the host's: a second reader would take its changes. The host asks what an input method asks,
+  field's input starts, a secret or not, of one line or several, off once no field holds the focus;
+  the box of the caret, or of the clause that the method converts; who changed the text around the
+  caret, the method or another
+  (`docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md`);
+  the text to write on the clipboard and the reads of it asked, numbered, each answered by an event;
+  what the window's frame asks of the platform. The outputs are the host's: a second reader would take its changes. The host asks what an input method asks,
   answered from the live state, in the unit that it counts in (`host::TextUnit`): the text around
   the caret (`Ui::text_around`), a range's box (`Ui::range_box`), the character at a point
   (`Ui::character_at`)
@@ -226,8 +228,8 @@ Its logo is not under the code's licenses: its author keeps its rights, and
   user types, selects with the keys and the pointer, undoes, copies and pastes through the host's
   clipboard, which the program writes and reads too (`Ui::write_clipboard`, `Ui::read_clipboard`,
   its answer an `action::ActionKind::ClipboardText`), and composes through an input
-  method (`host::Input::InputMethod`); its text is laid out as a label's, parley moving its
-  selection. The program reads it as actions, changed and committed (`action::FieldValue`). A
+  method (`host::Input::InputMethod`), what is composed kept as typed when the focus leaves; its
+  text is laid out as a label's, parley moving its selection. The program reads it as actions, changed and committed (`action::FieldValue`). A
   field that the program removes, or makes another kind, while it holds what the user typed, gives
   that text as committed; `Ui::restore_typed` gives a field what the user typed in another, as
   theirs. A field of a secret (`Element::secret_field`), as a password, draws one `tree::MASK` for

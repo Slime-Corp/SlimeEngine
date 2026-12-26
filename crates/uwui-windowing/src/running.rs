@@ -27,7 +27,7 @@ use uwui_time::Instant;
 
 use crate::{
     Activation, ClipboardRead, Control, Drawn, Edge, Error, Handler, Happened, Layer, Opening,
-    Region, Shape, Stopped, WindowId,
+    Region, Shape, Stopped, TextCause, TextField, TextStart, WindowId,
 };
 
 /// A platform's layer, its first window asked open: what the loop reads and waits for, and the
@@ -91,6 +91,22 @@ pub(crate) trait Platform {
     /// [`Layer::read_clipboard`].
     fn read_clipboard(&mut self) -> Option<ClipboardRead> {
         None
+    }
+
+    /// [`Layer::start_text`]: none on a platform whose input methods the layer has not yet.
+    fn start_text(&mut self, window: WindowId, field: TextField) -> Option<TextStart> {
+        let _ = (window, field);
+        None
+    }
+
+    /// [`Layer::update_text`].
+    fn update_text(&mut self, window: WindowId, field: TextField, cause: TextCause) {
+        let _ = (window, field, cause);
+    }
+
+    /// [`Layer::stop_text`].
+    fn stop_text(&mut self, window: WindowId) {
+        let _ = window;
     }
 
     /// The run ended by the host's own will, every window told closing: the platform's last wait,

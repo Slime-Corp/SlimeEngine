@@ -22,6 +22,8 @@ pollster.workspace = true
 # The window's raw handles, which the platform layer gives and wgpu makes the surface on
 # (ADR-0270).
 raw-window-handle.workspace = true
+# What an input method does, which the interface takes in these types (ADR-0387).
+slime-input.workspace = true
 # Warnings of what the host leaves aside: a frame not drawn.
 tracing.workspace = true
 uwui.workspace = true
@@ -38,8 +40,6 @@ uwui-windowing.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
-# The pointers that the host's tests give.
-slime-input.workspace = true
 # The example draws in the editor's look, the only look that uwui has yet.
 uwui = { workspace = true, features = ["editor-look"] }
 

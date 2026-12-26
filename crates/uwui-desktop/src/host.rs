@@ -50,6 +50,7 @@ use crate::gpu::{Acquired, Device, Loss, Surface};
 use crate::pacing::{Judge, Missed, Next, Pacing};
 use crate::recovery::{Budget, MAX_RECOVERIES, Remake, WINDOW};
 use crate::session::{Session, StartError, Unwound};
+use crate::text_input::{self, Fields, Method};
 use crate::trace::Trace;
 use crate::{EXIT_HOST_FAILED, EXIT_PANICKED, EXIT_START_FAILED};
 
@@ -156,7 +157,7 @@ pub(crate) fn run<A: App>(look: Look, settings: WindowSettings, app: A) -> i32 {
         trace: None,
         failure: None,
         ended: None,
-        reads: Reads::default(),
+        served: Served::default(),
         shadow_forced: shadow_forced(),
         judge,
     };
@@ -365,8 +366,8 @@ struct Host<A> {
     /// What judges the frames drawn just in time: where the images shown do, DXGI's statistics pace
     /// them ([`JUST_IN_TIME`]).
     judge: Judge,
-    /// The clipboard's reads under way.
-    reads: Reads,
+    /// What the outputs served leave under way.
+    served: Served,
 }
 
 impl<A: App> Handler for Host<A> {
@@ -399,6 +400,7 @@ impl<A: App> Handler for Host<A> {
             .iter()
             .position(|shown| shown.window == window)
             .map(|at| self.windows.remove(at));
+        self.served.fields.forget(window);
         let device = if self.windows.is_empty() {
             self.device.take()
         } else {
@@ -695,7 +697,7 @@ impl<A: App> Host<A> {
         }
         if session.ending() {
             // What the application copied as it was asked.
-            serve_windows(session, layer, &self.windows, &mut self.reads, now);
+            serve_windows(session, layer, &self.windows, &mut self.served, now);
             return Ok(Control::Exit);
         }
         if reopened {
@@ -731,7 +733,7 @@ impl<A: App> Host<A> {
         });
         // Before the turn's inputs, which came while the clipboard's text did.
         for (read, text) in clipboard {
-            let waiting = &mut self.reads.waiting;
+            let waiting = &mut self.served.waiting;
             let Some(at) = waiting.iter().position(|&(each, ..)| each == read) else {
                 continue;
             };
@@ -761,8 +763,8 @@ impl<A: App> Host<A> {
             if let (uwui_windowing::Input::Focus(true), Some(agents)) = (&input, &mut self.agents) {
                 agents.focused(target);
             }
-            let reads = &mut self.reads;
-            give(session, layer, reads, now, (window, target), (time, input));
+            let served = &mut self.served;
+            give(session, layer, served, now, (window, target), (time, input));
         }
         // What agents did reaches the step as the person's input does.
         #[cfg(feature = "agents")]
@@ -775,18 +777,18 @@ impl<A: App> Host<A> {
                 }
                 if served.acted {
                     let window = (shown.window, shown.target);
-                    if serve_outputs(&mut session.ui, layer, &mut self.reads, window, now) {
+                    if serve_outputs(&mut session.ui, layer, &mut self.served, window, now) {
                         session.close_requested(Asked::Window(shown.target));
                     }
                 }
             }
         }
         // The step reads what was refused until now.
-        self.reads.refused = false;
+        self.served.refused = false;
         session.step();
         // At once, before a run that this step ends: what the step copied is on the clipboard then,
         // and what it asks waits for no frame, which it may not need.
-        serve_windows(session, layer, &self.windows, &mut self.reads, now);
+        serve_windows(session, layer, &self.windows, &mut self.served, now);
         if session.ending() {
             return Ok(Control::Exit);
         }
@@ -796,7 +798,7 @@ impl<A: App> Host<A> {
         };
         if session.ending() {
             // What the application copied as it was told a window closed.
-            serve_windows(session, layer, &self.windows, &mut self.reads, now);
+            serve_windows(session, layer, &self.windows, &mut self.served, now);
             return Ok(Control::Exit);
         }
         // The prompt and the marks on the windows that stay, the attention that the prompt asks
@@ -902,7 +904,7 @@ impl<A: App> Host<A> {
         }
         // The application reads at its next step the reads refused since this one: no other event
         // may come.
-        if std::mem::take(&mut self.reads.refused) {
+        if std::mem::take(&mut self.served.refused) {
             deadline = Some(now);
         }
         Ok(Control::Wait(deadline))
@@ -941,7 +943,7 @@ impl<A: App> Host<A> {
                 return;
             };
             let windows = &self.windows;
-            let reads = &mut self.reads;
+            let served = &mut self.served;
             #[cfg(feature = "agents")]
             let agents = &mut self.agents;
             let closed = session.close_windows(|ui, target| {
@@ -951,7 +953,7 @@ impl<A: App> Host<A> {
                 }
                 // The window closes: a close that its frame asks changes nothing.
                 if let Some(shown) = windows.iter().find(|shown| shown.target == target) {
-                    let _ = serve_outputs(ui, layer, reads, (shown.window, target), now);
+                    let _ = serve_outputs(ui, layer, served, (shown.window, target), now);
                 }
             });
             for target in closed {
@@ -960,7 +962,8 @@ impl<A: App> Host<A> {
                     // platform never sized has none, and no `closing` comes.
                     layer.close(self.windows[at].window);
                     if self.windows[at].surface.is_none() {
-                        self.windows.remove(at);
+                        let shown = self.windows.remove(at);
+                        self.served.fields.forget(shown.window);
                     }
                 }
                 if let Some(trace) = &mut self.trace {
@@ -1207,8 +1210,8 @@ impl<A: App> Host<A> {
         };
         let (window, target) = (shown.window, shown.target);
         for (time, held) in std::mem::take(&mut shown.held_moves) {
-            let reads = &mut self.reads;
-            give(session, layer, reads, now, (window, target), (time, held));
+            let served = &mut self.served;
+            give(session, layer, served, now, (window, target), (time, held));
         }
         let ui = &mut session.ui;
         // Never refused: each side is one pixel at least, and the scale above zero.
@@ -1223,7 +1226,7 @@ impl<A: App> Host<A> {
             agents.check(ui, target);
         }
         let person = ui.person_frame(target);
-        let close = serve_outputs(ui, layer, &mut self.reads, (window, target), now);
+        let close = serve_outputs(ui, layer, &mut self.served, (window, target), now);
         let (drawn, result) = device.draw(image, ui.fonts(), &list, person.as_ref());
         if close {
             session.close_requested(Asked::Window(target));
@@ -1368,8 +1371,8 @@ fn gather(
     given
 }
 
-/// The interface's event for the layer's `input`; none for an input that the host does not know
-/// yet, which it leaves.
+/// The interface's event for the layer's `input`; none for the input method's, which [`give`]
+/// translates, and for one that the host does not know yet, which it leaves.
 fn translated(input: &uwui_windowing::Input) -> Option<Input<'_>> {
     use uwui_windowing::Input as Given;
     Some(match input {
@@ -1392,15 +1395,17 @@ fn translated(input: &uwui_windowing::Input) -> Option<Input<'_>> {
     })
 }
 
-/// The clipboard's reads.
+/// What the outputs served leave under way: the clipboard's reads, and the fields that take text.
 #[derive(Default)]
-struct Reads {
-    /// Those that the layer answers later, each with uwui's name of it and the target that asked:
+struct Served {
+    /// The reads that the layer answers later, each with uwui's name of it and the target that asked:
     /// sixteen at most, as many as the layer takes.
     waiting: Vec<(ClipboardRead, ReadId, TargetId)>,
     /// Whether the layer refused one, answered at once with no text, since the application's last
     /// step.
     refused: bool,
+    /// The fields that the input method writes in.
+    fields: Fields,
 }
 
 /// Serves the outputs of every window of `windows` ([`serve_outputs`]).
@@ -1408,47 +1413,59 @@ fn serve_windows<A: App>(
     session: &mut Session<A>,
     layer: &mut Layer<'_>,
     windows: &[Shown],
-    reads: &mut Reads,
+    served: &mut Served,
     now: Instant,
 ) {
     for shown in windows {
         let window = (shown.window, shown.target);
-        if serve_outputs(&mut session.ui, layer, reads, window, now) {
+        if serve_outputs(&mut session.ui, layer, served, window, now) {
             session.close_requested(Asked::Window(shown.target));
         }
     }
 }
 
 /// Gives the interface one event on `target`, which the layer's `window` shows, then, if it took
-/// it, serves what it asks; `now` is the time of what it serves.
+/// it, serves what it asks; `now` is the time of what it serves. An edit of the input method's is
+/// several events, served once whole; one of a field that the window has no more is left.
 fn give<A: App>(
     session: &mut Session<A>,
     layer: &mut Layer<'_>,
-    reads: &mut Reads,
+    served: &mut Served,
     now: Instant,
     (window, target): (WindowId, TargetId),
     (time, input): (EventTime, uwui_windowing::Input),
 ) {
-    let Some(translated) = translated(&input) else {
-        return;
-    };
+    use uwui_windowing::Input as Given;
     let ui = &mut session.ui;
-    let answer = ui.event(Event::new(target, time, translated));
-    if answer.taken() && serve_outputs(ui, layer, reads, (window, target), now) {
+    let mut taken = false;
+    let mut event = |input: Input<'_>| {
+        taken |= ui.event(Event::new(target, time, input)).taken();
+    };
+    match &input {
+        Given::Text { start, edit } if served.fields.holds(window, *start) => {
+            text_input::events(edit, &mut event);
+        }
+        input => {
+            if let Some(input) = translated(input) {
+                event(input);
+            }
+        }
+    }
+    if taken && serve_outputs(ui, layer, served, (window, target), now) {
         session.close_requested(Asked::Window(target));
     }
 }
 
 /// Reads the outputs of `target`, shown by the layer's `window`, and serves them at `now`: the
 /// cursor's shape; what the window's frame asks of the platform; the clipboard's text written, then
-/// its reads asked, which `reads` keeps until their answers, one that the platform refuses answered
-/// at once with no text. The input method waits for the host's own (M6d.8b).
+/// its reads asked, which `served` keeps until their answers, one that the platform refuses answered
+/// at once with no text; the field that takes text, told to its input method.
 /// Whether the frame asked the window closed, which the caller asks the application.
 #[must_use = "a close that the frame asked is asked of the application"]
 fn serve_outputs(
     ui: &mut Ui,
     layer: &mut Layer<'_>,
-    reads: &mut Reads,
+    served: &mut Served,
     (window, target): (WindowId, TargetId),
     now: Instant,
 ) -> bool {
@@ -1476,13 +1493,19 @@ fn serve_outputs(
     }
     for read in outputs.clipboard_reads {
         if let Some(asked) = layer.read_clipboard() {
-            reads.waiting.push((asked, read, target));
+            served.waiting.push((asked, read, target));
             continue;
         }
-        reads.refused = true;
+        served.refused = true;
         let input = Input::ClipboardText { read, text: None };
         let _ = ui.event(Event::new(target, EventTime::received(now), input));
     }
+    let method = Method {
+        state: outputs.input_method,
+        changed: outputs.text_changed,
+        area: outputs.input_area,
+    };
+    served.fields.serve(ui, layer, (window, target), method);
     close
 }
 
@@ -1665,7 +1688,7 @@ mod tests {
             trace: None,
             failure: None,
             ended: None,
-            reads: Reads::default(),
+            served: Served::default(),
             shadow_forced: false,
             judge: Judge::Signal,
         }

@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use slime_color::LinearColor;
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
+use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui_agent::Fault;
 use uwui_agent::interface::{Action as AgentAction, Request};
 use uwui_agent::page::Page;
@@ -413,6 +413,29 @@ fn a_field_that_waits_keeps_what_was_typed_for_a_later_commit() {
     shown.key(NamedKey::Enter);
     let typed = FieldValue::Text("typed".to_owned());
     assert_eq!(shown.values(), [ActionKind::Committed(typed)]);
+}
+
+/// What an input method composes in a field that waits is kept as typed when the focus leaves it,
+/// its input ended, and committed with the rest once the field takes actions.
+#[test]
+fn a_field_that_waits_keeps_what_was_composed_as_the_focus_leaves() {
+    let mut shown = Shown::of(600, sized(Element::text_field("")).guarded(1));
+    let field = shown.it();
+    shown.ui.set_focus(Some(field));
+    let composed = Ime::Preedit {
+        text: "か".to_owned(),
+        cursor: None,
+    };
+    assert!(shown.ui.ime(&composed));
+    shown.ui.set_focus(None);
+    assert_eq!(shown.values(), []);
+    assert_eq!(shown.ui.field_text(field), Some("か"));
+    shown.wait();
+    shown.ui.set_focus(Some(field));
+    // The keys are the field's again, not the input method's.
+    shown.key(NamedKey::Enter);
+    let kept = FieldValue::Text("か".to_owned());
+    assert_eq!(shown.values(), [ActionKind::Committed(kept)]);
 }
 
 /// A drag that the program would not be told of drops nothing.

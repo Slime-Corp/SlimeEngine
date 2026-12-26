@@ -883,7 +883,9 @@ of its own span of time, each change with its place in the step, and is told whe
 
 **Input method (IME).** The system's means of typing what a keyboard has no keys for, Chinese,
 Japanese or Korean: the keys compose a text, shown in a field under a line, which the user then
-commits (`slime_input::Ime`, [ADR-0145](adr/0145-text-edited.md)).
+commits (`slime_input::Ime`, [ADR-0145](adr/0145-text-edited.md)); the *clause* is the part of it
+that the method is converting, under a thicker line. What it composes is kept as typed when the focus leaves
+([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
 
 **Input to present.** The time from a person's input reaching the window, a key, a button, the
 pointer, its raw motion, the wheel or the *input method*, to the end of the present of the next image, measured

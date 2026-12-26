@@ -3925,13 +3925,27 @@ check no longer waits for the owner nor for a virtual machine.
 - **Done when.** A text is composed and accepted, then dropped, in each compositor of the series that
   gives an input method to a test; CI is green.
 - **To know.**
-  - What an input method does with a composition that the focus leaves is its own: Microsoft's of
-    Chinese and Japanese drop it. The contract promises no text kept.
   - TSF asks for the text in the middle of the layer's own calls, where `lent` forbids to reach the
     host: the text it needs must be the layer's.
   - Mutter 50 and KWin 6.7 give version 2 of the protocol, the others version 1.
   - Yuna's seat of agents gives text input, and an input method that a test drives through `yuna mcp`
     alone.
+- **By hand.** With the owner's own input method, in the `application` example
+  ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+- **Result.** Done on 2026-12-26
+  ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
+  - One contract for both platforms: a field told by the host, edits given whole by the layer.
+    Microsoft's Japanese, Chinese and Korean methods wrote right through it in the trial.
+  - A composition that the focus leaves is kept as typed, the owner's choice, in the engine's host too.
+  - The attack on the contract found seven faults, all mended: a `done` that niri and COSMIC number 0;
+    a box that KWin takes with the next image alone; an edit that crosses a paste; a password shown,
+    told as a text; a method's line breaks in a field of one line; an on-screen keyboard that no one
+    asked; a NUL in a text, or in a window's title, that ended the program.
+  - The closing review found two faults more, mended: a password shown, emptied, then taken back by an
+    undo was told as a text; and a number dragged by its prefix as a method began to compose ended the
+    program. KWin took the clause's mark away at each commit of the program's.
+  - A test plays the input method in Yuna, sway and KWin. Mutter takes none but GNOME's, tried by hand.
+  - Of 58 faults put in on purpose, eleven first went unseen by the quick tests; a test sees each now.
 
 ### M6d.8c — Input methods on Windows
 
@@ -3941,6 +3955,20 @@ check no longer waits for the owner nor for a virtual machine.
   is in the lockfile through `wgpu-hal`. IMM32, older and simpler, is the way back if TSF fails.
 - **Done when.** Microsoft's Japanese and Chinese methods, and the emoji panel, type in the example on a
   hosted machine; what must hold becomes a test of CI's Windows; CI is green.
+- **To know**, from M6d.8b's trial of `ITextStoreACP` on Windows Server 2025, thrown away:
+  - The contract stands ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)), but
+    `TextField` does not say where its text starts in the whole field, which a long text needs: an
+    addition.
+  - The layer keeps a copy of the field, answers TSF from it, and gives one `TextEdit` at the turn's end.
+  - Each start makes a new document. A text that the program inserts without one, beside a
+    composition, is taken into it, and may be lost.
+  - The input scope `IS_PASSWORD` stops the three methods in a secret; a disabled keyboard compartment
+    does not stop Pinyin.
+  - `TS_E_NOLAYOUT`, given until the host tells the new box, suits Japanese and Pinyin; Firefox warns
+    against it with older Japanese methods.
+  - An edit that writes nothing leaves the selection: the contract cannot say yet that a method
+    deleted the selection alone.
+  - Not tried: the emoji panel, dictation, the touch keyboard and its corrections far from the caret.
 
 ### M6d.8d — Screen readers on Linux and Windows
 

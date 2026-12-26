@@ -17,7 +17,7 @@ use super::meaning::{FieldText, RUN_CHARACTERS, RunCharacter, TextRun};
 use super::{ElementId, Kind, Ui};
 use crate::Rect;
 use crate::action::{ActionKind, FieldValue};
-use crate::host::{TargetId, TextUnit};
+use crate::host::{TargetId, TextCause, TextInput, TextUnit};
 use crate::shortcuts::{self, Platform};
 use crate::text::{Affinity, Alignment, TextBounds, TextLayout, TextPosition};
 
@@ -47,6 +47,14 @@ pub(crate) struct Field {
     pending: Option<(usize, usize)>,
     /// The bytes of `text` that an input method composes, not yet committed.
     pub(crate) compose: Option<Range<usize>>,
+    /// The input method's cursor within what it composes, by bytes from its start: from one byte to
+    /// another, the clause that it converts; none hides the caret. Read only while it composes.
+    cursor: Option<(usize, usize)>,
+    /// The box of the clause that the input method converts, as `caret`, on its first line.
+    clause: Option<Rect>,
+    /// Who changed the text without its composition, or the selection, since the host last read the
+    /// outputs: told while the field holds the focus.
+    pub(super) changed_by: Option<TextCause>,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// Whether the last edit was typed, or a step of a drag, which the next typed edit, or the next
@@ -69,6 +77,9 @@ pub(crate) struct Field {
     /// Whether it holds a secret ([`Kind::TextField`]'s `secret`): its text is laid out as its
     /// mask, on which `selection` lies, and it keeps no undo.
     pub(crate) secret: bool,
+    /// Whether it ever held a secret: its input method is told a secret even where the program
+    /// shows it, as a password that the person asks to see.
+    pub(super) was_secret: bool,
 }
 
 /// What a field held, which an undo gives back.
@@ -102,6 +113,9 @@ impl Field {
             selection: Selection::default(),
             pending: Some((end, end)),
             compose: None,
+            cursor: None,
+            clause: None,
+            changed_by: None,
             undo: Vec::new(),
             redo: Vec::new(),
             typing: false,
@@ -111,6 +125,7 @@ impl Field {
             drag: None,
             runs: Vec::new(),
             secret: is_secret(kind),
+            was_secret: is_secret(kind),
         }
     }
 
@@ -126,6 +141,7 @@ impl Field {
         if secret != self.secret {
             let (anchor, focus) = self.ends();
             self.secret = secret;
+            self.was_secret |= secret;
             self.pending = Some((anchor, focus));
             // What the user types next starts an edit of its own: a secret kept none to join.
             self.typing = false;
@@ -151,6 +167,7 @@ impl Field {
         self.typing = false;
         self.edited = false;
         self.pending = Some((text.len(), text.len()));
+        self.changed_by = Some(TextCause::Other);
         true
     }
 
@@ -252,6 +269,29 @@ impl Field {
         Some(range.start)
     }
 
+    /// Keeps what an input method composes as typed text, the caret after it, as a commit of it
+    /// would; gives whether it composed.
+    fn keep_composed(&mut self) -> bool {
+        let Some(range) = self.compose.clone() else {
+            return false;
+        };
+        let composed = self.text[range].to_owned();
+        self.insert(&composed, true)
+    }
+
+    /// The bytes of `text` that the input method converts, while it marks them in what it
+    /// composes.
+    fn converted(&self) -> Option<Range<usize>> {
+        let (composed, (from, to)) = (self.compose.as_ref()?, self.cursor?);
+        (from < to).then(|| composed.start + from..composed.start + to)
+    }
+
+    /// The box beside which an input method places its window: the clause's that it converts, else
+    /// the caret's.
+    pub(super) fn area(&self) -> Rect {
+        self.clause.unwrap_or(self.caret)
+    }
+
     /// Replaces the selection, or the text being composed, with `with`, as typing or a paste does;
     /// gives whether that changed the text, the text composed left aside.
     fn insert(&mut self, with: &str, typing: bool) -> bool {
@@ -312,9 +352,10 @@ impl Field {
     }
 
     /// Commits what the field of `kind` holds, as [`Ui::commit`] says: gives the value committed,
-    /// if the user changed it, and whether its text changed, to be laid out again.
+    /// if the user changed it, and whether its text changed, to be laid out again. What an input
+    /// method composes is kept as typed.
     pub(crate) fn commit(&mut self, kind: &Kind) -> (Option<FieldValue>, bool) {
-        let mut relaid = self.uncompose().is_some();
+        let mut relaid = self.keep_composed();
         let mut committed = None;
         if std::mem::take(&mut self.edited) {
             match self.value(kind) {
@@ -362,6 +403,20 @@ impl Field {
             _ => Some(FieldValue::Text(text)),
         }
     }
+}
+
+/// What an input method is told of a field of `kind`. A field of numbers is one of text: its
+/// expressions take letters and signs that a keyboard of digits lacks.
+pub(crate) fn input_of(kind: &Kind) -> TextInput {
+    let mut input = TextInput::default();
+    if let Kind::TextField {
+        secret, multiline, ..
+    } = kind
+    {
+        input.secret = *secret;
+        input.multiline = *multiline;
+    }
+    input
 }
 
 /// Whether a field of `kind` holds a secret.
@@ -550,7 +605,12 @@ impl Ui {
     }
 
     /// Replaces all that the field `id` holds with `text`, in one edit, as typed.
+    /// What an input method composed goes, and its input with it: what it composes next would land
+    /// in the new text.
     fn replace_all(&mut self, id: ElementId, text: &str) {
+        if self.composes(id) {
+            self.input_ended(id);
+        }
         self.edit_text(id, |field, _| {
             field.uncompose();
             field.pending = Some((0, field.text.len()));
@@ -658,13 +718,33 @@ impl Ui {
     }
 
     /// What [`Input::InputMethod`](crate::host::Input::InputMethod) does; gives whether a field
-    /// took it.
+    /// took it: not the edit of an input that ended since the host last read the outputs, which the
+    /// host has not ended yet for its method.
     pub(super) fn ime_input(&mut self, t: TargetId, ime: &Ime) -> bool {
         let Some(focus) = self.focused_field(t) else {
             return false;
         };
-        self.edit_text(focus, |field, _| match ime {
+        if matches!(ime, Ime::Disabled) {
+            self.end_composition(focus);
+            return true;
+        }
+        if self.interaction.of(t).told.ends() {
+            return false;
+        }
+        let input = self.node(focus).map(|node| input_of(&node.element.kind));
+        let one_line = input.is_some_and(|input| !input.multiline);
+        // A line break in a field of one line is a space, as pasted: as many bytes, so that the
+        // cursor within stays true.
+        let taken = |text: &str| {
+            if one_line {
+                text.replace(['\r', '\n'], " ")
+            } else {
+                text.to_owned()
+            }
+        };
+        self.edit_by_method(focus, |field| match ime {
             Ime::Preedit { text, cursor } => {
+                let text = taken(text);
                 let mut changed = false;
                 let start = match field.uncompose() {
                     Some(start) => start,
@@ -684,23 +764,23 @@ impl Ui {
                         selected.start
                     }
                 };
-                field.text.insert_str(start, text);
+                field.text.insert_str(start, &text);
                 field.compose = (!text.is_empty()).then(|| start..start + text.len());
                 // The method's cursor kept within its text, at the start of the character that it
                 // falls in: a method may give any byte.
-                let mut end = cursor.map_or(text.len(), |(_, end)| end.min(text.len()));
-                while !text.is_char_boundary(end) {
-                    end -= 1;
-                }
-                let caret = start + end;
+                let within = |byte: usize| {
+                    let mut byte = byte.min(text.len());
+                    while !text.is_char_boundary(byte) {
+                        byte -= 1;
+                    }
+                    byte
+                };
+                field.cursor = cursor.map(|(from, to)| (within(from), within(to)));
+                let caret = start + field.cursor.map_or(text.len(), |(_, end)| end);
                 field.pending = Some((caret, caret));
                 changed
             }
-            Ime::Commit(text) => field.insert(text, true),
-            Ime::Disabled => {
-                field.uncompose();
-                false
-            }
+            Ime::Commit(text) => field.insert(&taken(text), true),
             Ime::Enabled => false,
             // An event of input methods that `slime-input` gained changes no field yet.
             _ => false,
@@ -709,7 +789,7 @@ impl Ui {
     }
 
     /// What [`Input::DeleteAround`](crate::host::Input::DeleteAround) does; gives whether a field
-    /// held the focus, which took it.
+    /// took it, as [`Ui::ime_input`].
     pub(super) fn delete_around(
         &mut self,
         t: TargetId,
@@ -720,12 +800,19 @@ impl Ui {
         let Some(focus) = self.focused_field(t) else {
             return false;
         };
-        self.edit_text(focus, |field, _| {
+        if self.interaction.of(t).told.ends() {
+            return false;
+        }
+        self.edit_by_method(focus, |field| {
             // As winit asks it: what the input method composes taken out, the text around deleted,
             // what it composes put back, so that an undo gives back the text without it.
             let composed = field.compose.clone().map(|range| {
                 let (_, caret) = field.ends();
-                (field.text[range.clone()].to_owned(), caret - range.start)
+                // The caret lies before it where its first character joins the one before.
+                (
+                    field.text[range.clone()].to_owned(),
+                    caret.saturating_sub(range.start),
+                )
             });
             field.uncompose();
             let (anchor, caret) = field.ends();
@@ -753,15 +840,37 @@ impl Ui {
         true
     }
 
+    /// Runs `edit`, an edit of the input method, on the field `id` as [`Ui::edit_text`] does. The
+    /// host is told that the method changed the text around the caret where `edit` gives so, and
+    /// where nothing else did since it last read.
+    fn edit_by_method(&mut self, id: ElementId, edit: impl FnOnce(&mut Field) -> bool) {
+        let mut before = None;
+        let mut changed = false;
+        self.edit_text(id, |field, _| {
+            before = field.changed_by;
+            changed = edit(field);
+            changed
+        });
+        if let Some(field) = self.node_mut(id).and_then(|node| node.field.as_mut()) {
+            field.changed_by = before.or(changed.then_some(TextCause::InputMethod));
+        }
+    }
+
     /// Commits the field `id`, as Enter, the focus leaving, the release of a drag or an agent's
-    /// `Accept` does: the text that an input method composes goes, and what the field holds
-    /// reaches the queue as [`ActionKind::Committed`] if the user changed it since it took the
+    /// `Accept` does: the text that an input method composes is kept as typed, and what the field
+    /// holds reaches the queue as [`ActionKind::Committed`] if the user changed it since it took the
     /// focus or since its last commit; the program's text is compared with it from then on
     /// ([`Kind::TextField`]). A field of numbers whose text reads as no number shows again the
     /// number that the program gave or that it last committed, the later of the two, and gives
     /// none. A field that [takes no action yet](Ui::may_change) keeps what was typed, not committed:
     /// a later commit gives it.
     pub(crate) fn commit(&mut self, id: ElementId) {
+        if !self.agent_reaches(id) {
+            return;
+        }
+        // Before the wait is asked about: the field may be losing the focus, which its input
+        // method does not outlive.
+        self.leave_composition(id);
         if !self.may_change(id) {
             return;
         }
@@ -776,6 +885,9 @@ impl Ui {
             self.mark_layout(id);
             self.mark_paint(id);
             self.mark_meaning(id);
+            if let Some(field) = self.node_mut(id).and_then(|node| node.field.as_mut()) {
+                field.changed_by = Some(TextCause::Other);
+            }
         }
         if let Some(value) = committed {
             self.queue(Some(id), ActionKind::Committed(value));
@@ -995,6 +1107,9 @@ impl Ui {
             return;
         }
         drag.moved = true;
+        // A method may have begun to compose since the press: the drag's text takes the place of
+        // all that the field holds.
+        self.leave_composition(id);
         // Finer with Shift, coarser with Control.
         let modifiers = self.interaction.of(t).modifiers;
         let step = if modifiers.shift {
@@ -1030,6 +1145,7 @@ impl Ui {
         field.pending = Some((text.len(), text.len()));
         field.text = text;
         field.edited = true;
+        field.changed_by = Some(TextCause::Other);
         self.mark_layout(id);
         self.mark_paint(id);
         self.mark_meaning(id);
@@ -1124,25 +1240,31 @@ impl Ui {
     /// it.
     pub(super) fn leave_composition(&mut self, id: ElementId) {
         if self.end_composition(id) {
-            let t = self.input_target(id);
-            self.interaction.of_mut(t).told.field_left();
+            self.input_ended(id);
         }
+    }
+
+    /// Whether an input method composes in the field `id`.
+    fn composes(&self, id: ElementId) -> bool {
+        self.node(id)
+            .and_then(|node| node.field.as_ref())
+            .is_some_and(|field| field.compose.is_some())
+    }
+
+    /// The input of the field `id` ends, and starts again if the field still takes text, which the
+    /// host is told ([`Ui::outputs`]).
+    pub(super) fn input_ended(&mut self, id: ElementId) {
+        let t = self.input_target(id);
+        self.interaction.of_mut(t).told.input_ended();
     }
 
     /// Keeps what an input method composes in the field `id` as typed text, the caret after it,
     /// as a commit of it would; gives whether it composed.
     fn end_composition(&mut self, id: ElementId) -> bool {
-        let composed = self
-            .node(id)
-            .and_then(|node| node.field.as_ref())
-            .and_then(|field| field.compose.clone());
-        let Some(range) = composed else {
+        if !self.composes(id) {
             return false;
-        };
-        let Some(text) = self.field_text(id).map(|text| text[range].to_owned()) else {
-            return false;
-        };
-        self.edit_text(id, |field, _| field.insert(&text, true));
+        }
+        self.edit_text(id, |field, _| field.keep_composed());
         true
     }
 
@@ -1234,6 +1356,7 @@ impl Ui {
         field.settle_selection(layout.shown_layout());
         let before = field.text.len();
         let result = edit(field, layout.shown_layout());
+        field.changed_by = Some(TextCause::Other);
         let relaid = field.pending.is_some() || field.text.len() != before;
         if relaid {
             self.mark_layout(id);
@@ -1316,6 +1439,17 @@ impl Ui {
             caret.width,
             caret.height,
         );
+        let clause = field
+            .converted()
+            .map(|range| layout.selection(field.to_shown(range.start)..field.to_shown(range.end)));
+        field.clause = clause.and_then(|boxes| boxes.first().copied()).map(|rect| {
+            Rect::new(
+                unscrolled[0] - field.offset[0] + rect.x,
+                unscrolled[1] - field.offset[1] + rect.y,
+                rect.width,
+                rect.height,
+            )
+        });
     }
 
     /// Marks `id` drawn again.
@@ -1328,8 +1462,8 @@ impl Ui {
     }
 
     /// What a field draws, besides its box: the selection's fill, its text, the line under what an
-    /// input method composes and, while it holds the focus, its caret, each cut to its content
-    /// box.
+    /// input method composes, twice as thick under the clause that it converts, and, while it holds
+    /// the focus, its caret, but where an input method hides it, each cut to its content box.
     pub(crate) fn field_primitives(&mut self, id: ElementId) -> Vec<crate::display::Primitive> {
         let t = self.input_target(id);
         use crate::display::{BoxPrimitive, Primitive, TextPrimitive};
@@ -1375,14 +1509,20 @@ impl Ui {
             layout: layout.clone(),
             color: look.color,
         }));
-        if let Some(range) = &field.compose {
+        let lines = [
+            (field.compose.clone(), scale),
+            (field.converted(), 2.0 * scale),
+        ];
+        for (range, thick) in lines {
+            let Some(range) = range else { continue };
             for rect in layout.selection(field.to_shown(range.start)..field.to_shown(range.end)) {
                 let rect = shifted(rect);
-                let line = Rect::new(rect.x, rect.y + rect.height - scale, rect.width, scale);
+                let line = Rect::new(rect.x, rect.y + rect.height - thick, rect.width, thick);
                 primitives.push(filled(line, look.color));
             }
         }
-        let caret = focused.then_some(field.caret);
+        let hidden = field.compose.is_some() && field.cursor.is_none();
+        let caret = (focused && !hidden).then_some(field.caret);
         let caret_color = look.color;
         // An empty field shows its placeholder in its quieter color, from its start.
         let placeholder = node

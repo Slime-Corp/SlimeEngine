@@ -16,7 +16,8 @@ use slime_input::{
 use uwui::action::{Action, ActionKind, Intent, Origin};
 use uwui::display::DisplayList;
 use uwui::host::{
-    Answer, Event, Input, InputMethod, PointKind, TargetId, TargetSize, TextQuery, TextUnit,
+    Answer, Event, Input, InputMethod, PointKind, TargetId, TargetSize, TextInput, TextQuery,
+    TextUnit,
 };
 use uwui::preferences::Preferences;
 use uwui::shortcuts::Platform;
@@ -345,7 +346,10 @@ fn the_outputs_are_each_targets_own() {
     // `b`'s field takes the focus: `b`'s input method turns on, `a`'s stays off.
     assert!(click(&mut ui, B, 50.0, 60.0));
     let outputs = ui.outputs(B);
-    assert_eq!(outputs.input_method, Some(InputMethod::On));
+    assert_eq!(
+        outputs.input_method,
+        Some(InputMethod::On(TextInput::default()))
+    );
     assert!(outputs.input_area.is_some());
     assert_eq!(ui.outputs(A).input_method, None);
     // `b`'s field removed: `b` is told once that no field takes text.

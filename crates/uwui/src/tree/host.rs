@@ -14,7 +14,7 @@ use crate::Rect;
 use crate::action::ActionKind;
 #[cfg(feature = "test-input")]
 use crate::host::Person;
-use crate::host::{Answer, Event, Input, InputMethod, Outputs, TargetId};
+use crate::host::{Answer, Event, Input, InputMethod, Outputs, TargetId, TextInput};
 #[cfg(feature = "test-input")]
 use crate::time::EventTime;
 
@@ -25,17 +25,26 @@ pub(super) struct Told {
     cursor: CursorShape,
     /// The field whose input the host was last told started, while it takes text.
     field: Option<ElementId>,
-    /// Whether that field lost the focus since, which ended what it composed.
+    /// What that field's input was told as.
+    input: TextInput,
+    /// Whether that field's input ended since: it lost the focus, or took a text that the input
+    /// method did not compose while it composed.
     ended: bool,
-    /// The caret's box last told, while a field takes text.
+    /// The box last told, while a field takes text.
     area: Option<Rect>,
 }
 
 impl Told {
-    /// The field that held the focus lost it: its input ends, and starts again if it takes the
-    /// focus back before the host reads the outputs.
-    pub(super) fn field_left(&mut self) {
+    /// The input of the field that holds the focus, or held it, ends, and starts again if it takes
+    /// text as the host reads the outputs.
+    pub(super) fn input_ended(&mut self) {
         self.ended = true;
+    }
+
+    /// Whether the input that the host was last told ended since: what the input method still
+    /// gives was for it.
+    pub(super) fn ends(&self) -> bool {
+        self.ended && self.field.is_some()
     }
 }
 
@@ -151,34 +160,49 @@ impl Ui {
 
     /// What `target` shows of the interface and changed since the host last read it: the
     /// pointer's shape where its pointer is; the input method, on as a field's input starts, off
-    /// once no field holds its focus; the caret's box of its field that takes text; the text to
-    /// write on the clipboard and the reads asked of it, a field's on its own target and the
-    /// program's on the active one. The host reads them after each frame, and after an event
-    /// whose effect it shows at once, a key of paste, whose read a platform that asks the person
-    /// before a program reads lets through only in answer to the key; a target that the interface
-    /// does not know has none. They are the host's alone: what another reader takes, the host is not
-    /// told.
+    /// once no field holds its focus; the caret's box of its field that takes text, and whether the
+    /// text around it changed; the text to write on the clipboard and the reads asked of it, a
+    /// field's on its own target and the program's on the active one. The host reads them after each
+    /// frame, and after an event whose effect it shows at once, a key of paste, whose read a
+    /// platform that asks the person before a program reads lets through only in answer to the key; a
+    /// target that the interface does not know has none. They are the host's alone: what another
+    /// reader takes, the host is not told.
     pub fn outputs(&mut self, target: TargetId) -> Outputs {
         if !self.interaction.knows(target) {
             return Outputs::default();
         }
         let cursor = self.cursor(target);
         let field = self.focused_field(target);
-        let area = field
-            .and_then(|field| self.node(field)?.field.as_ref())
-            .map(|field| field.caret);
+        let node = field.and_then(|field| self.node_mut(field));
+        let (input, area, text_changed) = match node {
+            Some(node) => {
+                let mut input = super::field::input_of(&node.element.kind);
+                match node.field.as_mut() {
+                    Some(field) => {
+                        input.secret = field.was_secret;
+                        (input, Some(field.area()), field.changed_by.take())
+                    }
+                    None => (input, None, None),
+                }
+            }
+            None => (TextInput::default(), None, None),
+        };
         let told = &mut self.interaction.of_mut(target).told;
         let input_method = match field {
-            Some(_) if field != told.field || told.ended => Some(InputMethod::On),
+            Some(_) if field != told.field || told.ended || input != told.input => {
+                Some(InputMethod::On(input))
+            }
             None if told.field.is_some() => Some(InputMethod::Off),
             _ => None,
         };
-        let input_area = if input_method == Some(InputMethod::On) || area != told.area {
+        let starts = matches!(input_method, Some(InputMethod::On(_)));
+        let input_area = if starts || area != told.area {
             area
         } else {
             None
         };
         told.field = field;
+        told.input = input;
         told.ended = false;
         told.area = area;
         let cursor = (cursor != told.cursor).then(|| {
@@ -190,6 +214,7 @@ impl Ui {
             cursor,
             input_method,
             input_area,
+            text_changed: text_changed.filter(|_| !starts),
             clipboard_write,
             clipboard_reads,
             window: self.take_frame_requests(target),
