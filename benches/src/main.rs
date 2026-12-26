@@ -179,6 +179,13 @@ const BENCHMARKS: &[Benchmark] = &[
         run: ui::menu,
     },
     Benchmark {
+        name: "ui.draw.editor",
+        about: "the tree of `ui.tree.editor` drawn, the renderer's part with the tree's",
+        counts: true,
+        on_request: false,
+        run: ui::draw_editor,
+    },
+    Benchmark {
         name: "ui.tree.editor",
         about: "a tree of the editor's size, 12 500 elements: first built, one value changed, still",
         counts: true,

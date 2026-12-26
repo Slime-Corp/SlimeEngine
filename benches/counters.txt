@@ -35,7 +35,7 @@ editor.window.entities	items of a frame standing still, 10k	193
 editor.window.zone	allocations of a frame standing still	68
 editor.window.zone	elements	152
 editor.window.zone	elements visited by a frame standing still	304
-editor.window.zone	items of a frame standing still	138
+editor.window.zone	items of a frame standing still	137
 render.canvas	draws, the editor's screen at 1280 × 800	17
 render.canvas	draws, the editor's screen at 1920 × 1080	17
 render.canvas	draws, the editor's screen at 3840 × 2160	17
@@ -90,6 +90,12 @@ render.unseen.10k	draw calls of the shadow cascades at 3840 × 2160	4
 render.unseen.10k	instances that the scene pass drew at 1280 × 800	0
 render.unseen.10k	instances that the scene pass drew at 1920 × 1080	0
 render.unseen.10k	instances that the scene pass drew at 3840 × 2160	0
+ui.draw.editor	glyphs looked up by a frame after one value of the inspector changed	3901
+ui.draw.editor	glyphs looked up by a frame with nothing changed	3901
+ui.draw.editor	items drawn by a frame after one value of the inspector changed	3235
+ui.draw.editor	items drawn by a frame with nothing changed	3235
+ui.draw.editor	items of a frame after one value of the inspector changed	412
+ui.draw.editor	items of a frame with nothing changed	412
 ui.draw.menu	bytes of the atlas at 1280 × 800	1048576
 ui.draw.menu	bytes of the atlas at 1920 × 1080	1048576
 ui.draw.menu	bytes of the atlas at 3840 × 2160	1048576

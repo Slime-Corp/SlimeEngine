@@ -47,6 +47,9 @@ pub struct UiRenderer {
 pub struct UiStats {
     /// What the canvas drew, its GPU time among it.
     pub canvas: CanvasStats,
+    /// The glyphs looked up in the atlas: every one of the list's texts, spaces and the glyphs that
+    /// their clips leave out included.
+    pub looked_up: usize,
     /// The glyphs given to the canvas, whose clips may still leave them out.
     pub glyphs: usize,
     /// The glyphs that this draw rasterized: those that the atlas did not know, whether they then
@@ -142,6 +145,7 @@ impl UiRenderer {
                 }
             }
         }
+        let looked_up = places.len();
         let atlas = &self.atlas;
         let mut canvas = Canvas::new();
         // The images that the canvas's quads name by their index: the atlas's pages, then those
@@ -270,6 +274,7 @@ impl UiRenderer {
         let canvas_stats = self.canvas.draw(context, &canvas, &canvas_images, target)?;
         Ok(UiStats {
             canvas: canvas_stats,
+            looked_up,
             glyphs,
             rasterized: placed.rasterized,
             left_out_glyphs: placed.left_out,

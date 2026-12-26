@@ -880,6 +880,72 @@ pub fn tree(context: &mut Context) -> Result<Vec<Row>, String> {
     Ok(rows)
 }
 
+/// The tree of [`tree`] drawn: whole frames, the tree's part then the renderer's, which looks up in
+/// the atlas each glyph of the texts of its display list, after one value of the inspector changed
+/// and with nothing changed, drawn through the engine's bridge, `slime_app::InterfaceRenderer`, into
+/// a target of the tree's size, each waited for on the GPU after it was timed. Counted: what the
+/// renderer was given, the display list's items and the glyphs looked up, which follow what shows
+/// and not what the tree holds, and the items that the canvas drew.
+pub fn draw_editor(context: &mut Context) -> Result<Vec<Row>, String> {
+    use slime_app::{InterfaceImage, InterfaceRenderer};
+    use slime_gfx::TextureFormat;
+
+    use crate::render::{CANVAS_FRAMES, FORMAT, canvas_frames};
+
+    let runs = context.runs(CANVAS_FRAMES);
+    let gpu = &context.gpu;
+    let target = gpu
+        .create_render_target("benchmark frame", 1920, 1080, FORMAT)
+        .map_err(|error| error.to_string())?;
+    let icon = gpu
+        .create_texture("icon", 16, 16, TextureFormat::Rgba8UnormSrgb, &[200; 1024])
+        .map_err(|error| error.to_string())?;
+    let fonts = latin()?;
+    let mut renderer = InterfaceRenderer::new(gpu, FORMAT).map_err(|error| error.to_string())?;
+    let mut editor = Editor::new(fonts, labels(1_500));
+    // As many digits whatever the number of frames, since the glyphs are counted.
+    editor.value = 1_000;
+    let mut rows = Vec::new();
+    for (name, changes) in [
+        ("after one value of the inspector changed", true),
+        ("with nothing changed", false),
+    ] {
+        let mut drawing = Vec::new();
+        let (whole, _, (items, stats)) = canvas_frames(
+            gpu,
+            runs,
+            || {
+                editor.value += u64::from(changes);
+                editor.build(editor.value);
+                let (list, _) = editor.ui.frame(TargetId::MAIN);
+                let image = |_| Some(InterfaceImage::Texture(&icon));
+                let (drawn, time) =
+                    timed(|| renderer.draw(gpu, editor.ui.fonts(), &list, image, &target));
+                drawing.push(time);
+                drawn.map(|stats| (list.len(), stats))
+            },
+            |_| None,
+        )?;
+        // The frames that warm up come first, and are not measured.
+        let drawing = &drawing[drawing.len() - whole.len()..];
+        rows.push(Row::count(format!("items of a frame {name}"), items));
+        rows.push(Row::count(
+            format!("glyphs looked up by a frame {name}"),
+            stats.looked_up,
+        ));
+        rows.push(Row::count(
+            format!("items drawn by a frame {name}"),
+            stats.canvas.items,
+        ));
+        rows.extend(Row::times(&format!("CPU of a frame {name}, drawn"), &whole));
+        rows.extend(Row::times(
+            &format!("its part in `InterfaceRenderer::draw`, {name}"),
+            drawing,
+        ));
+    }
+    Ok(rows)
+}
+
 /// The time that a frame of 240 Hz gives the interface.
 const FRAME_240: Duration = Duration::from_nanos(4_166_667);
 
