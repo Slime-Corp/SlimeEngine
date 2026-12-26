@@ -5481,8 +5481,14 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
 
 - **Goal.** One contract for what an element of uwui is, designed whole and tried on a prototype
   thrown away, so that M6d.10b cuts uwui's first stage on figures. Builds nothing kept.
-- **Crates.** None kept. The prototype on a branch of its own, from the signals of `m6d1c-bench`,
-  thrown away once E1 ends.
+- **Cut in three,** the owner's decision of 2026-12-26
+  ([ADR-0388](adr/0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md)):
+  [E1a](#e1a--the-profile-the-survey-a-draft-attacked), then
+  [U1](#u1--two-faults-of-uwui-settled-before-the-prototype), two faults that E1a found, then
+  [E1b](#e1b--the-prototypes-four-first-cases) and
+  [E1c](#e1c--the-five-other-cases-yuna-the-decisions), which ends E1. Speed is only measured.
+- **Crates.** None kept. The prototype on a branch of its own, from `main`, the signals of
+  `m6d1c-bench` brought onto it, thrown away once E1 ends.
 - **Delivers.**
   - A profile of the editor's frame after one value of the inspector changed, on the high tier,
     the machine quiet: where its time goes.
@@ -5506,8 +5512,8 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     drawn, taking input and the focus, giving its meaning and actions, carrying a theme's parts and
     states; its kind registered for layouts and style sheets, its styles declared outside uwui;
     items keyed by what they show, their state following the key, and what two equal keys do; the
-    kinds of change and what the display list keeps across frames between `uwui` and `uwui-render`,
-    meaning kept with what is kept; what reading a signal of a scope disposed does; how long
+    kinds of change, with room for a display list kept across frames later, the meaning computed from
+    the tree; what reading a signal of a scope disposed does; how long
     `Ui::build` stays public. Text and pointers as ADR-0284 and ADR-0285 shaped them.
 - **Done when.** The owner has validated the contract's ADRs. On the prototype: what a person typed
   and composed in a row follows its item through a reorder; the moving indicator draws one element
@@ -5516,6 +5522,61 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   weighed in figures for M6d.10b.
 - **Measured.** The profile; each case's frame, elements drawn, items sent and allocations, on the
   high tier; in uwui's [`measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md).
+
+### E1a — The profile, the survey, a draft attacked
+
+- **Goal.** Know whether the contract is worth its prototype, and what the prototype must answer.
+- **Delivers.** The profile and the survey of [E1](#e1--the-elements-contract)'s card; a draft of the
+  contract, [`element-contract.md`](element-contract.md), attacked by a reviewer, its questions each
+  with what counts as an answer.
+- **Done** on 2026-12-26.
+  - The profile, in [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#one-value-of-the-inspector-changed-2026-12-26):
+    the editor's window holds its budget without signals; most of a large tree's frame
+    goes to texts that a clip hides whole.
+  - The survey, [its section 11](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#11-what-an-element-is-a-programs-widget-an-items-identity-what-is-drawn-again):
+    eighteen references.
+  - The draft, written again after the attack: most widgets are functions that compose, the trait
+    keeps to what measures, draws or takes text; the cause of a change goes through signals; the tree,
+    not the widget, judges that a person types; things drawn by the thousand are elements first.
+  - Left to [U1](#u1--two-faults-of-uwui-settled-before-the-prototype): two faults of `main`,
+    [in the debt](debt.md). A third, a row that an agent scrolls away while a person types in it, is
+    the contract's.
+  - Not measured: a modest laptop, the GPU's time and power. The machine was not quiet: the load is
+    written beside the figures.
+
+### U1 — Two faults of uwui settled before the prototype
+
+- **Goal.** What E1a found wrong in `main` is right before [E1b](#e1b--the-prototypes-four-first-cases)
+  measures and tests on it.
+- **Crates.** `uwui`; its benchmarks.
+- **Delivers.**
+  - A guard follows a layer to the element that owns it, and no control writes its state before the
+    action is allowed ([#86](https://github.com/Slime-Corp/SlimeEngine/issues/86)): the choice and
+    the color well, then every control read for the same order.
+  - What a clip hides whole is left out of the display list. `gather` stays right for shadows,
+    transforms and texts that overflow their box.
+  - A benchmark of the frame with the renderer's part, its count of glyphs looked up checked by CI.
+- **Done when.** The issue's test and its like for the color well pass; the picture of the editor and of
+  uwui's examples is the same to the byte, before and after; the figures are in uwui's measurements.
+
+### E1b — The prototype's four first cases
+
+- **Goal.** The contract holds or falls on what the rest depends on.
+- **Delivers.** The seven steps of [the draft](element-contract.md#e1b-the-four-first-cases-in-this-order),
+  in their order, on a branch of its own; the draft corrected by what they show; the figures, in uwui's
+  measurements. If the steps do not fit, the last ones go to E1c, said here.
+- **First.** The signals of `m6d1c-bench` (`benches/src/prototypes/signals`, `Ui::change`) brought onto
+  `main`: 966 commits apart, with conflicts in `uwui`'s tree, layout and painting.
+- **Done when.** Each step's question has an answer in the draft, a figure or a test behind it; or the
+  trait or the rules fell, and the owner was told.
+
+### E1c — The five other cases, Yuna, the decisions
+
+- **Goal.** The owner has decided the contract, on figures; E1 ends.
+- **Delivers.** The cases of [the draft](element-contract.md#e1c-the-five-others-then-yuna-then-the-decisions);
+  the contract's ADRs, put to the owner one at a time; the cost of moving uwui's kinds, for M6d.10b.
+  [`element-contract.md`](element-contract.md) is then deleted, and the prototype with it.
+- **Done when.** [E1](#e1--the-elements-contract)'s own "Done when" is met.
 
 ### M6d.10 — uwui designed as a project
 
