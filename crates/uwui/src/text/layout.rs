@@ -51,6 +51,8 @@ pub struct TextLayout {
     cut: Option<Cut>,
     lines: Vec<TextLine>,
     runs: Vec<GlyphRun>,
+    /// What [`TextLayout::reach`] gives.
+    reach: Option<Rect>,
 }
 
 /// A text cut to its box.
@@ -181,6 +183,7 @@ impl Fonts {
             cut: None,
             lines: Vec::new(),
             runs: Vec::new(),
+            reach: None,
         };
         layout.fit(self);
         self.note_fallback(
@@ -345,6 +348,13 @@ impl TextLayout {
                 )
             })
             .unwrap_or_default()
+    }
+
+    /// A box that no glyph draws past, from its origin, larger than what they draw: each glyph where
+    /// it is placed, a mark stacked far above its line too, with the farthest that its face draws from
+    /// an origin. None for a text of no glyph.
+    pub(crate) fn reach(&self) -> Option<Rect> {
+        self.reach
     }
 
     /// The height of its lines together.
@@ -585,6 +595,8 @@ impl TextLayout {
         let layout = self.cut.as_ref().map_or(&self.whole, |cut| &cut.layout);
         self.lines.clear();
         self.runs.clear();
+        // The edges of what the glyphs reach: left, top, right, bottom.
+        let mut reached = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for line in layout.lines() {
             let metrics = line.metrics();
             self.lines.push(TextLine {
@@ -609,23 +621,45 @@ impl TextLayout {
                 } else {
                     Representation::Coverage
                 };
+                let glyphs: Vec<Glyph> = glyph_run
+                    .positioned_glyphs()
+                    .map(|glyph| Glyph {
+                        id: glyph.id,
+                        x: glyph.x,
+                        y: glyph.y,
+                    })
+                    .collect();
+                let reach = fonts.face(font).reach;
+                let size = run.font_size();
+                for glyph in &glyphs {
+                    reached = [
+                        reached[0].min(glyph.x - reach.left * size),
+                        reached[1].min(glyph.y - reach.up * size),
+                        reached[2].max(glyph.x + reach.right * size),
+                        reached[3].max(glyph.y + reach.down * size),
+                    ];
+                }
                 self.runs.push(GlyphRun {
                     font,
-                    size: run.font_size(),
+                    size,
                     representation,
                     right_to_left: run.is_rtl(),
                     text: run.text_range(),
-                    glyphs: glyph_run
-                        .positioned_glyphs()
-                        .map(|glyph| Glyph {
-                            id: glyph.id,
-                            x: glyph.x,
-                            y: glyph.y,
-                        })
-                        .collect(),
+                    glyphs,
                 });
             }
         }
+        let [left, top, right, bottom] = reached;
+        // Two pixels more: each glyph, and the text, drawn from a whole pixel, and the pixels that an
+        // outline's edges cover in part.
+        self.reach = (left <= right).then(|| {
+            Rect::new(
+                left - 2.0,
+                top - 2.0,
+                right - left + 4.0,
+                bottom - top + 4.0,
+            )
+        });
     }
 }
 

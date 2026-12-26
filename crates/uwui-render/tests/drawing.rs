@@ -20,7 +20,8 @@ use common::{Bare, FloatImage, view};
 use slime_color::LinearColor;
 use uwui::Rect;
 use uwui::display::{
-    BoxPrimitive, DisplayList, ImageKey, ImageKind, ImagePrimitive, TextPrimitive,
+    BoxPrimitive, DisplayList, GradientPrimitive, ImageKey, ImageKind, ImagePrimitive, Primitive,
+    ShadowPrimitive, TextPrimitive,
 };
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
@@ -409,6 +410,107 @@ fn a_text_cut_by_its_clip_is_drawn_inside_it_alone() {
     }
     let (difference, at) = worst(&image, &expected);
     assert!(difference < 0.01, "{difference} at {at:?}");
+}
+
+/// Each kind of primitive, cut by clips all around it, quarter of a pixel by quarter: those that
+/// [`Primitive::hidden_by`] says hidden draw no pixel, nor give the canvas anything.
+#[test]
+fn what_a_clip_is_said_to_hide_draws_nothing() {
+    let mut fonts = fonts();
+    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let style = |size| TextStyle {
+        fonts: vec!["Noto Sans".to_owned(), "Noto Color Emoji".to_owned()],
+        size,
+        ..TextStyle::default()
+    };
+    // Marks stacked far above and below their line, a letter whose tail leaves its box, an emoji.
+    let stacked = format!("a{}{}", "\u{301}".repeat(6), "\u{323}".repeat(6));
+    let texts = [(stacked.as_str(), 10.0), ("jÅf", 14.0), ("🦊", 12.0)].map(|(text, size)| {
+        Arc::new(fonts.lay_out(text, &style(size), 1.0, TextBounds::default()))
+    });
+    let rect = Rect::new(300.3, 70.6, 21.0, 11.5);
+    let shadow = |offset, blur, spread| {
+        Primitive::from(ShadowPrimitive {
+            rect,
+            radii: [3.0; 4],
+            color: LinearColor::WHITE,
+            offset,
+            blur,
+            spread,
+            covered: false,
+        })
+    };
+    let mut primitives = vec![
+        Primitive::from(BoxPrimitive {
+            rect,
+            radii: [2.0; 4],
+            fill: LinearColor::WHITE,
+            border_width: 1.0,
+            border: LinearColor::WHITE,
+        }),
+        Primitive::Gradient(GradientPrimitive {
+            rect,
+            radii: [0.0; 4],
+            corners: [LinearColor::WHITE; 4],
+        }),
+        Primitive::from(ImagePrimitive {
+            rect,
+            image: ImageKey(1),
+            part: Rect::new(0.0, 0.0, 1.0, 1.0),
+            kind: ImageKind::Color,
+            color: LinearColor::WHITE,
+        }),
+        shadow([0.0, 0.0], 0.0, 0.0),
+        shadow([4.4, 7.3], 9.0, 2.5),
+        shadow([-5.0, 0.0], 13.0, -4.0),
+    ];
+    primitives.extend(texts.map(|layout| {
+        Primitive::from(TextPrimitive {
+            origin: [300.4, 70.5],
+            layout,
+            color: LinearColor::WHITE,
+        })
+    }));
+    let white = view(&setup.gpu.texture(
+        "white",
+        1,
+        1,
+        wgpu::TextureFormat::Rgba8UnormSrgb,
+        &[255; 4],
+    ));
+    for primitive in primitives {
+        let mut hidden = DisplayList::new();
+        let mut shown = 0;
+        for step in 0..320 {
+            let along = step as f32 / 4.0;
+            // A strip above, below, left and right, of which `along` moves the near edge.
+            for clip in [
+                Rect::new(0.0, along, 640.0, 0.75),
+                Rect::new(0.0, 160.0 - along, 640.0, 0.75),
+                Rect::new(230.0 + along, 0.0, 0.75, 160.0),
+                Rect::new(390.0 - along, 0.0, 0.75, 160.0),
+            ] {
+                if primitive.hidden_by(clip) {
+                    hidden.push(primitive.clone(), Some(clip));
+                } else {
+                    shown += 1;
+                }
+            }
+        }
+        assert!(shown > 0 && hidden.len() > 200, "{primitive:?}: {shown}");
+        let target = setup.target();
+        let stats = setup
+            .draw_into(&fonts, &hidden, |_| Some(&white), &target)
+            .expect("drawn");
+        let image = setup.gpu.read_floats(&target);
+        let (pixels, _) = image.pixels.as_chunks::<4>();
+        let lit = pixels.iter().filter(|pixel| pixel[..3] != [0.0; 3]);
+        assert_eq!(lit.count(), 0, "{primitive:?}");
+        assert_eq!(stats.canvas.items, 0, "{primitive:?}");
+        // What a clip of no area cuts is hidden; what no number places never is.
+        assert!(primitive.hidden_by(Rect::new(300.0, 70.0, 0.0, 20.0)));
+        assert!(!primitive.hidden_by(Rect::new(f32::NAN, f32::NAN, 9.0, 9.0)));
+    }
 }
 
 #[test]

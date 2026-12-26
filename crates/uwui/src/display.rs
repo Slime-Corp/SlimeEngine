@@ -152,6 +152,52 @@ impl Primitive {
         }
     }
 
+    /// Whether `clip`, the rectangle that it is cut to, hides it whole: no pixel that it draws lies
+    /// there, a shadow's blur and a text's glyphs past its box included, nor a pixel that either
+    /// covers in part. A text near its clip may be said to show though it draws nothing there: its
+    /// glyphs are not measured one by one. Both are where the item's transform puts them, the
+    /// identity.
+    pub fn hidden_by(&self, clip: Rect) -> bool {
+        let drawn = match self {
+            Self::Box(primitive) => primitive.rect,
+            Self::Gradient(primitive) => primitive.rect,
+            Self::Image(primitive) => primitive.rect,
+            // The box moved and grown, then three deviations of its blur, as the canvas draws it.
+            Self::Shadow(primitive) => {
+                let Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                } = primitive.rect;
+                let grown = primitive.spread + 1.5 * primitive.blur.max(0.0);
+                Rect::new(
+                    x + primitive.offset[0] - grown,
+                    y + primitive.offset[1] - grown,
+                    width + 2.0 * grown,
+                    height + 2.0 * grown,
+                )
+            }
+            Self::Text(primitive) => match primitive.layout.reach() {
+                Some(reach) => Rect::new(
+                    primitive.origin[0] + reach.x,
+                    primitive.origin[1] + reach.y,
+                    reach.width,
+                    reach.height,
+                ),
+                None => return true,
+            },
+        };
+        // Along one axis, in whole pixels; what is no number is never said to be hidden.
+        let apart = |from: f32, length: f32, clip: f32, clip_length: f32| {
+            (from + length).ceil() <= clip.floor() || from.floor() >= (clip + clip_length).ceil()
+        };
+        clip.width <= 0.0
+            || clip.height <= 0.0
+            || apart(drawn.x, drawn.width, clip.x, clip.width)
+            || apart(drawn.y, drawn.height, clip.y, clip.height)
+    }
+
     /// It drawn `opacity` as opaque: the alpha of its colors multiplied by it.
     pub(crate) fn faded(mut self, opacity: f32) -> Self {
         if opacity >= 1.0 {
