@@ -25,9 +25,9 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
     done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a and
     [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) done; next, E1b, then E1c, before M6d.10a.
   - Track B, Windows, on hosted machines:
-    done to M6d.7c3b and M6d.8b, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
+    done to M6d.7c3b and M6d.8c, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines); next,
-    [M6d.8c](stage-6d.md#m6d8c--input-methods-on-windows), then [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows).
+    [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows).
   - Track C, macOS, likewise: done to [M6d.7d2b](stage-6d.md#m6d7d2b--macoss-sizes-several-windows-and-an-application-without-one);
     the rest waits for uwui's 1.0. [What wakes a program at rest](measurements.md#what-wakes-a-program-at-rest-on-macos) found.
   - Track D, the runtime: [`stage-7.md`](stage-7.md), its order and rules; its
@@ -54,7 +54,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 | [M6d.4, M6d.5, M6d.6 — The canvas, the host's API, the compositors](stage-6d.md#m6d4--the-canvas-in-uwui-on-wgpu) | Done |
 | [M6d.7a1 to M6d.7e2c2 — The host: core, Wayland, X11, Windows, several windows, uwui's frame](stage-6d.md#m6d7a1--the-hosts-core-and-its-wayland-window) | Done |
 | [M6d.7d — The rest of M6d.7](stage-6d.md#m6d7d--macos) | M6d.7d1 and M6d.7d2 done; M6d.7d3 and M6d.7d4 after uwui's 1.0 |
-| [M6d.8 — The desktop host: clipboard, input methods, accessibility](stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility) | M6d.8a1, M6d.8a2 and M6d.8b done; M6d.8c and M6d.8d planned |
+| [M6d.8 — The desktop host: clipboard, input methods, accessibility](stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility) | M6d.8a1 to M6d.8c done; M6d.8d planned |
 | [M6d.9a — One core for agents, and its MCP server, to previews in the editor](stage-6d.md#m6d9a1a--the-new-wire-under-todays-meaning) | Done |
 | [M6d.9b — Actions declared once](stage-6d.md#m6d9b--actions-declared-once) | Done |
 | [V1, S1a to S1c, R1 — Documents versioned, saves migrated, Rust 1.100](stage-6d.md#v1--uwuis-documents-versioned) | Done |
@@ -117,6 +117,9 @@ names that virtual machine. The owner keeps what those machines cannot tell.
   rates; Windows 11 itself, Win+V and Game Bar; Narrator reading the editor's hierarchy, one title bar, and a password never spelled; a sleep
   and a hibernation, their time told in the log; a restart with the example open; a touch screen and a pen;
   the system's firewall as Play starts the game; how the editor feels ([Checkpoint A](stage-6c.md#checkpoint-a--the-owner-tries-the-editor)).
+- **Input methods on Windows 11** (M6d.8c), in uwui's `application` example: dictation; the touch
+  keyboard's corrections; Bopomofo, left mid-word for another program and back; its window on a
+  second screen of another scale.
 
 - **An agent's proposal in the editor** (M6d.9a3b3): how *Keep*'s half second feels, whether the bar
   reads well at 4K on the graphics card, and what a screen reader says as a step is proposed.
@@ -157,21 +160,20 @@ names that virtual machine. The owner keeps what those machines cannot tell.
   `<program's name>.layout.kdl`; an editor before 0.7 started after it, which keeps its own.
 - **Input methods as the host's outputs** (M6d.5c1): on the owner's Linux desktop with an input
   method of Japanese or Chinese: a composition in a field of the editor, its window beside the moving caret; the focus moved to
-  another field and back, mid-composition, each composition kept as typed and the next starting
-  clean. The same in uwui's `application` example (M6d.8b).
+  another field and back, mid-composition: each kept as typed, the next starting clean. The same in uwui's `application` example (M6d.8b).
 - **The clipboard through the outputs** (M6d.5c2): on the owner's Linux desktop, copy, cut and paste in a field of the editor, by the keys and between it and
   another program; the editor's own copy and paste of entities; on macOS, whether ⌘V asks the
   person before the engine reads, in a field and for the editor's paste.
 - **A suspend counted** (M6d.5b): the editor on Linux, a
   notification shown, the machine suspended for a minute, the pointer moved as it wakes: the
   notification gone at that frame, and the log telling the time suspended.
-- **Play by events** (M6d.9a1b2): `play.zone` on the owner's desktop, its time to control now from
-  the first `play/time` whose `held` is false.
+- **Play by events** (M6d.9a1b2): `play.zone` on the owner's desktop, its time to control from the first
+  `play/time` whose `held` is false.
 - **A covered window at rest** (M6d.5c3b): *Hunna Wood* paused, its dev overlay open, the pointer
   leaving its window as another covers it, on macOS and on
   bare X11 (M6d.5e1): no frame asked while covered, drawn again once shown.
 - **Each window's size and scale** (M6d.5e2): the editor moved between a Windows PC's displays of
-  two scales: laid out again at once, sharp.
+  two scales: laid out at once, sharp.
 - **An application on uwui's desktop host** (M6d.7a1 to M6d.7e2c2): `UWUI_TRACE=<file> cargo run
   -p uwui-desktop --example application -- --commands` on the owner's desktop: its window and bar,
   pointer on its buttons, list and dialog, rest; two windows, the bar:
@@ -190,4 +192,4 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 
 ## Known debt
 
-The open known debt, 283 items, is in [`debt.md`](debt.md).
+The open known debt, 284 items, is in [`debt.md`](debt.md).
