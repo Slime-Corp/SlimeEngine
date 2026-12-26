@@ -1372,6 +1372,9 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
 - **A guard does not follow a layer opened over a person's root.**
   A person's root (`RootSettings::person`) keeps agents out by its root alone (`crates/uwui/src/tree/person.rs`, `person_root_of`): the list of a choice, or a menu, opened from it would be a root of its own, which agents reach.
   No person's root opens a layer today. To be settled before one does.
+- **A focused field shorter than its line moves its text at every other frame.**
+  The field scrolls to keep its caret in view (`crates/uwui/src/tree/field.rs`, `settle_field`), and a line taller than the field never fits: U1's review found it on fields drawn at random.
+  Whether the look has a field so short was not checked. To be settled with uwui's fields.
 - **An agent that scrolls a list commits what a person is typing in one of its rows.**
   While a person types, an agent may still scroll (`crates/uwui/src/agents.rs`); the list then drops the row that left, whose field commits the half-typed text (`crates/uwui/src/tree.rs`, `free_subtree`).
   Read, not run, by E1a's reviews. The person's own scroll does the same.

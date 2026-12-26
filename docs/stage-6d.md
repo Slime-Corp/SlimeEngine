@@ -5587,12 +5587,14 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
 - **Done when.** The issue's test and its like for the color well pass; the picture of the editor and of
   uwui's examples is the same to the byte, before and after; the figures are in uwui's measurements.
 - **Done** on 2026-12-26.
-  - A guard holds every layer opened from what it guards, those that the program opens included. What
-    is not allowed writes no state, for agents, for a person's press in the guard's half second and for
-    the program's own calls; a guarded field keeps what is typed until it may be committed. This also
-    gave the person back the list of a guarded choice, where their own choice was refused.
+  - A guard holds every layer opened from what it guards, those that the program opens included, and no
+    agent acts in one whose opener is gone. What is not allowed writes no state, for agents and for a
+    person's press or drag in the guard's half second; a guarded field keeps what is typed for a later
+    commit. The program itself still folds a section, chooses a tab or moves two panels at any time.
+    This also gave the person back the list of a guarded choice, where their own choice was refused.
   - `Primitive::hidden_by` says what a clip hides whole. A text is judged by how far its face's glyphs
-    may draw, not by its box: a text near its clip may stay in the list and draw nothing.
+    may draw, not by its box: a text near its clip may stay in the list and draw nothing. The pictures
+    of the editor and of uwui's examples are the same to the byte, on lavapipe and on a real card.
   - `ui.draw.editor` draws `ui.tree.editor`'s tree. [The figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#what-a-clip-hides-left-out-of-the-display-list-2026-12-26):
     on that tree, some thirty times fewer glyphs looked up; the editor's own window, whose lists
     build only the rows that show, costs the same.
