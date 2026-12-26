@@ -7010,6 +7010,26 @@ Two passed the limit of 20 minutes on the pull request, `x11` among them, which 
 tests: the runners' speed, as before ([`debt.md`](debt.md)). The input method's tests take 16 s in
 sway's.
 
+## U1, two faults of uwui: CI's times
+
+The frame's figures are in uwui's own
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#what-a-clip-hides-left-out-of-the-display-list-2026-12-26).
+
+CI's jobs on 2026-12-26, on the pull request (`19234173`) then on `main` (`49153dbc`), the same code:
+
+| Job | Pull request | `main` |
+|---|---|---|
+| `check (headless)` | 15 min 15 s | 13 min 1 s |
+| `check (windowed)` | 13 min 1 s | 12 min 10 s |
+| `check (game)` | 10 min 9 s | 9 min 20 s |
+| `check (lint)` | 10 min 20 s | 11 min 41 s |
+| `windows (tests)` | 16 min 35 s | 18 min 13 s |
+| `windows (host)` | 10 min 59 s | 11 min 14 s |
+| `windows-release` | 13 min 18 s | 17 min 54 s |
+| `macos` | 14 min 29 s | 15 min 16 s |
+
+The others take under 7 minutes; none passed the limit of 20.
+
 ## M6d.8c, a key of Windows' input method, Ryzen 7 7800X3D
 
 What the layer keeps of a field for TSF (ADR-0389), alone, without Windows, in a release build, on
