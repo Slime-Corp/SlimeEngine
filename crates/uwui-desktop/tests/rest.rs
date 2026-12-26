@@ -1446,15 +1446,24 @@ fn an_input_method_writes_in_a_field() {
 impl Example {
     /// Has `method` make `edit` in the bar's field, which then holds `text`: gives the left of the
     /// box that it tells the method next, which the edit moves. A compositor may drop an edit that
-    /// crosses what the field tells: the next one waits for it, as a person's next key does.
+    /// crosses what the field tells: the next one waits for it, as a person's next key does. KWin
+    /// gives what is written and what is composed as two edits, a box told between them maybe: the
+    /// box is the one that follows the last text given.
     fn is_edited(&mut self, method: &Method, edit: &str, text: &str) -> f64 {
-        let before = self.last_box()[0];
+        let (before, start) = (self.last_box()[0], self.read_log().len());
         method.does(format!("edit {edit}").trim_end());
         self.holds(NAME, text);
+        let given = |what: &str| edit.split(' ').find_map(|part| part.strip_prefix(what));
+        let last = given("composing=").or_else(|| given("commit="));
+        let last = last.map_or(".done(".to_owned(), |text| format!("(\"{text}\""));
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             let left = self.last_box()[0];
-            if left != before {
+            let log = self.read_log();
+            let followed = log[start..].split_once(&last);
+            let followed =
+                followed.is_some_and(|(_, after)| after.contains(".set_cursor_rectangle("));
+            if followed && left != before {
                 return left;
             }
             assert!(Instant::now() < deadline, "the box stays at {left}");
