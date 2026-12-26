@@ -1537,6 +1537,19 @@ mod tests {
         Instant::from_nanos(millis * 1_000_000)
     }
 
+    #[test]
+    fn an_input_methods_edit_ends_the_repeat_of_a_key_held() {
+        // The method took the keyboard as the key was held: its release comes to no one.
+        let mut told = one_window();
+        told.keys.repeat.set_info(25, 600);
+        told.keys.repeat.pressed(30, at(0), true);
+        assert!(told.keys.repeat.deadline().is_some());
+        let edit = (TextStart(1), TextEdit::default());
+        told.text_edited(WindowId::FIRST, edit, at(5));
+        assert_eq!(told.keys.repeat.deadline(), None);
+        assert_eq!(told.inputs.len(), 1);
+    }
+
     fn inputs(told: &mut Told) -> Vec<String> {
         told.inputs
             .drain(..)

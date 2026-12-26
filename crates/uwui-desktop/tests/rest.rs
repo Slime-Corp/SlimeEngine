@@ -1391,6 +1391,15 @@ impl Example {
         }
     }
 
+    /// Whether an image went to the compositor since it last sent `request` of its text input.
+    fn presents_after(&self, request: &str) -> bool {
+        let log = self.read_log();
+        let last = log.rfind(&format!(".{request}(")).expect("the request");
+        log[last..]
+            .lines()
+            .any(|line| line.contains("-> wl_surface#") && line.contains(".commit()"))
+    }
+
     /// How many times it sent `request` of its text input.
     fn told_its_method(&self, request: &str) -> usize {
         let sent = format!(".{request}(");
@@ -1538,6 +1547,11 @@ fn until_told(method: &Method, example: &Example, times: usize) {
         std::thread::sleep(Duration::from_millis(10));
     }
     method.is_told(&["told on"]);
+    // KWin, of version 2, takes the caret's box with the next image alone: one follows.
+    while method.is("kwin") && !example.presents_after("enable") {
+        assert!(Instant::now() < deadline, "no image follows the input");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 #[test]
