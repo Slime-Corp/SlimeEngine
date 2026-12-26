@@ -126,8 +126,7 @@ type Composing = (String, Option<Range<usize>>);
 struct Core {
     /// The fields that take text, one a window at most: a few.
     fields: Vec<Taking>,
-    /// The number of the last start.
-    last_start: u64,
+    last_start: TextStart,
     /// The window that the compositor's input method writes in.
     entered: Option<WindowId>,
     state: State,
@@ -162,8 +161,8 @@ impl Core {
         scale: f64,
         asks: &mut impl Asks,
     ) -> TextStart {
-        self.last_start += 1;
-        let start = TextStart(self.last_start);
+        let start = self.last_start.next();
+        self.last_start = start;
         self.fields.retain(|each| each.window != window);
         self.fields.push(Taking {
             window,
@@ -685,6 +684,9 @@ mod tests {
             self.0.push("commit".to_owned());
         }
         fn panel(&mut self) -> bool {
+            if self.1 {
+                self.0.push("panel".to_owned());
+            }
             self.1
         }
         fn sync(&mut self) {
@@ -784,11 +786,33 @@ mod tests {
         core.synced(&mut asked);
         assert_eq!(asked.take()[0], "enable");
         assert_eq!(core.done(old + 1), None);
-        // The new field's own does.
+        // The new field's own does, the same text among them, and what was half asked before is
+        // not in it.
         assert_eq!(
-            composes(&mut core, "글"),
-            Some((A, (next, composing("글", 3..3))))
+            composes(&mut core, "한"),
+            Some((A, (next, composing("한", 3..3))))
         );
+        core.pending.delete = [1, 0];
+        core.start(A, field(""), 1.0, &mut asked);
+        core.synced(&mut asked);
+        assert_eq!(core.done(core.commits), None);
+    }
+
+    #[test]
+    fn a_field_stopped_turns_its_input_off() {
+        let (mut core, mut asked) = on("");
+        core.start(B, field(""), 1.0, &mut asked);
+        core.stop(B, &mut asked);
+        assert!(asked.take().is_empty(), "another window's");
+        core.stop(A, &mut asked);
+        assert_eq!(asked.take(), ["disable", "commit", "sync"]);
+    }
+
+    #[test]
+    fn a_long_text_is_told_within_what_the_protocol_carries() {
+        let sent = Sent::of(&field(&"é".repeat(MOST)), 1.0);
+        let (text, focus, _) = sent.around.expect("no secret");
+        assert_eq!((text.len(), focus), (MOST, MOST));
     }
 
     #[test]
@@ -812,6 +836,13 @@ mod tests {
         let left = Some((A, (TextStart(1), written)));
         assert_eq!(core.leave(&mut asked), left, "what it composed there");
         assert_eq!(asked.take(), ["disable", "commit", "sync"]);
+        assert_eq!(core.synced(&mut asked), None, "the window is still left");
+        core.start(A, field("ab"), 1.0, &mut asked);
+        assert!(asked.take().is_empty(), "nor for a field that starts there");
+        core.enter(Some(A), &mut asked);
+        assert_eq!(asked.take()[0], "enable");
+        assert_eq!(core.leave(&mut asked), None);
+        asked.take();
         core.enter(Some(A), &mut asked);
         assert!(asked.take().is_empty(), "the notice first");
         assert_eq!(core.synced(&mut asked), Some(A));
@@ -923,7 +954,7 @@ mod tests {
         let (mut core, mut asked) = (Core::default(), Asked(Vec::new(), true));
         core.start(A, field("ab"), 1.0, &mut asked);
         assert_eq!(core.enter(Some(A), &mut asked), Some(A));
-        assert_eq!(asked.take()[4..], ["commit", "commit"]);
+        assert_eq!(asked.take()[4..], ["commit", "panel", "commit"]);
         assert_eq!(core.commits, 2);
         // The first commit's `done` answers the input.
         core.pending.commit = "a".to_owned();

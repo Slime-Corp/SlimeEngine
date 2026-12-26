@@ -172,6 +172,7 @@ pub(crate) fn events(edit: &TextEdit, mut event: impl FnMut(Input<'_>)) {
 #[cfg(test)]
 mod tests {
     use uwui::host::{Event, TargetSize};
+    use uwui::style::Dimension;
     use uwui::text::Fonts;
     use uwui::time::{EventTime, Instant};
     use uwui::tree::{Element, LayoutDirection, RootSettings};
@@ -184,7 +185,15 @@ mod tests {
     /// An interface whose one field, `element`, holds the focus, and what the layer is told as its
     /// input starts.
     fn focused(element: Element) -> (Ui, TextField) {
-        let mut ui = Ui::new(Fonts::new());
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../uwui/tests/fonts/NotoSans.ttf"
+        );
+        let mut fonts = Fonts::new();
+        fonts
+            .register(std::fs::read(path).expect("the test font"))
+            .expect("a font");
+        let mut ui = Ui::new(fonts);
         ui.set_target_size(AT, TargetSize::new([400, 100], 1.0).expect("a size"));
         let settings = RootSettings {
             direction: LayoutDirection::LeftToRight,
@@ -195,6 +204,10 @@ mod tests {
         let root = ui.add_root("main", settings, |style| style);
         let mut id = None;
         ui.build(root, 0, |children| {
+            let element = element.style(|style| {
+                let style = style.width(Dimension::Pixels(200.0));
+                style.fonts(vec!["Noto Sans".to_owned()])
+            });
             id = Some(children.add("field", element, |_| {}));
         });
         ui.set_focus(id);
@@ -207,12 +220,13 @@ mod tests {
         (ui, field)
     }
 
-    /// Gives `edit` to `ui`, then brings `field` to what the outputs say.
+    /// Gives `edit` to `ui`, draws it, then brings `field` to what the outputs say.
     fn edited(ui: &mut Ui, field: &mut TextField, edit: &TextEdit) -> Option<Cause> {
         let now = EventTime::received(Instant::from_nanos(0));
         events(edit, |input| {
             assert!(ui.event(Event::new(AT, now, input)).taken());
         });
+        let _ = ui.frame(AT);
         let outputs = ui.outputs(AT);
         assert_eq!(outputs.input_method, None);
         let method = Method {
@@ -234,6 +248,13 @@ mod tests {
         edit.marked = Some(1..1);
         let _ = edited(&mut ui, &mut field, &edit);
         assert_eq!((field.text.as_str(), field.focus), ("aéb", 4));
+        // The box follows the caret within it.
+        let (at, composed) = (field.area, edit.clone());
+        edit.marked = Some(2..2);
+        assert_eq!(edited(&mut ui, &mut field, &edit), Some(Cause::InputMethod));
+        assert!(field.area[0] > at[0]);
+        assert!(edited(&mut ui, &mut field, &composed).is_some());
+        assert_eq!(field.area, at);
         // Three bytes before what was composed go, the text comes in its place, and the next is
         // composed after it.
         let mut edit = TextEdit::default();
@@ -242,12 +263,30 @@ mod tests {
         edit.composing = "z".to_owned();
         assert_eq!(edited(&mut ui, &mut field, &edit), Some(Cause::InputMethod));
         assert_eq!((field.text.as_str(), field.focus), ("aü", 3));
-        // An edit of nothing ends what is composed.
+        // An edit of nothing ends what is composed: the box comes back to the text's end.
+        let composing = field.area;
         let _ = edited(&mut ui, &mut field, &TextEdit::default());
+        assert!(field.area[0] < composing[0]);
         let mut edit = TextEdit::default();
         edit.commit = "!".to_owned();
         assert_eq!(edited(&mut ui, &mut field, &edit), Some(Cause::InputMethod));
         assert_eq!(field.text, "aü!");
+    }
+
+    #[test]
+    fn an_edit_on_its_way_to_the_field_before_is_no_fields() {
+        let (first, window) = (TextStart::default().next(), WindowId::FIRST);
+        let taking = |window, start| Taking {
+            window,
+            start,
+            field: TextField::default(),
+        };
+        let mut fields = Fields(vec![taking(window, first.next())]);
+        assert!(fields.holds(window, first.next()));
+        assert!(!fields.holds(window, first));
+        assert!(!fields.holds(window.next(), first.next()));
+        fields.forget(window);
+        assert!(!fields.holds(window, first.next()));
     }
 
     #[test]

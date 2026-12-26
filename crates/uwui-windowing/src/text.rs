@@ -29,8 +29,17 @@ pub struct TextField {
 
 /// The start of a field in a window ([`Layer::start_text`](crate::Layer::start_text)), which the
 /// input method's edits name ([`Input::Text`](crate::Input::Text)).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TextStart(pub(crate) u64);
+
+impl TextStart {
+    /// The start that follows this one: the layer names them in this order, the default naming
+    /// none. A host's tests, which have no layer, name theirs so.
+    #[must_use]
+    pub fn next(self) -> Self {
+        Self(self.0 + 1)
+    }
+}
 
 impl TextField {
     /// The most bytes of text worth telling on each side of the selection: as many as Wayland
