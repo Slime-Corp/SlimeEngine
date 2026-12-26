@@ -172,7 +172,9 @@ jobs:
       # device and surface lost, an agent let in by the person's click
       # (crates/uwui-desktop/tests/windows.rs). The touch tests run last, alone: Windows starts its
       # touch keyboard a second after the first touch, which then asks the window in the foreground
-      # through UI Automation, a wake of the test's next example.
+      # through UI Automation, a wake of the test's next example. An input method is played through
+      # Windows' text services (crates/uwui-windowing/tests/tsf.rs), and Microsoft's Japanese one,
+      # which the machine has, types in the example.
       - name: uwui's desktop host on the runner's desktop
         if: matrix.part == 'host'
         run: |
@@ -185,18 +187,20 @@ jobs:
           # The two that write the user's clipboard, here this machine's, one after the other.
           cargo test --locked -p uwui-windowing --lib -- --ignored --test-threads=1 the_last_copy_stays the_end_holds_up | tee "$RUNNER_TEMP/copy.out" || failed=1
           grep -q "test result: ok. 2 passed" "$RUNNER_TEMP/copy.out" || failed=1
+          cargo test --locked -p uwui-windowing --test tsf -- --test-threads=1 || failed=1
           cargo test --locked ${{ matrix.packages }} --test windows -- --nocapture --test-threads=1 --skip "${TOUCH:?}" || failed=1
           cargo test --locked ${{ matrix.packages }} --test windows -- --nocapture --test-threads=1 "$TOUCH" | tee "$RUNNER_TEMP/touch.out" || failed=1
           grep -q "test result: ok. 2 passed" "$RUNNER_TEMP/touch.out" || failed=1
           exit "$failed"
         # Where the runner drags an outline rather than the window, the resize test turns the
-        # window's content on for the session of this throwaway machine, whose display's scale
-        # another test changes, then puts back. The runner injects touch
+        # window's content on for the session of this throwaway machine, whose display's scale and
+        # input method other tests change, then put back. The runner injects touch
         # and the pen, and its shell shows Snap Layouts: their tests fail rather than passing
         # untried.
         env:
           UWUI_TEST_SETS_DRAG_FULL_WINDOWS: "1"
           UWUI_TEST_SETS_SCALE: "1"
+          UWUI_TEST_SETS_INPUT_METHOD: "1"
           UWUI_TEST_EXPECTS_TOUCH: "1"
           UWUI_TEST_EXPECTS_SNAP_LAYOUTS: "1"
           # What the names of both touch tests, and of no other, hold.

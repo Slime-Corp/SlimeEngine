@@ -3897,6 +3897,7 @@ dependencies = [
  "uwui-render",
  "uwui-windowing",
  "wgpu",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

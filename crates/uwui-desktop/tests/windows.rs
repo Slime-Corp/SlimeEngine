@@ -18,6 +18,11 @@
 //! holds the foreground, makes the window cover its display without a frame; pressed again, it
 //! brings the window back, framed, at its place and size.
 //!
+//! Another gives the session Microsoft's Japanese input method, where `UWUI_TEST_SETS_INPUT_METHOD`
+//! is set, as in CI, then types in the application's fields as a person does: what is composed,
+//! converted and accepted, what a click elsewhere in the program leaves, a secret that takes the
+//! keys as they are, and the method back after it.
+//!
 //! Another sets the display's resolution, then changes its scale, three times there and back, where
 //! `UWUI_TEST_SETS_SCALE` is set, as in CI: the window's client area keeps its size in logical
 //! pixels, and snapped to a side, its half of the display.
@@ -138,6 +143,16 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
+use windows::Win32::UI::TextServices::{
+    CLSID_TF_InputProcessorProfiles, GUID_TFCAT_TIP_KEYBOARD, ITfInputProcessorProfileMgr,
+    TF_INPUTPROCESSORPROFILE, TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE, TF_IPPMF_ENABLEPROFILE,
+    TF_IPPMF_FORSESSION, TF_PROFILETYPE_INPUTPROCESSOR,
+};
+use windows::core::GUID;
 use windows_sys::Wdk::System::Threading::{
     NtQueryInformationThread, ThreadQuerySetWin32StartAddress,
 };
@@ -696,6 +711,13 @@ impl Keys {
         self.press(scan);
         self.release(scan);
     }
+
+    /// Taps each of `scans` in turn.
+    fn type_in(&mut self, scans: &[u16]) {
+        for &scan in scans {
+            self.tap(scan);
+        }
+    }
 }
 
 impl Drop for Keys {
@@ -728,6 +750,24 @@ fn scan_input(scan: u16, flags: u32) -> bool {
                 dwExtraInfo: 0,
             },
         },
+    })
+}
+
+/// Presses and releases the key that Windows numbers `key`, which no keyboard need have.
+fn key_input(key: u16) -> bool {
+    [0, KEYEVENTF_KEYUP].into_iter().all(|flags| {
+        send_input(INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: key,
+                    wScan: 0,
+                    dwFlags: flags,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        })
     })
 }
 
@@ -1459,6 +1499,166 @@ fn a_name_typed_into_the_field_is_the_row_that_add_makes() {
         ),
         "the example was not asked to close, then stopped, with success"
     );
+}
+
+/// Microsoft's Japanese input method given to the session's programs, the one before given back
+/// when this drops.
+struct Japanese {
+    profiles: ITfInputProcessorProfileMgr,
+    before: TF_INPUTPROCESSORPROFILE,
+}
+
+impl Japanese {
+    /// Its language, and what names it among Windows' text services.
+    const LANGUAGE: u16 = 0x0411;
+    const SERVICE: GUID = GUID::from_u128(0x03B5835F_F03C_411B_9CE2_AA23E1171E36);
+    const PROFILE: GUID = GUID::from_u128(0xA76C93D9_5523_4E90_AAFA_4DB112F9AC76);
+    /// Windows' key that turns an input method on, whatever its state.
+    const ON: u16 = 0x16;
+
+    fn given() -> Self {
+        // SAFETY: COM started on the test's thread, which keeps it until it ends; every pointer is
+        // to a value that outlives its call.
+        unsafe {
+            CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+                .ok()
+                .expect("COM starts");
+            let profiles: ITfInputProcessorProfileMgr =
+                CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)
+                    .expect("Windows' input profiles");
+            let mut before = TF_INPUTPROCESSORPROFILE::default();
+            profiles
+                .GetActiveProfile(&GUID_TFCAT_TIP_KEYBOARD, &raw mut before)
+                .expect("the session's input method");
+            let given = Self { profiles, before };
+            given.give();
+            given
+        }
+    }
+
+    /// Gives it to the programs that run: the first time on a machine, one that starts just after
+    /// may keep the method before.
+    fn give(&self) {
+        // SAFETY: as in `given`.
+        unsafe {
+            self.profiles.ActivateProfile(
+                TF_PROFILETYPE_INPUTPROCESSOR,
+                Self::LANGUAGE,
+                &Self::SERVICE,
+                &Self::PROFILE,
+                HKL::default(),
+                TF_IPPMF_FORSESSION
+                    | TF_IPPMF_ENABLEPROFILE
+                    | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+            )
+        }
+        .expect("the machine has Microsoft's Japanese input method");
+    }
+}
+
+impl Drop for Japanese {
+    fn drop(&mut self) {
+        let before = &self.before;
+        // SAFETY: as in `given`.
+        let back = unsafe {
+            self.profiles.ActivateProfile(
+                before.dwProfileType,
+                before.langid,
+                &before.clsid,
+                &before.guidProfile,
+                before.hkl,
+                TF_IPPMF_FORSESSION | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+            )
+        };
+        if let Err(error) = back {
+            println!("the input method before was not given back: {error}");
+        }
+    }
+}
+
+#[test]
+fn microsofts_japanese_method_writes_in_the_fields() {
+    if std::env::var_os("UWUI_TEST_SETS_INPUT_METHOD").is_none_or(|value| value != "1") {
+        println!("input method: not changed, UWUI_TEST_SETS_INPUT_METHOD is not set");
+        return;
+    }
+    const NAME: &str = "main/window/bar/name";
+    const SECRET: &str = "main/window/fields/secret";
+    const NOTES: &str = "main/window/fields/notes";
+    const SPACE: u16 = 0x39;
+    const ENTER: u16 = 0x1C;
+    const BACKSPACE: u16 = 0x0E;
+    /// The keys labelled K and A, which compose one syllable.
+    const KA: [u16; 2] = [0x25, SCAN_A];
+    /// N, I, H, O, N, G and O.
+    const NIHONGO: [u16; 7] = [0x31, 0x17, 0x23, 0x18, 0x31, 0x22, 0x18];
+
+    let japanese = Japanese::given();
+    let mut example = Example::start("method", &["--commands"]);
+    let window = window_of(example.pid());
+    if let Err(error) = example.settled() {
+        panic!("the example is not still after its start: {error}");
+    }
+    move_mouse(in_content(window, FIELD));
+    click();
+    // SAFETY: a plain read of the system's foreground window.
+    let front = within(FOREGROUND, || unsafe { GetForegroundWindow() } == window);
+    assert!(front, "the example's window does not hold the foreground");
+    let mut keys = Keys::default();
+    let holds = |example: &mut Example, field: &str, text: &str| {
+        let wanted = format!("holds {text}");
+        let mut last = String::new();
+        let held = within(Duration::from_secs(10), || {
+            last = example.asked(&format!("holds {field}"));
+            last == wanted
+        });
+        assert!(held, "{field}: {last:?}, not {wanted:?}");
+    };
+    example.command("fields", "showing the fields");
+    // The method starts with its Latin letters, turned on by the key that does no more; loaded for
+    // the first time, it lets the keys pass until it is there.
+    let writes = (0..5).any(|_| {
+        assert!(key_input(Japanese::ON), "the key is sent");
+        keys.type_in(&KA);
+        let written = within(Duration::from_secs(2), || {
+            example.asked(&format!("holds {NAME}")) == "holds か"
+        });
+        if !written {
+            // One letter or two were written, composed or not.
+            keys.tap(BACKSPACE);
+            keys.tap(BACKSPACE);
+            japanese.give();
+        }
+        written
+    });
+    assert!(writes, "the method composes nothing in {NAME}");
+
+    // Windows' text services hear a moment after they start that the keyboard is this program's; a
+    // key pressed in another field before then, faster than a person, passes them by.
+    std::thread::sleep(Duration::from_secs(1));
+    // Another field: what was composed stays in the first.
+    example.command(&format!("focus {NOTES}"), "focusing");
+    keys.type_in(&NIHONGO);
+    holds(&mut example, NOTES, "にほんご");
+    holds(&mut example, NAME, "か");
+    keys.tap(SPACE);
+    holds(&mut example, NOTES, "日本語");
+    keys.tap(ENTER);
+    keys.type_in(&KA);
+    holds(&mut example, NOTES, "日本語か");
+
+    // A secret takes the keys as they are, and the method is back after it.
+    example.command(&format!("focus {SECRET}"), "focusing");
+    keys.type_in(&KA);
+    holds(&mut example, SECRET, "ka");
+    example.command(&format!("focus {NOTES}"), "focusing");
+    keys.type_in(&KA);
+    holds(&mut example, NOTES, "日本語かか");
+    println!("input method: typed");
+
+    example.close();
+    let (success, _) = example.ended();
+    assert!(success, "it ends while a method composes");
 }
 
 /// Windows' clipboard, held open by this thread as another program holds it, until it drops.
