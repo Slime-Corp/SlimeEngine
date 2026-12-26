@@ -38,11 +38,12 @@ use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_ba
 
 use super::clipboard::Clipboard;
 use super::repeat::Repeat;
+use super::text::TextInputs;
 use crate::anchor::Anchor;
 use crate::clock::{self, Clock};
 use crate::fingers::Fingers;
 use crate::xkb::{self, Keyboard};
-use crate::{Allows, Input, Presentation, Tiled, WindowId};
+use crate::{Allows, Input, Presentation, TextEdit, TextStart, Tiled, WindowId};
 
 /// Linux's codes of the mouse's buttons (`linux/input-event-codes.h`), which Wayland gives.
 const BTN_LEFT: u32 = 0x110;
@@ -259,6 +260,7 @@ pub(super) struct Told {
     pub(super) cursor: Cursor,
     pub(super) clipboard: Clipboard,
     pub(super) keys: Keys,
+    pub(super) text: TextInputs,
 }
 
 /// The pointer's shape over each window, set through `wp_cursor_shape_v1`.
@@ -346,6 +348,7 @@ impl Told {
                 modifiers: Modifiers::default(),
                 focused: None,
             },
+            text: TextInputs::default(),
         }
     }
 
@@ -881,6 +884,7 @@ impl Told {
     ) {
         tracing::debug!(name, "the windows read the seat");
         self.clipboard.take_seat(&seat, queue);
+        self.text.take_seat(&seat, queue);
         self.seat = Some(Seat { name, proxy: seat });
     }
 
@@ -890,6 +894,9 @@ impl Told {
         self.touch_gone(received);
         self.keyboard_gone(received);
         self.clipboard.seat_gone();
+        if let Some((window, start)) = self.text.seat_gone() {
+            self.text_left(window, start, received);
+        }
         // Its last press names nothing on another seat.
         self.serial = None;
         if let Some(seat) = self.seat.take() {
@@ -930,13 +937,33 @@ impl Told {
         }
     }
 
+    /// The input method edits the field started at `start` in `window`, received at `received`. It
+    /// has the keys: one held before it took them repeats no more.
+    pub(super) fn text_edited(
+        &mut self,
+        window: WindowId,
+        (start, edit): (TextStart, TextEdit),
+        received: Instant,
+    ) {
+        self.keys.repeat.stop();
+        let input = Input::Text { start, edit };
+        self.push(EventTime::received(received), window, input);
+    }
+
+    /// The input method left the field started at `start` in `window` while it composed there, at
+    /// `received`.
+    pub(super) fn text_left(&mut self, window: WindowId, start: TextStart, received: Instant) {
+        let input = Input::TextLeft { start };
+        self.push(EventTime::received(received), window, input);
+    }
+
     fn push(&mut self, time: EventTime, window: WindowId, input: Input) {
         self.inputs.push((time, window, input));
     }
 }
 
 /// The window that `surface` draws, if it is one of the layer's.
-fn window_of(surface: &wl_surface::WlSurface) -> Option<WindowId> {
+pub(super) fn window_of(surface: &wl_surface::WlSurface) -> Option<WindowId> {
     surface.data::<WindowId>().copied()
 }
 
