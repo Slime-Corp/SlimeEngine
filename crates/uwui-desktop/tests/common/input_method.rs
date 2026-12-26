@@ -20,8 +20,7 @@ impl Method {
         })
     }
 
-    /// Whether it is Yuna's, which deletes nothing, marks no clause and tells no text, or KWin's,
-    /// which marks none.
+    /// Whether it is `compositor`'s: Yuna's deletes nothing, marks no clause and tells no text.
     pub fn is(&self, compositor: &str) -> bool {
         std::env::var("SLIME_SERIES").as_deref() == Ok(compositor)
     }

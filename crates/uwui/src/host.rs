@@ -787,7 +787,7 @@ pub enum InputMethod {
 #[non_exhaustive]
 pub struct TextInput {
     /// Whether the field holds a secret ([`Kind::TextField`](crate::tree::Kind::TextField)'s
-    /// `secret`), or one that the program shows since, until its text is empty: the host tells the
+    /// `secret`), or ever held one, as a password that the program shows since: the host tells the
     /// input method so, which then neither learns nor shows what is typed, and never gives it the
     /// text around the caret, which [`Ui::text_around`](crate::tree::Ui::text_around) refuses.
     pub secret: bool,

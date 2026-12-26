@@ -179,7 +179,7 @@ impl Ui {
                 let mut input = super::field::input_of(&node.element.kind);
                 match node.field.as_mut() {
                     Some(field) => {
-                        input.secret = field.guarded();
+                        input.secret = field.was_secret;
                         (input, Some(field.area()), field.changed_by.take())
                     }
                     None => (input, None, None),

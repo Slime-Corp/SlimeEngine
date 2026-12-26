@@ -59,8 +59,9 @@ commit that turned the input on is left, until one that is not came; from then o
 applied, whatever commit it names. What changed of the field is told once a turn, at once, and only
 if it differs.
 
-**A secret is told as a secret, and its text never.** So is one that the program shows, as a person
-asks to see a password, until the field is empty.
+**A secret is told as a secret, and its text never.** So is a field that ever held one, for as long as
+it lives: a person asks to see a password, empties it, types it again or takes it back. A field that
+turns from a password into an ordinary one, under the same key, stays told as a secret.
 
 **A field shows what is composed underlined, and the clause under a line twice as thick.** The caret
 is hidden where the method hides it. The method's window is placed beside the clause.
@@ -93,7 +94,7 @@ is hidden where the method hides it. The method's window is placed beside the cl
 - An edit that commits, composes and deletes nothing leaves the selection as it is; one that empties
   what was composed ends it.
 - One box is told, not one for each character: a method that asks for another range's gets that box.
-- A field of one line takes the line breaks of a method as spaces.
+- A field of one line takes the line feeds and carriage returns of a method as spaces.
 - The person's undo takes a committed text back with what was typed before it, as it does letters.
 - What stays open is in [`debt.md`](../debt.md).
 

@@ -22,7 +22,7 @@ pub(crate) struct Method {
 }
 
 /// The fields that the platform's input methods write in, one a window at most: none on a platform
-/// that gives no input method, whose fields' texts are then never read.
+/// that gives no input method, whose fields' texts are then read as they start alone.
 #[derive(Default)]
 pub(crate) struct Fields(Vec<Taking>);
 

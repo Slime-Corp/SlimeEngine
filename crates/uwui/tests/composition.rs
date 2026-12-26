@@ -4,16 +4,17 @@
 //! text that the method did not compose, the kind of input, who changed the text around the
 //! caret, and the clause being converted, marked and followed.
 
-use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, NamedKey};
+use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui::Rect;
 use uwui::action::ActionKind;
 use uwui::display::Primitive;
 use uwui::host::{
-    Input, InputMethod, Outputs, Person, TargetId, TargetSize, TextCause, TextInput, TextQuery,
-    TextUnit,
+    Event, Input, InputMethod, Outputs, Person, TargetId, TargetSize, TextCause, TextInput,
+    TextQuery, TextUnit,
 };
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
+use uwui::time::{EventTime, Instant};
 use uwui::tree::{Element, ElementId, LayoutDirection, RootSettings, Ui};
 
 const MAIN: TargetId = TargetId::MAIN;
@@ -211,7 +212,7 @@ fn the_kind_of_input_is_told_as_it_starts_and_starts_anew_as_it_changes() {
         assert_eq!(kind(&mut made), None, "told once");
     }
     // A secret shown by the program, while its method composes: what was composed kept as typed,
-    // still told as a secret, and none of it given to the host, until the person empties the field.
+    // still told as a secret, and none of it given to the host, for as long as the field lives.
     let mut made = Fields::of(&[Element::secret_field("")]);
     made.compose("ha", Some((2, 2)));
     made.build(&[Element::text_field("")]);
@@ -229,9 +230,87 @@ fn the_kind_of_input_is_told_as_it_starts_and_starts_anew_as_it_changes() {
         assert_eq!(kind(&mut made), None);
         assert!(made.ui.key(&key(NamedKey::Backspace)));
     }
-    assert_eq!(kind(&mut made), Some((false, false)));
+    assert_eq!(kind(&mut made), None, "emptied");
     assert!(made.ui.ime(&Ime::Commit("a".to_owned())));
-    assert!(made.ui.text_around(MAIN, around).is_some());
+    assert_eq!(made.ui.text_around(MAIN, around), None);
+}
+
+#[test]
+fn a_password_shown_is_told_to_no_method_however_it_comes_back() {
+    let around = TextQuery {
+        before: 100,
+        after: 100,
+        unit: TextUnit::Utf8,
+        composition: true,
+    };
+    // Shown, emptied, then taken back by an undo.
+    let mut made = Fields::of(&[Element::secret_field("")]);
+    assert!(made.ui.ime(&Ime::Commit("hunter".to_owned())));
+    made.build(&[Element::text_field("hunter")]);
+    let mut control = Modifiers::default();
+    control.control = true;
+    for (letter, text) in [("a", ""), ("z", "hunter")] {
+        made.ui.modifiers(control);
+        let mut chord = key(NamedKey::Enter);
+        chord.logical = Key::Character(letter.to_owned());
+        assert!(made.ui.key(&chord));
+        made.ui.modifiers(Modifiers::default());
+        if letter == "a" {
+            assert!(made.ui.key(&key(NamedKey::Backspace)));
+        }
+        assert_eq!(made.text(0), text);
+        assert!(made.outputs().text_changed.is_some());
+        assert_eq!(made.ui.text_around(MAIN, around), None);
+    }
+    // Shown before it is typed.
+    let mut made = Fields::of(&[Element::secret_field("")]);
+    made.build(&[Element::text_field("")]);
+    assert!(made.ui.ime(&Ime::Commit("hunter".to_owned())));
+    assert_eq!(made.ui.text_around(MAIN, around), None);
+}
+
+#[test]
+fn a_number_dragged_by_its_prefix_ends_what_a_method_began_to_compose() {
+    let mut made = Fields::of(&[Element::number_field(1.0, 1.0).prefix("X")]);
+    let rect = made.ui.rect(made.ids[0]).expect("laid out");
+    let (x, y) = (rect.x + 2.0, rect.y + rect.height / 2.0);
+    made.ui.pointer_moved(x, y);
+    made.ui
+        .pointer_button(MouseButton::Left, ButtonState::Pressed);
+    made.compose("にほん", Some((9, 9)));
+    made.ui.pointer_moved(x + 5.0, y);
+    assert!(!made.composing());
+    assert!(!made.text(0).contains('に'), "{}", made.text(0));
+    assert!(matches!(
+        made.outputs().input_method,
+        Some(InputMethod::On(_))
+    ));
+}
+
+#[test]
+fn a_deletion_around_a_composition_that_joins_the_character_before_leaves_it() {
+    // An acute accent composed after `e`, its caret before it.
+    let mut made = Fields::of(&[Element::text_field("ae")]);
+    made.compose("\u{301}", Some((0, 0)));
+    let _ = made.outputs();
+    let time = EventTime::simulated(Instant::default());
+    let input = Input::DeleteAround {
+        before: 1,
+        after: 0,
+        unit: TextUnit::Utf8,
+    };
+    assert!(made.ui.event(Event::new(MAIN, time, input)).taken());
+    assert_eq!(made.text(0), "a\u{301}");
+}
+
+#[test]
+fn an_edit_on_its_way_to_a_field_removed_reaches_no_other() {
+    let mut made = Fields::of(&[Element::text_field("a"), Element::text_field("b")]);
+    let (first, second) = (made.ids[0], made.ids[1]);
+    made.ui.remove(first);
+    made.ui.set_focus(Some(second));
+    assert!(!made.ui.ime(&Ime::Commit("late".to_owned())));
+    assert_eq!(made.text(1), "b");
 }
 
 #[test]

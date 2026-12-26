@@ -1433,12 +1433,13 @@ fn an_input_method_writes_in_a_field() {
     example.is_edited(&method, "delete=6,0 commit=é", "日é");
     method.is_told(&["focus=5 anchor=5", "text=日é"]);
     // A clause converted, marked from its start: the method's window beside it, not at the caret.
-    if method.is("sway") {
-        let caret = example.is_edited(&method, "composing=いろは marked=9-9", "日éいろは");
-        let clause = example.is_edited(&method, "composing=いろは marked=0-3", "日éいろは");
-        assert!(clause < caret, "the box at {clause}, the caret at {caret}");
-        method.does("edit");
-    }
+    let caret = example.is_edited(&method, "composing=いろは marked=9-9", "日éいろは");
+    let clause = example.is_edited(&method, "composing=いろは marked=0-3", "日éいろは");
+    assert!(clause < caret, "the box at {clause}, the caret at {caret}");
+    // Both compositors say again what is composed, KWin without its clause: it stays.
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(example.last_box()[0], clause, "the box left the clause");
+    method.does("edit");
     println!("method: composed, written, deleted, told");
     example.end_on_sigterm();
 }

@@ -77,8 +77,8 @@ pub(crate) struct Field {
     /// Whether it holds a secret ([`Kind::TextField`]'s `secret`): its text is laid out as its
     /// mask, on which `selection` lies, and it keeps no undo.
     pub(crate) secret: bool,
-    /// Whether it held a secret since its text was last empty: its input method is told a secret
-    /// even where the program shows it, as a password that the person asks to see.
+    /// Whether it ever held a secret: its input method is told a secret even where the program
+    /// shows it, as a password that the person asks to see.
     pub(super) was_secret: bool,
 }
 
@@ -284,15 +284,6 @@ impl Field {
     fn converted(&self) -> Option<Range<usize>> {
         let (composed, (from, to)) = (self.compose.as_ref()?, self.cursor?);
         (from < to).then(|| composed.start + from..composed.start + to)
-    }
-
-    /// Whether its input method is told that it holds a secret: it does, or did when it was last
-    /// empty.
-    pub(super) fn guarded(&mut self) -> bool {
-        if self.text.is_empty() {
-            self.was_secret = self.secret;
-        }
-        self.was_secret
     }
 
     /// The box beside which an input method places its window: the clause's that it converts, else
@@ -815,7 +806,11 @@ impl Ui {
             // what it composes put back, so that an undo gives back the text without it.
             let composed = field.compose.clone().map(|range| {
                 let (_, caret) = field.ends();
-                (field.text[range.clone()].to_owned(), caret - range.start)
+                // The caret lies before it where its first character joins the one before.
+                (
+                    field.text[range.clone()].to_owned(),
+                    caret.saturating_sub(range.start),
+                )
             });
             field.uncompose();
             let (anchor, caret) = field.ends();
@@ -1100,6 +1095,9 @@ impl Ui {
             return;
         }
         drag.moved = true;
+        // A method may have begun to compose since the press: the drag's text takes the place of
+        // all that the field holds.
+        self.leave_composition(id);
         // Finer with Shift, coarser with Control.
         let modifiers = self.interaction.of(t).modifiers;
         let step = if modifiers.shift {

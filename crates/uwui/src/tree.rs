@@ -778,7 +778,9 @@ impl Element {
     }
 
     /// A field of one line of a secret, holding `text`, as a password: drawn masked, its text read
-    /// by the program alone ([`Kind::TextField`]'s `secret`).
+    /// by the program alone ([`Kind::TextField`]'s `secret`). To show it, as the person asks, build
+    /// an [`Element::text_field`] in its place under the same key: the input method is still told a
+    /// secret, which it is not of a field that was never one.
     pub fn secret_field(text: impl Into<String>) -> Self {
         let kind = Kind::TextField {
             text: text.into(),

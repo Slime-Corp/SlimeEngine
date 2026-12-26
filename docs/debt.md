@@ -239,6 +239,8 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   On Wayland ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)), an on-screen keyboard is asked and never seen, and niri and COSMIC, whose numbers a test plays, are not run.
   sway drops, without a word, an edit that a method sends as the field tells a change.
   Each change of the field copies up to 8,000 bytes of its text to the layer, and a selection whole, however long; only what differs is sent.
+  Of version 2's hints of what is composed, the clause alone is read: a `prediction`, a text that the person did not type, shows as composed, and is kept as typed when the focus leaves.
+  The on-screen keyboard is asked as an input starts alone: once the person closed it, a tap in the same field does not bring it back.
   On Linux, a copy goes as its program ends, unless the desktop has a manager of the clipboard; one made before a press of the person's does nothing, on Wayland before a window of the program had the keyboard or a press, nor what `App::stop` copies. A copy asked without a press, as an assistive technology does, names the last press: it does nothing once another program copied since.
   A text past 16 MiB, or as many units of Windows' UTF-16, is not pasted, and nothing but the log tells the person.
   On Wayland, a paste asked within some 50 ms of its holder's end may give nothing; an old X11 program that offers `STRING` alone, in Latin-1, has its accents replaced.
@@ -1028,7 +1030,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Escape in a field leaves the focus, which commits what the user typed rather than giving back what it held.
   Each edit lays the field's whole text out again, at a cost that grows with its length: about 1.1 ms for 4,000 bytes on the high tier, so about a quarter of a second for each keystroke in a field of 1 MB.
   A field undoes up to 100 edits, each a whole copy of its text, and forgets them when the program gives it another text.
-  A field has no length that it holds at most, and no text hidden as a password's: a huge text pasted is taken whole, the owner's choice ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)). Past about 0.5 MB, one field's layout outweighs the cache of laid-out texts, 32 MiB at some 50 bytes for each byte of text, which then lays the other texts out again; not measured.
+  A field has no length that it holds at most, so that a huge text pasted is taken whole, the owner's choice ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)). Past about 0.5 MB, one field's layout outweighs the cache of laid-out texts, 32 MiB at some 50 bytes for each byte of text, which then lays the other texts out again; not measured.
   Followed by a milestone of its own, among the [ideas waiting for their milestone](PLAN.md#ideas-waiting-for-their-milestone): undo by edits, the layout by paragraph, a large layout outside the cache's budget, and a maximum length that the program sets, counted in graphemes, the cut told to the person.
   A field of numbers has no bounds, and reads a full stop alone as its decimal mark, whatever the user's language.
   A field of numbers without a prefix is dragged only while it does not hold the focus.
@@ -1369,7 +1371,7 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Followed at [E1](stage-6d.md#e1--the-elements-contract), whose items keyed by what they show keep the field itself.
 - **A secret field's text stays in memory, and the engine's host does not tell input methods it is secret** ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)).
   `Element::secret_field` keeps its text in a `String`, as every field does: its copies are freed without being cleared, and may land in a core dump.
-  In the engine's host, winit's, the input method is not told, so it may compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland.
+  In the engine's host, winit's, the input method is not told, so it may compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland. winit's `set_ime_purpose` would tell it there.
   The program receives the text in its actions, which a `Debug` print would show.
   Screen readers cannot follow its caret nor tell each character typed: it gives them no runs, as ADR-0319 chose, where AccessKit's adapters read the runs of a text, here of its mask, for both.
   Followed at uwui's first stage ([`uwui-needs.md`](uwui-needs.md)).

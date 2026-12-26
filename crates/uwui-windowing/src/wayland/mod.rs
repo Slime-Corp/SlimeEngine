@@ -499,7 +499,8 @@ impl Platform {
         let xdg_surface = globals.base.get_xdg_surface(&surface, handle, id);
         let toplevel = xdg_surface.get_toplevel(handle, id);
         toplevel.set_title(without_nul(&opening.title));
-        toplevel.set_app_id(opening.app_id.clone());
+        let app_id = without_nul(&opening.app_id);
+        toplevel.set_app_id(app_id.clone());
         // Without xdg-decoration, the host draws the bar; with it, the compositor says before
         // the first configure, and the sizes follow then.
         let host_bar = globals.decorations.is_none() && opening.bar > 0;
@@ -539,7 +540,7 @@ impl Platform {
             },
             objects,
             surface: pointer,
-            app_id: opening.app_id,
+            app_id,
             sized: false,
             logical,
             floating: logical,

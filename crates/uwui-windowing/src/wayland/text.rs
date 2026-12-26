@@ -136,6 +136,10 @@ struct Core {
     composing: Composing,
     /// What it asked since its last `done`.
     pending: Pending,
+    /// What it composed as the compositor gave it: its cursor, and its hint of the clause.
+    given: (Option<Range<usize>>, Option<Range<usize>>),
+    /// The commit that the last `done` named.
+    named: u32,
 }
 
 /// What the method asks until its `done`.
@@ -338,6 +342,14 @@ impl Core {
         let window = self.entered?;
         let start = self.field(window)?.start;
         let (text, marked) = pending.composing;
+        // KWin answers each commit by what is composed again, without its hints: a newer commit
+        // named, the same text and cursor keep the clause marked.
+        let answers = std::mem::replace(&mut self.named, serial) != serial;
+        let again = answers && text == self.composing.0 && marked == self.given.0;
+        let hinted = pending
+            .hinted
+            .or_else(|| self.given.1.clone().filter(|_| again));
+        self.given = (marked.clone(), hinted.clone());
         let within = |range: Range<usize>| {
             (range.start <= range.end && text.is_char_boundary(range.start) && {
                 text.is_char_boundary(range.end)
@@ -346,8 +358,7 @@ impl Core {
         };
         // The clause that version 2 marks, else the cursor's; one inside a character places it at
         // the text's end.
-        let marked = pending
-            .hinted
+        let marked = hinted
             .filter(|_| marked.as_ref().is_some_and(Range::is_empty))
             .and_then(within)
             .or_else(|| marked.map(|range| within(range).unwrap_or(text.len()..text.len())));
@@ -904,6 +915,27 @@ mod tests {
             let (_, (_, edit)) = core.done(core.commits).expect("a composition");
             assert_eq!(edit.marked, marked);
         }
+    }
+
+    #[test]
+    fn a_clause_stays_marked_as_the_compositor_says_again_what_is_composed() {
+        // KWin answers each commit of the program's so, without the hint.
+        let (mut core, mut asked) = on("");
+        let given = |core: &mut Core, hinted| {
+            core.pending.composing = ("にほん".to_owned(), Some(9..9));
+            core.pending.hinted = hinted;
+            core.done(core.commits)
+        };
+        let (_, (_, edit)) = given(&mut core, Some(0..3)).expect("a composition");
+        assert_eq!(edit.marked, Some(0..3));
+        let mut moved = field("");
+        moved.area[0] = 30.0;
+        core.update(A, moved, 1.0, TextCause::InputMethod);
+        core.flush(&mut asked);
+        assert_eq!(given(&mut core, None), None, "said again");
+        // The method itself takes the mark away.
+        let (_, (_, edit)) = given(&mut core, None).expect("no clause any more");
+        assert_eq!(edit.marked, Some(9..9));
     }
 
     #[test]

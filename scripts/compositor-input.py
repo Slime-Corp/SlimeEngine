@@ -557,7 +557,7 @@ class MethodV2(Method):
 
 class MethodV1(Method):
     """KWin's, through input-method-v1, which starts it: a context for each field, whose edits KWin
-    gives apart. It marks no clause."""
+    gives apart. A clause is styled as the selection, the cursor after what is composed."""
 
     def __init__(self):
         self.context, self.serial = None, 0
@@ -592,7 +592,12 @@ class MethodV1(Method):
         if commit or delete != (0, 0):
             self.send(self.context, 1, serial + self.string(commit))
         if composing or not commit:
-            self.send(self.context, 4, struct.pack("<i", marked[1]))
+            first, last = marked
+            if first != last:
+                # preedit_styling, `selection`.
+                self.send(self.context, 3, struct.pack("<III", first, last - first, 6))
+                last = len(composing.encode())
+            self.send(self.context, 4, struct.pack("<i", last))
             self.send(self.context, 2, serial + self.string(composing) + self.string(composing))
         self.dispatch()
 

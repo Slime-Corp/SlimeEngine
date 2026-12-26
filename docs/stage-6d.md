@@ -3941,8 +3941,11 @@ check no longer waits for the owner nor for a virtual machine.
     a box that KWin takes with the next image alone; an edit that crosses a paste; a password shown,
     told as a text; a method's line breaks in a field of one line; an on-screen keyboard that no one
     asked; a NUL in a text, or in a window's title, that ended the program.
+  - The closing review found two faults more, mended: a password shown, emptied, then taken back by an
+    undo was told as a text; and a number dragged by its prefix as a method began to compose ended the
+    program. KWin took the clause's mark away at each commit of the program's.
   - A test plays the input method in Yuna, sway and KWin. Mutter takes none but GNOME's, tried by hand.
-  - Of 52 faults put in on purpose, eleven first went unseen by the quick tests; a test sees each now.
+  - Of 58 faults put in on purpose, eleven first went unseen by the quick tests; a test sees each now.
 
 ### M6d.8c — Input methods on Windows
 
