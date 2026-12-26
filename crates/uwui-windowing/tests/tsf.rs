@@ -1,7 +1,8 @@
 //! Windows' layer under an input method that the test plays: it edits the field of the window that
 //! has the keyboard as Windows' own do, through the Text Services Framework of the window's thread,
 //! and the host reads the edits as they come. It needs a desktop that no one uses meanwhile, whose
-//! keyboard it takes, as CI's machines have, and runs one test at a time (`--test-threads=1`).
+//! keyboard it takes, as CI's machines have, and a keyboard without an input method in use, which
+//! would take the keys that the test presses. It runs one test at a time (`--test-threads=1`).
 //!
 //! The run is on the test's thread; the script of the test is on another, which gives the run's
 //! turns what to do and waits for what they show. The run waits for Windows alone meanwhile, so
@@ -307,6 +308,19 @@ impl Stage {
             },
         );
         seen.clone()
+    }
+
+    /// Whether the method's list is open.
+    fn lists(&self) -> bool {
+        self.give(|host, _| host.method().list.get())
+    }
+
+    fn until_listed(&self) {
+        let limit = Instant::now() + LIMIT;
+        while !self.lists() {
+            assert!(Instant::now() < limit, "the method's list is not open");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn shows(&self, shown: &str) -> Seen {
@@ -718,10 +732,12 @@ impl Method {
     /// Where the units kept are now.
     fn kept(&self) -> Result<Range<i32>> {
         let range = self.kept.borrow().clone().expect("a place is kept");
-        let (mut start, mut length) = (0, 0);
-        // SAFETY: the range is alive, and both pointers are to locals.
-        unsafe { range.GetExtent(&raw mut start, &raw mut length)? };
-        Ok(start..start + length)
+        self.edit(move |_, _| {
+            let (mut start, mut length) = (0, 0);
+            // SAFETY: the range is alive, and both pointers are to locals.
+            unsafe { range.GetExtent(&raw mut start, &raw mut length)? };
+            Ok(start..start + length)
+        })
     }
 
     /// Where the text is on the screen, or why it is unknown.
@@ -1085,10 +1101,7 @@ fn the_host_turns_while_a_method_reads_the_messages_itself() {
         stage.give(|host, _| host.method().take_keys());
         press("GH");
         stage.shows("[g]|");
-        let list = |stage: &Stage| stage.give(|host, _| host.method().list.get());
-        while !list(stage) {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        stage.until_listed();
         // Turns that a wake brings, then one that a message of the window alone does.
         stage.change(|field| field.area[0] += 1.0);
         let turns = stage.until("a word", |_| true).turns;
@@ -1099,20 +1112,20 @@ fn the_host_turns_while_a_method_reads_the_messages_itself() {
             SetWindowPos(window, std::ptr::null_mut(), 0, 0, 500, 400, flags);
         }
         stage.until("the new size", |seen| seen.turns > turns);
-        assert!(list(stage), "within the method's own loop still");
+        assert!(stage.lists(), "within the method's own loop still");
         // What the method writes from its loop is told within it too.
         for (text, end) in [("ga", 2), ("gan", 3), ("ga", 2)] {
             stage.method(move |method| method.compose(text, end..end));
             stage.until(text, |seen| seen.field.composing == text);
         }
-        assert!(list(stage), "within the method's own loop still");
+        assert!(stage.lists(), "within the method's own loop still");
         // The focus lost ends the composition, which closes the list.
         let other = stage.give(|_, layer| layer.open(opening("another")).expect("it opens"));
         stage.until("the focus lost", |seen| {
             seen.focus.last().is_some_and(|(focused, _)| !focused)
         });
         assert_eq!(stage.shows("ga|").late.len(), 0);
-        assert!(!list(stage));
+        assert!(!stage.lists());
         stage.give(move |_, layer| layer.close(other));
     });
     // The run ends within the method's loop, which the end of its composition ends.
@@ -1121,9 +1134,7 @@ fn the_host_turns_while_a_method_reads_the_messages_itself() {
         stage.give(|host, _| host.method().take_keys());
         press("GH");
         stage.shows("[g]|");
-        while !stage.give(|host, _| host.method().list.get()) {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        stage.until_listed();
     });
     assert!(began.elapsed() < LIMIT, "it ends at once");
 }

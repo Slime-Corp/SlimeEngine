@@ -853,7 +853,6 @@ impl<A: App> Host<A> {
             }
             // The next turn draws what waits too.
             if more {
-                earlier(now);
                 continue;
             }
             if let Some(remade) = shown.remake.next() {

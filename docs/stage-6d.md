@@ -3982,7 +3982,8 @@ check no longer waits for the owner nor for a virtual machine.
   - A test failed once in twenty, and was right: TSF, which hears late that the keyboard is the
     program's, took its focus back from the field. The layer now watches it.
   - `tests/tsf.rs` plays a method through the real TSF; another test types with Microsoft's Japanese
-    method. Both run on CI's Windows. Of 27 faults put in on purpose, a test sees each.
+    method. Both run on CI's Windows. Of 28 faults put in on purpose, a test sees each,
+    one of them some twice in a hundred of its runs: a composition left to end with its document.
   - Not tried: dictation, without a microphone there; Bopomofo, which composes nothing in that machine's
     Notepad either; a second screen and other scales.
 

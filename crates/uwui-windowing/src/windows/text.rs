@@ -37,8 +37,9 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_DisplayAttributeMgr, CLSID_TF_ThreadMgr, ITextStoreACP,
-    ITfCategoryMgr, ITfContext, ITfDisplayAttributeMgr, ITfDocumentMgr, ITfSource, ITfTextEditSink,
-    ITfThreadMgr, ITfThreadMgrEventSink, ITfThreadMgrEventSink_Impl, TF_E_NOOBJECT, TF_POPF_ALL,
+    ITfCategoryMgr, ITfContext, ITfContextOwnerCompositionServices, ITfDisplayAttributeMgr,
+    ITfDocumentMgr, ITfSource, ITfTextEditSink, ITfThreadMgr, ITfThreadMgrEventSink,
+    ITfThreadMgrEventSink_Impl, TF_E_NOOBJECT, TF_POPF_ALL,
 };
 use windows::core::{Error, IUnknown, Interface, Ref, Result, implement};
 use windows_sys::Win32::Foundation::HWND;
@@ -123,6 +124,7 @@ struct Document {
     start: TextStart,
     store: Rc<Store>,
     manager: ITfDocumentMgr,
+    context: ITfContext,
     /// Where the store hears of each edit's end, and its registration.
     source: ITfSource,
     cookie: u32,
@@ -186,6 +188,7 @@ impl Service {
                 start,
                 store,
                 manager,
+                context,
                 source,
                 cookie,
             })
@@ -201,8 +204,24 @@ impl Service {
 }
 
 impl Document {
-    /// Takes the document out of TSF, which has its focus elsewhere and ends what the method composes
-    /// in it: the method may still edit the store, which no one reads any more.
+    /// Ends what the method composes: it closes its window, and may still edit the store, which no
+    /// one reads any more. Taking the document out ends it too, but not always at once: a run that
+    /// ended would wait for a loop of the method's, some twice in a hundred.
+    fn end_composition(&self) {
+        if !self.store.composes() {
+            return;
+        }
+        let ended = self
+            .context
+            .cast::<ITfContextOwnerCompositionServices>()
+            // SAFETY: the context is alive; no composition named means each.
+            .and_then(|services| unsafe { services.TerminateComposition(None) });
+        if let Err(error) = ended {
+            tracing::debug!(%error, "a composition did not end");
+        }
+    }
+
+    /// Takes the document out of TSF, which has its focus elsewhere.
     fn close(&self) {
         // SAFETY: the objects are alive, and the cookie is the one that the source gave.
         let closed = unsafe {
@@ -350,6 +369,9 @@ impl Run {
         };
         // Taken out first: what a method does of its end reaches no one.
         let old = self.texts.open.replace(next.clone());
+        if let Some(old) = &old {
+            old.end_composition();
+        }
         service.focus(next.as_ref().map_or(&service.empty, |next| &next.manager));
         if let Some(old) = old {
             old.close();

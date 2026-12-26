@@ -1537,22 +1537,27 @@ impl Japanese {
     }
 
     /// Gives it to the programs that run: the first time on a machine, one that starts just after
-    /// may keep the method before.
+    /// may keep the method before. Windows refuses at times, just after the session's languages
+    /// changed.
     fn give(&self) {
-        // SAFETY: as in `given`.
-        unsafe {
-            self.profiles.ActivateProfile(
-                TF_PROFILETYPE_INPUTPROCESSOR,
-                Self::LANGUAGE,
-                &Self::SERVICE,
-                &Self::PROFILE,
-                HKL::default(),
-                TF_IPPMF_FORSESSION
-                    | TF_IPPMF_ENABLEPROFILE
-                    | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
-            )
-        }
-        .expect("the machine has Microsoft's Japanese input method");
+        let mut given = Ok(());
+        within(Duration::from_secs(5), || {
+            // SAFETY: as in `given`.
+            given = unsafe {
+                self.profiles.ActivateProfile(
+                    TF_PROFILETYPE_INPUTPROCESSOR,
+                    Self::LANGUAGE,
+                    &Self::SERVICE,
+                    &Self::PROFILE,
+                    HKL::default(),
+                    TF_IPPMF_FORSESSION
+                        | TF_IPPMF_ENABLEPROFILE
+                        | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+                )
+            };
+            given.is_ok()
+        });
+        given.expect("the machine has Microsoft's Japanese input method");
     }
 }
 
@@ -1617,11 +1622,13 @@ fn microsofts_japanese_method_writes_in_the_fields() {
     example.command("fields", "showing the fields");
     // The method starts with its Latin letters, turned on by the key that does no more; loaded for
     // the first time, it lets the keys pass until it is there.
+    let mut last = String::new();
     let writes = (0..5).any(|_| {
         assert!(key_input(Japanese::ON), "the key is sent");
         keys.type_in(&KA);
         let written = within(Duration::from_secs(2), || {
-            example.asked(&format!("holds {NAME}")) == "holds か"
+            last = example.asked(&format!("holds {NAME}"));
+            last == "holds か"
         });
         if !written {
             // One letter or two were written, composed or not.
@@ -1631,7 +1638,7 @@ fn microsofts_japanese_method_writes_in_the_fields() {
         }
         written
     });
-    assert!(writes, "the method composes nothing in {NAME}");
+    assert!(writes, "the method composes nothing in {NAME}: {last:?}");
 
     // Windows' text services hear a moment after they start that the keyboard is this program's; a
     // key pressed in another field before then, faster than a person, passes them by.
@@ -1641,8 +1648,16 @@ fn microsofts_japanese_method_writes_in_the_fields() {
     keys.type_in(&NIHONGO);
     holds(&mut example, NOTES, "にほんご");
     holds(&mut example, NAME, "か");
-    keys.tap(SPACE);
-    holds(&mut example, NOTES, "日本語");
+    // The next conversion at each press: the method offers first what it saw chosen before.
+    let mut last = String::new();
+    let converts = (0..5).any(|_| {
+        keys.tap(SPACE);
+        within(Duration::from_secs(2), || {
+            last = example.asked(&format!("holds {NOTES}"));
+            last == "holds 日本語"
+        })
+    });
+    assert!(converts, "the method converts nothing in {NOTES}: {last:?}");
     keys.tap(ENTER);
     keys.type_in(&KA);
     holds(&mut example, NOTES, "日本語か");

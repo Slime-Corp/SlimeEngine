@@ -481,6 +481,11 @@ impl Run {
         self.pending.set(false);
         self.asked_turn.set(false);
         let more = self.text_taken(input_waits());
+        if more {
+            // Windows may count input that no message gives any more: the turn promised comes anyway.
+            self.pending.set(true);
+            self.ask_turn_within();
+        }
         let inputs = std::mem::take(&mut *self.inputs.borrow_mut());
         let windows = self
             .windows()

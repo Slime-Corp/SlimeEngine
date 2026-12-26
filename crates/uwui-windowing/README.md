@@ -317,7 +317,8 @@ them. It checks:
 
 The test `tsf`, on Windows, `cargo test -p uwui-windowing --test tsf -- --test-threads=1`, plays an
 input method on the run's own thread, through Windows' text services, and a person's keys. It needs
-a desktop whose foreground a new window takes, as CI's runner has: it types there. It checks:
+a desktop whose foreground a new window takes, as CI's runner has: it types there. No input method of
+Windows' is in use on it: it would take the test's keys. It checks:
 
 - what is composed, its caret and its clause, accepted, and an emoji written alone, each edit whole;
   a word corrected away from the caret, a selection deleted; an edit that no message brings;

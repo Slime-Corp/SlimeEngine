@@ -107,6 +107,10 @@ impl Store {
         }
     }
 
+    pub(super) fn composes(&self) -> bool {
+        self.composition.borrow().is_some()
+    }
+
     /// What TSF did since it was last asked, as one edit; none while it holds the text locked.
     pub(super) fn fold(&self) -> Option<TextEdit> {
         if self.lock.get() != 0 || !self.copy.borrow().changed() {

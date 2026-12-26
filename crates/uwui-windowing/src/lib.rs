@@ -499,9 +499,9 @@ pub struct Happened {
     /// The answers of the clipboard's reads that ended ([`Layer::read_clipboard`]), each once: its
     /// text, or none where it holds none, or the program that holds it did not give it.
     pub clipboard: Vec<(ClipboardRead, Option<String>)>,
-    /// More of the person's input waits already, which the next turn gives at once: a host draws
-    /// this turn's then, rather than an image for each key where its images take longer than the
-    /// keys. Told on Windows alone, where a field that takes text has a turn for each key; for a
+    /// More of the person's input waits already, and another turn follows at once, with it: a host
+    /// draws this turn's then, rather than an image for each key where its images take longer than
+    /// the keys. Told on Windows alone, where a field that takes text has a turn for each key; for a
     /// twentieth of a second at most, after which an image is due.
     pub more: bool,
 }
