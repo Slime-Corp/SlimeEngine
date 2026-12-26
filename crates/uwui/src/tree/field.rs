@@ -77,6 +77,9 @@ pub(crate) struct Field {
     /// Whether it holds a secret ([`Kind::TextField`]'s `secret`): its text is laid out as its
     /// mask, on which `selection` lies, and it keeps no undo.
     pub(crate) secret: bool,
+    /// Whether it held a secret since its text was last empty: its input method is told a secret
+    /// even where the program shows it, as a password that the person asks to see.
+    pub(super) was_secret: bool,
 }
 
 /// What a field held, which an undo gives back.
@@ -122,6 +125,7 @@ impl Field {
             drag: None,
             runs: Vec::new(),
             secret: is_secret(kind),
+            was_secret: is_secret(kind),
         }
     }
 
@@ -137,6 +141,7 @@ impl Field {
         if secret != self.secret {
             let (anchor, focus) = self.ends();
             self.secret = secret;
+            self.was_secret |= secret;
             self.pending = Some((anchor, focus));
             // What the user types next starts an edit of its own: a secret kept none to join.
             self.typing = false;
@@ -279,6 +284,15 @@ impl Field {
     fn converted(&self) -> Option<Range<usize>> {
         let (composed, (from, to)) = (self.compose.as_ref()?, self.cursor?);
         (from < to).then(|| composed.start + from..composed.start + to)
+    }
+
+    /// Whether its input method is told that it holds a secret: it does, or did when it was last
+    /// empty.
+    pub(super) fn guarded(&mut self) -> bool {
+        if self.text.is_empty() {
+            self.was_secret = self.secret;
+        }
+        self.was_secret
     }
 
     /// The box beside which an input method places its window: the clause's that it converts, else
@@ -711,7 +725,8 @@ impl Ui {
     }
 
     /// What [`Input::InputMethod`](crate::host::Input::InputMethod) does; gives whether a field
-    /// took it.
+    /// took it: none the edit of an input that ended since the host last read the outputs, which the
+    /// host has not ended yet for its method.
     pub(super) fn ime_input(&mut self, t: TargetId, ime: &Ime) -> bool {
         let Some(focus) = self.focused_field(t) else {
             return false;
@@ -720,8 +735,23 @@ impl Ui {
             self.end_composition(focus);
             return true;
         }
+        if self.interaction.of(t).told.ends() {
+            return false;
+        }
+        let input = self.node(focus).map(|node| input_of(&node.element.kind));
+        let one_line = input.is_some_and(|input| !input.multiline);
+        // A line break in a field of one line is a space, as pasted: as many bytes, so that the
+        // cursor within stays true.
+        let taken = |text: &str| {
+            if one_line {
+                text.replace(['\r', '\n'], " ")
+            } else {
+                text.to_owned()
+            }
+        };
         self.edit_by_method(focus, |field| match ime {
             Ime::Preedit { text, cursor } => {
+                let text = taken(text);
                 let mut changed = false;
                 let start = match field.uncompose() {
                     Some(start) => start,
@@ -741,7 +771,7 @@ impl Ui {
                         selected.start
                     }
                 };
-                field.text.insert_str(start, text);
+                field.text.insert_str(start, &text);
                 field.compose = (!text.is_empty()).then(|| start..start + text.len());
                 // The method's cursor kept within its text, at the start of the character that it
                 // falls in: a method may give any byte.
@@ -757,7 +787,7 @@ impl Ui {
                 field.pending = Some((caret, caret));
                 changed
             }
-            Ime::Commit(text) => field.insert(text, true),
+            Ime::Commit(text) => field.insert(&taken(text), true),
             Ime::Enabled => false,
             // An event of input methods that `slime-input` gained changes no field yet.
             _ => false,
@@ -766,7 +796,7 @@ impl Ui {
     }
 
     /// What [`Input::DeleteAround`](crate::host::Input::DeleteAround) does; gives whether a field
-    /// held the focus, which took it.
+    /// took it, as [`Ui::ime_input`].
     pub(super) fn delete_around(
         &mut self,
         t: TargetId,
@@ -777,6 +807,9 @@ impl Ui {
         let Some(focus) = self.focused_field(t) else {
             return false;
         };
+        if self.interaction.of(t).told.ends() {
+            return false;
+        }
         self.edit_by_method(focus, |field| {
             // As winit asks it: what the input method composes taken out, the text around deleted,
             // what it composes put back, so that an undo gives back the text without it.

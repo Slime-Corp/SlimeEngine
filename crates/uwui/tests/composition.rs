@@ -210,14 +210,67 @@ fn the_kind_of_input_is_told_as_it_starts_and_starts_anew_as_it_changes() {
         assert_eq!(kind(&mut made), Some(told));
         assert_eq!(kind(&mut made), None, "told once");
     }
-    // A secret shown by the program, while its method composes: another kind of input, what was
-    // composed kept as typed.
+    // A secret shown by the program, while its method composes: what was composed kept as typed,
+    // still told as a secret, and none of it given to the host, until the person empties the field.
     let mut made = Fields::of(&[Element::secret_field("")]);
     made.compose("ha", Some((2, 2)));
     made.build(&[Element::text_field("")]);
-    assert_eq!(kind(&mut made), Some((false, false)));
+    assert_eq!(kind(&mut made), Some((true, false)));
     assert_eq!(made.text(0), "ha");
     assert!(!made.composing());
+    let around = TextQuery {
+        before: 9,
+        after: 9,
+        unit: TextUnit::Utf8,
+        composition: true,
+    };
+    assert_eq!(made.ui.text_around(MAIN, around), None);
+    for _ in 0..2 {
+        assert_eq!(kind(&mut made), None);
+        assert!(made.ui.key(&key(NamedKey::Backspace)));
+    }
+    assert_eq!(kind(&mut made), Some((false, false)));
+    assert!(made.ui.ime(&Ime::Commit("a".to_owned())));
+    assert!(made.ui.text_around(MAIN, around).is_some());
+}
+
+#[test]
+fn an_edit_on_its_way_as_its_input_ends_is_left() {
+    // A text pasted while the method composes ends its input. The host learns it as it reads the
+    // outputs: what the method composes meanwhile goes on from what was kept.
+    let mut made = Fields::of(&[Element::text_field("ab")]);
+    made.compose("に", Some((3, 3)));
+    let give = |made: &mut Fields, input: Input<'_>| {
+        let time = uwui::time::EventTime::simulated(uwui::time::Instant::default());
+        let event = uwui::host::Event::new(MAIN, time, input);
+        made.ui.event(event).taken()
+    };
+    assert!(give(&mut made, Input::Paste("PASTE")));
+    assert!(!made.ui.ime(&Ime::Commit("にほ".to_owned())));
+    let before = Input::DeleteAround {
+        before: 1,
+        after: 0,
+        unit: TextUnit::Utf8,
+    };
+    assert!(!give(&mut made, before));
+    assert_eq!(made.text(0), "abにPASTE");
+    let outputs = made.outputs();
+    assert!(matches!(outputs.input_method, Some(InputMethod::On(_))));
+    made.compose("ほ", Some((3, 3)));
+    assert_eq!(made.text(0), "abにPASTEほ");
+}
+
+#[test]
+fn a_field_of_one_line_takes_a_methods_line_break_as_a_space() {
+    let mut made = Fields::of(&[Element::text_field(""), Element::text_area("")]);
+    made.compose("a\nb", Some((2, 2)));
+    assert_eq!(made.text(0), "a b");
+    assert!(made.ui.ime(&Ime::Commit("a\r\nb".to_owned())));
+    assert_eq!(made.text(0), "a  b");
+    made.ui.set_focus(Some(made.ids[1]));
+    let _ = made.outputs();
+    assert!(made.ui.ime(&Ime::Commit("a\nb".to_owned())));
+    assert_eq!(made.text(1), "a\nb");
 }
 
 #[test]

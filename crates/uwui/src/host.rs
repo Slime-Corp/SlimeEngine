@@ -270,13 +270,15 @@ pub enum Input<'a> {
     /// gives places the caret at its end; from one byte to another it marks the clause being
     /// converted, under a thicker line; none hides the caret. An input method turned off
     /// ([`Ime::Disabled`](slime_input::Ime::Disabled)) leaves what it composed as typed text, as a
-    /// field that loses the focus keeps it. Taken when a field holds the focus.
+    /// field that loses the focus keeps it. A field of one line takes a line break as a space.
+    /// Taken when a field holds the focus, and its input did not end since the host last read the
+    /// outputs ([`InputMethod::On`]): the edit was for the input before.
     InputMethod(&'a Ime),
     /// The input method deletes text around the caret: `before` units before the selection, or
     /// before the composition while it composes, and `after` units after it, counted in `unit`.
     /// The selection and the composition stay; a count past the text's end stops there, and one
     /// that ends inside a character deletes up to that character alone, never half of it. One
-    /// edit, which typing joins in one undo. Taken when a field holds the focus.
+    /// edit, which typing joins in one undo. Taken as [`Input::InputMethod`] is.
     DeleteAround {
         /// How many units before.
         before: usize,
@@ -785,7 +787,7 @@ pub enum InputMethod {
 #[non_exhaustive]
 pub struct TextInput {
     /// Whether the field holds a secret ([`Kind::TextField`](crate::tree::Kind::TextField)'s
-    /// `secret`): the host tells the input method so, which then neither learns nor shows what is
+    /// `secret`), or one that the program shows since, until its text is empty: the host tells the input method so, which then neither learns nor shows what is
     /// typed, and never gives it the text around the caret, which
     /// [`Ui::text_around`](crate::tree::Ui::text_around) refuses.
     pub secret: bool,

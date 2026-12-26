@@ -40,6 +40,12 @@ impl Told {
     pub(super) fn input_ended(&mut self) {
         self.ended = true;
     }
+
+    /// Whether the input that the host was last told ended since: what the input method still
+    /// gives was for it.
+    pub(super) fn ends(&self) -> bool {
+        self.ended && self.field.is_some()
+    }
 }
 
 impl Ui {
@@ -170,9 +176,12 @@ impl Ui {
         let node = field.and_then(|field| self.node_mut(field));
         let (input, area, text_changed) = match node {
             Some(node) => {
-                let input = super::field::input_of(&node.element.kind);
+                let mut input = super::field::input_of(&node.element.kind);
                 match node.field.as_mut() {
-                    Some(field) => (input, Some(field.area()), field.changed_by.take()),
+                    Some(field) => {
+                        input.secret = field.guarded();
+                        (input, Some(field.area()), field.changed_by.take())
+                    }
                     None => (input, None, None),
                 }
             }
