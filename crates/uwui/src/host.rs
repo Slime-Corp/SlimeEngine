@@ -274,19 +274,21 @@ pub enum Input<'a> {
     /// focus, and its input did not end since the host last read the outputs
     /// ([`InputMethod::On`]): the edit was for the input before.
     InputMethod(&'a Ime),
-    /// The input method deletes text around the caret: `before` units before the selection, or
-    /// before the composition while it composes, and `after` units after it, counted in `unit`.
-    /// The composition stays, and the selection unless `selection` deletes it too; a count past the
-    /// text's end stops there, and one that ends inside a character deletes up to that character
-    /// alone, never half of it. One edit, which typing joins in one undo. Taken as
-    /// [`Input::InputMethod`] is.
-    DeleteAround {
+    /// The input method edits the text around the caret: it deletes `before` units before the
+    /// selection, or before the composition while it composes, and `after` units after it, counted
+    /// in `unit`, then writes `write_after` there, which the caret stays before. The composition
+    /// stays, and the selection unless `selection` deletes it too; a count past the text's end
+    /// stops there, and one that ends inside a character deletes up to that character alone, never
+    /// half of it. One edit, which typing joins in one undo. Taken as [`Input::InputMethod`] is.
+    EditAround {
         /// How many units before.
         before: usize,
         /// How many units after.
         after: usize,
         /// Whether the selected text goes too, with nothing written in its place.
         selection: bool,
+        /// The text written after what stays; empty for none.
+        write_after: &'a str,
         /// The unit counted.
         unit: TextUnit,
     },

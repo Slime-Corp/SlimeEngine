@@ -375,8 +375,9 @@ impl Core {
         let edit = TextEdit {
             delete_before,
             delete_after,
-            // The protocol deletes around the selection alone.
+            // The protocol deletes around the selection alone, and writes before the caret.
             delete_selection: false,
+            write_after: String::new(),
             commit: pending.commit,
             composing: composing.0,
             marked: composing.1,

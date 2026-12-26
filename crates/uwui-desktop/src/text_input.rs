@@ -146,15 +146,18 @@ fn sides(rect: Rect) -> [f32; 4] {
 }
 
 /// Gives `event` what `edit` asks of the interface, in its order: the text deleted around what was
-/// composed or selected, with the selection where the edit says so, the text written in place of
-/// it, then what is composed now, which without a text written replaces what was, be it by nothing.
+/// composed or selected, with the selection where the edit says so, and what is written after it,
+/// the text written in place of it, then what is composed now, which without a text written replaces
+/// what was, be it by nothing.
 pub(crate) fn events(edit: &TextEdit, mut event: impl FnMut(Input<'_>)) {
     let (before, after) = (edit.delete_before, edit.delete_after);
-    if (before, after) != (0, 0) || edit.delete_selection {
-        event(Input::DeleteAround {
+    let writes = edit.delete_selection || !edit.write_after.is_empty();
+    if (before, after) != (0, 0) || writes {
+        event(Input::EditAround {
             before,
             after,
             selection: edit.delete_selection,
+            write_after: &edit.write_after,
             unit: TextUnit::Utf8,
         });
     }

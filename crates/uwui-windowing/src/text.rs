@@ -90,9 +90,10 @@ pub enum TextCause {
 }
 
 /// An edit of the input method's, made whole, in this order: the text around the selection
-/// deleted, and the selection where `delete_selection` says so, `commit` written in place of the
-/// selection or of what was composed, then `composing` shown at the caret, in place of the
-/// selection too, which is not the field's text yet. Every count is in bytes of UTF-8.
+/// deleted, and the selection where `delete_selection` says so, `write_after` written after it,
+/// `commit` written in place of the selection or of what was composed, then `composing` shown at the
+/// caret, in place of the selection too, which is not the field's text yet. Every count is in bytes
+/// of UTF-8.
 #[derive(Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TextEdit {
@@ -103,6 +104,10 @@ pub struct TextEdit {
     /// Whether the selected text is deleted: an edit that writes nothing and composes nothing
     /// leaves it otherwise.
     pub delete_selection: bool,
+    /// The text written after the selection, or after what was composed, in place of what is
+    /// deleted there: the caret stays before it. Empty for none, but where a method composes in the
+    /// middle of a word, or writes away from the caret.
+    pub write_after: String,
     /// The text written, the caret after it; empty for none.
     pub commit: String,
     /// All that the method composes from now on; empty for nothing.
@@ -119,6 +124,7 @@ impl std::fmt::Debug for TextEdit {
             .field("delete_before", &self.delete_before)
             .field("delete_after", &self.delete_after)
             .field("delete_selection", &self.delete_selection)
+            .field("write_after_bytes", &self.write_after.len())
             .field("commit_bytes", &self.commit.len())
             .field("composing_bytes", &self.composing.len())
             .finish_non_exhaustive()
@@ -229,6 +235,7 @@ mod tests {
             ..TextField::default()
         };
         let edit = TextEdit {
+            write_after: "my words".to_owned(),
             commit: "my words".to_owned(),
             composing: "my words".to_owned(),
             ..TextEdit::default()

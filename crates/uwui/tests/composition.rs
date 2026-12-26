@@ -296,10 +296,11 @@ fn a_deletion_around_a_composition_that_joins_the_character_before_leaves_it() {
     made.compose("\u{301}", Some((0, 0)));
     let _ = made.outputs();
     let time = EventTime::simulated(Instant::default());
-    let input = Input::DeleteAround {
+    let input = Input::EditAround {
         before: 1,
         after: 0,
         selection: false,
+        write_after: "",
         unit: TextUnit::Utf8,
     };
     assert!(made.ui.event(Event::new(MAIN, time, input)).taken());
@@ -329,10 +330,11 @@ fn an_edit_on_its_way_as_its_input_ends_is_left() {
     };
     assert!(give(&mut made, Input::Paste("PASTE")));
     assert!(!made.ui.ime(&Ime::Commit("にほ".to_owned())));
-    let before = Input::DeleteAround {
+    let before = Input::EditAround {
         before: 1,
         after: 0,
         selection: false,
+        write_after: "",
         unit: TextUnit::Utf8,
     };
     assert!(!give(&mut made, before));
@@ -368,10 +370,11 @@ fn who_changed_the_text_around_the_caret_is_told_once_and_what_is_composed_never
     assert_eq!(changed(&mut made), None, "told once");
     let delete = |made: &mut Fields, before| {
         let time = uwui::time::EventTime::simulated(uwui::time::Instant::default());
-        let input = Input::DeleteAround {
+        let input = Input::EditAround {
             before,
             after: 0,
             selection: false,
+            write_after: "",
             unit: TextUnit::Utf8,
         };
         let _ = made.ui.event(uwui::host::Event::new(MAIN, time, input));
