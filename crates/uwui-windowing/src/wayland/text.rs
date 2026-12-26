@@ -31,6 +31,7 @@ use wayland_protocols::wp::text_input::zv3::client::{
 };
 
 use super::protocol::{Told, window_of};
+use super::without_nul;
 use crate::WindowId;
 use crate::clock;
 use crate::text::{self, TextCause, TextEdit, TextField, TextPurpose, TextStart};
@@ -93,8 +94,7 @@ impl Sent {
         let [x, y, width, height] = field.area.map(f64::from);
         let (left, top) = ((x / scale).floor(), (y / scale).floor());
         let (right, bottom) = (((x + width) / scale).ceil(), ((y + height) / scale).ceil());
-        // The protocol's texts end at a NUL: a space in its place, as many bytes.
-        let around = around.map(|(text, focus, anchor)| (text.replace('\0', " "), focus, anchor));
+        let around = around.map(|(text, focus, anchor)| (without_nul(text), focus, anchor));
         Self {
             around,
             // A box of no width marks nothing for some methods.
@@ -932,7 +932,6 @@ mod tests {
 
     #[test]
     fn a_nul_is_told_as_a_space() {
-        // The library that writes the requests panics at one.
         let sent = Sent::of(&field("a\0é\0"), 1.0);
         assert_eq!(sent.around, Some(("a é ".to_owned(), 5, 5)));
     }
