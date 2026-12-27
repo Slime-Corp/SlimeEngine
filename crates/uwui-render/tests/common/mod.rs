@@ -8,14 +8,11 @@
 
 pub mod images;
 
-use std::future::Future;
-use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::task::{Context, Poll, Waker};
 
 pub use images::FloatImage;
-use images::{Image, f16s};
+use images::{Image, f16s, now};
 use uwui_render::canvas::CanvasRenderer;
 use uwui_render::{DrawContext, Error};
 
@@ -49,14 +46,6 @@ pub fn platform() -> wgpu::Backends {
         wgpu::Backends::METAL
     } else {
         wgpu::Backends::VULKAN
-    }
-}
-
-/// What `future` gives, which wgpu's native backends give before it is first polled.
-fn now<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(value) => value,
-        Poll::Pending => panic!("wgpu answers a native request at once"),
     }
 }
 

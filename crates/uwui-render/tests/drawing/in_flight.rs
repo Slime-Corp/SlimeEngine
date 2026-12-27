@@ -5,33 +5,25 @@
 //! `drawing_vulkan.rs`, `drawing_d3d12.rs` and `drawing_metal.rs` each hold this module beside
 //! `drawing/mod.rs`, and name `interface` their host. The functions that are no test are the frames of
 //! one: each file looks, once each is recorded, at what its interface was asked.
+//!
+//! The browser's WebGPU is not among them: its queue writes the glyphs at once (`drawing_webgpu.rs`).
+//! So nothing here has a promise to await, and these tests are plain functions.
 
 use std::sync::Arc;
 
 use slime_color::LinearColor;
 use uwui::Rect;
 use uwui::display::{DisplayList, ImageKey, ImageKind, ImagePrimitive, TextPrimitive};
-use uwui::text::{Fonts, TextBounds, TextLayout, TextStyle};
+use uwui::text::{Fonts, TextLayout};
 use uwui_render::{Error, GLYPH_ATLAS_BUDGET, UiStats};
 
-use crate::drawing::{FORMAT, HEIGHT, Setup, WIDTH, crowding, reference, worst};
+use crate::drawing::{FORMAT, HEIGHT, Setup, WIDTH, crowding, emoji, reference, worst};
 use crate::interface::{Bare, Recording, Texture, TextureFormat, TextureView, UiRenderer, view};
 use crate::texts::{SCRIPTS, fonts, sentence, text_list};
 
 /// The memory of a page of coverage, and of one of colors.
 pub const COVERAGE_PAGE: u64 = 1 << 20;
 pub const COLORS_PAGE: u64 = 4 << 20;
-
-/// Emoji alone, whose glyphs all go into a page of colors.
-pub fn emoji(fonts: &mut Fonts) -> Arc<TextLayout> {
-    let style = TextStyle {
-        fonts: vec!["Noto Color Emoji".to_owned()],
-        size: 32.0,
-        ..TextStyle::default()
-    };
-    let text = "\u{2705}\u{1F7E2}\u{1F4BB}";
-    Arc::new(fonts.lay_out(text, &style, 1.0, TextBounds::default()))
-}
 
 /// `layout`, white, recorded in a new frame over a target of its own.
 pub fn recorded(

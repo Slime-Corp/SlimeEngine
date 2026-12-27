@@ -2,13 +2,15 @@
 // A public enumeration may gain cases without breaking a program; one closed by nature says why
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
-// `d3d12` draws on Windows alone, and `metal` on macOS alone: elsewhere, they change nothing.
+// `d3d12` draws on Windows alone, `metal` on macOS alone and `webgpu` on the web alone: elsewhere,
+// they change nothing.
 #![cfg_attr(
     not(any(
         feature = "wgpu",
         feature = "vulkan",
         all(feature = "d3d12", windows),
-        all(feature = "metal", target_os = "macos")
+        all(feature = "metal", target_os = "macos"),
+        all(feature = "webgpu", target_family = "wasm")
     )),
     expect(
         dead_code,
@@ -21,11 +23,12 @@
     feature = "wgpu",
     feature = "vulkan",
     feature = "d3d12",
-    feature = "metal"
+    feature = "metal",
+    feature = "webgpu"
 )))]
 compile_error!(
-    "uwui-render draws with wgpu, Vulkan, Direct3D 12 or Metal: turn on its feature `wgpu`, \
-     `vulkan`, `d3d12` or `metal`"
+    "uwui-render draws with wgpu, Vulkan, Direct3D 12, Metal or WebGPU: turn on its feature `wgpu`, \
+     `vulkan`, `d3d12`, `metal` or `webgpu`"
 );
 
 mod atlas;
@@ -40,6 +43,8 @@ mod gpu;
 pub mod metal;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
+#[cfg(all(feature = "webgpu", target_family = "wasm"))]
+pub mod webgpu;
 
 pub use atlas::{ATLAS_PAGE_SIZE, GLYPH_ATLAS_BUDGET};
 #[cfg(feature = "wgpu")]

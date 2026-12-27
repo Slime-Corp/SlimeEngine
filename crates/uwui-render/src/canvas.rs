@@ -14,10 +14,11 @@
 //! all recording for a host that submits
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): `CanvasRenderer`,
 //! here, with wgpu (`wgpu`, on by default), `vulkan::CanvasRenderer` with Vulkan itself (`vulkan`),
-//! `d3d12::CanvasRenderer` with Direct3D 12 itself (`d3d12`, on Windows), and
-//! `metal::CanvasRenderer` with Metal itself (`metal`, on macOS). What does not depend on the
-//! graphics interface is in `canvas.rs`, which knows no GPU, and is written once: the shapes, the
-//! items, the bytes that the shader reads and the draws that they take (`Drawn`).
+//! `d3d12::CanvasRenderer` with Direct3D 12 itself (`d3d12`, on Windows), `metal::CanvasRenderer`
+//! with Metal itself (`metal`, on macOS) and `webgpu::CanvasRenderer` with the browser's WebGPU itself
+//! (`webgpu`, on the web). What does not depend on the graphics interface is in `canvas.rs`, which
+//! knows no GPU, and is written once: the shapes, the items, the bytes that the shader reads and the
+//! draws that they take (`Drawn`).
 //!
 //! [`ImagePart`] and the writer of values as bytes, `push_f32s`, mirror `slime-render`'s:
 //! `uwui-render` leaves the engine's repository with uwui, and cannot depend on its renderer
@@ -28,7 +29,8 @@ mod on_wgpu;
 #[cfg(any(
     feature = "vulkan",
     all(feature = "d3d12", windows),
-    all(feature = "metal", target_os = "macos")
+    all(feature = "metal", target_os = "macos"),
+    all(feature = "webgpu", target_family = "wasm")
 ))]
 pub(crate) mod slots;
 
@@ -673,7 +675,8 @@ impl Drawn<'_> {
     #[cfg(any(
         feature = "vulkan",
         all(feature = "d3d12", windows),
-        all(feature = "metal", target_os = "macos")
+        all(feature = "metal", target_os = "macos"),
+        all(feature = "webgpu", target_family = "wasm")
     ))]
     pub(crate) fn draws(&self) -> bool {
         self.count() > 0 || self.clear.is_some()
@@ -973,7 +976,8 @@ pub enum TargetFormat {
 #[cfg(any(
     feature = "vulkan",
     all(feature = "d3d12", windows),
-    all(feature = "metal", target_os = "macos")
+    all(feature = "metal", target_os = "macos"),
+    all(feature = "webgpu", target_family = "wasm")
 ))]
 impl TargetFormat {
     /// Whether the canvas encodes its colors as sRGB before they mix.
@@ -998,7 +1002,8 @@ pub struct CanvasStats {
     /// How long a canvas took on the GPU: the latest that the renderer drew whose time came back, a
     /// few canvases ago, which is not this frame's total where it draws several; none where the
     /// device does not time passes (wgpu's `TIMESTAMP_QUERY`, a queue family of Vulkan's without
-    /// timestamps, a host of Direct3D 12's that has none timed), and with Metal itself.
+    /// timestamps, a host of Direct3D 12's that has none timed, a browser without
+    /// `timestamp-query`), and with Metal itself.
     pub gpu_time: Option<Duration>,
 }
 

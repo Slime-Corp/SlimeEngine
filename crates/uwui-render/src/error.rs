@@ -1,9 +1,9 @@
 //! What goes wrong in `uwui-render`, whatever graphics interface it draws with.
 
 /// An error of `uwui-render`: memory that runs out, an object that the device refuses, a shader or
-/// a pipeline among them, or, with Vulkan, Direct3D 12 or Metal, a device lost. With wgpu, a device
-/// lost is never one of them: wgpu cannot be asked whether a device is lost, and on a lost device
-/// every creation seems to succeed and draws nothing; the host, which knows of the loss, reports it.
+/// a pipeline among them, or a device lost. With wgpu, a device lost is never one of them: wgpu
+/// cannot be asked whether a device is lost, and on a lost device every creation seems to succeed
+/// and draws nothing; the host, which knows of the loss, reports it.
 ///
 /// The enumeration is `#[non_exhaustive]`, as every public one of uwui's that may gain cases
 /// (`docs/adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md`): a host matches the cases that
@@ -19,8 +19,10 @@ pub enum Error {
         /// The label of the object.
         label: String,
     },
-    /// A shader module was refused, usually because its WGSL does not compile; Vulkan, Direct3D 12 and
-    /// Metal, whose shaders are compiled before the program runs, give none.
+    /// A shader module was refused, usually because its WGSL does not compile. wgpu's path alone
+    /// gives it, whose shader can be replaced. Elsewhere, a shader refused is its pipeline refused:
+    /// Vulkan, Direct3D 12 and Metal take shaders compiled before the program, and WebGPU says it of
+    /// the pipeline.
     #[error("shader `{label}` was rejected:\n{message}")]
     Shader {
         /// The label of the shader.
@@ -34,12 +36,13 @@ pub enum Error {
     Pipeline {
         /// The label of the pipeline.
         label: String,
-        /// The message of wgpu or of Metal, or of what the driver answered.
+        /// The message of wgpu, or what Vulkan's driver, Direct3D 12, Metal or the browser answered.
         message: String,
     },
-    /// The device is lost, as Vulkan's driver or Direct3D 12 answered: nothing was recorded, and
-    /// nothing that this renderer drew comes back. Its host drops the renderer, opens a device again
-    /// and makes another. Metal says it of a frame alone, once the GPU has ended it (`metal::ended`).
+    /// The device is lost, as Vulkan's driver, Direct3D 12 or the browser said: nothing was recorded,
+    /// and nothing that this renderer drew comes back. Its host drops the renderer, opens a device
+    /// again and makes another. Metal says it of a frame alone, once the GPU has ended it
+    /// (`metal::ended`).
     #[error("the GPU device is lost")]
     DeviceLost,
     /// The device refused an object for a reason that is neither its memory nor its loss, or it
@@ -49,7 +52,7 @@ pub enum Error {
     Refused {
         /// The label of what was refused.
         label: String,
-        /// What the driver or Metal answered, or what the device lacks.
+        /// What Vulkan's driver, Direct3D 12, Metal or the browser answered, or what the device lacks.
         message: String,
     },
 }

@@ -1,4 +1,19 @@
-//! The images that the tests read back from their targets, on every graphics interface alike.
+//! The images that the tests read back from their targets, on every graphics interface alike, and
+//! how a test takes what a native one answers at once.
+
+#[cfg(not(target_family = "wasm"))]
+use std::pin::pin;
+#[cfg(not(target_family = "wasm"))]
+use std::task::{Context, Poll, Waker};
+
+/// What `future` gives, which a native interface has before it is first polled.
+#[cfg(not(target_family = "wasm"))]
+pub fn now<F: Future>(future: F) -> F::Output {
+    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(value) => value,
+        Poll::Pending => panic!("a native interface answers a request at once"),
+    }
+}
 
 /// An image read back from a target of floats: four channels a pixel, rows from the top.
 pub struct FloatImage {

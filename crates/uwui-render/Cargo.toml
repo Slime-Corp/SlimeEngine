@@ -65,11 +65,15 @@ objc2-metal = { workspace = true, features = [
     "MTLTypes",
 ], optional = true }
 
+[target.'cfg(target_family = "wasm")'.dependencies]
+# Calls the crate's own module of JavaScript, which calls the browser's WebGPU (ADR-0400).
+wasm-bindgen = { workspace = true, optional = true }
+
 [build-dependencies]
 # Turns the canvas's shader into SPIR-V, for the `vulkan` feature (ADR-0400).
 naga = { workspace = true, optional = true }
 
-[dev-dependencies]
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 # The tests' host opens Vulkan's library itself (`loaded`).
 ash = { workspace = true, features = ["loaded"] }
 # Writes the canvas's shader in HLSL and in Metal's language, on any system, which tests compare with
@@ -103,6 +107,11 @@ objc2-quartz-core = { workspace = true, features = [
     "objc2-metal",
 ] }
 
+[target.'cfg(target_family = "wasm")'.dev-dependencies]
+# The tests' host awaits the browser's promises, and the tests run in it.
+js-sys.workspace = true
+wasm-bindgen-test.workspace = true
+
 [features]
 default = ["wgpu"]
 # Draws the canvas and the display lists with Vulkan itself, on a device that the host lends
@@ -115,6 +124,9 @@ d3d12 = ["dep:windows"]
 # Draws the canvas and the display lists with Metal itself, as `d3d12` does, on macOS alone. Its
 # shader is kept compiled in the repository too (`src/metal`).
 metal = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-metal"]
+# Draws the canvas and the display lists with the browser's WebGPU itself, on a device that the host
+# lends (ADR-0400), in a build for the web: on another system it adds nothing.
+webgpu = ["dep:wasm-bindgen"]
 # Draws the canvas and the display lists with wgpu.
 wgpu = ["dep:wgpu"]
 # wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the canvas's tests on Mesa's GL
@@ -137,6 +149,10 @@ required-features = ["d3d12"]
 [[test]]
 name = "drawing_metal"
 required-features = ["metal"]
+
+[[test]]
+name = "drawing_webgpu"
+required-features = ["webgpu"]
 
 # With `vulkan` too, or, on macOS, with `metal`: the file says it, for nothing here can. So does
 # `canvas_both`, below.
@@ -167,6 +183,10 @@ required-features = ["metal"]
 [[test]]
 name = "shader_metal"
 required-features = ["metal"]
+
+[[test]]
+name = "canvas_webgpu"
+required-features = ["webgpu"]
 
 [[test]]
 name = "canvas_both"

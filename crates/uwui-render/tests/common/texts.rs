@@ -1,14 +1,14 @@
 //! The texts that the tests of display lists draw, on every graphics interface alike: those of uwui's
-//! tests, one for each writing system, with their fonts.
+//! tests, one for each writing system, with their fonts. The tests hold them, for one that runs in a
+//! browser reads no file.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use slime_color::LinearColor;
 use uwui::display::{DisplayList, TextPrimitive};
 use uwui::text::{Fonts, TextBounds, TextLayout, TextStyle};
 
-/// Each writing system of uwui's tests: its text's file, its stack, its language.
+/// Each writing system of uwui's tests: its text's [name](text), its stack, its language.
 pub const SCRIPTS: &[(&str, [&str; 2], &str)] = &[
     ("english", ["Noto Sans", "Noto Sans"], "en"),
     ("arabic", ["Noto Sans Arabic", "Noto Sans"], "ar"),
@@ -20,23 +20,38 @@ pub const SCRIPTS: &[(&str, [&str; 2], &str)] = &[
     ("emoji", ["Noto Sans", "Noto Color Emoji"], "en"),
 ];
 
-pub fn tests() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../uwui/tests")
+/// The fonts of uwui's tests.
+const FONTS: &[&[u8]] = &[
+    include_bytes!("../../../uwui/tests/fonts/NotoColorEmoji.ttf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSans.ttf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSansArabic.ttf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSansCJKjp.otf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSansCJKsc.otf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSansDevanagari.ttf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSansHebrew.ttf"),
+    include_bytes!("../../../uwui/tests/fonts/NotoSansThai.ttf"),
+];
+
+/// The text of the writing system `name`.
+pub fn text(name: &str) -> &'static str {
+    match name {
+        "english" => include_str!("../../../uwui/tests/texts/english.txt"),
+        "arabic" => include_str!("../../../uwui/tests/texts/arabic.txt"),
+        "hebrew" => include_str!("../../../uwui/tests/texts/hebrew.txt"),
+        "hindi" => include_str!("../../../uwui/tests/texts/hindi.txt"),
+        "thai" => include_str!("../../../uwui/tests/texts/thai.txt"),
+        "japanese" => include_str!("../../../uwui/tests/texts/japanese.txt"),
+        "chinese" => include_str!("../../../uwui/tests/texts/chinese.txt"),
+        "emoji" => include_str!("../../../uwui/tests/texts/emoji.txt"),
+        _ => panic!("no text of {name}"),
+    }
 }
 
 /// The fonts of uwui's tests.
 pub fn fonts() -> Fonts {
     let mut fonts = Fonts::new();
-    for entry in std::fs::read_dir(tests().join("fonts")).expect("the fonts are there") {
-        let path = entry.expect("a file").path();
-        if matches!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("ttf" | "otf")
-        ) {
-            fonts
-                .register(std::fs::read(&path).expect("readable"))
-                .expect("a font");
-        }
+    for font in FONTS {
+        fonts.register(font.to_vec()).expect("a font");
     }
     fonts
 }
@@ -47,14 +62,13 @@ pub fn sentence(
     (name, stack, locale): (&str, [&str; 2], &str),
     scale: f32,
 ) -> TextLayout {
-    let text = std::fs::read_to_string(tests().join(format!("texts/{name}.txt"))).expect("a text");
     let style = TextStyle {
         fonts: stack.iter().map(|&family| family.to_owned()).collect(),
         size: 16.0,
         locale: Some(locale.to_owned()),
         ..TextStyle::default()
     };
-    let sentence = text.lines().next().expect("a sentence");
+    let sentence = text(name).lines().next().expect("a sentence");
     fonts.lay_out(sentence, &style, scale, TextBounds::width(600.0 / scale))
 }
 
