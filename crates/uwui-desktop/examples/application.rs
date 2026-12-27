@@ -81,8 +81,13 @@
 //!
 //! `--panic-in start` panics in its start, before it writes `started`; `--panic-in stop`, in its
 //! stop, before it writes `stopped`. `--full-screen` opens its window over the whole display.
+//!
+//! In a debug build, it writes what its host tells of itself, by `tracing`, on its standard error:
+//! what the validation layer of the graphics interface says among it, which the tests refuse. A
+//! release build, which the measures run, writes none of it.
 
 use std::error::Error;
+use std::fmt::{Debug, Write as _};
 use std::io::BufRead;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -922,7 +927,47 @@ fn sized(s: StyleBuilder, width: f32, height: f32) -> StyleBuilder {
         .shrink(0.0)
 }
 
+/// Writes each event of `tracing`'s, from information up, on the standard error: a line of its level,
+/// its place, then its fields. A program of one's own would take a library's, `tracing-subscriber`.
+struct Told;
+
+impl tracing::Subscriber for Told {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() <= tracing::Level::INFO
+    }
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Line(String);
+        impl tracing::field::Visit for Line {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn Debug) {
+                // Nothing of a line in memory can fail.
+                let _ = match field.name() {
+                    "message" => write!(self.0, " {value:?}"),
+                    name => write!(self.0, " {name}={value:?}"),
+                };
+            }
+        }
+        let metadata = event.metadata();
+        let mut line = Line(format!("{} {}:", metadata.level(), metadata.target()));
+        event.record(&mut line);
+        eprintln!("{}", line.0);
+    }
+
+    // Its host opens no span.
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
 fn main() {
+    if cfg!(debug_assertions) {
+        // The first of the process: none can have been set before.
+        let _ = tracing::subscriber::set_global_default(Told);
+    }
     let mut fonts = Fonts::new();
     look::register_fonts(&mut fonts);
     let look = Look {

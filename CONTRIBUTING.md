@@ -193,6 +193,13 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
+- An application on uwui's desktop host draws with Vulkan itself on Linux
+  ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
+  variables above, wgpu's, change nothing. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw
+  rather than the one that uses the least power. A debug build turns on Vulkan's validation layer where
+  it is installed, and tells what it says by `tracing`; in `nix develop`,
+  `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names it to the program, or to `uwui-desktop`'s tests,
+  which fail on any message of it.
 - `SLIME_GPU_MEMORY_BUDGET`, a percentage from 1 to 100, makes creations fail with
   `GfxError::OutOfMemory` once the memory in use would pass that share of what the driver allows,
   to try how a game handles a full GPU memory
@@ -588,7 +595,8 @@ device of WebGL2's limits, its canvas reading its items from a texture, on lavap
 OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
 with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
-and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer
+and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer,
+as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan itself makes on Linux
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
 `cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
@@ -622,7 +630,9 @@ the `editor` example's start, its log saying when it presented its first image, 
 after it, and when it drew its level whole, in a run stopped then
 ([ADR-0189](docs/adr/0189-first-measures-of-time.md)), uwui's desktop host's `application`
 example, at rest after its start and ended by SIGTERM through its closing
-([ADR-0271](docs/adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)), the `world` example's two views captured,
+([ADR-0271](docs/adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)), its
+device and its surface lost, while its window changes its size too, and its window moved between outputs
+of different scales, with Vulkan's validation layer, the `world` example's two views captured,
 the map's normals shown, its reports read and an entity
 picked at a pixel, by an agent's session through the MCP server, the benchmarks' counters, which
 must equal those that `benches/counters.txt` records, and their ratios of times, each within its
@@ -650,7 +660,8 @@ library, uwui nor `slime-input` in the trees of the engine's data layer, from `s
 `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
 `slime-color` and `slime-input` in uwui's desktop host's tree, no crate of the workspace that
-depends on that host, and no windowing library nor wgpu in `uwui`'s tree
+depends on that host, neither wgpu nor naga in that host's tree on Linux, and no windowing library nor
+wgpu in `uwui`'s tree
 ([ADR-0226](docs/adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)), each kept
 copy of a family's version holding, in the working tree, what it held when it was added
 ([ADR-0308](docs/adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md)), `lychee` (links

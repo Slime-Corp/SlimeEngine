@@ -105,6 +105,45 @@ fn a_frame_holds_several_draws_into_one_target() {
     assert_eq!(pixel(&image, (48, 32))[..3], [1.0, 0.0, 0.0]);
 }
 
+/// What a target holds goes where its host says that it holds nothing to keep, under a canvas that
+/// fills a half of it, and under one that draws nothing; a window's color stands in for the black.
+#[test]
+fn a_fresh_target_is_cleared_by_the_pass_that_draws() {
+    let Setup { gpu, mut renderer } = Setup::new();
+    let mut half = Canvas::new();
+    half.draw_box(&CanvasBox {
+        fill: BLUE,
+        ..shape(PixelRect::new(0.0, 0.0, 32.0, 64.0))
+    });
+    let mut window = Canvas::new();
+    window.draw_window(&CanvasWindow {
+        rect: WHOLE,
+        radii: [0.0; 4],
+        background: GREY,
+        shadows: &[],
+        bounds: WHOLE,
+    });
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let grey = [GREY.r, GREY.g, GREY.b, 1.0];
+    for (canvas, left, right) in [
+        (&half, [BLUE.r, BLUE.g, BLUE.b, 1.0], black),
+        (&Canvas::new(), black, black),
+        (&window, grey, grey),
+    ] {
+        let target = gpu.target("fresh", SIZE, SIZE, FORMAT);
+        gpu.record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
+            .expect("drawn");
+        target.renew();
+        let stats = gpu
+            .record(|frame| renderer.draw(frame, canvas, &[], &target))
+            .expect("drawn");
+        assert_eq!(stats.passes, 1);
+        let image = gpu.read_floats(&target);
+        assert_eq!(pixel(&image, (16, 32)), left);
+        assert_eq!(pixel(&image, (48, 32)), right);
+    }
+}
+
 /// Neither the validation layer nor an image drawn on the processor hears that this is missing: a
 /// pass that would not wait for the colors that the one before wrote into the same target.
 #[test]

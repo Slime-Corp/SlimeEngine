@@ -17,9 +17,7 @@ workspace = true
 agents = ["dep:uwui-agent", "dep:uwui-channel", "uwui/agents"]
 
 [dependencies]
-# Waits for wgpu's requests, which are futures: the adapter and the device it opens.
-pollster.workspace = true
-# The window's raw handles, which the platform layer gives and wgpu makes the surface on
+# The window's raw handles, which the platform layer gives and the window's surface is made on
 # (ADR-0270).
 raw-window-handle.workspace = true
 # What an input method does, which the interface takes in these types (ADR-0387).
@@ -34,15 +32,31 @@ uwui-accesskit.workspace = true
 uwui-agent = { workspace = true, optional = true }
 # The listener that agents attach to, with the feature `agents` (ADR-0321).
 uwui-channel = { workspace = true, optional = true }
-# Draws each frame's display list into the window's image.
-uwui-render.workspace = true
 # The platform layer below the host: the window, its input and its frames' signal, which knows
 # neither the interface nor the GPU (ADR-0279).
 uwui-windowing.workspace = true
-# The device that the host opens and the window's surface (ADR-0244).
+
+# The GPU by Vulkan itself on Linux (ADR-0400): the library opened as the program starts (`loaded`),
+# the device and the windows' swap chains.
+[target.'cfg(target_os = "linux")'.dependencies]
+ash = { workspace = true, features = ["loaded"] }
+# Draws each frame's display list into the window's image. By its path rather than the workspace's
+# entry, whose default feature, wgpu's half, a member cannot turn off.
+uwui-render = { path = "../uwui-render", default-features = false, features = ["vulkan"] }
+
+# The GPU by wgpu elsewhere, until Direct3D 12 and Metal take its place (ADR-0400): the device that
+# the host opens and the windows' surfaces.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Waits for wgpu's requests, which are futures: the adapter and the device it opens.
+pollster.workspace = true
+# Draws each frame's display list into the window's image.
+uwui-render.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+# The example `blank`, a window without uwui, draws with wgpu on every system.
+pollster.workspace = true
+wgpu.workspace = true
 # The example draws in the editor's look, the only look that uwui has yet.
 uwui = { workspace = true, features = ["editor-look"] }
 
