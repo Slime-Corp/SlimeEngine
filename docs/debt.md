@@ -982,9 +982,12 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   The crate's shader is the same on every Mac, and validated on the two others.
 - **A window that goes to full screen on macOS showed white once** (`the_program_fills_the_display_with_its_window_zooms_and_minimizes_it`, `crates/uwui-desktop/tests/macos.rs`).
   On GitHub's macOS 26, a capture begun 505 ms after the change found a white point 4 pixels from the display's right edge, as the host still drew with wgpu there. Not diagnosed.
-  A guess, not checked: AppKit gives the window its last size while it still says that the window is hidden, for which the host draws nothing, so that the image of the old size shows within the new one until the change ends.
+  A guess: AppKit gives the window its last size while it says that the window is hidden, for which the host draws nothing until the change ends, half a second later. Watched on a loaded Mac, it did so in 5 changes of 104, each a return asked as the window had just filled the display; the change that showed white was a first way to full screen.
   The test now says each white point, and CI publishes what it captured when it fails.
   Followed in uwui's repository after the move, by CI until then.
+- **No blank window is free of uwui** since `uwui-blank-winit` left with wgpu ([ADR-0406](adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md)).
+  uwui's lead is judged on what each program costs above a window that only clears and presents ([ADR-0213](adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md)); `uwui-desktop`'s example `blank` holds uwui's device and renderer, whose cost would not count.
+  To write, by the system's own calls, in uwui's repository, before its programs are next measured beside their rivals.
 - **The engine draws uwui through wgpu, whose error scopes it reads at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
   uwui itself, which calls the browser's WebGPU by `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.

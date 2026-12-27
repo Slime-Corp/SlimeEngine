@@ -46,7 +46,10 @@ the tests.
 
 **`uwui-blank-winit` is gone,** and with it winit from uwui. The measuring tool, `scripts/host-cost.py`, compares
 uwui's example application with a blank window drawn by uwui's own host: it tells what an application adds to the
-host, no longer what the host costs beside another.
+host, no longer what the host costs beside another. That window holds uwui's device and renderer, so it is not the one
+that [ADR-0213](0213-uwuis-reach-its-lead-its-themes-and-agents.md) compares uwui with its rivals above: that rule keeps
+a window that only clears and presents, by the system's own calls, with nothing of uwui's. It is written before the next
+comparison, in uwui's repository, where the rivals are measured.
 
 `scripts/check.sh lint` holds all this: no wgpu in the sources or the trees of uwui's crates, `slime-gfx` the only
 crate that depends on it, `parts` turned on and named by `slime-app` alone, no `naga` in a program.

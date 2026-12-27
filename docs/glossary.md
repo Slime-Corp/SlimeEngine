@@ -127,8 +127,10 @@ machine and each screen beside the programs on uwui and their rivals: what any w
 its driver's memory, a start, power and the GPU's floor. A program's *own cost* is what it adds
 above it ([ADR-0213](adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md)). uwui's is
 `uwui-desktop`'s example `blank`: the desktop host's platform layer and its half that reaches the
-GPU, drawing an empty list, again at each input, so that input to present has a floor too
-([ADR-0307](adr/0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md)).
+GPU, drawing an empty list, again at each input, so that input to present has a floor too: above it, a
+program's own cost is what an application adds to the host. A comparison with rivals needs another,
+which holds nothing of uwui's and is not written yet ([`debt.md`](debt.md);
+[ADR-0307](adr/0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md)).
 
 **Blending.** Laying a color over what a *render target* holds by its alpha, rather than replacing
 it, as a pipeline of the GPU layer may (`slime_gfx::Blend`): glass, smoke, the soft edges of icons

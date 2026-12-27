@@ -5844,6 +5844,10 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
     start `.github/workflows/compositors.yml`.
   - Copies for uwui's tests, which read them by their paths: `crates/slime-assets/tests/common/damage.rs`, and
     `interface.style.kdl`, `dark.theme.kdl` and `light.theme.kdl` of `examples/assets/ui`.
+  - The other way, for `slime-app`'s tests of its drawing of uwui with wgpu, `canvas_wgpu.rs` and `drawing_wgpu.rs`, which
+    take the scenes, the tests and the reference images of `crates/uwui-render/tests` by their paths: a copy, named after
+    uwui's commit that it comes from, until the engine leaves wgpu
+    ([ADR-0406](adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md)).
   - uwui's scripts moved: `host-cost.py`, `windows-host-times.ps1`, `subset-fonts.sh`, and `uwui-program.sh`, which then
     builds a program of uwui's in place of an example of the engine's. `screen-reader-check.sh`, with its Python half, in
     both.
