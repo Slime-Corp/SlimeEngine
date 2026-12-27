@@ -57,7 +57,8 @@ what only uwui's kinds have today:
   selected, scrolled into view once laid out;
 - a layer that it opens ([part 6](#6-layers)).
 
-`Kind` then closes on four: a box, a text, an image, a behaviour.
+The keys, the active row and the layer were tried; the first point, on an element that is no
+behaviour, was not. `Kind` then closes on four: a box, a text, an image, a behaviour.
 
 **A behaviour is a trait,** the same for uwui's field and for a program's terminal, all of it public.
 This is the one that compiled, and on which a button, a field, a list, a timeline and a knob were written:
@@ -106,8 +107,8 @@ pub trait Behaviour: Clone + PartialEq + Debug + 'static {
     `edit` for all that is not a key;
   - *rows*, for children built only while they show, a list, a timeline or a graph of nodes: the keys
     wanted for the part in view, each one's place, the whole's size, an entry renamed, an entry that is
-    gone. The list in view and the held rows ([part 4](#4-what-keeps-an-element-itself)) are the tree's
-    affair, not the behaviour's;
+    gone. The tree says which rows are held ([part 4](#4-what-keeps-an-element-itself)); the behaviour must
+    give each a place, or what the person types in shows nowhere;
   - later, a tree of meaning that comes from elsewhere, for a web page
     ([ADR-0355](adr/0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md)).
 - **What touches the rest of the interface is asked, and done by the tree once the call has ended**:
@@ -117,10 +118,12 @@ pub trait Behaviour: Clone + PartialEq + Debug + 'static {
   move under it, or be shown elsewhere.
 - **A behaviour asks to be woken at a time**, for a caret that blinks. It never asks for frames without
   end. No widget of the prototype's asked.
-- It reaches no other element, and never wgpu.
+- Its contexts give it no other element, and never wgpu. An effect that it makes has the whole interface,
+  under the cause of the call that made it.
 
 **What uwui must make public with it.** A field written outside needs what uwui's own has under its hand:
-the moves of a caret by cluster, word and line in a text laid out; a platform's habits, such as which key
+the moves of a caret by cluster, word and line in a text laid out; the sums that a field of numbers works
+out, which the outside field copies; a platform's habits, such as which key
 moves by words; the pointer's shapes, a closed list with no *grab* today; arcs and paths for a canvas,
 which has none; a style's default that is a share of a token's opacity; and the tree's `placeholder`,
 which does not reach a behaviour.
@@ -133,7 +136,8 @@ no input method outside uwui, which
 [ADR-0283](adr/0283-uwuis-widgets-and-a-programs-on-one-public-path.md) asks and which a terminal
 needs.
 
-*Q1*: does a text field written outside uwui do all that uwui's does? **Yes.** *Q2*: which of uwui's kinds
+*Q1*: does a text field written outside uwui do all that uwui's does? **Yes**, in all that uwui's own tests
+ask. *Q2*: which of uwui's kinds
 become composed widgets, and what does moving them cost?
 
 ## 2. What an agent may do
@@ -147,19 +151,25 @@ tree enforces each rule before a widget is called, and nothing is written before
    sets a signal; a dialog opens at the next frame. That dialog is the agent's: it takes no focus, and
    nothing of it falls under the person's next key. *The program itself* becomes a cause, beside the
    person and an agent. **What runs takes the least trusted cause of all that was written since anything
-   last ran,** whether or not it read that before. To follow only what woke it is wrong: a binding that
-   runs for the first time read an agent's write, and ran as the program's.
-   A key claimed in a layer where an agent wrote is the agent's, so that a widget's author has nothing
-   to remember. An action that a handler passes on carries the cause of what it answers.
+   last ran,** whether or not it read that before: a binding that runs for the first time reads an
+   agent's write too. **And a value keeps who last wrote it**: what the program does of itself on an
+   agent's value, however long after, is the agent's. What the person does on it is theirs.
+   A widget called for an agent carries it to the signals that it writes and to the time at which it asks
+   to be woken. A key claimed in a layer where an agent wrote is the agent's, so that a widget's author has nothing
+   to remember. An action passed on never claims more than the cause of what it answers.
 2. **An action is the person's unless its declaration says that agents may run it.** The refusal says
-   why. A screen reader acts for the person.
+   why. A screen reader acts for the person. A plain press stays open to agents, as today, unless it is
+   guarded or runs an action of the person's.
 3. **What is guarded is the person's alone**, `Element::guarded`, with all below it *and the layers that
    it opens*, as today.
 4. **While a person types, an agent only scrolls that window.** The tree judges it, not the widget: a
    composition under way, or text that a widget says is not committed. Enter in a field ends it at once,
    and an agent may act. A widget that takes characters and *says nothing* of a text under way, as a
-   terminal, keeps agents out for five seconds after each, a first figure to try: it cannot escape the
-   rule by omission, nor keep agents out for ever.
+   terminal, keeps agents out for five seconds after each, a first figure to try, by the keys or by an
+   input method: it cannot escape the rule by omission, nor keep agents out for ever. What types nothing,
+   Tab or a button pressed by Enter, does not count.
+   *What the program builds in answer to an agent still reaches the widget*: a text that takes it without
+   asking who gives it loses what the person typed ([part 4](#4-what-keeps-an-element-itself)).
 5. **A secret is lent to the drawing as its mask alone**, given to no agent, and never copied. *The tree
    cannot hold this for a widget that keeps its own text*: what it draws is its own. Proposed: a type of
    uwui's, `Secret`, that holds the text and lends only its mask; until then, the kit of tests looks for
@@ -168,8 +178,8 @@ tree enforces each rule before a widget is called, and nothing is written before
    the element has changed since, the action is refused and the agent reads again. An element says
    what its value is *of*: the `x` of another entity is another value, though the number is the same.
    A value that moves by itself, a song's position, is declared not to count. The version needs no count
-   kept beside each element: it is a mark made of what was read. The agents' protocol changes for it, and
-   gains the actions that a kind declares under its own names.
+   kept beside each element: it is a mark made of what was read. Tried below the agents' protocol, which
+   does not carry the mark yet; it carries the actions that a kind declares under its own names.
 
 What a prompt greys for its first half second is then any element that takes a press, not uwui's
 buttons alone. An agent has no focus of its own, which the attack on this draft proposed: it names the
@@ -179,9 +189,16 @@ element on which it acts, and that is enough.
 agent's wish to a thread of its own, and writes the answer itself, launders it. A task or a channel of
 uwui's keeps the cause.
 
-*Q3*: does each rule hold in a widget written in good faith outside uwui? **Yes, but the fifth, which asks
-a type of uwui's.** *Q4*: how is the cause carried through signals, and at what cost? **Beside each write
-that waits; nothing that a measure sees.**
+**What the prototype taught.** A rule holds only where each way in asks it. One test for each rule was not
+enough: widgets still escaped rules 1, 3 and 4 by a signal written in an action, by a wake, by a key in a
+guard's half second, by an input method. Each of these ways is closed, with its test (`escapes.rs`,
+`guarded.rs`); others may be left. uwui's first stage lists the ways in, call by call, and its kit of tests
+goes through each.
+
+*Q3*: does each rule hold in a widget written in good faith outside uwui? **The first four, yes; the fifth
+asks a type of uwui's; the sixth, that the protocol carry its mark.** *Q4*: how is the cause carried
+through signals, and at what cost? **Beside each write that waits, and with each value; nothing that a
+measure sees.**
 
 ## 3. Kinds, parts and styles declared outside uwui
 
@@ -197,14 +214,14 @@ that waits; nothing that a measure sees.**
   [ADR-0222](adr/0222-what-a-theme-is.md) has a theme place a slider's fill by a share along it: here the
   behaviour does, since only it knows where its needle points.
 - A sheet that names a kind, a property or a part that no crate declares is refused at its line.
-- uwui's derives work in any crate.
+- uwui's derives work in any crate. *Not tried.*
 - A text shown is a message or a literal
   ([ADR-0284](adr/0284-uwuis-text-a-message-or-a-literal-from-its-authoring-api-fluent-later.md)), and
   each event of a pointer names its pointer
   ([ADR-0285](adr/0285-every-pointer-named-in-the-hosts-events-the-tree-following-each-with-touch.md)),
-  here as elsewhere.
+  here as elsewhere. *Not tried*: the prototype's texts are plain strings.
 
-**Not tried, and left to uwui's first stage:** a part that is a widget with an input of its own, or that
+**Not tried either, and left to uwui's first stage:** a part that is a widget with an input of its own, or that
 holds several elements, where ADR-0222 has it; states beside ADR-0222's seven; a transition of a property
 of its own, which jumps today; a property set for one element from code; the refusal of a rule that sets
 what a foreign kind never reads, for which the kind must say what it reads.
@@ -216,10 +233,12 @@ limits above.
 alone. *Weighed*: *items*, drawn by one behaviour and given to screen readers with a key and a box, as
 Makepad and Flutter have them. They would be a second identity, a second focus and a second guard. They
 can be added after 1.0 without a break, if figures ask for them. *Q6*: from how many clips in view do
-elements miss the budget? **Still, past 5,000.
-All changed in one frame, from about 800; scrolled, from some 1,200, in the frames that bring new clips
-in**, since the list in view is then built whole. Items are not needed for the 1.0; a list that builds
-only the rows that come in would help first.
+elements miss the budget? **From
+some 350 to 500 when all change in one frame, a zoom; from some 750 to 1,450 on a still view.** The whole
+frame is counted, its renderer included, whose pace moves by two from run to run. Drawn by one element, the
+same clips pass it at some 1,050 and 1,350: items would gain on a view that changes, little on a still one,
+where nearly all the time goes to sending again what did not change. So elements stay first; what a frame
+sends again ([part 5](#5-what-changes-and-what-a-frame-does-again)) is worth more than items.
 
 ## 4. What keeps an element itself
 
@@ -231,7 +250,7 @@ composition, focus. The key is that of the *entry*: a song twice in a playlist i
   most one such row for each focus, each drag and each layer.
 - **It is held even if its item leaves the data**, removed by a sync or filtered out by its own new
   name, until the person is done. What it then commits says that the item is gone; an agent is refused
-  there. **When the person removes the item, the program says so**, `let_go`, and the row goes at once:
+  in it. **When the person removes the item, the program says so**, `let_go`, and the row goes at once:
   the tree cannot tell that removal from a sync's. The list hears when a held row is dropped at last.
 - **A key pressed while the held row is out of view brings it back.** On a button, Enter or Space does
   only that: nobody presses a button that they do not see. In a text, a space is typed.
@@ -243,7 +262,7 @@ composition, focus. The key is that of the *entry*: a song twice in a playlist i
   chosen is lost. *Not told*, the old row stays held beside the new one until the person is done:
   nothing typed is lost, and the fault shows.
 - **Two equal keys do not panic**, as they do today. The second is shown under its key and its rank,
-  and a message says so in every build, naming the list and the key. The rank of a row that a person is
+  and a message says so in every build, naming the key; it must name the list too. The rank of a row that a person is
   busy in never changes, though its equals before it leave.
 - **No element moves with its state from one parent to another.** A debt.
 
@@ -275,7 +294,8 @@ told of each move.
 **The tree knows what each call read.** `measure`, `draw` and `meaning` reach the world only through
 their context, the part in view, the clock, a signal, which writes down what was read. What was read
 changed: that call is made again, and no other. A state lent to be changed counts as changed. Nobody
-declares anything, so nobody forgets.
+declares anything. One way to forget is left, a signal read by its own `get` and not through the context:
+the check below catches it in tests. *Proposed*: `get` panics within a widget's call.
 
 - A measure made again goes up to the parent only if the size changed.
 - An element that moves keeps what it drew; edges snap to the pixels after the move, not before.
@@ -284,12 +304,12 @@ declares anything, so nobody forgets.
 - **Meaning is computed from the tree**, never from what was drawn, and kept until something that it
   read changes. GPUI's cache of the drawing took it away, and is now turned off while a screen reader
   reads.
-- A check, on in tests, makes everything again beside each frame and compares the picture and the
-  meaning.
+- A check, on in tests, makes each behaviour's drawing, measure and meaning again beside each frame, and
+  compares them with what was kept.
 - **What a run of an effect or a memo makes goes when it runs again**, its signals and its handlers. Else
   each run adds a handler, and one key counts twice. The branch's signals did not.
-- **The tree holds the graph of its signals**, which a host must enter around each frame today: a
-  behaviour that reads a signal panics where it does not.
+- *Proposed*: **the tree holds the graph of its signals.** On the prototype a host must enter it around
+  each frame, and a behaviour that reads a signal panics where it does not.
 
 *Not tried:* the live value and the pace of its meaning; a drawing kept as its element moves.
 
@@ -297,11 +317,11 @@ declares anything, so nobody forgets.
 first, done by U1; later, the walk over unchanged branches, the part of the list that each element
 gave, the area of the screen that did not change. E1 builds none of the last three. *Q9*: what would each
 save, on the processor and on the GPU, a modest machine included? **On the
-high tier, for one element that moves in a tree of 12,000:** the two walks, some 0.45 ms of the processor;
-what shows, sent whole again, 0.5 to 0.8 ms; the area alone, most of the GPU's time but little of its
-power, since what costs is to wake it. The area saves the processor nothing unless the items outside it
-are left out too, which needs the bounds of what is drawn to be public. A modest machine was not
-measured.
+high tier, for one element that moves in a tree of 12,000**, a frame of some 1 to 1.3 ms: the two walks,
+0.45 ms; the part of the list that did not change, sent again, 0.45 to 0.8 ms. The area alone saves the
+processor nothing unless the items outside it are left out too, which needs the bounds of what is drawn to
+be public; it saves the GPU nearly all its time, but a fifth of the power that waking it costs. A modest
+machine was not measured.
 
 ## 6. Layers
 
@@ -387,25 +407,26 @@ For M6d.10a2, which decides the crates and their names. **No crate more, and non
 
 A *private door* is an access that uwui's public API does not give. The prototype's API gained what
 part 1 lists; no widget outside reaches further. All its tests of fields, rows, canvas and palette run
-with the check of [part 5](#5-what-changes-and-what-a-frame-does-again) on: at each frame, the picture and
-the meaning are those of everything made again.
+with the check of [part 5](#5-what-changes-and-what-a-frame-does-again) on.
 
 ### E1b: the four first cases, in this order
 
-All seven steps are done: **the trait holds, the rules hold.** The tests are in
-`crates/uwui-e1-widgets/tests` on the prototype's branch. Each rule taken out makes at least one of them
-fail. The figures are in
+All seven steps are done: **the trait holds, and so do the rules**, but for what
+[part 2](#2-what-an-agent-may-do) says of the fifth and the sixth. The trait would have fallen on a private
+door in step 1 or 2; the rules, on a cause that step 3 could not carry, or at more than 5 % of the frame.
+
+The tests are in `crates/uwui-e1-widgets/tests` on the prototype's branch. The figures are in
 [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-elements-contract-on-its-prototype-2026-12-27).
 
-| Step | Questions | Answer, and its proof |
-|---|---|---|
-| 1. The trait compiles, with a field, a list and a knob written on it | Q1 | Holds. Three methods more than the sketch, `unmount`, `cursor`, and `given` at each build |
-| 2. A text field in another crate | Q1 | Holds. `main`'s tests of its own field, questions and clipboard pass on it, 66 of 66 (`field.rs`, `questions.rs`, `clipboard.rs`), and 39 of 40 of its guards (`guard.rs`): the last reads a notification's button inside uwui, which no public call finds. Beside uwui's own, the same input gives the same picture and meaning (`twin.rs`) |
-| 3. The cause carried through signals | Q3, Q4 | Holds. A dialog opened by an agent's press, through a signal, a task and a timer, takes no focus (`causes.rs`). With 1,000 labels changed by signals, no cost shows, against 5 % allowed |
-| 4. Rows that a person edits, reordered while others load | Q7, Q8 | Holds in each case of the card, typing, then composing (`rows.rs`) |
-| 5. A canvas from another crate: a timeline whose clips are elements, and a knob | Q3, Q5, Q6 | Holds. A screen reader's tree and an agent's request reach a clip's own actions, a sheet sets the knob's property and replaces its part (`canvas.rs`). From 100 to 5,000 clips: [part 3](#3-kinds-parts-and-styles-declared-outside-uwui) |
-| 6. A palette of commands from another crate | Q10 | Holds, composed of public parts alone (`palette.rs`) |
-| 7. One indicator that moves on the editor's tree | Q9 | Holds. One element drawn a frame, of 12,488; 414 items sent, all that shows (`canvas.rs`, and the benchmark `ui.indicator`) |
+| Step | Questions | Held if | Answer, and its proof |
+|---|---|---|---|
+| 1. The trait compiles, with a field, a list and a knob written on it | Q1 | Each call that they make of the contexts is written. No private door | Holds, with three methods more than E1a's sketch: `unmount`, `cursor`, and `given` at each build |
+| 2. A text field in another crate | Q1 | It passes the tests that `main` has of its own field | Holds. `main`'s tests of its field, of a host's questions and of the clipboard pass on it (`field.rs`, `questions.rs`, `clipboard.rs`; the one that `main` ignores is ignored). So do 39 of the 40 of `guard_tests.rs` (`guard.rs`): the last reads a notification's button, which no public call finds. Of `guarded_control_tests.rs`, those that a field or a knob can meet (`guarded.rs`). *Not carried over*: `guarded_layer_tests.rs`, on uwui's own choice and color well. Beside uwui's own, the same input gives the same picture and meaning (`twin.rs`), the pointer's shape, *gives up* and an area that grows apart |
+| 3. The cause carried through signals | Q3, Q4 | A dialog opened by an agent's press, through a signal, a task and a timer, puts nothing under the person's next key; one test for each rule; 1,000 labels changed by signals, at most 5 % more a frame | Holds (`causes.rs`, `escapes.rs`). No cost shows |
+| 4. Rows that a person edits, reordered while others load | Q7, Q8 | While the person types, then composes, a row is moved by one, sent across the list's edge, removed by a sync and by the person, doubled, filtered out by its new name, numbered by a server: text, caret, undo and composition stay with the entry. A text given by the person's own act applies; by a sync, it waits | Holds in each (`rows.rs`) |
+| 5. A canvas from another crate: a timeline whose clips are elements, and a knob | Q3, Q5, Q6 | A screen reader's tree and an agent's request reach a clip's action; a sheet sets the knob's own property and replaces its part; the frame with 100 to 5,000 clips in view | Holds (`canvas.rs`); its frame, [part 3](#3-kinds-parts-and-styles-declared-outside-uwui) |
+| 6. A palette of commands from another crate | Q10 | One test for each rule of part 6; the arrows move the list while the field has the focus | Holds, composed of public parts alone (`palette.rs`) |
+| 7. One indicator that moves on the editor's tree | Q9 | One element drawn a frame; what is sent bounded by what shows; the time that each part takes; the GPU's time and power | Holds: one element drawn of 12,488, and 3,234 items sent to the GPU, what shows and no more, a glyph each |
 
 **Not checked:**
 
