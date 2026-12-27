@@ -24,6 +24,12 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
+    # A vulnerability of zbus, corrected in 6.9.0 alone, which AccessKit's adapter on Linux does not
+    # take yet. A program of the same session that may send messages to an application can cut it
+    # off from screen readers until it runs again: AccessKit's adapter is all that speaks through
+    # zbus here. It reads nothing and runs nothing. Accepted by the owner on 2026-12-27; remove this
+    # once AccessKit's adapter moves to zbus 6, or zbus 5 is corrected (docs/debt.md).
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5, whose fix is in zbus 6 alone; only AccessKit's adapter on Linux uses it, and loses its screen readers at worst" },
     # chrono is unmaintained, and no release replaces it. rmcp 3.9.0, the official MCP library, on
     # which slime-mcp and uwui-mcp stand, depends on it with no feature to leave it out, and its
     # schemars with it; no game links them. Not a vulnerability. Remove this once a release of
