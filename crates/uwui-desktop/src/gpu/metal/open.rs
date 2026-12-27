@@ -147,24 +147,29 @@ impl Open {
 
     /// Asks Metal how the frames in flight ended, those that have. One that failed loses the device where
     /// Metal says so, or where its GPU is no longer there; else that frame alone is lost.
+    ///
+    /// The commands that Metal let go of before are freed here, with the image that they show, within a pool
+    /// as every call of Metal's: what that leaves to it goes at once, not with the thread's own.
     fn hear(&self) {
-        let mut in_flight = self.in_flight.borrow_mut();
-        while let Some(frame) = in_flight.front() {
-            // SAFETY: the frame holds its command buffer, which outlives this call.
-            match unsafe { metal::ended(NonNull::from(&*frame.commands).cast()) } {
-                Poll::Pending => return,
-                Poll::Ready(Ok(())) if !self.lost.get() => self.finished.set(frame.number),
-                Poll::Ready(Ok(())) => {}
-                Poll::Ready(Err(Error::DeviceLost)) => self.lose(Error::DeviceLost),
-                Poll::Ready(Err(cause)) => {
-                    tracing::warn!(%cause, frame = frame.number, "the GPU failed a frame");
-                    frame.failed.set(true);
-                    self.failed.borrow_mut().push(frame.number);
-                    self.check_plugged();
+        autoreleasepool(|_| {
+            let mut in_flight = self.in_flight.borrow_mut();
+            while let Some(frame) = in_flight.front() {
+                // SAFETY: the frame holds its command buffer, which outlives this call.
+                match unsafe { metal::ended(NonNull::from(&*frame.commands).cast()) } {
+                    Poll::Pending => return,
+                    Poll::Ready(Ok(())) if !self.lost.get() => self.finished.set(frame.number),
+                    Poll::Ready(Ok(())) => {}
+                    Poll::Ready(Err(Error::DeviceLost)) => self.lose(Error::DeviceLost),
+                    Poll::Ready(Err(cause)) => {
+                        tracing::warn!(%cause, frame = frame.number, "the GPU failed a frame");
+                        frame.failed.set(true);
+                        self.failed.borrow_mut().push(frame.number);
+                        self.check_plugged();
+                    }
                 }
+                in_flight.pop_front();
             }
-            in_flight.pop_front();
-        }
+        });
     }
 
     /// How many frames are in flight, by what Metal says now.
