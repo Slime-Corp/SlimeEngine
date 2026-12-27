@@ -19,7 +19,9 @@
 //! queue gives a fence go. It gives [`CanvasRenderer::draw`] a command list and the number of its
 //! frame, then executes the command list, once. It executes on one direct queue, in the order in
 //! which the draws were recorded, those of one frame among them: a frame may hold several draws of
-//! one renderer, in one command list or several. The renderer never executes, and takes no queue.
+//! one renderer, in one command list or several. While a draw records, no other thread uses its command
+//! list, nor the allocator that the list writes in: Direct3D guards neither. The renderer never executes,
+//! and takes no queue.
 //!
 //! **Who waits.** The host, if anyone must. It says at each draw, in [`DrawContext::finished`], the
 //! last frame that the GPU has finished, by a fence (`ID3D12Fence::GetCompletedValue`) or any other

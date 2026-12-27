@@ -295,6 +295,8 @@ pub fn a_list_that_draws_nothing_leaves_its_glyphs_to_the_next(gpu: Bare, look: 
     assert_eq!((stats.canvas.items, stats.canvas.passes), (0, 0));
     assert!(stats.rasterized > 0);
     look();
+    // Finished before the next: had it counted as having copied the glyphs, none would copy them.
+    gpu.wait_idle();
     let (frame, stats) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[1]);
     assert_eq!(stats.rasterized, 0);
     gpu.submit(frame);

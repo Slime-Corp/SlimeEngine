@@ -20,8 +20,9 @@
 //! **Who submits.** The host. It numbers its frames, each number above the last. It gives
 //! [`CanvasRenderer::draw`] a command buffer and the number of its frame, then commits the command
 //! buffer. It commits to one queue, in the order in which the draws were recorded, those of one frame
-//! among them: a frame may hold several draws of one renderer, in one command buffer or several. The
-//! renderer never commits, and takes no queue.
+//! among them: a frame may hold several draws of one renderer, in one command buffer or several. While a
+//! draw records, no other thread uses its command buffer, which Metal does not guard. The renderer never
+//! commits, and takes no queue.
 //!
 //! **Who encodes.** The renderer makes encoders of its own in the host's command buffer, one after
 //! the other: for the copies of new glyphs, where there are any, then for its one pass. It ends them

@@ -194,7 +194,7 @@ impl Device {
 /// machine's: whether what the processor writes there crosses the bus between them.
 ///
 /// A discrete card's does, though it may let the processor write it in place: such writes wait for the
-/// card (`docs/measurements.md`, "G2, uwui's windows drawn by Vulkan itself on Linux"). An integrated
+/// card (`docs/measurements.md`, "uwui's windows drawn by Vulkan itself on Linux"). An integrated
 /// GPU and one on the processor share the machine's memory, where a copy would only cost. Vulkan does
 /// not say where a virtual GPU's lies, nor one's of another kind: it is taken for a card's, since a copy
 /// costs little. Where all that the processor reaches is the GPU's own, there is no other memory to
