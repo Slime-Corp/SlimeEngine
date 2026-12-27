@@ -14,7 +14,8 @@
   which the program reads), [0241](0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)
   (a table of shortcuts is KDL, cooked as its text, a chord naming the primary modifier `Primary`)
   and [0268](0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md) (no root's origin; a root
-  over another takes the pointer where it acts)
+  over another takes the pointer where it acts);
+  superseded in part by [0404](0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md) (the focus of a modal root)
 - Date: 2026-10-25
 
 ## Context
