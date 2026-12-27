@@ -149,12 +149,18 @@ MIT OR Apache-2.0.
   platform layer the field that takes text, as uwui's outputs say, and gives the interface the
   method's edits
   ([ADR-0387](../../docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
+- Gives screen readers each window's tree, always (`readers`): `uwui-accesskit` translates the target's
+  meaning after a frame, once a reader asks, or when the title or the window's box changes; the window's
+  node, which the host makes, holds both; the platform layer's adapter serves it. What a reader does is
+  done after the turn's input, before the agents' requests. A window that holds its frames draws up to
+  three for each ask from outside while it is read (`pacing`)
+  ([ADR-0397](../../docs/adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
 - Holds its frames on Windows while other windows cover all of its window, as its platform layer
   tells it; `UWUI_COVERED_DRAWS`, set neither empty nor `0`, keeps such a window drawing
   ([ADR-0322](../../docs/adr/0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md)).
 
 What waits for its milestone: on macOS, what its platform layer leaves to M6d.7d3
-([`uwui-windowing`](../uwui-windowing/README.md)); screen readers (M6d.8d).
+([`uwui-windowing`](../uwui-windowing/README.md)), and screen readers there.
 With the feature `agents`, a capture asked by an agent is refused, and no tool starts an
 application with a token of its own.
 [`debt.md`](../../docs/debt.md) holds the rest.
@@ -229,7 +235,9 @@ tool's connection. One more, where the display takes input, on the clipboard: a 
 copied by the keys in a field and pasted by them, a long one copied by one program and read by
 another, a copy replaced, a program stopped while others read it, and what is left of a copy once its
 program ended. The last:
-the blank window's first image in its trace, then its end on SIGTERM with status 0. Each run has a
+the blank window's first image in its trace, then its end on SIGTERM with status 0. Those runs reach no
+session bus. `scripts/screen-reader-check.sh application` gives the example one of its own, with AT-SPI,
+and reads and uses it as a screen reader does; its header says what it holds. Each run has a
 state directory of its own, never the user's. `scripts/check.sh windowed` runs them in a headless
 Yuna, whose seat's virtual pointer and keyboard click and type as a person, and `scripts/compositors.sh` the first three, the two of several windows and the clipboard's in Yuna,
 sway, KWin and Mutter, the third on an output at 1.5; the bar's and the frame's in all four too,

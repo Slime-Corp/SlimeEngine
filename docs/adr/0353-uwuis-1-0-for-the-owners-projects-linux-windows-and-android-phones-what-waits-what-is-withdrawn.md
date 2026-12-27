@@ -22,8 +22,7 @@
   (when uwui's contributions open) and
   [0338](0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md)
   (when M6d.7d3 and M6d.7d4 run); superseded in part by
-  [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) (when the web comes) and
-  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (macOS's window at the 1.0)
+  [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) (when the web comes)
 - Date: 2026-12-24
 
 ## Context

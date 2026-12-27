@@ -7,6 +7,7 @@
 
 use slime_platform::{Accessibility, PhysicalSize, Window};
 use uwui::host::TargetId;
+use uwui::time::Instant;
 use uwui::tree::Ui;
 use uwui_accesskit::ScreenReaderTree;
 use uwui_accesskit::accesskit::{Node, Rect, Role, TreeUpdate};
@@ -35,8 +36,14 @@ impl ScreenReaders {
     }
 
     /// A screen reader asked `asked` of `window`, whose presentation gives `ui`: the whole tree at
-    /// once, an action given to the interface, or no update from then on.
-    pub(crate) fn asked(&mut self, window: &Window, ui: Option<&mut Ui>, asked: &Accessibility) {
+    /// once, an action given to the interface at `now`, the host's time, or no update from then on.
+    pub(crate) fn asked(
+        &mut self,
+        window: &Window,
+        ui: Option<&mut Ui>,
+        asked: &Accessibility,
+        now: Instant,
+    ) {
         match asked {
             Accessibility::TreeRequested => {
                 self.tree.tree_requested();
@@ -45,7 +52,7 @@ impl ScreenReaders {
             Accessibility::Deactivated => self.tree.deactivated(ui),
             Accessibility::Action(request) => {
                 if let Some(ui) = ui {
-                    self.tree.act(ui, request);
+                    self.tree.act(ui, request, now);
                 }
             }
         }

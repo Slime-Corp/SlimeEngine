@@ -32,6 +32,8 @@ struct PersonRoot {
     root: ElementId,
     /// The time from which its elements take actions; none until its target's next frame.
     from: Option<Instant>,
+    /// Whether its last frame showed its controls disabled, a prompt's that waits.
+    shown_waiting: bool,
     /// Its elements that take a right away from an agent, which the window's focus does not make
     /// wait.
     takes_away: Vec<TakesAway>,
@@ -606,6 +608,7 @@ impl Ui {
             self.persons.roots.push(PersonRoot {
                 root,
                 from: None,
+                shown_waiting: false,
                 takes_away: Vec::new(),
                 changed: false,
             });
@@ -637,6 +640,7 @@ impl Ui {
                 .and_then(|node| node.root)
                 .is_some_and(|settings| settings.modal);
             if modal {
+                self.persons.roots[at].shown_waiting = shown < from;
                 self.disable_controls(root, shown < from);
             }
         }
@@ -711,7 +715,8 @@ impl Ui {
     }
 
     /// How long until the next of `target`'s modal person's roots, its prompts, takes actions,
-    /// from the interface's time: none when each does already, or when none has shown yet.
+    /// from the interface's time: none when each does already, or when none has shown yet. Zero
+    /// until a frame shows it so, where the time passed without one, an event's or the host's.
     pub(super) fn person_remaining(&self, target: TargetId) -> Option<Duration> {
         self.persons
             .roots
@@ -721,9 +726,11 @@ impl Ui {
                     .and_then(|node| node.root)
                     .is_some_and(|settings| settings.modal && settings.target == target)
             })
-            .filter_map(|each| each.from)
-            .filter(|&from| from > self.now)
-            .map(|from| from - self.now)
+            .filter_map(|each| {
+                let from = each.from?;
+                (each.shown_waiting || from > self.now)
+                    .then(|| from.saturating_duration_since(self.now))
+            })
             .min()
     }
 

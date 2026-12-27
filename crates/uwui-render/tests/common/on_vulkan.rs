@@ -33,6 +33,7 @@ pub enum TextureFormat {
     R8Unorm,
     Rgba8Unorm,
     Rgba8UnormSrgb,
+    Bgra8Unorm,
     Bgra8UnormSrgb,
     Rgba16Float,
 }
@@ -43,17 +44,19 @@ impl TextureFormat {
             Self::R8Unorm => vk::Format::R8_UNORM,
             Self::Rgba8Unorm => vk::Format::R8G8B8A8_UNORM,
             Self::Rgba8UnormSrgb => vk::Format::R8G8B8A8_SRGB,
+            Self::Bgra8Unorm => vk::Format::B8G8R8A8_UNORM,
             Self::Bgra8UnormSrgb => vk::Format::B8G8R8A8_SRGB,
             Self::Rgba16Float => vk::Format::R16G16B16A16_SFLOAT,
         }
     }
 
     /// The renderer's name for it.
-    fn target(self) -> TargetFormat {
+    pub fn target(self) -> TargetFormat {
         match self {
             Self::R8Unorm => panic!("the canvas draws into no target of one channel"),
             Self::Rgba8Unorm => TargetFormat::Rgba8Unorm,
             Self::Rgba8UnormSrgb => TargetFormat::Rgba8UnormSrgb,
+            Self::Bgra8Unorm => TargetFormat::Bgra8Unorm,
             Self::Bgra8UnormSrgb => TargetFormat::Bgra8UnormSrgb,
             Self::Rgba16Float => TargetFormat::Rgba16Float,
         }
@@ -63,7 +66,7 @@ impl TextureFormat {
     fn size(self) -> u32 {
         match self {
             Self::R8Unorm => 1,
-            Self::Rgba8Unorm | Self::Rgba8UnormSrgb | Self::Bgra8UnormSrgb => 4,
+            Self::Rgba8Unorm | Self::Rgba8UnormSrgb | Self::Bgra8Unorm | Self::Bgra8UnormSrgb => 4,
             Self::Rgba16Float => 8,
         }
     }
@@ -400,19 +403,23 @@ impl Bare {
         Some(std::mem::take(&mut *messages))
     }
 
-    /// A renderer of canvases into targets of `format`.
-    pub fn renderer(&self, format: TextureFormat) -> Result<Renderer, Error> {
+    /// The device as a renderer takes it.
+    pub fn lent(&self) -> LentDevice {
         let open = &self.open;
-        let lent = LentDevice {
+        LentDevice {
             get_instance_proc_addr: open.get_instance_proc_addr,
             instance: open.instance.handle().as_raw(),
             physical_device: open.physical.as_raw(),
             device: open.device.handle().as_raw(),
             queue_family: open.family,
-        };
+        }
+    }
+
+    /// A renderer of canvases into targets of `format`.
+    pub fn renderer(&self, format: TextureFormat) -> Result<Renderer, Error> {
         // SAFETY: the handles are the device's, of Vulkan 1.1, which `Renderer` keeps open; it waits
         // for the GPU before it drops the renderer, and what follows keeps the contract.
-        let own = unsafe { CanvasRenderer::new(&lent, format.target())? };
+        let own = unsafe { CanvasRenderer::new(&self.lent(), format.target())? };
         Ok(Renderer {
             own,
             gpu: self.clone(),
@@ -546,6 +553,7 @@ impl Bare {
             image,
             memory,
             size: [width, height],
+            claimed: Cell::new([width, height]),
             format,
             samples,
             last: Cell::new(Use::NONE),
@@ -731,23 +739,16 @@ impl Renderer {
         images: &[&TextureView],
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
-        let commands = recording.commands();
-        for image in images {
-            image.of.turn(commands, Use::SAMPLED);
-        }
-        target.0.turn(commands, Use::DRAWN);
         let images: Vec<_> = images
             .iter()
-            .map(|image| ImageView(image.view.as_raw()))
+            .map(|image| image.read_in(recording))
             .collect();
+        let target = target.drawn_in(recording);
         // SAFETY: the frame is the host's, being recorded; the images and the target are the
         // device's, put in their layouts above, and are destroyed once the GPU is idle (`Allocated`,
         // `TextureView`); `begin` read the frames finished, and `submit` keeps their order. A test
         // that does not submit a frame abandons it.
-        unsafe {
-            self.own
-                .draw(&recording.context, canvas, &images, &target.lent())
-        }
+        unsafe { self.own.draw(&recording.context, canvas, &images, &target) }
     }
 
     /// Takes back what the draws of `recording` hold, then drops that frame.
@@ -824,6 +825,8 @@ struct Allocated {
     image: vk::Image,
     memory: vk::DeviceMemory,
     size: [u32; 2],
+    /// The size that a renderer is told.
+    claimed: Cell<[u32; 2]>,
     format: TextureFormat,
     samples: u32,
     /// How the last command recorded uses it.
@@ -831,15 +834,36 @@ struct Allocated {
 }
 
 impl Texture {
+    /// The image as a target that a renderer draws into in the frame `recording`, put in the layout
+    /// that it asks for.
+    pub fn drawn_in(&self, recording: &Recording) -> Target {
+        self.0.turn(recording.commands(), Use::DRAWN);
+        self.lent()
+    }
+
     /// The image as a target lent to a renderer.
     pub fn lent(&self) -> Target {
         Target {
             image: self.0.image.as_raw(),
             format: self.0.format.target(),
-            width: self.0.size[0],
-            height: self.0.size[1],
+            width: self.0.claimed.get()[0],
+            height: self.0.claimed.get()[1],
             samples: self.0.samples,
         }
+    }
+
+    /// Has renderers told another size than the image's.
+    pub fn claim(&self, size: [u32; 2]) {
+        self.0.claimed.set(size);
+    }
+}
+
+impl TextureView {
+    /// The view as an image that a renderer reads in the frame `recording`, put in the layout that it
+    /// asks for.
+    pub fn read_in(&self, recording: &Recording) -> ImageView {
+        self.of.turn(recording.commands(), Use::SAMPLED);
+        ImageView(self.view.as_raw())
     }
 }
 
