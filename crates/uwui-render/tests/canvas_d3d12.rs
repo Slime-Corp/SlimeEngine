@@ -3,7 +3,9 @@
 //! the GPU has read the one before each keep their own content; a steady frame makes nothing; the
 //! draws in flight are bounded; a frame never submitted gives back what it held; each call of the
 //! device's that can be refused, refused in turn, comes out as an error, leaks nothing, and leaves a
-//! renderer that draws; a device removed comes out as an error, and a renderer of a new one draws.
+//! renderer that draws; a device removed comes out as an error, and a renderer of a new one draws;
+//! what a draw reads is copied as far as it was written; a window's buffer is drawn into as DXGI
+//! makes it.
 //! Runs on a bare Direct3D 12 device of whatever adapter the machine offers, Windows' own renderer on
 //! the processor (WARP) where it has no other, under the debug layer (`common/on_d3d12.rs`).
 //!
@@ -13,16 +15,26 @@
 #![cfg(windows)]
 
 mod canvas;
+#[expect(dead_code, reason = "this file draws no glyph that is copied")]
+#[path = "common/commands_d3d12.rs"]
+mod commands;
 #[path = "common/images.rs"]
 mod images;
+#[expect(
+    dead_code,
+    reason = "every window of this file has the color that its target is made for"
+)]
 #[path = "common/on_d3d12.rs"]
 mod interface;
 #[path = "common/refusals_d3d12.rs"]
 mod refusals;
 #[path = "common/scene.rs"]
 mod scene;
+#[path = "common/stand_in_d3d12.rs"]
+mod stand_in;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
+use commands::Command;
 use interface::{Bare, Renderer, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
@@ -31,9 +43,6 @@ use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasWindow, ImageId, ImageKind, ImagePart, ImageQuad, PixelRect,
 };
 use uwui_render::d3d12::MAX_DRAWS_IN_FLIGHT;
-use windows::Win32::Foundation::{E_INVALIDARG, E_OUTOFMEMORY};
-use windows::Win32::Graphics::Dxgi::DXGI_ERROR_DEVICE_REMOVED;
-use windows::core::HRESULT;
 
 const WHOLE: PixelRect = PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32);
 
@@ -248,6 +257,38 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
     assert_eq!(calls, ["GetDeviceRemovedReason"; 12]);
 }
 
+/// A large canvas, then smaller ones that take its slot: each draw copies the frame's values, its own
+/// items and the transforms, whatever the slot holds.
+#[test]
+fn a_draw_copies_what_it_wrote_and_no_more() {
+    let gpu = Bare::new().recorded_through(commands::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let target = gpu.target("copied", SIZE, SIZE, FORMAT);
+    let copied = [1000, 0, 7].map(|count| {
+        let mut canvas = filled(RED);
+        for _ in 0..count {
+            canvas.draw_box(&shape(WHOLE));
+        }
+        gpu.record(|frame| renderer.draw(frame, &canvas, &[], &target))
+            .expect("drawn");
+        gpu.wait_idle();
+        let commands = commands::take();
+        let [
+            Command::Bytes { length, .. },
+            Command::Barriers(_),
+            Command::Pass,
+        ] = commands[..]
+        else {
+            panic!("a copy, a barrier and a pass, not {commands:?}");
+        };
+        length
+    });
+    // An item takes 144 bytes.
+    let [large, one, eight] = copied;
+    assert_eq!([large - one, eight - one], [1000 * 144, 7 * 144]);
+    assert!(one < 4096, "{one}");
+}
+
 #[test]
 fn the_draws_in_flight_are_bounded_and_go_on_once_a_frame_is_finished() {
     let Setup { gpu, mut renderer } = Setup::new();
@@ -318,21 +359,6 @@ fn a_frame_recorded_after_one_never_submitted_draws_without_it() {
     }
 }
 
-/// Whether `error` is what the crate says of `result`, answered to the call `name`.
-fn says(error: &Error, name: &str, result: HRESULT) -> bool {
-    match (name, result) {
-        // Asked why the device is lost, it answers with any reason but one: it is not.
-        ("GetDeviceRemovedReason", _) | (_, DXGI_ERROR_DEVICE_REMOVED) => {
-            matches!(error, Error::DeviceLost)
-        }
-        (_, E_OUTOFMEMORY) => matches!(error, Error::OutOfMemory { .. }),
-        ("CreateGraphicsPipelineState", _) => matches!(error, Error::Pipeline { .. }),
-        _ => matches!(error, Error::Refused { .. }),
-    }
-}
-
-const RESULTS: [HRESULT; 3] = [E_OUTOFMEMORY, DXGI_ERROR_DEVICE_REMOVED, E_INVALIDARG];
-
 #[test]
 fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothing() {
     let gpu = Bare::through(refusals::stand_in);
@@ -340,7 +366,7 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
     assert_eq!(refusals::live(), 0, "all is destroyed with the renderer");
     let calls = refusals::take_calls();
     assert!(calls.contains(&"CreateRootSignature"), "{calls:?}");
-    for result in RESULTS {
+    for result in refusals::RESULTS {
         for (through, name) in calls.iter().enumerate() {
             refusals::refuse_after(through, result);
             let made = gpu.renderer(FORMAT);
@@ -348,7 +374,10 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
             let Err(error) = made else {
                 panic!("{name}, call {through}, refused with {result}, and a renderer made");
             };
-            assert!(says(&error, name, result), "{name}, {result}: {error:?}");
+            assert!(
+                refusals::says(&error, name, result),
+                "{name}, {result}: {error:?}"
+            );
             assert_eq!(refusals::live(), 0, "{name}, {result}: left behind");
         }
     }
@@ -377,7 +406,7 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
         assert!(calls.contains(&"CreateCommittedResource"), "{calls:?}");
         assert!(calls.contains(&"CreateDescriptorHeap"), "{calls:?}");
     }
-    for result in RESULTS {
+    for result in refusals::RESULTS {
         for (draw, (_, calls)) in reference.iter().enumerate() {
             for (through, name) in calls.iter().enumerate() {
                 let mut renderer = gpu.renderer(TextureFormat::Rgba8Unorm).expect("made");
@@ -391,7 +420,10 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
                 let Err(error) = drawn else {
                     panic!("{name}, call {through}, refused with {result}, and a canvas drawn");
                 };
-                assert!(says(&error, name, result), "{name}, {result}: {error:?}");
+                assert!(
+                    refusals::says(&error, name, result),
+                    "{name}, {result}: {error:?}"
+                );
                 let again = scene.draw(&mut renderer, canvas, images).expect("drawn");
                 assert!(
                     again == reference[draw].0,
@@ -402,6 +434,22 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
             }
         }
     }
+}
+
+/// A host's fence reads the end of all frames once the device is removed, which the device may say
+/// later.
+#[test]
+fn a_fence_that_reads_the_end_of_all_frames_is_a_lost_device() {
+    let Setup { gpu, mut renderer } = Setup::new();
+    let target = gpu.target("told", SIZE, SIZE, FORMAT);
+    gpu.record(|frame| {
+        let finished = std::mem::replace(&mut frame.context.finished, u64::MAX);
+        let error = renderer
+            .draw(frame, &filled(RED), &[], &target)
+            .expect_err("the device is lost");
+        assert_eq!(error, Error::DeviceLost);
+        frame.context.finished = finished;
+    });
 }
 
 /// A device removed, a frame of it in flight and another being recorded: the draw says so, even to a
@@ -472,4 +520,32 @@ fn a_texture_that_is_no_target_is_refused() {
     let texture = gpu.texture("plain", 1, 1, FORMAT, &[0; 8]);
     gpu.record(|frame| renderer.draw(frame, &filled(RED), &[], &texture))
         .expect("refused before");
+}
+
+/// Into a buffer of a window's, as DXGI makes it: the canvas takes it as it is, clears it with the
+/// window's color without a warning (#820), and draws what it draws into a texture.
+#[test]
+fn a_window_s_buffer_is_drawn_into_as_dxgi_makes_it() {
+    let gpu = Bare::new();
+    let canvas = Scene::small(true);
+    for format in [
+        TextureFormat::Bgra8Unorm,
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Rgba16Float,
+    ] {
+        let mut renderer = gpu.renderer(format).expect("made");
+        let texture = gpu.target("texture", SIZE, SIZE, format);
+        let (chain, buffer) = gpu.back_buffer(format);
+        for target in [&texture, &buffer] {
+            gpu.record(|frame| renderer.draw(frame, &canvas, &[], target))
+                .expect("drawn");
+        }
+        assert!(
+            gpu.read_bytes_of(&buffer) == gpu.read_bytes_of(&texture),
+            "{format:?}: drawn otherwise"
+        );
+        gpu.present(&chain, &buffer);
+        let heard = gpu.heard();
+        assert!(heard.is_empty(), "{format:?}: {heard:?}");
+    }
 }

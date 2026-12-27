@@ -1,18 +1,22 @@
-//! The device that a host lends, and what the renderer makes with it: buffers that the processor
-//! reaches, and places for descriptors. An object of Direct3D's holds its device, and is destroyed
-//! once its last reference is dropped.
+//! The device that a host lends, and what the renderer makes with it: resources, buffers that the
+//! processor reaches among them, and places for descriptors; and the barriers that turn a resource
+//! from a use to the next. An object of Direct3D's holds its device, and is destroyed once its last
+//! reference is dropped.
 
 use std::ffi::c_void;
+use std::mem::ManuallyDrop;
 use std::ptr::NonNull;
 
 use windows::Win32::Foundation::{E_OUTOFMEMORY, E_POINTER};
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_DESCRIPTOR_HEAP_DESC, D3D12_DESCRIPTOR_HEAP_FLAG_NONE,
     D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, D3D12_DESCRIPTOR_HEAP_TYPE, D3D12_HEAP_FLAG_NONE,
-    D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_DESC,
+    D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE, D3D12_HEAP_TYPE_READBACK, D3D12_RANGE,
+    D3D12_RESOURCE_BARRIER, D3D12_RESOURCE_BARRIER_0, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
+    D3D12_RESOURCE_BARRIER_FLAG_NONE, D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, D3D12_RESOURCE_DESC,
     D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST,
-    D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, ID3D12DescriptorHeap,
-    ID3D12Device, ID3D12Resource,
+    D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATES, D3D12_RESOURCE_TRANSITION_BARRIER,
+    D3D12_TEXTURE_LAYOUT_ROW_MAJOR, ID3D12DescriptorHeap, ID3D12Device, ID3D12Resource,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::Win32::Graphics::Dxgi::{
@@ -60,17 +64,98 @@ impl Device {
         // SAFETY: the device is live, and this call only reads its state.
         unsafe { self.own.GetDeviceRemovedReason() }.map_err(|_| Error::DeviceLost)
     }
+
+    /// The resource `label` that `description` says, in memory of its own, of the kind `kind`, in the
+    /// state `state`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`] if that memory cannot hold it.
+    pub(super) fn resource(
+        &self,
+        label: &str,
+        kind: D3D12_HEAP_TYPE,
+        description: &D3D12_RESOURCE_DESC,
+        state: D3D12_RESOURCE_STATES,
+    ) -> Result<ID3D12Resource, Error> {
+        let memory = D3D12_HEAP_PROPERTIES {
+            Type: kind,
+            ..D3D12_HEAP_PROPERTIES::default()
+        };
+        let mut resource = None;
+        // SAFETY: the device is live, the two descriptions are whole and live for the call, and the
+        // result goes to its one owner.
+        let made = unsafe {
+            self.own.CreateCommittedResource(
+                &memory,
+                D3D12_HEAP_FLAG_NONE,
+                description,
+                state,
+                None,
+                &mut resource,
+            )
+        };
+        given(label, made.map(|()| resource))
+    }
+}
+
+/// What a buffer of `size` bytes is.
+pub(super) fn buffer_of(size: u64) -> D3D12_RESOURCE_DESC {
+    D3D12_RESOURCE_DESC {
+        Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+        Width: size,
+        Height: 1,
+        DepthOrArraySize: 1,
+        MipLevels: 1,
+        SampleDesc: DXGI_SAMPLE_DESC {
+            Count: 1,
+            Quality: 0,
+        },
+        Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+        ..D3D12_RESOURCE_DESC::default()
+    }
+}
+
+/// `resource` as a structure given to one call of Direct3D's names it: a pointer lent, of which no
+/// reference is taken, nor released. The structure is used while the resource is live.
+pub(super) fn named(resource: &ID3D12Resource) -> ManuallyDrop<Option<ID3D12Resource>> {
+    // SAFETY: the pointer is a live resource's. What is made of it is never dropped, so that it gives
+    // back no reference, as it took none; it is read through by who holds the structure alone, whose
+    // calls are unsafe, and ask for a resource that lives.
+    ManuallyDrop::new(Some(unsafe { ID3D12Resource::from_raw(resource.as_raw()) }))
+}
+
+/// What turns the whole of `resource` from the state `from` to the state `to`: the commands after it
+/// that use the second wait for those before it that use the first.
+pub(super) fn transition(
+    resource: &ID3D12Resource,
+    from: D3D12_RESOURCE_STATES,
+    to: D3D12_RESOURCE_STATES,
+) -> D3D12_RESOURCE_BARRIER {
+    D3D12_RESOURCE_BARRIER {
+        Type: D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
+        Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
+        Anonymous: D3D12_RESOURCE_BARRIER_0 {
+            Transition: ManuallyDrop::new(D3D12_RESOURCE_TRANSITION_BARRIER {
+                pResource: named(resource),
+                Subresource: D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
+                StateBefore: from,
+                StateAfter: to,
+            }),
+        },
+    }
 }
 
 /// A buffer that the processor reaches as long as it lives, in memory of its own: the machine's,
-/// which the GPU reads or writes where it is.
+/// which the GPU copies from or into.
 ///
 /// A renderer makes a few for each draw in flight, `MAX_DRAWS_IN_FLIGHT` at most, and none in a
 /// steady frame: they are not parts of a memory shared with others.
 pub(super) struct Buffer {
     /// Where its bytes are mapped.
     mapped: NonNull<u8>,
-    size: usize,
+    /// How many bytes it holds.
+    pub(super) size: usize,
     pub(super) resource: ID3D12Resource,
 }
 
@@ -95,48 +180,23 @@ impl Buffer {
         size: u64,
     ) -> Result<Self, Error> {
         let bytes = usize::try_from(size).map_err(|_| refused(label, E_OUTOFMEMORY.into()))?;
-        let memory = D3D12_HEAP_PROPERTIES {
-            Type: kind,
-            ..D3D12_HEAP_PROPERTIES::default()
-        };
-        let description = D3D12_RESOURCE_DESC {
-            Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-            Width: size,
-            Height: 1,
-            DepthOrArraySize: 1,
-            MipLevels: 1,
-            SampleDesc: DXGI_SAMPLE_DESC {
-                Count: 1,
-                Quality: 0,
-            },
-            Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-            ..D3D12_RESOURCE_DESC::default()
-        };
-        // The state that Direct3D gives a buffer of such memory, which never leaves it.
-        let state = if kind == D3D12_HEAP_TYPE_READBACK {
-            D3D12_RESOURCE_STATE_COPY_DEST
+        // The state that Direct3D gives a buffer of such memory, which never leaves it, and the bytes
+        // that the processor may read, all of them unless it is told: none of those that it writes.
+        let (state, read) = if kind == D3D12_HEAP_TYPE_READBACK {
+            (D3D12_RESOURCE_STATE_COPY_DEST, 0..bytes)
         } else {
-            D3D12_RESOURCE_STATE_GENERIC_READ
+            (D3D12_RESOURCE_STATE_GENERIC_READ, 0..0)
         };
-        let mut resource: Option<ID3D12Resource> = None;
-        // SAFETY: the device is live, the two descriptions are whole and live for the call, and the
-        // result goes to its one owner.
-        let made = unsafe {
-            device.own.CreateCommittedResource(
-                &memory,
-                D3D12_HEAP_FLAG_NONE,
-                &description,
-                state,
-                None,
-                &mut resource,
-            )
+        let resource = device.resource(label, kind, &buffer_of(size), state)?;
+        let read = D3D12_RANGE {
+            Begin: read.start,
+            End: read.end,
         };
-        let resource = given(label, made.map(|()| resource))?;
         let mut mapped: *mut c_void = std::ptr::null_mut();
-        // SAFETY: the buffer has one subresource, of a memory that the processor reaches, and the
-        // pointer is written for the call. Direct3D allows a buffer to stay mapped as long as it
-        // lives, and unmaps it as it goes.
-        let done = unsafe { resource.Map(0, None, Some(&mut mapped)) };
+        // SAFETY: the buffer has one subresource, of a memory that the processor reaches; the range
+        // lies within it, and lives for the call, for which the pointer is written. Direct3D allows a
+        // buffer to stay mapped as long as it lives, and unmaps it as it goes.
+        let done = unsafe { resource.Map(0, Some(&read), Some(&mut mapped)) };
         let mapped = given(label, done.map(|()| NonNull::new(mapped.cast())))?;
         Ok(Self {
             mapped,

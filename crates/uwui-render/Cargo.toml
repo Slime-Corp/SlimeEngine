@@ -54,9 +54,9 @@ windows = { workspace = true, features = ["Win32_Graphics_Direct3D_Fxc"] }
 
 [features]
 default = ["wgpu"]
-# Draws the canvas with Direct3D 12 itself, on a device that the host lends (ADR-0400): on Windows
-# alone, beside wgpu, or without it in the build at all; elsewhere, it brings nothing. Its shader is
-# kept compiled in the repository (`src/d3d12`).
+# Draws the canvas and the display lists with Direct3D 12 itself, on a device that the host lends
+# (ADR-0400): on Windows alone, beside wgpu, or without it in the build at all; elsewhere, it brings
+# nothing. Its shader is kept compiled in the repository (`src/d3d12`).
 d3d12 = ["dep:windows"]
 # Draws the canvas and the display lists with Vulkan itself, on a device that the host lends
 # (ADR-0400): beside wgpu, or without it in the build at all.
@@ -77,8 +77,16 @@ name = "drawing_vulkan"
 required-features = ["vulkan"]
 
 [[test]]
+name = "drawing_d3d12"
+required-features = ["d3d12"]
+
+[[test]]
 name = "drawing_both"
 required-features = ["wgpu", "vulkan"]
+
+[[test]]
+name = "drawing_both_d3d12"
+required-features = ["wgpu", "d3d12"]
 
 [[test]]
 name = "canvas_wgpu"

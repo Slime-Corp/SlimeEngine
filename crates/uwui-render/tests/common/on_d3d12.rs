@@ -30,12 +30,14 @@ use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IDXGIAdapter1, IDXGIFactory6,
+    CreateDXGIFactory1, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, DXGI_PRESENT, DXGI_SWAP_CHAIN_DESC1,
+    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIAdapter1, IDXGIFactory6,
+    IDXGIOutput, IDXGISwapChain1,
 };
 use windows::core::Interface;
 
 use crate::images::{FloatImage, Image, f16s};
-use crate::scene::GREY;
+use crate::scene::{GREY, SIZE};
 
 /// A format of the tests' images.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +83,7 @@ impl TextureFormat {
     }
 
     /// The renderer's name for it.
-    fn target(self) -> TargetFormat {
+    pub fn target(self) -> TargetFormat {
         match self {
             Self::R8Unorm => panic!("the canvas draws into no target of one channel"),
             Self::Rgba8Unorm => TargetFormat::Rgba8Unorm,
@@ -168,6 +170,8 @@ struct Open {
     done: ID3D12Fence,
     timestamp_frequency: u64,
     frames: RefCell<Frames>,
+    /// Whether a window of any color is drawn ([`Bare::take_windows_of_any_color`]).
+    any_color: Cell<bool>,
     // Last: the device is gone when another test opens it.
     _alone: Alone,
 }
@@ -247,6 +251,7 @@ impl Open {
                 messages,
                 queue,
                 frames: RefCell::default(),
+                any_color: Cell::new(false),
                 device,
                 _alone: alone,
             }
@@ -306,8 +311,11 @@ impl Open {
                     format!("#{}: {text}", message.ID.0)
                 })
             });
-            let heard = heard.collect();
+            let mut heard: Vec<_> = heard.collect();
             self.messages.ClearStoredMessages();
+            if self.any_color.get() {
+                heard.retain(|message| !message.starts_with("#820:"));
+            }
             heard
         }
     }
@@ -334,12 +342,16 @@ impl Drop for Open {
 #[derive(Clone)]
 pub struct Bare {
     open: Rc<Open>,
+    /// Gives the command list that renderers are lent, from the device's own.
+    commands: fn(&ID3D12GraphicsCommandList) -> ID3D12GraphicsCommandList,
 }
 
 /// A frame being recorded.
 pub struct Recording {
     /// What a renderer draws with.
     pub context: DrawContext,
+    /// The command list that renderers are lent.
+    _lent: ID3D12GraphicsCommandList,
     commands: Commands,
 }
 
@@ -352,7 +364,24 @@ impl Bare {
     pub fn through(through: fn(&ID3D12Device) -> ID3D12Device) -> Self {
         Self {
             open: Rc::new(Open::new(through)),
+            commands: ID3D12GraphicsCommandList::clone,
         }
+    }
+
+    /// The same device, whose renderers record through what `commands` gives, from a command list of
+    /// its own.
+    pub fn recorded_through(
+        self,
+        commands: fn(&ID3D12GraphicsCommandList) -> ID3D12GraphicsCommandList,
+    ) -> Self {
+        Self { commands, ..self }
+    }
+
+    /// Takes a window of any color for no fault from now on. A target is made for the one color of the
+    /// canvas's tests ([`TextureFormat::cleared_with`]): the debug layer warns (#820) that another one
+    /// clears it more slowly, to the same bytes.
+    pub fn take_windows_of_any_color(&self) {
+        self.open.any_color.set(true);
     }
 
     /// What the debug layer said since the last call, which a test takes on itself.
@@ -360,15 +389,19 @@ impl Bare {
         self.open.heard()
     }
 
-    /// A renderer of canvases into targets of `format`.
-    pub fn renderer(&self, format: TextureFormat) -> Result<Renderer, Error> {
-        let lent = LentDevice {
+    /// The device as a renderer takes it.
+    pub fn lent(&self) -> LentDevice {
+        LentDevice {
             device: self.open.lent.as_raw(),
             timestamp_frequency: self.open.timestamp_frequency,
-        };
+        }
+    }
+
+    /// A renderer of canvases into targets of `format`.
+    pub fn renderer(&self, format: TextureFormat) -> Result<Renderer, Error> {
         // SAFETY: the device is live, and `Renderer` keeps it open; it waits for the GPU before it
         // drops the renderer, and what follows keeps the contract.
-        let own = unsafe { CanvasRenderer::new(&lent, format.target())? };
+        let own = unsafe { CanvasRenderer::new(&self.lent(), format.target())? };
         Ok(Renderer {
             own,
             gpu: self.clone(),
@@ -511,21 +544,25 @@ impl Bare {
                 _memory: memory,
             }
         };
+        let lent = (self.commands)(&commands.list);
         let mut frames = self.open.frames.borrow_mut();
         frames.last += 1;
         Recording {
             context: DrawContext {
-                commands: commands.list.as_raw(),
+                commands: lent.as_raw(),
                 frame: frames.last,
                 finished,
             },
+            _lent: lent,
             commands,
         }
     }
 
     /// Submits a frame, after those begun before it.
     pub fn submit(&self, recording: Recording) {
-        let Recording { context, commands } = recording;
+        let Recording {
+            context, commands, ..
+        } = recording;
         let list: ID3D12CommandList = commands.list.cast().expect("a list is one of commands");
         // SAFETY: the list was begun by `begin`, and what it reads and writes lives until the GPU has
         // finished it, as `Allocated` waits; the fence's values grow with the frames.
@@ -569,6 +606,55 @@ impl Bare {
         let device: ID3D12Device5 = self.open.device.cast().expect("Windows 10 1809 or later");
         // SAFETY: the device is live, and the call is made to try this.
         unsafe { device.RemoveDevice() };
+    }
+
+    /// The first buffer of a window's images, as DXGI makes it, for a window that is never shown.
+    pub fn back_buffer(&self, format: TextureFormat) -> (IDXGISwapChain1, Texture) {
+        let size = [SIZE; 2];
+        let description = DXGI_SWAP_CHAIN_DESC1 {
+            Width: size[0],
+            Height: size[1],
+            Format: format.viewed(),
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            BufferCount: 2,
+            SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+            AlphaMode: DXGI_ALPHA_MODE_PREMULTIPLIED,
+            ..DXGI_SWAP_CHAIN_DESC1::default()
+        };
+        // SAFETY: the queue is live, and the description lives for the call.
+        let (chain, resource) = unsafe {
+            let factory: IDXGIFactory6 = CreateDXGIFactory1().expect("DXGI starts");
+            let chain = factory
+                .CreateSwapChainForComposition(&self.open.queue, &description, None::<&IDXGIOutput>)
+                .expect("made");
+            let resource: ID3D12Resource = chain.GetBuffer(0).expect("the first buffer");
+            println!("a window's buffer: {:?}", resource.GetDesc());
+            (chain, resource)
+        };
+        let buffer = Texture(Rc::new(Allocated {
+            resource,
+            open: Rc::clone(&self.open),
+            size,
+            format,
+            state: Cell::new(D3D12_RESOURCE_STATE_PRESENT),
+        }));
+        (chain, buffer)
+    }
+
+    /// Shows what `buffer`, the first of `chain`, holds, then waits until the GPU has.
+    pub fn present(&self, chain: &IDXGISwapChain1, buffer: &Texture) {
+        self.record(|frame| buffer.0.turn(frame, D3D12_RESOURCE_STATE_PRESENT));
+        // SAFETY: the chain is live, and its buffer in the state that DXGI asks for.
+        unsafe { chain.Present(0, DXGI_PRESENT(0)) }
+            .ok()
+            .expect("shown");
+        // What `Present` gives the queue is finished once a frame after it is.
+        self.submit(self.begin());
+        self.wait_idle();
     }
 
     /// Clears `target` in the state that a copy writes in: what the debug layer must hear.
@@ -709,14 +795,12 @@ impl Renderer {
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
         for image in images {
-            image
-                .of
-                .turn(recording, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            image.read_in(recording);
         }
         self.draw_as_they_are(recording, canvas, images, target)
     }
 
-    /// Draws as [`Renderer::draw`], `images` in the state that they are in, right or wrong.
+    /// Draws as [`Renderer::draw`], `images` in the states that they are in, right or wrong.
     pub fn draw_as_they_are(
         &mut self,
         recording: &mut Recording,
@@ -724,10 +808,7 @@ impl Renderer {
         images: &[&TextureView],
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
-        // A texture that is no target is given to the renderer as it is, which refuses it.
-        if target.0.draws() {
-            target.0.turn(recording, D3D12_RESOURCE_STATE_RENDER_TARGET);
-        }
+        let target = target.drawn_in(recording);
         let images: Vec<_> = images
             .iter()
             .map(|image| ImageView(image.place.ptr))
@@ -736,10 +817,7 @@ impl Renderer {
         // device's, put in their states above but where a test asks to hear of it, and are destroyed
         // once the GPU is idle (`Allocated`); `begin` read the frames finished, and `submit` keeps
         // their order. A test that does not submit a frame abandons it, or has lost the device.
-        unsafe {
-            self.own
-                .draw(&recording.context, canvas, &images, &target.lent())
-        }
+        unsafe { self.own.draw(&recording.context, canvas, &images, &target) }
     }
 
     /// Takes back what the draws of `recording` hold, then drops that frame.
@@ -770,12 +848,26 @@ struct Allocated {
 }
 
 impl Texture {
-    /// The texture as a target lent to a renderer.
-    pub fn lent(&self) -> Target {
+    /// The texture as a target that a renderer draws into in the frame `recording`, put in the state
+    /// that it asks for. One that is no target is given as it is, and the renderer refuses it.
+    pub fn drawn_in(&self, recording: &Recording) -> Target {
+        if self.0.draws() {
+            self.0.turn(recording, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        }
         Target {
             resource: self.0.resource.as_raw(),
             format: self.0.format.target(),
         }
+    }
+}
+
+impl TextureView {
+    /// The view as an image that a renderer reads in the frame `recording`, put in the state that it
+    /// asks for.
+    pub fn read_in(&self, recording: &Recording) -> ImageView {
+        self.of
+            .turn(recording, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        ImageView(self.place.ptr)
     }
 }
 

@@ -90,6 +90,7 @@ fn with_wgpu(canvas: &Canvas, format: wgpu::TextureFormat) -> (Vec<u8>, CanvasSt
 /// The bytes of `canvas` drawn with Direct3D 12 itself over a black target, and what was drawn.
 fn with_d3d12(canvas: &Canvas, format: on_d3d12::TextureFormat) -> (Vec<u8>, CanvasStats) {
     let gpu = on_d3d12::Bare::new();
+    gpu.take_windows_of_any_color();
     let mut renderer = gpu.renderer(format).expect("made");
     let coverage = gpu.texture(
         "coverage",
@@ -110,17 +111,7 @@ fn with_d3d12(canvas: &Canvas, format: on_d3d12::TextureFormat) -> (Vec<u8>, Can
     let stats = gpu
         .record(|context| renderer.draw(context, canvas, &images, &target))
         .expect("drawn");
-    let bytes = gpu.read_bytes_of(&target);
-    // The target is made for the one color of the other tests' windows. A window of another color is
-    // cleared more slowly, to the same bytes: the debug layer's warning of it (#820) is no fault, and
-    // the only word of its that a scene may bring.
-    let faults: Vec<_> = gpu
-        .heard()
-        .into_iter()
-        .filter(|message| !message.starts_with("#820:"))
-        .collect();
-    assert!(faults.is_empty(), "the debug layer said: {faults:?}");
-    (bytes, stats)
+    (gpu.read_bytes_of(&target), stats)
 }
 
 #[test]

@@ -1,8 +1,10 @@
-//! The canvas drawn with Direct3D 12 itself, on a device that a host lends
+//! Canvases and display lists drawn with Direct3D 12 itself, on a device that a host lends
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): with the feature
-//! `d3d12`, on Windows alone, beside wgpu's path or without wgpu in the build at all. It draws the
-//! same [`Canvas`] with the same shader, whose WGSL is kept compiled in the repository: no program
-//! holds or calls a compiler.
+//! `d3d12`, on Windows alone, beside wgpu's path or without wgpu in the build at all.
+//! [`CanvasRenderer`] draws the same [`Canvas`] with the same shader, whose WGSL is kept compiled in
+//! the repository: no program holds or calls a compiler. [`UiRenderer`] draws the display lists of
+//! `uwui` through one, the glyphs of their texts kept in an atlas. A host makes the one that it needs:
+//! what follows holds for both.
 //!
 //! The host opens Direct3D, the device and its windows; the renderer opens nothing. What passes
 //! between them are Direct3D's raw interface pointers, and its descriptors' places as numbers, so
@@ -24,11 +26,29 @@
 //! last frame that the GPU has finished, by a fence (`ID3D12Fence::GetCompletedValue`) or any other
 //! means. The renderer never waits: while frames are in flight, a draw takes other memory.
 //!
-//! **When memory is used again.** Each draw writes what it reads, its items, its descriptors and its
-//! timestamps, in a slot of its own, which is used again once its frame is finished. There are thus as
-//! many slots as draws in flight, whatever the length of the run: a steady frame makes no object of
-//! Direct3D's and allocates no memory of the GPU's. A slot grows as canvases do, and never shrinks.
-//! Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
+//! **When memory is used again.** Each draw writes what it reads, its items, the glyphs that it
+//! uploads, its descriptors and its timestamps, in a slot of its own, which is used again once its
+//! frame is finished. There are thus as many slots as draws in flight, whatever the length of the run:
+//! a steady frame makes no object of Direct3D's and allocates no memory of the GPU's. A slot grows as
+//! canvases do, and shrinks once it is many times what a draw asks. Past [`MAX_DRAWS_IN_FLIGHT`], a
+//! draw is refused.
+//!
+//! **What a draw copies.** The processor writes a buffer of the machine's memory. The commands of the
+//! draw copy the items from it into another, of the card's own, where the shader reads them, several
+//! times for each pixel. A slot holds both.
+//!
+//! **The glyphs' atlas.** Its pages are textures of the renderer's own, made as glyphs need them. A
+//! glyph's texels are copied into its page by the commands of the draw that asks for it first, before
+//! it draws, though a frame in flight may still read what lay there: the copies wait for the draws
+//! before, and the draws after for the copies, by barriers that count on the order of execution above.
+//! Until a frame that copied them is finished, each frame copies them again, since that one may never be
+//! executed. A page let go for another is released at a later draw, once the frame that let go
+//! of it is finished or abandoned: until then, its memory adds to the budget's.
+//!
+//! Direct3D copies into a texture from a buffer whose rows are of a multiple of 256 bytes
+//! (`D3D12_TEXTURE_DATA_PITCH_ALIGNMENT`), and start at a multiple of 512
+//! (`D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT`). In the buffer, the glyphs of a page lie side by side in
+//! such rows: they take there, for each frame that copies them, three times the page's memory at most.
 //!
 //! **What the host keeps.** The images and the target of a draw live until its frame is finished, and
 //! nothing writes the images meanwhile: the renderer keeps none of them, nor does a command list. The
@@ -38,27 +58,40 @@
 //! **The states of resources.** The images are in a state that holds
 //! `D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE`, and the target in
 //! `D3D12_RESOURCE_STATE_RENDER_TARGET`, when the draw's commands run. The renderer records no
-//! barrier, and leaves them in these states: several draws into one target follow one another as they
-//! are. What the host then does with the target, reads it, copies it or presents it, waits for the
-//! draw by the transition out of that state.
+//! barrier of the host's resources, and leaves them in these states: several draws into one target
+//! follow one another as they are. What the host then does with the target, reads it, copies it or
+//! presents it, waits for the draw by the transition out of that state. A host that uses the enhanced
+//! barriers puts the target in `D3D12_BARRIER_LAYOUT_RENDER_TARGET` and the images in
+//! `D3D12_BARRIER_LAYOUT_SHADER_RESOURCE`, or another layout that pixel shaders read.
+//!
+//! The renderer's own resources ask nothing of the host. An atlas's page is made in
+//! `D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE`; a draw that copies glyphs into it turns it to
+//! `D3D12_RESOURCE_STATE_COPY_DEST` and back, so that each draw finds it and leaves it in the first,
+//! whichever frames before it were executed. The buffer that holds a draw's items goes from
+//! `D3D12_RESOURCE_STATE_COMMON`, where the end of each execution brings every buffer back, to
+//! `D3D12_RESOURCE_STATE_COPY_DEST`, then to the states in which the two shaders read it.
 //!
 //! **What a draw leaves in the command list.** Its descriptor heap, in the place of any that the host
-//! had set, of samplers too: what the host draws afterwards sets its heaps again. Its root signature
-//! and arguments, pipeline, topology, viewport, scissor and render target. It resets nothing else, and
+//! had set, of samplers too. Every descriptor table is undefined once the heaps change, those of
+//! compute among them: before it draws or dispatches again in that command list, the host sets its
+//! heaps, then each table that it reads through. The draw also leaves its root signature and its
+//! arguments, its pipeline, topology, viewport, scissor and render target. It resets nothing else, and
 //! expects the rest as a new command list has it: no predication, no shading rate but one a pixel.
 //!
 //! **A panic.** A draw panics where its caller is at fault, and says when. A host that lets the panic
 //! unwind drops its renderer as below: it waits for the GPU first.
 //!
-//! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], before it
-//! says that a later frame is finished.
+//! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], or
+//! [`UiRenderer::abandon`], before it says that a later frame is finished. The frames recorded after
+//! it draw whole without it, and the glyphs that it was to copy are copied again, not rasterized
+//! again.
 //!
 //! **A renderer dropped.** The GPU has finished every frame that it drew in, or the device is lost.
 //! The renderer holds a reference of its device until then.
 //!
 //! **A device lost.** Each draw asks the device first (`GetDeviceRemovedReason`), and gives
-//! [`Error::DeviceLost`] if it is removed, whatever [`DrawContext::finished`] says: the fences of a
-//! removed device all read `u64::MAX`. Direct3D gives one device for each adapter: the host opens
+//! [`Error::DeviceLost`] if it is removed, or if [`DrawContext::finished`] is `u64::MAX`, which the
+//! fences of a removed device all read. Direct3D gives one device for each adapter: the host opens
 //! another once every reference of the lost one is released, this renderer's among them.
 //!
 //! # What it asks of the device
@@ -77,18 +110,21 @@
 //!   ([`LentDevice::timestamp_frequency`]);
 //! - an sRGB target is seen without its encoding by the format that it is made in ([`Target`]);
 //! - a draw is told by itself that the device is lost;
-//! - the renderer's buffers are in the machine's memory, where Vulkan may give it some of the GPU's
-//!   own that the processor reaches: Direct3D 12 gives such memory to newer systems alone.
+//! - a draw's items are copied into the card's own memory, where Vulkan may give the renderer some that
+//!   the processor writes: Direct3D 12 gives such memory on newer systems alone. The time that a draw
+//!   reports is its pass's, without the copies, as wgpu's path tells it.
 //!
 //! # What it does not do yet
 //!
 //! A shader replaced while the program runs, which `canvas::CanvasRenderer::set_shader` does with
-//! wgpu alone: the crate holds no compiler here. Display lists, and the glyphs' atlas. Names on its
-//! objects for the tools that capture a frame.
+//! wgpu alone: the crate holds no compiler here. Names on its objects for the tools that capture a
+//! frame.
 
 #![expect(unsafe_code, reason = "Direct3D's calls, through windows")]
 
+mod atlas;
 mod device;
+mod display_list;
 mod pipeline;
 mod slots;
 
@@ -112,14 +148,16 @@ use windows::Win32::Graphics::Dxgi::Common::{
 use windows::core::Interface;
 
 use crate::canvas::slots::Slots;
-use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, MAX_CANVAS_ITEMS, check_target};
+use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, check_target};
 use crate::error::Error;
+use atlas::Uploads;
 use device::{Descriptors, Device};
 use pipeline::{CONSTANTS, parameter, pipeline, root_signature};
-use slots::{Held, Times};
+use slots::{Held, Needs, Times};
 
 pub use crate::canvas::TargetFormat;
 pub use crate::canvas::slots::MAX_DRAWS_IN_FLIGHT;
+pub use display_list::UiRenderer;
 
 /// A device that a host lends. The queue stays the host's, which alone submits.
 #[derive(Clone, Copy, Debug)]
@@ -140,7 +178,7 @@ pub struct LentDevice {
 /// say `DXGI_FORMAT_R8G8B8A8_UNORM_SRGB`. Made in the sRGB format itself, it is drawn into only where
 /// the device casts whole formats (`CastingFullyTypedFormatSupported` of
 /// `D3D12_FEATURE_DATA_D3D12_OPTIONS3`). The buffers of a window, which Direct3D makes in formats
-/// without sRGB alone, need nothing.
+/// without sRGB alone, need nothing but to be asked for with `DXGI_USAGE_RENDER_TARGET_OUTPUT`.
 ///
 /// A canvas that draws a window clears the target with the window's color. The GPU clears a texture
 /// fastest with the color that it was made for (`D3D12_CLEAR_VALUE`); with another, or made for none,
@@ -173,7 +211,7 @@ pub struct DrawContext {
     /// finished.
     pub frame: u64,
     /// The last frame that the GPU has finished, with all those before it but the ones abandoned; 0
-    /// before the first.
+    /// before the first; `u64::MAX`, which the fence of a removed device reads, for a device lost.
     pub finished: u64,
 }
 
@@ -243,7 +281,6 @@ pub struct CanvasRenderer {
     /// The place of one descriptor, which a command list copies as the target is set.
     target: Descriptors,
     format: TargetFormat,
-    warned_of_items: bool,
     device: Device,
 }
 
@@ -286,7 +323,6 @@ impl CanvasRenderer {
                 false,
             )?,
             format,
-            warned_of_items: false,
             device,
         })
     }
@@ -336,8 +372,41 @@ impl CanvasRenderer {
         images: &[ImageView],
         target: &Target,
     ) -> Result<CanvasStats, Error> {
-        // Before what the host says is finished is looked at: a lost device finishes everything.
-        self.device.present()?;
+        self.present(context)?;
+        // SAFETY: the caller's word, which is the same; nothing is uploaded.
+        unsafe { self.draw_after(&Uploads::default(), context, canvas, images, target) }
+    }
+
+    /// Asks whether the device is still there. It comes before all that a draw does with the frames
+    /// that `context` says are finished: a lost device finishes every one.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::DeviceLost`] if it is not.
+    fn present(&self, context: &DrawContext) -> Result<(), Error> {
+        // What the host's fence reads once the device is removed, which the device may say later.
+        if context.finished == u64::MAX {
+            return Err(Error::DeviceLost);
+        }
+        self.device.present()
+    }
+
+    /// Records `uploads`, then `canvas`, as [`CanvasRenderer::draw`], on a device that is
+    /// [there](CanvasRenderer::present), once nothing can fail anymore: with an error, or for a canvas
+    /// that draws nothing, whose [`CanvasStats::passes`] is 0, the uploads are not recorded either.
+    ///
+    /// # Safety
+    ///
+    /// As [`CanvasRenderer::draw`]. The pages that `uploads` writes live until `context.frame` is
+    /// finished.
+    unsafe fn draw_after(
+        &mut self,
+        uploads: &Uploads<'_>,
+        context: &DrawContext,
+        canvas: &Canvas,
+        images: &[ImageView],
+        target: &Target,
+    ) -> Result<CanvasStats, Error> {
         // SAFETY: the caller's word: the pointers are those of live interfaces of these types, or
         // null, which gives none. They are borrowed for the call alone.
         let (commands, resource) = unsafe {
@@ -351,42 +420,30 @@ impl CanvasRenderer {
         // SAFETY: the resource is live, and this call only reads what it is.
         let made = unsafe { resource.GetDesc() };
         let size = target_size(self.format, target.format, &made);
-        assert!(
-            context.frame > context.finished,
-            "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
-            context.frame,
-            context.finished
-        );
-        let drawn = canvas.drawn(MAX_CANVAS_ITEMS, images.len());
-        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
-        self.slots.finish(context.finished)?;
-        let stats = CanvasStats {
-            left_out: drawn.left_out,
-            gpu_time: self.slots.latest(),
-            ..CanvasStats::default()
-        };
-        let encode = self.format.encodes();
-        let clear = drawn.clear(encode);
-        if drawn.count() == 0 && clear.is_none() {
+        let (frame, finished) = (context.frame, context.finished);
+        let (drawn, stats) = self.slots.begin(canvas, images.len(), frame, finished)?;
+        if stats.passes == 0 {
             return Ok(stats);
         }
+        let encode = self.format.encodes();
         let format = formats(self.format).0;
         if drawn.replaces() && self.replacing.is_none() {
             self.replacing = Some(pipeline(&self.device, &self.signature, format, true)?);
         }
         let store = drawn.store(encode);
-        let length = store.len() as u64;
+        let needs = Needs::new(store.len(), uploads, images.len());
         let slot = self.slots.free(
-            length,
-            |held| held.fit(&self.device, length, images.len()),
-            || Held::new(&self.device, length, images.len()),
+            needs.written,
+            |held| held.fit(&self.device, &needs),
+            || Held::new(&self.device, &needs),
         )?;
         // Nothing fails from here on: what is recorded is recorded whole.
-        // SAFETY: the slot was found for this store and these images, which are live by the caller's
-        // word.
+        let values = drawn.frame(size, encode);
+        // SAFETY: the slot was found for this store, these uploads and these images, which are live by
+        // the caller's word.
         unsafe {
             slot.held
-                .fill(&self.device, &drawn.frame(size, encode), &store, images);
+                .fill(&self.device, &needs, &values, &store, uploads, images);
         }
         slot.take(context.frame, ());
         let view = D3D12_RENDER_TARGET_VIEW_DESC {
@@ -408,7 +465,7 @@ impl CanvasRenderer {
         let pass = Pass {
             target: place,
             size,
-            clear,
+            clear: drawn.clear(encode),
         };
         let pipelines = Pipelines {
             over: &self.over,
@@ -416,15 +473,14 @@ impl CanvasRenderer {
             signature: &self.signature,
         };
         // SAFETY: the caller's word for the command list and the target; the slot holds what the draw
-        // reads, and stays as it is until the frame is finished, as do the images, by the caller's
-        // word; the pipelines live as long as the renderer, which outlives the frame.
-        unsafe { record(commands, &drawn, &pass, &pipelines, &slot.held) };
-        Ok(CanvasStats {
-            items: drawn.count(),
-            draws: drawn.batches.len(),
-            passes: 1,
-            ..stats
-        })
+        // reads, and stays as it is until the frame is finished, as do the images and the pages of the
+        // uploads, by the caller's word; the pipelines live as long as the renderer, which outlives the
+        // frame.
+        unsafe {
+            slot.held.copy(commands, &needs, uploads);
+            record(commands, &drawn, &pass, &pipelines, &slot.held);
+        }
+        Ok(stats)
     }
 
     /// Takes back what the draws of the frame `frame` hold, whose command lists the host will not

@@ -124,7 +124,7 @@ powershell -ExecutionPolicy Bypass -File scripts/windows-host-times.ps1 -Program
 scripts/resources.sh [--gpu] [--heaptrack] [--undos <count>] [--plays <count>]  # measure the editor's and the game's memory, video memory and the GPU's power in a headless Yuna (ADR-0193, ADR-0337)
 scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the renderer costs an interface against the canvas alone (ADR-0180)
 cargo test -p uwui-render --test shaders_d3d12 -- --ignored  # after a change of the canvas's shader, write its files for Direct3D 12 again: the HLSL on any system, the programs on Windows alone (crates/uwui-render/README.md) (ADR-0400)
-cargo test -p uwui-render --no-default-features --features d3d12  # on Windows with its "Graphics Tools", the canvas drawn with Direct3D 12 itself (ADR-0400)
+cargo test -p uwui-render --no-default-features --features d3d12  # on Windows with its "Graphics Tools", the canvas and the display lists drawn with Direct3D 12 itself (ADR-0400)
 UWUI_DESCRIBE=write cargo test -p uwui-agent -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p uwui-agent --test request_memory -- --nocapture  # measure what a request's line costs in memory as it is read (ADR-0250)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
@@ -700,9 +700,10 @@ Yuna compositor, and `scripts/check.sh gles`, `uwui-render` with wgpu's GL backe
 an argument, the script runs the five, one after the other. Six Windows jobs run beside them
 ([ADR-0104](docs/adr/0104-the-build-ci-and-measurements.md),
 [ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)). Five are the parts of
-`windows`: `windows (tests)` runs the workspace's tests but the renderer's, those of uwui's canvas
-drawn with Direct3D 12 itself, under Direct3D's debug layer, then the headless
-samples; `windows (render)` runs the renderer's tests; `windows (game)` fetches and cooks the sample
+`windows`: `windows (tests)` runs the workspace's tests but the renderer's, then the headless
+samples; `windows (render)` runs the renderer's tests, and those of uwui's canvas and display lists
+drawn with Direct3D 12 itself, under Direct3D's debug layer, then compared with wgpu's;
+`windows (game)` fetches and cooks the sample
 game's zone and runs the tests that read it; `windows (host)` builds uwui's desktop host's examples
 and runs `uwui-desktop`'s `windows` test on the runner's desktop, at rest, under the mouse that
 `SendInput` moves, resized, closed, its device lost, with several windows, one dragged, and with an agent

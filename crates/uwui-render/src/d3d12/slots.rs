@@ -1,28 +1,34 @@
 //! What one draw reads with Direct3D 12, in the slot that the shared rule gives it
 //! ([`Slots`](crate::canvas::slots::Slots)).
 
+use std::iter;
 use std::time::Duration;
 
 use windows::Win32::Foundation::E_OUTOFMEMORY;
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_BUFFER_SRV, D3D12_BUFFER_SRV_FLAG_RAW, D3D12_CPU_DESCRIPTOR_HANDLE,
     D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-    D3D12_GPU_DESCRIPTOR_HANDLE, D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD,
-    D3D12_QUERY_HEAP_DESC, D3D12_QUERY_HEAP_TYPE_TIMESTAMP, D3D12_SHADER_RESOURCE_VIEW_DESC,
-    D3D12_SHADER_RESOURCE_VIEW_DESC_0, D3D12_SRV_DIMENSION_BUFFER, D3D12_SRV_DIMENSION_TEXTURE2D,
-    D3D12_TEX2D_SRV, ID3D12DescriptorHeap, ID3D12QueryHeap, ID3D12Resource,
+    D3D12_GPU_DESCRIPTOR_HANDLE, D3D12_HEAP_TYPE_DEFAULT, D3D12_HEAP_TYPE_READBACK,
+    D3D12_HEAP_TYPE_UPLOAD, D3D12_QUERY_HEAP_DESC, D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
+    D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST,
+    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+    D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, D3D12_RESOURCE_STATES,
+    D3D12_SHADER_RESOURCE_VIEW_DESC, D3D12_SHADER_RESOURCE_VIEW_DESC_0, D3D12_SRV_DIMENSION_BUFFER,
+    D3D12_SRV_DIMENSION_TEXTURE2D, D3D12_TEX2D_SRV, ID3D12DescriptorHeap,
+    ID3D12GraphicsCommandList, ID3D12QueryHeap, ID3D12Resource,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R32_TYPELESS,
 };
 
 use super::ImageView;
-use super::device::{Buffer, Descriptors, Device, given, refused};
-use crate::canvas::slots::Hold;
+use super::atlas::{self, Uploads};
+use super::device::{Buffer, Descriptors, Device, buffer_of, given, refused, transition};
+use crate::canvas::slots::{Hold, fits};
 use crate::canvas::{FRAME_SIZE, ImageId, grown_size};
 use crate::error::Error;
 
-/// Where the store starts in a slot's buffer, after the frame's values: Direct3D reads constants by
+/// Where the store starts in a slot's buffers, after the frame's values: Direct3D reads constants by
 /// blocks of 256 bytes.
 const STORE_OFFSET: u64 = 256;
 const _: () = assert!(FRAME_SIZE <= STORE_OFFSET);
@@ -30,12 +36,52 @@ const _: () = assert!(FRAME_SIZE <= STORE_OFFSET);
 /// The bytes of an element of a raw view.
 const ELEMENT: u64 = 4;
 
-/// The name of a draw's store, in an error.
+/// The names of a slot's two buffers, in an error.
+const WRITTEN: &str = "canvas items and the glyphs uploaded with them";
 const LABEL: &str = "canvas items";
 
-/// What one draw reads: a buffer of its own, the descriptors that name what its shader reads, and
-/// its two timestamps.
+/// How the shader reads a slot's store: its two stages, and the frame's values as constants.
+const READ: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATES(
+    D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER.0
+        | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE.0
+        | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE.0,
+);
+
+/// What a draw asks of its slot.
+pub(super) struct Needs {
+    /// The bytes that its shader reads: the frame's values, then the store, at [`STORE_OFFSET`].
+    read: u64,
+    /// Where the texels of the glyphs that it uploads start, after these, for the processor.
+    texels: u64,
+    /// The bytes that the processor writes: all of them.
+    pub(super) written: u64,
+    /// The images that it names.
+    images: usize,
+}
+
+impl Needs {
+    /// What a draw asks whose store holds `store` bytes, which uploads `uploads` and names `images`
+    /// images.
+    pub(super) fn new(store: usize, uploads: &Uploads<'_>, images: usize) -> Self {
+        let read = STORE_OFFSET + store as u64;
+        let texels = read.next_multiple_of(atlas::PLACEMENT);
+        Self {
+            read,
+            texels,
+            written: texels + uploads.size(),
+            images,
+        }
+    }
+}
+
+/// What one draw reads: a buffer that the processor writes, another into which the GPU copies what
+/// the shader reads of it, the descriptors that name that, and its two timestamps.
+///
+/// The buffer that the processor writes holds the frame's values, the store, and the texels of the
+/// glyphs that the draw uploads. The bytes of each are a power of two: the largest canvas then takes
+/// 128 MiB of each, what Direct3D gives one resource on the smallest device.
 pub(super) struct Held {
+    written: Buffer,
     store: Store,
     views: Views,
     /// The timestamps of its draw's start and end; none where its host has none timed.
@@ -47,7 +93,7 @@ impl Hold for Held {
     type Kept = ();
 
     fn size(&self) -> u64 {
-        self.store.size
+        self.written.size as u64
     }
 
     fn time(&self) -> Result<Option<Duration>, Error> {
@@ -62,15 +108,16 @@ impl Hold for Held {
 }
 
 impl Held {
-    /// What a draw whose store holds `length` bytes and which names `images` images reads.
+    /// What a draw that asks for `needs` reads.
     ///
     /// # Errors
     ///
     /// [`Error::OutOfMemory`] if the GPU cannot hold it.
-    pub(super) fn new(device: &Device, length: u64, images: usize) -> Result<Self, Error> {
+    pub(super) fn new(device: &Device, needs: &Needs) -> Result<Self, Error> {
         Ok(Self {
-            store: Store::new(device, length)?,
-            views: Views::new(device, images)?,
+            written: written(device, needs.written)?,
+            store: Store::new(device, needs.read)?,
+            views: Views::new(device, needs.images)?,
             times: match device.timestamp_frequency {
                 0 => None,
                 _ => Some(Times::new(device)?),
@@ -78,43 +125,93 @@ impl Held {
         })
     }
 
-    /// Grows it, if it must, to `length` bytes and `images` images. No draw in flight reads it.
+    /// Makes each of its buffers again if it is not of a [size](fits) for what `needs` asks, and its
+    /// descriptors if they do not name as many images. No draw in flight reads it.
     ///
     /// # Errors
     ///
     /// As [`Held::new`].
-    pub(super) fn fit(&mut self, device: &Device, length: u64, images: usize) -> Result<(), Error> {
-        if self.store.size < length {
-            self.store = Store::new(device, length)?;
+    pub(super) fn fit(&mut self, device: &Device, needs: &Needs) -> Result<(), Error> {
+        if !fits(self.written.size as u64, needs.written) {
+            self.written = written(device, needs.written)?;
         }
-        if self.views.images() < images {
-            self.views = Views::new(device, images)?;
+        if !fits(self.store.size, needs.read) {
+            self.store = Store::new(device, needs.read)?;
+        }
+        if self.views.images() < needs.images {
+            self.views = Views::new(device, needs.images)?;
         }
         Ok(())
     }
 
-    /// Writes what its draw reads: the frame's `values`, the `store`, and the descriptors that name
-    /// it and `images`.
+    /// Writes what its draw reads: the frame's `values`, the `store`, the texels of `uploads`, and the
+    /// descriptors that name the store and `images`.
     ///
     /// # Safety
     ///
-    /// Its slot is free, and fits that store and those images; the images are live descriptors, as
-    /// [`ImageView`] says.
+    /// Its slot is free, and fits `needs`, those of that store, those uploads and those images; the
+    /// images are live descriptors, as [`ImageView`] says.
     pub(super) unsafe fn fill(
         &mut self,
         device: &Device,
+        needs: &Needs,
         values: &[u8],
         store: &[u8],
+        uploads: &Uploads<'_>,
         images: &[ImageView],
     ) {
-        // SAFETY: the caller's word: the slot is free, so that the GPU reads nothing of its buffer
+        // SAFETY: the caller's word: the slot is free, so that the GPU reads nothing of its buffers
         // nor of its descriptors, and the images' descriptors are live.
         unsafe {
-            self.store.buffer.write(0, values);
-            self.store.buffer.write(STORE_OFFSET as usize, store);
+            self.written.write(0, values);
+            self.written.write(STORE_OFFSET as usize, store);
+            for (place, row) in uploads.rows() {
+                self.written.write((needs.texels + place) as usize, row);
+            }
             self.views
-                .name(device, &self.store.buffer.resource, store.len() as u64);
+                .name(device, &self.store.resource, store.len() as u64);
             self.views.copy(device, images);
+        }
+    }
+
+    /// Records what its draw asks before its pass, once it is [filled](Held::fill): the copies of what
+    /// the shader reads into the card's own memory, and of `uploads` into their pages, then what makes
+    /// the draw, and those after it, wait for them.
+    ///
+    /// The store is copied as far as the draw wrote it, no further, with the few bytes between the
+    /// frame's values and it. It asks for nothing before: Direct3D brings a buffer back to its common
+    /// state, from which a copy may write it, at the end of each execution, and a slot is of one draw
+    /// in each. A page asks for a transition, which makes the copies wait for the pixel shaders of all
+    /// that was executed before: a frame in flight may still read what lies there.
+    ///
+    /// # Safety
+    ///
+    /// `commands` is live and being recorded, a direct one, outside a render pass, and is executed
+    /// after those of the draws before. The slot was filled with `uploads`, for `needs`; it stays as it
+    /// is, and the pages of `uploads` live, until the GPU has finished `commands`.
+    pub(super) unsafe fn copy(
+        &self,
+        commands: &ID3D12GraphicsCommandList,
+        needs: &Needs,
+        uploads: &Uploads<'_>,
+    ) {
+        let copied = D3D12_RESOURCE_STATE_COPY_DEST;
+        let before: Vec<_> = uploads.turned(atlas::READ, copied).collect();
+        let after: Vec<_> = iter::once(transition(&self.store.resource, copied, READ))
+            .chain(uploads.turned(copied, atlas::READ))
+            .collect();
+        // SAFETY: the caller's word for the command list and for what lives. The two buffers hold the
+        // bytes copied; each page is in the state that its barrier names, since every draw leaves it
+        // so, and the store in the common one; and the buffer that the processor wrote stays in the
+        // state from which it is copied.
+        unsafe {
+            if !before.is_empty() {
+                commands.ResourceBarrier(&before);
+            }
+            let (store, written) = (&self.store.resource, &self.written.resource);
+            commands.CopyBufferRegion(store, 0, written, 0, needs.read);
+            uploads.record(commands, written, needs.texels);
+            commands.ResourceBarrier(&after);
         }
     }
 
@@ -140,29 +237,39 @@ impl Held {
     }
 }
 
-/// The buffer of a slot, which the processor writes and the GPU reads where it is. The frame's
+/// A buffer of `length` bytes at least, that the processor writes.
+fn written(device: &Device, length: u64) -> Result<Buffer, Error> {
+    Buffer::new(device, WRITTEN, D3D12_HEAP_TYPE_UPLOAD, grown_size(length))
+}
+
+/// The buffer that the shader reads, in the card's own memory: a pixel reads its item there several
+/// times, where it would cross to the machine's memory each time that no cache holds it. The frame's
 /// values lie at its start, the store at [`STORE_OFFSET`].
 struct Store {
-    buffer: Buffer,
-    /// Where the GPU finds the buffer.
+    resource: ID3D12Resource,
+    /// Where the GPU finds it.
     address: u64,
-    /// The bytes that the store holds, after the frame's values.
+    /// The bytes that it holds.
     size: u64,
 }
 
 impl Store {
-    /// A buffer whose store holds `length` bytes at least.
+    /// A buffer of `length` bytes at least.
     fn new(device: &Device, length: u64) -> Result<Self, Error> {
-        // The whole of it grows, the frame's values with the store: the buffer of the largest canvas
-        // then takes 128 MiB, what Direct3D gives one resource on the smallest device.
-        let size = grown_size(STORE_OFFSET + length);
-        let buffer = Buffer::new(device, LABEL, D3D12_HEAP_TYPE_UPLOAD, size)?;
+        let size = grown_size(length);
+        let resource = device.resource(
+            LABEL,
+            D3D12_HEAP_TYPE_DEFAULT,
+            &buffer_of(size),
+            // The one in which Direct3D makes every buffer of that memory, whatever it is asked.
+            D3D12_RESOURCE_STATE_COMMON,
+        )?;
         // SAFETY: the buffer is live, and this call only reads where it lies.
-        let address = unsafe { buffer.resource.GetGPUVirtualAddress() };
+        let address = unsafe { resource.GetGPUVirtualAddress() };
         Ok(Self {
-            buffer,
+            resource,
             address,
-            size: size - STORE_OFFSET,
+            size,
         })
     }
 }

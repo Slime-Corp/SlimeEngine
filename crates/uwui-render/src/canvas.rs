@@ -664,6 +664,12 @@ impl Drawn<'_> {
         self.batches.iter().any(|batch| batch.replaces)
     }
 
+    /// Whether it draws anything: an item, or a window's color.
+    #[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
+    pub(crate) fn draws(&self) -> bool {
+        self.count() > 0 || self.clear.is_some()
+    }
+
     /// The color that the target is cleared with first, as the target mixes colors; none where it
     /// keeps what it holds.
     pub(crate) fn clear(&self, encode: bool) -> Option<[f32; 4]> {

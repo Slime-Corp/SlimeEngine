@@ -126,8 +126,8 @@ if runs lint; then
     # without wgpu, as its programs are to build it, then beside wgpu, for the test that compares both.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
-    # Its canvas drawn with Direct3D 12 itself, on Windows alone: elsewhere, the feature brings nothing
-    # and breaks nothing.
+    # With Direct3D 12 itself, on Windows alone: elsewhere, the feature brings nothing and breaks
+    # nothing.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features d3d12 --all-targets -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"

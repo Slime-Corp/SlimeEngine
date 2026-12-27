@@ -2,8 +2,7 @@
 //! of the renderer that may fail and the objects that it made and did not release, and refuses its
 //! calls from one on, with any answer, so that each refusal is tested without a driver that gives it.
 //!
-//! Only the calls that the renderer makes are there: another one stops the program. Those that a
-//! resource answers, `Map` alone among them that may fail, go to the driver's own.
+//! The calls that a resource answers, `Map` alone among them that may fail, go to the driver's own.
 //!
 //! What it counts is the program's: one device is open at a time (`on_d3d12.rs`).
 
@@ -17,9 +16,29 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use windows::Win32::Foundation::{E_NOINTERFACE, S_OK};
+use uwui_render::Error;
+use windows::Win32::Foundation::{E_INVALIDARG, E_OUTOFMEMORY, S_OK};
 use windows::Win32::Graphics::Direct3D12::*;
+use windows::Win32::Graphics::Dxgi::DXGI_ERROR_DEVICE_REMOVED;
 use windows::core::{GUID, HRESULT, IUnknown, IUnknown_Vtbl, Interface};
+
+use crate::stand_in::{self, handed, no_other_interface, own};
+
+/// What the refusals of the tests answer.
+pub const RESULTS: [HRESULT; 3] = [E_OUTOFMEMORY, DXGI_ERROR_DEVICE_REMOVED, E_INVALIDARG];
+
+/// Whether `error` is what the crate says of `result`, answered to the call `name`.
+pub fn says(error: &Error, name: &str, result: HRESULT) -> bool {
+    match (name, result) {
+        // Asked why the device is lost, it answers with any reason but one: it is not.
+        ("GetDeviceRemovedReason", _) | (_, DXGI_ERROR_DEVICE_REMOVED) => {
+            matches!(error, Error::DeviceLost)
+        }
+        (_, E_OUTOFMEMORY) => matches!(error, Error::OutOfMemory { .. }),
+        ("CreateGraphicsPipelineState", _) => matches!(error, Error::Pipeline { .. }),
+        _ => matches!(error, Error::Refused { .. }),
+    }
+}
 
 struct State {
     /// The calls that could fail, since they were last [taken](take_calls).
@@ -79,105 +98,21 @@ pub fn stand_in(own: &ID3D12Device) -> ID3D12Device {
         refusal: None,
     };
     LIVE.store(0, Ordering::SeqCst);
-    let device = Box::new(StandIn {
-        table: Box::new(table()),
-        references: AtomicU32::new(1),
-        own: own.clone(),
-    });
-    // SAFETY: the pointer is that of an object whose first field points to a table of the interface's
-    // functions, each of which takes such an object; its one reference goes to the interface.
-    unsafe { ID3D12Device::from_raw(Box::into_raw(device).cast()) }
-}
-
-/// The device that stands in, as an interface's pointer finds it: its table first.
-#[repr(C)]
-struct StandIn {
-    table: Box<ID3D12Device_Vtbl>,
-    references: AtomicU32,
-    own: ID3D12Device,
-}
-
-/// The driver's device behind `this`.
-///
-/// # Safety
-///
-/// `this` is a live [`StandIn`]'s, for as long as the reference given is used.
-unsafe fn own<'a>(this: *mut c_void) -> &'a ID3D12Device {
-    // SAFETY: the caller's word.
-    unsafe { &(*this.cast::<StandIn>()).own }
-}
-
-/// The functions of [`StandIn`].
-fn table() -> ID3D12Device_Vtbl {
-    const FUNCTIONS: usize = size_of::<ID3D12Device_Vtbl>() / size_of::<usize>();
-    let unforeseen: unsafe extern "system" fn() = unforeseen;
-    // SAFETY: a table holds pointers of functions alone, or numbers as large in the place of those
-    // that the binding was not asked for. Those left as they are here stop the program, whatever they
-    // are given.
-    let mut table = unsafe {
-        std::mem::transmute::<[unsafe extern "system" fn(); FUNCTIONS], ID3D12Device_Vtbl>(
-            [unforeseen; FUNCTIONS],
-        )
-    };
-    table.base__.base__ = IUnknown_Vtbl {
-        QueryInterface: no_other_interface,
-        AddRef,
-        Release,
-    };
-    table.GetDeviceRemovedReason = GetDeviceRemovedReason;
-    table.GetDescriptorHandleIncrementSize = GetDescriptorHandleIncrementSize;
-    table.CreateShaderResourceView = CreateShaderResourceView;
-    table.CreateRenderTargetView = CreateRenderTargetView;
-    table.CopyDescriptorsSimple = CopyDescriptorsSimple;
-    table.CreateCommittedResource = CreateCommittedResource;
-    table.CreateDescriptorHeap = CreateDescriptorHeap;
-    table.CreateRootSignature = CreateRootSignature;
-    table.CreateGraphicsPipelineState = CreateGraphicsPipelineState;
-    table.CreateQueryHeap = CreateQueryHeap;
-    table
-}
-
-/// A function of Direct3D's that the renderer is not known to call.
-unsafe extern "system" fn unforeseen() {
-    eprintln!("a renderer calls a function of the device that `refusals_d3d12.rs` does not hold");
-    std::process::abort();
-}
-
-/// # Safety
-///
-/// As COM's.
-unsafe extern "system" fn no_other_interface(
-    _: *mut c_void,
-    _: *const GUID,
-    interface: *mut *mut c_void,
-) -> HRESULT {
-    // SAFETY: the caller's word: the result is written there.
-    unsafe { interface.write(std::ptr::null_mut()) };
-    E_NOINTERFACE
-}
-
-/// # Safety
-///
-/// As COM's.
-unsafe extern "system" fn AddRef(this: *mut c_void) -> u32 {
-    // SAFETY: the caller's word: the object is live.
-    let device = unsafe { &*this.cast::<StandIn>() };
-    device.references.fetch_add(1, Ordering::SeqCst) + 1
-}
-
-/// # Safety
-///
-/// As COM's.
-unsafe extern "system" fn Release(this: *mut c_void) -> u32 {
-    let this = this.cast::<StandIn>();
-    // SAFETY: the caller's word: the object is live, and gives a reference back; with the last one,
-    // nothing else reaches it, and its box, which `stand_in` gave up, is dropped once.
+    // SAFETY: the table is a device's, whose functions each take what stands in for one.
     unsafe {
-        let left = (*this).references.fetch_sub(1, Ordering::SeqCst) - 1;
-        if left == 0 {
-            drop(Box::from_raw(this));
-        }
-        left
+        let mut table = stand_in::unforeseen_table::<ID3D12Device_Vtbl>();
+        table.base__.base__ = stand_in::references::<ID3D12Device>();
+        table.GetDeviceRemovedReason = GetDeviceRemovedReason;
+        table.GetDescriptorHandleIncrementSize = GetDescriptorHandleIncrementSize;
+        table.CreateShaderResourceView = CreateShaderResourceView;
+        table.CreateRenderTargetView = CreateRenderTargetView;
+        table.CopyDescriptorsSimple = CopyDescriptorsSimple;
+        table.CreateCommittedResource = CreateCommittedResource;
+        table.CreateDescriptorHeap = CreateDescriptorHeap;
+        table.CreateRootSignature = CreateRootSignature;
+        table.CreateGraphicsPipelineState = CreateGraphicsPipelineState;
+        table.CreateQueryHeap = CreateQueryHeap;
+        stand_in::stand_in(own, table)
     }
 }
 
@@ -189,7 +124,7 @@ unsafe extern "system" fn GetDeviceRemovedReason(this: *mut c_void) -> HRESULT {
         return result;
     }
     // SAFETY: the caller's word, which is the same.
-    match unsafe { own(this).GetDeviceRemovedReason() } {
+    match unsafe { own::<ID3D12Device>(this).GetDeviceRemovedReason() } {
         Ok(()) => S_OK,
         Err(error) => error.code(),
     }
@@ -203,29 +138,11 @@ unsafe extern "system" fn GetDescriptorHandleIncrementSize(
     kind: D3D12_DESCRIPTOR_HEAP_TYPE,
 ) -> u32 {
     // SAFETY: the caller's word, which is the same.
-    unsafe { own(this).GetDescriptorHandleIncrementSize(kind) }
-}
-
-/// Writes functions that hand a call to the driver's device through its own table, their names and
-/// their arguments the same: the calls that answer nothing.
-macro_rules! handed {
-    ($($name:ident($($argument:ident: $type:ty),*);)*) => {
-        $(
-            /// # Safety
-            ///
-            /// As Direct3D's.
-            unsafe extern "system" fn $name(this: *mut c_void, $($argument: $type),*) {
-                // SAFETY: the caller's word, which is the same; the function is that device's.
-                unsafe {
-                    let own = own(this);
-                    (Interface::vtable(own).$name)(own.as_raw(), $($argument),*)
-                }
-            }
-        )*
-    };
+    unsafe { own::<ID3D12Device>(this).GetDescriptorHandleIncrementSize(kind) }
 }
 
 handed! {
+    ID3D12Device:
     CreateShaderResourceView(
         resource: *mut c_void,
         description: *const D3D12_SHADER_RESOURCE_VIEW_DESC,
@@ -263,7 +180,7 @@ macro_rules! makers {
                 // SAFETY: the caller's word, which is the same; the function is that device's, and
                 // what it made, if it did, is live.
                 unsafe {
-                    let own = own(this);
+                    let own: &ID3D12Device = own(this);
                     let table = Interface::vtable(own);
                     let made = (table.$name)(own.as_raw(), $($argument,)* kind, object);
                     if made.is_ok() {
