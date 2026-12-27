@@ -5555,7 +5555,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   [E1b](#e1b--the-prototypes-four-first-cases) and
   [E1c](#e1c--the-five-other-cases-yuna-the-decisions), which ends E1. Speed is only measured.
 - **Crates.** None kept. The prototype on a branch of its own, from `main`, the signals of
-  `m6d1c-bench` brought onto it, thrown away once E1 ends.
+  `m6d1c-bench` brought onto it, never merged.
 - **Delivers.**
   - A profile of the editor's frame after one value of the inspector changed, on the high tier,
     the machine quiet: where its time goes.
@@ -5681,14 +5681,20 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     ([figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#two-of-uwuis-kinds-written-outside-it)).
     The first writing cost up to 3.4 times uwui's own: a scope made at each call, a style copied for each text laid out,
     a text kept for one width alone.
-  - For [M6d.10a2](#m6d10a--what-the-move-needs): no crate more nor less; the facade gives `slime-input`'s types and
+  - For [M6d.10a2](#m6d10a--what-the-move-needs): none of the crates that leave is added nor removed; the facade gives `slime-input`'s types and
     the colour, so that a widget's crate names `uwui` alone; the kit of tests for agents' rules reads through
-    `uwui-accesskit` and `uwui-agent`, so it is a crate of its own or lives in one of theirs. Nothing is asked of
-    the platforms, and nothing of M6d.10a1's decisions is contradicted.
+    `uwui-accesskit` and `uwui-agent`, so it lives in one of theirs, or in a crate of its own that uwui's first stage would add. Nothing is asked of
+    the platforms, nothing of M6d.10a1's decisions is contradicted, and no rule is added to those that [ADR-0396](adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) lists.
+  - Not measured, which E1's card asked: the frame of a view shown twice, of two seats, of a group turned and of an element in
+    a text. Their tests pass; nothing timed them.
+  - One debt leaves [`debt.md`](debt.md): a guard follows a layer opened over a person's root, tried on the prototype and
+    read on `main`.
   - Not checked: a window, a gamepad, an input method, a screen reader, a person: tests drove all. The modest laptop
     [waits for the owner](PLAN.md#checks-by-hand-waiting-for-the-owner).
-  - The draft is deleted. [Its last version](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md), before the decisions, holds the trait's code and each
-    case's test by name; where it differs from an ADR, the ADR holds. The prototype is the branch `e1c-prototype`.
+  - The draft is deleted. [Its last version](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md), before the decisions, holds each case's
+    test by name; where it differs from an ADR, the ADR holds. The prototype is the branch `e1c-prototype`, at
+    [`60ae46a0`](https://github.com/Slime-Corp/SlimeEngine/commit/60ae46a043a010fdec858f2ae243d12b1d21404f), whose tests and
+    [trait](https://github.com/Slime-Corp/SlimeEngine/blob/60ae46a043a010fdec858f2ae243d12b1d21404f/crates/uwui/src/behaviour.rs) uwui's first stage reads.
 
 ### M6d.10 — uwui designed as a project
 
@@ -5774,9 +5780,9 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   removal of the path of WebGL2 and OpenGL ES. The figures of compiling for an application on uwui.
   uwui's rule for its errors: derived with `thiserror` or written by hand ([`debt.md`](debt.md));
   whether its public structures are `#[non_exhaustive]`, which forbids a program to build one by its
-  fields. Of the contract, what E1 did not try, in each ADR's last part; the list of the ways by which an agent's act
+  fields. Of [E1](#e1c--the-five-other-cases-yuna-the-decisions)'s contract, what was not tried, in each ADR's last part; the list of the ways by which an agent's act
   reaches a widget, call by call, which the kit of tests goes through; the types to settle before the 1.0
-  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
+  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. MyGo read for its contracts with the platforms and its delivery. Each item of
   [`debt.md`](debt.md) that says "uwui's first stage" given its stage. uwui's plan updated.
 - **Done when.** The owner has validated Stage 1's milestones; each decision is recorded in an ADR of
   uwui's repository.

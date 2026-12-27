@@ -40,7 +40,7 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
   - After M6d.11, beside the others: [T1](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts), the owner's request.
   - Timed measures and shared files: one session at a time.
 - Waiting for the owner: deleting the branches `m6d1b-bench`, `m6d4a-prototype` and
-  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype`, once the laptop is measured; the
+  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype` and `e1c-prototype`, linked by measurements, the first run by the laptop; the
   [checks by hand](#checks-by-hand-waiting-for-the-owner).
 - Then, beside uwui's stages: Stage 6e's first milestone, Stage 7's systems, and the rest of
   Stage 6c ([`stage-6c.md`](stage-6c.md)), each part that draws an interface after the stage of
@@ -193,4 +193,4 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 
 ## Known debt
 
-The open known debt, 284 items, is in [`debt.md`](debt.md).
+The open known debt is in [`debt.md`](debt.md).

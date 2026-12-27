@@ -515,7 +515,7 @@ label, an image, a button, a box that scrolls or a list, with its typed style
 
 **Element's contract (uwui).** What an element promises and is promised, whoever writes it, uwui, a
 theme or a program: measured, laid out, drawn, given input and focus, read by screen readers and
-agents. Five ADRs hold it, [ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) first; uwui's first stage builds it.
+agents. Five ADRs hold it, [ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) first; uwui's stages build it.
 
 **Emission.** The light a surface gives off, added to the light it reflects: glTF's emissive
 factor, its strength (`KHR_materials_emissive_strength`) and its texture, in *nits*.
@@ -1859,6 +1859,9 @@ requests go back through it to the interface (`uwui_accesskit::ScreenReaderTree`
 **Seat (interface).** One person before a screen, as their host's devices make them: a focus, a pointer, modal
 windows and a text under way of their own. Decided, not built yet ([ADR-0404](adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md)).
 
+**Secret (uwui).** A text that nobody but the person may see, a password or a key: a type that prints a mask, shares its
+one text when cloned and wipes it from memory. Decided, not built yet ([ADR-0403](adr/0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md)).
+
 **Series (of compositors).** The five compositors without a screen in which the editor and *Hunna
 Wood* are checked, Yuna, and the reference of each family: sway, KWin, Mutter, and X11 through
 Xvfb ([ADR-0195](adr/0195-a-series-of-headless-compositors.md),
@@ -2345,6 +2348,9 @@ elements that it matched, so that one removed ends a wait for its absence (`uwui
 Its *seen* elements are those that an answer before gave, which `interface/wait`'s `after` names:
 a presence waits for another one, and an absence for none to match once one did, so that each
 change is seen once ([ADR-0314](adr/0314-m6d9a2c4-cut-in-two-an-interfaces-wait-gives-the-elements-seen-as-after.md)).
+
+**Waiting text (interface).** A text that the program gives a field in which a person types: kept apart until they
+commit theirs, which drops it, or give up, which shows it. Decided, not built yet ([ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)).
 
 **Wake (interface's host).** The host leaving its wait, for a task's timer or a task woken, without
 a frame: it runs the interface's tasks and the bindings that they change, and styles, lays out and draws nothing, so

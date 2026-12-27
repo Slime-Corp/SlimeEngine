@@ -1393,9 +1393,6 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   When rows added above a rename move its field to the next row, the field built there holds the entity's name for one frame, until the commit of the field that went gives back what the person typed (`crates/slime-editor/src/hierarchy.rs`).
   The text comes back before any key reaches the new field; only the frame shows.
   Followed at uwui's first stage, whose items keyed by what they show keep the field itself ([ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)).
-- **A guard does not follow a layer opened over a person's root.**
-  A person's root (`RootSettings::person`) keeps agents out by its root alone (`crates/uwui/src/tree/person.rs`, `person_root_of`): the list of a choice, or a menu, opened from it would be a root of its own, which agents reach.
-  No person's root opens a layer today. To be settled before one does.
 - **An agent can keep a guarded element waiting.**
   What covered it makes it wait for half a second once it goes, whoever covered it (`crates/uwui/src/tree/person.rs`, `guards_wait_under`): an agent that opens and closes a list of its own over it, again and again, leaves the person no time to answer.
   It never answers in their place, and the person can detach it. To be settled with a limit on what an agent covers, if one ever does it.
@@ -1411,7 +1408,7 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   In the engine's host, winit's, the input method is not told, so it may compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland, and gives it no such field on Windows. winit's `set_ime_purpose` would tell it there.
   The program receives the text in its actions, which a `Debug` print would show.
   Screen readers cannot follow its caret nor tell each character typed: it gives them no runs, as ADR-0319 chose, where AccessKit's adapters read the runs of a text, here of its mask, for both.
-  Followed at uwui's first stage ([`uwui-needs.md`](uwui-needs.md)).
+  Followed at uwui's stages ([`uwui-needs.md`](uwui-needs.md)): a type that holds a secret, wipes it and prints a mask ([ADR-0403](adr/0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md), rule 8).
 - **`slime-mcp`'s `edit` test fails now and then on a loaded machine.**
   It asks a read while 600 steps run, and checks that the read is answered first: where the server is late to send it, the steps have all run (`crates/slime-mcp/tests/edit.rs`).
   On 2026-12-24, at a load of about 30 on 16 threads, 1 run of 11 failed so on `809dd453`, and 1 of 18 on the milestone after it.
