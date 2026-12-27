@@ -543,7 +543,7 @@ unsafe fn record(
 /// wherever a pipeline may read it. No item reads its texel, which is never written.
 struct Blank {
     image: Image,
-    /// The last frame whose command buffer puts it in its layout; none before.
+    /// The first frame, not abandoned, whose command buffer puts it in its layout; none before.
     prepared: Option<u64>,
 }
 

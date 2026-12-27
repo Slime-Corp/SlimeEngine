@@ -24,6 +24,7 @@ mod lists_on_vulkan;
 )]
 #[path = "common/on_vulkan.rs"]
 mod on_vulkan;
+#[expect(dead_code, reason = "this file reads barriers through `commands.rs`")]
 #[path = "common/refusals.rs"]
 mod refusals;
 #[path = "common/texts.rs"]
@@ -537,23 +538,6 @@ fn a_steady_frame_makes_nothing_copies_nothing_and_rasterizes_nothing() {
     assert_eq!(called, [""; 0], "called by a steady frame");
 }
 
-const RESULTS: [vk::Result; 4] = [
-    vk::Result::ERROR_OUT_OF_HOST_MEMORY,
-    vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
-    vk::Result::ERROR_DEVICE_LOST,
-    vk::Result::ERROR_UNKNOWN,
-];
-
-/// Whether `error` is what the crate says of `result`, answered to a call of a draw that makes no
-/// pipeline.
-fn says(error: &Error, result: vk::Result) -> bool {
-    match result {
-        vk::Result::ERROR_DEVICE_LOST => matches!(error, Error::DeviceLost),
-        vk::Result::ERROR_UNKNOWN => matches!(error, Error::Refused { .. }),
-        _ => matches!(error, Error::OutOfMemory { .. }),
-    }
-}
-
 /// `page`'s list drawn over a target of its own, read back.
 fn read_back(
     ui: &mut UiRenderer,
@@ -591,7 +575,7 @@ fn each_call_refused_as_a_list_is_drawn_comes_out_as_an_error_and_the_next_draw_
         drop(ui);
         let made = drawn[1].1.iter().filter(|call| **call == "vkCreateImage");
         assert_eq!(made.count(), pages);
-        for result in RESULTS {
+        for result in refusals::RESULTS {
             for (draw, (expected, calls)) in drawn.iter().enumerate() {
                 for (through, name) in calls.iter().enumerate() {
                     let mut ui = make();
@@ -604,7 +588,10 @@ fn each_call_refused_as_a_list_is_drawn_comes_out_as_an_error_and_the_next_draw_
                     let Err(error) = refused else {
                         panic!("{name}, call {through}, refused with {result}, and a list drawn");
                     };
-                    assert!(says(&error, result), "{name}, {result}: {error:?}");
+                    assert!(
+                        refusals::says(&error, name, result),
+                        "{name}, {result}: {error:?}"
+                    );
                     let again = read_back(&mut ui, &gpu, &fonts, &draws[draw]).expect("drawn");
                     assert!(again == *expected, "{name}, {result}: drawn otherwise");
                     drop(ui);

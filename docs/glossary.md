@@ -716,7 +716,7 @@ hierarchy, as a JSON file with binary buffers, or as one GLB file with everythin
 cooker, `slime-cook`, imports both ([ADR-0069](adr/0069-the-asset-pipeline.md)).
 
 **Glyph atlas.** Textures that hold each *glyph*'s image once, for every text that draws it, in
-pages of coverage for letters and of colors for emoji (`uwui_render::UiRenderer`): a glyph is
+pages of coverage for letters and of colors for emoji (`uwui_render::UiRenderer`, and `uwui_render::vulkan::UiRenderer`): a glyph is
 rasterized the first time a draw asks for it, and the glyphs that no draw asked for the longest
 leave first once the atlas holds its budget
 ([ADR-0139](adr/0139-text-drawn-and-the-display-list.md)).
