@@ -5648,6 +5648,23 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   `main`: 966 commits apart, with conflicts in `uwui`'s tree, layout and painting.
 - **Done when.** Each step's question has an answer in the draft, a figure or a test behind it; or the
   trait or the rules fell, and the owner was told.
+- **Done** on 2026-12-27, the seven steps whole: the trait holds, and the rules, but for a secret and what an
+  agent read, which need a type of uwui's and a change of the agents' protocol.
+  - The prototype, on the branch `e1b-prototype`, from which E1c starts: a button, a field, a list, a
+    timeline, a knob and a palette of commands written outside uwui.
+  - What each step showed, its tests and what was not checked are in
+    [the draft](element-contract.md#what-the-prototype-answered); the figures, in
+    [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-elements-contract-on-its-prototype-2026-12-27).
+  - What the attack on the draft had not seen: a cause must be the least trusted of *all* that was
+    written, not of what woke a binding; one test for each rule leaves ways around it, so that uwui's kit of
+    tests goes through each way in; a secret cannot be kept by the tree in a widget that holds its own
+    text; a person's own removal of a row must be said; a layer closed by the person stays closed until its
+    program gives it no more.
+  - For E1c, to put to the owner beside its cases: a text given while a person types, with the gesture that
+    gives up; a type of uwui's for secrets; as whom a host's plain build acts, and how long a value stays
+    an agent's ([the draft](element-contract.md#2-what-an-agent-may-do), "Left open").
+  - For [M6d.10a2](#m6d10a--what-the-move-needs): no crate more nor less, and
+    [what the facade must give](element-contract.md#what-the-contract-asks-of-the-crates).
 
 ### E1c — The five other cases, Yuna, the decisions
 
@@ -5714,6 +5731,12 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   the measure that confirms games' interfaces, at the end of uwui's Stage 2; what the engine, Opium,
   Pluto's client, Slatty, Magnolia, Aerith, Hollow and Yuna ask, each placed in a stage of
   [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages).
+- **Decided too,** on 2026-12-27: Pluto first after Stage 1, on the desktop, on Android, then on the web, before
+  a game's interface and Slatty; the web among the 1.0's platforms
+  ([ADR-0398](adr/0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md)).
+- **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
+  [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
+  Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
   components ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md));
