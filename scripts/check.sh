@@ -134,9 +134,10 @@ if runs lint; then
     # it, then beside wgpu, for the test that compares both.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
-    # With Direct3D 12 itself, on Windows alone: elsewhere, the feature brings nothing and breaks
-    # nothing.
+    # With Direct3D 12 itself, on Windows alone, and with Metal itself, on macOS alone: elsewhere, the
+    # feature brings nothing and breaks nothing.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features d3d12 --all-targets -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
@@ -168,6 +169,12 @@ if runs lint; then
         --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
     # Left out of `--all-targets` by its `test = false`.
     cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
+    # The canvas and the display lists drawn with Metal itself (ADR-0400): without wgpu, then beside
+    # the other paths, then the comparisons with wgpu's as CI's macOS job names them, for a test
+    # whose features are not turned on is passed over without a word unless it is named.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets --target aarch64-apple-darwin -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,metal --all-targets --target aarch64-apple-darwin -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --test canvas_both --test drawing_both --target aarch64-apple-darwin -- -D warnings
 
     step "Rustdoc"
     # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).
@@ -177,8 +184,10 @@ if runs lint; then
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
     # Interfaces drawn with Vulkan itself (ADR-0400), beside wgpu.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
-    # And with Direct3D 12 itself, which Windows' build alone holds.
+    # And with Direct3D 12 itself, which Windows' build alone holds, and Metal itself, which macOS's
+    # alone does.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features d3d12 --target x86_64-pc-windows-msvc
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --no-default-features --features metal --target aarch64-apple-darwin
 
     step "Dependencies (licenses, advisories, sources)"
     cargo deny --locked check
@@ -202,21 +211,17 @@ if runs lint; then
         echo "uwui-render depends on the engine crates above"
         exit 1
     fi
-    # Drawing with Vulkan itself, it builds without wgpu, and the compiler of its shader enters no
-    # program (ADR-0400).
-    uwui_render_vulkan_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
-        --features vulkan -e normal --target all --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_vulkan_dependencies"; then
-        echo "uwui-render with Vulkan alone depends on the crates above"
-        exit 1
-    fi
-    # Nor with Direct3D 12 itself, whose programs of shaders are kept compiled.
-    uwui_render_d3d12_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
-        --features d3d12 -e normal,build --target x86_64-pc-windows-msvc --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_d3d12_dependencies"; then
-        echo "uwui-render with Direct3D 12 alone depends on the crates above"
-        exit 1
-    fi
+    # Drawing with Vulkan, Direct3D 12 or Metal itself, it builds without wgpu, and no compiler of
+    # shaders enters the program; with the last two, whose shaders are kept compiled, none is built
+    # either (ADR-0400).
+    for path in vulkan:normal d3d12:normal,build metal:normal,build; do
+        uwui_render_path_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
+            --features "${path%:*}" -e "${path#*:}" --target all --prefix none)
+        if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_path_dependencies"; then
+            echo "uwui-render with ${path%:*} alone depends on the crates above"
+            exit 1
+        fi
+    done
     # uwui-accesskit names no engine crate either, its tests none but slime-color, the color of a
     # color well, which leaves with uwui (ADR-0262).
     uwui_accesskit_dependencies=$(cargo tree --locked -p uwui-accesskit -e normal,dev --target all \
@@ -429,6 +434,9 @@ if runs headless; then
     # with the same layer (ADR-0400): the workspace's tests above ran them without it.
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         cargo test --locked -p uwui-desktop --lib -- gpu::
+    # The shader kept for Metal is still what naga writes: the one check of that path that needs no
+    # Mac. The others run in CI's macOS job.
+    cargo test --locked -p uwui-render --no-default-features --features metal --test shader_metal
 
     # A clock set is the one way short of a suspend to make the kernel cancel the notice of a
     # resume, and it needs root: CI's throwaway runners alone run it, never a person's machine

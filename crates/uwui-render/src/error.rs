@@ -21,8 +21,8 @@ pub enum Error {
     },
     /// A shader module was refused, usually because its WGSL does not compile. wgpu's path alone
     /// gives it, whose shader can be replaced. Elsewhere, a shader refused is its pipeline refused:
-    /// Vulkan and Direct3D 12 take shaders compiled before the program, and WebGPU says it of the
-    /// pipeline.
+    /// Vulkan, Direct3D 12 and Metal take shaders compiled before the program, and WebGPU says it of
+    /// the pipeline.
     #[error("shader `{label}` was rejected:\n{message}")]
     Shader {
         /// The label of the shader.
@@ -30,27 +30,29 @@ pub enum Error {
         /// wgpu's message, with the line and column of the error in the source.
         message: String,
     },
-    /// A render pipeline was refused, as Direct3D 12's shader compiler may refuse one whose
-    /// shader wgpu accepted, or a Vulkan driver's.
+    /// A render pipeline was refused, as Direct3D 12's shader compiler may refuse one whose shader
+    /// wgpu accepted, or a Vulkan driver's; or, with Metal, the library that holds its shader.
     #[error("render pipeline `{label}` was rejected:\n{message}")]
     Pipeline {
         /// The label of the pipeline.
         label: String,
-        /// The message of wgpu or of the browser, or what Vulkan's driver or Direct3D 12 answered.
+        /// The message of wgpu, or what Vulkan's driver, Direct3D 12, Metal or the browser answered.
         message: String,
     },
     /// The device is lost, as Vulkan's driver, Direct3D 12 or the browser said: nothing was recorded,
     /// and nothing that this renderer drew comes back. Its host drops the renderer, opens a device
-    /// again and makes another.
+    /// again and makes another. Metal says it of a frame alone, once the GPU has ended it
+    /// (`metal::ended`).
     #[error("the GPU device is lost")]
     DeviceLost,
     /// The device refused an object for a reason that is neither its memory nor its loss, or it
-    /// lacks what the renderer needs: nothing was created, and asking again gives the same.
+    /// lacks what the renderer needs: nothing was created, and asking again gives the same. Of a
+    /// frame that Metal ended in error (`metal::ended`), that frame alone is lost.
     #[error("the GPU refused `{label}`: {message}")]
     Refused {
         /// The label of what was refused.
         label: String,
-        /// What Vulkan's driver, Direct3D 12 or the browser answered, or what the device lacks.
+        /// What Vulkan's driver, Direct3D 12, Metal or the browser answered, or what the device lacks.
         message: String,
     },
 }

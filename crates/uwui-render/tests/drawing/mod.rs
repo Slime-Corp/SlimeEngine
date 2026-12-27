@@ -6,9 +6,10 @@
 //! program's content within it, none of it once maximized.
 //!
 //! These tests run once on each graphics interface that the crate draws display lists with, with the
-//! same expected values: `drawing_wgpu.rs`, `drawing_vulkan.rs`, `drawing_d3d12.rs` and
-//! `drawing_webgpu.rs` each hold this module, beside the tests of theirs alone, and name `interface` the
-//! host that opens a bare device of whatever the machine offers, as a host that is not the engine does.
+//! same expected values: `drawing_wgpu.rs`, `drawing_vulkan.rs`, `drawing_d3d12.rs`,
+//! `drawing_metal.rs` and `drawing_webgpu.rs` each hold this module, beside the tests of theirs alone,
+//! and name `interface` the host that opens a bare device of whatever the machine offers, as a host that
+//! is not the engine does.
 //!
 //! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
 //! says how.

@@ -1,11 +1,11 @@
 //! Display lists drawn with Direct3D 12 itself: the tests of `drawing/mod.rs`, which run on every
-//! graphics interface, and what the contract of `uwui_render::d3d12` says beside them of the glyphs'
-//! atlas, as `drawing_vulkan.rs` holds Vulkan's path to it: the frames in flight each read their own
-//! glyphs, while others come, take their room or their page; a frame never executed leaves the atlas
-//! true; the copies and the draws wait for one another; a steady frame makes nothing, copies no glyph
-//! and rasterizes nothing; each call that Direct3D can refuse, refused in turn, comes out as an error,
-//! leaks nothing, and leaves a renderer that draws the same list whole; a lost device is an error, and
-//! another renderer draws on a new one.
+//! graphics interface, those of `drawing/in_flight.rs`, which run on every one that records into its
+//! host's frames, and what the contract of `uwui_render::d3d12` says beside them of the glyphs' atlas,
+//! as `drawing_vulkan.rs` holds Vulkan's path to it: a page let go lives as long as a frame reads it,
+//! no longer; the copies and the draws wait for one another; a steady frame makes nothing and copies no
+//! glyph; each call that Direct3D can refuse, refused in turn, comes out as an error, leaks nothing, and
+//! leaves a renderer that draws the same list whole; a lost device is an error, and another renderer
+//! draws on a new one.
 //! Runs on a bare Direct3D 12 device of whatever adapter the machine offers, under the debug layer
 //! (`common/on_d3d12.rs`).
 #![cfg(windows)]
@@ -16,6 +16,8 @@ mod drawing;
 #[expect(dead_code, reason = "this file reads targets of floats alone")]
 #[path = "common/images.rs"]
 mod images;
+#[path = "drawing/in_flight.rs"]
+mod in_flight;
 #[path = "common/lists_on_d3d12.rs"]
 mod lists_on_d3d12;
 #[expect(
@@ -37,313 +39,63 @@ mod stand_in;
 #[path = "common/texts.rs"]
 mod texts;
 
-/// What `drawing/mod.rs` asks of the host of an interface.
+/// What `drawing/mod.rs` and `drawing/in_flight.rs` ask of the host of an interface.
 mod interface {
     pub use crate::lists_on_d3d12::{UiRenderer, ui_renderer};
-    pub use crate::on_d3d12::{Bare, Texture, TextureFormat, TextureView, view};
+    pub use crate::on_d3d12::{Bare, Recording, Texture, TextureFormat, TextureView, view};
 }
 
 use std::sync::Arc;
 
 use commands::{Command, Region, Resource, Turn};
-use drawing::{FORMAT, HEIGHT, Setup, WIDTH, crowding, emoji, reference, worst};
+use drawing::{FORMAT, HEIGHT, Setup, WIDTH, emoji, reference, worst};
 use images::now;
-use interface::{Bare, Texture, TextureFormat, TextureView, UiRenderer, ui_renderer, view};
-use on_d3d12::Recording;
-use slime_color::LinearColor;
+use in_flight::{COLORS_PAGE, Page, holds, read_back, recorded};
+use interface::{Bare, ui_renderer};
 use texts::{SCRIPTS, fonts, sentence, text_list};
-use uwui::Rect;
-use uwui::display::{DisplayList, ImageKey, ImageKind, ImagePrimitive, TextPrimitive};
-use uwui::text::{Fonts, TextLayout};
-use uwui_render::{ATLAS_PAGE_SIZE, Error, GLYPH_ATLAS_BUDGET, UiStats};
+use uwui_render::{ATLAS_PAGE_SIZE, Error, GLYPH_ATLAS_BUDGET};
 use windows::Win32::Graphics::Direct3D12::*;
 
-/// The memory of a page of coverage, and of one of colors.
-const COVERAGE_PAGE: u64 = 1 << 20;
-const COLORS_PAGE: u64 = 4 << 20;
-
-/// `layout`, white, recorded in a new frame over a target of its own.
-fn recorded(
-    ui: &mut UiRenderer,
-    gpu: &Bare,
-    fonts: &Fonts,
-    layout: &Arc<TextLayout>,
-    target: &Texture,
-) -> (Recording, UiStats) {
-    let mut frame = gpu.begin();
-    let list = text_list(layout, [0.0, 0.0]);
-    let stats = ui
-        .draw(&mut frame, fonts, &list, |_| None, target)
-        .expect("drawn");
-    assert_eq!(stats.left_out_glyphs, 0);
-    (frame, stats)
-}
-
-/// Fails unless `target` holds the white glyphs that `expected`, a [`reference`], says.
-fn holds(gpu: &Bare, target: &Texture, expected: &[f32], what: &str) {
-    let (difference, at) = worst(&gpu.read_floats(target), expected);
-    assert!(difference < 0.01, "{what}: {difference} at {at:?}");
-}
-
-#[test]
-fn glyphs_copied_while_two_frames_are_in_flight_are_drawn_by_each() {
-    let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::new(GLYPH_ATLAS_BUDGET);
-    // Each frame adds glyphs to one page of coverage, and the third one's emoji make a page of colors.
-    let layouts = [0, 1, 7].map(|script| Arc::new(sentence(&mut fonts, SCRIPTS[script], 1.0)));
-    let targets = layouts
-        .each_ref()
-        .map(|_| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    // All recorded, then all submitted: the first two are in flight as the third one's glyphs come.
-    let mut frames = Vec::new();
-    for (layout, target) in layouts.iter().zip(&targets) {
-        let (frame, stats) = recorded(&mut ui, &gpu, &fonts, layout, target);
-        assert!(stats.rasterized > 0);
-        frames.push(frame);
-    }
-    for frame in frames {
-        gpu.submit(frame);
-    }
-    for (layout, target) in layouts.iter().zip(&targets) {
-        let expected = reference(&fonts, layout, [0, 0]);
-        holds(&gpu, target, &expected, "a frame in flight");
-    }
-}
-
-/// An atlas of one page of coverage, which the glyphs of one frame fill, so that those of the next
-/// take their room while it is in flight, four times over.
 #[test]
 fn glyphs_take_the_room_of_others_that_frames_in_flight_still_read() {
-    let mut fonts = fonts();
     let gpu = Bare::new().recorded_through(commands::stand_in);
-    let Setup { mut ui, gpu } = Setup::on(gpu, COVERAGE_PAGE);
-    let layouts = crowding(&mut fonts);
-    let expected = layouts
-        .each_ref()
-        .map(|layout| reference(&fonts, layout, [0, 0]));
-    let targets = [(); 5].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    let mut frames = Vec::new();
-    for (index, target) in targets.iter().enumerate() {
-        let (frame, stats) = recorded(&mut ui, &gpu, &fonts, &layouts[index % 2], target);
-        assert!(
-            stats.rasterized > 0,
-            "the glyphs of the frame before the last left"
-        );
-        assert_eq!(stats.atlas_bytes, COVERAGE_PAGE);
+    in_flight::glyphs_take_the_room_of_others(gpu, || {
         // The glyphs that left are not copied again under those that took their room.
         lie_apart(&copied(&commands::take()).1);
-        frames.push(frame);
-    }
-    for frame in frames {
-        gpu.submit(frame);
-    }
-    for (index, target) in targets.iter().enumerate() {
-        holds(&gpu, target, &expected[index % 2], "a frame in flight");
-    }
+    });
 }
 
-/// An atlas that holds a page of colors or pages of coverage, and frames that ask for one, then for
-/// the other: the page let go lives as long as a frame that may read it is in flight, no longer.
 #[test]
 fn a_page_let_go_lives_until_the_frame_that_let_go_of_it_is_finished() {
-    let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::on(Bare::through(refusals::stand_in), COLORS_PAGE);
-    let english = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
-    let emoji = emoji(&mut fonts);
-    let layouts = [&english, &emoji, &emoji, &emoji];
-    let targets = layouts.map(|_| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    let (mut frames, mut live, mut bytes) = (Vec::new(), Vec::new(), Vec::new());
-    for (layout, target) in layouts.iter().zip(&targets).take(3) {
-        let (frame, stats) = recorded(&mut ui, &gpu, &fonts, layout, target);
-        frames.push(frame);
-        live.push(refusals::live());
-        bytes.push(stats.atlas_bytes);
-    }
-    assert_eq!(bytes, [COVERAGE_PAGE, COLORS_PAGE, COLORS_PAGE]);
+    let mut live = Vec::new();
+    in_flight::a_page_is_let_go_while_a_frame_that_reads_it_is_in_flight(
+        Bare::through(refusals::stand_in),
+        |_| live.push(refusals::live()),
+    );
     // The third frame takes a slot, as the second did, which made its page too: a texture, and the heap
     // of its descriptor.
     let slot = live[2] - live[1];
     assert_eq!(live[1] - live[0], slot + 2, "the page let go is kept");
-    for frame in frames {
-        gpu.submit(frame);
-    }
-    gpu.wait_idle();
-    let (frame, _) = recorded(&mut ui, &gpu, &fonts, layouts[3], &targets[3]);
-    assert_eq!(refusals::live(), live[2] - 2, "the page let go is gone");
-    gpu.submit(frame);
-    for (layout, target) in layouts.iter().zip(&targets) {
-        let expected = reference(&fonts, layout, [0, 0]);
-        holds(&gpu, target, &expected, "a frame in flight");
-    }
+    assert_eq!(live[3], live[2] - 2, "the page let go is gone");
 }
 
-#[test]
-fn a_frame_abandoned_after_it_copied_glyphs_leaves_them_to_the_next() {
-    let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::new(GLYPH_ATLAS_BUDGET);
-    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
-    let targets = [(); 2].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    let (frame, stats) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[0]);
-    assert!(stats.rasterized > 0);
-    ui.abandon(frame);
-    let (frame, stats) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[1]);
-    assert_eq!(
-        stats.rasterized, 0,
-        "their images are kept, and copied again"
-    );
-    gpu.submit(frame);
-    let expected = reference(&fonts, &layout, [0, 0]);
-    holds(&gpu, &targets[1], &expected, "the next frame");
-}
-
-/// As above, but the next frame that the GPU finishes draws no list: the glyphs are in no page yet.
-#[test]
-fn a_frame_abandoned_leaves_its_glyphs_to_copy_whatever_is_finished_since() {
-    let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::new(GLYPH_ATLAS_BUDGET);
-    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
-    let targets = [(); 2].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    let (frame, _) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[0]);
-    ui.abandon(frame);
-    gpu.submit(gpu.begin());
-    gpu.wait_idle();
-    let (frame, _) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[1]);
-    gpu.submit(frame);
-    let expected = reference(&fonts, &layout, [0, 0]);
-    holds(&gpu, &targets[1], &expected, "the next list");
-}
-
-/// Frames that are all dropped, each over the page of the one before: a page that no frame in flight
-/// reads is not kept until a frame is finished.
+/// A page that no frame in flight reads is not kept until a frame is finished.
 #[test]
 fn frames_abandoned_in_a_row_keep_no_page_of_one_another() {
-    let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::on(Bare::through(refusals::stand_in), COLORS_PAGE);
-    let layouts = [
-        Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0)),
-        emoji(&mut fonts),
-    ];
-    let target = gpu.target("own", WIDTH, HEIGHT, FORMAT);
-    let live = [(); 12].map(|()| {
-        for layout in &layouts {
-            let (frame, _) = recorded(&mut ui, &gpu, &fonts, layout, &target);
-            ui.abandon(frame);
-        }
-        refusals::live()
+    let mut live = Vec::new();
+    in_flight::frames_are_abandoned_in_a_row(Bare::through(refusals::stand_in), || {
+        live.push(refusals::live());
     });
     assert_eq!(live, [live[0]; 12]);
 }
 
-/// A frame of several draws, each letting go of the page that the one before reads, once every frame
-/// before is finished.
-#[test]
-fn a_page_let_go_by_a_draw_lives_as_long_as_the_frame_that_reads_it() {
-    let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::new(COLORS_PAGE);
-    let layouts = [
-        Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0)),
-        emoji(&mut fonts),
-    ];
-    let targets = [(); 4].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    gpu.wait_idle();
-    let mut frame = gpu.begin();
-    for (index, target) in targets.iter().enumerate() {
-        let list = text_list(&layouts[index % 2], [0.0, 0.0]);
-        ui.draw(&mut frame, &fonts, &list, |_| None, target)
-            .expect("drawn");
-    }
-    gpu.submit(frame);
-    for (index, target) in targets.iter().enumerate() {
-        let expected = reference(&fonts, &layouts[index % 2], [0, 0]);
-        holds(&gpu, target, &expected, "a draw of the frame");
-    }
-}
-
-/// Three frames, each of the eight choices of those that are abandoned, once all are recorded or
-/// before the next one is, then the same three texts again: where the frames add glyphs to a page,
-/// take the room of one another's, or let go of one another's page.
-#[test]
-fn frames_abandoned_leave_the_atlas_true_whichever_they_are() {
-    let mut fonts = fonts();
-    let gpu = Bare::new();
-    let [english, arabic] = [0, 1].map(|at| Arc::new(sentence(&mut fonts, SCRIPTS[at], 1.0)));
-    let emoji = emoji(&mut fonts);
-    let [first, second] = crowding(&mut fonts);
-    for (what, budget, layouts) in [
-        ("added", GLYPH_ATLAS_BUDGET, [&english, &arabic, &english]),
-        (
-            "in the room of others",
-            COVERAGE_PAGE,
-            [&first, &second, &first],
-        ),
-        ("in another page", COLORS_PAGE, [&english, &emoji, &english]),
-    ] {
-        let expected = layouts.map(|layout| reference(&fonts, layout, [0, 0]));
-        for (abandoned, at_once) in (0..8u32).flat_map(|some| [(some, false), (some, true)]) {
-            let Setup { mut ui, .. } = Setup::on(gpu.clone(), budget);
-            let targets = [(); 6].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-            let is_abandoned = |index: usize| abandoned & (1 << index) != 0;
-            let mut frames = Vec::new();
-            for (index, layout) in layouts.iter().enumerate() {
-                let (frame, _) = recorded(&mut ui, &gpu, &fonts, layout, &targets[index]);
-                if at_once && is_abandoned(index) {
-                    ui.abandon(frame);
-                } else {
-                    frames.push((index, frame));
-                }
-            }
-            let (dropped, kept): (Vec<_>, Vec<_>) = frames
-                .into_iter()
-                .partition(|&(index, _)| is_abandoned(index));
-            for (_, frame) in dropped {
-                ui.abandon(frame);
-            }
-            for (_, frame) in kept {
-                gpu.submit(frame);
-            }
-            for (index, layout) in layouts.iter().enumerate() {
-                let (frame, _) = recorded(&mut ui, &gpu, &fonts, layout, &targets[3 + index]);
-                gpu.submit(frame);
-            }
-            for (index, target) in targets.iter().enumerate() {
-                if index >= 3 || !is_abandoned(index) {
-                    let what = format!("{what}, {abandoned:#b} abandoned, frame {index}");
-                    holds(&gpu, target, &expected[index % 3], &what);
-                }
-            }
-        }
-    }
-}
-
-/// A list whose clips hide its text gives the atlas glyphs, and the GPU nothing to do.
 #[test]
 fn a_list_that_draws_nothing_records_nothing_and_leaves_its_glyphs_to_the_next() {
-    let mut fonts = fonts();
     let gpu = Bare::new().recorded_through(commands::stand_in);
-    let Setup { mut ui, gpu } = Setup::on(gpu, GLYPH_ATLAS_BUDGET);
-    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
-    let mut hidden = DisplayList::new();
-    hidden.push(
-        TextPrimitive {
-            origin: [0.0, 0.0],
-            layout: Arc::clone(&layout),
-            color: LinearColor::WHITE,
-        },
-        Some(Rect::new(0.0, 0.0, 0.0, 0.0)),
-    );
-    let targets = [(); 2].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
-    let stats = gpu
-        .record(|frame| ui.draw(frame, &fonts, &hidden, |_| None, &targets[0]))
-        .expect("drawn");
-    assert_eq!((stats.canvas.items, stats.canvas.passes), (0, 0));
-    assert!(stats.rasterized > 0);
-    let recorded_for_nothing = commands::take();
-    assert!(recorded_for_nothing.is_empty(), "{recorded_for_nothing:?}");
-    let (frame, stats) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[1]);
-    assert_eq!(stats.rasterized, 0);
-    gpu.submit(frame);
-    let expected = reference(&fonts, &layout, [0, 0]);
-    holds(&gpu, &targets[1], &expected, "the next list");
+    in_flight::a_list_that_draws_nothing_leaves_its_glyphs_to_the_next(gpu, || {
+        let recorded_for_nothing = commands::take();
+        assert!(recorded_for_nothing.is_empty(), "{recorded_for_nothing:?}");
+    });
 }
 
 /// The state of a page but while a draw copies into it.
@@ -495,96 +247,20 @@ fn copies_wait_for_the_draws_before_and_the_draws_after_for_them() {
     }
 }
 
-/// An image of the program's, and a list that draws it beside texts, `down` pixels lower.
-struct Page {
-    layouts: Vec<Arc<TextLayout>>,
-    image: TextureView,
-}
-
-impl Page {
-    fn new(gpu: &Bare, layouts: Vec<Arc<TextLayout>>) -> Self {
-        let texels = [90, 160, 30, 200];
-        let texture = gpu.texture("image", 1, 1, TextureFormat::Rgba8UnormSrgb, &texels);
-        Self {
-            layouts,
-            image: view(&texture),
-        }
-    }
-
-    fn list(&self, down: f32) -> DisplayList {
-        let mut list = DisplayList::new();
-        list.push(
-            ImagePrimitive {
-                rect: Rect::new(500.0, down, 100.0, 40.0),
-                image: ImageKey(1),
-                part: Rect::new(0.0, 0.0, 1.0, 1.0),
-                kind: ImageKind::Color,
-                color: LinearColor::WHITE,
-            },
-            None,
-        );
-        for (index, layout) in self.layouts.iter().enumerate() {
-            list.push(
-                TextPrimitive {
-                    origin: [4.0 * index as f32, 30.0 * index as f32 + down],
-                    layout: Arc::clone(layout),
-                    color: LinearColor::rgba(0.9, 0.7, 0.2, 0.8),
-                },
-                None,
-            );
-        }
-        list
-    }
-}
-
-/// A page that scrolls, with two frames in flight, as a host that waits for the frame before the
-/// last: once each slot has grown and a frame that copied the glyphs is finished, a draw asks whether
-/// the device is there, copies its items and records its pass.
+/// Once each slot has grown and a frame that copied the glyphs is finished, a draw asks whether the
+/// device is there, copies its items and records its pass.
 #[test]
 fn a_steady_frame_makes_nothing_copies_no_glyph_and_rasterizes_nothing() {
-    let mut fonts = fonts();
     let gpu = Bare::through(refusals::stand_in).recorded_through(commands::stand_in);
-    let Setup { mut ui, .. } = Setup::on(gpu.clone(), GLYPH_ATLAS_BUDGET);
-    let layouts = [0, 1, 5, 7].map(|at| Arc::new(sentence(&mut fonts, SCRIPTS[at], 1.0)));
-    let page = Page::new(&gpu, layouts.to_vec());
-    let target = gpu.target("steady", WIDTH, HEIGHT, FORMAT);
-    let mut earlier = None;
     let mut called = Vec::new();
-    for frame in 0..24 {
-        let mut now = gpu.begin();
-        let list = page.list((frame * 7 % 40) as f32);
-        let stats = ui
-            .draw(&mut now, &fonts, &list, |_| Some(&page.image), &target)
-            .expect("drawn");
-        // The frame before is submitted once this one is recorded: two are always in flight.
-        if let Some(earlier) = earlier.replace(now) {
-            gpu.submit(earlier);
-        }
-        gpu.wait_idle();
+    in_flight::a_page_scrolls(gpu, |frame| {
         let (calls, commands) = (refusals::take_calls(), commands::take());
-        assert_eq!(stats.atlas_bytes, COVERAGE_PAGE + COLORS_PAGE);
-        if frame < 12 {
-            continue;
+        if frame >= 12 {
+            called.extend(calls);
+            copies_no_glyph(&commands);
         }
-        called.extend(calls);
-        assert_eq!((stats.rasterized, stats.left_out_glyphs), (0, 0));
-        copies_no_glyph(&commands);
-    }
-    gpu.submit(earlier.expect("the last frame"));
+    });
     assert_eq!(called, ["GetDeviceRemovedReason"; 12]);
-}
-
-/// `page`'s list drawn over a target of its own, read back.
-fn read_back(
-    ui: &mut UiRenderer,
-    gpu: &Bare,
-    fonts: &Fonts,
-    page: &Page,
-) -> Result<Vec<u8>, Error> {
-    let target = gpu.target("own", WIDTH, HEIGHT, FORMAT);
-    let list = page.list(3.0);
-    gpu.record(|frame| ui.draw(frame, fonts, &list, |_| Some(&page.image), &target))?;
-    Ok(gpu.read_bytes_of(&target))
 }
 
 /// Two draws, of which the second makes pages in an atlas that has room, or that lets go of the first

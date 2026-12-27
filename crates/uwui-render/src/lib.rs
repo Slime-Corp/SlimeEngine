@@ -2,17 +2,20 @@
 // A public enumeration may gain cases without breaking a program; one closed by nature says why
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
+// `d3d12` draws on Windows alone, `metal` on macOS alone and `webgpu` on the web alone: elsewhere,
+// they change nothing.
 #![cfg_attr(
     not(any(
         feature = "wgpu",
         feature = "vulkan",
         all(feature = "d3d12", windows),
+        all(feature = "metal", target_os = "macos"),
         all(feature = "webgpu", target_family = "wasm")
     )),
     expect(
         dead_code,
-        reason = "`d3d12` draws on Windows alone, `webgpu` on the web alone: elsewhere, no renderer \
-                  reads the canvas, the lists nor the atlas"
+        reason = "no path is built on this system: no renderer reads the canvas, the lists nor the \
+                  atlas here"
     )
 )]
 
@@ -20,11 +23,12 @@
     feature = "wgpu",
     feature = "vulkan",
     feature = "d3d12",
+    feature = "metal",
     feature = "webgpu"
 )))]
 compile_error!(
-    "uwui-render draws with wgpu, with Vulkan, on Windows with Direct3D 12, or on the web with \
-     WebGPU: turn on its feature `wgpu`, `vulkan`, `d3d12` or `webgpu`"
+    "uwui-render draws with wgpu, Vulkan, Direct3D 12, Metal or WebGPU: turn on its feature `wgpu`, \
+     `vulkan`, `d3d12`, `metal` or `webgpu`"
 );
 
 mod atlas;
@@ -35,6 +39,8 @@ mod display_list;
 mod error;
 #[cfg(feature = "wgpu")]
 mod gpu;
+#[cfg(all(feature = "metal", target_os = "macos"))]
+pub mod metal;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
 #[cfg(all(feature = "webgpu", target_family = "wasm"))]
@@ -76,6 +82,11 @@ mod threads {
         {
             send_and_sync::<d3d12::CanvasRenderer>();
             send_and_sync::<d3d12::UiRenderer>();
+        }
+        #[cfg(all(feature = "metal", target_os = "macos"))]
+        {
+            send_and_sync::<metal::CanvasRenderer>();
+            send_and_sync::<metal::UiRenderer>();
         }
     }
 }

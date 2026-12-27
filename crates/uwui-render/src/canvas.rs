@@ -14,10 +14,11 @@
 //! all recording for a host that submits
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): `CanvasRenderer`,
 //! here, with wgpu (`wgpu`, on by default), `vulkan::CanvasRenderer` with Vulkan itself (`vulkan`),
-//! `d3d12::CanvasRenderer` with Direct3D 12 itself (`d3d12`, on Windows) and `webgpu::CanvasRenderer`
-//! with the browser's WebGPU itself (`webgpu`, on the web). What does not depend on the graphics
-//! interface is in `canvas.rs`, which knows no GPU, and is written once: the shapes, the items, the
-//! bytes that the shader reads and the draws that they take (`Drawn`).
+//! `d3d12::CanvasRenderer` with Direct3D 12 itself (`d3d12`, on Windows), `metal::CanvasRenderer`
+//! with Metal itself (`metal`, on macOS) and `webgpu::CanvasRenderer` with the browser's WebGPU itself
+//! (`webgpu`, on the web). What does not depend on the graphics interface is in `canvas.rs`, which
+//! knows no GPU, and is written once: the shapes, the items, the bytes that the shader reads and the
+//! draws that they take (`Drawn`).
 //!
 //! [`ImagePart`] and the writer of values as bytes, `push_f32s`, mirror `slime-render`'s:
 //! `uwui-render` leaves the engine's repository with uwui, and cannot depend on its renderer
@@ -28,6 +29,7 @@ mod on_wgpu;
 #[cfg(any(
     feature = "vulkan",
     all(feature = "d3d12", windows),
+    all(feature = "metal", target_os = "macos"),
     all(feature = "webgpu", target_family = "wasm")
 ))]
 pub(crate) mod slots;
@@ -673,6 +675,7 @@ impl Drawn<'_> {
     #[cfg(any(
         feature = "vulkan",
         all(feature = "d3d12", windows),
+        all(feature = "metal", target_os = "macos"),
         all(feature = "webgpu", target_family = "wasm")
     ))]
     pub(crate) fn draws(&self) -> bool {
@@ -973,6 +976,7 @@ pub enum TargetFormat {
 #[cfg(any(
     feature = "vulkan",
     all(feature = "d3d12", windows),
+    all(feature = "metal", target_os = "macos"),
     all(feature = "webgpu", target_family = "wasm")
 ))]
 impl TargetFormat {
@@ -999,7 +1003,7 @@ pub struct CanvasStats {
     /// few canvases ago, which is not this frame's total where it draws several; none where the
     /// device does not time passes (wgpu's `TIMESTAMP_QUERY`, a queue family of Vulkan's without
     /// timestamps, a host of Direct3D 12's that has none timed, a browser without
-    /// `timestamp-query`).
+    /// `timestamp-query`), and with Metal itself.
     pub gpu_time: Option<Duration>,
 }
 
@@ -1058,5 +1062,86 @@ fn store_bytes(items: &[Item], encode: bool) -> Vec<u8> {
 fn push_f32s(bytes: &mut Vec<u8>, values: &[f32]) {
     for value in values {
         bytes.extend_from_slice(&value.to_le_bytes());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The shader kept for Metal checks none of its reads of the store (`tests/shader_metal.rs`):
+    /// each must lie within what is written.
+    #[test]
+    fn the_shader_reads_nothing_past_the_store() {
+        let mut canvas = Canvas::new();
+        let rect = PixelRect::new(8.0, 8.0, 40.0, 40.0);
+        let shadow = CanvasShadow {
+            rect,
+            radii: [6.0; 4],
+            color: LinearColor::BLACK,
+            offset: [0.0, 2.0],
+            blur: 8.0,
+            spread: 1.0,
+            covered: true,
+            clip: None,
+        };
+        canvas.draw_window(&CanvasWindow {
+            rect,
+            radii: [6.0; 4],
+            background: LinearColor::WHITE,
+            shadows: &[shadow],
+            bounds: PixelRect::new(0.0, 0.0, 64.0, 64.0),
+        });
+        canvas.draw_shadow(&shadow);
+        canvas.draw_box(&CanvasBox {
+            rect,
+            radii: [0.0; 4],
+            fill: LinearColor::WHITE,
+            border_width: 1.0,
+            border: LinearColor::BLACK,
+            clip: None,
+        });
+        canvas.draw_gradient(&CanvasGradient {
+            rect,
+            radii: [0.0; 4],
+            corners: [LinearColor::WHITE; 4],
+            clip: None,
+        });
+        for (index, kind) in [(0, ImageKind::Coverage), (1, ImageKind::Color)] {
+            canvas.draw_image(&ImageQuad {
+                rect,
+                image: ImageId(index),
+                part: ImagePart::WHOLE,
+                kind,
+                color: LinearColor::WHITE,
+                clip: None,
+            });
+        }
+        // Whole, then cut by a store that holds fewer items than it draws.
+        for max_items in [MAX_CANVAS_ITEMS, 3] {
+            let drawn = canvas.drawn(max_items, 2);
+            let store = drawn.store(true);
+            let words: Vec<[u32; 4]> = store
+                .as_chunks::<16>()
+                .0
+                .iter()
+                .map(|word| {
+                    let values = word.as_chunks::<4>().0;
+                    std::array::from_fn(|at| u32::from_le_bytes(values[at]))
+                })
+                .collect();
+            let frame = drawn.frame([64, 64], true);
+            let transforms = u32::from_le_bytes(frame[12..16].try_into().expect("a word"));
+            let item_words = (ITEM_SIZE / WORD_SIZE) as u32;
+            for batch in &drawn.batches {
+                for item in batch.items.clone() {
+                    // Its last word is its kind, which names its transform.
+                    let last = item * item_words + item_words - 1;
+                    assert!(last < transforms, "item {item} of {max_items}");
+                    let transform = transforms + words[last as usize][1] * 2;
+                    assert!((transform as usize + 1) < words.len(), "item {item}");
+                }
+            }
+        }
     }
 }
