@@ -669,7 +669,40 @@ impl Surface {
 
 #[cfg(all(test, any(target_os = "linux", windows)))]
 mod tests {
+    use uwui::display::Primitive;
+    use uwui::host::{TargetId, TargetSize};
+    use uwui::tree::{Element, RootSettings, Ui};
+
     use super::*;
+
+    /// An interface of `size` which says a few words, with its fonts, and the list that draws them.
+    pub(super) fn words(size: [u32; 2]) -> (Ui, DisplayList) {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../uwui/tests/fonts/NotoSans.ttf"
+        );
+        let mut fonts = Fonts::new();
+        fonts
+            .register(std::fs::read(path).expect("the test font"))
+            .expect("a font");
+        let mut ui = Ui::new(fonts);
+        let size = TargetSize::new(size, 1.0).expect("a size");
+        ui.set_target_size(TargetId::MAIN, size);
+        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
+        ui.build(root, 0, |children| {
+            let words = Element::label("A few words");
+            let words = words.style(|style| style.fonts(vec!["Noto Sans".to_owned()]));
+            children.add("words", words, |_| {});
+        });
+        let (list, _) = ui.frame(TargetId::MAIN);
+        // Without a font that has its letters, a text is in the list and draws nothing.
+        let drawn = list.items().iter().any(|item| match &item.primitive {
+            Primitive::Text(text) => text.layout.runs().iter().any(|run| !run.glyphs.is_empty()),
+            _ => false,
+        });
+        assert!(drawn, "the words have glyphs");
+        (ui, list)
+    }
 
     #[test]
     fn the_preference_is_named_low_or_high() {

@@ -4,9 +4,9 @@
 
 use std::sync::atomic::Ordering;
 
-use uwui::host::{TargetId, TargetSize};
-use uwui::tree::{Element, RootSettings, Ui};
+use uwui::tree::Ui;
 
+use super::super::tests::words;
 use super::super::{Configured, Taken};
 use super::validation::Heard;
 use super::*;
@@ -32,15 +32,7 @@ impl Nowhere {
         let platform = ext::headless_surface::NAME;
         let instance = instance::Instance::with(platform, maintenance, Heard::clone(&heard))
             .expect("Vulkan starts; CONTRIBUTING.md lists the drivers");
-        let mut ui = Ui::new(Fonts::new());
-        let size = TargetSize::new(SIZE, 1.0).expect("a size");
-        ui.set_target_size(TargetId::MAIN, size);
-        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
-        ui.build(root, 0, |children| {
-            children.add("words", Element::label("A few words"), |_| {});
-        });
-        let (list, _) = ui.frame(TargetId::MAIN);
-        assert!(!list.is_empty(), "the words are drawn");
+        let (ui, list) = words(SIZE);
         Self {
             ui,
             list,

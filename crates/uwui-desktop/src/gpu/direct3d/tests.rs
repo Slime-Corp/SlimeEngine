@@ -8,8 +8,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use raw_window_handle::{Win32WindowHandle, WindowsDisplayHandle};
-use uwui::host::{TargetId, TargetSize, WindowFrame};
-use uwui::tree::{Element, RootSettings, Ui};
+use uwui::host::{TargetId, WindowFrame};
+use uwui::tree::Ui;
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_FENCE_FLAG_NONE, ID3D12CommandQueue, ID3D12Fence, ID3D12Resource,
 };
@@ -24,6 +24,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use windows_sys::w;
 
+use super::super::tests::words;
 use super::super::{Configured, FRAMES, LAST_PATIENCE, Taken};
 use super::debug_layer::TOLD;
 use super::*;
@@ -119,15 +120,7 @@ impl Desk {
         static ALONE: Mutex<()> = Mutex::new(());
         let alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
         TOLD.store(0, Ordering::Relaxed);
-        let mut ui = Ui::new(Fonts::new());
-        let size = TargetSize::new(SIZE, 1.0).expect("a size");
-        ui.set_target_size(TargetId::MAIN, size);
-        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
-        ui.build(root, 0, |children| {
-            children.add("words", Element::label("A few words"), |_| {});
-        });
-        let (list, _) = ui.frame(TargetId::MAIN);
-        assert!(!list.is_empty(), "the words are drawn");
+        let (mut ui, list) = words(SIZE);
         let mut frame = WindowFrame::new("a window");
         frame.platform_frame = true;
         ui.set_window_frame(TargetId::MAIN, Some(frame));
@@ -486,8 +479,7 @@ fn a_window_that_grew_shows_its_image_as_it_was() {
     let plain = |pixel: &[u8; 3]| {
         std::iter::zip(pixel, color).all(|(&is, was)| (f32::from(is) - was).abs() < 1.5)
     };
-    // What shows of `size` pixels, once the words do and the pixel at `place` has the window's color:
-    // Windows may show that color alone before the image.
+    // What shows of `size` pixels, once the words do and the pixel at `place` has the window's color.
     let shown = |size: [u32; 2], place: [u32; 2]| {
         let start = Instant::now();
         loop {
