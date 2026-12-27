@@ -8,10 +8,8 @@ compile_error!(
     "uwui-render draws with wgpu or with Vulkan: turn on its feature `wgpu` or `vulkan`"
 );
 
-#[cfg(feature = "wgpu")]
 mod atlas;
 pub mod canvas;
-#[cfg(feature = "wgpu")]
 mod display_list;
 mod error;
 #[cfg(feature = "wgpu")]
@@ -19,10 +17,10 @@ mod gpu;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
 
-#[cfg(feature = "wgpu")]
 pub use atlas::{ATLAS_PAGE_SIZE, GLYPH_ATLAS_BUDGET};
 #[cfg(feature = "wgpu")]
-pub use display_list::{UiRenderer, UiStats};
+pub use display_list::UiRenderer;
+pub use display_list::UiStats;
 pub use error::Error;
 #[cfg(feature = "wgpu")]
 pub use gpu::DrawContext;
@@ -39,14 +37,17 @@ mod threads {
     fn a_canvas_and_the_renderers_can_be_shared_between_threads() {
         send_and_sync::<canvas::Canvas>();
         send_and_sync::<canvas::CanvasStats>();
+        send_and_sync::<UiStats>();
         send_and_sync::<Error>();
         #[cfg(feature = "wgpu")]
         {
             send_and_sync::<canvas::CanvasRenderer>();
             send_and_sync::<UiRenderer>();
-            send_and_sync::<UiStats>();
         }
         #[cfg(feature = "vulkan")]
-        send_and_sync::<vulkan::CanvasRenderer>();
+        {
+            send_and_sync::<vulkan::CanvasRenderer>();
+            send_and_sync::<vulkan::UiRenderer>();
+        }
     }
 }

@@ -122,7 +122,7 @@ if runs lint; then
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
-    # uwui's canvas drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400):
+    # uwui's interfaces drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400):
     # without wgpu, as its programs are to build it, then beside wgpu, for the test that compares both.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
@@ -163,7 +163,7 @@ if runs lint; then
     # The editor's look, which only the examples' dev-dependency turns on, and so the workspace's
     # documentation leaves out (ADR-0148).
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
-    # The canvas drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400).
+    # Interfaces drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400).
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
 
     step "Dependencies (licenses, advisories, sources)"
@@ -389,10 +389,11 @@ if runs headless; then
     # that turns them on also turns on in the engine (feature unification): the renderer and the
     # world must keep them.
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p slime-render -p slime-world --features glam/debug-glam-assert
-    # uwui's canvas drawn with Vulkan itself, beside wgpu's path and compared with it, then without
-    # wgpu in the build (ADR-0400): with Vulkan's validation layer, any message of which fails a test.
+    # uwui's canvas and display lists drawn with Vulkan itself, beside wgpu's path and compared with
+    # it, then without wgpu in the build (ADR-0400): with Vulkan's validation layer, any message of
+    # which fails a test.
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p uwui-render --features vulkan --test canvas_both
+        cargo test --locked -p uwui-render --features vulkan --test canvas_both --test drawing_both
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         cargo test --locked -p uwui-render --no-default-features --features vulkan
 
