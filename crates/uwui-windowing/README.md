@@ -11,8 +11,8 @@ through `objc2`'s bindings
 [ADR-0311](../../docs/adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md),
 [ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
 [ADR-0342](../../docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md)).
-Its name is provisional, until M6d.10a names uwui's crates; it leaves with uwui at M6d.11, under
-MIT OR Apache-2.0, and becomes a crate that others use after uwui's 1.0, when the engine moves
+It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
+([ADR-0407](../../docs/adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)), and becomes a crate that others use after uwui's 1.0, when the engine moves
 onto it.
 
 ## Role

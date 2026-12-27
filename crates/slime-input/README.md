@@ -23,6 +23,9 @@ the window's platform layer (`slime-platform`), which translates winit's events 
   them. `KeyCode::name` and `KeyCode::from_name`, and `NamedKey`'s, give each as text and back, as
   the tools of the development channel name keys.
 
+It leaves with uwui at M6d.11, as the module `input` of a new crate, `uwui-types`
+(`docs/adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md`).
+
 ## Depends on
 
 Nothing but the standard library.

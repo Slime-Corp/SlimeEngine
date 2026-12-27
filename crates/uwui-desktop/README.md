@@ -6,8 +6,8 @@ platform's signal and none at rest
 [ADR-0271](../../docs/adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)).
 It speaks each platform itself, not through winit, through its platform layer, `uwui-windowing`:
 Wayland, X11, Windows and macOS.
-Its name is provisional, until M6d.10a names uwui's crates; it leaves with uwui at M6d.11, under
-MIT OR Apache-2.0.
+It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
+([ADR-0407](../../docs/adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)).
 
 ## Role
 
