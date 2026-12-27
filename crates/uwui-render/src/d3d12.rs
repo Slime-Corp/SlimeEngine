@@ -421,7 +421,9 @@ impl CanvasRenderer {
         let made = unsafe { resource.GetDesc() };
         let size = target_size(self.format, target.format, &made);
         let (frame, finished) = (context.frame, context.finished);
-        let (drawn, stats) = self.slots.begin(canvas, images.len(), frame, finished)?;
+        let (drawn, stats) = self
+            .slots
+            .begin(canvas, images.len(), false, frame, finished)?;
         if stats.passes == 0 {
             return Ok(stats);
         }

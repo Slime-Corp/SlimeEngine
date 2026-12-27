@@ -664,7 +664,7 @@ impl Drawn<'_> {
         self.batches.iter().any(|batch| batch.replaces)
     }
 
-    /// Whether it draws anything: an item, or a window's color.
+    /// Whether it draws anything: an item, or a color over the whole target.
     #[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
     pub(crate) fn draws(&self) -> bool {
         self.count() > 0 || self.clear.is_some()

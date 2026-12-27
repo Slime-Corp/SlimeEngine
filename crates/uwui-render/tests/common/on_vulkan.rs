@@ -554,6 +554,7 @@ impl Bare {
             memory,
             size: [width, height],
             claimed: Cell::new([width, height]),
+            fresh: Cell::new(false),
             format,
             samples,
             last: Cell::new(Use::NONE),
@@ -827,6 +828,8 @@ struct Allocated {
     size: [u32; 2],
     /// The size that a renderer is told.
     claimed: Cell<[u32; 2]>,
+    /// Whether a renderer is told that it holds nothing to keep.
+    fresh: Cell<bool>,
     format: TextureFormat,
     samples: u32,
     /// How the last command recorded uses it.
@@ -849,12 +852,18 @@ impl Texture {
             width: self.0.claimed.get()[0],
             height: self.0.claimed.get()[1],
             samples: self.0.samples,
+            fresh: self.0.fresh.get(),
         }
     }
 
     /// Has renderers told another size than the image's.
     pub fn claim(&self, size: [u32; 2]) {
         self.0.claimed.set(size);
+    }
+
+    /// Has renderers told that the image holds nothing to keep.
+    pub fn renew(&self) {
+        self.0.fresh.set(true);
     }
 }
 

@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use slime_color::LinearColor;
+
 use super::{Canvas, CanvasStats, Drawn, MAX_CANVAS_ITEMS};
 use crate::error::Error;
 
@@ -70,8 +72,9 @@ impl<Held: Hold> Slots<Held> {
 
     /// Begins a draw of `canvas` in the frame `frame`, given `images` images, once the slots of the
     /// frames up to `finished`, the last that the GPU has finished, are free: what it draws, and what
-    /// it says of it. A canvas that draws nothing takes no pass ([`CanvasStats::passes`]), and its
-    /// draw ends there.
+    /// it says of it. Where the target is `fresh`, holding nothing to keep, the pass clears it first,
+    /// to opaque black unless the canvas gives its window's color. A canvas that draws nothing takes
+    /// no pass otherwise ([`CanvasStats::passes`]), and its draw ends there.
     ///
     /// # Errors
     ///
@@ -84,6 +87,7 @@ impl<Held: Hold> Slots<Held> {
         &mut self,
         canvas: &'c Canvas,
         images: usize,
+        fresh: bool,
         frame: u64,
         finished: u64,
     ) -> Result<(Drawn<'c>, CanvasStats), Error> {
@@ -92,7 +96,10 @@ impl<Held: Hold> Slots<Held> {
             "a canvas is drawn in the frame {frame}, which the GPU has finished: the last one is \
              {finished}"
         );
-        let drawn = canvas.drawn(MAX_CANVAS_ITEMS, images);
+        let mut drawn = canvas.drawn(MAX_CANVAS_ITEMS, images);
+        if fresh {
+            drawn.clear.get_or_insert(LinearColor::rgb(0.0, 0.0, 0.0));
+        }
         drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
         self.finish(finished)?;
         let stats = CanvasStats {
