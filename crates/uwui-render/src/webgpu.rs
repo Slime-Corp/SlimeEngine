@@ -122,9 +122,7 @@ use std::time::Duration;
 use wasm_bindgen::JsValue;
 
 use crate::canvas::slots::{Hold, Slots, fits};
-use crate::canvas::{
-    Canvas, CanvasStats, ITEM_VERTICES, ImageId, MAX_CANVAS_ITEMS, check_target, grown_size,
-};
+use crate::canvas::{Canvas, CanvasStats, ITEM_VERTICES, ImageId, check_target, grown_size};
 use crate::error::Error;
 use display_list::Page;
 use gpu::{Gpu, Memory, thrown};
@@ -152,6 +150,23 @@ fn name(format: TargetFormat) -> &'static str {
     }
 }
 
+/// What a canvas is drawn into: the first level and layer of a texture of two dimensions, of the
+/// device lent, whose size, format and samples are read from it.
+///
+/// It allows `RENDER_ATTACHMENT`, and, of an sRGB format, views in that format without sRGB
+/// (`viewFormats`). A canvas element's texture, `bgra8unorm` or `rgba8unorm`, needs nothing.
+#[derive(Clone, Debug)]
+pub struct Target {
+    /// The texture.
+    pub texture: Texture,
+    /// Whether it holds nothing to keep, as the texture that a host has just taken from its canvas
+    /// element (`getCurrentTexture`), which the browser gives empty: the draw's pass clears it first,
+    /// to opaque black, or to its window's color for a canvas that draws a window. Otherwise the canvas
+    /// is drawn over what it holds. A pass that clears spares a GPU that draws by tiles from reading
+    /// the whole target first.
+    pub fresh: bool,
+}
+
 /// What a draw records with.
 #[derive(Clone, Debug)]
 pub struct DrawContext {
@@ -174,7 +189,6 @@ pub struct CanvasRenderer {
     /// The largest target that the device draws into, in pixels a side.
     largest_target: u32,
     format: TargetFormat,
-    warned_of_items: bool,
 }
 
 impl CanvasRenderer {
@@ -193,24 +207,20 @@ impl CanvasRenderer {
             largest_target: gpu.largest(),
             gpu,
             format,
-            warned_of_items: false,
         })
     }
 
     /// Records `canvas`, drawn over what `target` holds, into `context`'s encoder, in a pass of its
-    /// own; a canvas that draws a window clears the target first. `images` are the images that its
-    /// quads name by their index ([`ImageId`]): of one channel, how much of each texel a shape
-    /// covers, drawn in a color ([`ImageKind::Coverage`]); of colors, drawn as they are
-    /// ([`ImageKind::Color`]), not multiplied by their alpha, decoded first if the view is sRGB.
-    /// Texels are filtered before they are multiplied by their alpha: a transparent texel beside an
-    /// opaque one should hold its color, or the edge between them darkens. [`TargetFormat`] says
-    /// how colors mix in each format.
+    /// own; a canvas that draws a window clears the target first, as every canvas does a target that
+    /// holds nothing to keep ([`Target::fresh`]). `images` are the images that its quads name by their
+    /// index ([`ImageId`]): of one channel, how much of each texel a shape covers, drawn in a color
+    /// ([`ImageKind::Coverage`]); of colors, drawn as they are ([`ImageKind::Color`]), not multiplied
+    /// by their alpha, decoded first if the view is sRGB. Texels are filtered before they are
+    /// multiplied by their alpha: a transparent texel beside an opaque one should hold its color, or
+    /// the edge between them darkens. [`TargetFormat`] says how colors mix in each format.
     ///
-    /// `target` is a texture of two dimensions, whose first level and layer are drawn into. It
-    /// allows `RENDER_ATTACHMENT`, and, of an sRGB format, views in that format without sRGB
-    /// (`viewFormats`), as a canvas element's, `bgra8unorm` or `rgba8unorm`, needs none. An image
-    /// is a view of two dimensions, of a format that the device filters, of a texture that allows
-    /// `TEXTURE_BINDING` and is not the target.
+    /// An image is a view of two dimensions, of a format that the device filters, of a texture that
+    /// allows `TEXTURE_BINDING` and is not the target.
     ///
     /// Returns what it drew, and the GPU time of an earlier canvas, the latest that came back.
     ///
@@ -236,7 +246,7 @@ impl CanvasRenderer {
         context: &DrawContext,
         canvas: &Canvas,
         images: &[TextureView],
-        target: &Texture,
+        target: &Target,
     ) -> Result<CanvasStats, Error> {
         let images = images.iter().map(|view| JsValue::clone(view)).collect();
         self.record(context, canvas, images, Vec::new(), target)
@@ -250,10 +260,13 @@ impl CanvasRenderer {
         canvas: &Canvas,
         images: Vec<JsValue>,
         pages: Vec<Rc<Page>>,
-        target: &Texture,
+        target: &Target,
     ) -> Result<CanvasStats, Error> {
         let mut said = [0; 3];
-        let other = self.gpu.target(target, &mut said).map_err(thrown)?;
+        let other = self
+            .gpu
+            .target(&target.texture, &mut said)
+            .map_err(thrown)?;
         let [width, height, samples] = said;
         let format = name(self.format);
         check_target(format, other.as_deref().unwrap_or(format), samples);
@@ -271,28 +284,17 @@ impl CanvasRenderer {
                 ),
             });
         }
-        assert!(
-            context.frame > context.finished,
-            "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
-            context.frame,
-            context.finished
-        );
-        let drawn = canvas.drawn(MAX_CANVAS_ITEMS, images.len());
-        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
-        self.slots.finish(context.finished)?;
+        let (frame, finished) = (context.frame, context.finished);
+        let (drawn, stats) =
+            self.slots
+                .begin(canvas, images.len(), target.fresh, frame, finished)?;
         if let Some(refusal) = self.gpu.refusal(drawn.replaces()) {
             return Err(refusal.into());
         }
-        let stats = CanvasStats {
-            left_out: drawn.left_out,
-            gpu_time: self.slots.latest(),
-            ..CanvasStats::default()
-        };
-        let encode = self.format.encodes();
-        let clear = drawn.clear(encode);
-        if drawn.count() == 0 && clear.is_none() {
+        if stats.passes == 0 {
             return Ok(stats);
         }
+        let encode = self.format.encodes();
         let store = drawn.store(encode);
         // Every device of core WebGPU binds a storage buffer of 128 MiB, which holds the largest.
         let length = store.len() as u64;
@@ -316,22 +318,20 @@ impl CanvasRenderer {
             .collect();
         gpu.draw(
             &context.encoder,
-            target,
+            &target.texture,
             &slot.held.memory,
             &drawn.frame([width, height], encode),
             &store,
-            clear.as_ref().map_or(&[], |color| color.as_slice()),
+            drawn
+                .clear(encode)
+                .as_ref()
+                .map_or(&[], <[f32; 4]>::as_slice),
             &runs,
             images,
         )
         .map_err(thrown)?;
-        slot.take(context.frame, pages);
-        Ok(CanvasStats {
-            items: drawn.count(),
-            draws: drawn.batches.len(),
-            passes: 1,
-            ..stats
-        })
+        slot.take(frame, pages);
+        Ok(stats)
     }
 
     /// Takes back what the draws of the frame `frame` hold, whose encoders the host will not

@@ -3903,6 +3903,7 @@ dependencies = [
 name = "uwui-desktop"
 version = "0.6.0"
 dependencies = [
+ "ash",
  "libc",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3966,6 +3967,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-test",
  "wgpu",
+ "windows",
 ]
 
 [[package]]

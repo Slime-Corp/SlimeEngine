@@ -4,9 +4,9 @@ uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images 
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
 [ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, with
-Vulkan itself or, on the web, with the browser's WebGPU itself ("Features", below). With wgpu, its
-host gives it a device, its queue and an encoder that it records its passes into and that the host
-submits, as egui-wgpu takes them
+Vulkan itself, with Direct3D 12 itself on Windows, or with the browser's WebGPU itself on the web
+("Features", below). With wgpu, its host gives it a device, its queue and an encoder that it records
+its passes into and that the host submits, as egui-wgpu takes them
 ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The engine
 lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s guarded
 door.
@@ -20,21 +20,26 @@ then, a feature brings each path, and they can be built together:
 - `wgpu`, on by default: the canvas and the display lists.
 - `vulkan`, off by default: the module `vulkan`, which draws both with Vulkan itself. The crate then
   builds without wgpu, by `--no-default-features --features vulkan`.
+- `d3d12`, off by default: the module `d3d12`, which draws both with Direct3D 12 itself, on Windows.
+  The crate then builds without wgpu, by `--no-default-features --features d3d12`.
 - `webgpu`, off by default: the module `webgpu`, which draws both with the browser's WebGPU itself,
-  in a build for the web, `wasm32-unknown-unknown`; elsewhere it adds nothing. The crate then builds
-  without wgpu, by `--no-default-features --features webgpu`.
+  in a build for the web, `wasm32-unknown-unknown`. The crate then builds without wgpu, by
+  `--no-default-features --features webgpu`.
 - `gles`: wgpu's GL backend, for the tests alone.
+
+On a system that is not theirs, `d3d12` and `webgpu` bring nothing: alone there, the crate holds the
+canvas and nothing that draws it.
 
 A shader replaced while the program runs is wgpu's alone.
 
 What a canvas is and how its items become bytes, runs of one image and a frame's values is written
-once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu, and
-`src/vulkan.rs` with Vulkan, by the same shader: with Vulkan, `build.rs` turns it from WGSL into
-SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program. In a browser,
-`src/webgpu.rs` draws it, by the same shader too, which WebGPU takes as it is. Rust decides there what
-is drawn and when memory is used again, and a small module of JavaScript, `src/webgpu/gpu.js`, makes
-the calls to WebGPU: each canvas crosses to it in one call, as numbers and bytes. wasm-bindgen's tool
-puts that module beside the program.
+once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu,
+`src/vulkan.rs` with Vulkan, `src/d3d12.rs` with Direct3D 12 and `src/webgpu.rs` with WebGPU. The last
+three keep what a draw reads until its frame is finished, by one rule, in `src/canvas/slots.rs`.
+
+In a browser, Rust decides what is drawn and when memory is used again, and a small module of
+JavaScript, `src/webgpu/gpu.js`, makes the calls to WebGPU: each canvas crosses to it in one call, as
+numbers and bytes. wasm-bindgen's tool puts that module beside the program.
 
 A display list becomes a canvas, and its glyphs find their places in the atlas, once too, in
 `src/display_list.rs` and `src/atlas.rs`, which know no GPU either. What an interface adds is small:
@@ -42,12 +47,27 @@ it makes the texture of an atlas's page, writes regions of it before a draw read
 canvas with images. The first lines of `src/display_list.rs` say in which order.
 
 - With wgpu, that is `src/display_list/on_wgpu.rs`, whose queue writes at once.
-- With Vulkan, `src/vulkan/display_list.rs` and `src/vulkan/atlas.rs` record the copies into the
-  host's command buffer. An interface that records so counts on no frame before its own, since a host
-  may drop one: `src/atlas/recorded.rs` holds that rule, for all of them.
+- With Vulkan and Direct3D 12, `display_list.rs` and `atlas.rs`, in `src/vulkan` and `src/d3d12`,
+  record the copies into the host's commands. An interface that records so counts on no frame before
+  its own, since a host may drop one: `src/atlas/recorded.rs` holds that rule, for all of them.
 - With WebGPU, `src/webgpu/display_list.rs` writes through the device's queue, at once too. Draws
   recorded and not submitted yet would show what is written so: when a glyph takes the room of one
   that they may read, its page goes on in a copy, and they keep the page as it was.
+
+All draw with one shader, `src/canvas.wgsl`. Of the programs that draw without wgpu, none holds a
+compiler of shaders: the browser's WebGPU takes the WGSL as it is, and the others carry it compiled.
+For Vulkan, `build.rs` turns it into SPIR-V, the form that Vulkan reads. For Direct3D 12, Windows'
+compiler, FXC, alone makes it into what every device reads (DXBC). That compiler runs on Windows only,
+so its two programs are kept in the repository, beside the HLSL that they come from, which naga writes
+from the WGSL: `src/d3d12/canvas.hlsl`, `canvas.vs.dxbc` and `canvas.ps.dxbc`. After a change of the
+shader, one command writes them again, the HLSL on any system, the programs on Windows:
+
+```sh
+cargo test -p uwui-render --test shaders_d3d12 -- --ignored
+```
+
+The other tests of that file say whether the three files are still what their sources give; CI's
+Windows job publishes the programs that it made when they differ.
 
 ## Role
 
@@ -85,6 +105,10 @@ canvas with images. The first lines of `src/display_list.rs` say in which order.
   GPU has finished its frame: a steady frame allocates no memory of the GPU's, copies no glyph, and
   the renderer never waits. The rustdoc of the module `vulkan` is the contract: who submits, who
   waits, when memory is used again, and what the host keeps.
+- With Direct3D 12, does the same with its host's command lists, and copies what each draw reads into
+  the card's own memory first. The rustdoc of the module `d3d12` is the contract, with the states of
+  the resources, how a target is made, what a draw leaves set in the command list, and where it differs
+  from Vulkan's.
 - With WebGPU, records into the encoders that its host lends and submits, writes new glyphs through
   the device's queue, and keeps the same rule for what a draw reads; a frame is finished there once it
   is submitted. A steady frame makes no buffer, no texture and no bind group. The browser says later
@@ -141,10 +165,15 @@ canvas with images. The first lines of `src/display_list.rs` say in which order.
   and returns its `UiStats`, `images` giving the `vulkan::ImageView` of each key, a raw handle that
   the program holds until the frame is finished; `draw_canvas` records a canvas that a program fills
   itself, and `abandon(frame)` does as the canvas's. A host makes this one or the canvas's, not both.
+- `d3d12::CanvasRenderer` and `d3d12::UiRenderer` have the same functions, on a `d3d12::LentDevice`: the
+  pointer of the host's `ID3D12Device` and the frequency of its queue's timestamps. Their `DrawContext`
+  holds a command list, their `Target` a resource, and their images are descriptors that the draw
+  copies.
 - `webgpu::CanvasRenderer::new(&device, format)` makes what draws canvases with the browser's WebGPU,
   on the host's `GPUDevice`, which the host casts to `webgpu::Device` from whatever bindings it uses.
   `draw(&context, &canvas, &images, &target)` records a canvas into the encoder of a
-  `webgpu::DrawContext`, numbered as Vulkan's, and `abandon(frame)` is the same.
+  `webgpu::DrawContext`, numbered as Vulkan's, over a `webgpu::Target`: a texture, and whether it
+  holds nothing to keep. `abandon(frame)` is the same.
 - `webgpu::UiRenderer::new(&device, format)`, or `with_budget(&device, format, budget)`, makes what
   draws display lists with the browser's WebGPU. `draw(&context, &fonts, &list, images, &target)`
   records a list and returns its `UiStats`, `images` giving the `webgpu::TextureView` of each key;
@@ -153,9 +182,10 @@ canvas with images. The first lines of `src/display_list.rs` say in which order.
 ## A lost device
 
 With Vulkan, the driver tells the host, which submits, and the renderer where it asks for an object:
-`Error::DeviceLost`. With WebGPU, the browser tells whoever asked, and every draw says so from then
-on, by the same error. With each interface, the host drops the renderer and makes another on a new
-device.
+`Error::DeviceLost`. With Direct3D 12, each draw asks the device, and gives the same error; so it does
+where the host's fence reads the end of all frames, as it does on a removed device. With WebGPU, the
+browser tells whoever asked, and every draw gives that error from then on. With any interface, the host
+drops the renderer and makes another on a new device.
 
 wgpu cannot be asked whether a device is lost, and `uwui-render` sets no callback to learn it: its
 host does. On a lost device, wgpu makes invalid objects without a word, and drops the errors of the
@@ -184,6 +214,12 @@ canvas:
   installed, it checks every call, its synchronization included, and any message fails the test;
   `scripts/check.sh` names its folder to the loader by `VK_ADD_LAYER_PATH`, from the development
   shell's `SLIME_VULKAN_LAYERS`;
+- `tests/canvas_d3d12.rs` holds them on Direct3D 12, on Windows, whose device
+  `tests/common/on_d3d12.rs` opens, beside its contract's, as Vulkan's: `tests/common/refusals_d3d12.rs`
+  is a device that refuses each call in turn; a device is removed on purpose; and a canvas is drawn into
+  a buffer of a window's, as DXGI makes it. They need Direct3D's debug layer, which Windows installs with
+  its optional feature "Graphics Tools", and fail without it: it checks every call, and what the shaders
+  read as they run (its GPU-based validation), and any message, a warning too, fails the test;
 - `tests/canvas_webgpu.rs` holds them on the browser's WebGPU, whose device `tests/common/on_webgpu.rs`
   opens, beside its contract's: frames in flight, a steady frame that makes nothing, each object that
   the browser can refuse, refused in turn by a device that stands in for the browser's
@@ -192,7 +228,9 @@ canvas:
   tells the device alone fails the test;
 - `tests/canvas_both.rs` draws every kind of item with wgpu and with Vulkan, compares the bytes, and
   says how many differ: none on lavapipe. It also writes, when asked, `tests/reference/every_kind.bin`,
-  the image that a browser's is compared with.
+  the image that a browser's is compared with;
+- `tests/canvas_both_d3d12.rs` compares the images with wgpu's on Direct3D 12: no byte differs on WARP,
+  Windows' renderer on the processor.
 
 For display lists, whose tests draw texts in every writing system, images, a tree of elements and a
 window's frame, in atlases with room and without:
@@ -204,12 +242,18 @@ window's frame, in atlases with room and without:
   each call refused in turn. A driver that draws on the processor needs no barrier, and the
   validation layer does not hear every one that lacks: `tests/common/commands.rs` stands in for the
   driver's functions that record them, and a test reads what each says;
+- `tests/drawing_d3d12.rs` holds on Direct3D 12 (`tests/common/lists_on_d3d12.rs`) what
+  `tests/drawing_vulkan.rs` holds on Vulkan, the barriers and the copies read through a command list that
+  stands in for the driver's (`tests/common/commands_d3d12.rs`);
 - `tests/drawing_webgpu.rs` holds them on the browser's WebGPU (`tests/common/lists_on_webgpu.rs`),
   beside what the contract says of the atlas: glyphs that take the room of others while frames are in
   flight, the copies of pages that this asks and those that it does not, pages let go and given back,
   frames abandoned, a steady frame, a page refused. It counts the objects made and the glyphs written;
-- `tests/drawing_both.rs` draws one list of every writing system, emoji and images on both, compares
-  the bytes, and says how many differ: none on lavapipe.
+- `tests/drawing_both.rs` draws one list of every writing system, emoji and images
+  (`tests/common/every_text.rs`) with wgpu and with Vulkan, compares the bytes, and says how many differ:
+  none on lavapipe;
+- `tests/drawing_both_d3d12.rs` draws that same list with wgpu and with Direct3D 12, and fails if a byte
+  differs.
 
 The fonts and the texts that they draw are built into the tests (`tests/common/texts.rs`), for a
 browser opens no file. `gpu.js` is checked by the browser's tests alone, no compiler reading it: a
@@ -220,8 +264,10 @@ chance, and checks that each reads its own glyphs. The engine's bridge draws thr
 `slime-app`'s tests.
 
 ```sh
-cargo test -p uwui-render --features vulkan                        # wgpu and Vulkan
+cargo test -p uwui-render --features vulkan                        # wgpu, Vulkan, and the two compared
 cargo test -p uwui-render --no-default-features --features vulkan  # Vulkan without wgpu
+cargo test -p uwui-render --features d3d12                         # on Windows: wgpu, Direct3D 12, and the two compared
+cargo test -p uwui-render --no-default-features --features d3d12   # on Windows: Direct3D 12 without wgpu
 scripts/check.sh web                                               # WebGPU, in a browser
 ```
 
@@ -260,9 +306,9 @@ encoded into sRGB as an sRGB target mixes them; etagere, which places the glyphs
 thiserror, which derives its errors; tracing. With its `wgpu` feature, wgpu, the workspace's version
 and features, the GPU it draws with and whose textures hold the atlas. With its `vulkan` feature,
 ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns the shader
-into SPIR-V. With its `webgpu` feature, on the web, wasm-bindgen, which calls the crate's own
-JavaScript; not web-sys, whose WebGPU changes with its versions and asks each program for an option of
-the compiler.
+into SPIR-V. With its `d3d12` feature, on Windows, windows, the names of Direct3D 12's interfaces. With
+its `webgpu` feature, on the web, wasm-bindgen, which calls the crate's own JavaScript; not web-sys,
+whose WebGPU changes with its versions and asks each program for an option of the compiler.
 
 ## Must not
 
@@ -271,8 +317,8 @@ the compiler.
   checks it ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
 - With wgpu, set a callback or a handler on the device it is given, poll it, submit work, or keep
   the device, its queue or a view of a target from one draw to the next.
-- With Vulkan, open the library, a device or a window, submit, wait for the GPU, or show a type of
-  ash's in its public interface: raw handles alone cross
+- With Vulkan or Direct3D 12, open the library, a device or a window, submit, wait for the GPU, or
+  show a type of ash's or windows' in its public interface: raw handles and pointers alone cross
   ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).
 - With WebGPU, ask for an adapter, a device or a canvas element, submit anything but the copy of a
   page of its atlas, wait, or listen to the device's uncaptured errors, which are its host's.

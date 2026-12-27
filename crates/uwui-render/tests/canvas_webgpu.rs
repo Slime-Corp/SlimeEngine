@@ -1,11 +1,12 @@
 //! The canvas drawn with the browser's WebGPU itself: the tests of `canvas/mod.rs`, which run on
 //! every graphics interface, and what the contract of `uwui_render::webgpu` says beside them: a
 //! frame keeps its own content, whether those before it are submitted or not; a steady frame makes
-//! nothing; the draws in flight are bounded; a frame never submitted gives back what it held; what
-//! the browser refuses, each object in turn, comes out of a later draw as an error, leaks nothing,
-//! and leaves a renderer that draws or that keeps saying it; a device lost, or that gives too
-//! little, and what is not the object that it should be, come out as errors. Its image of every
-//! kind of item is the one that the native paths draw, within one step of 8 bits a channel.
+//! nothing; a target that holds nothing to keep is cleared; the draws in flight are bounded; a frame
+//! never submitted gives back what it held; what the browser refuses, each object in turn, comes
+//! out of a later draw as an error, leaks nothing, and leaves a renderer that draws or that keeps
+//! saying it; a device lost, or that gives too little, and what is not the object that it should be,
+//! come out as errors. Its image of every kind of item is the one that the native paths draw, within
+//! one step of 8 bits a channel.
 //!
 //! Runs in a browser, on a bare device of its adapter (`common/on_webgpu.rs`): `scripts/check.sh
 //! web`. An error that the browser tells a device alone fails the test that caused it. None is
@@ -35,7 +36,7 @@ use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasWindow, ImageId, ImageKind, ImagePart, ImageQuad, MAX_CANVAS_ITEMS,
     PixelRect,
 };
-use uwui_render::webgpu::{CanvasRenderer, MAX_DRAWS_IN_FLIGHT};
+use uwui_render::webgpu::{CanvasRenderer, MAX_DRAWS_IN_FLIGHT, Target};
 use wasm_bindgen::prelude::*;
 
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
@@ -162,6 +163,41 @@ async fn draws_into_one_target_lie_over_each_other_in_one_encoder_or_several() {
     for (x, color) in [(8, RED), (24, BLUE), (40, GREY), (56, LinearColor::WHITE)] {
         let [r, g, b, _] = pixel(&image, (x, 32));
         assert_eq!([r, g, b], [color.r, color.g, color.b], "{x}");
+    }
+}
+
+/// What a target holds goes where its host says that it holds nothing to keep, under a canvas that
+/// fills a half of it, and under one that draws nothing; a window's color stands in for the black.
+async fn a_fresh_target_is_cleared_by_the_pass_that_draws() {
+    let Setup { gpu, mut renderer } = Setup::on(Bare::new().await);
+    let mut half = Canvas::new();
+    half.draw_box(&shape(PixelRect::new(0.0, 0.0, 32.0, 64.0)));
+    let mut window = Canvas::new();
+    window.draw_window(&CanvasWindow {
+        rect: WHOLE,
+        radii: [0.0; 4],
+        background: GREY,
+        shadows: &[],
+        bounds: WHOLE,
+    });
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let grey = [GREY.r, GREY.g, GREY.b, 1.0];
+    for (canvas, left, right) in [
+        (&half, [BLUE.r, BLUE.g, BLUE.b, 1.0], black),
+        (&Canvas::new(), black, black),
+        (&window, grey, grey),
+    ] {
+        let target = gpu.target("fresh", SIZE, SIZE, FORMAT);
+        gpu.record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
+            .expect("drawn");
+        target.renew();
+        let stats = gpu
+            .record(|frame| renderer.draw(frame, canvas, &[], &target))
+            .expect("drawn");
+        assert_eq!(stats.passes, 1);
+        let image = gpu.read_floats(&target).await;
+        assert_eq!(pixel(&image, (16, 32)), left);
+        assert_eq!(pixel(&image, (48, 32)), right);
     }
 }
 
@@ -558,12 +594,15 @@ async fn what_is_not_the_object_that_it_should_be_is_refused_and_the_next_draw_i
         let view: TextureView = wrong.clone().unchecked_into();
         let error = renderer.draw(&mut frame, &canvas, &[&view], &target);
         assert!(refused(error.expect_err("no image")), "{wrong:?}");
-        let context = &frame.context;
+        let target_of_nothing = Target {
+            texture: wrong.clone().unchecked_into(),
+            fresh: false,
+        };
         let error = renderer.0.draw(
-            context,
+            &frame.context,
             &canvas,
             std::slice::from_ref(image),
-            wrong.unchecked_ref(),
+            &target_of_nothing,
         );
         assert!(refused(error.expect_err("no target")), "{wrong:?}");
         renderer
@@ -669,6 +708,7 @@ tests! {
     frames_recorded_before_the_first_is_submitted_keep_their_own_content,
     frames_submitted_one_after_the_other_keep_their_own_content_in_the_same_memory,
     draws_into_one_target_lie_over_each_other_in_one_encoder_or_several,
+    a_fresh_target_is_cleared_by_the_pass_that_draws,
     a_steady_frame_makes_no_buffer_no_texture_and_no_bind_group,
     the_draws_in_flight_are_bounded_and_go_on_once_their_frame_is_submitted,
     a_frame_never_submitted_gives_back_what_it_held_and_the_next_draws_without_it,

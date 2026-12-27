@@ -6,7 +6,7 @@ use uwui::display::{DisplayList, ImageKey};
 use uwui::text::Fonts;
 
 use super::gpu::{self, thrown};
-use super::{CanvasRenderer, Device, DrawContext, TargetFormat, Texture, TextureView};
+use super::{CanvasRenderer, Device, DrawContext, Target, TargetFormat, TextureView};
 use crate::atlas::{ATLAS_PAGE_SIZE, Atlas, Change, GLYPH_ATLAS_BUDGET, GlyphTexels};
 use crate::canvas::{Canvas, CanvasStats};
 use crate::display_list::{Listed, UiStats};
@@ -81,7 +81,7 @@ impl UiRenderer {
         fonts: &Fonts,
         list: &DisplayList,
         mut images: impl FnMut(ImageKey) -> Option<&'i TextureView>,
-        target: &Texture,
+        target: &Target,
     ) -> Result<UiStats, Error> {
         let Self { canvas, atlas } = self;
         // Lets go of the pages that the draws now finished read.
@@ -132,7 +132,7 @@ impl UiRenderer {
         context: &DrawContext,
         canvas: &Canvas,
         images: &[TextureView],
-        target: &Texture,
+        target: &Target,
     ) -> Result<CanvasStats, Error> {
         self.canvas.draw(context, canvas, images, target)
     }

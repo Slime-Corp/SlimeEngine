@@ -8,7 +8,7 @@
 //! draws that its host may not have submitted yet ([`GlyphTexels::taken_over`]); one that records its
 //! writes in its host's frames goes through [`recorded`].
 
-#[cfg(feature = "vulkan")]
+#[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
 pub(crate) mod recorded;
 
 use std::collections::{HashMap, HashSet};

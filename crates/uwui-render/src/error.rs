@@ -20,7 +20,9 @@ pub enum Error {
         label: String,
     },
     /// A shader module was refused, usually because its WGSL does not compile. wgpu's path alone
-    /// gives it, whose shader can be replaced: elsewhere, a shader refused is its pipeline refused.
+    /// gives it, whose shader can be replaced. Elsewhere, a shader refused is its pipeline refused:
+    /// Vulkan and Direct3D 12 take shaders compiled before the program, and WebGPU says it of the
+    /// pipeline.
     #[error("shader `{label}` was rejected:\n{message}")]
     Shader {
         /// The label of the shader.
@@ -34,12 +36,12 @@ pub enum Error {
     Pipeline {
         /// The label of the pipeline.
         label: String,
-        /// The message of wgpu or of the browser, or what the Vulkan driver answered.
+        /// The message of wgpu or of the browser, or what Vulkan's driver or Direct3D 12 answered.
         message: String,
     },
-    /// The device is lost, as Vulkan's driver or the browser said: nothing was recorded, and
-    /// nothing that this renderer drew comes back. Its host drops the renderer, opens a device again
-    /// and makes another.
+    /// The device is lost, as Vulkan's driver, Direct3D 12 or the browser said: nothing was recorded,
+    /// and nothing that this renderer drew comes back. Its host drops the renderer, opens a device
+    /// again and makes another.
     #[error("the GPU device is lost")]
     DeviceLost,
     /// The device refused an object for a reason that is neither its memory nor its loss, or it
@@ -48,7 +50,7 @@ pub enum Error {
     Refused {
         /// The label of what was refused.
         label: String,
-        /// What the Vulkan driver or the browser answered, or what the device lacks.
+        /// What Vulkan's driver, Direct3D 12 or the browser answered, or what the device lacks.
         message: String,
     },
 }

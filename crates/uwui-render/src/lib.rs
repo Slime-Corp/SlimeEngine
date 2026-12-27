@@ -3,18 +3,34 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 #![cfg_attr(
-    not(any(feature = "wgpu", feature = "vulkan", target_family = "wasm")),
-    expect(dead_code, reason = "the feature `webgpu` draws on the web alone")
+    not(any(
+        feature = "wgpu",
+        feature = "vulkan",
+        all(feature = "d3d12", windows),
+        all(feature = "webgpu", target_family = "wasm")
+    )),
+    expect(
+        dead_code,
+        reason = "`d3d12` draws on Windows alone, `webgpu` on the web alone: elsewhere, no renderer \
+                  reads the canvas, the lists nor the atlas"
+    )
 )]
 
-#[cfg(not(any(feature = "wgpu", feature = "vulkan", feature = "webgpu")))]
+#[cfg(not(any(
+    feature = "wgpu",
+    feature = "vulkan",
+    feature = "d3d12",
+    feature = "webgpu"
+)))]
 compile_error!(
-    "uwui-render draws with wgpu, with Vulkan or, on the web, with WebGPU: turn on its feature \
-     `wgpu`, `vulkan` or `webgpu`"
+    "uwui-render draws with wgpu, with Vulkan, on Windows with Direct3D 12, or on the web with \
+     WebGPU: turn on its feature `wgpu`, `vulkan`, `d3d12` or `webgpu`"
 );
 
 mod atlas;
 pub mod canvas;
+#[cfg(all(feature = "d3d12", windows))]
+pub mod d3d12;
 mod display_list;
 mod error;
 #[cfg(feature = "wgpu")]
@@ -55,6 +71,11 @@ mod threads {
         {
             send_and_sync::<vulkan::CanvasRenderer>();
             send_and_sync::<vulkan::UiRenderer>();
+        }
+        #[cfg(all(feature = "d3d12", windows))]
+        {
+            send_and_sync::<d3d12::CanvasRenderer>();
+            send_and_sync::<d3d12::UiRenderer>();
         }
     }
 }

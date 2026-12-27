@@ -355,7 +355,7 @@ struct Host<A> {
     /// The run's crash directory, where the environment gives one.
     crashes: Option<Crashes>,
     /// Each window that the layer opens or opened, in their order. Their surfaces go before the
-    /// device, as wgpu asks.
+    /// device, which drew them.
     windows: Vec<Shown>,
     /// The windows' device, from the first window's opening until the last closes; a new one with
     /// the next, for an application that stays open without a window.
@@ -1329,7 +1329,7 @@ impl<A: App> Host<A> {
             surface.discard(drawn, device);
             return Ok(());
         };
-        device.present(drawn);
+        surface.present(drawn, device);
         let ready = layer.now();
         shown.pacing.drew(now, ready, image);
         if reads_statistics {

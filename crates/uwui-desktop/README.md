@@ -119,17 +119,26 @@ MIT OR Apache-2.0.
   frame drawn again after a wait that doubles. The interface's list without the person's roots is
   drawn first, then theirs over it in a pass of its own, where one stands (`Ui::person_frame`).
 - Opens its own device (`gpu`) on the first window's raw handles, which draws every window, each
-  window a surface of its own on it, with wgpu's hint
-  `MemoryHints::MemoryUsage`, Direct3D 12 on Windows, as the engine's
-  ([ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md)),
-  where `WGPU_BACKEND` names no other, its shaders compiled there by the `dxcompiler.dll` beside
-  the program, which a program on the host ships, else by FXC with a warning (`instance`), the
-  adapter that uses the least power, no optional feature, Mailbox
-  where the surface offers it and Fifo elsewhere, and draws each frame's display list with
-  `uwui-render` into the window's image. A lost device is replaced through the same wgpu
-  instance, every surface and every object of the old one gone first, each window's surface made
-  again on the new one. The device goes with the last window of an application that stays open; the
-  next window opened makes another.
+  window a surface of its own on it: on the GPU that uses the least power, Mailbox where the surface
+  offers it and Fifo elsewhere. It draws each frame's display list with `uwui-render` into the
+  window's image. A lost device is replaced through the same instance of the graphics interface, every
+  surface and every object of the old one gone first, each window's surface made again on the new one.
+  The device goes with the last window of an application that stays open; the next window opened makes
+  another. `gpu` holds what is the same on every graphics interface, and one module below it calls the
+  system's, chosen as the crate is built
+  ([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)); its
+  rustdoc says what such a module gives:
+  - `gpu/vulkan`, on Linux: Vulkan itself, from its version 1.1, and no wgpu in the program. Two frames
+    at most are in flight, every window's together; each wait for the GPU has a limit, and nothing waits
+    at rest. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw. With the driver's
+    `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the swap
+    chain is made again. In a debug build, Vulkan's validation layer checks every call where it is
+    installed: what it says goes to the program's log.
+  - `gpu/on_wgpu`, on Windows and macOS until Direct3D 12 and Metal take its place: wgpu, with its hint
+    `MemoryHints::MemoryUsage` and no optional feature. On Windows, Direct3D 12, as the engine's
+    ([ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md)),
+    where `WGPU_BACKEND` names no other, its shaders compiled by the `dxcompiler.dll` beside the
+    program, which a program on the host ships, else by FXC with a warning (`instance`).
 - Writes a trace of its windows' frames, of when each image showed, of the frames that missed
   their refresh, and of each input to present, each event naming its window's target, where
   `UWUI_TRACE` names a file
@@ -192,7 +201,7 @@ application with a token of its own.
   <text>` and `closing with <text>`, which copy as it ends, or as it is asked to), and, on Windows,
   its window cloaked (`cloak`, `uncloak`) taken on its standard input. Built with the feature `agents`, its bar holds *Agents*, which has it listen for agents,
   or stop.
-- `examples/blank.rs`: a *blank window* on the platform layer alone and wgpu, which clears its
+- `examples/blank.rs`: a *blank window* on the platform layer alone and wgpu, on Linux too, which clears its
   window and presents it again at each input, and nothing at rest; it writes the same trace, with
   the host's `trace.rs`; with `--fullscreen`, it opens filling its display.
   `scripts/host-cost.py` measures it, the same program on winit (`uwui-blank-winit`) and
@@ -200,10 +209,15 @@ application with a token of its own.
 
 ## Tests
 
-`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; with
-`--features agents`, its channel's too, a tool of the test's own attached, driving, waiting and
-refused. The `rest` tests, `test = false`, run the example on the display that the environment names, the Wayland
-compositor of `WAYLAND_DISPLAY`, else the X server of `DISPLAY`. The first:
+`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; on Linux,
+Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
+`VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
+window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
+device lost; with `--features agents`, its channel's too, a tool of the test's own attached, driving,
+waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
+these tests and those below: a message from it fails the test. The `rest` tests, `test = false`, run the
+example on the display that the environment names, the Wayland compositor of `WAYLAND_DISPLAY`, else the
+X server of `DISPLAY`. The first:
 an image presented, in its trace too with when it showed, and at rest after its start; where the compositor takes input,
 the pointer put on its button *Add*, whose hover draws frames, an input to present in its trace,
 and at rest again; its field clicked, `s` and `a`
@@ -234,19 +248,24 @@ mark's *Detach* clicked, which ends the
 tool's connection. One more, where the display takes input, on the clipboard: a text
 copied by the keys in a field and pasted by them, a long one copied by one program and read by
 another, a copy replaced, a program stopped while others read it, and what is left of a copy once its
-program ended. The last:
+program ended. Three more on what Linux' half does with Vulkan: the second's losses coming while the
+window changes its size, one at a time and together; the window moved to an
+output of scale 2 and back to one of 1, whose scale then becomes 1.5, drawn at each, in a Yuna whose
+outputs `UWUI_TEST_SETS_SCALE=1` lets the test change; and the validation layer found listening to the
+example, where `VK_ADD_LAYER_PATH` names its folder. The last:
 the blank window's first image in its trace, then its end on SIGTERM with status 0. Those runs reach no
 session bus. `scripts/screen-reader-check.sh application` gives the example one of its own, with AT-SPI,
 and reads and uses it as a screen reader does; its header says what it holds. Each run has a
 state directory of its own, never the user's. `scripts/check.sh windowed` runs them in a headless
-Yuna, whose seat's virtual pointer and keyboard click and type as a person, and `scripts/compositors.sh` the first three, the two of several windows and the clipboard's in Yuna,
-sway, KWin and Mutter, the third on an output at 1.5; the bar's and the frame's in all four too,
-which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the
-two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
+Yuna, whose seat's virtual pointer and keyboard click and type as a person, and
+`scripts/compositors.sh` the first three, the losses' during a resize, the two of several windows and the
+clipboard's in Yuna, sway, KWin and Mutter, the third on an output at 1.5; the bar's and the frame's in all four too,
+which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the losses'
+during a resize, the two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
 ([`compositors.md`](../../docs/compositors.md)). `scripts/check.sh lint` checks that its tree
-holds no engine crate but `slime-color` and `slime-input`, that no other crate of the workspace
-depends on it, that `uwui` pulls no windowing library nor wgpu, and that its platform layer
-pulls neither `uwui`, `uwui-render` nor wgpu, and serves no other crate.
+holds no engine crate but `slime-color` and `slime-input`, and neither wgpu nor naga on Linux, that no
+other crate of the workspace depends on it, that `uwui` pulls no windowing library nor wgpu, and that
+its platform layer pulls neither `uwui`, `uwui-render` nor wgpu, and serves no other crate.
 
 On Windows, the `windows` test, `test = false`, runs the examples on the desktop of the session,
 the examples built first, DXC beside them, one test at a time: the application at rest after its
@@ -340,9 +359,11 @@ CI's `macos` job runs it; `scripts/check.sh lint` lints it for macOS.
 
 ## Dependencies
 
-`uwui`, the interface it hosts; `uwui-windowing`, the platform layer below it; `uwui-render` and
-wgpu, which draw it; `raw-window-handle`, the window's pointers given to wgpu; `pollster`, which
-waits for wgpu's requests; `slime-input`, what an input method composes; `tracing`; with the feature
+`uwui`, the interface it hosts; `uwui-windowing`, the platform layer below it; `uwui-render`, which
+draws it, with its feature `vulkan` alone on Linux, `wgpu` elsewhere; on Linux, `ash`, Vulkan's
+functions, whose library it opens as it runs; on Windows and macOS, wgpu, and `pollster`, which waits
+for wgpu's requests; `raw-window-handle`, the window's pointers from which its surface is made;
+`slime-input`, what an input method composes; `tracing`; with the feature
 `agents`, `uwui-agent`, the messages of uwui's core for agents, and `uwui-channel`, which carries
 them; for its tests, on Windows,
 `windows-sys`, through which its Windows test reads the example's threads, finds its window,
@@ -362,6 +383,9 @@ test Apple's frameworks, through `objc2`'s bindings.
   of the platforms' libraries.
 - Show a type of a platform's library in its public API.
 - Run, poll or draw while nothing happens.
-- Use `unsafe` but where it gives wgpu the window's raw handles, or asks the swap chain that wgpu
-  lends what it showed, each with its `// SAFETY:`; nor name a type of the `windows` crate, which
+- Hold wgpu on Linux, which `scripts/check.sh` checks; nor have `gpu.rs` know a graphics interface,
+  which its modules call.
+- Use `unsafe` but where it calls Vulkan, in `gpu/vulkan`, keeps the window's raw handles live for the
+  surface made on them, or asks the swap chain that wgpu lends what it showed, each with its
+  `// SAFETY:`; nor name a type of the `windows` crate, which
   that swap chain is ([ADR-0341](../../docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).

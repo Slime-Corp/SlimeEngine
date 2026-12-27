@@ -27,7 +27,7 @@ impl UiRenderer {
         target: &Texture,
     ) -> Result<UiStats, Error> {
         self.0
-            .draw(&recording.context, fonts, list, images, &target.own)
+            .draw(&recording.context, fonts, list, images, &target.target())
     }
 
     /// Draws `canvas` over `target` with the canvas's renderer of the lists.
@@ -40,7 +40,7 @@ impl UiRenderer {
     ) -> Result<CanvasStats, Error> {
         let images: Vec<_> = images.iter().map(|&view| view.clone()).collect();
         self.0
-            .draw_canvas(&recording.context, canvas, &images, &target.own)
+            .draw_canvas(&recording.context, canvas, &images, &target.target())
     }
 
     /// Takes back what the draws of `recording` hold, then drops that frame.

@@ -118,8 +118,9 @@ uuid = { version = "1.28.0", features = ["v4", "v8"] }
 # ADR-0338). OpenGL and WebGPU are left out; `vulkan` also builds on Windows, where it is not used by default.
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "vulkan", "dx12", "metal", "wgsl"] }
 # Vulkan's functions, handles and structures by their names, for uwui-render's `vulkan` feature
-# (ADR-0400): bindings alone, without what opens Vulkan's library (`loaded`), which its host has done.
-# The version that wgpu already brings.
+# and uwui's desktop host on Linux (ADR-0400): bindings alone. What opens Vulkan's library (`loaded`) is
+# turned on by the hosts that do, the desktop's and that of uwui-render's tests. The version that wgpu
+# already brings.
 ash = { version = "0.38.0", default-features = false, features = ["std"] }
 # uwui-render's build script alone, with its `vulkan` feature (ADR-0400): turns the canvas's shader
 # from WGSL into SPIR-V as the crate is built, and enters no program. wgpu's own compiler of shaders,

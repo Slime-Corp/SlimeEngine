@@ -14,7 +14,7 @@ use js_sys::{Promise, Uint8Array};
 use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::webgpu::{
-    self, CanvasRenderer, CommandEncoder, Device, DrawContext, TargetFormat,
+    self, CanvasRenderer, CommandEncoder, Device, DrawContext, Target, TargetFormat,
 };
 use wasm_bindgen::prelude::*;
 
@@ -208,6 +208,7 @@ impl Bare {
             own: self
                 .host
                 .target(label, width, height, format.name(), samples),
+            fresh: Cell::new(false),
             width,
             format,
         }
@@ -227,6 +228,7 @@ impl Bare {
             own: self
                 .host
                 .texture(label, width, height, format.name(), texels),
+            fresh: Cell::new(false),
             width,
             format,
         }
@@ -328,15 +330,32 @@ impl Renderer {
     ) -> Result<CanvasStats, Error> {
         let images: Vec<_> = images.iter().map(|&view| view.clone()).collect();
         self.0
-            .draw(&recording.context, canvas, &images, &target.own)
+            .draw(&recording.context, canvas, &images, &target.target())
     }
 }
 
 /// An image.
 pub struct Texture {
-    pub own: webgpu::Texture,
+    own: webgpu::Texture,
+    /// Whether a renderer is told that it holds nothing to keep.
+    fresh: Cell<bool>,
     width: u32,
     format: TextureFormat,
+}
+
+impl Texture {
+    /// What a renderer draws into.
+    pub fn target(&self) -> Target {
+        Target {
+            texture: self.own.clone(),
+            fresh: self.fresh.get(),
+        }
+    }
+
+    /// Has renderers told that the image holds nothing to keep.
+    pub fn renew(&self) {
+        self.fresh.set(true);
+    }
 }
 
 /// The view of the whole of `texture`, in its format.

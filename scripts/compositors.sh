@@ -260,6 +260,9 @@ start_method() {
 run() {
     env -u DBUS_SESSION_BUS_ADDRESS VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_SERIES=$name "$@"
 }
+# The same with Vulkan's validation layer, for uwui's desktop host, which draws with Vulkan itself
+# (ADR-0400): any message of it fails the test.
+run_validated() { run VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" "$@"; }
 
 start_compositor 1
 
@@ -309,7 +312,7 @@ step "uwui's desktop host: an application on uwui alone, at rest, woken by the p
 # no window manager and takes the keys as the window under the pointer.
 # On Wayland, the test writes the example's protocol, logged with WAYLAND_DEBUG=client, on its
 # standard error.
-run timeout -k 10 300 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
+run_validated timeout -k 10 300 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
     the_application_rests_wakes_for_the_pointer_and_ends_on_a_signal \
     2>"$report/application.log" | tee "$work/application.txt" ||
     { cat "$report/application.log"; exit 1; }
@@ -342,21 +345,25 @@ else
 fi
 # Its device lost on purpose, then its surface, each drawn again; the fourth device lost ends it
 # (ADR-0264, ADR-0305).
-run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
+run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
     the_application_draws_again_after_its_device_and_its_surface_are_lost \
     2>"$report/application-lost.log" | tee "$work/application-lost.txt" ||
     { cat "$report/application-lost.log"; exit 1; }
 observe "uwui's host's losses" "$(sed -n 's/^lost: //p' "$work/application-lost.txt")"
+# The same losses while its window changes its size, alone and together.
+run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
+    the_application_draws_again_after_losses_during_a_resize 2>"$report/application-lost-resized.log" ||
+    { cat "$report/application-lost-resized.log"; exit 1; }
 # Several windows (ADR-0324): two at rest, the first closed while the second goes on, a third
 # opened, a termination signal asked once for both; then the last window closed ending the run.
-run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
+run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
     --test-threads=1 --exact several_windows_rest_close_one_by_one_and_end_on_one_question \
     the_last_window_closed_ends_the_run 2>"$report/application-windows.log" ||
     { cat "$report/application-windows.log"; exit 1; }
 observe "uwui's host's windows" "two at rest, closed one by one"
 # A text copied and pasted between two programs (ADR-0379), and whether the compositor keeps it once
 # its program ended.
-run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
+run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
     a_text_is_copied_and_pasted_between_programs \
     2>"$report/application-clipboard.log" | tee "$work/application-clipboard.txt" ||
     { cat "$report/application-clipboard.log"; exit 1; }
@@ -364,7 +371,7 @@ observe "uwui's host's clipboard" "$(sed -n 's/^clipboard: //p' "$work/applicati
 if [ "$name" != x11 ]; then
     # uwui's frame, its shadow forced on lavapipe (ADR-0328): its margins, geometry, input and
     # opaque regions and its image's alpha, read in its protocol.
-    run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
+    run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
         --exact the_frame_gives_the_compositor_its_margins_regions_and_alpha 2>"$report/application-frame.log" |
         tee "$work/application-frame.txt" ||
         { cat "$report/application-frame.log"; exit 1; }
@@ -391,7 +398,7 @@ if [ "$name" = x11 ]; then
         tee "$report/x11-clipboard.txt" ||
         { cat "$report/x11-clipboard.log"; exit 1; }
     # The example at rest while another window is clicked, scrolled and typed Shift into.
-    run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
+    run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
         the_application_rests_through_a_click_elsewhere 2>"$report/application-elsewhere.log" ||
         { cat "$report/application-elsewhere.log"; exit 1; }
     screen_reader
@@ -401,7 +408,7 @@ fi
 # by its corner, maximized, restored, minimized, then closed by its buttons.
 if [ "$name" != x11 ]; then
     step "uwui's bar: the window moved, resized, maximized, restored, minimized and closed by it"
-    run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
+    run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
         the_window_moves_resizes_maximizes_minimizes_and_closes_by_its_bar \
         2>"$report/application-bar.log" | tee "$work/application-bar.txt" ||
         { cat "$report/application-bar.log"; exit 1; }
@@ -414,7 +421,7 @@ case "$name" in
     yuna | sway | kwin)
         step "uwui's desktop host written in through an input method, which a test drives"
         start_method
-        run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
+        run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
             --test-threads=1 --exact an_input_method_writes_in_a_field \
             a_composition_left_is_kept_and_nothing_of_it_comes_late \
             an_input_method_ends_and_another_comes a_field_that_takes_text_rests \
@@ -443,7 +450,7 @@ case "$name" in
             grep -o '[0-9.]*$')
         observe "Window's scale" "$scale"
         # uwui's desktop host, on its own Wayland layer: the scale that its window drew at.
-        run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
+        run_validated timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture \
             --exact the_window_draws_at_the_scale_that_the_compositor_prefers \
             2>"$report/application-scaled.log" | tee "$work/application-scaled.txt" ||
             { cat "$report/application-scaled.log"; exit 1; }

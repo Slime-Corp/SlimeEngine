@@ -8,10 +8,10 @@
 //! follows kept within it.
 //!
 //! These tests run once on each graphics interface that the crate draws with, with the same expected
-//! values: `canvas_wgpu.rs`, `canvas_vulkan.rs` and `canvas_webgpu.rs` each hold this module, beside
-//! the tests of theirs alone, and name `interface` the host that opens a bare device of whatever the
-//! machine offers, as a host that is not the engine does: `common/mod.rs`, `common/on_vulkan.rs` or
-//! `common/on_webgpu.rs`.
+//! values: `canvas_wgpu.rs`, `canvas_vulkan.rs`, `canvas_d3d12.rs` and `canvas_webgpu.rs` each hold this
+//! module, beside the tests of theirs alone, and name `interface` the host that opens a bare device of
+//! whatever the machine offers, as a host that is not the engine does: `common/mod.rs`,
+//! `common/on_vulkan.rs`, `common/on_d3d12.rs` or `common/on_webgpu.rs`.
 //!
 //! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
 //! says how.

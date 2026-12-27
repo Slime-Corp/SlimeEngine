@@ -1,9 +1,13 @@
 //! What the GPU reads of each draw while its frame is in flight, kept by the number that the host
 //! gave the frame, and used again once the host says that the GPU has finished it: the rule that
-//! the paths that call a graphics interface themselves share, whatever a slot holds there.
+//! the paths that call a graphics interface themselves share, whatever a slot holds there, with what
+//! each of their draws does first ([`Slots::begin`]).
 
 use std::time::Duration;
 
+use slime_color::LinearColor;
+
+use super::{Canvas, CanvasStats, Drawn, MAX_CANVAS_ITEMS};
 use crate::error::Error;
 
 /// The most draws of one renderer that the GPU has not finished: the frames that a host keeps in
@@ -19,6 +23,7 @@ pub(crate) struct Slots<Held: Hold> {
     draws: u64,
     /// The time of the latest draw whose time came back, and that draw's place among them.
     latest: Option<(u64, Duration)>,
+    warned_of_items: bool,
 }
 
 /// What a slot holds for its draw, on one graphics interface.
@@ -62,7 +67,50 @@ impl<Held: Hold> Slots<Held> {
             slots: Vec::new(),
             draws: 0,
             latest: None,
+            warned_of_items: false,
         }
+    }
+
+    /// Begins a draw of `canvas` in the frame `frame`, given `images` images, once the slots of the
+    /// frames up to `finished`, the last that the GPU has finished, are free: what it draws, and what
+    /// it says of it. Where the target is `fresh`, holding nothing to keep, the pass clears it first,
+    /// to opaque black unless the canvas gives its window's color. A canvas that draws nothing takes
+    /// no pass otherwise ([`CanvasStats::passes`]), and its draw ends there.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Hold::time`].
+    ///
+    /// # Panics
+    ///
+    /// If `frame` is not above `finished`. If an item drawn reads an image that is not below `images`.
+    pub(crate) fn begin<'c>(
+        &mut self,
+        canvas: &'c Canvas,
+        images: usize,
+        fresh: bool,
+        frame: u64,
+        finished: u64,
+    ) -> Result<(Drawn<'c>, CanvasStats), Error> {
+        assert!(
+            frame > finished,
+            "a canvas is drawn in the frame {frame}, which the GPU has finished: the last one is \
+             {finished}"
+        );
+        let mut drawn = canvas.drawn(MAX_CANVAS_ITEMS, images);
+        if fresh {
+            drawn.clear.get_or_insert(LinearColor::rgb(0.0, 0.0, 0.0));
+        }
+        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
+        self.finish(finished)?;
+        let stats = CanvasStats {
+            items: drawn.count(),
+            left_out: drawn.left_out,
+            draws: drawn.batches.len(),
+            passes: usize::from(drawn.draws()),
+            gpu_time: self.latest(),
+        };
+        Ok((drawn, stats))
     }
 
     /// Frees the slots of the frames up to `finished`, their times read: what they hold is written, or
@@ -99,7 +147,7 @@ impl<Held: Hold> Slots<Held> {
 
     /// Whether a draw of a frame up to `frame`, after `finished`, the last that the GPU has finished,
     /// is in flight: whether what those draws read is still read.
-    #[cfg(any(feature = "vulkan", test))]
+    #[cfg(any(feature = "vulkan", all(feature = "d3d12", windows), test))]
     pub(crate) fn read_up_to(&self, frame: u64, finished: u64) -> bool {
         self.slots.iter().any(|slot| {
             slot.flight
