@@ -37,9 +37,8 @@ pub(super) struct RunLoop {
     woken: CFRetained<CFRunLoopSource>,
     /// Signalled once a turn asked something of AppKit.
     asked: CFRetained<CFRunLoopSource>,
-    /// Comes once a turn let go of a window, and again while the person holds the mouse's
-    /// button: in the default mode
-    /// alone, for AppKit's own loops on a window, in the others, still use it.
+    /// Comes once a turn let go of a window, and again while something holds its close back: in the
+    /// default mode alone, for AppKit's own loops on a window, in the others, still use it.
     closing: CFRetained<CFRunLoopTimer>,
     observer: CFRetained<CFRunLoopObserver>,
     timer: CFRetained<CFRunLoopTimer>,

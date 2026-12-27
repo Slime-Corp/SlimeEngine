@@ -256,7 +256,8 @@ Windows' keyboard, on layouts that the tests write: dead keys, AltGr and its Con
 keys, the repeats, the scan codes' exceptions, a program's characters and their surrogates, the
 keys that Windows tells by their release alone, text without a press, Alt+Space and Alt+F4, the
 focus, the modifiers, and the keys found up at a turn; and the translation of macOS's mouse, a drag
-past the window's edge, a release that never came, Control's button. On Linux, it runs the
+past the window's edge, a release that never came, Control's button, a window that closes once
+macOS has ended its drag. On Linux, it runs the
 keyboard's, on layouts that libxkbcommon compiles from its rules, and the translation of the
 compositor's pointer, touch and keyboard events, without a compositor, each given to its window,
 a configure's states and the compositor's capabilities read, a frame's regions and its image
