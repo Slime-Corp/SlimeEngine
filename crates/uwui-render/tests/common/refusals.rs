@@ -22,10 +22,12 @@ thread_local! {
         own: Cell::new(None),
         own_of_device: Cell::new(None),
         own_barrier: Cell::new(None),
+        own_copy: Cell::new(None),
         calls: RefCell::new(Vec::new()),
         refusal: Cell::new(None),
         live: Cell::new(0),
         barriers: Cell::new(0),
+        copies: Cell::new(0),
         dependencies: RefCell::new(Vec::new()),
     } };
 }
@@ -35,6 +37,7 @@ struct State {
     own: Cell<Option<GetInstanceProcAddr>>,
     own_of_device: Cell<Option<vk::PFN_vkGetDeviceProcAddr>>,
     own_barrier: Cell<Option<vk::PFN_vkCmdPipelineBarrier>>,
+    own_copy: Cell<Option<vk::PFN_vkCmdCopyBuffer>>,
     /// The calls that could fail, since they were last [taken](take_calls).
     calls: RefCell<Vec<&'static str>>,
     /// How many calls are still let through, then what the next ones answer.
@@ -43,6 +46,8 @@ struct State {
     live: Cell<usize>,
     /// The barriers recorded, since they were last [taken](take_barriers).
     barriers: Cell<usize>,
+    /// The copies between buffers recorded, since they were last [taken](take_copies).
+    copies: Cell<usize>,
     /// The dependencies of the passes made, since they were last [taken](take_dependencies).
     dependencies: RefCell<Vec<vk::SubpassDependency>>,
 }
@@ -55,6 +60,7 @@ pub fn stand_in(own: GetInstanceProcAddr) -> GetInstanceProcAddr {
         state.refusal.set(None);
         state.live.set(0);
         state.barriers.set(0);
+        state.copies.set(0);
         state.dependencies.take();
     });
     find
@@ -68,6 +74,11 @@ pub fn take_calls() -> Vec<&'static str> {
 /// The barriers recorded since the last time they were taken.
 pub fn take_barriers() -> usize {
     STATE.with(|state| state.barriers.take())
+}
+
+/// The copies between buffers recorded since the last time they were taken.
+pub fn take_copies() -> usize {
+    STATE.with(|state| state.copies.take())
 }
 
 /// The dependencies of the passes made since the last time they were taken.
@@ -182,6 +193,25 @@ unsafe extern "system" fn vkCmdPipelineBarrier(
             images,
         );
     }
+}
+
+/// `vkCmdCopyBuffer`, counted.
+///
+/// # Safety
+///
+/// As Vulkan's.
+unsafe extern "system" fn vkCmdCopyBuffer(
+    commands: vk::CommandBuffer,
+    from: vk::Buffer,
+    to: vk::Buffer,
+    count: u32,
+    regions: *const vk::BufferCopy,
+) {
+    STATE.with(|state| state.copies.set(state.copies.get() + 1));
+    let own = STATE.with(|state| state.own_copy.get());
+    let own = own.expect("found before it is called");
+    // SAFETY: the caller's word, which is the same.
+    unsafe { own(commands, from, to, count, regions) };
 }
 
 /// `vkCreateRenderPass`, whose dependencies are kept.
@@ -309,6 +339,16 @@ macro_rules! functions {
                             vk::PFN_vkCmdPipelineBarrier,
                             unsafe extern "system" fn(),
                         >(vkCmdPipelineBarrier)
+                    }
+                    "vkCmdCopyBuffer" => {
+                        let own = std::mem::transmute::<
+                            unsafe extern "system" fn(),
+                            vk::PFN_vkCmdCopyBuffer,
+                        >(found);
+                        STATE.with(|state| state.own_copy.set(Some(own)));
+                        std::mem::transmute::<vk::PFN_vkCmdCopyBuffer, unsafe extern "system" fn()>(
+                            vkCmdCopyBuffer,
+                        )
                     }
                     "vkCreateRenderPass" => {
                         std::mem::transmute::<

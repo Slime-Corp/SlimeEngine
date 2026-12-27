@@ -1,5 +1,5 @@
 //! Functions that stand in for Vulkan's own, between a renderer and the driver, and keep what the
-//! renderer records: its barriers, its copies into images and its passes, in their order. A driver that
+//! renderer records: its barriers, its copies and its passes, in their order. A driver that
 //! draws on the processor runs one command after the other whatever a barrier says, and the validation
 //! layer does not hear all that one lacks: a test reads here what each names.
 //!
@@ -20,12 +20,16 @@ use uwui_render::vulkan::GetInstanceProcAddr;
 
 /// A command that a renderer recorded.
 pub enum Command {
-    /// A barrier between two stages, and the images that it turns.
+    /// A barrier between two stages, the images that it turns, and the bytes of buffers that it makes
+    /// one use wait for another.
     Barrier {
         before: vk::PipelineStageFlags,
         after: vk::PipelineStageFlags,
         images: Vec<Turn>,
+        buffers: Vec<Bytes>,
     },
+    /// A copy of the first bytes of a buffer into another, as many.
+    CopyOfBytes { into: vk::Buffer, size: u64 },
     /// Copies into an image, in the layout named.
     Copy {
         image: vk::Image,
@@ -42,6 +46,7 @@ impl fmt::Debug for Command {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Barrier { .. } => "Barrier",
+            Self::CopyOfBytes { .. } => "CopyOfBytes",
             Self::Copy { .. } => "Copy",
             Self::Pass => "Pass",
         })
@@ -56,11 +61,20 @@ pub struct Turn {
     pub accesses: [vk::AccessFlags; 2],
 }
 
+/// The first bytes of a buffer, of which a barrier makes one use wait for another.
+#[derive(PartialEq, Eq)]
+pub struct Bytes {
+    pub buffer: vk::Buffer,
+    pub size: u64,
+    pub accesses: [vk::AccessFlags; 2],
+}
+
 thread_local! {
     static STATE: State = const { State {
         instance: Cell::new(None),
         device: Cell::new(None),
         barrier: Cell::new(None),
+        copy_of_bytes: Cell::new(None),
         copy: Cell::new(None),
         pass: Cell::new(None),
         commands: RefCell::new(Vec::new()),
@@ -72,6 +86,7 @@ struct State {
     instance: Cell<Option<GetInstanceProcAddr>>,
     device: Cell<Option<vk::PFN_vkGetDeviceProcAddr>>,
     barrier: Cell<Option<vk::PFN_vkCmdPipelineBarrier>>,
+    copy_of_bytes: Cell<Option<vk::PFN_vkCmdCopyBuffer>>,
     copy: Cell<Option<vk::PFN_vkCmdCopyBufferToImage>>,
     pass: Cell<Option<vk::PFN_vkCmdBeginRenderPass>>,
     commands: RefCell<Vec<Command>>,
@@ -158,6 +173,11 @@ unsafe extern "system" fn find_of_device(
                 STATE.with(|state| state.barrier.set(Some(own)));
                 std::mem::transmute::<vk::PFN_vkCmdPipelineBarrier, Any>(vkCmdPipelineBarrier)
             }
+            b"vkCmdCopyBuffer" => {
+                let own = std::mem::transmute::<Any, vk::PFN_vkCmdCopyBuffer>(found);
+                STATE.with(|state| state.copy_of_bytes.set(Some(own)));
+                std::mem::transmute::<vk::PFN_vkCmdCopyBuffer, Any>(vkCmdCopyBuffer)
+            }
             b"vkCmdCopyBufferToImage" => {
                 let own = std::mem::transmute::<Any, vk::PFN_vkCmdCopyBufferToImage>(found);
                 STATE.with(|state| state.copy.set(Some(own)));
@@ -191,7 +211,7 @@ unsafe extern "system" fn vkCmdPipelineBarrier(
     let own = STATE.with(|state| state.barrier.get());
     let own = own.expect("found before it is called");
     // SAFETY: the caller's word, which is the same.
-    let turned = unsafe {
+    let (turned, ordered) = unsafe {
         own(
             commands,
             before,
@@ -204,7 +224,7 @@ unsafe extern "system" fn vkCmdPipelineBarrier(
             image_count,
             images,
         );
-        listed(images, image_count)
+        (listed(images, image_count), listed(buffers, buffer_count))
     };
     keep(Command::Barrier {
         before,
@@ -217,6 +237,44 @@ unsafe extern "system" fn vkCmdPipelineBarrier(
                 accesses: [turned.src_access_mask, turned.dst_access_mask],
             })
             .collect(),
+        buffers: ordered
+            .iter()
+            .map(|ordered| {
+                assert_eq!(ordered.offset, 0, "not the first bytes of a buffer");
+                Bytes {
+                    buffer: ordered.buffer,
+                    size: ordered.size,
+                    accesses: [ordered.src_access_mask, ordered.dst_access_mask],
+                }
+            })
+            .collect(),
+    });
+}
+
+/// # Safety
+///
+/// As Vulkan's.
+unsafe extern "system" fn vkCmdCopyBuffer(
+    commands: vk::CommandBuffer,
+    from: vk::Buffer,
+    into: vk::Buffer,
+    count: u32,
+    regions: *const vk::BufferCopy,
+) {
+    let own = STATE.with(|state| state.copy_of_bytes.get());
+    let own = own.expect("found before it is called");
+    // SAFETY: the caller's word, which is the same.
+    let regions = unsafe {
+        own(commands, from, into, count, regions);
+        listed(regions, count)
+    };
+    let [region] = regions else {
+        panic!("{count} parts of a buffer copied, not its first bytes");
+    };
+    assert_eq!((region.src_offset, region.dst_offset), (0, 0));
+    keep(Command::CopyOfBytes {
+        into,
+        size: region.size,
     });
 }
 

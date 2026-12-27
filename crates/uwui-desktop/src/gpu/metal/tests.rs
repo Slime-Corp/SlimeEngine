@@ -14,12 +14,11 @@ use objc2_metal::{
     MTLEvent, MTLPixelFormat, MTLSharedEvent, MTLTexture,
 };
 use objc2_quartz_core::{CAMetalLayer, CATransaction};
-use uwui::host::{TargetId, TargetSize};
-use uwui::tree::{Element, RootSettings, Ui};
+use uwui::tree::Ui;
 use uwui_render::metal::MAX_DRAWS_IN_FLIGHT;
 
-use super::super::{Configured, Taken};
-use super::super::{FRAMES, PATIENCE};
+use super::super::tests::words;
+use super::super::{Configured, FRAMES, PATIENCE, Taken};
 use super::*;
 
 const SIZE: [u32; 2] = [96, 64];
@@ -87,15 +86,7 @@ struct Words {
 
 impl Words {
     fn new() -> Self {
-        let mut ui = Ui::new(Fonts::new());
-        let size = TargetSize::new(SIZE, 1.0).expect("a size");
-        ui.set_target_size(TargetId::MAIN, size);
-        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
-        ui.build(root, 0, |children| {
-            children.add("words", Element::label("A few words"), |_| {});
-        });
-        let (list, _) = ui.frame(TargetId::MAIN);
-        assert!(!list.is_empty(), "the words are drawn");
+        let (ui, list) = words(SIZE);
         Self { ui, list }
     }
 

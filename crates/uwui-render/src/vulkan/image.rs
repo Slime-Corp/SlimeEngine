@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use ash::vk;
 
-use super::device::{Device, Owned, refused};
+use super::device::{Device, Near, Owned, refused};
 use crate::error::Error;
 
 /// The layout and the accesses of an image between two commands that use it.
@@ -72,7 +72,7 @@ impl Image {
                 .get_image_memory_requirements(image.get());
             (image, needs)
         };
-        let memory = device.allocate(label, needs, vk::MemoryPropertyFlags::empty())?;
+        let memory = device.allocate(label, needs, vk::MemoryPropertyFlags::empty(), Near::Gpu)?;
         // SAFETY: the memory is of a type and a size that the image asks for, bound to nothing yet.
         unsafe {
             device

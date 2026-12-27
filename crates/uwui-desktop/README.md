@@ -133,7 +133,8 @@ MIT OR Apache-2.0.
   rustdoc says what such a module gives:
   - `gpu/vulkan`, on Linux: Vulkan itself, from its version 1.1, and no wgpu in the program. Two frames
     at most are in flight, every window's together; each wait for the GPU has a limit, and nothing waits
-    at rest. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw. With the driver's
+    at rest. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw; one whose driver passed no version of
+    Vulkan's conformance tests comes after all others but the processor. With the driver's
     `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the swap
     chain is made again. In a debug build, Vulkan's validation layer checks every call where it is
     installed: what it says goes to the program's log.
@@ -143,10 +144,11 @@ MIT OR Apache-2.0.
     WARP, draws; it never takes the place of a GPU that was lost. Two frames, waits and
     `UWUI_POWER_PREFERENCE` are as on Linux. Each window has a swap chain of DXGI's flip model, whose
     images Windows shows without copying them, given a new size in place; while the window is larger
-    than its last image, the window's color fills the rest, and nothing is stretched. No window is
-    translucent: a swap chain made on a window refuses it. In a debug build, Direct3D's debug layer and
-    DXGI's check every call where Windows has them, by its optional feature "Graphics Tools": what they
-    say goes to the program's log.
+    than its last image, the window's color fills the rest, black on an older Windows
+    (`docs/debt.md`), and nothing is stretched. No window is translucent: a swap chain made on a
+    window refuses it. In a debug build, Direct3D's debug layer and DXGI's check every call where
+    Windows has them, by its optional feature "Graphics Tools": what they say goes to the program's
+    log.
   - `gpu/metal`, on macOS: Metal itself, and no wgpu in the program. Its images come from the layer that
     the window's view holds, which the platform layer makes; one is taken once the GPU has room for a
     frame, two at most in flight. Each wait has a limit but one, for Metal to schedule an image shown with
@@ -233,10 +235,12 @@ debug layer or of DXGI's failing the test where they are installed; on Linux,
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
 `VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
-device lost; on macOS, Metal's half, on layers without a window: the like, images shown within Core
+device lost; then, on functions that stand in for the driver's (`gpu/vulkan/tests/stand_in.rs`), X11's
+window that has a size of its own, a present refused, a GPU that never answers and a driver that tells no
+present's end; on macOS, Metal's half, on layers without a window: the like, images shown within Core
 Animation's transactions too, a GPU that is late, and one that fails frames, as an object says that stands
-in for their commands; with `--features agents`, its channel's too, a tool
-of the test's own attached, driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
+in for their commands; with `--features agents`, its channel's too, a tool of the test's own attached,
+driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
 these tests and those below: a message from it fails the test. The `rest` tests, `test = false`, run the
 example on the display that the environment names, the Wayland compositor of `WAYLAND_DISPLAY`, else the
 X server of `DISPLAY`. The first:
