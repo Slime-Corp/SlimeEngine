@@ -51,6 +51,7 @@ use std::sync::Arc;
 use std::task::Waker;
 use std::time::Duration;
 
+use accesskit::{Rect, TreeUpdate};
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle, XcbDisplayHandle, XcbWindowHandle};
 use slime_input::{ButtonState, CursorShape, Pointer};
 use uwui_time::{EventTime, Instant};
@@ -72,6 +73,7 @@ use x11rb::xcb_ffi::XCBConnection;
 use crate::anchor::Anchor;
 use crate::clock::{self, Clock, Suspends};
 use crate::fingers::Fingers;
+use crate::readers::Reader;
 use crate::wait::Waits;
 use crate::wake::{self, Asks};
 use crate::{
@@ -178,6 +180,9 @@ impl Gathered {
 /// A window of the layer.
 struct Window {
     id: WindowId,
+    reader: Reader,
+    /// Whether the screen readers that read the window must be told where it lies.
+    place_stale: bool,
     window: xproto::Window,
     cursors: Cursors,
     frames: Frames,
@@ -385,6 +390,8 @@ impl Platform {
         cursors.show(connection, CursorShape::Default);
         self.windows.push(Window {
             id,
+            reader: Reader::new(self.asks.waker()),
+            place_stale: false,
             window,
             cursors,
             frames: Frames::new(self.extensions.present),
@@ -695,8 +702,30 @@ impl Platform {
                 .flush()
                 .map_err(|cause| Error::new("the connection to the X server", cause))?;
             let read = self.read_events()?;
+            self.tell_places();
             if read.told || !read.any {
                 return Ok(read.told);
+            }
+        }
+    }
+
+    /// Tells the screen readers where each window that they read lies on the screen, where it may
+    /// have moved: the server is asked nothing of a window that none reads.
+    fn tell_places(&mut self) {
+        let (connection, root) = (&self.connection, self.root);
+        for window in &mut self.windows {
+            if !window.reader.reads() || !std::mem::take(&mut window.place_stale) {
+                continue;
+            }
+            match place(connection, root, window.window) {
+                Ok(at) => {
+                    let [x, y] = at.map(f64::from);
+                    let [width, height] = window.size.map(f64::from);
+                    window.reader.place(Rect::new(x, y, x + width, y + height));
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "where the window lies could not be read");
+                }
             }
         }
     }
@@ -883,6 +912,7 @@ impl Platform {
                     window.gathered.drawn = Some(window.drawn(scale));
                 }
                 window.period_stale = true;
+                window.place_stale = true;
             }
             Event::PropertyNotify(property) if property.atom == self.atoms._NET_WM_STATE => {
                 let Some(id) = self.named(property.window) else {
@@ -1218,10 +1248,8 @@ impl Platform {
         size: [u32; 2],
     ) -> Result<Option<Duration>, x11rb::errors::ReplyError> {
         let connection = &self.connection;
-        let at = connection
-            .translate_coordinates(window, self.root, 0, 0)?
-            .reply()?;
-        let placed = (i32::from(at.dst_x), i32::from(at.dst_y), size[0], size[1]);
+        let [x, y] = place(connection, self.root, window)?;
+        let placed = (x, y, size[0], size[1]);
         let resources = connection
             .randr_get_screen_resources_current(self.root)?
             .reply()?;
@@ -1334,6 +1362,9 @@ fn extensions(connection: &XCBConnection, pointers: &mut Pointers) -> Result<Ext
 
 impl running::Platform for Platform {
     fn happened(&mut self) -> Result<Happened, Error> {
+        // Before what other threads ask is read: one that asks after it was read wakes the loop
+        // again, where a wake taken later than what it brings would lose it.
+        let (woken, terminated) = (self.asks.take_woken(), self.asks.take_terminated());
         // Before the events read from here on are timed: their anchor is made again after a
         // suspend. Those that ended the wait were timed as it read them, which the anchor of before
         // the suspend serves for events that came before it, the likely ones.
@@ -1344,15 +1375,30 @@ impl running::Platform for Platform {
         self.read_events()?;
         let now = clock::now();
         self.clipboard.advance(&self.connection, now);
+        for &(_, window, ref input) in &self.inputs {
+            if let (&Input::Focus(focused), Some(window)) = (
+                input,
+                self.windows.iter_mut().find(|each| each.id == window),
+            ) {
+                window.reader.focus(focused);
+            }
+        }
         let mut windows = Vec::new();
         for at in 0..self.windows.len() {
             if self.windows[at].period_stale {
                 self.read_period(at);
             }
             let window = &mut self.windows[at];
+            let reader = window.reader.take();
+            // Before the host gives the tree, which is read with it.
+            window.place_stale |= reader.as_ref().is_some_and(|asked| asked.reads.is_some());
             let (signal, presentations) = window.frames.take(now);
             let gathered = std::mem::take(&mut window.gathered);
-            if gathered.count() > 0 || signal.is_some() || !presentations.is_empty() {
+            if gathered.count() > 0
+                || signal.is_some()
+                || !presentations.is_empty()
+                || reader.is_some()
+            {
                 windows.push((
                     window.id,
                     WindowHappened {
@@ -1362,15 +1408,17 @@ impl running::Platform for Platform {
                         signal,
                         presentations,
                         exposed: gathered.exposed,
+                        reader,
                     },
                 ));
             }
         }
+        self.tell_places();
         Ok(Happened {
             inputs: std::mem::take(&mut self.inputs),
             windows,
-            terminated: self.asks.take_terminated(),
-            woken: self.asks.take_woken(),
+            terminated,
+            woken,
             resumed,
             reopened: false,
             more: false,
@@ -1468,6 +1516,12 @@ impl running::Platform for Platform {
 
     fn waker(&self) -> Waker {
         self.asks.waker()
+    }
+
+    fn update_reader(&mut self, window: WindowId, update: TreeUpdate) {
+        if let Some(window) = self.window_mut(window) {
+            window.reader.update(update);
+        }
     }
 
     fn set_title(&mut self, window: WindowId, title: &str) {
@@ -1589,6 +1643,18 @@ impl running::Platform for Platform {
         }
         image
     }
+}
+
+/// Where `window`'s top left lies on the screen, whose root window is `root`, in its pixels.
+fn place(
+    connection: &XCBConnection,
+    root: xproto::Window,
+    window: xproto::Window,
+) -> Result<[i32; 2], x11rb::errors::ReplyError> {
+    let at = connection
+        .translate_coordinates(window, root, 0, 0)?
+        .reply()?;
+    Ok([at.dst_x, at.dst_y].map(i32::from))
 }
 
 /// A time of Present received at `received`, `placed` on the host's clock from Linux's monotonic

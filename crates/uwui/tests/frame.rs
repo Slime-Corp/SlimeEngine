@@ -19,7 +19,7 @@ use slime_input::{
     ButtonState, CursorShape, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer, PointerId,
 };
 use uwui::Rect;
-use uwui::action::ActionKind;
+use uwui::action::{Action, ActionKind, Origin};
 use uwui::display::Primitive;
 use uwui::host::{
     BAR_HEIGHT, Edge, Event, Input, Margins, Outputs, PointKind, TargetId, TargetSize, Tiled,
@@ -31,8 +31,8 @@ use uwui::text::Fonts;
 use uwui::theme::Theme;
 use uwui::time::{EventTime, Instant};
 use uwui::tree::{
-    Along, Element, ElementId, Layer, LayoutDirection, Notification, NotificationKind, Place,
-    RootSettings, Side, Ui,
+    Along, Element, ElementAction, ElementId, Layer, LayoutDirection, Notification,
+    NotificationKind, Place, RootSettings, Side, Ui,
 };
 
 const MAIN: TargetId = TargetId::MAIN;
@@ -401,6 +401,33 @@ fn the_frame_works_under_a_modal_root_takes_no_focus_and_is_not_the_windows_root
             pointer: Pointer::MOUSE
         }]
     );
+}
+
+/// A screen reader that focuses a button before it presses it would take the focus out of the
+/// field that the person writes in, which would commit it.
+#[test]
+fn the_bar_is_read_once_and_its_buttons_are_pressed_without_the_focus() {
+    let (mut ui, _) = framed(solid("A title"));
+    let field = ui.element_by_path("window/field");
+    ui.set_focus(field);
+    let close = ui.element_by_path("window-frame/bar/close").expect("built");
+    let meaning = ui.meaning_of(close).expect("a button");
+    assert_eq!(meaning.actions, [ElementAction::Press]);
+    ui.set_focus(Some(close));
+    assert_eq!(ui.focus(), field);
+    let press = Action {
+        element: Some(close),
+        kind: ActionKind::Press,
+        origin: Origin::Person,
+    };
+    ui.act(press);
+    assert_eq!(requests(&mut ui), [WindowRequest::Close]);
+    assert_eq!(ui.focus(), field);
+    // The bar says the title: the text that draws it is not read again.
+    let bar = ui.element_by_path("window-frame/bar").expect("built");
+    assert_eq!(ui.meaning_of(bar).expect("a group").name, "A title");
+    let title = ui.element_by_path("window-frame/bar/caption/title");
+    assert_eq!(ui.meaning_of(title.expect("built")), None);
 }
 
 #[test]
