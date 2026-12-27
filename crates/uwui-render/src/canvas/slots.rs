@@ -296,6 +296,22 @@ mod tests {
         assert_eq!(slots.slots.len(), 3);
     }
 
+    /// The first slot is taken again by the third draw, while the second one's is in flight: it comes
+    /// before it among the slots, and after it among the draws.
+    #[test]
+    fn the_time_told_is_the_latest_draw_s_whatever_the_order_of_the_slots() {
+        let mut slots = Slots::new();
+        for (frame, finished) in [(1, 0), (2, 0), (3, 1)] {
+            slots.finish(finished).expect("finished");
+            take(&mut slots, frame, 10).expect("a slot");
+        }
+        let draws = [slots.slots[0].draw, slots.slots[1].draw];
+        assert_eq!((slots.slots.len(), draws), (2, [3, 2]));
+        assert_eq!(slots.latest(), Some(Duration::from_nanos(1)));
+        slots.finish(3).expect("finished");
+        assert_eq!(slots.latest(), Some(Duration::from_nanos(3)));
+    }
+
     /// Large draws, three in flight, then small ones, two at a time: the third slot goes with what it
     /// holds, and no other is made.
     #[test]
