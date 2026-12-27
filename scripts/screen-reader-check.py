@@ -52,8 +52,8 @@ def fail(message):
     sys.exit(1)
 
 
-def until(what, find, seconds=30.0):
-    """Asks `find` again, a tenth of a second apart, until it gives something, as the example's
+def until(what, find, seconds=30.0, apart=0.1):
+    """Asks `find` again, `apart` seconds apart, until it gives something, as the example's
     frames apply what was asked."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -64,7 +64,7 @@ def until(what, find, seconds=30.0):
             found = None
         if found:
             return found
-        time.sleep(0.1)
+        time.sleep(apart)
     fail(f"{what}: not within {seconds:.0f} seconds")
 
 
@@ -307,8 +307,8 @@ class Bus:
             arguments,
         )
 
-    def objects(self, name):
-        """How many objects each window of the application `name` holds on the bus."""
+    def client(self, name):
+        """The address of the application `name` on the bus, None while it is not there."""
         registry, root = "org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root"
         interface = "org.a11y.atspi.Accessible"
         [children] = self.call(self.a11y, registry, root, interface, "GetChildren")
@@ -322,19 +322,26 @@ class Bus:
                 GLib.Variant("(ss)", (interface, "Name")),
             )
             if given == name:
-                [xml] = self.call(
-                    self.a11y,
-                    client,
-                    "/org/a11y/atspi/accessible",
-                    "org.freedesktop.DBus.Introspectable",
-                    "Introspect",
-                )
-                return {
-                    window.get("name"): len(window.findall("node"))
-                    for window in ElementTree.fromstring(xml).findall("node")
-                    if window.get("name").isdigit()
-                }
-        return {}
+                return client
+        return None
+
+    def objects(self, name):
+        """How many objects each window of the application `name` holds on the bus."""
+        client = self.client(name)
+        if client is None:
+            return {}
+        [xml] = self.call(
+            self.a11y,
+            client,
+            "/org/a11y/atspi/accessible",
+            "org.freedesktop.DBus.Introspectable",
+            "Introspect",
+        )
+        return {
+            window.get("name"): len(window.findall("node"))
+            for window in ElementTree.fromstring(xml).findall("node")
+            if window.get("name").isdigit()
+        }
 
 
 def press(app, name):
@@ -471,11 +478,14 @@ def use(program, log):
     until("the example gone from AT-SPI", lambda: came() is None)
     example.rests("without a reader")
     example.command("spin", "spinning")
-    # The last of each pair of asks comes while the window is told what changed for the one before.
+    # Each time it goes, the window is being told what changed. AccessKit must see it gone before it
+    # comes back: of two changes at once, it reads only the last.
     for turn in range(60):
         bus.turn(True)
-        time.sleep(0.02 + 0.001 * (turn % 17))
+        until("the example on the bus", lambda: bus.client("application"), apart=0.002)
+        time.sleep(0.001 * (turn % 17))
         bus.turn(False)
+        until("the example off the bus", lambda: bus.client("application") is None, apart=0.002)
     bus.turn(True)
     app = until("the example's tree again", came)
     until("its window again", lambda: windows(app) == ["After lose surface"])

@@ -466,6 +466,11 @@ impl Run {
     /// What came since the last turn.
     fn happened(&self) -> Happened {
         self.lent.resume();
+        // Before what other threads ask is read: one that asks after it was read wakes the loop
+        // again, where a wake taken later than what it brings would lose it.
+        let asks = self.asks.get();
+        let woken = asks.is_some_and(|asks| asks.take_woken());
+        let terminated = asks.is_some_and(|asks| asks.take_terminated());
         // Before the events read from here on are timed: their anchor is made again after a
         // suspend.
         let resumed = self.suspends.borrow_mut().resumed();
@@ -496,12 +501,11 @@ impl Run {
             .iter()
             .filter_map(|window| Some((window.id, window.happened()?)))
             .collect();
-        let asks = self.asks.get();
         Happened {
             inputs,
             windows,
-            terminated: asks.is_some_and(|asks| asks.take_terminated()),
-            woken: asks.is_some_and(|asks| asks.take_woken()),
+            terminated,
+            woken,
             resumed,
             reopened: false,
             more,

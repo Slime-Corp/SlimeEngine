@@ -1362,6 +1362,9 @@ fn extensions(connection: &XCBConnection, pointers: &mut Pointers) -> Result<Ext
 
 impl running::Platform for Platform {
     fn happened(&mut self) -> Result<Happened, Error> {
+        // Before what other threads ask is read: one that asks after it was read wakes the loop
+        // again, where a wake taken later than what it brings would lose it.
+        let (woken, terminated) = (self.asks.take_woken(), self.asks.take_terminated());
         // Before the events read from here on are timed: their anchor is made again after a
         // suspend. Those that ended the wait were timed as it read them, which the anchor of before
         // the suspend serves for events that came before it, the likely ones.
@@ -1414,8 +1417,8 @@ impl running::Platform for Platform {
         Ok(Happened {
             inputs: std::mem::take(&mut self.inputs),
             windows,
-            terminated: self.asks.take_terminated(),
-            woken: self.asks.take_woken(),
+            terminated,
+            woken,
             resumed,
             reopened: false,
             more: false,

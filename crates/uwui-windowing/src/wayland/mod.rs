@@ -814,6 +814,9 @@ impl running::Platform for Platform {
     /// window's configure acknowledged, and how it draws at its size and scale, which the surface
     /// is asked just before the next present ([`Window::send`]).
     fn happened(&mut self) -> Result<Happened, Error> {
+        // Before what other threads ask is read: one that asks after it was read wakes the loop
+        // again, where a wake taken later than what it brings would lose it.
+        let (woken, terminated) = (self.asks.take_woken(), self.asks.take_terminated());
         // Before the events are timed: their anchor is made again after a suspend.
         let resumed = self.suspends.resumed();
         if resumed.is_some() {
@@ -866,8 +869,8 @@ impl running::Platform for Platform {
         Ok(Happened {
             inputs: std::mem::take(&mut self.told.inputs),
             windows,
-            terminated: self.asks.take_terminated(),
-            woken: self.asks.take_woken(),
+            terminated,
+            woken,
             resumed,
             reopened: false,
             more: false,

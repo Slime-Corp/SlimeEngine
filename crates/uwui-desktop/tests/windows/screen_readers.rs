@@ -194,6 +194,21 @@ fn told(example: &Example, line: &str) {
     example.told_within_ten_seconds(line, &format!("the example did not write {line:?}"));
 }
 
+/// Asserts that `example` comes to rest once the client asks nothing more: a whole watch where
+/// nothing at all runs, among three. COM gives back what the client held after its last ask, at a
+/// time of its own, on a worker of Windows' pool; what the program woke for by itself would wake
+/// each watch.
+fn rests_once_read(example: &Example) {
+    let woke: Vec<String> = (0..3)
+        .map_while(|_| example.at_rest().err())
+        .inspect(|error| println!("at rest once read: watched again, {error}"))
+        .collect();
+    assert!(
+        woke.len() < 3,
+        "the example never rests once read: {woke:?}"
+    );
+}
+
 /// Ends `example` as its close button does: cleanly.
 fn ends(example: Example) {
     example.close();
@@ -297,9 +312,7 @@ fn a_screen_reader_reads_the_application_and_acts_in_it() {
     let _ = close.press();
 
     // At rest while it is read; then its title, which the window's own element says too.
-    if let Err(error) = example.at_rest() {
-        panic!("the example is not at rest once read: {error}");
-    }
+    rests_once_read(&example);
     example.command("title Another title", "naming the window");
     assert!(
         within(PATIENCE, || root.name() == "Another title"),
@@ -411,6 +424,14 @@ fn a_screen_reader_answers_the_question_about_an_agent() {
         "An agent asks to drive the program",
     );
     client.press(window, "Allow this time");
+    // Before the wait of the agent's side, which a person may keep ten minutes.
+    assert!(
+        within(PATIENCE, || attaching.is_finished()),
+        "the answer let no agent in: the window holds {:?}",
+        client
+            .elements(window)
+            .map(|all| all.iter().map(Element::name).collect::<Vec<_>>())
+    );
     let (agent, _) = attaching
         .join()
         .expect("joined")
