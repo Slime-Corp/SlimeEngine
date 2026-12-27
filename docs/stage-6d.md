@@ -4019,7 +4019,8 @@ check no longer waits for the owner nor for a virtual machine.
     CI and in the whole series; `screen_readers::` in `uwui-desktop`'s `windows`, through UI Automation, in
     CI's `windows (host)`.
   - Found by them: a wake taken after what it brings, on the three platforms, which could lose what a
-    reader asked; AccessKit, which misses AT-SPI turned off then on at once ([`debt.md`](debt.md)).
+    reader asked; a reader's press that carried no time, refused for ever by a guarded button at rest, in
+    the engine too; AccessKit, which misses AT-SPI turned off then on at once ([`debt.md`](debt.md)).
   - Orca and Narrator themselves wait for the owner ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
 
 ### M6d.9 — Agents reach an application
