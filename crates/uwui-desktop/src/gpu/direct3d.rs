@@ -44,8 +44,7 @@ use windows::Win32::Graphics::Direct3D12::{
 use windows::Win32::Graphics::Dxgi::DXGI_ERROR_DEVICE_REMOVED;
 use windows::core::Interface;
 
-use super::{GpuError, Handles, error};
-use choice::Preference;
+use super::{GpuError, Handles, Preference, error};
 use instance::Opened;
 use open::Open;
 

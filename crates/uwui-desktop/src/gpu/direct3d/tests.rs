@@ -5,12 +5,14 @@
 use std::num::NonZeroIsize;
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use raw_window_handle::{Win32WindowHandle, WindowsDisplayHandle};
 use uwui::host::{TargetId, TargetSize, WindowFrame};
 use uwui::tree::{Element, RootSettings, Ui};
-use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
+use windows::Win32::Graphics::Direct3D12::{
+    D3D12_FENCE_FLAG_NONE, ID3D12CommandQueue, ID3D12Fence, ID3D12Resource,
+};
 use windows_sys::Win32::Graphics::Dwm::DwmFlush;
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC,
@@ -22,9 +24,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use windows_sys::w;
 
-use super::super::{Configured, Taken};
+use super::super::{Configured, FRAMES, LAST_PATIENCE, Taken};
 use super::debug_layer::TOLD;
-use super::open::FRAMES;
 use super::*;
 
 const SIZE: [u32; 2] = [192, 128];
@@ -34,6 +35,9 @@ const PLACE: [i32; 2] = [40, 40];
 
 /// How many images a window has.
 const IMAGES: u32 = 3;
+
+/// How long a slow machine is waited for, where the host would put a frame off after a second.
+const SLOW: Duration = Duration::from_secs(10);
 
 /// The desktop, for one test at a time, and what is drawn on it. Dropped last, it fails its test if a
 /// debug layer said something.
@@ -174,20 +178,38 @@ fn chain(device: &Device, window: &Window) -> Chain {
     unsafe { device.chain(window.handles()) }.expect("made")
 }
 
-/// Takes the next image of `chain`, which gives one.
-fn take(device: &Device, chain: &mut Chain) -> Image {
-    match chain.take(device) {
-        Taken::Image(image) => image,
-        other => panic!("an image was to be given, not {other:?}"),
+/// What `ask` gives, asked again while the GPU is late.
+fn in_time<T>(device: &Device, mut ask: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    loop {
+        if let Some(given) = ask() {
+            return given;
+        }
+        assert!(!device.lost());
+        assert!(start.elapsed() < SLOW, "the GPU does not answer");
     }
 }
 
+/// Takes the next image of `chain`, which gives one.
+fn take(device: &Device, chain: &mut Chain) -> Image {
+    in_time(device, || match chain.take(device) {
+        Taken::Image(image) => Some(image),
+        Taken::Late => None,
+        other => panic!("an image was to be given, not {other:?}"),
+    })
+}
+
+/// Configures `chain` for images of `size`: why DXGI refused, if it did.
+fn refusal(device: &Device, chain: &mut Chain, size: [u32; 2]) -> Option<String> {
+    in_time(device, || match chain.configure(device, size, false) {
+        Configured::Done => Some(None),
+        Configured::Late => None,
+        Configured::Refused(refused) => Some(Some(refused)),
+    })
+}
+
 fn configure(device: &Device, chain: &mut Chain, size: [u32; 2]) {
-    match chain.configure(device, size, false) {
-        Configured::Done => {}
-        Configured::Late => panic!("the GPU is late"),
-        Configured::Refused(refused) => panic!("{refused}"),
-    }
+    assert_eq!(refusal(device, chain, size), None);
 }
 
 fn size_of_image(buffer: &ID3D12Resource) -> [u32; 2] {
@@ -246,8 +268,7 @@ fn what_dxgi_refuses_loses_no_device_and_the_window_is_made_again() {
     desk.show(&mut device, &mut chain);
     let image = take(&device, &mut chain);
     let wider = [2 * SIZE[0], SIZE[1]];
-    let answered = chain.configure(&device, wider, false);
-    assert!(matches!(answered, Configured::Refused(_)));
+    assert!(refusal(&device, &mut chain, wider).is_some());
     assert!(!device.lost());
     told_of_a_mistake();
     chain.discard(image);
@@ -462,30 +483,28 @@ fn a_window_that_grew_shows_its_image_as_it_was() {
     chain.present(&device, image);
     let color = desk.framed.window().expect("drawn").background;
     let color = [color.r, color.g, color.b].map(|linear| choice::encoded(linear) * 255.0);
-    // What shows of `size` pixels, once the pixel at `place` has the window's color.
+    let plain = |pixel: &[u8; 3]| {
+        std::iter::zip(pixel, color).all(|(&is, was)| (f32::from(is) - was).abs() < 1.5)
+    };
+    // What shows of `size` pixels, once the words do and the pixel at `place` has the window's color:
+    // Windows may show that color alone before the image.
     let shown = |size: [u32; 2], place: [u32; 2]| {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         loop {
             let read = on_the_desktop(size);
             let pixel = read[(place[1] * size[0] + place[0]) as usize];
-            let near =
-                std::iter::zip(pixel, color).all(|(is, was)| (f32::from(is) - was).abs() < 1.5);
-            if near {
+            let words = read.iter().filter(|pixel| !plain(pixel)).count();
+            if plain(&pixel) && words > 50 {
                 return read;
             }
-            let waited = start.elapsed();
             assert!(
-                waited < Duration::from_secs(5),
-                "{pixel:?} shows, not {color:?}"
+                start.elapsed() < SLOW,
+                "{pixel:?} shows, not {color:?}, and {words} pixels of the words"
             );
         }
     };
     // Near the image's last corner, where the list draws the window alone.
     let before = shown(SIZE, SIZE.map(|side| side - 6));
-    let words = before
-        .iter()
-        .filter(|&&pixel| pixel != before[before.len() - 1]);
-    assert!(words.count() > 50, "the words show");
     let larger = [SIZE[0] + 100, SIZE[1] + 60];
     window.resize(larger);
     let after = shown(larger, larger.map(|side| side - 6));
@@ -596,16 +615,131 @@ fn a_wait_for_the_gpu_ends_at_its_limit_and_the_next_one_is_not_misled() {
     let device = desk.open();
     let open = &device.open;
     // A mark that nothing gives the queue yet.
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let limit = Duration::from_millis(5);
     assert_eq!(open.reached(1, limit), Ok(false));
     assert!(start.elapsed() >= limit);
     // Its event, signaled late by the first of these, ends the wait of another: what the GPU has passed
     // is looked at again.
     for _ in 0..8 {
-        assert_eq!(open.drained(Duration::from_secs(10)), Ok(true));
+        assert_eq!(open.drained(SLOW), Ok(true));
     }
     assert_eq!(open.passed(), 8);
+}
+
+/// A GPU that answers nothing more: its queue waits for a mark, which it is given as this is dropped.
+struct Silence {
+    queue: ID3D12CommandQueue,
+    mark: ID3D12Fence,
+}
+
+impl Silence {
+    /// Silences the GPU of `open`, once it is done with what it was given.
+    fn of(open: &Open) -> Self {
+        assert_eq!(open.drained(SLOW), Ok(true));
+        let queue = open.queue.clone();
+        // SAFETY: the device and its queue are live, and the queue is done with the fence before this lets
+        // it go.
+        let mark: ID3D12Fence = unsafe {
+            let mark = open.device.CreateFence(0, D3D12_FENCE_FLAG_NONE);
+            let mark = mark.expect("a fence is made");
+            queue.Wait(&mark, 1).expect("the queue waits");
+            mark
+        };
+        Self { queue, mark }
+    }
+}
+
+impl Drop for Silence {
+    fn drop(&mut self) {
+        let start = Instant::now();
+        // SAFETY: the queue and the fence are live. The queue is waited for, to have passed all that it
+        // was given meanwhile.
+        unsafe {
+            let given = self
+                .mark
+                .Signal(1)
+                .and_then(|()| self.queue.Signal(&self.mark, 2));
+            while given.is_ok() && self.mark.GetCompletedValue() < 2 && start.elapsed() < SLOW {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+}
+
+/// The fence of a device taken away reads its greatest number, which it may do before the device says
+/// why. All that was made with it is to be let go: Direct3D would not open its GPU again.
+#[test]
+fn a_loss_that_the_fence_alone_tells_is_no_silence() {
+    let desk = Desk::new();
+    let window = Window::new();
+    let mut device = desk.open();
+    let mut chain = chain(&device, &window);
+    configure(&device, &mut chain, SIZE);
+    desk.show(&mut device, &mut chain);
+    // The marks given from here on wait: the fence keeps the number that the test gives it.
+    let silence = Silence::of(&device.open);
+    // SAFETY: the fence is live.
+    unsafe { device.open.fence().Signal(u64::MAX) }.expect("signaled");
+    assert!(device.open.done(), "nothing is kept");
+    assert!(device.lost());
+    drop(silence);
+}
+
+/// What such a GPU may still use is kept until the process ends, its device too, without which the test
+/// that loses a device could open no other: this one runs itself again, in a process of its own.
+#[test]
+fn a_gpu_that_never_answers_is_waited_for_once() {
+    const ALONE: &str = "UWUI_TEST_ALONE";
+    let desk = Desk::new();
+    if std::env::var_os(ALONE).is_none() {
+        let name = "gpu::direct3d::tests::a_gpu_that_never_answers_is_waited_for_once";
+        let output = std::process::Command::new(std::env::current_exe().expect("this program"))
+            .args(["--exact", name, "--nocapture"])
+            .env(ALONE, "1")
+            .output()
+            .expect("it runs again");
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && said.contains("1 passed"),
+            "{}\n{said}\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let windows = Window::beside::<4>();
+    let mut device = desk.open();
+    let mut chains = windows.each_ref().map(|window| chain(&device, window));
+    for chain in &mut chains {
+        configure(&device, chain, SIZE);
+        desk.show(&mut device, chain);
+    }
+    let silence = Silence::of(&device.open);
+    // Frames are put off, none lost. Those drawn meanwhile are not shown: DXGI may wait there.
+    let mut drawn = 0;
+    while let Taken::Image(mut image) = chains[0].take(&device) {
+        desk.draw(&mut device, &mut image);
+        chains[0].discard(image);
+        drawn += 1;
+        assert!(drawn <= FRAMES, "a third frame is in flight");
+    }
+    let late = chains[0].configure(&device, SIZE, false);
+    assert!(matches!(late, Configured::Late));
+    assert!(!device.lost());
+    // The last wait is one for all that is let go, the windows and the device.
+    let open = Rc::downgrade(&device.open);
+    let start = Instant::now();
+    drop((chains, device));
+    let waited = start.elapsed();
+    assert!(
+        waited >= LAST_PATIENCE && waited < 2 * LAST_PATIENCE,
+        "{waited:?}"
+    );
+    assert_eq!(open.strong_count(), windows.len() + 1, "all is kept");
+    drop(silence);
+    let open = open.upgrade().expect("kept");
+    open.messages.tell();
 }
 
 #[test]

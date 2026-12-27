@@ -3,9 +3,10 @@
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`).
 //!
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
-//! what a loss leads to, when a surface is given up, and when a window's images showed. Below it, one
-//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `direct3d` on Windows,
-//! `on_wgpu` on macOS, until Metal takes its place.
+//! what a loss leads to, when a surface is given up, when a window's images showed, how long the GPU is
+//! waited for, and which one the environment asks for. Below it, one module calls the interface, chosen
+//! as the crate is built: `vulkan` on Linux, `direct3d` on Windows, `on_wgpu` on macOS, until Metal
+//! takes its place.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
@@ -83,6 +84,9 @@ use on_wgpu as interface;
 #[cfg(target_os = "linux")]
 use vulkan as interface;
 
+#[cfg(any(target_os = "linux", windows))]
+use std::time::Duration;
+
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 use uwui::display::DisplayList;
 use uwui::text::Fonts;
@@ -115,6 +119,62 @@ fn only_software(name: &str) -> GpuError {
     GpuError(format!(
         "the only adapter left, {name}, draws on the processor, where the lost device did not"
     ))
+}
+
+/// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
+/// and one that the program records meanwhile.
+#[cfg(any(target_os = "linux", windows))]
+const FRAMES: usize = 2;
+
+/// How long a frame waits for the GPU, or for an image, before it is put off.
+#[cfg(any(target_os = "linux", windows))]
+const PATIENCE: Duration = Duration::from_secs(1);
+
+/// How long what the GPU uses is kept for it to finish, once it is let go: longer than the system takes
+/// to reset a GPU that hangs, 10 s on Linux, 2 s and the driver's own time on Windows (`TdrDelay`,
+/// `TdrDdiDelay`). The unit tests, one of which waits for a GPU that never answers, have less.
+#[cfg(any(target_os = "linux", windows))]
+const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
+
+/// The environment variable that names which GPU draws, where the machine has several: `low`, the one
+/// that uses the least power, as without it, or `high`, the one that draws the fastest.
+#[cfg(any(target_os = "linux", windows))]
+const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
+
+/// Which GPU draws the windows, where several can.
+#[cfg(any(target_os = "linux", windows))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Preference {
+    /// The one that uses the least power: an integrated GPU before a discrete one.
+    LowPower,
+    /// The one that draws the fastest: a discrete GPU before an integrated one.
+    HighPerformance,
+}
+
+#[cfg(any(target_os = "linux", windows))]
+impl Preference {
+    /// What the environment asks: the least power where it asks nothing.
+    fn from_env() -> Self {
+        let Some(asked) = std::env::var_os(PREFERENCE_VARIABLE) else {
+            return Self::LowPower;
+        };
+        asked.to_str().and_then(Self::named).unwrap_or_else(|| {
+            tracing::warn!(
+                ?asked,
+                "{PREFERENCE_VARIABLE} is `low` or `high`: the GPU that uses the least power draws"
+            );
+            Self::LowPower
+        })
+    }
+
+    /// The preference that the variable's value names.
+    fn named(value: &str) -> Option<Self> {
+        match value {
+            "low" => Some(Self::LowPower),
+            "high" => Some(Self::HighPerformance),
+            _ => None,
+        }
+    }
 }
 
 /// How many times in a row the surface is lost and made again without an image between before it
@@ -603,6 +663,20 @@ impl Surface {
     pub(crate) fn discard(&mut self, drawn: Drawn, device: &Device) {
         if !device.lost() {
             self.unconfigured |= self.chain.discard(drawn.0);
+        }
+    }
+}
+
+#[cfg(all(test, any(target_os = "linux", windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preference_is_named_low_or_high() {
+        assert_eq!(Preference::named("low"), Some(Preference::LowPower));
+        assert_eq!(Preference::named("high"), Some(Preference::HighPerformance));
+        for other in ["", "none", "LOW", "low "] {
+            assert_eq!(Preference::named(other), None, "{other:?}");
         }
     }
 }

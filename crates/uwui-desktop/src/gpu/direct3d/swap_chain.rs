@@ -18,8 +18,8 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::core::{Interface, Owned, Result};
 
-use super::super::{Configured, Disjoint, GpuError, Handles, Taken};
-use super::open::{FRAMES, Open, PATIENCE, is_loss, signaled};
+use super::super::{Configured, Disjoint, FRAMES, GpuError, Handles, PATIENCE, Taken};
+use super::open::{Open, is_loss, signaled};
 use super::{Device, window_of};
 use crate::statistics::Reading;
 

@@ -1,44 +1,6 @@
 //! What Direct3D's half chooses: the GPU, and the color around an image smaller than its window. Plain
 //! values in, plain values out: nothing here calls Direct3D nor DXGI.
 
-/// The environment variable that names which GPU draws, where the machine has several: `low`, the one
-/// that uses the least power, as without it, or `high`, the one that draws the fastest.
-const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
-
-/// Which GPU draws the windows, where several can.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Preference {
-    /// The one that uses the least power: an integrated GPU before a discrete one.
-    LowPower,
-    /// The one that draws the fastest: a discrete GPU before an integrated one.
-    HighPerformance,
-}
-
-impl Preference {
-    /// What the environment asks: the least power where it asks nothing.
-    pub(super) fn from_env() -> Self {
-        let Some(asked) = std::env::var_os(PREFERENCE_VARIABLE) else {
-            return Self::LowPower;
-        };
-        asked.to_str().and_then(Self::named).unwrap_or_else(|| {
-            tracing::warn!(
-                ?asked,
-                "{PREFERENCE_VARIABLE} is `low` or `high`: the GPU that uses the least power draws"
-            );
-            Self::LowPower
-        })
-    }
-
-    /// The preference that the variable's value names.
-    fn named(value: &str) -> Option<Self> {
-        match value {
-            "low" => Some(Self::LowPower),
-            "high" => Some(Self::HighPerformance),
-            _ => None,
-        }
-    }
-}
-
 /// What DXGI tells of a GPU.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Gpu {
@@ -89,13 +51,14 @@ impl Gpu {
 /// The sRGB encoding of `linear`, from 0 to 1: how the canvas writes a color into the window's images,
 /// and how DXGI takes the one around them.
 ///
-/// The formula of `slime_color::linear_to_srgb`, a crate that this one does not name.
+/// The formula of `slime_color::linear_to_srgb`, a crate that this one does not name, its second part
+/// written from white down, for `1.055 - 0.055` falls short of 1 in `f32`: white is exactly 1.
 pub(super) fn encoded(linear: f32) -> f32 {
     let linear = linear.clamp(0.0, 1.0);
     if linear <= 0.003_130_8 {
         linear * 12.92
     } else {
-        1.055 * linear.powf(1.0 / 2.4) - 0.055
+        1.0 - 1.055 * (1.0 - linear.powf(1.0 / 2.4))
     }
 }
 
@@ -109,15 +72,6 @@ mod tests {
             vendor,
             device,
             said_software: false,
-        }
-    }
-
-    #[test]
-    fn the_variable_names_two_preferences_alone() {
-        assert_eq!(Preference::named("low"), Some(Preference::LowPower));
-        assert_eq!(Preference::named("high"), Some(Preference::HighPerformance));
-        for other in ["", "Low", "none", "1"] {
-            assert_eq!(Preference::named(other), None, "{other:?}");
         }
     }
 

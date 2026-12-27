@@ -21,21 +21,11 @@ use windows::Win32::Graphics::Dxgi::{
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use windows::core::{Error, Interface, Owned, PCWSTR, Result};
 
+use super::super::{FRAMES, LAST_PATIENCE, PATIENCE};
 use super::debug_layer::Messages;
 use super::instance::Instance;
 
-/// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
-/// and one that the program records meanwhile.
-pub(super) const FRAMES: usize = 2;
-
-/// How long a frame waits for the GPU, or for an image, before it is put off.
-pub(super) const PATIENCE: Duration = Duration::from_secs(1);
-
-/// How long what the GPU uses is kept for it to finish, once it is let go: longer than Windows takes to
-/// reset a GPU that hangs, 2 s and the driver's own time (`TdrDelay`, `TdrDdiDelay`).
-const LAST_PATIENCE: Duration = Duration::from_secs(15);
-
-/// Whether `cause` says that the device is lost.
+/// Whether `cause` says that the device is lost: the GPU does nothing more of it then.
 pub(super) fn is_loss(cause: &Error) -> bool {
     [
         DXGI_ERROR_DEVICE_REMOVED,
@@ -81,6 +71,8 @@ pub(super) struct Open {
     /// The last mark given to the queue; 0 before the first.
     marked: Cell<u64>,
     lost: Cell<bool>,
+    /// Whether a [last wait](Self::done) expired: the GPU is given no more time.
+    silent: Cell<bool>,
     pub(super) messages: Messages,
     pub(super) instance: Instance,
 }
@@ -112,6 +104,7 @@ impl Open {
                 event: Owned::new(CreateEventW(None, false, false, PCWSTR::null())?),
                 marked: Cell::new(0),
                 lost: Cell::new(false),
+                silent: Cell::new(false),
                 messages: Messages::of(&device),
                 instance,
                 device,
@@ -279,20 +272,40 @@ impl Open {
 
     /// Waits as [`Open::drained`], longer, before what is let go is released: whether that is safe. Where
     /// it is not, for the GPU never answers, what it may still use is to be kept until the process ends,
-    /// this value too; the device is lost.
+    /// this value too; the device is lost, and what is let go after is given no time.
     pub(super) fn done(&self) -> bool {
         if self.removed().is_some() {
             return true;
         }
-        // Not as long again once it did not answer.
-        let limit = if self.lost() { PATIENCE } else { LAST_PATIENCE };
+        let limit = if self.silent.get() {
+            Duration::ZERO
+        } else {
+            LAST_PATIENCE
+        };
         let what = "the last wait for its frames";
         match self.drained(limit) {
             Ok(true) => return true,
-            Ok(false) => self.lose(what, &DXGI_ERROR_WAIT_TIMEOUT.into()),
-            Err(cause) => self.lose(what, &cause),
+            Ok(false) => {
+                self.silent.set(true);
+                self.lose(what, &DXGI_ERROR_WAIT_TIMEOUT.into());
+            }
+            Err(cause) => {
+                self.lose(what, &cause);
+                // The fence may tell the loss before the device says why.
+                if is_loss(&cause) {
+                    return true;
+                }
+            }
         }
         self.removed().is_some()
+    }
+}
+
+#[cfg(test)]
+impl Open {
+    /// The fence that tells what the GPU has passed.
+    pub(super) fn fence(&self) -> &ID3D12Fence {
+        &self.passed
     }
 }
 

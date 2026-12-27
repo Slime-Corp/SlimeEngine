@@ -221,8 +221,8 @@ application with a token of its own.
 `cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; on Windows,
 Direct3D 12's half too, on small windows that the tests open, drawn by the GPU, else by WARP: two frames
 at most in flight, an image given back, a window resized and the color around its images, several
-windows, a swap chain made again and a device lost, any message of Direct3D's debug layer or of DXGI's
-failing the test where they are installed; on Linux,
+windows, a swap chain made again, a device lost and a GPU that never answers, any message of Direct3D's
+debug layer or of DXGI's failing the test where they are installed; on Linux,
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
 `VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a

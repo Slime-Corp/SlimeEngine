@@ -7,9 +7,9 @@ use std::time::Instant;
 
 use ash::vk;
 
-use super::super::{Configured, Disjoint, GpuError, Handles, Taken, error};
+use super::super::{Configured, Disjoint, GpuError, Handles, PATIENCE, Taken, error};
 use super::instance::Window;
-use super::open::{Open, PATIENCE, nanoseconds, within};
+use super::open::{Open, nanoseconds, within};
 use super::{Device, choice};
 use crate::statistics::Reading;
 

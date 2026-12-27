@@ -9,8 +9,8 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::core::{Interface, Result};
 
-use super::super::{GpuError, error, only_software};
-use super::choice::{Gpu, Preference};
+use super::super::{GpuError, Preference, error, only_software};
+use super::choice::Gpu;
 use super::debug_layer;
 
 /// DXGI, opened.

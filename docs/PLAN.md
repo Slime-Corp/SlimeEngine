@@ -105,18 +105,19 @@ runs with `--new --save <a file of its own>`. After Stage 6e's first milestone, 
 
 No virtual machine for Windows (the owner, 2026-12-24), but for the first measure below: hosted machines made its checks,
 in [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines), which answers each card that
-names that virtual machine. The owner keeps what those machines cannot tell.
+names one; the owner keeps what they cannot tell.
 
 - **Frames just in time on Windows** (M6d.7c3b): on a graphics card, in the virtual machine that the
-  owner offered on 2026-12-24 to give it to, and starts alone, the other sessions' work pushed first.
+  owner offered on 2026-12-24 and starts alone, the other sessions' work pushed first.
   From the artifact `slime-examples-windows` of `main`'s last CI run, unpacked in one folder:
   `powershell -ExecutionPolicy Bypass -File windows-host-times.ps1`; its `times.txt` decides the default
   ([ADR-0341](adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
-- **A Windows PC with a graphics card, where there is one** (H1): speed and a real driver, sixteen
-  passes to a submission included; the raw motion and the cursor held; displays of two scales and
-  rates; Windows 11 itself, Win+V and Game Bar; Narrator reading the editor's hierarchy, one title bar, and a password never spelled; a sleep
-  and a hibernation, their time told in the log; a restart with the example open; a touch screen and a pen;
-  the system's firewall as Play starts the game; how the editor feels ([Checkpoint A](stage-6c.md#checkpoint-a--the-owner-tries-the-editor)).
+- **A Windows PC with a graphics card, if any** (H1): speed and a real driver, reset by
+  `dxcap -forcetdr`, sixteen passes to a submission included; the GPU chosen among several; raw motion
+  and the cursor held; displays of two scales and rates, another GPU's included; Windows 11 itself,
+  Win+V and Game Bar; Narrator on the editor's hierarchy, one title bar, a password never spelled; a
+  sleep and a hibernation, their time in the log; a restart with the example open; a touch screen, a
+  pen; the firewall as Play starts; how a resize looks, how the editor feels ([Checkpoint A](stage-6c.md#checkpoint-a--the-owner-tries-the-editor)).
 - **Input methods on Windows 11** (M6d.8c), in uwui's `application` example: dictation; the touch
   keyboard's corrections; Bopomofo, left mid-word for another program and back; its window on a
   second screen of another scale.
