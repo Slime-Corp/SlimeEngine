@@ -3,9 +3,9 @@
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`).
 //!
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
-//! what a loss leads to, when a surface is given up, and when a window's images showed. Below it, one
-//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `metal` on macOS,
-//! `on_wgpu` elsewhere, until Direct3D 12 takes its place.
+//! what a loss leads to, when a surface is given up, when a window's images showed, how long the GPU is
+//! waited for, and which one the environment asks for. Below it, one module calls the interface, chosen
+//! as the crate is built: `vulkan` on Linux, `direct3d` on Windows, `metal` on macOS.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
@@ -72,19 +72,21 @@
 //! handles go: it waits for the GPU itself, as `close` does, but where the interface keeps what the GPU
 //! uses, as Metal does.
 
+#[cfg(windows)]
+mod direct3d;
 #[cfg(target_os = "macos")]
 mod metal;
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-mod on_wgpu;
 #[cfg(target_os = "linux")]
 mod vulkan;
 
+#[cfg(windows)]
+use direct3d as interface;
 #[cfg(target_os = "macos")]
 use metal as interface;
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-use on_wgpu as interface;
 #[cfg(target_os = "linux")]
 use vulkan as interface;
+
+use std::time::Duration;
 
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 use uwui::display::DisplayList;
@@ -124,6 +126,58 @@ fn only_software(name: &str) -> GpuError {
     ))
 }
 
+/// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
+/// and one that the program records meanwhile.
+const FRAMES: usize = 2;
+
+/// How long a frame waits for the GPU, or for an image, before it is put off.
+const PATIENCE: Duration = Duration::from_secs(1);
+
+/// How long what the GPU uses is kept for it to finish, once it is let go: longer than the system takes
+/// to reset a GPU that hangs, 10 s on Linux, 2 s and the driver's own time on Windows (`TdrDelay`,
+/// `TdrDdiDelay`). The unit tests, one of which waits for a GPU that never answers, have less. Metal
+/// keeps what its GPU uses by itself.
+#[cfg(any(target_os = "linux", windows))]
+const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
+
+/// The environment variable that names which GPU draws, where the machine has several: `low`, the one
+/// that uses the least power, as without it, or `high`, the one that draws the fastest.
+const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
+
+/// Which GPU draws the windows, where several can.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Preference {
+    /// The one that uses the least power: an integrated GPU before a discrete one.
+    LowPower,
+    /// The one that draws the fastest: a discrete GPU before an integrated one.
+    HighPerformance,
+}
+
+impl Preference {
+    /// What the environment asks: the least power where it asks nothing.
+    fn from_env() -> Self {
+        let Some(asked) = std::env::var_os(PREFERENCE_VARIABLE) else {
+            return Self::LowPower;
+        };
+        asked.to_str().and_then(Self::named).unwrap_or_else(|| {
+            tracing::warn!(
+                ?asked,
+                "{PREFERENCE_VARIABLE} is `low` or `high`: the GPU that uses the least power draws"
+            );
+            Self::LowPower
+        })
+    }
+
+    /// The preference that the variable's value names.
+    fn named(value: &str) -> Option<Self> {
+        match value {
+            "low" => Some(Self::LowPower),
+            "high" => Some(Self::HighPerformance),
+            _ => None,
+        }
+    }
+}
+
 /// How many times in a row the surface is lost and made again without an image between before it
 /// is given up: a surface lost at every frame is otherwise made again, with a warning, at every
 /// frame (`docs/adr/0025-giving-up-a-lost-surface.md`).
@@ -152,6 +206,7 @@ enum Taken {
     Image(interface::Image),
     /// An image, drawn as it is: the chain no longer fits its window, and is configured again before
     /// the next one.
+    #[cfg_attr(windows, expect(dead_code, reason = "DXGI takes any size"))]
     Suboptimal(interface::Image),
     /// None before the chain is configured again.
     Outdated,
@@ -160,7 +215,10 @@ enum Taken {
     /// None now, nor soon, as [`Acquired::Late`]; or the device is lost.
     Late,
     /// None while the window is hidden, as [`Acquired::Hidden`].
-    #[cfg_attr(target_os = "linux", expect(dead_code, reason = "no Linux tells it"))]
+    #[cfg_attr(
+        any(target_os = "linux", windows),
+        expect(dead_code, reason = "neither Vulkan nor DXGI tells it")
+    )]
     Hidden,
 }
 
@@ -173,10 +231,6 @@ enum Configured {
     /// It gives images as it was asked.
     Done,
     /// Not now: the GPU still works with its images, or its window holds no pixel.
-    #[cfg_attr(
-        not(any(target_os = "linux", target_os = "macos")),
-        expect(dead_code, reason = "wgpu waits as it configures")
-    )]
     Late,
     /// The graphics interface refused, for the reason held.
     Refused(String),
@@ -628,6 +682,20 @@ impl Surface {
     pub(crate) fn discard(&mut self, drawn: Drawn, device: &Device) {
         if !device.lost() {
             self.unconfigured |= self.chain.discard(drawn.0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preference_is_named_low_or_high() {
+        assert_eq!(Preference::named("low"), Some(Preference::LowPower));
+        assert_eq!(Preference::named("high"), Some(Preference::HighPerformance));
+        for other in ["", "none", "LOW", "low "] {
+            assert_eq!(Preference::named(other), None, "{other:?}");
         }
     }
 }

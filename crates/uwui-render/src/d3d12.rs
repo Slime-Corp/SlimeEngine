@@ -30,8 +30,8 @@
 //! uploads, its descriptors and its timestamps, in a slot of its own, which is used again once its
 //! frame is finished. There are thus as many slots as draws in flight, whatever the length of the run:
 //! a steady frame makes no object of Direct3D's and allocates no memory of the GPU's. A slot grows as
-//! canvases do, and shrinks once it is many times what a draw asks. Past [`MAX_DRAWS_IN_FLIGHT`], a
-//! draw is refused.
+//! canvases do, shrinks once it is many times what a draw asks, and is dropped once no draw has taken
+//! it for a while. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
 //!
 //! **What a draw copies.** The processor writes a buffer of the machine's memory. The commands of the
 //! draw copy the items from it into another, of the card's own, where the shader reads them, several
@@ -49,6 +49,7 @@
 //! (`D3D12_TEXTURE_DATA_PITCH_ALIGNMENT`), and start at a multiple of 512
 //! (`D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT`). In the buffer, the glyphs of a page lie side by side in
 //! such rows: they take there, for each frame that copies them, three times the page's memory at most.
+//! That buffer, which holds the draw's items too, is of a power of two bytes: up to twice what it holds.
 //!
 //! **What the host keeps.** The images and the target of a draw live until its frame is finished, and
 //! nothing writes the images meanwhile: the renderer keeps none of them, nor does a command list. The
@@ -182,7 +183,8 @@ pub struct LentDevice {
 ///
 /// A canvas that draws a window clears the target with the window's color. The GPU clears a texture
 /// fastest with the color that it was made for (`D3D12_CLEAR_VALUE`); with another, or made for none,
-/// the debug layer says so in a warning, and what is drawn is the same.
+/// the debug layer says so in a warning, and what is drawn is the same. It says nothing of a window's
+/// buffers, which DXGI makes.
 #[derive(Clone, Copy, Debug)]
 pub struct Target {
     /// The `ID3D12Resource`, which says its size and its samples by itself.
@@ -190,6 +192,10 @@ pub struct Target {
     /// The format of its views: [`TargetFormat::Rgba8UnormSrgb`] for a typeless texture that the host
     /// views as sRGB.
     pub format: TargetFormat,
+    /// Whether it holds nothing to keep, as a buffer that a host has just taken from its window: the
+    /// draw clears it first, to opaque black, or to its window's color for a canvas that draws a
+    /// window. Otherwise the canvas is drawn over what it holds.
+    pub fresh: bool,
 }
 
 /// The place of a descriptor that a canvas reads as an image: the `ptr` of its
@@ -328,8 +334,9 @@ impl CanvasRenderer {
     }
 
     /// Records `canvas`, drawn over what `target` holds, into `context`'s command list; a canvas that
-    /// draws a window clears the target first. `images` are the images that its quads name by their
-    /// index ([`ImageId`]): of one channel, how much of each texel a shape covers, drawn in a color
+    /// draws a window clears the target first, as every canvas does a target that holds nothing to
+    /// keep ([`Target::fresh`]). `images` are the images that its quads name by their index
+    /// ([`ImageId`]): of one channel, how much of each texel a shape covers, drawn in a color
     /// ([`ImageKind::Coverage`]); of colors, drawn as they are ([`ImageKind::Color`]), not multiplied
     /// by their alpha, decoded first if the view is sRGB. Texels are filtered before they are
     /// multiplied by their alpha: a transparent texel beside an opaque one should hold its color, or
@@ -421,9 +428,9 @@ impl CanvasRenderer {
         let made = unsafe { resource.GetDesc() };
         let size = target_size(self.format, target.format, &made);
         let (frame, finished) = (context.frame, context.finished);
-        let (drawn, stats) = self
-            .slots
-            .begin(canvas, images.len(), false, frame, finished)?;
+        let (drawn, stats) =
+            self.slots
+                .begin(canvas, images.len(), target.fresh, frame, finished)?;
         if stats.passes == 0 {
             return Ok(stats);
         }

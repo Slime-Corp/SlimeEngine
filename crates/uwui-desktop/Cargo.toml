@@ -44,6 +44,23 @@ ash = { workspace = true, features = ["loaded"] }
 # entry, whose default feature, wgpu's half, a member cannot turn off.
 uwui-render = { path = "../uwui-render", default-features = false, features = ["vulkan"] }
 
+# The GPU by Direct3D 12 and DXGI themselves on Windows (ADR-0400): the device and the windows' swap
+# chains.
+[target.'cfg(windows)'.dependencies]
+# Draws each frame's display list into the window's image; by its path, as on Linux.
+uwui-render = { path = "../uwui-render", default-features = false, features = ["d3d12"] }
+# For the GPU alone: the windows are the layer's (ADR-0279), and `scripts/check.sh` holds these
+# features to it. The last two make the event that a wait for the GPU sleeps on.
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Security",
+    "Win32_System_Threading",
+] }
+
 # The GPU by Metal itself on macOS (ADR-0400): the device, its queue and the images of the windows'
 # layers, through bindings that the platform layer builds already.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -84,15 +101,6 @@ objc2-quartz-core = { workspace = true, features = [
 ] }
 # Draws each frame's display list into the window's image: by its path, as Linux's above.
 uwui-render = { path = "../uwui-render", default-features = false, features = ["metal"] }
-
-# The GPU by wgpu elsewhere, until Direct3D 12 takes its place (ADR-0400): the device that the host
-# opens and the windows' surfaces.
-[target.'cfg(not(any(target_os = "linux", target_os = "macos")))'.dependencies]
-# Waits for wgpu's requests, which are futures: the adapter and the device it opens.
-pollster.workspace = true
-# Draws each frame's display list into the window's image.
-uwui-render.workspace = true
-wgpu.workspace = true
 
 [dev-dependencies]
 # The example `blank`, a window without uwui, draws with wgpu on every system.

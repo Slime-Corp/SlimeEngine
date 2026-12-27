@@ -62,8 +62,6 @@ mod app;
 mod crash;
 mod gpu;
 mod host;
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-mod instance;
 mod pacing;
 mod readers;
 mod recovery;
@@ -136,15 +134,16 @@ pub const EXIT_TERMINATED: i32 = uwui_windowing::EXIT_TERMINATED;
 /// in the user's.
 ///
 /// On Linux, it needs a Wayland compositor, which `WAYLAND_DISPLAY` names, else an X server, which
-/// `DISPLAY` names, and a GPU with Vulkan 1.1. Where several GPUs can draw into the window, the one
-/// that uses the least power does, unless `UWUI_POWER_PREFERENCE` is `high`; `low` says the same as
-/// nothing. In a debug build, Vulkan's validation layer checks every call where it is installed, and
-/// what it says goes to the program's log, by `tracing`. On Windows, it needs Direct3D 12 or another
-/// backend that `WGPU_BACKEND` names; on macOS, macOS 15 at least, and to be called on the program's
-/// main thread. A Mac with several GPUs draws on the one that uses the least power too; where
-/// `UWUI_POWER_PREFERENCE` is `high`, on one that is not integrated: the one that drives its main
-/// display, else one within the Mac before one outside it. Where one lacks, it ends with
-/// [`EXIT_HOST_FAILED`].
+/// `DISPLAY` names, and a GPU with Vulkan 1.1. On Windows, it needs Windows 10, version 1803, and
+/// draws with Direct3D 12, on the processor where no GPU has it. On macOS, it needs macOS 15, and to be
+/// called on the program's main thread. Where one lacks, it ends with [`EXIT_HOST_FAILED`].
+///
+/// Where several GPUs can draw into the window, the one that uses the least power does, unless
+/// `UWUI_POWER_PREFERENCE` is `high`: then the fastest one does, on macOS one that is not integrated,
+/// the one that drives the main display first, else one within the Mac before one outside it; `low`
+/// says the same as nothing. In a debug build, Vulkan's validation layer, or Direct3D's
+/// debug layer and DXGI's, check every call where they are installed, and what they say goes to the
+/// program's log, by `tracing`.
 pub fn run(look: Look, window: WindowSettings, app: impl App) -> ! {
     std::process::exit(host::run(look, window, app))
 }

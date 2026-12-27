@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   # Every check, in the same Nix shell that contributors use: a local run of scripts/check.sh does
-  # what these five jobs do together (docs/adr/0007-documentation-tooling-and-ci.md), but the
+  # what these six jobs do together (docs/adr/0007-documentation-tooling-and-ci.md), but the
   # headless job's clock set
   # (docs/adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md).
   # Each runs one part of the script, side by side, each within the owner's limit of 20 minutes
@@ -38,14 +38,17 @@ jobs:
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
   # code without running it, `headless`, the build, the tests and the runs that need neither a
   # compositor nor the sample game's zone, `windowed`, the examples and the windowed lifecycle test
-  # run in headless Yuna compositors, `game`, everything that reads the zone, and `gles`,
+  # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`,
   # uwui-render's canvas on wgpu's GL backend, which nothing else builds
-  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md).
+  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `web`, its
+  # canvas and its display lists drawn with the browser's WebGPU itself, in a Chromium without a
+  # screen
+  # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
   check:
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, headless, windowed, game, gles]
+        part: [lint, headless, windowed, game, gles, web]
     name: check (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -100,9 +103,9 @@ jobs:
   # owner's limit of 20 minutes (docs/adr/0081-stage-5a-the-world.md,
   # docs/adr/0104-the-build-ci-and-measurements.md,
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): this one in five parts, `tests`,
-  # the debug build's tests but the renderer's, and its samples, `render`, the renderer's tests and
-  # those of uwui's drawing with Direct3D 12 itself, `game`, the tests that read the sample game's
-  # zone, `host`, uwui's desktop host on the runner's desktop
+  # the debug build's tests but the renderer's and uwui's desktop host's, and its samples, `render`,
+  # the renderer's tests and those of uwui's drawing with Direct3D 12 itself, `game`, the tests that
+  # read the sample game's zone, `host`, uwui's desktop host, on the runner's desktop too
   # (docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
   # and `times`, when that host's images showed, on the older Windows Server whose DXGI tells it
   # without a graphics card (docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md);
@@ -112,10 +115,12 @@ jobs:
       fail-fast: false
       matrix:
         # Each part's packages and features, which its tests and its DXC step name alike, so that
-        # cargo builds the same programs for both.
+        # cargo builds the same programs for both. uwui's desktop host has its part alone: it turns
+        # on uwui-render's feature `d3d12`, whose tests `tests` would then run, which has no time
+        # left for them.
         include:
           - part: tests
-            packages: --workspace --exclude slime-render
+            packages: --workspace --exclude slime-render --exclude uwui-desktop
           - part: render
             packages: -p slime-render
           - part: game
@@ -138,8 +143,10 @@ jobs:
       # Direct3D 12 compiles shaders with the DXC that lies beside the program, as where the
       # engine's programs are shipped (docs/adr/0066-shipping-dxc-beside-the-programs.md): here,
       # beside the tests and the samples that cargo runs, each test in a directory that cargo
-      # names as it builds it (scripts/test-directories.sh).
+      # names as it builds it (scripts/test-directories.sh). uwui's desktop host compiles no shader:
+      # its parts have none, and its example `blank`, on wgpu, takes FXC, which Windows has.
       - name: Put DXC beside the tests and the samples
+        if: matrix.part != 'host' && matrix.part != 'times'
         run: |
           { scripts/test-directories.sh ${{ matrix.packages }} --locked; echo target/debug/examples; } |
             xargs -r -d '\n' scripts/fetch-dxc.sh
@@ -158,9 +165,9 @@ jobs:
       - name: The renderer's tests
         if: matrix.part == 'render'
         run: cargo test ${{ matrix.packages }} --locked --no-fail-fast -- --nocapture --test-threads=1
-      # uwui's canvas and display lists drawn with Direct3D 12 itself, which nothing in the workspace
-      # turns on: without wgpu in the build, under Direct3D's debug layer, any message of which fails a
-      # test, then compared with wgpu's path
+      # uwui's canvas and display lists drawn with Direct3D 12 itself: without wgpu in the build, as
+      # uwui's desktop host has them, under Direct3D's debug layer, any message of which fails a test,
+      # then compared with wgpu's path
       # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md). They run in this
       # part because `tests`, where uwui-render's others run, has no time left for them. Windows'
       # compiler makes the shader's programs again here, as in `tests`: a byte that differs from those
@@ -183,11 +190,13 @@ jobs:
       # The host's examples on the runner's desktop, a console session that DWM composes, presented
       # by WARP: at rest, hovered by the mouse through SendInput, resized by a border, closed, their
       # device and surface lost, an agent let in by the person's click
-      # (crates/uwui-desktop/tests/windows.rs). The touch tests run last, alone: Windows starts its
-      # touch keyboard a second after the first touch, which then asks the window in the foreground
-      # through UI Automation, a wake of the test's next example. An input method is played through
-      # Windows' text services (crates/uwui-windowing/tests/tsf.rs), and Microsoft's Japanese one,
-      # which the machine has, types in the example.
+      # (crates/uwui-desktop/tests/windows.rs); before them, the host's unit tests, those of its
+      # half that speaks Direct3D 12 among them, on windows of theirs. A message of Direct3D's debug
+      # layer or of DXGI's, which the machine has, fails either. The touch tests run last, alone:
+      # Windows starts its touch keyboard a second after the first touch, which then asks the window
+      # in the foreground through UI Automation, a wake of the test's next example. An input method is
+      # played through Windows' text services (crates/uwui-windowing/tests/tsf.rs), and Microsoft's
+      # Japanese one, which the machine has, types in the example.
       # The example is read and used through UI Automation, as screen readers do (ADR-0397).
       - name: uwui's desktop host on the runner's desktop
         if: matrix.part == 'host'
@@ -196,8 +205,8 @@ jobs:
           # The touch tests run whatever the others gave, and must be found: the step fails if
           # any run failed, or if not two tests bear the touch tests' name.
           failed=0
-          # The host's core with its channel for agents, whose windowed test is below.
-          cargo test --locked ${{ matrix.packages }} --lib || failed=1
+          # The host's own, with its channel for agents, whose windowed test is below.
+          cargo test --locked ${{ matrix.packages }} || failed=1
           # The two that write the user's clipboard, here this machine's, one after the other.
           cargo test --locked -p uwui-windowing --lib -- --ignored --test-threads=1 the_last_copy_stays the_end_holds_up | tee "$RUNNER_TEMP/copy.out" || failed=1
           grep -q "test result: ok. 2 passed" "$RUNNER_TEMP/copy.out" || failed=1

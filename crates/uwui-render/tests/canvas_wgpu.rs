@@ -20,6 +20,7 @@ mod interface {
 
 use canvas::{FORMAT, Setup, pixel, shape};
 use common::{Bare, Limits, images, platform, view};
+use images::now;
 use slime_color::LinearColor;
 use uwui_render::Error;
 use uwui_render::canvas::{
@@ -40,7 +41,7 @@ fn the_canvas_s_shader_is_replaced_and_a_broken_one_refused() {
         .set_shader(&setup.gpu.device, &swapped)
         .expect("compiled");
     assert_eq!(
-        pixel(&setup.draw(&canvas, &[]), (32, 32))[..3],
+        pixel(&now(setup.draw(&canvas, &[])), (32, 32))[..3],
         [1.0, 0.0, 0.0]
     );
     let broken = format!("fn broken() {{ let x = ; }}\n{SHADER}");
@@ -54,7 +55,7 @@ fn the_canvas_s_shader_is_replaced_and_a_broken_one_refused() {
     assert_eq!(label, "canvas.wgsl");
     // The shader before, kept.
     assert_eq!(
-        pixel(&setup.draw(&canvas, &[]), (32, 32))[..3],
+        pixel(&now(setup.draw(&canvas, &[])), (32, 32))[..3],
         [1.0, 0.0, 0.0]
     );
 }
@@ -110,7 +111,7 @@ fn on_a_lost_device_the_canvas_draws_nothing_without_a_panic_and_a_new_renderer_
         .gpu
         .texture("again", 1, 1, wgpu::TextureFormat::R8Unorm, &[255]);
     assert_eq!(
-        pixel(&again.draw(&canvas, &[&view(&texture)]), (32, 32))[..3],
+        pixel(&now(again.draw(&canvas, &[&view(&texture)])), (32, 32))[..3],
         [0.0, 0.0, 1.0]
     );
 }
@@ -121,7 +122,7 @@ fn drawn_bytes(
     format: wgpu::TextureFormat,
     counts: &[usize],
 ) -> (ItemStore, Vec<u8>, Vec<usize>) {
-    let (renderer, bytes, items) = canvas::drawn_bytes(gpu, format, counts);
+    let (renderer, bytes, items) = now(canvas::drawn_bytes(gpu, format, counts));
     (renderer.item_store(), bytes, items)
 }
 

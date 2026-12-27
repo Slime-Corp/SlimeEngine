@@ -37,8 +37,9 @@ mod interface {
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use drawing::{FORMAT, HEIGHT, Setup, WIDTH, reference, worst};
-use in_flight::{COLORS_PAGE, Page, emoji, holds, read_back, recorded};
+use drawing::{FORMAT, HEIGHT, Setup, WIDTH, emoji, reference, worst};
+use images::now;
+use in_flight::{COLORS_PAGE, Page, holds, read_back, recorded};
 use interface::{Bare, ui_renderer};
 use objc2_metal::MTLResourceOptions;
 use refusals::{Copied, Recorded};
@@ -303,7 +304,7 @@ fn a_gpu_with_a_memory_of_its_own_draws_the_same_glyphs() {
     let mut setup = Setup::on(Bare::through(refusals::stand_in), GLYPH_ATLAS_BUDGET);
     refusals::claim_own_memory(false);
     let layout = Arc::new(sentence(&mut fonts, SCRIPTS[7], 1.0));
-    let (image, _) = setup.draw(&fonts, &text_list(&layout, [0.0, 0.0]));
+    let (image, _) = now(setup.draw(&fonts, &text_list(&layout, [0.0, 0.0])));
     assert_eq!(
         refusals::reached(),
         Some(MTLResourceOptions::StorageModeManaged)

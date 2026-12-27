@@ -7134,6 +7134,22 @@ and the GPU had been quiet for six seconds; other sessions used the machine that
 
 Not measured: a phone, an integrated GPU, and the GPUs of NVIDIA and Intel.
 
+## uwui's windows drawn by Direct3D 12 itself, on a hosted Windows without a graphics card
+
+What uwui's desktop host gains without wgpu on Windows (ADR-0400), on 2026-12-27: `uwui-desktop`'s example
+`application`, in release, on GitHub's machine `windows-2025`. It has no graphics card: Windows' renderer, WARP,
+draws on the processor. These figures are of a processor that draws, not of a card, on which nothing is measured
+yet. The program of `79e844f2`, by wgpu, with DXC beside it, and that of `1090e250` ran in turn, once uncounted,
+then five times each. The middle of the five:
+
+| | By wgpu | By Direct3D 12 itself |
+|---|---|---|
+| First image given to Windows, from the program's start | 150.4 ms, from 146.1 to 156.8 | 80.7 ms, from 78.5 to 85.3 |
+| Memory at rest, resident | 49.2 MiB | 33 MiB |
+| Memory at rest, the program's own (private) | 90.6 MiB | 11.1 MiB |
+| The program | 16,193,024 bytes | 10,051,584 bytes |
+
+Both windows, of 720 × 516 pixels, show the same image to the pixel, each time.
 ## uwui's windows drawn by Metal itself, on GitHub's virtual Macs
 
 What uwui's desktop host gains without wgpu on macOS (ADR-0400), on 2026-12-27: `uwui-desktop`'s example

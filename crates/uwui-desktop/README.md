@@ -120,10 +120,12 @@ MIT OR Apache-2.0.
   list without the person's roots is drawn first, then theirs over it in a pass of its own, where one
   stands (`Ui::person_frame`).
 - Opens its own device (`gpu`) on the first window's raw handles, which draws every window, each
-  window a surface of its own on it: on the GPU that uses the least power, Mailbox where the surface
-  offers it and Fifo elsewhere. It draws each frame's display list with `uwui-render` into the
-  window's image. A lost device is replaced through the same instance of the graphics interface, every
-  surface and every object of the old one gone first, each window's surface made again on the new one.
+  window a surface of its own on it: on the GPU that uses the least power, each refresh showing the last
+  image presented before it (Mailbox, and DXGI's present that waits for no refresh), or each image in
+  turn where the surface offers that alone (Fifo). It draws each frame's display list with
+  `uwui-render` into the window's image. A lost device is replaced through the same instance of the
+  graphics interface, every surface and every object of the old one gone first, each window's surface
+  made again on the new one.
   The device goes with the last window of an application that stays open; the next window opened makes
   another. `gpu` holds what is the same on every graphics interface, and one module below it calls the
   system's, chosen as the crate is built
@@ -135,6 +137,16 @@ MIT OR Apache-2.0.
     `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the swap
     chain is made again. In a debug build, Vulkan's validation layer checks every call where it is
     installed: what it says goes to the program's log.
+  - `gpu/direct3d`, on Windows, from Windows 10's version 1803: Direct3D 12 itself, by DXGI, on a GPU
+    of its feature level 11_0 at least. The program holds neither wgpu nor a compiler of shaders,
+    which `uwui-render` holds compiled. Without such a GPU, Windows' own renderer on the processor,
+    WARP, draws; it never takes the place of a GPU that was lost. Two frames, waits and
+    `UWUI_POWER_PREFERENCE` are as on Linux. Each window has a swap chain of DXGI's flip model, whose
+    images Windows shows without copying them, given a new size in place; while the window is larger
+    than its last image, the window's color fills the rest, and nothing is stretched. No window is
+    translucent: a swap chain made on a window refuses it. In a debug build, Direct3D's debug layer and
+    DXGI's check every call where Windows has them, by its optional feature "Graphics Tools": what they
+    say goes to the program's log.
   - `gpu/metal`, on macOS: Metal itself, and no wgpu in the program. Its images come from the layer that
     the window's view holds, which the platform layer makes; one is taken once the GPU has room for a
     frame, two at most in flight. Each wait has a limit but one, for Metal to schedule an image shown with
@@ -143,11 +155,6 @@ MIT OR Apache-2.0.
     says that a frame failed once the GPU has ended it: the host hears it at its next turn. The device is
     lost where its GPU was unplugged or closed to the program; for any other reason, a memory too small
     among them, the frame alone is lost, and drawn again.
-  - `gpu/on_wgpu`, on Windows until Direct3D 12 takes its place: wgpu, with its hint
-    `MemoryHints::MemoryUsage` and no optional feature. Direct3D 12, as the engine's
-    ([ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md)),
-    where `WGPU_BACKEND` names no other, its shaders compiled by the `dxcompiler.dll` beside the
-    program, which a program on the host ships, else by FXC with a warning (`instance`).
 - Writes a trace of its windows' frames, of when each image showed, of the frames that missed
   their refresh, and of each input to present, each event naming its window's target, where
   `UWUI_TRACE` names a file
@@ -218,7 +225,11 @@ application with a token of its own.
 
 ## Tests
 
-`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; on Linux,
+`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; on Windows,
+Direct3D 12's half too, on small windows that the tests open, drawn by the GPU, else by WARP: two frames
+at most in flight, an image given back, a window resized and the color around its images, several
+windows, a swap chain made again, a device lost and a GPU that never answers, any message of Direct3D's
+debug layer or of DXGI's failing the test where they are installed; on Linux,
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
 `VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
@@ -274,12 +285,12 @@ clipboard's in Yuna, sway, KWin and Mutter, the third on an output at 1.5; the b
 which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the losses'
 during a resize, the two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
 ([`compositors.md`](../../docs/compositors.md)). `scripts/check.sh lint` checks that its tree
-holds no engine crate but `slime-color` and `slime-input`, and neither wgpu nor naga on Linux and macOS, that no
-other crate of the workspace depends on it, that `uwui` pulls no windowing library nor wgpu, and that
+holds no engine crate but `slime-color` and `slime-input`, and neither wgpu nor naga on any system, that
+no other crate of the workspace depends on it, that `uwui` pulls no windowing library nor wgpu, and that
 its platform layer pulls neither `uwui`, `uwui-render` nor wgpu, and serves no other crate.
 
 On Windows, the `windows` test, `test = false`, runs the examples on the desktop of the session,
-the examples built first, DXC beside them, one test at a time: the application at rest after its
+the examples built first, one test at a time: the application at rest after its
 start, by each thread's cycles on the processor, every thread named where one runs or ends, with
 the module where it started, a watch where only workers of Windows' thread pool ended made again
 ([ADR-0329](../../docs/adr/0329-the-hosts-windows-job-made-reliable-a-pools-release-watched-again-turns-within-a-drag-yield-to-input.md)); its
@@ -288,7 +299,8 @@ present in its trace, at rest again, the I-beam over its field; its right border
 drawn while the button is held, from within Win32's modal loop of the resize, down to its smallest
 size and no smaller; Ctrl+Break during such a drag ending the run, the button still held; closed
 by `WM_CLOSE`, as the close button asks, and by Ctrl+Break, each through its closing; its device
-then its surface lost, each drawn again, then at rest; two windows at rest, the first closed, a
+then its surface lost, each drawn again, then at rest; the same losses while the window changes its
+size; two windows at rest, the first closed, a
 command and Ctrl+Break still reaching the program; the second dragged by its title, each step
 made longer than a refresh, both drawing
 while the button is held still, then closed within its drag, the first drawing on; both held under
@@ -345,7 +357,8 @@ one left among the person's: what is
 composed, converted and accepted in the example's fields, kept in a field left for another, typed as
 plain keys in a secret, and closed in the middle of a composition
 ([ADR-0389](../../docs/adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)).
-Each run keeps its state in a directory of its own, which `LOCALAPPDATA` names. CI's
+Each run keeps its state in a directory of its own, which `LOCALAPPDATA` names, and fails on any
+message of Direct3D's debug layer or DXGI's where they are installed. CI's
 `windows (host)` job runs it on its runner's desktop; `scripts/check.sh lint` lints it for
 Windows.
 
@@ -375,11 +388,11 @@ the two tests of losses so.
 ## Dependencies
 
 `uwui`, the interface it hosts; `uwui-windowing`, the platform layer below it; `uwui-render`, which
-draws it, with its feature `vulkan` alone on Linux, `metal` alone on macOS, `wgpu` on Windows; on Linux,
-`ash`, Vulkan's functions, whose library it opens as it runs; on macOS, `objc2`'s bindings to Metal, to
-the layer that holds a window's images, and to AppKit's view, asked for that layer; on Windows, wgpu, and
-`pollster`, which waits for wgpu's requests; `raw-window-handle`, the window's pointers from which its
-surface is made;
+draws it, with its feature `vulkan` alone on Linux, `d3d12` alone on Windows, `metal` alone on macOS; on
+Linux, `ash`, Vulkan's functions, whose library it opens as it runs; on Windows, `windows`, Direct3D
+12's interfaces and DXGI's; on macOS, `objc2`'s bindings to Metal, to the layer that holds a window's
+images, and to AppKit's view, asked for that layer; `raw-window-handle`, the window's pointers from which
+its surface is made;
 `slime-input`, what an input method composes; `tracing`; with the feature
 `agents`, `uwui-agent`, the messages of uwui's core for agents, and `uwui-channel`, which carries
 them; for its tests, on Windows,
@@ -397,14 +410,13 @@ test Apple's frameworks, through `objc2`'s bindings.
 - Depend on an engine crate besides `slime-color` and `slime-input`, which leave with uwui, nor be
   depended on by one; `scripts/check.sh` checks both.
 - Speak a platform itself: its layer does, below it. `scripts/check.sh` checks that it names none
-  of the platforms' libraries, but the bindings that `gpu/metal` alone calls. Of AppKit, that module asks
-  the view for its Metal layer, and whether some of its window shows: nothing else.
+  of the platforms' libraries but `windows`, and none of its features but the GPU's, and the bindings that
+  `gpu/metal` alone calls. Of AppKit, that module asks the view for its Metal layer, and whether some of
+  its window shows: nothing else.
 - Show a type of a platform's library in its public API.
 - Run, poll or draw while nothing happens.
-- Hold wgpu on Linux nor on macOS, which `scripts/check.sh` checks; nor have `gpu.rs` know a graphics interface,
+- Hold wgpu on any system, which `scripts/check.sh` checks; nor have `gpu.rs` know a graphics interface,
   which its modules call.
-- Use `unsafe` but where it calls Vulkan, in `gpu/vulkan`, lends Metal's objects to the renderer, in
-  `gpu/metal`, keeps the window's raw handles live for the
-  surface made on them, or asks the swap chain that wgpu lends what it showed, each with its
-  `// SAFETY:`; nor name a type of the `windows` crate, which
-  that swap chain is ([ADR-0341](../../docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
+- Use `unsafe` but where it calls Vulkan, in `gpu/vulkan`, or Direct3D 12 and DXGI, in `gpu/direct3d`,
+  lends Metal's objects to the renderer, in `gpu/metal`, or keeps the window's raw handles live for the
+  surface made on them, each with its `// SAFETY:`.

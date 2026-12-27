@@ -85,7 +85,13 @@
 //!
 //! Another test loses the example's GPU device on purpose, then its surface, through its commands
 //! on its standard input, and finds frames drawn after each, then the example at rest; it writes how
-//! long each took, `lose device: drawn again in 120 ms`.
+//! long each took, `lose device: drawn again in 120 ms`. Another loses them while the window changes
+//! its size, one at a time, then both, in each order: it draws again each time, and rests in the end.
+//!
+//! Where Direct3D's debug layer is installed, by Windows' optional feature "Graphics Tools", as on
+//! CI's machines, it checks every call of the application built for debug, as DXGI's does: any
+//! message of theirs, which it writes on its standard error, fails its test. One test finds that the
+//! layer is heard.
 //!
 //! Three open a second window
 //! (`docs/adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md`):
@@ -122,9 +128,11 @@
 //! ends the connection. It writes `agents: allowed, attached, detached`.
 //!
 //! The examples are built first, `cargo build -p uwui-desktop --features agents --example application
-//! --example blank`, DXC beside them, as CI's Windows job puts it; each run keeps its state, its crash reports
-//! and its marker, in a directory of the test's own, which `LOCALAPPDATA` names. Its trace
-//! (`UWUI_TRACE`) is read for its frames and for an input to present.
+//! --example blank`; the second draws with wgpu, which takes FXC, Windows' own compiler of shaders,
+//! unless DXC lies beside it. Each run keeps its state, its crash reports and its marker, in a
+//! directory of the test's own, which `LOCALAPPDATA` names. Its trace (`UWUI_TRACE`) is read for its
+//! frames and for an input to present; its standard error, kept in a file, is written on the test's
+//! once it ends.
 //!
 //! A program at rest leaves its waits for nothing: Windows counts each thread's cycles on the
 //! processor (`QueryThreadCycleTime`), which reading does not wake. Every thread of the process
@@ -1013,6 +1021,8 @@ struct Example {
     child: Child,
     lines: mpsc::Receiver<String>,
     trace: PathBuf,
+    /// Its standard error, in a file.
+    log: PathBuf,
     commands: Option<ChildStdin>,
     /// Its crash directory, in the state directory of its own.
     crashes: PathBuf,
@@ -1032,6 +1042,8 @@ impl Example {
         std::fs::create_dir_all(&state).expect("the state's directory");
         let trace = directory.join(format!("{run}.trace.json"));
         let _ = std::fs::remove_file(&trace);
+        let log = directory.join(format!("{run}.log"));
+        let errors = std::fs::File::create(&log).expect("the file of its errors");
         let mut command = Command::new(example(name));
         command.args(arguments);
         if arguments.contains(&"--commands") {
@@ -1042,6 +1054,7 @@ impl Example {
             .env("LOCALAPPDATA", &state)
             .creation_flags(CREATE_NEW_PROCESS_GROUP)
             .stdout(Stdio::piped())
+            .stderr(errors)
             .spawn()
             .expect("the example starts");
         let output = BufReader::new(child.stdout.take().expect("its output"));
@@ -1058,6 +1071,7 @@ impl Example {
             child,
             lines,
             trace,
+            log,
             commands,
             crashes: state.join("dev.uwui.Application").join("crashes"),
         }
@@ -1084,6 +1098,10 @@ impl Example {
 
     fn frames(&self) -> usize {
         traced(&self.read_trace(), "frame")
+    }
+
+    fn read_log(&self) -> String {
+        String::from_utf8_lossy(&std::fs::read(&self.log).unwrap_or_default()).into_owned()
     }
 
     /// The frames of the window of the target numbered `target`, the first's 0; of every window
@@ -1435,11 +1453,45 @@ impl Example {
 }
 
 impl Drop for Example {
-    /// Ends the example if the test fails before it does.
+    /// Ends the example if the test fails before it does; a test that passed fails if Direct3D's debug
+    /// layer or DXGI's, where they are installed, found something wrong in the run.
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        let log = self.read_log();
+        eprint!("{log}");
+        if std::thread::panicking() {
+            return;
+        }
+        let said: Vec<&str> = log
+            .lines()
+            .filter(|line| line.contains("debug layer says"))
+            .collect();
+        assert!(said.is_empty(), "{}", said.join("\n"));
     }
+}
+
+/// Where Direct3D's debug layer is installed, it checks the example: a layer that nobody hears would
+/// pass for one that has nothing to say.
+#[test]
+fn the_debug_layer_checks_the_application_where_it_is_installed() {
+    let system = PathBuf::from(std::env::var_os("SystemRoot").expect("Windows' folder"));
+    if !cfg!(debug_assertions) || !system.join("System32/d3d12SDKLayers.dll").exists() {
+        println!("debug layer: not run, not installed, or the example built without it");
+        return;
+    }
+    let example = Example::start("debug-layer", &[]);
+    // Its device is open once its window is.
+    window_of(example.pid());
+    let log = example.read_log();
+    assert!(
+        log.contains("debug layer checks every call"),
+        "no debug layer checks the example: {log}"
+    );
+    println!("debug layer: it checks every call");
+    example.close();
+    let (success, _) = example.ended();
+    assert!(success, "the example did not end with success");
 }
 
 #[test]
@@ -3422,7 +3474,7 @@ fn the_images_times_are_told_where_dxgi_gives_them() {
         );
     }
     for image in &images {
-        // The host asks two images at most to wait (`desired_maximum_frame_latency`), and one more
+        // The host asks two images at most to wait (`SetMaximumFrameLatency`), and one more
         // is being shown: far more, and another image's time was told for this one's, as with the
         // numbers of a swap chain that is gone.
         assert!(
@@ -3464,6 +3516,47 @@ fn the_application_draws_again_after_its_device_and_its_surface_are_lost() {
             panic!("the example is not at rest after `{command}`: {error}");
         }
     }
+    example.close();
+    let (success, _) = example.ended();
+    assert!(success, "the example did not end with success");
+}
+
+/// The device and the surface lost while the window changes its size, one after the other and
+/// together: each time the application draws again, then settles, and rests in the end.
+#[test]
+fn the_application_draws_again_after_losses_during_a_resize() {
+    let mut example = Example::start("losses-resized", &["--commands"]);
+    window_of(example.pid());
+    if let Err(error) = example.settled() {
+        panic!("the example never settled: {error}");
+    }
+    let device = ("lose device", "losing the device");
+    let surface = ("lose surface", "losing the surface");
+    for (resize, losses) in [
+        (("fill", "filling"), &[device][..]),
+        (("unfill", "unfilling"), &[surface]),
+        (("maximize", "maximizing"), &[device, surface]),
+        (("restore", "restoring"), &[surface, device]),
+    ] {
+        let before = example.frames();
+        let asked = || std::iter::once(&resize).chain(losses);
+        // Sent together, without waiting for the resize, nor for a loss to be recovered from.
+        for (command, _) in asked() {
+            example.tell(command);
+        }
+        for (command, taken) in asked() {
+            let line = example.lines.recv_timeout(Duration::from_secs(10));
+            assert_eq!(line.as_deref(), Ok(*taken), "{command:?}");
+        }
+        example.drawn_after(before, &format!("{resize:?} and {losses:?}"));
+        if let Err(error) = example.settled() {
+            panic!("the example never settled after {resize:?} and {losses:?}: {error}");
+        }
+    }
+    if let Err(error) = example.at_rest() {
+        panic!("the example is not at rest after its losses during a resize: {error}");
+    }
+    println!("lost during a resize: drawn again");
     example.close();
     let (success, _) = example.ended();
     assert!(success, "the example did not end with success");

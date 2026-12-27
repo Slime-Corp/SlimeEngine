@@ -54,13 +54,13 @@ use uwui::text::Fonts;
 use uwui_render::Error;
 use uwui_render::metal::{DrawContext, LentDevice, Target, TargetFormat, UiRenderer};
 
-use super::{GpuError, Handles, error};
+use super::{GpuError, Handles, Preference, error};
 use chain::Window;
 use open::{Frame, Open};
 
 pub(super) use chain::{Chain, Image};
 /// What outlives a lost device: which GPU the environment asks for, read once.
-pub(super) use choice::Preference as Instance;
+pub(super) type Instance = Preference;
 
 /// A layer is given its images' size before the first one, once the window's first frame has decided it.
 pub(super) const CONFIGURED_AS_OPENED: bool = false;

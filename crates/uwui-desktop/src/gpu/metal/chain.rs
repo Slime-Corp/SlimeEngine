@@ -18,10 +18,10 @@ use objc2_metal::{MTLCommandBuffer, MTLDrawable, MTLPixelFormat, MTLTexture};
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
 use raw_window_handle::RawWindowHandle;
 
-use super::super::{Configured, Disjoint, GpuError, Handles, Taken};
+use super::super::{Configured, Disjoint, GpuError, Handles, PATIENCE, Taken};
 use super::Device;
 use super::choice::image_size;
-use super::open::{Frame, Open, PATIENCE};
+use super::open::{Frame, Open};
 use crate::statistics::Reading;
 
 /// A window's view and its Metal layer: all that this module asks of AppKit is that layer, and whether

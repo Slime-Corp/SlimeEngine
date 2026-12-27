@@ -19,7 +19,7 @@ use uwui::tree::{Element, RootSettings, Ui};
 use uwui_render::metal::MAX_DRAWS_IN_FLIGHT;
 
 use super::super::{Configured, Taken};
-use super::open::{FRAMES, PATIENCE};
+use super::super::{FRAMES, PATIENCE};
 use super::*;
 
 const SIZE: [u32; 2] = [96, 64];

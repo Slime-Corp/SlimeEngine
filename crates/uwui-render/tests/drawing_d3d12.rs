@@ -48,8 +48,9 @@ mod interface {
 use std::sync::Arc;
 
 use commands::{Command, Region, Resource, Turn};
-use drawing::{FORMAT, HEIGHT, Setup, WIDTH, reference, worst};
-use in_flight::{COLORS_PAGE, Page, emoji, holds, read_back, recorded};
+use drawing::{FORMAT, HEIGHT, Setup, WIDTH, emoji, reference, worst};
+use images::now;
+use in_flight::{COLORS_PAGE, Page, holds, read_back, recorded};
 use interface::{Bare, ui_renderer};
 use texts::{SCRIPTS, fonts, sentence, text_list};
 use uwui_render::{ATLAS_PAGE_SIZE, Error, GLYPH_ATLAS_BUDGET};
@@ -347,7 +348,7 @@ fn on_a_lost_device_a_draw_says_so_and_a_new_renderer_draws_the_list_again() {
     drop((frame, targets, ui, gpu));
 
     let mut again = Setup::new(GLYPH_ATLAS_BUDGET);
-    let (image, stats) = again.draw(&fonts, &list);
+    let (image, stats) = now(again.draw(&fonts, &list));
     assert!(stats.rasterized > 0);
     let (difference, at) = worst(&image, &reference(&fonts, &layout, [0, 0]));
     assert!(difference < 0.01, "{difference} at {at:?}");

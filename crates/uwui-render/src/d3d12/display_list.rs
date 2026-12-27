@@ -56,7 +56,8 @@ impl UiRenderer {
     /// at most `budget` bytes of GPU memory, in pages of
     /// [`ATLAS_PAGE_SIZE`](crate::ATLAS_PAGE_SIZE) texels a side, made as glyphs need them. The pages
     /// let go for others add to it until the GPU has finished the frames that may read them, and so do
-    /// the glyphs' texels on their way to the pages, once for each frame in flight that copies them.
+    /// the glyphs' texels on their way to the pages, for each frame in flight that copies them: the
+    /// [module](super) says how much, under *The glyphs' atlas*.
     ///
     /// # Errors
     ///

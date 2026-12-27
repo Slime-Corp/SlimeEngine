@@ -24,6 +24,7 @@ use std::process::Command;
 use std::task::Poll;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
+use images::now;
 use interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
 use objc2_metal::{MTLDevice, MTLResourceOptions};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
@@ -496,11 +497,11 @@ fn a_target_whose_bytes_go_from_blue_to_red_holds_the_same_colors() {
         (TextureFormat::Bgra8UnormSrgb, TextureFormat::Rgba8UnormSrgb),
         (TextureFormat::Bgra8Unorm, TextureFormat::Rgba8Unorm),
     ] {
-        let (_, mut blue_first, _) = drawn_bytes(&gpu, blue, &[600]);
+        let (_, mut blue_first, _) = now(drawn_bytes(&gpu, blue, &[600]));
         for pixel in blue_first.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
-        let (_, red_first, _) = drawn_bytes(&gpu, red, &[600]);
+        let (_, red_first, _) = now(drawn_bytes(&gpu, red, &[600]));
         assert!(
             blue_first == red_first,
             "the images of {blue:?} and {red:?} differ"
@@ -516,7 +517,7 @@ fn a_gpu_with_a_memory_of_its_own_reads_the_same_items() {
     let counts = [600, 1500, 300];
     let drawn = |own, expected| {
         refusals::claim_own_memory(own);
-        let (_, bytes, _) = drawn_bytes(&gpu, TextureFormat::Rgba8Unorm, &counts);
+        let (_, bytes, _) = now(drawn_bytes(&gpu, TextureFormat::Rgba8Unorm, &counts));
         assert_eq!(refusals::reached(), Some(expected));
         bytes
     };

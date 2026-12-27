@@ -7,9 +7,9 @@ use std::time::Instant;
 
 use ash::vk;
 
-use super::super::{Configured, Disjoint, GpuError, Handles, Taken, error};
+use super::super::{Configured, Disjoint, GpuError, Handles, PATIENCE, Taken, error};
 use super::instance::Window;
-use super::open::{Open, PATIENCE, nanoseconds, within};
+use super::open::{Open, nanoseconds, within};
 use super::{Device, choice};
 use crate::statistics::Reading;
 
@@ -219,10 +219,10 @@ impl Chain {
 
 #[cfg(test)]
 impl Chain {
-    /// The swap chain, its images, and the presents that are not known to be over.
-    pub(super) fn held(&self) -> Option<(vk::SwapchainKHR, usize, usize)> {
+    /// How many images its swap chain has, and how many presents are not known to be over.
+    pub(super) fn held(&self) -> Option<(usize, usize)> {
         let images = self.images.as_ref()?;
-        Some((images.handle, images.images.len(), images.presents.len()))
+        Some((images.images.len(), images.presents.len()))
     }
 }
 

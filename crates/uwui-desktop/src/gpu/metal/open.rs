@@ -15,14 +15,7 @@ use objc2_foundation::ns_string;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLCopyAllDevices, MTLDevice};
 use uwui_render::{Error, metal};
 
-use super::super::GpuError;
-
-/// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
-/// and one that the program records meanwhile.
-pub(super) const FRAMES: usize = 2;
-
-/// How long a frame waits for the GPU before it is put off.
-pub(super) const PATIENCE: Duration = Duration::from_secs(1);
+use super::super::{FRAMES, GpuError};
 
 /// The pause between two questions to Metal while a frame waits for the GPU, which happens only where
 /// the GPU is late by two frames: Metal's own wait (`waitUntilCompleted`) has no limit.

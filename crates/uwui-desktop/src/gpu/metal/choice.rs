@@ -1,46 +1,8 @@
 //! What Metal's half chooses: the GPU, and the images' size. Plain values in, plain values out: nothing
 //! here calls Metal.
 
-/// The environment variable that names which GPU draws, where the Mac has several: `low`, the one that
-/// uses the least power, as without it, or `high`, the one that draws the fastest.
-const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
-
 /// The longest side of an image, in pixels, that every GPU which macOS 15 runs on draws into.
 const LONGEST_SIDE: u32 = 16_384;
-
-/// Which GPU draws the windows, where the Mac has several.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::gpu) enum Preference {
-    /// The one that uses the least power: an integrated GPU before a discrete one.
-    LowPower,
-    /// The one that draws the fastest: a discrete GPU before an integrated one.
-    HighPerformance,
-}
-
-impl Preference {
-    /// What the environment asks: the least power where it asks nothing.
-    pub(super) fn from_env() -> Self {
-        let Some(asked) = std::env::var_os(PREFERENCE_VARIABLE) else {
-            return Self::LowPower;
-        };
-        asked.to_str().and_then(Self::named).unwrap_or_else(|| {
-            tracing::warn!(
-                ?asked,
-                "{PREFERENCE_VARIABLE} is `low` or `high`: the GPU that uses the least power draws"
-            );
-            Self::LowPower
-        })
-    }
-
-    /// The preference that the variable's value names.
-    fn named(value: &str) -> Option<Self> {
-        match value {
-            "low" => Some(Self::LowPower),
-            "high" => Some(Self::HighPerformance),
-            _ => None,
-        }
-    }
-}
 
 /// What Metal says of a GPU.
 #[derive(Clone, Copy, Debug)]
@@ -143,15 +105,6 @@ mod tests {
             assert_eq!(fastest(&[gpu], None), Some(0));
         }
         assert_eq!(fastest(&[], None), None);
-    }
-
-    #[test]
-    fn the_variable_names_two_choices() {
-        assert_eq!(Preference::named("low"), Some(Preference::LowPower));
-        assert_eq!(Preference::named("high"), Some(Preference::HighPerformance));
-        for other in ["", "High", "none"] {
-            assert_eq!(Preference::named(other), None);
-        }
     }
 
     #[test]
