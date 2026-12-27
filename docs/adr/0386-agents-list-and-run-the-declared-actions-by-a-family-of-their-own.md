@@ -6,7 +6,8 @@
   [0343](0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md)
   (a command by its name) and
   [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md)
-  (an agent's command until M6d.9b2, and which of the editor's operations are the person's)
+  (an agent's command until M6d.9b2, and which of the editor's operations are the person's);
+  superseded in part by [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) (what the interface refuses an agent while a person types)
 - Date: 2026-12-26
 
 ## Context

@@ -1,7 +1,8 @@
 # 0387. Text input: one contract for every platform, a composition kept as its field is left
 
 - Status: Accepted; supersedes in part [0145](0145-text-edited.md) (a composition that the focus
-  leaves)
+  leaves);
+  superseded in part by [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) (a text given while an input method composes)
 - Date: 2026-12-26
 
 ## Context
