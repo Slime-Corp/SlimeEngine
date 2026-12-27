@@ -163,7 +163,7 @@ fn at_most_two_frames_are_in_flight_and_each_present_gives_its_fence_back() {
             nowhere.draw(&mut device, &mut image);
             chain.present(&device, image);
         }
-        let (_, images, presents) = chain.held().expect("configured");
+        let (images, presents) = chain.held().expect("configured");
         assert!(presents <= images + 1, "{presents} for {images} images");
         assert_eq!(presents == 0, device.open.maintenance.is_none());
     });
@@ -175,19 +175,22 @@ fn an_image_drawn_and_not_shown_is_given_back() {
         let (mut device, mut chain) = nowhere.open();
         configure(&device, &mut chain, SIZE, false);
         nowhere.show(&mut device, &mut chain);
-        let (first, images, _) = chain.held().expect("configured");
+        let (images, _) = chain.held().expect("configured");
+        let mut configured_again = 0;
         // More than the swap chain has: each that was not given back would lack to the next ones.
         for discarded in 0..2 * images {
             let mut image = take(&device, &mut chain);
             nowhere.draw(&mut device, &mut image);
             if chain.discard(image) {
                 configure(&device, &mut chain, SIZE, false);
+                configured_again += 1;
             }
             if discarded % 3 == 0 {
                 nowhere.show(&mut device, &mut chain);
             }
         }
-        let given_back = chain.held().expect("configured").0 == first;
+        // Not by the swap chain's handle, which a new one may take from one destroyed.
+        let given_back = configured_again == 0;
         assert_eq!(given_back, device.open.maintenance.is_some());
         nowhere.show(&mut device, &mut chain);
     });
