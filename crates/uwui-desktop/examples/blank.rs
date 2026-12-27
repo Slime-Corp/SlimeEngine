@@ -29,8 +29,7 @@ use uwui_windowing::{
     Control, Drawn, Handler, Happened, Input, Layer, Opening, Stopped, WindowHappened, WindowId,
 };
 
-// The host's trace writer, the same file; with its wgpu instance below, the blank window takes
-// nothing else of the host's.
+// The host's trace writer, the same file: the blank window takes nothing else of the host's.
 #[expect(
     dead_code,
     reason = "the blank window answers every input it takes, and predicts no time that it could miss"
@@ -40,8 +39,7 @@ mod trace;
 
 use trace::Trace;
 
-// The host's instance of wgpu, the same file: its graphics API and, on Direct3D 12, its shader
-// compiler.
+// Its instance of wgpu: its graphics API and, on Direct3D 12, its shader compiler.
 #[path = "../src/instance.rs"]
 mod instance;
 

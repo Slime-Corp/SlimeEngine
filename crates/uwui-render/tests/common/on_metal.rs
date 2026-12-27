@@ -162,6 +162,11 @@ impl Open {
                 );
                 return;
             };
+            // The status is final before Metal has called the command buffer's completed handlers, in
+            // which its validation of shaders still works on it: `logs`, read meanwhile, gave an array
+            // that was freed under this thread, and the program died now and then. This waits for the
+            // handlers' end.
+            commands.waitUntilCompleted();
             let Flight { frame, commands } = frames.in_flight.pop_front().expect("looked at");
             frames.finished = frame;
             if let Err(error) = result

@@ -1072,7 +1072,8 @@ impl<A: App> Host<A> {
     /// Replaces a lost device and makes the surfaces given up again, at `now`, within their budget
     /// (`crate::recovery`): the first frame after either runs even while its window holds its
     /// frames, since the image that the lost device presented may never reach the compositor,
-    /// whose signal would then never come.
+    /// whose signal would then never come. An image that the GPU failed, on a device that goes on, is
+    /// drawn again after a wait, and spends nothing of that budget.
     ///
     /// # Errors
     ///
@@ -1130,6 +1131,9 @@ impl<A: App> Host<A> {
             let Some(surface) = &mut shown.surface else {
                 continue;
             };
+            if surface.failed() {
+                shown.pacing.failed(now);
+            }
             if !surface.given_up() {
                 continue;
             }

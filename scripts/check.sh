@@ -363,21 +363,18 @@ if runs lint; then
         echo "a crate of the workspace depends on uwui-desktop: the engine's programs build none of uwui's hosts"
         exit 1
     fi
-    # On Linux, the host draws with Vulkan itself: a program on uwui holds no wgpu there (ADR-0400).
-    # Its example `blank`, which its measures compare it with, still does.
-    host_linux_dependencies=$(cargo tree --locked -p uwui-desktop -e normal \
-        --target x86_64-unknown-linux-gnu --all-features --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_linux_dependencies"; then
-        echo "uwui-desktop depends on the crates above on Linux: it draws with Vulkan itself there"
-        exit 1
-    fi
-    # On Windows, with Direct3D 12 itself.
-    host_windows_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build \
-        --target x86_64-pc-windows-msvc --all-features --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_windows_dependencies"; then
-        echo "uwui-desktop depends on the crates above on Windows: it draws with Direct3D 12 itself there"
-        exit 1
-    fi
+    # The host calls the system's own graphics interface, Vulkan, Direct3D 12 or Metal: a program on uwui
+    # holds no wgpu, nor, where its shader is kept compiled, a compiler of shaders to build (ADR-0400).
+    # Its example `blank`, which its measures compare it with, still draws with wgpu.
+    for target in x86_64-unknown-linux-gnu:normal x86_64-pc-windows-msvc:normal,build \
+        aarch64-apple-darwin:normal,build x86_64-apple-darwin:normal,build; do
+        host_system_dependencies=$(cargo tree --locked -p uwui-desktop -e "${target#*:}" \
+            --target "${target%:*}" --all-features --prefix none)
+        if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_system_dependencies"; then
+            echo "uwui-desktop depends on the crates above for ${target%:*}: it calls the GPU itself there"
+            exit 1
+        fi
+    done
     # The host's platform layer knows neither uwui's interface nor the GPU, and is public nowhere but
     # to the host above it (ADR-0279).
     layer_dependencies=$(cargo tree --locked -p uwui-windowing -e normal,build,dev --target all \
@@ -397,11 +394,14 @@ if runs lint; then
         echo "uwui-time depends on the crates above"
         exit 1
     fi
-    # The host speaks no platform itself: its layer does. Of Windows' interfaces, it names the GPU's
-    # alone, with the events that a wait for it sleeps on: the features of `windows` say which ones.
+    # The host speaks no platform itself: its layer does. It calls the GPU's interfaces alone, each within
+    # one module of its own: Vulkan by `ash`, Direct3D 12 by `windows`, whose features say which interfaces
+    # it names, the GPU's and the events that a wait for it sleeps on, and Metal by Apple's bindings, of
+    # the window's view and its layer too (ADR-0400).
     host_direct=$(cargo tree --locked -p uwui-desktop -e normal --target all --depth 1 --prefix none)
     if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows-core|windows-sys|objc2|objc2-[a-z-]+|accesskit_[a-z]+) ' \
-        <<< "$host_direct"; then
+        <<< "$host_direct" \
+        | grep -v -E '^objc2(-app-kit|-core-foundation|-core-graphics|-foundation|-metal|-quartz-core)? '; then
         echo "uwui-desktop speaks a platform through the crates above: only its layer may"
         exit 1
     fi
@@ -412,6 +412,13 @@ if runs lint; then
         echo "uwui-desktop speaks to Windows through the features above: only its layer may, but for the GPU"
         exit 1
     fi
+    for module in 'ash:vulkan' 'windows:direct3d' 'objc2[a-z_]*:metal'; do
+        if git grep -n -E "(^|[^a-z0-9_:])${module%:*}::" -- crates/uwui-desktop/src \
+            ":!crates/uwui-desktop/src/gpu/${module#*:}.rs" ":!crates/uwui-desktop/src/gpu/${module#*:}/"; then
+            echo "the lines above of uwui-desktop call the GPU's bindings: only gpu/${module#*:} may"
+            exit 1
+        fi
+    done
     layer_users=$(cargo tree --locked --workspace --exclude uwui-desktop --exclude uwui-windowing \
         -e normal,build,dev --target all --all-features --prefix none)
     if grep '^uwui-windowing ' <<< "$layer_users"; then

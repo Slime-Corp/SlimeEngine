@@ -1,5 +1,4 @@
-//! The wgpu instance that the host opens its device on, on macOS alone, and the blank window beside it
-//! (`examples/blank.rs`, which holds this file too), on every system: the graphics API where
+//! The wgpu instance that the blank window (`examples/blank.rs`) opens its device on: the graphics API where
 //! `WGPU_BACKEND` names none, Direct3D 12 on Windows, and there its shader compiler, the DXC that lies
 //! beside the program, else FXC
 //! (`docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md`,

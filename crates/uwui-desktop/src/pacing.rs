@@ -167,6 +167,8 @@ pub(crate) struct Pacing {
     /// When a frame drawn in part, and not presented, is drawn again, and the wait that led there;
     /// none since a frame was presented.
     redraw: Option<(Instant, Duration)>,
+    /// The same of the last frame drawn again and presented, which the GPU may fail yet.
+    redrawn: Option<(Instant, Duration)>,
     /// The display's period that the platform gave with its last presentation.
     refresh: Option<Duration>,
     /// When the last image shown showed: the grid's anchor.
@@ -314,6 +316,19 @@ impl Pacing {
             .map_or(SIGNAL_WAIT, |(_, wait)| (wait * 2).min(LONGEST_REDRAW_WAIT));
         self.redraw = Some((now + wait, wait));
         self.pending = true;
+    }
+
+    /// The GPU failed the image presented last, as the host heard at `now`: its frame is drawn again as
+    /// one that was [not presented](Self::not_presented). Its wait goes on from that of a frame drawn
+    /// again less than [`LONGEST_REDRAW_WAIT`] ago, though that one was presented: the GPU says only
+    /// afterwards that it failed.
+    pub(crate) fn failed(&mut self, now: Instant) {
+        if self.redraw.is_none() {
+            self.redraw = self
+                .redrawn
+                .filter(|(due, _)| now < *due + LONGEST_REDRAW_WAIT);
+        }
+        self.not_presented(now);
     }
 
     /// Whether a frame is owed whatever the interface wants: a change of the host's own, or a
@@ -582,7 +597,7 @@ impl Pacing {
         self.awaiting = Some(now);
         self.outside = self.outside.saturating_sub(1);
         self.pending = false;
-        self.redraw = None;
+        self.redrawn = self.redraw.take().or(self.redrawn);
     }
 
     /// The platform told that the image numbered `image` showed at `shown`, none if it never
@@ -1737,6 +1752,41 @@ mod tests {
         assert_eq!(
             pacing.next(now, false, None),
             Next::WaitUntil(now + SIGNAL_WAIT)
+        );
+    }
+
+    #[test]
+    fn a_frame_that_the_gpu_failed_is_drawn_again_after_a_wait_that_doubles() {
+        let mut pacing = Pacing::default();
+        assert_eq!(pacing.next(at(0), true, None), Next::Frame);
+        let mut now = at(0);
+        // In motion, two images are presented before the GPU says that they failed.
+        for (image, wait) in (0..).step_by(2).zip([100, 200, 400, 800, 1600, 1600]) {
+            for image in [image, image + 1] {
+                pacing.drew(now, now, image);
+                now += 4 * MS;
+                pacing.signalled(now);
+            }
+            pacing.failed(now);
+            assert_eq!(
+                pacing.next(now, true, None),
+                Next::WaitUntil(now + wait * MS),
+                "after {now:?}"
+            );
+            now += wait * MS;
+            assert_eq!(pacing.next(now, false, None), Next::Frame);
+        }
+        // Images shown whole for as long as the longest wait forget it.
+        let whole = now + LONGEST_REDRAW_WAIT;
+        for (image, now) in [(12, now), (13, whole)] {
+            pacing.drew(now, now, image);
+            pacing.signalled(now);
+            assert_eq!(pacing.next(now, false, None), Next::Wait);
+        }
+        pacing.failed(whole);
+        assert_eq!(
+            pacing.next(whole, false, None),
+            Next::WaitUntil(whole + SIGNAL_WAIT)
         );
     }
 }

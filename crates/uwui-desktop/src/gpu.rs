@@ -5,8 +5,7 @@
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
 //! what a loss leads to, when a surface is given up, when a window's images showed, how long the GPU is
 //! waited for, and which one the environment asks for. Below it, one module calls the interface, chosen
-//! as the crate is built: `vulkan` on Linux, `direct3d` on Windows, `on_wgpu` on macOS, until Metal
-//! takes its place.
+//! as the crate is built: `vulkan` on Linux, `direct3d` on Windows, `metal` on macOS.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
@@ -65,26 +64,28 @@
 //!   - `fn last_present(&self) -> Option<u32>` and `fn reading(&self) -> Option<Result<Reading,
 //!     Disjoint>>`: the last present's number, and what the interface tells of the images shown
 //!     (`crate::statistics`); none where it tells nothing.
+//!   - `fn failed(&self) -> bool`, Metal's alone: whether the GPU failed the image presented last, as
+//!     [`Surface::failed`] tells it. Elsewhere a device that fails a frame is lost.
 //! - `Image`: an image taken.
 //!
 //! A chain may be dropped while its frames are in flight, before its device and before its window's
-//! handles go: it waits for the GPU itself.
+//! handles go: it waits for the GPU itself, as `close` does, but where the interface keeps what the GPU
+//! uses, as Metal does.
 
 #[cfg(windows)]
 mod direct3d;
-#[cfg(not(any(target_os = "linux", windows)))]
-mod on_wgpu;
+#[cfg(target_os = "macos")]
+mod metal;
 #[cfg(target_os = "linux")]
 mod vulkan;
 
 #[cfg(windows)]
 use direct3d as interface;
-#[cfg(not(any(target_os = "linux", windows)))]
-use on_wgpu as interface;
+#[cfg(target_os = "macos")]
+use metal as interface;
 #[cfg(target_os = "linux")]
 use vulkan as interface;
 
-#[cfg(any(target_os = "linux", windows))]
 use std::time::Duration;
 
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
@@ -115,6 +116,10 @@ fn error(what: &str, cause: impl std::fmt::Display) -> GpuError {
 
 /// The refusal of the GPU `name`, which draws on the processor, to replace one that did not: it would
 /// draw each frame many times slower.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "Metal has no GPU on the processor")
+)]
 fn only_software(name: &str) -> GpuError {
     GpuError(format!(
         "the only adapter left, {name}, draws on the processor, where the lost device did not"
@@ -123,26 +128,23 @@ fn only_software(name: &str) -> GpuError {
 
 /// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
 /// and one that the program records meanwhile.
-#[cfg(any(target_os = "linux", windows))]
 const FRAMES: usize = 2;
 
 /// How long a frame waits for the GPU, or for an image, before it is put off.
-#[cfg(any(target_os = "linux", windows))]
 const PATIENCE: Duration = Duration::from_secs(1);
 
 /// How long what the GPU uses is kept for it to finish, once it is let go: longer than the system takes
 /// to reset a GPU that hangs, 10 s on Linux, 2 s and the driver's own time on Windows (`TdrDelay`,
-/// `TdrDdiDelay`). The unit tests, one of which waits for a GPU that never answers, have less.
+/// `TdrDdiDelay`). The unit tests, one of which waits for a GPU that never answers, have less. Metal
+/// keeps what its GPU uses by itself.
 #[cfg(any(target_os = "linux", windows))]
 const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
 
 /// The environment variable that names which GPU draws, where the machine has several: `low`, the one
 /// that uses the least power, as without it, or `high`, the one that draws the fastest.
-#[cfg(any(target_os = "linux", windows))]
 const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
 
 /// Which GPU draws the windows, where several can.
-#[cfg(any(target_os = "linux", windows))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Preference {
     /// The one that uses the least power: an integrated GPU before a discrete one.
@@ -151,7 +153,6 @@ enum Preference {
     HighPerformance,
 }
 
-#[cfg(any(target_os = "linux", windows))]
 impl Preference {
     /// What the environment asks: the least power where it asks nothing.
     fn from_env() -> Self {
@@ -195,6 +196,10 @@ pub(crate) enum Acquired {
 }
 
 /// What a chain gives, asked for its next image.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "a layer of macOS' is never lost nor out of date")
+)]
 #[derive(Debug)]
 enum Taken {
     /// An image.
@@ -218,14 +223,14 @@ enum Taken {
 }
 
 /// What came of a chain's configuration.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "a layer of macOS' takes any size at once")
+)]
 enum Configured {
     /// It gives images as it was asked.
     Done,
     /// Not now: the GPU still works with its images, or its window holds no pixel.
-    #[cfg_attr(
-        not(any(target_os = "linux", windows)),
-        expect(dead_code, reason = "wgpu waits as it configures")
-    )]
     Late,
     /// The graphics interface refused, for the reason held.
     Refused(String),
@@ -489,6 +494,20 @@ impl Surface {
         }
     }
 
+    /// Whether the GPU failed the image that the window shows, by what [`Device::lost`] heard last: told
+    /// once, and the image is to be drawn again.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn failed(&self) -> bool {
+        self.chain.failed()
+    }
+
+    /// Never: a device that fails a frame is lost.
+    #[cfg(not(target_os = "macos"))]
+    #[expect(clippy::unused_self, reason = "Metal's fails a frame and goes on")]
+    pub(crate) fn failed(&self) -> bool {
+        false
+    }
+
     /// Whether the surface is given up, and must be made again ([`Surface::make_again`]).
     pub(crate) fn given_up(&self) -> bool {
         self.given_up.is_some()
@@ -667,7 +686,7 @@ impl Surface {
     }
 }
 
-#[cfg(all(test, any(target_os = "linux", windows)))]
+#[cfg(test)]
 mod tests {
     use uwui::display::Primitive;
     use uwui::host::{TargetId, TargetSize};

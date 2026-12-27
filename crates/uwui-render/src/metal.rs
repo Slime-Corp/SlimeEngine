@@ -61,15 +61,17 @@
 //! draw (`synchronizeResource:`): it would read what was there before, without a word, otherwise.
 //!
 //! **A panic.** A draw panics where its caller is at fault, and says when; it has recorded nothing
-//! then. A host that lets the panic unwind drops its renderer as below: it waits for the GPU first.
+//! then. A host that lets the panic unwind drops its renderer as below.
 //!
 //! **A frame that is not committed.** The host says so with [`CanvasRenderer::abandon`], or
 //! [`UiRenderer::abandon`], before it says that a later frame is finished. The frames recorded after
 //! it draw whole without it, and the glyphs that it was to copy are copied again, not rasterized
 //! again.
 //!
-//! **A renderer dropped.** The GPU has finished every frame that it drew in: `waitUntilCompleted`,
-//! on the last command buffer committed, makes sure of it.
+//! **A renderer dropped.** Each command buffer that it recorded into retains what it uses, as those of
+//! `commandBuffer` do, or the GPU has finished it: `waitUntilCompleted`, on the last one committed, makes
+//! sure of it. Where they retain it, a host waits for nothing as it closes, or as it replaces a device
+//! that never answers.
 //!
 //! # A frame that fails, and a device lost
 //!
@@ -268,7 +270,8 @@ impl CanvasRenderer {
     /// `lent` is a live device of Metal's.
     ///
     /// The host keeps the contract of this [module](self) as long as the renderer lives. When it
-    /// drops the renderer, the GPU has finished every frame that the renderer drew in.
+    /// drops the renderer, each command buffer that the renderer recorded into retains what it uses, or
+    /// the GPU has finished it.
     pub unsafe fn new(lent: &LentDevice, format: TargetFormat) -> Result<Self, Error> {
         autoreleasepool(|_| {
             // SAFETY: the caller's word.
@@ -430,7 +433,7 @@ impl CanvasRenderer {
         // SAFETY: the encoder is new; the slot holds what the draw reads, and stays as it is until
         // the frame is finished, as does the target's view, which the slot keeps, and as do the
         // images, by the caller's word; the pipelines, the sampler and the blank image live as long
-        // as the renderer, which outlives the frame.
+        // as the renderer, which outlives the frame, or whose commands retain them.
         unsafe { record(&encoder, &drawn, &pipelines, &read) };
         Ok(stats)
     }

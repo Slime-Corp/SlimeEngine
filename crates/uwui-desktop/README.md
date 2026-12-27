@@ -116,8 +116,9 @@ It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
   lost device replaced and a surface given up made again, its window holding its frames meanwhile;
   each window's frame drawn when its pacing says so, its work counted from its own draw, the
   platform's signal asked just before its present, and an image drawn in part not presented, the
-  frame drawn again after a wait that doubles. The interface's list without the person's roots is
-  drawn first, then theirs over it in a pass of its own, where one stands (`Ui::person_frame`).
+  frame drawn again after a wait that doubles, as is one that the GPU failed afterwards. The interface's
+  list without the person's roots is drawn first, then theirs over it in a pass of its own, where one
+  stands (`Ui::person_frame`).
 - Opens its own device (`gpu`) on the first window's raw handles, which draws every window, each
   window a surface of its own on it: on the GPU that uses the least power, each refresh showing the last
   image presented before it (Mailbox, and DXGI's present that waits for no refresh), or each image in
@@ -148,8 +149,14 @@ It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
     window refuses it. In a debug build, Direct3D's debug layer and DXGI's check every call where
     Windows has them, by its optional feature "Graphics Tools": what they say goes to the program's
     log.
-  - `gpu/on_wgpu`, on macOS until Metal takes its place: wgpu, with its hint `MemoryHints::MemoryUsage`
-    and no optional feature (`instance`).
+  - `gpu/metal`, on macOS: Metal itself, and no wgpu in the program. Its images come from the layer that
+    the window's view holds, which the platform layer makes; one is taken once the GPU has room for a
+    frame, two at most in flight. Each wait has a limit but one, for Metal to schedule an image shown with
+    the window's new size. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw: one that is not
+    integrated, within the Mac rather than outside it unless the one outside drives the main display. Metal
+    says that a frame failed once the GPU has ended it: the host hears it at its next turn. The device is
+    lost where its GPU was unplugged or closed to the program; for any other reason, a memory too small
+    among them, the frame alone is lost, and drawn again.
 - Writes a trace of its windows' frames, of when each image showed, of the frames that missed
   their refresh, and of each input to present, each event naming its window's target, where
   `UWUI_TRACE` names a file
@@ -230,8 +237,10 @@ Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), eac
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
 device lost; then, on functions that stand in for the driver's (`gpu/vulkan/tests/stand_in.rs`), X11's
 window that has a size of its own, a present refused, a GPU that never answers and a driver that tells no
-present's end; with `--features agents`, its channel's too, a tool of the test's own attached, driving,
-waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
+present's end; on macOS, Metal's half, on layers without a window: the like, images shown within Core
+Animation's transactions too, a GPU that is late, and one that fails frames, as an object says that stands
+in for their commands; with `--features agents`, its channel's too, a tool of the test's own attached,
+driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
 these tests and those below: a message from it fails the test. The `rest` tests, `test = false`, run the
 example on the display that the environment names, the Wayland compositor of `WAYLAND_DISPLAY`, else the
 X server of `DISPLAY`. The first:
@@ -280,10 +289,9 @@ clipboard's in Yuna, sway, KWin and Mutter, the third on an output at 1.5; the b
 which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the losses'
 during a resize, the two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
 ([`compositors.md`](../../docs/compositors.md)). `scripts/check.sh lint` checks that its tree
-holds no engine crate but `slime-color` and `slime-input`, and neither wgpu nor naga on Linux nor on
-Windows, that no other crate of the workspace depends on it, that `uwui` pulls no windowing library nor
-wgpu, and that its platform layer pulls neither `uwui`, `uwui-render` nor wgpu, and serves no other
-crate.
+holds no engine crate but `slime-color` and `slime-input`, and neither wgpu nor naga on any system, that
+no other crate of the workspace depends on it, that `uwui` pulls no windowing library nor wgpu, and that
+its platform layer pulls neither `uwui`, `uwui-render` nor wgpu, and serves no other crate.
 
 On Windows, the `windows` test, `test = false`, runs the examples on the desktop of the session,
 the examples built first, one test at a time: the application at rest after its
@@ -372,18 +380,23 @@ Dock does; ⌘M, ⌃⌘F, ⌘H, ⌘W and ⌘Q through its menu bar; the cursor o
 a trackpad's scroll and its momentum, then at rest; SIGTERM within a drag of the border or the title,
 the button held; SIGTERM without a bundle, with status 0; the Dock's Quit, allowed, and refused
 twice by an application that keeps its window; the session's end; a panic in the application's step;
-its device then its surface lost; with the feature `agents`, a tool allowed by clicks on *Agents* and the prompt, then
-detached ([ADR-0342](../../docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md),
+its device then its surface lost, at rest and as its border is dragged; windows opened, resized and closed
+sixteen times, none of their images left in its memory; with the feature `agents`, a tool allowed by clicks
+on *Agents* and the prompt, then detached ([ADR-0342](../../docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md),
 [ADR-0361](../../docs/adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md)).
 CI's `macos` job runs it; `scripts/check.sh lint` lints it for macOS.
+Metal checks every call of Metal's half where `MTL_DEBUG_LAYER=1` is set, and stops the program at a wrong
+one: the unit tests, and this test's example, which is given each `MTL_…` variable. CI runs the first and
+the two tests of losses so.
 
 ## Dependencies
 
 `uwui`, the interface it hosts; `uwui-windowing`, the platform layer below it; `uwui-render`, which
-draws it, with its feature `vulkan` alone on Linux, `d3d12` alone on Windows, `wgpu` on macOS; on
+draws it, with its feature `vulkan` alone on Linux, `d3d12` alone on Windows, `metal` alone on macOS; on
 Linux, `ash`, Vulkan's functions, whose library it opens as it runs; on Windows, `windows`, Direct3D
-12's interfaces and DXGI's; on macOS, wgpu, and `pollster`, which waits for wgpu's requests;
-`raw-window-handle`, the window's pointers from which its surface is made;
+12's interfaces and DXGI's; on macOS, `objc2`'s bindings to Metal, to the layer that holds a window's
+images, and to AppKit's view, asked for that layer; `raw-window-handle`, the window's pointers from which
+its surface is made;
 `slime-input`, what an input method composes; `tracing`; with the feature
 `agents`, `uwui-agent`, the messages of uwui's core for agents, and `uwui-channel`, which carries
 them; for its tests, on Windows,
@@ -401,10 +414,13 @@ test Apple's frameworks, through `objc2`'s bindings.
 - Depend on an engine crate besides `slime-color` and `slime-input`, which leave with uwui, nor be
   depended on by one; `scripts/check.sh` checks both.
 - Speak a platform itself: its layer does, below it. `scripts/check.sh` checks that it names none
-  of the platforms' libraries but `windows`, and none of its features but the GPU's.
+  of the platforms' libraries but `windows`, and none of its features but the GPU's, and the bindings that
+  `gpu/metal` alone calls. Of AppKit, that module asks the view for its Metal layer, and whether some of
+  its window shows: nothing else.
 - Show a type of a platform's library in its public API.
 - Run, poll or draw while nothing happens.
-- Hold wgpu on Linux or on Windows, which `scripts/check.sh` checks; nor have `gpu.rs` know a graphics
-  interface, which its modules call.
+- Hold wgpu on any system, which `scripts/check.sh` checks; nor have `gpu.rs` know a graphics interface,
+  which its modules call.
 - Use `unsafe` but where it calls Vulkan, in `gpu/vulkan`, or Direct3D 12 and DXGI, in `gpu/direct3d`,
-  or keeps the window's raw handles live for the surface made on them, each with its `// SAFETY:`.
+  lends Metal's objects to the renderer, in `gpu/metal`, or keeps the window's raw handles live for the
+  surface made on them, each with its `// SAFETY:`.

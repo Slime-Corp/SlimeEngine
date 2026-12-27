@@ -62,8 +62,6 @@ mod app;
 mod crash;
 mod gpu;
 mod host;
-#[cfg(not(any(target_os = "linux", windows)))]
-mod instance;
 mod pacing;
 mod readers;
 mod recovery;
@@ -140,11 +138,14 @@ pub const EXIT_TERMINATED: i32 = uwui_windowing::EXIT_TERMINATED;
 /// draws with Direct3D 12, on the processor where no GPU has it. On macOS, it needs macOS 15, and to be
 /// called on the program's main thread. Where one lacks, it ends with [`EXIT_HOST_FAILED`].
 ///
-/// On Linux and on Windows, where several GPUs can draw into the window, the one that uses the least
-/// power does, unless `UWUI_POWER_PREFERENCE` is `high`; `low` says the same as nothing. On Linux, one
-/// whose driver says that it passed no version of Vulkan's conformance tests, as Mesa's for some old
-/// GPUs, draws only where no other can but the processor. In a debug build, Vulkan's validation layer, or Direct3D's debug layer and DXGI's, check every call where they
-/// are installed, and what they say goes to the program's log, by `tracing`.
+/// Where several GPUs can draw into the window, the one that uses the least power does, unless
+/// `UWUI_POWER_PREFERENCE` is `high`: then the fastest one does, on macOS one that is not
+/// integrated, the one that drives the main display first, else one within the Mac before one
+/// outside it; `low` says the same as nothing. On Linux, one whose driver says that it passed no
+/// version of Vulkan's conformance tests, as Mesa's for some old GPUs, draws only where no other
+/// can but the processor. In a debug build, Vulkan's validation layer, or Direct3D's debug layer
+/// and DXGI's, check every call where they are installed, and what they say goes to the program's
+/// log, by `tracing`.
 pub fn run(look: Look, window: WindowSettings, app: impl App) -> ! {
     std::process::exit(host::run(look, window, app))
 }

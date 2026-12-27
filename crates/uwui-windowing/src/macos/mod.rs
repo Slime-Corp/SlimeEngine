@@ -65,15 +65,12 @@ use uwui_time::{EventTime, Instant};
 use self::application::Delegate;
 use self::run_loop::RunLoop;
 use self::window::{Window, primary_held};
+use crate::appkit_pointer::{Drag, LOOK_AGAIN};
 use crate::clock::{self, Suspends, Uptime};
 use crate::lent::Lent;
 use crate::running::{self, Turn, Waited};
 use crate::wake::{self, Asks};
 use crate::{Activation, Control, Drawn, Edge, Error, Happened, Input, Opening, WindowId};
-
-/// How long the windows that the host let go of wait before their close is tried again, while the
-/// person holds the mouse's button, whose release macOS may not tell.
-const HELD_AGAIN: Duration = Duration::from_millis(50);
 
 /// What the host asks of a window, done once its turn is off the stack.
 #[derive(Clone, Copy, Debug)]
@@ -113,8 +110,10 @@ struct Run {
     /// Whether the loop came to do them meanwhile, from within one of them.
     perform_again: Cell<bool>,
     /// The windows that the host let go of, which close once no loop of AppKit's own may run on them
-    /// and the person holds no button of the mouse's: alive until then, their views with them.
+    /// and macOS drags none ([`Run::close_windows`]): alive until then, their views with them.
     closing: RefCell<Vec<Rc<Window>>>,
+    /// The drag that holds them back.
+    drag: RefCell<Drag>,
     deadline: Cell<Option<Instant>>,
     /// The host, lent by the layer's wait while it lasts, and a panic in a call of AppKit's,
     /// resumed once the layer has its thread back.
@@ -144,6 +143,7 @@ impl Run {
             performing: Cell::new(false),
             perform_again: Cell::new(false),
             closing: RefCell::default(),
+            drag: RefCell::default(),
             deadline: Cell::new(None),
             lent: Lent::default(),
             ended: Cell::new(false),
@@ -370,18 +370,16 @@ impl Run {
     }
 
     /// Closes the windows that the host let go of: called in the loop's default mode alone, which no
-    /// loop of AppKit's own on a window runs in, and never within a turn. Tried again while the
-    /// person holds the mouse's button, wherever: they may drag one of these windows, which macOS
-    /// moves by itself, and which gone meanwhile would leave the application without any event of
-    /// the mouse. Nothing tells which window is dragged, and the pointer may lie outside it. Tried
-    /// again too while AppKit takes one of them to full screen, or back.
+    /// loop of AppKit's own on a window runs in, and never within a turn. Tried again while macOS may
+    /// drag one of them ([`Drag`]), or while AppKit takes one to full screen, or back.
     fn close_windows(&self) {
         if self.lent.called() || self.closing.borrow().is_empty() {
             return;
         }
+        let dragged = self.drag.borrow_mut().look(primary_held(), clock::now());
         let passes = self.closing.borrow().iter().any(|window| window.passing());
-        if passes || primary_held() {
-            self.on_loop(|run_loop| run_loop.close(HELD_AGAIN));
+        if let Some(wait) = dragged.or(passes.then_some(LOOK_AGAIN)) {
+            self.on_loop(|run_loop| run_loop.close(wait));
             return;
         }
         for window in self.closing.take() {
@@ -525,8 +523,8 @@ impl Run {
     }
 
     /// Lets go of the window `id`: it leaves the run at once, and closes once no call nor loop of
-    /// AppKit's runs on it and the person holds no button of the mouse's, a resize ended at once, a
-    /// drag of its title left to them.
+    /// AppKit's runs on it and macOS drags none, a resize ended at once, a drag of its title left to
+    /// the person.
     fn destroy_window(&self, id: WindowId) {
         let window = {
             let mut windows = self.windows.borrow_mut();
