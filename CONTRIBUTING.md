@@ -123,6 +123,8 @@ scripts/host-cost.py [--gpu] [--starts <count>] [--keep <directory>]  # measure 
 powershell -ExecutionPolicy Bypass -File scripts/windows-host-times.ps1 -Program <application.exe>  # on Windows with a graphics card, compare uwui's desktop host's frames on the signal and just in time: input to present, input to shown, frames missed (ADR-0341)
 scripts/resources.sh [--gpu] [--heaptrack] [--undos <count>] [--plays <count>]  # measure the editor's and the game's memory, video memory and the GPU's power in a headless Yuna (ADR-0193, ADR-0337)
 scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the renderer costs an interface against the canvas alone (ADR-0180)
+cargo test -p uwui-render --no-default-features --features metal  # on a Mac, under Metal's validation, uwui's canvas and display lists drawn with Metal itself: the variables to set and the comparison with wgpu are in crates/uwui-render/README.md (ADR-0400)
+cargo test -p uwui-render --no-default-features --features metal --test shader_metal -- --ignored  # on a Mac with Xcode, after a change of the canvas's shader, write its files for Metal again (same README)
 UWUI_DESCRIBE=write cargo test -p uwui-agent -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p uwui-agent --test request_memory -- --nocapture  # measure what a request's line costs in memory as it is read (ADR-0250)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
@@ -588,7 +590,9 @@ device of WebGL2's limits, its canvas reading its items from a texture, on lavap
 OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
 with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
-and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer
+and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer,
+with its `metal` feature, clippy for Linux and macOS, rustdoc for macOS, and a test that the shader kept for
+Metal is still what naga writes from the crate's own
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
 `cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
@@ -645,7 +649,7 @@ no adapter for screen readers ([ADR-0146](docs/adr/0146-screen-readers.md)), no 
 crate but `slime-color` among `uwui-render`'s dependencies
 ([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no GL backend of
 wgpu in the workspace's tree but through `uwui-render`'s `gles` feature, neither wgpu nor naga in
-`uwui-render`'s tree with Vulkan alone, no wgpu, windowing
+`uwui-render`'s tree with Vulkan alone or Metal alone, no wgpu, windowing
 library, uwui nor `slime-input` in the trees of the engine's data layer, from `slime-files` to
 `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
@@ -717,10 +721,15 @@ the images that the failing image tests rendered on WARP, as an artifact named
 the `hunnawood` game built for Windows, with the sample cooked for `scene` and `world`, the zone
 cooked for the game and `scripts/windows-host-times.ps1`, as an artifact named `slime-examples-windows`, to run by hand on a Windows
 machine. One macOS job, `macos`, runs beside them the tests of uwui's crates, its desktop host with its channel for agents among them, then
-the host's example in a window, on a hosted Mac whose GPU is paravirtual, of macOS 26, and of
+the host's example in a window, then `uwui-render`'s canvas and display lists drawn with Metal itself, under
+Metal's validation, and compared with wgpu's, then the shader kept for Metal, which Apple's compiler writes
+again to the same bytes, on a hosted Mac whose GPU is paravirtual, of macOS 26, and of
 macOS 15 in the weekly run
 ([ADR-0338](docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md),
 [ADR-0342](docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md)).
+A smaller one, `macos-intel`, draws `uwui-render`'s canvas and display lists with Metal itself on a hosted
+Mac with Intel's processor, of macOS 15, under Metal's validation of calls alone: the one that builds for
+x86_64 on macOS, and whose GPU says that it has a memory of its own.
 GitHub sometimes has no Mac free: after 15 minutes it gives up the job, which fails without having
 run ("not acquired by Runner"); `gh run rerun <id> --failed` asks again.
 Each job that cooks the zone, `check (game)`, `windows (game)` and `windows-release`, keeps

@@ -950,8 +950,19 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A canvas holds at most as many items as its store, a storage buffer or a texture, fewer in a texture on a device whose textures are small, as WebGL2's (`CanvasRenderer::max_items`).
   The interface's budget is checked on the RX 6900 XT alone, through ADR-0114's ratios.
   Writing a canvas's items into its buffer costs the CPU in proportion to their number, item by item ([`docs/measurements.md`](measurements.md), M6b.3a): 100,000 items made in 3.1 ms and written in 2.9 ms, one written alone in 1.2 µs ([M6d.4a](measurements.md#m6d4a-the-canvass-prototype)); followed at uwui's first stage, whose drawing keeps the items across frames and writes what changed ([ADR-0243](adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md)).
-- **uwui's canvas drawn with Metal itself gives no time of the GPU's**: Apple's GPUs time a pass at the ends of its stages and others between its draws, each to be written apart, and CI's Macs, whose device lists no counter, can check neither; followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+- **uwui drawn with Metal itself gives no time of the GPU's** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  Apple's GPUs time a pass at the ends of its stages and others between its draws, each to be written apart; CI's Macs, whose device lists no counter, can check neither.
+  Until then a host reads the time of its whole command buffer, `GPUStartTime` and `GPUEndTime`; `tests/canvas_times.rs`, which measures the paths by hand on Linux, does not run on a Mac.
+  Followed by the track that takes wgpu out of uwui.
+- **uwui drawn with Metal itself has run on GitHub's virtual Macs alone** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  No real card has drawn it, and its speed and its memory are not measured.
+  macOS 15 also runs on Macs with Intel's processors, some with an AMD card whose memory is its own: CI has one with Intel's processor, whose virtual GPU says so of its memory, but which is neither Intel's nor AMD's.
+  GitHub said in 2025 that it keeps this machine, `macos-15-intel`, until August 2027.
+  No GPU has failed a frame in a test: an object stands in for the encoder of the copies, and loses them.
+  Followed when uwui's desktop host draws its windows on macOS with it, wgpu leaving then.
 - **CI turns off one check of Metal's validation of shaders, how textures are used** (`MTL_SHADER_VALIDATION_TEXTURE_USAGE`, `.github/workflows/ci.yml`): in a virtual Mac on macOS 26, it finds fault with every texture that a shader reads, a right program's included (seen on macOS 26.7.3, not on macOS 15), until Apple mends it.
+  On the Mac with Intel's processor, that validation is off whole: its virtual GPU gives no argument encoder, with which the validation begins each pass, and the program stops there without a word (macOS 15.7.9).
+  The crate's shader is the same on every Mac, and validated on the two others.
 - **`uwui-render` reads its error scopes at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `uwui-render` then knows no error: memory that runs out, or a shader refused, goes unreported there.
   Followed at the web's trial, where uwui draws in a browser ([`stage-6d.md`](stage-6d.md#stage-6d--uwui-leaves-the-engine)).

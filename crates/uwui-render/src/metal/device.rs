@@ -67,6 +67,11 @@ pub(super) fn refused(label: &str, message: &str) -> Error {
     }
 }
 
+/// The error of what was to be recorded, `label`, in a command buffer that gave no encoder for it.
+pub(super) fn no_encoder(label: &str) -> Error {
+    refused(label, "the command buffer gives no encoder")
+}
+
 /// Why the GPU did not end a frame, by the `error` of its command buffer: the [module](super) says
 /// which of them stand for a device lost.
 pub(super) fn failure(error: &NSError) -> Error {

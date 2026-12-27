@@ -3,7 +3,7 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 // `metal` turned on elsewhere than on macOS changes nothing: alone there, it draws nothing, and the
-// canvas is data that no renderer reads.
+// canvas, the display lists and the atlas are data that no renderer reads.
 #![cfg_attr(
     not(any(
         feature = "wgpu",
@@ -62,6 +62,9 @@ mod threads {
             send_and_sync::<vulkan::UiRenderer>();
         }
         #[cfg(all(feature = "metal", target_os = "macos"))]
-        send_and_sync::<metal::CanvasRenderer>();
+        {
+            send_and_sync::<metal::CanvasRenderer>();
+            send_and_sync::<metal::UiRenderer>();
+        }
     }
 }

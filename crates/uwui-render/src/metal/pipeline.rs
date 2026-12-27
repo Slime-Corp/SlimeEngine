@@ -47,7 +47,7 @@ impl Shader {
     /// [`Error::Pipeline`] if the device refuses it.
     pub(super) fn new(device: &ProtocolObject<dyn MTLDevice>) -> Result<Self, Error> {
         let label = "canvas shader";
-        let library = library(device, LIBRARY).map_err(|error| refused(label, &error))?;
+        let library = library(device, label, LIBRARY)?;
         let stage = |name: &str| {
             library
                 .newFunctionWithName(&NSString::from_str(name))
@@ -140,13 +140,19 @@ unsafe extern "C" {
     ) -> *mut AnyObject;
 }
 
-/// The library that `bytes`, what Apple's compiler wrote, hold.
+/// The library `label` that `bytes`, what Apple's compiler wrote, hold.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`] if Dispatch cannot copy them, and [`Error::Pipeline`] if the device refuses
+/// them.
 fn library(
     device: &ProtocolObject<dyn MTLDevice>,
+    label: &str,
     bytes: &[u8],
-) -> Result<Retained<ProtocolObject<dyn MTLLibrary>>, Retained<NSError>> {
+) -> Result<Retained<ProtocolObject<dyn MTLLibrary>>, Error> {
     // SAFETY: the bytes are live, and copied by the call, as a null destructor asks; on macOS, an
-    // object of Dispatch's is one of Objective-C's, given retained, with no other owner.
+    // object of Dispatch's is one of Objective-C's, given retained, with no other owner, or null.
     let data = unsafe {
         let made = dispatch_data_create(
             bytes.as_ptr().cast(),
@@ -154,9 +160,12 @@ fn library(
             ptr::null_mut(),
             ptr::null_mut(),
         );
-        Retained::from_raw(made).expect("Dispatch holds a copy of the bytes")
+        Retained::from_raw(made)
     };
+    let data = data.ok_or_else(|| out_of_memory(label))?;
     // SAFETY: the method takes a `dispatch_data_t` and the place of an error, and gives a library
     // retained, or nil with an error.
-    unsafe { msg_send![device, newLibraryWithData: &*data, error: _] }
+    let made: Result<_, Retained<NSError>> =
+        unsafe { msg_send![device, newLibraryWithData: &*data, error: _] };
+    made.map_err(|error| refused(label, &error))
 }

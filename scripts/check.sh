@@ -158,9 +158,12 @@ if runs lint; then
         --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
     # Left out of `--all-targets` by its `test = false`.
     cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
-    # The canvas drawn with Metal itself (ADR-0400): without wgpu, then beside the other paths.
+    # The canvas and the display lists drawn with Metal itself (ADR-0400): without wgpu, then beside
+    # the other paths, then the comparisons with wgpu's as CI's macOS job names them, for a test
+    # whose features are not turned on is passed over without a word unless it is named.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets --target aarch64-apple-darwin -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,metal --all-targets --target aarch64-apple-darwin -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --test canvas_both --test drawing_both --target aarch64-apple-darwin -- -D warnings
 
     step "Rustdoc"
     # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).

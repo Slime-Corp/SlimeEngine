@@ -19,14 +19,16 @@ use std::rc::Rc;
 
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
-use objc2_foundation::{NSFastEnumeration, NSFastEnumerationState, NSString, ns_string};
+use objc2_foundation::{NSFastEnumeration, NSFastEnumerationState, NSSize, NSString, ns_string};
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLBuffer, MTLClearColor, MTLCommandBuffer, MTLCommandBufferStatus,
     MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder, MTLCreateSystemDefaultDevice,
-    MTLDevice, MTLLibrary, MTLLoadAction, MTLOrigin, MTLPixelFormat, MTLRenderCommandEncoder,
-    MTLRenderPassDescriptor, MTLResource, MTLResourceOptions, MTLSize, MTLStorageMode,
-    MTLStoreAction, MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage,
+    MTLDevice, MTLGPUFamily, MTLLibrary, MTLLoadAction, MTLOrigin, MTLPixelFormat,
+    MTLRenderCommandEncoder, MTLRenderPassDescriptor, MTLResource, MTLResourceOptions, MTLSize,
+    MTLStorageMode, MTLStoreAction, MTLTexture, MTLTextureDescriptor, MTLTextureType,
+    MTLTextureUsage,
 };
+use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
 use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::metal::{
@@ -63,7 +65,7 @@ impl TextureFormat {
     }
 
     /// The renderer's name for a target of this format.
-    fn target(self) -> TargetFormat {
+    pub fn target(self) -> TargetFormat {
         match self {
             Self::R8Unorm => panic!("the canvas draws into no target of one channel"),
             Self::Rgba8Unorm => TargetFormat::Rgba8Unorm,
@@ -241,6 +243,13 @@ pub struct Recording {
     _lent: Retained<AnyObject>,
 }
 
+/// What a renderer is given of an object, and the object.
+pub struct Lent<T> {
+    pub handle: T,
+    /// What `handle` points to.
+    _object: Retained<AnyObject>,
+}
+
 impl Bare {
     pub fn new() -> Self {
         Self::through(|own| own)
@@ -259,15 +268,40 @@ impl Bare {
         &self.open.device
     }
 
+    /// The device as a renderer is given it.
+    pub fn lent(&self) -> Lent<LentDevice> {
+        let object = (self.open.through)(any(&self.open.device));
+        Lent {
+            handle: LentDevice {
+                device: NonNull::from(&*object).cast(),
+            },
+            _object: object,
+        }
+    }
+
+    /// Whether the GPU is one of Apple's own, not one of a Mac with Intel's processor.
+    pub fn is_apple_s(&self) -> bool {
+        let apple_s = self.open.device.supportsFamily(MTLGPUFamily::Apple1);
+        assert!(
+            apple_s || cfg!(not(target_arch = "aarch64")),
+            "every Mac with Apple's processor has Apple's GPU, whose tests are not to be skipped"
+        );
+        apple_s
+    }
+
+    /// Whether the GPU bears Metal's validation of shaders. That of GitHub's Macs with Intel's
+    /// processors, a virtual one of neither Apple's families nor the Macs', does not: its driver gives
+    /// no argument encoder, with which the validation begins each pass, and stops the program instead.
+    pub fn bears_the_validation_of_shaders(&self) -> bool {
+        self.is_apple_s() || self.open.device.supportsFamily(MTLGPUFamily::Mac2)
+    }
+
     /// A renderer of canvases into targets of `format`.
     pub fn renderer(&self, format: TextureFormat) -> Result<Renderer, Error> {
-        let device = (self.open.through)(any(&self.open.device));
-        let lent = LentDevice {
-            device: NonNull::from(&*device).cast(),
-        };
+        let lent = self.lent();
         // SAFETY: the device is live, and the renderer retains it; `Renderer` waits for the GPU
         // before it drops its own, and what follows keeps the contract.
-        let own = unsafe { CanvasRenderer::new(&lent, format.target())? };
+        let own = unsafe { CanvasRenderer::new(&lent.handle, format.target())? };
         Ok(Renderer {
             own,
             gpu: self.clone(),
@@ -304,9 +338,16 @@ impl Bare {
         format: TextureFormat,
         samples: u32,
     ) -> Texture {
-        let usage = MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead;
+        let mut usage = MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead;
+        // As the renderer asks of a target that it views without its encoding.
+        usage.set(MTLTextureUsage::PixelFormatView, format.is_srgb());
         let target = self.image(label, [width, height], format, samples, usage);
-        self.clear(&target, |_| {});
+        // One of several samples, which every draw refuses, is not even cleared: a new one hangs the
+        // GPU of GitHub's Macs with Intel's processors now and then, for every program there
+        // (https://github.com/actions/runner-images/issues/14836).
+        if samples == 1 {
+            self.clear(&target, |_| {});
+        }
         target
     }
 
@@ -470,12 +511,44 @@ impl Bare {
             .newTextureWithDescriptor(&descriptor)
             .expect("made");
         texture.setLabel(Some(&NSString::from_str(label)));
+        self.held(texture, size, format)
+    }
+
+    fn held(
+        &self,
+        texture: Retained<ProtocolObject<dyn MTLTexture>>,
+        size: [u32; 2],
+        format: TextureFormat,
+    ) -> Texture {
         Texture(Rc::new(Allocated {
             open: Rc::clone(&self.open),
             texture,
             size,
             format,
         }))
+    }
+
+    /// The first texture that a window's layer gives, of `size` pixels and `format`, for drawing alone,
+    /// the layer's default, or for every use; and what holds it, to go after it.
+    pub fn drawable(
+        &self,
+        size: [u32; 2],
+        format: TextureFormat,
+        for_drawing_alone: bool,
+    ) -> (Texture, Retained<ProtocolObject<dyn CAMetalDrawable>>) {
+        autoreleasepool(|_| {
+            let layer = CAMetalLayer::new();
+            layer.setDevice(Some(&self.open.device));
+            layer.setPixelFormat(format.metal());
+            layer.setDrawableSize(NSSize::new(size[0].into(), size[1].into()));
+            assert!(
+                layer.framebufferOnly(),
+                "a layer's textures are for drawing alone, unless it is told otherwise"
+            );
+            layer.setFramebufferOnly(for_drawing_alone);
+            let drawable = layer.nextDrawable().expect("a drawable");
+            (self.held(drawable.texture(), size, format), drawable)
+        })
     }
 
     /// A buffer of `length` bytes that the program reaches.
@@ -609,23 +682,16 @@ impl Renderer {
         images: &[&TextureView],
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
-        let images: Vec<_> = images
-            .iter()
-            .map(|image| ImageView(NonNull::from(&*image.0.texture).cast()))
-            .collect();
-        let own = any(&target.0.texture);
-        // Any other target goes into the pass as it is: only Metal's own object can.
-        let lent = if target.0.format.is_srgb() {
-            (self.gpu.open.through)(own)
-        } else {
-            own
-        };
-        let target = Target(NonNull::from(&*lent).cast());
+        let images: Vec<_> = images.iter().map(|image| image.lent()).collect();
+        let target = target.lent();
         // SAFETY: the command buffer is the host's, not committed, with no encoder open; the images
         // and the target are the device's, which Metal tracks, and go once the GPU is idle
         // (`Allocated`); `begin` read the frames finished, and `submit` keeps their order. A test
         // that does not commit a frame abandons it.
-        unsafe { self.own.draw(&recording.context, canvas, &images, &target) }
+        unsafe {
+            self.own
+                .draw(&recording.context, canvas, &images, &target.handle)
+        }
     }
 
     /// Takes back what the draws of `recording` hold, then drops that frame.
@@ -646,6 +712,23 @@ impl Drop for Renderer {
 /// A texture.
 pub struct Texture(Rc<Allocated>);
 
+impl Texture {
+    /// The texture as a renderer is given its target.
+    pub fn lent(&self) -> Lent<Target> {
+        let own = any(&self.0.texture);
+        // Any other target goes into the pass as it is: only Metal's own object can.
+        let object = if self.0.format.is_srgb() {
+            (self.0.open.through)(own)
+        } else {
+            own
+        };
+        Lent {
+            handle: Target(NonNull::from(&*object).cast()),
+            _object: object,
+        }
+    }
+}
+
 struct Allocated {
     open: Rc<Open>,
     texture: Retained<ProtocolObject<dyn MTLTexture>>,
@@ -662,6 +745,13 @@ impl Drop for Allocated {
 
 /// A texture as an image that a canvas reads: Metal reads the texture itself.
 pub struct TextureView(Rc<Allocated>);
+
+impl TextureView {
+    /// The image as a renderer is given it.
+    pub fn lent(&self) -> ImageView {
+        ImageView(NonNull::from(&*self.0.texture).cast())
+    }
+}
 
 /// The view of the whole of `texture`, in its format.
 pub fn view(texture: &Texture) -> TextureView {

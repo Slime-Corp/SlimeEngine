@@ -27,8 +27,8 @@ tracing.workspace = true
 # workspace's version and features, Vulkan, Direct3D 12 and Metal, without the GL backend.
 wgpu = { workspace = true, optional = true }
 
-# Metal's interface, for the `metal` feature (ADR-0400): the classes and the functions that the canvas
-# names, no other.
+# Metal's interface, for the `metal` feature (ADR-0400): the classes and the functions that the
+# renderer names, no other.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true, optional = true }
 objc2-foundation = { workspace = true, features = [
@@ -38,6 +38,7 @@ objc2-foundation = { workspace = true, features = [
 ], optional = true }
 objc2-metal = { workspace = true, features = [
     "MTLAllocation",
+    "MTLBlitCommandEncoder",
     "MTLBuffer",
     "MTLCommandBuffer",
     "MTLCommandEncoder",
@@ -63,15 +64,27 @@ ash = { workspace = true, features = ["loaded"] }
 # Writes the shader's source kept for Metal, on any system (`tests/shader_metal.rs`, ADR-0400).
 naga = { workspace = true, features = ["msl-out"] }
 
-# The tests' host makes Metal's queue, copies images from the program and back, and reads what
-# Metal's validation of shaders reports, which one test tries.
+# The tests' host makes Metal's queue, copies images from the program and back, reads what Metal's
+# validation of shaders reports, which one test tries, and takes a texture of a window's layer.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-foundation = { workspace = true, features = [
+    "NSEnumerator",
+    "NSGeometry",
+    "objc2-core-foundation",
+] }
 objc2-metal = { workspace = true, features = [
     "MTLBlitCommandEncoder",
     "MTLCommandQueue",
     "MTLComputeCommandEncoder",
     "MTLComputePipeline",
+    "MTLDrawable",
     "MTLFunctionLog",
+] }
+objc2-quartz-core = { workspace = true, features = [
+    "CALayer",
+    "CAMetalLayer",
+    "objc2-core-foundation",
+    "objc2-metal",
 ] }
 
 [features]
@@ -79,7 +92,8 @@ default = ["wgpu"]
 # Draws the canvas and the display lists with Vulkan itself, on a device that the host lends
 # (ADR-0400): beside wgpu, or without it in the build at all.
 vulkan = ["dep:ash", "dep:naga"]
-# Draws the canvas with Metal itself, on macOS alone: elsewhere, it changes nothing (ADR-0400).
+# Draws the canvas and the display lists with Metal itself, on macOS alone: elsewhere, it changes
+# nothing (ADR-0400).
 metal = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-metal"]
 # Draws the canvas and the display lists with wgpu.
 wgpu = ["dep:wgpu"]
@@ -97,8 +111,14 @@ name = "drawing_vulkan"
 required-features = ["vulkan"]
 
 [[test]]
+name = "drawing_metal"
+required-features = ["metal"]
+
+# With `vulkan` too, or, on macOS, with `metal`: the file says it, for nothing here can. So does
+# `canvas_both`, below.
+[[test]]
 name = "drawing_both"
-required-features = ["wgpu", "vulkan"]
+required-features = ["wgpu"]
 
 [[test]]
 name = "canvas_wgpu"
@@ -116,10 +136,9 @@ required-features = ["metal"]
 name = "shader_metal"
 required-features = ["metal"]
 
-# With `vulkan` too, or, on macOS, with `metal`: the file says it, for nothing here can.
 [[test]]
 name = "canvas_both"
-required-features = ["wgpu", "vulkan"]
+required-features = ["wgpu"]
 
 [[test]]
 name = "canvas_times"

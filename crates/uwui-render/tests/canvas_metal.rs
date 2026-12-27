@@ -3,8 +3,9 @@
 //! before the GPU has read the one before each keep their own content; a steady frame allocates
 //! nothing; the draws in flight are bounded; a frame never committed gives back what it held; each
 //! call that Metal can refuse, refused in turn, comes out as an error, leaks nothing, and leaves a
-//! renderer that draws; a GPU with a memory of its own is given the same items. Runs on the
-//! machine's own device (`common/on_metal.rs`), under Metal's validation layer.
+//! renderer that draws; a GPU with a memory of its own is given the same items; the textures of a
+//! window's layer are drawn into. Runs on the machine's own device (`common/on_metal.rs`), under
+//! Metal's validation layer.
 #![cfg(target_os = "macos")]
 
 mod canvas;
@@ -12,6 +13,7 @@ mod canvas;
 mod images;
 #[path = "common/on_metal.rs"]
 mod interface;
+#[expect(dead_code, reason = "this file copies no glyph")]
 #[path = "common/refusals_metal.rs"]
 mod refusals;
 #[path = "common/scene.rs"]
@@ -20,7 +22,7 @@ mod scene;
 use std::process::Command;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
-use interface::{Bare, Renderer, TextureFormat, TextureView, view};
+use interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
 use objc2_metal::{MTLDevice, MTLResourceOptions};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
@@ -53,12 +55,17 @@ fn metal_s_validation_fails_a_test_at_an_error_a_warning_and_a_shader_s_read_pas
         ("a_call_for_nothing", "unused binding"),
         ("a_wrong_read", "validation of shaders reports"),
     ] {
-        let output = Command::new(&program)
-            .args(["--exact", wrong, "--ignored", "--nocapture"])
-            // Of shaders, whether this program has it or not.
-            .env("MTL_SHADER_VALIDATION", "1")
-            .output()
-            .expect("run");
+        let mut alone = Command::new(&program);
+        alone.args(["--exact", wrong, "--ignored", "--nocapture"]);
+        if wrong == "a_wrong_read" {
+            if !Bare::new().bears_the_validation_of_shaders() {
+                eprintln!("skipped, {wrong}: the GPU does not bear Metal's validation of shaders");
+                continue;
+            }
+            // Whether this program has it or not.
+            alone.env("MTL_SHADER_VALIDATION", "1");
+        }
+        let output = alone.output().expect("run");
         let said = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{wrong} went through: {said}");
         assert!(said.contains(expected), "{wrong}: {said}");
@@ -240,6 +247,28 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
     assert_eq!(calls, ["renderCommandEncoderWithDescriptor:"; 12]);
 }
 
+/// A store grown for one large canvas is made again, once, for the small ones that follow.
+#[test]
+fn what_one_large_canvas_took_is_given_back_by_the_next_small_one() {
+    let gpu = Bare::through(refusals::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let scene = Scene::new(&gpu);
+    let images = [&scene.images[0], &scene.images[1]];
+    let target = gpu.target("burst", SIZE, SIZE, FORMAT);
+    let made = [20_000, 200, 100].map(|count| {
+        let canvas = every_kind(count, [ImageId(0), ImageId(1)]);
+        gpu.record(|now| renderer.draw(now, &canvas, &images, &target))
+            .expect("drawn");
+        gpu.wait_idle();
+        let calls = refusals::take_calls();
+        let buffers = calls
+            .iter()
+            .filter(|call| **call == "newBufferWithLength:options:");
+        buffers.count()
+    });
+    assert_eq!(made, [1, 1, 0]);
+}
+
 #[test]
 fn the_draws_in_flight_are_bounded_and_go_on_once_a_frame_is_finished() {
     let Setup { gpu, mut renderer } = Setup::new();
@@ -320,17 +349,6 @@ fn a_frame_recorded_after_one_never_committed_draws_without_it() {
     }
 }
 
-/// Whether `error` is what the crate says of the call `name` refused.
-fn says(error: &Error, name: &str) -> bool {
-    match name {
-        "newLibraryWithData:error:" | "newRenderPipelineStateWithDescriptor:error:" => {
-            matches!(error, Error::Pipeline { message, .. } if message.contains("refused"))
-        }
-        "renderCommandEncoderWithDescriptor:" => matches!(error, Error::Refused { .. }),
-        _ => matches!(error, Error::OutOfMemory { .. }),
-    }
-}
-
 #[test]
 fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothing() {
     let gpu = Bare::through(refusals::stand_in);
@@ -357,7 +375,7 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
         let Err(error) = made else {
             panic!("{name}, call {through}, refused, and a renderer made");
         };
-        assert!(says(&error, name), "{name}: {error:?}");
+        assert!(refusals::says(&error, name), "{name}: {error:?}");
         assert_eq!(refusals::left(|_| true), [""; 0], "{name}: left behind");
     }
 }
@@ -406,7 +424,7 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
             let Err(error) = drawn else {
                 panic!("{name}, call {through}, refused, and a canvas drawn");
             };
-            assert!(says(&error, name), "{name}: {error:?}");
+            assert!(refusals::says(&error, name), "{name}: {error:?}");
             let again = scene.draw(&mut renderer, canvas, images).expect("drawn");
             assert!(again == reference[draw].0, "{name}: drawn otherwise");
             drop(renderer);
@@ -453,6 +471,53 @@ fn a_gpu_with_a_memory_of_its_own_reads_the_same_items() {
     }
     let shared = drawn(false, MTLResourceOptions::StorageModeShared);
     assert!(managed == shared, "the images differ");
+}
+
+/// The contract's way to draw into a window: a layer left at its defaults, its format among them.
+/// Nothing reads the image back, which such a texture does not allow: the validation, and the frame's
+/// end, say whether it was drawn.
+#[test]
+fn a_texture_of_a_window_s_layer_is_drawn_into() {
+    draw_into_a_layer(&Bare::new(), TextureFormat::Bgra8Unorm, true, |_| {});
+}
+
+/// What Metal makes of the view depends on the GPU: the renderer refuses first, on every one.
+#[test]
+#[should_panic(expected = "it is to be made with MTLTextureUsagePixelFormatView")]
+fn a_texture_for_drawing_alone_of_an_srgb_layer_is_refused() {
+    let gpu = Bare::new();
+    draw_into_a_layer(&gpu, TextureFormat::Bgra8UnormSrgb, true, |_| {});
+}
+
+/// A layer of an sRGB format whose textures are for every use is drawn into through their views.
+#[test]
+fn a_texture_for_every_use_of_an_srgb_layer_is_drawn_into() {
+    let gpu = Bare::new();
+    let format = TextureFormat::Bgra8UnormSrgb;
+    let own = gpu.target("own", SIZE, SIZE, format);
+    let mut renderer = gpu.renderer(format).expect("made");
+    gpu.record(|frame| renderer.draw(frame, &filled(BLUE), &[], &own))
+        .expect("drawn");
+    let expected = gpu.read_bytes(&own).pixels;
+    draw_into_a_layer(&gpu, format, false, |target| {
+        assert!(gpu.read_bytes(target).pixels == expected, "drawn otherwise");
+    });
+}
+
+/// Fills with blue the first texture of a window's layer of `format`, [made](Bare::drawable)
+/// `for_drawing_alone` or not, then gives it to `look`, once the GPU has finished.
+fn draw_into_a_layer(
+    gpu: &Bare,
+    format: TextureFormat,
+    for_drawing_alone: bool,
+    look: impl FnOnce(&Texture),
+) {
+    let mut renderer = gpu.renderer(format).expect("made");
+    let (target, _drawable) = gpu.drawable([SIZE, SIZE], format, for_drawing_alone);
+    gpu.record(|frame| renderer.draw(frame, &filled(BLUE), &[], &target))
+        .expect("drawn");
+    gpu.wait_idle();
+    look(&target);
 }
 
 #[test]

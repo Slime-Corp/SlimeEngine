@@ -123,6 +123,13 @@ fn wgpu_and_the_system_s_own_interface_draw_the_same_image_of_every_kind_of_item
                 own::TextureFormat::Rgba8UnormSrgb,
             ),
         ] {
+            // wgpu views its target too, and does not make it for that, which Metal's validation
+            // refuses but on Apple's GPUs: there is nothing to compare with.
+            #[cfg(target_os = "macos")]
+            if of_wgpu.is_srgb() && !own::Bare::new().is_apple_s() {
+                println!("{scene}, {of_its_own:?}: skipped, the GPU not being Apple's");
+                continue;
+            }
             let (expected, wgpu_stats) = with_wgpu(&canvas, of_wgpu);
             let (drawn, stats) = with_its_own(&canvas, of_its_own);
             assert_eq!(expected.len(), drawn.len());

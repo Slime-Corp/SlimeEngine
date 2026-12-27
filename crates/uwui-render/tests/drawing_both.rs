@@ -1,9 +1,13 @@
-//! One display list drawn by both paths, with wgpu and with Vulkan itself, on the same GPU: the
-//! texts of every writing system of uwui's tests, emoji among them, images of colors and of coverage,
-//! boxes, a gradient and a shadow, over a black target and within a window, into targets of floats
-//! and of 8 bits, encoded as sRGB or not. The two images are the same, within one step of 8 bits a
-//! channel, and the two renderers say the same of what they drew; the test says how many bytes
-//! differ.
+//! One display list drawn by both paths, with wgpu and with the system's own interface, Vulkan itself
+//! or, on macOS, Metal itself, on the same GPU: the texts of every writing system of uwui's tests,
+//! emoji among them, images of colors and of coverage, boxes, a gradient and a shadow, over a black
+//! target and within a window, into targets of floats and of 8 bits, encoded as sRGB or not. The two
+//! images are the same, within one step of 8 bits a channel, and the two renderers say the same of
+//! what they drew; the test says how many bytes differ.
+#![cfg(any(
+    all(feature = "vulkan", not(target_os = "macos")),
+    all(feature = "metal", target_os = "macos")
+))]
 
 #[expect(
     dead_code,
@@ -11,17 +15,38 @@
 )]
 mod common;
 #[expect(dead_code, reason = "this file abandons no frame")]
+#[cfg(target_os = "macos")]
+#[path = "common/lists_on_metal.rs"]
+mod lists_on_metal;
+#[expect(dead_code, reason = "this file abandons no frame")]
+#[cfg(not(target_os = "macos"))]
 #[path = "common/lists_on_vulkan.rs"]
 mod lists_on_vulkan;
 #[expect(
     dead_code,
     reason = "this file draws lists and reads bytes alone, a frame at a time"
 )]
+#[cfg(target_os = "macos")]
+#[path = "common/on_metal.rs"]
+mod on_metal;
+#[expect(
+    dead_code,
+    reason = "this file draws lists and reads bytes alone, a frame at a time"
+)]
+#[cfg(not(target_os = "macos"))]
 #[path = "common/on_vulkan.rs"]
 mod on_vulkan;
 #[expect(dead_code, reason = "this file draws every text in one list")]
 #[path = "common/texts.rs"]
 mod texts;
+
+/// The system's own interface.
+mod own {
+    #[cfg(target_os = "macos")]
+    pub use crate::{lists_on_metal::ui_renderer, on_metal::*};
+    #[cfg(not(target_os = "macos"))]
+    pub use crate::{lists_on_vulkan::ui_renderer, on_vulkan::*};
+}
 
 use std::sync::Arc;
 
@@ -140,8 +165,13 @@ fn windowed(list: &DisplayList) -> DisplayList {
 }
 
 fn with_wgpu(fonts: &Fonts, list: &DisplayList, format: wgpu::TextureFormat) -> (Vec<u8>, UiStats) {
-    // Vulkan, whatever `WGPU_BACKEND` asks: the two paths draw on one driver.
-    let gpu = common::Bare::on(wgpu::Backends::VULKAN, common::Limits::Adapter);
+    // The system's own interface, whatever `WGPU_BACKEND` asks: the two paths draw on one driver.
+    let backend = if cfg!(target_os = "macos") {
+        wgpu::Backends::METAL
+    } else {
+        wgpu::Backends::VULKAN
+    };
+    let gpu = common::Bare::on(backend, common::Limits::Adapter);
     let mut ui = UiRenderer::new(&gpu.device, &gpu.queue, format).expect("made");
     let coverage = gpu.texture("coverage", 4, 2, wgpu::TextureFormat::R8Unorm, &COVERAGE);
     let colors = gpu.texture("colors", 2, 2, wgpu::TextureFormat::Rgba8UnormSrgb, &COLORS);
@@ -154,17 +184,17 @@ fn with_wgpu(fonts: &Fonts, list: &DisplayList, format: wgpu::TextureFormat) -> 
     (gpu.read_bytes_of(&target), stats)
 }
 
-fn with_vulkan(
+fn with_its_own(
     fonts: &Fonts,
     list: &DisplayList,
-    format: on_vulkan::TextureFormat,
+    format: own::TextureFormat,
 ) -> (Vec<u8>, UiStats) {
-    use on_vulkan::TextureFormat;
-    let gpu = on_vulkan::Bare::new();
-    let mut ui = lists_on_vulkan::ui_renderer(&gpu, format, GLYPH_ATLAS_BUDGET).expect("made");
+    use own::TextureFormat;
+    let gpu = own::Bare::new();
+    let mut ui = own::ui_renderer(&gpu, format, GLYPH_ATLAS_BUDGET).expect("made");
     let coverage = gpu.texture("coverage", 4, 2, TextureFormat::R8Unorm, &COVERAGE);
     let colors = gpu.texture("colors", 2, 2, TextureFormat::Rgba8UnormSrgb, &COLORS);
-    let views = [&coverage, &colors].map(on_vulkan::view);
+    let views = [&coverage, &colors].map(own::view);
     let images = |key: ImageKey| views.get(key.0 as usize - 1);
     let target = gpu.target("both", WIDTH, HEIGHT, format);
     let stats = gpu
@@ -174,13 +204,13 @@ fn with_vulkan(
 }
 
 #[test]
-fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_writing_system_and_of_images() {
-    use on_vulkan::TextureFormat;
+fn wgpu_and_the_system_s_own_interface_draw_the_same_image_of_every_writing_system_and_of_images() {
+    use own::TextureFormat;
     let mut fonts = fonts();
     let over_black = every_text(&mut fonts);
     let in_a_window = windowed(&over_black);
     for (scene, list) in [("over black", over_black), ("in a window", in_a_window)] {
-        for (of_wgpu, of_vulkan) in [
+        for (of_wgpu, of_its_own) in [
             (wgpu::TextureFormat::Rgba16Float, TextureFormat::Rgba16Float),
             (wgpu::TextureFormat::Rgba8Unorm, TextureFormat::Rgba8Unorm),
             (
@@ -188,15 +218,22 @@ fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_writing_system_and_of_ima
                 TextureFormat::Rgba8UnormSrgb,
             ),
         ] {
+            // wgpu views its target too, and does not make it for that, which Metal's validation
+            // refuses but on Apple's GPUs: there is nothing to compare with.
+            #[cfg(target_os = "macos")]
+            if of_wgpu.is_srgb() && !own::Bare::new().is_apple_s() {
+                println!("{scene}, {of_its_own:?}: skipped, the GPU not being Apple's");
+                continue;
+            }
             let (expected, wgpu_stats) = with_wgpu(&fonts, &list, of_wgpu);
-            let (drawn, stats) = with_vulkan(&fonts, &list, of_vulkan);
+            let (drawn, stats) = with_its_own(&fonts, &list, of_its_own);
             assert_eq!(expected.len(), drawn.len());
             assert_eq!(stats, wgpu_stats);
             // A page of coverage and one of colors, and every glyph in them.
             assert_eq!(stats.atlas_bytes, 5 << 20);
             assert_eq!((stats.left_out_glyphs, stats.missing_images), (0, 1));
             let channels = |bytes: &[u8]| -> Vec<f32> {
-                if of_vulkan == TextureFormat::Rgba16Float {
+                if of_its_own == TextureFormat::Rgba16Float {
                     images::f16s(bytes)
                 } else {
                     bytes.iter().map(|&byte| f32::from(byte) / 255.0).collect()
@@ -210,13 +247,13 @@ fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_writing_system_and_of_ima
                 .map(|gap| if gap.is_nan() { f32::INFINITY } else { gap })
                 .fold(0.0, f32::max);
             println!(
-                "{scene}, {of_vulkan:?}: {bytes} bytes of {} differ, the largest gap {gap} of 1, \
+                "{scene}, {of_its_own:?}: {bytes} bytes of {} differ, the largest gap {gap} of 1, \
                  {} glyphs, {} items",
                 drawn.len(),
                 stats.glyphs,
                 stats.canvas.items
             );
-            assert!(gap <= 1.0 / 255.0 + 1e-6, "{scene}, {of_vulkan:?}: {gap}");
+            assert!(gap <= 1.0 / 255.0 + 1e-6, "{scene}, {of_its_own:?}: {gap}");
         }
     }
 }
