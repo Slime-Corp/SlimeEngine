@@ -27,7 +27,8 @@ struct Frame {
 // `read_buffer.wgsl`, from a storage buffer, for Vulkan by `build.rs`, for Direct3D 12 by
 // `tests/shaders_d3d12.rs`, for Metal by `tests/shader_metal.rs` and for WebGPU by `webgpu.rs`; the
 // engine's bridge, `slime-app`, appends it, or another that reads a texture where its device gives no
-// storage buffer (`docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`). Each stage reads the fields that the item's kind needs, and no other.
+// storage buffer (`docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`).
+// Each stage reads the fields that the item's kind needs, and no other.
 //
 // An item's fields: a shadow keeps in some of them the values of its approximation, which the
 // fragment shader reads; a gradient keeps its corners' colors, mixed as the target mixes colors,

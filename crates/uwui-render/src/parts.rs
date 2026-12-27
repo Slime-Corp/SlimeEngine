@@ -79,7 +79,7 @@ pub struct Draw {
 
 impl<F: Copy + PartialEq + Debug> Canvases<F> {
     /// Canvases drawn into targets of `format`, their colors encoded as sRGB before they mix if
-    /// `encode`, from a store that holds at most `store` bytes.
+    /// `encode`, from a store that holds at most `store` bytes; one too small for an item draws none.
     pub fn new(format: F, encode: bool, store: u64) -> Self {
         Self {
             format,
@@ -203,5 +203,34 @@ impl<T> Lists<T> {
         }
         let views = listed.images(atlas, |page| page.as_ref());
         Ok(listed.stats(draw(&listed.canvas, &views)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use slime_color::LinearColor;
+
+    use super::*;
+    use crate::canvas::{CanvasBox, PixelRect};
+
+    #[test]
+    fn a_store_too_small_for_an_item_draws_none() {
+        let mut canvas = Canvas::new();
+        canvas.draw_box(&CanvasBox {
+            rect: PixelRect::new(0.0, 0.0, 8.0, 8.0),
+            radii: [0.0; 4],
+            fill: LinearColor::WHITE,
+            border_width: 0.0,
+            border: LinearColor::BLACK,
+            clip: None,
+        });
+        // The transforms take 32 bytes of the store, and an item 144.
+        for (store, items) in [(0, 0), (31, 0), (32, 0), (175, 0), (176, 1)] {
+            let mut canvases = Canvases::new((), false, store);
+            assert_eq!(canvases.max_items(), items, "{store} bytes");
+            let pass = canvases.pass(&canvas, 0, ((), 1, [8, 8]));
+            assert_eq!((pass.items, pass.left_out), (items, 1 - items));
+            assert_eq!(pass.draws.len(), items);
+        }
     }
 }

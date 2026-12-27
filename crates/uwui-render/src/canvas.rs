@@ -734,10 +734,10 @@ pub(crate) fn check_target<F: PartialEq + Debug>(renderer: F, target: F, samples
 }
 
 /// The most items that a store of `words` words holds with the transforms, [`MAX_CANVAS_ITEMS`] at
-/// most.
+/// most: none in one too small for the transforms.
 #[cfg(feature = "parts")]
 pub(crate) fn items_within(words: u64) -> usize {
-    let items = (words - TRANSFORMS_SIZE / WORD_SIZE) / (ITEM_SIZE / WORD_SIZE);
+    let items = words.saturating_sub(TRANSFORMS_SIZE / WORD_SIZE) / (ITEM_SIZE / WORD_SIZE);
     usize::try_from(items).map_or(MAX_CANVAS_ITEMS, |items| items.min(MAX_CANVAS_ITEMS))
 }
 
