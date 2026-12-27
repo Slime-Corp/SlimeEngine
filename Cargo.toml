@@ -60,7 +60,7 @@ windows-core = { version = "0.62.2", default-features = false, features = ["std"
 # clocks (ADR-0342). Already built, for most of the workspace's dependencies.
 libc = "0.2.190"
 # macOS only: uwui's desktop host's layer on AppKit (ADR-0342), through the bindings that wgpu's
-# Metal already builds, but `objc2-app-kit`'s at this version: the Objective-C runtime, AppKit's
+# Metal brings too, but `objc2-app-kit`'s at this version: the Objective-C runtime, AppKit's
 # application, windows and events, the main thread's run loop, the display's link and Metal's
 # layer. Each builds only the classes that a crate names.
 objc2 = "0.6.5"

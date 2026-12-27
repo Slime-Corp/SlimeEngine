@@ -2,8 +2,8 @@
 
 use slime_color::LinearColor;
 use uwui_render::canvas::{
-    Canvas, CanvasBox, CanvasGradient, CanvasShadow, ImageId, ImageKind, ImagePart, ImageQuad,
-    PixelRect,
+    Canvas, CanvasBox, CanvasGradient, CanvasShadow, CanvasWindow, ImageId, ImageKind, ImagePart,
+    ImageQuad, PixelRect,
 };
 
 /// The width and the height of the tests' targets, in pixels.
@@ -17,6 +17,40 @@ pub const GREY: LinearColor = LinearColor::rgb(0.5, 0.5, 0.5);
 pub fn every_kind(count: usize, images: [ImageId; 2]) -> Canvas {
     let mut canvas = Canvas::new();
     draw_every_kind(&mut canvas, count, images);
+    canvas
+}
+
+/// [`every_kind`]'s items within a window, whose margins hold its shadows alone and which rounds what
+/// follows it, over a shadow drawn around an opaque box alone.
+pub fn every_kind_in_a_window(count: usize, images: [ImageId; 2]) -> Canvas {
+    let mut canvas = Canvas::new();
+    let shadow = |offset, blur, alpha| CanvasShadow {
+        rect: PixelRect::new(20.0, 22.0, 24.0, 18.5),
+        radii: [5.0; 4],
+        offset: [0.0, offset],
+        blur,
+        spread: 0.5,
+        covered: true,
+        color: LinearColor::rgba(0.0, 0.0, 0.1, alpha),
+        clip: None,
+    };
+    canvas.draw_window(&CanvasWindow {
+        rect: PixelRect::new(8.0, 7.0, 47.0, 46.0),
+        radii: [9.5, 9.5, 4.0, 0.0],
+        background: LinearColor::rgba(0.2, 0.25, 0.3, 0.8),
+        shadows: &[shadow(3.0, 9.0, 0.6), shadow(1.0, 2.0, 0.3)],
+        bounds: PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32),
+    });
+    draw_every_kind(&mut canvas, count, images);
+    canvas.draw_shadow(&shadow(4.0, 6.0, 0.7));
+    canvas.draw_box(&CanvasBox {
+        rect: PixelRect::new(20.0, 22.0, 24.0, 18.5),
+        radii: [5.0; 4],
+        fill: GREY,
+        border_width: 1.0,
+        border: BLUE,
+        clip: None,
+    });
     canvas
 }
 

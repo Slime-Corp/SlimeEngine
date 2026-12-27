@@ -1,6 +1,7 @@
 # 0307. M6d.7a2c cut in two, the host measured first; the blank window on winit in a package of its own
 
-- Status: Accepted
+- Status: Accepted; superseded in part by
+  [0406](0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md) (the blank window on winit)
 - Date: 2026-11-18
 
 ## Context

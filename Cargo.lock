@@ -3092,6 +3092,7 @@ version = "0.6.0"
 dependencies = [
  "ctrlc",
  "nu-ansi-term",
+ "png",
  "rustix 1.1.6",
  "slime-channel",
  "slime-color",
@@ -3876,15 +3877,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "uwui-blank-winit"
-version = "0.6.0"
-dependencies = [
- "pollster 1.0.1",
- "wgpu",
- "winit",
-]
-
-[[package]]
 name = "uwui-channel"
 version = "0.6.0"
 dependencies = [
@@ -3913,7 +3905,6 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
- "pollster 1.0.1",
  "raw-window-handle",
  "slime-input",
  "tracing",
@@ -3923,7 +3914,6 @@ dependencies = [
  "uwui-channel",
  "uwui-render",
  "uwui-windowing",
- "wgpu",
  "windows",
  "windows-sys 0.61.2",
 ]
@@ -3967,13 +3957,13 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
+ "png",
  "slime-color",
  "thiserror 2.0.21",
  "tracing",
  "uwui",
  "wasm-bindgen",
  "wasm-bindgen-test",
- "wgpu",
  "windows",
 ]
 

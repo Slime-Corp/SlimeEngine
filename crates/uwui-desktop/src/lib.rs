@@ -1,8 +1,7 @@
 //! uwui's desktop host: an application on uwui alone, in windows of its own, their frames drawn on
 //! the platform's signal and none at rest
 //! (`docs/adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md`,
-//! `docs/adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md`). Its name is
-//! provisional, until uwui's crates are named.
+//! `docs/adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md`).
 //!
 //! An application gives [`run`] its look, its first window's settings and itself, an [`App`]; the
 //! host opens the window and its device, gives the interface the person's input with its times,

@@ -1,12 +1,26 @@
 //! The bridge through which the engine draws uwui
 //! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`): a display list, or a
-//! canvas, drawn by `uwui-render` over one of the engine's targets, with the engine's images.
+//! canvas, drawn over one of the engine's targets, with the engine's images.
+//!
+//! `uwui-render`'s renderers draw on a device of Vulkan's, of Direct3D 12's or of Metal's, where the
+//! engine's is wgpu's. Until the engine draws with its own Vulkan and Direct3D 12
+//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`, ADR-0406), it draws
+//! uwui here, from the parts that `uwui-render` opens to it (`uwui_render::parts`): the canvas
+//! (`drawing/canvas.rs`), and the display lists through it (`drawing/lists.rs`), both on what the
+//! door lends (`drawing/gpu.rs`).
+
+mod canvas;
+mod gpu;
+mod lists;
 
 use slime_gfx::{GfxError, Gpu, GpuId, RenderTarget, Texture, TextureFormat, WgpuLoan};
 use uwui::display::{DisplayList, ImageKey};
 use uwui::text::Fonts;
+use uwui_render::UiStats;
 use uwui_render::canvas::{Canvas, CanvasStats};
-use uwui_render::{DrawContext, UiRenderer, UiStats};
+
+use gpu::DrawContext;
+use lists::UiRenderer;
 
 /// The label of the encoder through which the bridge draws, in GPU capture tools and in
 /// [`GfxError::OutOfMemory`].
@@ -17,10 +31,16 @@ const LABEL: &str = "interface";
 /// (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`). It draws a display list
 /// ([`InterfaceRenderer::draw`]), or a canvas that a program fills itself
 /// ([`InterfaceRenderer::draw_canvas`]), over a target of one format, with the engine's images,
-/// textures and targets that views drew ([`InterfaceImage`]), through `uwui-render`'s
-/// [`UiRenderer`], whose glyphs' atlas it keeps. `uwui-render` draws with wgpu, whose device the
-/// engine lends it through `slime-gfx`'s guarded door ([`Gpu::with_wgpu`]): each draw records into
-/// an encoder of its own, which the door submits, and pays the door's check of the device.
+/// textures and targets that views drew ([`InterfaceImage`]), and keeps the atlas of the glyphs of
+/// its texts. It draws with wgpu, whose device it is lent through `slime-gfx`'s guarded door
+/// ([`Gpu::with_wgpu`]): each draw records into an encoder of its own, which the door submits, and
+/// pays the door's check of the device.
+///
+/// Colors mix as the target holds them: as their sRGB values into one of 8 bits a channel, linearly
+/// into one of floats. A canvas or a list that draws a window clears the target first; another lies
+/// over what the target holds, as an interface over a frame's views. The glyphs that no draw asked
+/// for the longest leave the atlas first, and one that finds no room is left out of its draw
+/// ([`UiStats`]).
 ///
 /// It holds GPU objects of the device it was made with: after a lost device, it is dropped before
 /// the device is replaced, and one made with the new device draws again, rasterizing its glyphs
@@ -35,9 +55,9 @@ pub struct InterfaceRenderer {
 }
 
 /// An image of the engine that an interface draws: a texture, or a render target that a view drew,
-/// as an editor's viewport shows; how each is drawn is [`uwui_render::canvas::CanvasRenderer::draw`]'s
-/// contract. It names the engine's handles, which the bridge gives `uwui-render` as wgpu's views,
-/// each checked to be of the device that draws.
+/// as an editor's viewport shows. Its colors are not multiplied by their alpha, and are filtered
+/// before they are: a transparent texel should hold its neighbours' colors, or the edge between them
+/// darkens. It names the engine's handles, each checked to be of the device that draws.
 #[derive(Clone, Copy, Debug)]
 pub enum InterfaceImage<'a> {
     /// A texture: of one channel, `R8Unorm`, how much of each texel a shape covers, drawn in a
@@ -51,8 +71,7 @@ pub enum InterfaceImage<'a> {
 impl InterfaceRenderer {
     /// What draws interfaces into targets of `format`, the window's
     /// ([`Context::surface_format`](crate::Context::surface_format)) for a windowed program, its
-    /// glyphs' atlas within `uwui-render`'s default budget
-    /// ([`uwui_render::GLYPH_ATLAS_BUDGET`]).
+    /// glyphs' atlas within the default budget ([`uwui_render::GLYPH_ATLAS_BUDGET`]).
     ///
     /// # Errors
     ///
@@ -62,16 +81,16 @@ impl InterfaceRenderer {
     pub fn new(gpu: &Gpu, format: TextureFormat) -> Result<Self, GfxError> {
         let renderer = gpu.with_wgpu(LABEL, |loan| {
             UiRenderer::new(loan.device, loan.queue, WgpuLoan::texture_format(format))
-        })?;
+        })??;
         Ok(Self {
-            renderer: renderer.map_err(gfx_error)?,
+            renderer,
             made_with: gpu.id(),
         })
     }
 
     /// Draws `list` over what `target` holds, its texts with `fonts`, the fonts that laid them
-    /// out, and its images as `images` gives them for their keys: [`UiRenderer::draw`], whose
-    /// statistics it returns. An image that `images` does not give is left out.
+    /// out, and its images as `images` gives them for their keys, and returns what it drew. A text's
+    /// origin is rounded to a whole pixel. An image that `images` does not give is left out.
     ///
     /// # Errors
     ///
@@ -80,7 +99,7 @@ impl InterfaceRenderer {
     ///
     /// # Panics
     ///
-    /// As [`UiRenderer::draw`]: if `target` does not have this renderer's format, or holds several
+    /// If `target` does not have this renderer's format, or holds several
     /// samples per pixel; if `fonts` are not those that it drew with before, and number fewer
     /// faces. If this renderer, `target` or an image belongs to another `Gpu` than `gpu` and its
     /// clones.
@@ -114,11 +133,10 @@ impl InterfaceRenderer {
                 texture,
             )
         })?
-        .map_err(gfx_error)
     }
 
     /// Draws `canvas` over what `target` holds, `images` the images that its quads name by their
-    /// index: [`UiRenderer::draw_canvas`], whose statistics it returns.
+    /// index, and returns what it drew.
     ///
     /// # Errors
     ///
@@ -127,7 +145,7 @@ impl InterfaceRenderer {
     ///
     /// # Panics
     ///
-    /// As [`UiRenderer::draw_canvas`]: if `target` does not have this renderer's format, or holds
+    /// If `target` does not have this renderer's format, or holds
     /// several samples per pixel; if an item drawn reads an image that is not below
     /// `images.len()`. If this renderer, `target` or an image belongs to another `Gpu` than `gpu`
     /// and its clones.
@@ -158,22 +176,6 @@ impl InterfaceRenderer {
             self.renderer
                 .draw_canvas(&mut context, canvas, &views, texture)
         })?
-        .map_err(gfx_error)
-    }
-}
-
-/// `error`, of `uwui-render`, as the engine's other GPU errors are given.
-fn gfx_error(error: uwui_render::Error) -> GfxError {
-    match error {
-        uwui_render::Error::OutOfMemory { label } => GfxError::OutOfMemory { label },
-        uwui_render::Error::Shader { label, message } => GfxError::Shader { label, message },
-        uwui_render::Error::Pipeline { label, message } => GfxError::Pipeline { label, message },
-        // An error that `uwui-render` gained: each of its errors is an object that the device
-        // refused, as a pipeline is, its message kept whole.
-        other => GfxError::Pipeline {
-            label: "uwui-render".to_owned(),
-            message: other.to_string(),
-        },
     }
 }
 
@@ -181,8 +183,9 @@ fn gfx_error(error: uwui_render::Error) -> GfxError {
 mod tests {
     use uwui::Rect;
     use uwui::display::BoxPrimitive;
-    use uwui_render::canvas::{CanvasRenderer, SHADER};
+    use uwui_render::parts::SHADER;
 
+    use super::canvas::CanvasRenderer;
     use super::*;
 
     const FORMAT: TextureFormat = TextureFormat::Rgba8UnormSrgb;
@@ -242,8 +245,8 @@ mod tests {
         let _ = renderer.draw(&other, &Fonts::new(), &list(), |_| None, &theirs);
     }
 
-    /// uwui-render checks its shaders in scopes of its own: a broken one is its error, which the
-    /// door, whose scopes would panic on it, never sees.
+    /// The canvas checks its shaders in scopes of its own: a broken one is an error, which the door,
+    /// whose scopes would panic on it, never sees.
     #[test]
     fn a_broken_shader_of_the_canvas_stays_out_of_the_door() {
         let gpu = gpu();
@@ -259,7 +262,7 @@ mod tests {
                 refused
             })
             .expect("the door saw no error");
-        let Err(uwui_render::Error::Shader { label, message }) = refused else {
+        let Err(GfxError::Shader { label, message }) = refused else {
             panic!("a shader's error: {refused:?}");
         };
         assert_eq!(label, "canvas.wgsl");

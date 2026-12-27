@@ -596,3 +596,10 @@ fn a_frame_that_the_gpu_has_finished_is_refused() {
     })
     .expect("refused before");
 }
+
+#[test]
+fn every_kind_of_item_shows_as_in_the_references() {
+    now(canvas::every_kind_of_item_shows_as_in_its_references(
+        Bare::new(),
+    ));
+}

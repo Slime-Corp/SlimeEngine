@@ -38,11 +38,10 @@ jobs:
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
   # code without running it, `headless`, the build, the tests and the runs that need neither a
   # compositor nor the sample game's zone, `windowed`, the examples and the windowed lifecycle test
-  # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`,
-  # uwui-render's canvas on wgpu's GL backend, which nothing else builds
-  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `web`, its
-  # canvas and its display lists drawn with the browser's WebGPU itself, in a Chromium without a
-  # screen
+  # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`, the engine's
+  # drawing of uwui on wgpu's GL backend, which nothing else builds
+  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `web`, uwui's
+  # canvas and display lists drawn with the browser's WebGPU, in a Chromium without a screen
   # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
   check:
     strategy:
@@ -104,7 +103,7 @@ jobs:
   # docs/adr/0104-the-build-ci-and-measurements.md,
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): this one in five parts, `tests`,
   # the debug build's tests but the renderer's and uwui's desktop host's, and its samples, `render`,
-  # the renderer's tests and those of uwui's drawing with Direct3D 12 itself, `game`, the tests that
+  # the renderer's tests and those of uwui's drawing with Direct3D 12, `game`, the tests that
   # read the sample game's zone, `host`, uwui's desktop host, on the runner's desktop too
   # (docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
   # and `times`, when that host's images showed, on the older Windows Server whose DXGI tells it
@@ -144,7 +143,7 @@ jobs:
       # engine's programs are shipped (docs/adr/0066-shipping-dxc-beside-the-programs.md): here,
       # beside the tests and the samples that cargo runs, each test in a directory that cargo
       # names as it builds it (scripts/test-directories.sh). uwui's desktop host compiles no shader:
-      # its parts have none, and its example `blank`, on wgpu, takes FXC, which Windows has.
+      # its parts have none.
       - name: Put DXC beside the tests and the samples
         if: matrix.part != 'host' && matrix.part != 'times'
         run: |
@@ -165,18 +164,15 @@ jobs:
       - name: The renderer's tests
         if: matrix.part == 'render'
         run: cargo test ${{ matrix.packages }} --locked --no-fail-fast -- --nocapture --test-threads=1
-      # uwui's canvas and display lists drawn with Direct3D 12 itself: without wgpu in the build, as
-      # uwui's desktop host has them, under Direct3D's debug layer, any message of which fails a test,
-      # then compared with wgpu's path
-      # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md). They run in this
+      # uwui's canvas and display lists drawn with Direct3D 12, as uwui's desktop host has them, under
+      # Direct3D's debug layer, any message of which fails a test, and compared with the reference
+      # images (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md). They run in this
       # part because `tests`, where uwui-render's others run, has no time left for them. Windows'
       # compiler makes the shader's programs again here, as in `tests`: a byte that differs from those
       # kept fails (crates/uwui-render/tests/shaders_d3d12.rs).
-      - name: uwui's canvas and display lists on Direct3D 12 itself
+      - name: uwui's canvas and display lists on Direct3D 12
         if: matrix.part == 'render' && !cancelled()
-        run: |
-          cargo test --locked -p uwui-render --no-default-features --features d3d12 --no-fail-fast -- --nocapture --test-threads=1
-          cargo test --locked -p uwui-render --features d3d12 --test canvas_both_d3d12 --test drawing_both_d3d12 -- --nocapture --test-threads=1
+        run: cargo test --locked -p uwui-render --features d3d12 --no-fail-fast -- --nocapture --test-threads=1
       - name: Headless samples
         if: matrix.part == 'tests'
         run: |
@@ -292,7 +288,7 @@ jobs:
   # docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md):
   # the tests of its crates, its desktop host with its channel for agents among them, and of the
   # two of the engine's that leave with it; then the host's example, opened as an application on
-  # the machine's display. It draws with Metal itself, on the machine's paravirtual device. On
+  # the machine's display. It draws with Metal, on the machine's paravirtual device. On
   # macOS 26, and each week on the oldest that uwui supports, macOS 15
   # (docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
   # uwui-render's tests are `macos-metal`'s, below, so that each job keeps within the owner's 20 minutes.
@@ -326,7 +322,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # What uwui draws with Metal itself (ADR-0400), checked by Metal's validation, on the same machines as
+  # What uwui draws with Metal (ADR-0400), checked by Metal's validation, on the same machines as
   # `macos`: all the tests of uwui-render, then what its desktop host asks of Metal.
   macos-metal:
     runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
@@ -335,29 +331,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
-      # uwui's canvas and display lists drawn with Metal itself, without wgpu in the build, then
-      # compared with wgpu's (ADR-0400): under Metal's validation of calls, which stops the program at
-      # the first wrong one, and of shaders. Its warnings stop the program too, but for the
-      # comparisons: wgpu sets again what is set. The validation of shaders leaves out how textures
+      # uwui's canvas and display lists drawn with Metal and compared with the reference images
+      # (ADR-0400): under Metal's validation of calls, which stops the program at the first wrong one,
+      # its warnings among them, and of shaders. The validation of shaders leaves out how textures
       # are used: in a virtual Mac on macOS 26, as this machine, it finds fault with every texture
       # read, and gives zeros for it. The validation of calls checks that a texture read was made to
-      # be.
-      - name: The canvas and the display lists drawn with Metal itself
+      # be. Not captured, so that the log shows how far each image is from its reference.
+      - name: The canvas and the display lists drawn with Metal
         env:
           MTL_DEBUG_LAYER: 1
+          MTL_DEBUG_LAYER_WARNING_MODE: assert
           MTL_SHADER_VALIDATION: 1
           MTL_SHADER_VALIDATION_TEXTURE_USAGE: 0
-        run: |
-          MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast
-          cargo test -p uwui-render --features metal --locked --test canvas_both --test drawing_both -- --nocapture
-      - name: The canvas and the display lists drawn with wgpu
-        if: ${{ !cancelled() }}
-        run: cargo test -p uwui-render --locked --no-fail-fast
+        run: cargo test -p uwui-render --features metal --locked --no-fail-fast -- --nocapture
       # The host under the validation of calls, which stops the program at the first wrong one, its
       # warnings among them: its tests without a window, then its example in a window, at rest and as it
       # is resized, its device and its surface lost. The tests of `macos` measure the same example at
       # rest and at the display's rate, as it runs without validation.
-      - name: The desktop host's windows drawn with Metal itself
+      - name: The desktop host's windows drawn with Metal
         if: ${{ !cancelled() }}
         env:
           MTL_DEBUG_LAYER: 1
@@ -376,7 +367,7 @@ jobs:
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
         run: |
-          cargo test -p uwui-render --no-default-features --features metal --locked --test shader_metal -- --ignored --nocapture
+          cargo test -p uwui-render --features metal --locked --test shader_metal -- --ignored --nocapture
           git diff --exit-code --stat -- crates/uwui-render/src/metal
       - name: Upload the shader written again, if it changed
         if: failure() && steps.shader.outcome == 'failure'
@@ -386,12 +377,11 @@ jobs:
           path: crates/uwui-render/src/metal/canvas.metal*
           retention-days: 14
 
-  # What uwui draws with Metal itself, but in a window, on a Mac with Intel's processor: the one
+  # What uwui draws with Metal, but in a window, on a Mac with Intel's processor: the one
   # machine here that builds for x86_64 on macOS, and whose GPU says that it has a memory of its
   # own, as AMD's have, so that the renderer's buffers are managed ones. It has macOS 15, the
   # oldest that uwui supports. Metal validates the calls alone: its validation of shaders stops the
-  # program there, on a virtual GPU whose driver gives no argument encoder. The comparisons leave out
-  # the sRGB targets, which wgpu views in a way that this validation refuses.
+  # program there, on a virtual GPU whose driver gives no argument encoder.
   # One test at a time: now and then that virtual GPU makes no texture, or no view of one, which the
   # renderer calls `OutOfMemory`, with most of its memory free. Its driver confuses objects made soon
   # after others are let go of, from one thread too (https://github.com/athei/mtld3d/issues/477): one
@@ -403,13 +393,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
-      - name: The canvas and the display lists drawn with Metal itself
+      - name: The canvas and the display lists drawn with Metal
         env:
           MTL_DEBUG_LAYER: 1
-        run: |
-          MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast -- --test-threads=1
-          cargo test -p uwui-render --features metal --locked --test canvas_both --test drawing_both -- --nocapture --test-threads=1
-      - name: The desktop host's images drawn with Metal itself
+          MTL_DEBUG_LAYER_WARNING_MODE: assert
+        run: cargo test -p uwui-render --features metal --locked --no-fail-fast -- --nocapture --test-threads=1
+      - name: The desktop host's images drawn with Metal
         if: ${{ !cancelled() }}
         env:
           MTL_DEBUG_LAYER: 1

@@ -42,9 +42,8 @@
 //! (`docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md`).
 //!
 //! It is public nowhere but to `uwui-desktop`, which `scripts/check.sh` checks, with its other
-//! rule: it depends on neither
-//! `uwui`, `uwui-render` nor wgpu. No type of a platform's library appears in its API; AccessKit's
-//! tree, which is no platform's, does. Its
+//! rule: it depends on neither `uwui`, `uwui-render` nor the GPU's libraries. No type of a
+//! platform's library appears in its API; AccessKit's tree, which is no platform's, does. Its
 //! enumerations are open to new cases, as uwui's are
 //! (`docs/adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md`).
 

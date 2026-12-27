@@ -1,9 +1,8 @@
 //! Canvases and display lists drawn with Metal itself, on a device that a host lends
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): with the feature
-//! `metal`, on macOS alone, beside wgpu's path or without wgpu in the build at all.
-//! [`CanvasRenderer`] draws the same [`Canvas`] with the same shader. [`UiRenderer`] draws the
-//! display lists of `uwui` through one, the glyphs of their texts from an atlas of its own. A host
-//! makes the one that it needs: what follows holds for both.
+//! `metal`, on macOS alone. [`CanvasRenderer`] draws the same [`Canvas`] with the same shader.
+//! [`UiRenderer`] draws the display lists of `uwui` through one, the glyphs of their texts from an
+//! atlas of its own. A host makes the one that it needs: what follows holds for both.
 //!
 //! The host opens the device, its queue and its windows; the renderer opens nothing. What passes
 //! between them are Metal's objects, as pointers to them (`id<MTLDevice>` and so on), so that a
@@ -120,8 +119,7 @@
 //!
 //! # What it does not do yet
 //!
-//! As Vulkan's: a shader replaced while the program runs, which
-//! `canvas::CanvasRenderer::set_shader` does with wgpu alone.
+//! A shader replaced while the program runs.
 
 #![expect(unsafe_code, reason = "Metal's calls, through objc2-metal")]
 

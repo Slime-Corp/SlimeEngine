@@ -2,9 +2,8 @@
 //! (`docs/adr/0139-text-drawn-and-the-display-list.md`).
 //!
 //! What is here knows no GPU, and is written once for every graphics interface. A renderer of an
-//! interface's, `UiRenderer`, here with wgpu, in `vulkan` with Vulkan itself, in `d3d12` with
-//! Direct3D 12 itself, in `metal` with Metal itself and in `webgpu` with the browser's WebGPU itself,
-//! holds a canvas's renderer and an [`Atlas`], and draws a list in these steps:
+//! interface's, `UiRenderer`, in `vulkan`, `d3d12`, `metal` and `webgpu`, holds a canvas's renderer and
+//! an [`Atlas`], and draws a list in these steps, as the engine's bridge does (`parts::Lists`):
 //!
 //! 1. [`Listed::new`] places the texts' glyphs in the atlas and gives the canvas that draws the list;
 //! 2. [`Atlas::make_pages`] asks the interface for the textures of the pages that the atlas lacks;
@@ -17,9 +16,6 @@
 //! draw reads it; the canvas, drawn with images; and an image that the canvas reads, `V`, of a page
 //! or of the program's. Nothing here waits for the GPU, nor for an answer of the interface's.
 
-#[cfg(feature = "wgpu")]
-mod on_wgpu;
-
 use std::collections::HashMap;
 
 use uwui::Rect;
@@ -31,9 +27,6 @@ use crate::canvas::{
     Canvas, CanvasBox, CanvasGradient, CanvasShadow, CanvasStats, CanvasWindow, ImageId, ImagePart,
     ImageQuad, PixelRect,
 };
-
-#[cfg(feature = "wgpu")]
-pub use on_wgpu::UiRenderer;
 
 /// What a `UiRenderer` drew of a display list, and what it cost.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -1,21 +1,22 @@
-//! What the canvas costs by each path on this machine, with wgpu and with Vulkan itself: a measure
-//! by hand, on a machine left alone, one path a run, so that neither warms the other's driver:
+//! What the canvas costs on this machine, drawn with Vulkan itself: a measure by hand, on a machine
+//! left alone:
 //!
 //! ```sh
 //! cargo test --release -p uwui-render --features vulkan --test canvas_times -- \
-//!     --ignored --nocapture --exact vulkan_itself
+//!     --ignored --nocapture
 //! ```
 //!
-//! and `with_wgpu`. The canvas is a full screen of an application, some 2,000 items in 40 draws,
-//! glyphs mostly. It is drawn 120 times a second, as an animation asks, then without a pause.
+//! The canvas is a full screen of an application, some 2,000 items in 40 draws, glyphs mostly. It is
+//! drawn 120 times a second, as an animation asks, then without a pause.
 
 #[expect(dead_code, reason = "this file times draws, and reads nothing back")]
-mod common;
+#[path = "common/images.rs"]
+mod images;
 #[expect(dead_code, reason = "this file times draws, and reads nothing back")]
 #[path = "common/on_vulkan.rs"]
 mod on_vulkan;
 
-use common::images;
+use on_vulkan::{Bare, TextureFormat, view};
 use slime_color::LinearColor;
 use std::time::{Duration, Instant};
 use uwui_render::canvas::{
@@ -155,43 +156,14 @@ fn pages() -> [Vec<u8>; 2] {
 
 #[test]
 #[ignore = "a measure, by hand"]
-fn with_wgpu() {
-    let start = Instant::now();
-    let gpu = common::Bare::on(wgpu::Backends::VULKAN, common::Limits::Adapter);
-    let format = wgpu::TextureFormat::Rgba8Unorm;
-    let mut renderer = gpu.renderer(format).expect("made");
-    let pages = pages().map(|page| {
-        common::view(&gpu.texture("page", PAGE, PAGE, wgpu::TextureFormat::R8Unorm, &page))
-    });
-    let target = gpu.target("screen", SIZE[0], SIZE[1], format);
-    times(
-        start,
-        |canvas| {
-            gpu.record(|context| renderer.draw(context, canvas, &[&pages[0], &pages[1]], &target))
-                .expect("drawn")
-        },
-        // A driver was seen to give up a wait too early (`on_vulkan::Open::look`).
-        || {
-            while gpu
-                .device
-                .poll(wgpu::PollType::wait_indefinitely())
-                .is_err()
-            {}
-        },
-    );
-}
-
-#[test]
-#[ignore = "a measure, by hand"]
 fn vulkan_itself() {
     let start = Instant::now();
-    let gpu = on_vulkan::Bare::new();
+    let gpu = Bare::new();
     assert!(gpu.heard().is_none(), "timed without the validation layer");
-    let format = on_vulkan::TextureFormat::Rgba8Unorm;
+    let format = TextureFormat::Rgba8Unorm;
     let mut renderer = gpu.renderer(format).expect("made");
-    let pages = pages().map(|page| {
-        on_vulkan::view(&gpu.texture("page", PAGE, PAGE, on_vulkan::TextureFormat::R8Unorm, &page))
-    });
+    let pages =
+        pages().map(|page| view(&gpu.texture("page", PAGE, PAGE, TextureFormat::R8Unorm, &page)));
     let target = gpu.target("screen", SIZE[0], SIZE[1], format);
     times(
         start,

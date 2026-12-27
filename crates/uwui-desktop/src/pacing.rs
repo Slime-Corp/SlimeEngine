@@ -68,6 +68,8 @@ use std::time::Duration;
 
 use uwui::time::{FrameShown, FrameSource, Instant};
 
+use crate::statistics::GAP_RANGE;
+
 /// The longest that a frame wanted from outside waits for the platform's signal
 /// (`docs/adr/0187-a-hidden-window-at-rest.md`): longer than a refresh of any display, so that a
 /// window shown keeps its frames in step with it, and short enough that a request to a hidden
@@ -85,12 +87,6 @@ const LONGEST_REDRAW_WAIT: Duration = Duration::from_millis(1600);
 
 /// How many gaps between signals the period is measured on.
 const GAPS: usize = 15;
-
-/// The shortest and the longest gap between two signals that counts as a period: shorter, two
-/// signals of one refresh; longer, a window that the compositor signals rarely, as niri a hidden
-/// one, once a second.
-pub(crate) const GAP_RANGE: (Duration, Duration) =
-    (Duration::from_micros(500), Duration::from_millis(250));
 
 /// How many recent frames a frame's work, and the images' lag, are read over.
 const RECENT: usize = 16;

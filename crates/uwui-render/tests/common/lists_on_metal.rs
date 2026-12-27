@@ -1,5 +1,5 @@
-//! The renderer of display lists of `uwui_render::metal`, as a host that keeps its contract holds it,
-//! on the bare device of `on_metal.rs`: it draws with the calls that wgpu's takes.
+//! The renderer of display lists of `uwui_render::metal`, as a host that keeps its contract holds
+//! it, on the bare device of `on_metal.rs`: it draws with the calls that the shared tests make.
 
 #![expect(unsafe_code, reason = "a host keeps the contract of Metal's renderer")]
 

@@ -42,7 +42,7 @@ mod texts;
 /// What `drawing/mod.rs` and `drawing/in_flight.rs` ask of the host of an interface.
 mod interface {
     pub use crate::lists_on_d3d12::{UiRenderer, ui_renderer};
-    pub use crate::on_d3d12::{Bare, Recording, Texture, TextureFormat, TextureView, view};
+    pub use crate::on_d3d12::{Bare, Error, Recording, Texture, TextureFormat, TextureView, view};
 }
 
 use std::sync::Arc;

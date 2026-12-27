@@ -58,7 +58,7 @@ pub struct Gpu {
 /// object that it creates carries, so that an object used with another device is found
 /// (`docs/adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md`). [`Gpu::id`] gives it, so that
 /// what keeps objects made through the guarded door, which carry none, checks them as the engine's
-/// are checked: `slime-app`'s bridge to uwui's renderer.
+/// are checked: `slime-app`'s bridge to uwui.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GpuId(u64);
 

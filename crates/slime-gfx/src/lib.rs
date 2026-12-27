@@ -51,6 +51,11 @@ pub use timer::GpuTimer;
 pub use uniform_buffer::UniformBuffer;
 pub use upload::{UploadRank, UploadTarget, Uploader};
 pub use vertex_buffer::VertexBuffer;
+/// wgpu itself, in whose types the door lends the device ([`Gpu::with_wgpu`]): whoever goes through
+/// the door names them by this, and depends on wgpu no other way.
+#[cfg(feature = "wgpu")]
+#[doc(no_inline)]
+pub use wgpu;
 
 /// Which types may cross threads (`docs/ARCHITECTURE.md`, "Threads"): checked when the tests are
 /// compiled, so that a field added later cannot take it away unnoticed.

@@ -105,7 +105,7 @@
           # Vulkan's validation layer, which hears the calls that the specification forbids:
           # scripts/check.sh and scripts/compositors.sh name its folder (VK_ADD_LAYER_PATH) to the
           # tests of what draws with Vulkan itself alone, uwui's canvas and its desktop host
-          # (ADR-0400), since wgpu too turns it on wherever it finds it.
+          # (ADR-0400), since the engine's wgpu too turns it on wherever it finds it.
           SLIME_VULKAN_LAYERS = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
 
           # Mesa's EGL and glvnd's loader of it, which wgpu's GL backend opens at run time:

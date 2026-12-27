@@ -8,24 +8,28 @@
 //! follows kept within it.
 //!
 //! These tests run once on each graphics interface that the crate draws with, with the same expected
-//! values: `canvas_wgpu.rs`, `canvas_vulkan.rs`, `canvas_d3d12.rs`, `canvas_metal.rs` and
-//! `canvas_webgpu.rs` each hold this module, beside the tests of theirs alone, and name `interface` the
-//! host that opens a bare device of whatever the machine offers, as a host that is not the engine does:
-//! `common/mod.rs`, `common/on_vulkan.rs`, `common/on_d3d12.rs`, `common/on_metal.rs` or
-//! `common/on_webgpu.rs`.
+//! values: `canvas_vulkan.rs`, `canvas_d3d12.rs`, `canvas_metal.rs` and `canvas_webgpu.rs` each hold
+//! this module, beside the tests of theirs alone, and name `interface` the host that opens a bare
+//! device of whatever the machine offers, as a host that is not the engine does:
+//! `common/on_vulkan.rs`, `common/on_d3d12.rs`, `common/on_metal.rs` or `common/on_webgpu.rs`. The
+//! engine's bridge, which draws canvases with the graphics library of its own, holds it too, in
+//! `slime-app`'s tests.
 //!
 //! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
 //! says how.
 
 #[macro_use]
+#[path = "../common/references.rs"]
+mod references;
+#[macro_use]
 #[path = "../common/shared.rs"]
 mod shared;
 
 use crate::images::FloatImage;
-use crate::interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
-use crate::scene::{BLUE, GREY, RED, SIZE, every_kind};
+use crate::interface::{Bare, Error, Renderer, Texture, TextureFormat, TextureView, view};
+use crate::scene::{BLUE, GREY, RED, SIZE, every_kind, every_kind_in_a_window};
+use references::Reference;
 use slime_color::LinearColor;
-use uwui_render::Error;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasGradient, CanvasShadow, CanvasStats, CanvasWindow, ImageId, ImageKind,
     ImagePart, ImageQuad, MAX_CANVAS_ITEMS, PixelRect,
@@ -744,6 +748,69 @@ async fn a_gradient_mixes_its_corners_by_each_point_s_place() {
     assert_eq!(pixel(&rounded, (32, 48))[0], 0.0, "outside its clip");
 }
 
+/// The images that [`every_kind`] reads: 4 × 2 texels of coverage, and 2 × 2 of colors.
+fn images_of_every_kind(gpu: &Bare) -> [TextureView; 2] {
+    let coverage = [0, 64, 128, 255, 255, 128, 64, 0];
+    let colors = [
+        255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 200, 200, 200, 255,
+    ];
+    let coverage = gpu.texture("coverage", 4, 2, TextureFormat::R8Unorm, &coverage);
+    let colors = gpu.texture("colors", 2, 2, TextureFormat::Rgba8UnormSrgb, &colors);
+    [view(&coverage), view(&colors)]
+}
+
+/// Every kind of item, 1500 small boxes laid over each other among them, over a black target and
+/// within a window that is drawn first, into targets of floats and of 8 bits, encoded as sRGB or not,
+/// shows as in its references. Each program that holds this module calls it, with a device of its
+/// own.
+pub async fn every_kind_of_item_shows_as_in_its_references(gpu: Bare) {
+    let images = images_of_every_kind(&gpu);
+    let images = [&images[0], &images[1]];
+    let ids = [ImageId(0), ImageId(1)];
+    let over_black = (
+        every_kind(1500, ids),
+        CanvasStats {
+            items: 1281,
+            draws: 2,
+            passes: 1,
+            ..CanvasStats::default()
+        },
+        reference!("canvas-over-black-floats"),
+        reference!("canvas-over-black-8-bits"),
+    );
+    let in_a_window = (
+        every_kind_in_a_window(1500, ids),
+        CanvasStats {
+            items: 792,
+            draws: 3,
+            passes: 1,
+            ..CanvasStats::default()
+        },
+        reference!("canvas-in-a-window-floats"),
+        reference!("canvas-in-a-window-8-bits"),
+    );
+    for (canvas, expected, in_floats, in_8_bits) in [over_black, in_a_window] {
+        for (format, reference) in [
+            (TextureFormat::Rgba16Float, &in_floats),
+            (TextureFormat::Rgba8Unorm, &in_8_bits),
+            (TextureFormat::Rgba8UnormSrgb, &in_8_bits),
+        ] {
+            if format == TextureFormat::Rgba8UnormSrgb && !gpu.views_without_srgb() {
+                eprintln!("skipped: the device draws into no sRGB target, as OpenGL ES");
+                continue;
+            }
+            let mut renderer = gpu.renderer(format).expect("made");
+            let target = gpu.target(reference.name, SIZE, SIZE, format);
+            let stats = gpu
+                .record(|context| renderer.draw(context, &canvas, &images, &target))
+                .expect("drawn");
+            assert_eq!(stats, expected, "{}", reference.name);
+            let drawn = answer!(gpu.read_bytes_of(&target));
+            reference.hold(&gpu, format == TextureFormat::Rgba16Float, SIZE, &drawn);
+        }
+    }
+}
+
 /// What a new renderer of `gpu` draws into targets of `format` of [`every_kind`]'s canvas, once
 /// for each of `counts`, the store growing and then written again: that renderer, the
 /// bytes of the images, and the items of each draw.
@@ -752,24 +819,8 @@ pub async fn drawn_bytes(
     format: TextureFormat,
     counts: &[usize],
 ) -> (Renderer, Vec<u8>, Vec<usize>) {
-    let coverage = gpu.texture(
-        "coverage",
-        4,
-        2,
-        TextureFormat::R8Unorm,
-        &[0, 64, 128, 255, 255, 128, 64, 0],
-    );
-    let colors = gpu.texture(
-        "colors",
-        2,
-        2,
-        TextureFormat::Rgba8UnormSrgb,
-        &[
-            255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 200, 200, 200, 255,
-        ],
-    );
-    let (coverage, colors) = (view(&coverage), view(&colors));
-    let images = [&coverage, &colors];
+    let images = images_of_every_kind(gpu);
+    let images = [&images[0], &images[1]];
     let mut renderer = gpu.renderer(format).expect("made");
     let (mut bytes, mut items) = (Vec::new(), Vec::new());
     for &count in counts {

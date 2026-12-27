@@ -1,20 +1,19 @@
-//! A bare wgpu device for `uwui-render`'s tests, as a host that is not the engine opens one, wgpu's
-//! requests answered at once and read with a waker that does nothing
-//! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`). The host handles the
-//! loss, as `uwui-render` leaves it to its host: once the device is lost, the errors that wgpu
-//! raises for the objects made after the loss, which are invalid, are counted and ignored; before,
-//! every error panics, as wgpu's own handler does. The tests, unlike the renderer, may poll the device
-//! to read their targets back.
-
-pub mod images;
+//! A bare wgpu device for the tests of the interfaces' drawing (`src/drawing`): not the engine's,
+//! whose limits are its own, but one of WebGL2's limits too, or of wgpu's GL backend. wgpu's requests
+//! are answered at once, and read with a waker that does nothing. It handles the loss, as the door
+//! does (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`): once the device is
+//! lost, the errors that wgpu raises for the objects made after the loss, which are invalid, are
+//! counted and ignored; before, every error panics, as wgpu's own handler does. The tests, unlike the
+//! renderers, may poll the device to read their targets back.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-pub use images::FloatImage;
-use images::{Image, f16s, now};
-use uwui_render::canvas::CanvasRenderer;
-use uwui_render::{DrawContext, Error};
+use slime_gfx::{GfxError, wgpu};
+
+use crate::half::canvas::CanvasRenderer;
+use crate::half::gpu::DrawContext;
+use crate::images::{FloatImage, Image, f16s, now};
 
 /// A device of the machine's most capable adapter, and its queue.
 #[derive(Clone)]
@@ -27,6 +26,7 @@ pub struct Bare {
     errors_after_loss: Arc<AtomicUsize>,
     /// Whether a texture can be viewed in another format: an sRGB one without its encoding.
     view_formats: bool,
+    lavapipe: bool,
 }
 
 /// The limits that a test's device is opened with.
@@ -89,8 +89,10 @@ impl Bare {
             .get_downlevel_capabilities()
             .flags
             .contains(wgpu::DownlevelFlags::VIEW_FORMATS);
+        // Mesa's GL on the processor bears the same name, and rounds otherwise.
+        let lavapipe = info.backend == wgpu::Backend::Vulkan && info.name.starts_with("llvmpipe");
         let (device, queue) = now(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("uwui-render's tests"),
+            label: Some("the interfaces' tests"),
             required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
             required_limits: match limits {
                 Limits::Adapter => adapter.limits(),
@@ -118,6 +120,7 @@ impl Bare {
             lost,
             errors_after_loss,
             view_formats,
+            lavapipe,
         }
     }
 
@@ -133,8 +136,13 @@ impl Bare {
     }
 
     /// A renderer of canvases into targets of `format`.
-    pub fn renderer(&self, format: wgpu::TextureFormat) -> Result<CanvasRenderer, Error> {
+    pub fn renderer(&self, format: wgpu::TextureFormat) -> Result<CanvasRenderer, GfxError> {
         CanvasRenderer::new(&self.device, &self.queue, format)
+    }
+
+    /// Whether lavapipe draws, through Vulkan, which drew the images of `references.rs`.
+    pub fn is_lavapipe(&self) -> bool {
+        self.lavapipe
     }
 
     /// Whether the device views an sRGB target without its encoding.
@@ -266,8 +274,8 @@ impl Bare {
         self.device.destroy();
     }
 
-    /// How many errors wgpu raised once the device was lost: none from what `uwui-render` does
-    /// with objects made before the loss.
+    /// How many errors wgpu raised once the device was lost: none from what the renderers do with
+    /// objects made before the loss.
     pub fn errors_after_loss(&self) -> usize {
         self.errors_after_loss.load(Ordering::Relaxed)
     }
@@ -333,6 +341,13 @@ impl Bare {
             .flat_map(|line| &line[..row as usize])
             .copied()
             .collect()
+    }
+}
+
+impl CanvasRenderer {
+    /// The most items that one canvas draws with it.
+    pub fn max_items(&self) -> usize {
+        self.canvases.max_items()
     }
 }
 

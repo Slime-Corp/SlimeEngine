@@ -5,7 +5,8 @@
   door of `slime-gfx`), [0181](0181-uwuis-scope.md) (`uwui-render` records into its host's
   encoder) and [0242](0242-the-canvas-moved-in-three-steps-tokens-read-when-drawn-later.md)
   (M6d.4b1 cut in two); superseded in part by
-  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (what the engine lends, once wgpu has left it)
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (what the engine lends, once wgpu has left it) and
+  [0406](0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md) (which crate draws uwui with wgpu)
 - Date: 2026-11-12
 
 ## Context
