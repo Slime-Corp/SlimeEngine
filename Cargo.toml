@@ -161,6 +161,11 @@ rfd = "0.17.2"
 # on async-io, and UI Automation on Windows; the window handles of raw-window-handle 0.6.
 accesskit = "0.25.2"
 accesskit_winit = { version = "0.34.2", default-features = false, features = ["accesskit_unix", "async-io", "rwh_06"] }
+# AccessKit's adapters without winit, in uwui-windowing, the layer of uwui's desktop host: AT-SPI on
+# Linux, through D-Bus on async-io, its default, and UI Automation on Windows. accesskit_winit
+# already builds both.
+accesskit_unix = "0.24.2"
+accesskit_windows = "0.35.3"
 # uwui-accesskit's tests only: the tree that AccessKit's adapters build from the updates, which
 # panics on an update that is not one. Already built by the adapter, on Linux and on Windows.
 accesskit_consumer = "0.39.2"

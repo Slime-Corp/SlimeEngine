@@ -62,6 +62,7 @@ use windows_sys::core::BOOL;
 use super::frame::{self, AUTOHIDDEN_TASKBAR};
 use super::life::{self, Hidden, Hiding, Notices};
 use super::pointer::{self, Held};
+use super::reader::Reader;
 use super::touch::{self, Point, Pointers};
 use super::{DPI_OF_ONE, Modal, Run, WM_MOUSELEAVE, WM_NCMOUSELEAVE, keyboard};
 use crate::clock;
@@ -225,6 +226,8 @@ pub(super) struct Window {
     /// Whether the person moves or sizes the window, within Win32's modal loop.
     sizing: Cell<bool>,
     pub(super) images: Cell<u64>,
+    /// What screen readers read of the window, from before it shows until it goes.
+    pub(super) reader: RefCell<Option<Reader>>,
 }
 
 impl Window {
@@ -269,6 +272,7 @@ impl Window {
             cover_draws: Cell::new(false),
             sizing: Cell::new(false),
             images: Cell::new(0),
+            reader: RefCell::new(None),
         }
     }
 
@@ -299,11 +303,13 @@ impl Window {
             signal: told.signal,
             presentations: Vec::new(),
             exposed: false,
+            reader: self.reader_asked(),
         };
         (window.configured.is_some()
             || window.drawn.is_some()
             || window.close_asked
-            || window.signal.is_some())
+            || window.signal.is_some()
+            || window.reader.is_some())
         .then_some(window)
     }
 
@@ -1034,6 +1040,7 @@ impl Window {
             WM_GETOBJECT if self.bar > 0 && lparam as i32 == OBJID_TITLEBAR => {
                 Some(E_NOINTERFACE as LRESULT)
             }
+            WM_GETOBJECT => self.reader_object(wparam, lparam),
             // Gone from the buttons of the host's bar: a move elsewhere outside the client area,
             // onto the caption or the frame, is no leaving for Windows, which tells none.
             WM_NCMOUSEMOVE | WM_NCMOUSELEAVE => {
@@ -1182,6 +1189,8 @@ impl Window {
                     Modal::Menu
                 };
                 self.run.modal_entered(self.hwnd(), kind);
+                // The keys are the loop's: a menu's item is read, not what the window holds.
+                self.reader_focus(false);
                 if kind == Modal::SizeMove {
                     // Seen while the person moves it: nothing is walked until it ends; for the
                     // other windows, another window that the person moves.
@@ -1212,6 +1221,8 @@ impl Window {
                     &mut told,
                 );
                 self.run.tell_keys(self.id, told);
+                // Another program may have taken the keyboard meanwhile.
+                self.reader_focus(self.run.focused.get() == Some(self.id));
                 None
             }
             // Each key is handed to Windows' own handling too: Alt+F4, Alt+Space, Shift+F10's
@@ -1226,10 +1237,12 @@ impl Window {
             WM_SYSCOMMAND if keeps_the_menu_closed(wparam as u32, lparam as u32) => Some(0),
             WM_SETFOCUS => {
                 self.focus(true);
+                self.reader_focus(true);
                 None
             }
             WM_KILLFOCUS => {
                 self.focus(false);
+                self.reader_focus(false);
                 None
             }
             WM_INPUTLANGCHANGE => {

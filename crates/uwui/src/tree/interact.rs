@@ -1331,7 +1331,8 @@ impl Ui {
 
     /// Gives the focus to `id`, a button, a field or a widget that is not disabled and is drawn, or
     /// takes it from what holds it, for `None`; a field that loses it commits. Nothing happens for an
-    /// element that cannot hold it, or that a modal root above its own keeps it from. The focus
+    /// element that cannot hold it, that a modal root above its own keeps it from, or that lies in
+    /// the window's frame. The focus
     /// that the program or an agent gives shows and takes the keys, as one that the keys gave
     /// does. An element takes the focus of its own target, which does not become active; `None`
     /// takes the active target's ([`Ui::active_target`]).
@@ -1354,6 +1355,7 @@ impl Ui {
         if let Some(id) = id
             && (!self.focusable(id)
                 || !self.in_scope(id)
+                || self.in_frame(id)
                 || self.target_of(id) != Some(t)
                 || !self.agent_reaches(id))
         {

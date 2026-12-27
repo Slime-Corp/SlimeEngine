@@ -216,7 +216,8 @@ impl Prompt {
                     .max_width(Dimension::Share(1.0))
                     .min_height(Dimension::Pixels(0.0))
             });
-            // A dialog to screen readers, which read it as it shows, though it focuses nothing.
+            // A dialog to screen readers, though it focuses nothing. They need not read a dialog as
+            // it shows: its first line is an alert, which they say at once.
             let panel = panel
                 .role(Role::Dialog)
                 .named("An agent asks to drive the program");
@@ -232,7 +233,11 @@ impl Prompt {
                 children.add("texts", texts, |children| {
                     let keys = ["title", "agent", "client", "executable", "note"];
                     for (key, line) in keys.into_iter().zip(lines) {
-                        children.add(key, Element::label(line).style(drawn_text), |_| {});
+                        let mut line = Element::label(line).style(drawn_text);
+                        if key == "title" {
+                            line = line.role(Role::Alert);
+                        }
+                        children.add(key, line, |_| {});
                     }
                     children.add("may", Element::container().style(drawn_row), |children| {
                         let may = Element::label("The agent may:").style(drawn_text);

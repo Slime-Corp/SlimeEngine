@@ -227,17 +227,24 @@ onto it.
   secret's text never. Windows' go through its Text Services Framework (`windows::text`), started
   with the first field: a store answers it from a copy of the field (`win32_text`, tested on every
   platform), never reaches the host, and gives a secret to no method.
+- Serves screen readers on Linux and Windows (`readers`, `readers::unix`, `windows::reader`;
+  `WindowHappened::reader`, `Layer::update_reader`, `Layer::reader_space`;
+  [ADR-0397](../../docs/adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)):
+  each window holds AccessKit's adapter, made before it shows, for AT-SPI or UI Automation. The layer
+  answers alone until the host gives a tree, keeps what readers ask and wakes the loop, 256 actions at
+  most a turn; tells the adapter the focus, and on X11 the window's place on the screen, read only while
+  one reads. It catches AccessKit's panics, in any call on Linux, as an event is announced on Windows.
 - Holds the keyboard's code of libxkbcommon, Linux's (`xkb`): the platform's keymap, as a text on
   Wayland or read from the X server, its state, the compose tables of the person's locale, each
   key turned into `slime-input`'s `KeyEvent`.
 
 What waits for its milestone: on macOS, the keyboard, the focus, the wake that the system tells
-and the clipboard (M6d.7d3).
+and the clipboard (M6d.7d3); screen readers.
 
 ## Entry points
 
 `run`, `Handler`, `Layer`, `WindowId`, `Happened`, `WindowHappened`, `Configured`, `Input`,
-`Edge`, `BarButton`, `Region` and `Opening`: the crate's rustdoc.
+`Edge`, `BarButton`, `Region`, `ReaderAsked`, `Reads` and `Opening`: the crate's rustdoc.
 
 ## Tests
 

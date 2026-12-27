@@ -676,9 +676,10 @@ impl<P: Presentation> WindowedDriver<'_, '_, P> {
         #[cfg(feature = "accessibility")]
         if let Event::Accessibility(asked) = &event {
             if let Some(window) = self.host.shell.window() {
+                let now = self.clock.now();
                 self.frames
                     .screen_readers
-                    .asked(window, self.presentation.ui(), asked);
+                    .asked(window, self.presentation.ui(), asked, now);
             }
             return;
         }
