@@ -5700,8 +5700,9 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   the programs after Stage 1. Pluto on the desktop, then on Android, then on the web with the desktop's
   interface, before a game's interface and Slatty. It would supersede in part ADR-0353 (the web before the 1.0)
   and ADR-0354 (the order). Put to the owner with its cost:
-  - What Pluto needs of Stage 2 and Stage 3 moves ahead with it: text styled by ranges, images read and kept in a
-    cache, short motion, the trial on the Pixel; notifications, the tray, choosing files, one instance.
+  - What moves ahead with it is [Pluto's to say](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms):
+    text styled by ranges, a host on Android and one in a page for the slice below; little more of Stage 2, and
+    four services of the system of Stage 3, for the whole client.
   - What waits longer: Stage 2's test of the renderer by masks, blur and glass; Slatty; the engine's games'
     interfaces, in its Stage 7.
   - The answer to ADR-0354's refusal, the largest port and nothing to see for long: one thin slice first, the
