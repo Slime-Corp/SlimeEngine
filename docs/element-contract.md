@@ -3,11 +3,10 @@
 What an element of uwui is, for uwui's own widgets and for a program's alike. This is E1's draft
 ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md),
 [its milestones](stage-6d.md#e1--the-elements-contract)). **Nothing here is decided nor built on
-`main`.** E1a wrote it and had it attacked. E1b tried parts 1 to 6 on a prototype and corrected them by what
-it showed; parts 7 to 9 wait for E1c, which puts the whole to the owner. Its decisions then go into
-ADRs, and this file is deleted.
+`main`.** E1a wrote it and had it attacked. E1b tried parts 1 to 6 on a prototype, E1c parts 7 and 8, and each
+corrected them by what it showed. The owner then decides; the decisions go into ADRs, and this file is deleted.
 
-The prototype is the branch `e1b-prototype`, thrown away with this file: the trait in
+The prototype is the branch `e1c-prototype`, which goes on from `e1b-prototype`, both thrown away with this file: the trait in
 `crates/uwui/src/behaviour.rs`, the signals in `signals.rs`, the widgets written outside uwui, with their
 tests, in `crates/uwui-e1-widgets`.
 
@@ -90,7 +89,7 @@ pub trait Behaviour: Clone + PartialEq + Debug + 'static {
     /// One of its actions, asked by a key, a screen reader or an agent.
     fn act(&self, state: &mut Lent<Self::State>, act: &Act, cx: &mut ActCx) -> Result<(), Refused> { .. }
     /// It leaves the tree: what was typed and not committed is told a last time.
-    fn unmount(&self, state: Self::State, cx: &mut ActCx) {}
+    fn unmount(&self, state: &mut Lent<Self::State>, cx: &mut ActCx) {}
 }
 ```
 
@@ -138,7 +137,18 @@ needs.
 
 *Q1*: does a text field written outside uwui do all that uwui's does? **Yes**, in all that uwui's own tests
 ask. *Q2*: which of uwui's kinds
-become composed widgets, and what does moving them cost?
+become composed widgets, and what does moving them cost? **A check box becomes a behaviour, a choice a behaviour
+with a composed list, each the same to the pixel, in meaning and in what the program is told. As many lines, in one
+file rather than ten. Some 1.6 to 1.8 µs more for each that changes in a frame, 0.2 to 0.3 for each given again unchanged:
+nothing in an interface where some tens change.** What moving them asked of the contract:
+
+- a press told to the widget, and whether the pointer made it: a list opened by a key takes the focus;
+- a state of ADR-0222's that the widget sets, *checked*, for sheets and meaning to read; a popup in the meaning;
+- keys to a widget that is pressed too; signals made before the element that they are given to;
+- a text laid out in the element's own style without copying it. A cache that keeps a text in one box alone copies it
+  at each question: a measure asks for two boxes, the drawing for a third;
+- the kind registered under uwui's own name, so that sheets and tokens written today still reach it;
+- *changed* and *committed* told in the same way from an input and from an action, which are two contexts.
 
 ## 2. What an agent may do
 
@@ -371,16 +381,58 @@ not tried.
 
 ## 7. The harder shapes
 
-- **Rows of any height, a selection beyond the rows built.** The selection is a set of keys, beside the
-  rows. Heights are estimated, then corrected without moving what the person looks at. *Q11.*
-- **One view shown twice.** Each has its state, by its own path. *Q12.*
-- **Two persons before one screen**, which E1's card asks. Each event names its *seat*, a keyboard, a pointer or a gamepad;
-  a root is given to one, which has its own focus. A program with one seat sees nothing of it. *Q13.*
-- **A group slanted and clipped by a shape.** A behaviour gets the pointer in its own coordinates; what
-  is outside the shape takes no press. A mask that only fades stops nothing, as on the web. Screen
-  readers get the straight box around. *Q14.*
-- **An element in a line of text.** It stands in the text as one character, U+FFFC: the caret steps over
-  it, erasing takes it whole, an input method sees one character. *Q15.*
+### Rows of any height, a selection beyond those built
+
+The height of a row not built is estimated, then corrected. **The tree keeps in place the row that the person looks
+at**, to the pixel, also when older rows arrive above; at the very top, nothing is kept, and new rows show. The
+behaviour is told each row's height, and gives places, a scroll and a whole in `f64`: an `f32` loses the pixel
+within 100,000 rows. A place far away is reached by its key, `show_row(key)`.
+
+The selection is a set of keys, in a signal of the program's. *All* is a copy of the keys of that moment: a row that
+comes later is not chosen. It is the person's alone. Each row says its place, their count and whether it is chosen.
+
+*Q11*: **yes**. A frame of 100,000 rows costs 0.12 ms still, 0.24 scrolled. Choosing them all costs 15 ms once, and
+from the first to the last 26: a frame or two late on a gesture, which a selection kept as ranges would save.
+
+### One view shown twice
+
+Each has its state, by its own path. What a widget makes, signals, handlers, tasks, belongs to its element:
+`Children::once` makes it one time for each place where it is shown. A layer is found through its owner.
+
+*Q12*: **yes**. An agent's path still names a layer by its root, `palette-2`, not by its owner.
+
+### Two persons before one screen
+
+Each event names its *seat*, which the host makes from a keyboard, a pointer or a gamepad. **A root belongs to one seat, and
+its layers follow.** Each seat has its focus, pointer, modifiers, modal windows, tooltip and text under way. A modal
+window stops its own seat alone. Another seat's pointer over a root reaches nothing, and does not go through it. A
+menu that both use is one seat's, to which the host gives both devices. A gamepad's intent does what the key that
+means the same does. A program with one seat sees nothing of this.
+
+**An agent has no focus of its own**: it names an element, and moves the focus of the seat whose root holds it,
+unless that person types. An action that names no element waits while anyone types on that screen.
+
+*Q13*: **yes**. One palette of commands for a `Ui`; screen readers read one focus for a window, that of the seat that
+acted last; what asks the person's consent is the first seat's.
+
+### A group slanted and clipped by a shape
+
+The group is placed after the layout, about its middle: a move lays out, styles and draws nothing again. A behaviour
+gets the pointer in its own coordinates. Outside the shape, no press. A mask that only fades stops nothing, as on
+the web. Screen readers, layers beside it and the input method get the straight box around.
+
+*Q14*: **yes**, at ten angles. A thin line shows between two slanted boxes that touch. A group within a group is cut
+by the straight box around the outer shape, not by the shape. A wheel scrolls a slanted list as if it were straight.
+uwui's own kinds, a slider, still read the pointer on the screen: they need the move that Q2 tries.
+
+### An element in a line of text
+
+It stands in the text as one character, U+FFFC, whose room is the element's: the caret steps over it, erasing takes
+it whole, an input method sees one character. It is measured before the text around it, within the same frame.
+
+*Q15*: **yes**, right to left, on several lines and at three scales. Such a character typed, pasted or given by an
+agent names no element. Undo brings back the key: the program keeps the entry that it names. An element does not go
+through the clipboard.
 
 ## 8. When something goes wrong
 
@@ -389,14 +441,22 @@ not tried.
   view. *Weighed*: the last value, which hides the fault.
 - **A panic in a widget.** The host catches it, not uwui
   ([ADR-0359](adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).
-  The `Ui` is then only dropped. uwui drops each state within a catch of its own: one that panics again
-  is leaked and told to the host, the others go. ADR-0359 asks less, and leaks all that is left. Fonts and themes, which several interfaces share, are replaced whole.
+  The `Ui` is then only dropped. uwui drops each state, each description and each signal within a catch of its own,
+  and tells the host how many panicked again, `Ui::close`. So a state never leaves the tree while a call runs:
+  `unmount` too is lent it. ADR-0359 asks less, and leaks all that is left. *What no one can contain*: a state that
+  holds two values that both panic as they go; and a program built to abort at a panic.
+- **Fonts**: each `Ui` has its own, and nothing shared is left half changed. For one renderer to serve several
+  interfaces, a font's name in what is drawn says whose fonts it is of; today the host must know it. What a set of
+  system fonts for each interface costs was not measured.
 - **The renderer made again**: the `Ui` holds nothing of the GPU's.
-- **An interactive box that moves, comes or goes** is told to the host at each frame.
+- **An interactive box that moves, comes or goes** is told to the host at each frame, by a number that changes. One
+  that another box covers or uncovers is not told.
 - **A `Ui` stays on the thread that made it.** Said now, since a promise of the contrary cannot be added
   after 1.0.
 
-*Q16*: does each of these hold, the panic thrown at each call in turn?
+*Q16*: does each of these hold, the panic thrown at each call in turn? **Yes**: 491 calls, each thrown twice, the
+second time with every state that panics as it goes. A neighbour with the same fonts draws the same picture, and a
+renderer made again the same bytes.
 
 ## 9. What becomes of `Ui::build`
 
@@ -418,6 +478,9 @@ For M6d.10a2, which decides the crates and their names. **No crate more, and non
 - **The closed colour is enough** ([ADR-0392](adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md)):
   no widget reads a colour's numbers, each passes on what a style gave. One thing more: a style's default
   that is a token made more transparent, which only uwui can write today.
+- **Of the renderer, three things**, which each way of drawing of
+  [ADR-0400](https://github.com/Slime-Corp/SlimeEngine/pull/100) must give: a group turned about its middle; a group cut
+  by a shape; a glyph's name in the atlas that says whose fonts it is of.
 - **What a frame sends is uwui's budget** ([ADR-0394](adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md)):
   the items sent are bounded by what shows, whatever the tree holds
   ([step 7](#e1b-the-four-first-cases-in-this-order)).
@@ -460,17 +523,22 @@ The tests are in `crates/uwui-e1-widgets/tests` on the prototype's branch. The f
 
 ### E1c: the five others, then Yuna, then the decisions
 
-It starts from the prototype's branch.
+The seven cases hold. The trait changed in one place, `unmount`, and gained what the parts above say. Each test is in
+`crates/uwui-e1-widgets/tests`, two in `crates/uwui-render/tests`. The figures are in
+[uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-elements-contract-on-its-prototype-2026-12-27).
 
-| Case | Questions | Holds if |
-|---|---|---|
-| Rows of any height, a selection beyond those built | Q11 | What the person looks at does not move by a pixel while heights above are corrected; 100,000 rows selected without building them |
-| One view shown twice | Q12 | Each state apart; a layer opened by one belongs to it |
-| Two roots, two gamepads | Q13 | Neither focus moves by the other's input; what an agent's move of the focus means is said |
-| A group slanted and clipped that moves | Q14 | A press lands where it shows, at ten angles; the box given contains the shape |
-| An element in a line while an input method composes | Q15 | The composition's place is right on both sides; erasing takes the element whole |
-| Yuna | Q16 | A panic thrown at each call of a widget in turn, its state's drop included, the `Ui` dropped, another drawing the same picture with the same fonts; the renderer made again, the same bytes; every move of an interactive box told |
-| What moving uwui's kinds costs | Q2 | A check box and a choice moved, their lines counted; a frame where 1,000 of them change, before and after |
+| Case | Questions | Held if | Its proof |
+|---|---|---|---|
+| Rows of any height, a selection beyond those built | Q11 | What the person looks at does not move by a pixel while heights above are corrected; 100,000 rows selected without building them | `feed.rs`; its frame timed |
+| One view shown twice | Q12 | Each state apart; a layer opened by one belongs to it | `twice.rs` |
+| Two roots, two gamepads | Q13 | Neither focus moves by the other's input; what an agent's move of the focus means is said | `seats.rs` |
+| A group slanted and clipped that moves | Q14 | A press lands where it shows, at ten angles; the box given contains the shape | `group.rs`, here and in `uwui-render` |
+| An element in a line while an input method composes | Q15 | The composition's place is right on both sides; erasing takes the element whole | `mentions.rs` |
+| Yuna | Q16 | A panic thrown at each call of a widget in turn, its state's drop included, the `Ui` dropped, another drawing the same picture with the same fonts; the renderer made again, the same bytes; every move of an interactive box told | `failures.rs`, `remade.rs` |
+| What moving uwui's kinds costs | Q2 | A check box and a choice moved, their lines counted; a frame where 1,000 of them change, before and after | `moved.rs`; its frame timed |
+
+**Lines of code**, uwui's own then outside: the check box some 110 and 138, the choice some 320 and 314. **Not
+checked:** a window, a real gamepad, a real input method, a screen reader; all was driven by tests.
 
 **Decided without a case of their own,** the owner choosing in E1c:
 
