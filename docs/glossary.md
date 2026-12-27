@@ -1245,8 +1245,8 @@ as Level or Profile, which the window's bar shows once there are two. Decided, f
 ([ADR-0374](adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md)).
 
 **Native backend.** An implementation of `slime-gfx`'s engine-owned API on a *graphics API*
-directly, Vulkan or Direct3D 12, without wgpu; planned at Stage 9c of the roadmap
-([ADR-0098](adr/0098-the-games-the-engine-aims-at.md)).
+directly, Vulkan or Direct3D 12, without wgpu; planned just before the editor's port onto uwui
+([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 
 **Nit (cd/m²).** The unit of luminance, candelas per square metre: the light that surfaces reflect
 and emit and the *sky*'s, as the renderer computes them before the *exposure*.
