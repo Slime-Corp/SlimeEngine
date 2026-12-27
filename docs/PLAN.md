@@ -153,10 +153,10 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 - **Layouts kept, floating and closed panels** (M6c.5e): a layout kept across starts, a panel
   floated, moved and sized by its bar and its corner, closed and opened again where it was, on
   Linux.
-- **Shortcuts on macOS** (M6d.3c1): the editor's menus and sheet of shortcuts in the macOS virtual
-  machine, `⇧⌘Z` and Apple's symbols; ⌘C, ⌘V and ⌘Z, Option and the arrows, and Option typing a
-  character, in a field; Blender's `Alt+A`, whose logical key Option changes; Option alone, which
-  opens the bar of menus.
+- **macOS**, in the virtual machine (M6d.3c1): the editor's menus, shortcuts' sheet, `⇧⌘Z`, Apple's
+  symbols; in a field, ⌘C, ⌘V, ⌘Z, Option with arrows, letters; `Alt+A`; Option alone.
+  On a real Mac, `application`: resized without flash or stretch, 120 Hz, Retina; two GPUs,
+  `UWUI_POWER_PREFERENCE=high` too; an external GPU unplugged, drawing, resting; wide-gamut colors.
 - **Layouts migrated** (M6d.3c2): the editor's layout as kept before 0.7, on Linux, shown as it was at the first start of an editor of 0.7, then kept in
   `<program's name>.layout.kdl`; an editor before 0.7 started after it, which keeps its own.
 - **Input methods as the host's outputs** (M6d.5c1): on the owner's Linux desktop with an input

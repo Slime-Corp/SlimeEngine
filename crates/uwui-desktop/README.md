@@ -116,8 +116,9 @@ MIT OR Apache-2.0.
   lost device replaced and a surface given up made again, its window holding its frames meanwhile;
   each window's frame drawn when its pacing says so, its work counted from its own draw, the
   platform's signal asked just before its present, and an image drawn in part not presented, the
-  frame drawn again after a wait that doubles. The interface's list without the person's roots is
-  drawn first, then theirs over it in a pass of its own, where one stands (`Ui::person_frame`).
+  frame drawn again after a wait that doubles, as is one that the GPU failed afterwards. The interface's
+  list without the person's roots is drawn first, then theirs over it in a pass of its own, where one
+  stands (`Ui::person_frame`).
 - Opens its own device (`gpu`) on the first window's raw handles, which draws every window, each
   window a surface of its own on it: on the GPU that uses the least power, Mailbox where the surface
   offers it and Fifo elsewhere. It draws each frame's display list with `uwui-render` into the
@@ -137,9 +138,11 @@ MIT OR Apache-2.0.
   - `gpu/metal`, on macOS: Metal itself, and no wgpu in the program. Its images come from the layer that
     the window's view holds, which the platform layer makes; one is taken once the GPU has room for a
     frame, two at most in flight. Each wait has a limit but one, for Metal to schedule an image shown with
-    the window's new size. `UWUI_POWER_PREFERENCE=high` has the GPU that drives the main display draw. A
-    frame that fails loses the device, for Metal says a loss by nothing else: the host hears it at its
-    next turn.
+    the window's new size. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw: one that is not
+    integrated, within the Mac rather than outside it unless the one outside drives the main display. Metal
+    says that a frame failed once the GPU has ended it: the host hears it at its next turn. The device is
+    lost where its GPU was unplugged or closed to the program; for any other reason, a memory too small
+    among them, the frame alone is lost, and drawn again.
   - `gpu/on_wgpu`, on Windows until Direct3D 12 takes its place: wgpu, with its hint
     `MemoryHints::MemoryUsage` and no optional feature. Direct3D 12, as the engine's
     ([ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md)),
@@ -220,7 +223,8 @@ Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), eac
 `VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
 device lost; on macOS, Metal's half, on layers without a window: the like, images shown within Core
-Animation's transactions too, and a GPU that is late; with `--features agents`, its channel's too, a tool
+Animation's transactions too, a GPU that is late, and one that fails frames, as an object says that stands
+in for their commands; with `--features agents`, its channel's too, a tool
 of the test's own attached, driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
 these tests and those below: a message from it fails the test. The `rest` tests, `test = false`, run the
 example on the display that the environment names, the Wayland compositor of `WAYLAND_DISPLAY`, else the

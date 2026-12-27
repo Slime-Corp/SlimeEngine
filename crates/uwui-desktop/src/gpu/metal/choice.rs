@@ -2,7 +2,7 @@
 //! here calls Metal.
 
 /// The environment variable that names which GPU draws, where the Mac has several: `low`, the one that
-/// uses the least power, as without it, or `high`, the one that drives the display.
+/// uses the least power, as without it, or `high`, the one that draws the fastest.
 const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
 
 /// The longest side of an image, in pixels, that every GPU which macOS 15 runs on draws into.
@@ -13,7 +13,7 @@ const LONGEST_SIDE: u32 = 16_384;
 pub(in crate::gpu) enum Preference {
     /// The one that uses the least power: an integrated GPU before a discrete one.
     LowPower,
-    /// The one that drives the main display, whichever it is: its images need no copy to be shown.
+    /// The one that draws the fastest: a discrete GPU before an integrated one.
     HighPerformance,
 }
 
@@ -63,6 +63,17 @@ pub(super) fn least_power(gpus: &[Kind]) -> Option<usize> {
     })
 }
 
+/// The place in `gpus` of the one that draws the fastest: one that is not integrated, where there is one.
+/// Of several, the one that drives the main display, which is at `shows`: its images need no copy to be
+/// shown. Else one within the Mac, whose images are copied faster than those of one outside it.
+pub(super) fn fastest(gpus: &[Kind], shows: Option<usize>) -> Option<usize> {
+    (0..gpus.len()).min_by_key(|&at| {
+        let gpu = gpus[at];
+        let shows = shows == Some(at);
+        (gpu.low_power, !shows, gpu.removable, gpu.headless)
+    })
+}
+
 /// The size of the images of a window of `size` pixels: what Metal draws into, one pixel at least each
 /// way.
 pub(super) fn image_size(size: [u32; 2]) -> [u32; 2] {
@@ -105,6 +116,33 @@ mod tests {
         assert_eq!(least_power(&[COMPUTES, EXTERNAL, BUILT_IN]), Some(2));
         assert_eq!(least_power(&[COMPUTES, EXTERNAL]), Some(1));
         assert_eq!(least_power(&[COMPUTES, COMPUTES]), Some(0));
+    }
+
+    /// A Mac that switches between its GPUs by itself has the integrated one drive the display.
+    #[test]
+    fn the_fastest_gpu_is_the_discrete_one_whichever_drives_the_display() {
+        for shows in [None, Some(0), Some(1)] {
+            assert_eq!(fastest(&[INTEGRATED, BUILT_IN], shows), Some(1));
+        }
+        assert_eq!(fastest(&[EXTERNAL, INTEGRATED], Some(1)), Some(0));
+    }
+
+    #[test]
+    fn a_gpu_outside_the_mac_passes_after_one_within_unless_it_drives_the_display() {
+        let gpus = [INTEGRATED, EXTERNAL, BUILT_IN];
+        assert_eq!(fastest(&gpus, Some(0)), Some(2));
+        assert_eq!(fastest(&gpus, Some(1)), Some(1));
+        assert_eq!(fastest(&gpus, Some(2)), Some(2));
+    }
+
+    #[test]
+    fn of_two_gpus_alike_the_fastest_is_the_one_that_drives_the_display() {
+        assert_eq!(fastest(&[COMPUTES, BUILT_IN], None), Some(1));
+        for gpu in [BUILT_IN, INTEGRATED] {
+            assert_eq!(fastest(&[gpu, gpu], Some(1)), Some(1));
+            assert_eq!(fastest(&[gpu], None), Some(0));
+        }
+        assert_eq!(fastest(&[], None), None);
     }
 
     #[test]

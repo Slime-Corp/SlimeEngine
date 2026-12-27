@@ -393,7 +393,7 @@ if runs lint; then
         echo "uwui-desktop speaks a platform through the crates above: only its layer may"
         exit 1
     fi
-    if grep -r -l 'objc2' crates/uwui-desktop/src | grep -v '^crates/uwui-desktop/src/gpu/metal'; then
+    if grep -r -l 'objc2' crates/uwui-desktop/src | grep -v -E '^crates/uwui-desktop/src/gpu/metal(\.rs$|/)'; then
         echo "the files above of uwui-desktop call Apple's bindings: only gpu/metal may"
         exit 1
     fi

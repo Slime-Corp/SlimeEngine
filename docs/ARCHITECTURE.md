@@ -400,13 +400,13 @@ lists every dependency.
   crate, which `scripts/check.sh` checks: its host gives it a device, its queue and an encoder,
   which the host submits; not on the renderer, which draws no interface
   ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). Its features
-  `vulkan`, which `uwui-desktop` turns on for Linux, `d3d12` and `metal`, which no program turns on
-  yet, reach the GPU without wgpu, through ash, windows and objc2-metal
+  `vulkan` and `metal`, which `uwui-desktop` turns on for Linux and for macOS, and `d3d12`, which no
+  program turns on yet, reach the GPU without wgpu, through ash, objc2-metal and windows
   ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)). The engine draws
   through it from `slime-app`'s bridge alone, which lends it the device through `slime-gfx`'s door.
-- `uwui-desktop`, uwui's desktop host, depends on `uwui`, `uwui-render`, `ash` on Linux and wgpu
-  elsewhere, and its platform layer, and on no engine crate but `slime-color` and `slime-input`:
-  `slime-input` leaves with uwui, which
+- `uwui-desktop`, uwui's desktop host, depends on `uwui`, `uwui-render`, `ash` on Linux, objc2's
+  crates on macOS and wgpu on Windows, and its platform layer, and on no engine crate but `slime-color`
+  and `slime-input`: `slime-input` leaves with uwui, which
   gets a colour of its own before the move, `slime-color` staying in the engine
   ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md));
   no crate of the workspace depends on it, so that the engine's programs build none of uwui's
@@ -2859,8 +2859,8 @@ line costs, the same kind of allocator
 Windows' API that read the host's clock, the performance counter, its frequency and the unbiased
 interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)). `uwui-desktop`:
 its surface made on the window's raw handles, which its platform layer keeps alive until the
-device and its surface are dropped, and on Linux every call of its half that speaks Vulkan
-(`crates/uwui-desktop/src/gpu/vulkan`); `uwui-render`, with its features `vulkan`, `d3d12`
+device and its surface are dropped, and every call of its half that speaks Vulkan, on Linux, or
+Metal, on macOS (`crates/uwui-desktop/src/gpu/vulkan`, `gpu/metal`); `uwui-render`, with its features `vulkan`, `d3d12`
 and `metal`: its calls to Vulkan, to Direct3D 12 and to Metal, on the device that its host lends; `uwui-windowing`: on Linux, its calls to libxkbcommon, loaded
 at run time; on Windows, its calls to Win32, its window procedure and the window's state that it
 reaches; on macOS, its calls to AppKit and the main run loop, and the methods of the view, the

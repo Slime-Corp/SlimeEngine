@@ -1719,21 +1719,69 @@ fn it_draws_again_after_losses_while_its_border_is_dragged() {
     assert_eq!(example.ended(), ENDED);
 }
 
+/// How many windows come and go before the memory is first read, then until it is read again.
+const FIRST: u32 = 4;
+const THEN: u32 = 12;
+
+/// Opens and closes windows of `example`, one after the other, the first of them numbered `number`,
+/// `meanwhile` run while each is open: [`FIRST`], then [`THEN`]. By how many bytes the program's memory
+/// grew over the latter, and the frame that each of them had.
+fn come_and_go(
+    example: &mut Example,
+    number: u32,
+    meanwhile: impl Fn(&mut Example),
+) -> (u64, Frame) {
+    let opened = example.frame();
+    let mut frame = opened;
+    let mut read = Vec::new();
+    for come in 1..=FIRST + THEN {
+        let number = number + come - 1;
+        example.command("window", &format!("opened window {number}"));
+        let other = within_patience(|| {
+            let other = frames_of(example.pid).into_iter().find(|at| *at != opened);
+            frame = other.unwrap_or(frame);
+            other.is_some()
+        });
+        assert!(other, "window {number} did not show");
+        meanwhile(example);
+        example.command(
+            &format!("close {number}"),
+            &format!("closing window {number}"),
+        );
+        assert_eq!(example.line("the close"), format!("window {number} closed"));
+        assert!(within_patience(|| frames_of(example.pid) == [opened]));
+        if come == FIRST || come == FIRST + THEN {
+            // What the system frees later.
+            std::thread::sleep(Duration::from_secs(3));
+            read.push(footprint(example.pid));
+        }
+    }
+    println!("memory: {read:?} bytes after {FIRST} windows then {THEN} more");
+    (read[1].saturating_sub(read[0]), frame)
+}
+
+/// The windows closed are small beside the one that changes size: an image kept of each would go unseen
+/// in what those changes may leave, so that closing is measured alone first.
 #[test]
 fn windows_opened_resized_and_closed_leave_no_image_in_memory() {
-    /// How many windows come and go before the memory is first read, then until it is read again.
-    const FIRST: u32 = 4;
-    const THEN: u32 = 12;
     park_mouse();
     let mut example = Example::open("memory");
     let opened = example.frame();
-    let mut read = Vec::new();
-    for number in 1..=FIRST + THEN {
-        example.command("window", &format!("opened window {number}"));
-        assert!(
-            within_patience(|| frames_of(example.pid).len() == 2),
-            "window {number} did not show"
-        );
+    let bytes = |width: f64, height: f64| width * height * scale().powi(2) * 4.0;
+
+    // Each open for as long as it draws what it shows.
+    let drawn = |_: &mut Example| std::thread::sleep(Duration::from_millis(300));
+    let (grown, closed) = come_and_go(&mut example, 1, drawn);
+    // Half of the three images that a layer has at most. Not less: at each turn of what follows, the
+    // memory grew by 240 to 350 KB on hosted Macs, about one image of theirs, of whatever that is.
+    let limit = f64::from(THEN) * bytes(closed.width, closed.height) * 1.5;
+    println!("closed: {grown} bytes more, of {limit} allowed");
+    assert!(
+        (grown as f64) < limit,
+        "{grown} bytes more after {THEN} windows closed, each {closed:?}"
+    );
+
+    let (grown, _) = come_and_go(&mut example, FIRST + THEN + 1, |example| {
         example.command("maximize", "maximizing");
         let larger = |frame: &Frame| frame.width > opened.width;
         assert!(
@@ -1745,25 +1793,13 @@ fn windows_opened_resized_and_closed_leave_no_image_in_memory() {
             within_patience(|| frames_of(example.pid).contains(&opened)),
             "the first window is not restored"
         );
-        example.command(
-            &format!("close {number}"),
-            &format!("closing window {number}"),
-        );
-        assert_eq!(example.line("the close"), format!("window {number} closed"));
-        assert!(within_patience(|| frames_of(example.pid) == [opened]));
-        if number == FIRST || number == FIRST + THEN {
-            // What the system frees later.
-            std::thread::sleep(Duration::from_secs(3));
-            read.push(footprint(example.pid));
-        }
-    }
+    });
     // Zoomed, the window is about as large as the display.
     let display = CGDisplayBounds(CGMainDisplayID()).size;
-    let image = display.width * display.height * scale().powi(2) * 4.0;
-    let grown = read[1].saturating_sub(read[0]);
-    println!("memory: {read:?} bytes after {FIRST} windows then {THEN} more, an image {image}");
+    let limit = f64::from(THEN) * bytes(display.width, display.height) / 2.0;
+    println!("resized: {grown} bytes more, of {limit} allowed");
     assert!(
-        (grown as f64) < f64::from(THEN) * image / 2.0,
+        (grown as f64) < limit,
         "{grown} bytes more after {THEN} windows and changes of size"
     );
     signal(example.pid, libc::SIGTERM);

@@ -5,12 +5,18 @@
 use std::time::{Duration, Instant};
 
 use objc2::rc::Weak;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, NSObject};
+use objc2::{AnyThread, DefinedClass, define_class, msg_send};
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceSRGB};
-use objc2_metal::{MTLCommandBufferStatus, MTLEvent, MTLPixelFormat, MTLSharedEvent, MTLTexture};
+use objc2_foundation::NSError;
+use objc2_metal::{
+    MTLCommandBufferError, MTLCommandBufferErrorDomain, MTLCommandBufferStatus, MTLDrawable,
+    MTLEvent, MTLPixelFormat, MTLSharedEvent, MTLTexture,
+};
 use objc2_quartz_core::{CAMetalLayer, CATransaction};
 use uwui::host::{TargetId, TargetSize};
 use uwui::tree::{Element, RootSettings, Ui};
+use uwui_render::metal::MAX_DRAWS_IN_FLIGHT;
 
 use super::super::{Configured, Taken};
 use super::open::{FRAMES, PATIENCE};
@@ -23,6 +29,54 @@ const LONGEST: Duration = Duration::from_secs(60);
 
 type Event = Retained<ProtocolObject<dyn MTLSharedEvent>>;
 type Commands = Retained<ProtocolObject<dyn MTLCommandBuffer>>;
+
+define_class!(
+    /// Stands in for the commands of a frame, in front of Metal's own, which the GPU draws: once they have
+    /// ended, it says that they failed, for the reason that it holds.
+    // SAFETY: `NSObject` asks nothing of its subclasses, and this one does not implement `Drop`.
+    #[unsafe(super(NSObject))]
+    #[ivars = (Commands, MTLCommandBufferError)]
+    struct Failing;
+
+    /// All that the host asks of the commands that it has recorded.
+    impl Failing {
+        #[unsafe(method(presentDrawable:))]
+        fn present(&self, drawable: &ProtocolObject<dyn MTLDrawable>) {
+            self.ivars().0.presentDrawable(drawable);
+        }
+
+        #[unsafe(method(commit))]
+        fn commit(&self) {
+            self.ivars().0.commit();
+        }
+
+        #[unsafe(method(status))]
+        fn status(&self) -> MTLCommandBufferStatus {
+            match self.ivars().0.status() {
+                MTLCommandBufferStatus::Completed => MTLCommandBufferStatus::Error,
+                before => before,
+            }
+        }
+
+        #[unsafe(method_id(error))]
+        fn error(&self) -> Option<Retained<NSError>> {
+            // SAFETY: a constant of Metal's, live as long as the program.
+            let domain = unsafe { MTLCommandBufferErrorDomain };
+            Some(NSError::new(self.ivars().1.0 as isize, domain))
+        }
+    }
+);
+
+impl Failing {
+    /// What stands in for `own`, which fail for `reason`.
+    fn commands(own: Commands, reason: MTLCommandBufferError) -> Commands {
+        let this = Self::alloc().set_ivars((own, reason));
+        // SAFETY: the initializer of `NSObject`, which takes nothing.
+        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        // SAFETY: it answers all that is asked of a command buffer from here on, and nothing is lent.
+        unsafe { Retained::cast_unchecked(this) }
+    }
+}
 
 /// What is drawn: a few words.
 struct Words {
@@ -61,6 +115,20 @@ impl Words {
         chain.present(device, image);
         assert!(!device.lost());
         size
+    }
+
+    /// Draws a frame into the next image of `chain`, which the GPU will fail for `reason`.
+    fn draw_failing(
+        &self,
+        device: &mut Device,
+        chain: &mut Chain,
+        reason: MTLCommandBufferError,
+    ) -> Image {
+        let mut image = take(device, chain);
+        self.draw(device, &mut image);
+        let frame = image.drawn.as_mut().expect("just drawn");
+        frame.commands = Failing::commands(Retained::clone(&frame.commands), reason);
+        image
     }
 }
 
@@ -323,9 +391,70 @@ fn a_device_let_go_while_the_gpu_is_late_leaves_its_frames_to_end_by_themselves(
     words.show(&mut device, &mut chain);
 }
 
+/// More frames in a row than the renderer keeps, of two draws each, so that the next one would be refused
+/// if what the others held were not taken back.
+#[test]
+fn a_shortage_of_memory_that_lasts_neither_loses_the_device_nor_keeps_what_its_frames_held() {
+    let words = Words::new();
+    let (mut device, mut chain) = open();
+    words.show(&mut device, &mut chain);
+    let failures = MAX_DRAWS_IN_FLIGHT as u64 / 2 + 1;
+    for failure in 0..failures {
+        let short = MTLCommandBufferError::OutOfMemory;
+        let image = words.draw_failing(&mut device, &mut chain, short);
+        chain.present(&device, image);
+        assert!(all_end(&device), "lost at the failure {failure}");
+        assert!(chain.failed(), "its window is to be drawn again");
+        assert!(!chain.failed(), "told once");
+        assert_eq!(device.open.finished(), 1, "a frame that failed is not told");
+    }
+    words.show(&mut device, &mut chain);
+    assert!(all_end(&device));
+    assert!(!chain.failed());
+    assert_eq!(device.open.finished(), failures + 2);
+}
+
+#[test]
+fn a_failed_image_is_drawn_again_only_where_its_window_shows_it() {
+    let words = Words::new();
+    let (mut device, mut chain) = open();
+    let mut other = another(&device);
+    let slow = MTLCommandBufferError::Timeout;
+
+    let replaced = words.draw_failing(&mut device, &mut chain, slow);
+    chain.present(&device, replaced);
+    words.show(&mut device, &mut chain);
+    words.show(&mut device, &mut other);
+    let discarded = words.draw_failing(&mut device, &mut other, slow);
+    assert!(!other.discard(discarded));
+    assert!(all_end(&device));
+    assert!(!chain.failed() && !other.failed());
+
+    let shown = words.draw_failing(&mut device, &mut chain, slow);
+    chain.present(&device, shown);
+    assert!(all_end(&device));
+    assert!(chain.failed() && !other.failed());
+}
+
+#[test]
+fn a_frame_that_failed_as_its_gpu_went_loses_the_device() {
+    let words = Words::new();
+    for gone in [
+        MTLCommandBufferError::DeviceRemoved,
+        MTLCommandBufferError::AccessRevoked,
+    ] {
+        let (mut device, mut chain) = open();
+        let image = words.draw_failing(&mut device, &mut chain, gone);
+        chain.present(&device, image);
+        assert!(!all_end(&device));
+        assert!(device.lost(), "{gone:?}");
+        assert!(!chain.failed(), "the next device draws every window again");
+    }
+}
+
 /// The GPU that the environment's other choice names draws too.
 #[test]
-fn the_gpu_that_drives_the_display_draws() {
+fn the_fastest_gpu_draws() {
     let words = Words::new();
     let window = Window::nowhere(CAMetalLayer::new());
     let (mut device, mut chain) =

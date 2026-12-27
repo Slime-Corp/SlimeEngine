@@ -7133,3 +7133,22 @@ and the GPU had been quiet for six seconds; other sessions used the machine that
   leave the checks out.
 
 Not measured: a phone, an integrated GPU, and the GPUs of NVIDIA and Intel.
+
+## uwui's windows drawn by Metal itself, on GitHub's virtual Macs
+
+What uwui's desktop host gains without wgpu on macOS (ADR-0400), on 2026-12-27: `uwui-desktop`'s example
+`application`, in release, on GitHub's machines `macos-26` and `macos-15`. Their GPU is a virtual one, which
+passes the work on to the machine's own: these figures say nothing of a real Mac's speed. The program of
+`79e844f2`, by wgpu, and that of `72d92341` ran in turn, once uncounted, then five times each. The middle of the
+five:
+
+| | macOS 26, by wgpu | By Metal itself | macOS 15, by wgpu | By Metal itself |
+|---|---|---|---|---|
+| First image given to macOS, from the program's start | 331.6 ms, from 268.4 to 456.4 | 161.6 ms, from 146.7 to 197.9 | 263.2 ms, from 214.2 to 397.1 | 117.4 ms, from 68.6 to 154.4 |
+| Memory at rest, resident | 81.9 MiB | 76.9 MiB | 61.8 MiB | 55 MiB |
+| Memory at rest, the program's own (footprint) | 20.9 MiB | 18.3 MiB | 19.5 MiB | 14.6 MiB |
+
+On macOS 26, both windows show the same image to the pixel, each of the five times. On macOS 15, some 1,700
+pixels differ, by 5 of 255 at most, and not the same ones each time: all lie on the thin line that macOS draws
+along the window's edge and its round corners, where a single image's pixels already vary by as much from one
+to the next. Within that line, both images are the same.

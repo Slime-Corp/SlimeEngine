@@ -1,5 +1,5 @@
 //! The host's device and its windows' surfaces on wgpu, where uwui calls no graphics interface of
-//! the system's yet: Direct3D 12 on Windows, Metal on macOS
+//! the system's yet: Direct3D 12 on Windows
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`).
 //!
 //! The device is opened with wgpu's hint `MemoryHints::MemoryUsage`, whose allocator reserves

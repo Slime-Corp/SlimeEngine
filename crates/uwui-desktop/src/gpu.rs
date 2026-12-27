@@ -64,6 +64,8 @@
 //!   - `fn last_present(&self) -> Option<u32>` and `fn reading(&self) -> Option<Result<Reading,
 //!     Disjoint>>`: the last present's number, and what the interface tells of the images shown
 //!     (`crate::statistics`); none where it tells nothing.
+//!   - `fn failed(&self) -> bool`, Metal's alone: whether the GPU failed the image presented last, as
+//!     [`Surface::failed`] tells it. Elsewhere a device that fails a frame is lost.
 //! - `Image`: an image taken.
 //!
 //! A chain may be dropped while its frames are in flight, before its device and before its window's
@@ -436,6 +438,20 @@ impl Surface {
                 None
             }
         }
+    }
+
+    /// Whether the GPU failed the image that the window shows, by what [`Device::lost`] heard last: told
+    /// once, and the image is to be drawn again.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn failed(&self) -> bool {
+        self.chain.failed()
+    }
+
+    /// Never: a device that fails a frame is lost.
+    #[cfg(not(target_os = "macos"))]
+    #[expect(clippy::unused_self, reason = "Metal's fails a frame and goes on")]
+    pub(crate) fn failed(&self) -> bool {
+        false
     }
 
     /// Whether the surface is given up, and must be made again ([`Surface::make_again`]).

@@ -963,14 +963,15 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Until then a host reads the time of its whole command buffer, `GPUStartTime` and `GPUEndTime`; `tests/canvas_times.rs`, which measures the paths by hand on Linux, does not run on a Mac.
   Followed by the track that takes wgpu out of uwui.
 - **uwui drawn with Metal itself has run on GitHub's virtual Macs alone** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
-  No real card has drawn it, and its speed and its memory are not measured.
+  No real card has drawn it, and its speed and its memory are not measured there.
   macOS 15 also runs on Macs with Intel's processors, some with an AMD card whose memory is its own: CI has one with Intel's processor, whose virtual GPU says so of its memory, but which is neither Intel's nor AMD's.
   GitHub said in 2025 that it keeps this machine, `macos-15-intel`, until August 2027.
-  No GPU has failed a frame in a test: an object stands in for the encoder of the copies, and loses them.
+  No GPU has failed a frame in a test: an object stands in for the encoder of the copies, and loses them; in the desktop host's tests, one stands in for the frame's commands, and says that they failed.
+  That host hears of such a frame at its next turn, mostly the display's next refresh: where the GPU fails it later, a window that came to rest shows what the GPU left until its next event. A block of Metal's (`addCompletedHandler:`) would wake it, by the crate named in the next item.
   uwui's desktop host draws its windows on macOS with it; its checks by hand, on a Mac with two GPUs and one with a GPU outside it, wait for such a machine.
 - **uwui's desktop host is not told that a GPU outside the Mac is about to go** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   Metal tells it through a block that the program gives it as it lists the GPUs (`MTLCopyAllDevicesWithObserver`): the crate of blocks, `block2`, which ctrlc brings already, would become a dependency of the host's own.
-  The host learns that the GPU is gone from the first frame that fails there, or the first image that the window's layer does not give, and draws the next one on another: the frame between shows late, and a window at rest keeps its last image. No machine has shown it. By default the host draws on such a GPU only where it is the last one, or where `UWUI_POWER_PREFERENCE=high` asks the one that drives the display.
+  The host learns that the GPU is gone from the first frame that fails there, or the first image that the window's layer does not give, and draws the next one on another: the frame between shows late, and a window at rest keeps its last image. No machine has shown it. By default the host draws on such a GPU only where it is the last one; with `UWUI_POWER_PREFERENCE=high`, also where it drives the main display, or where the Mac's own are all integrated.
   Followed by the track that takes wgpu out of uwui.
 - **CI turns off one check of Metal's validation of shaders, how textures are used** (`MTL_SHADER_VALIDATION_TEXTURE_USAGE`, `.github/workflows/ci.yml`): in a virtual Mac on macOS 26, it finds fault with every texture that a shader reads, a right program's included (seen on macOS 26.7.3, not on macOS 15), until Apple mends it.
   On the Mac with Intel's processor, that validation is off whole: its virtual GPU gives no argument encoder, with which the validation begins each pass, and the program stops there without a word (macOS 15.7.9).
@@ -1390,10 +1391,10 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   Its crash reports and tallies are in `~/.local/state`, as on Linux, not in `~/Library/Application Support`, where macOS's own applications keep theirs (`crates/uwui-desktop/src/crash.rs`): a decision for uwui's packaging for macOS.
 - **The test of the system menu on uwui's bar may find it still open after Escape on Windows** ([ADR-0334](adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md)).
   `uwuis_bar_moves_maximizes_restores_minimizes_and_closes_the_window` (`crates/uwui-desktop/tests/windows.rs`) taps Escape as soon as Windows says that the thread is in a menu. It failed so once, in CI's `windows (host)` on 2026-12-24, on `459f4ecb`; the same code of the program had passed on the commit before, and passed when run again. The key may come before the menu reads any: not verified. Followed by whoever changes the bar on Windows next.
-- **CI's `macos` job may fail without having run** ([ADR-0338](adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md)).
+- **CI's macOS jobs may fail without having run** ([ADR-0338](adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md)).
   GitHub gives up a job that found no Mac in 15 minutes: of eight asked of `macos-15` on 2026-12-24, five.
   It is run again by hand (`CONTRIBUTING.md`, "Checks"), and a red that is expected may hide a real one.
-  Asked again the same day for M6d.7d2a, the machines came after 1 to 20 minutes, or not at all; on 2026-12-25, for M6d.7d2b, after 1 to 15 minutes, or not at all for some four in ten: no exception. Followed by whoever next changes that job.
+  Asked again the same day for M6d.7d2a, the machines came after 1 to 20 minutes, or not at all; on 2026-12-25, for M6d.7d2b, after 1 to 15 minutes, or not at all for some four in ten: no exception. Followed by whoever next changes those jobs.
 - **The whole check needs Nix** ([ADR-0292](adr/0292-a-quick-check-without-nix-when-contributions-open.md)).
   `scripts/check.sh` stops without `SLIME_LAVAPIPE_ICD`; images of reference are strict for any adapter named llvmpipe (`examples/common/reference_image.rs`), so another Mesa's lavapipe may fail them (not tried); on macOS, the engine's examples draw only with `WGPU_BACKEND=metal`.
   A contributor without Nix runs cargo's commands by hand, as `CONTRIBUTING.md` says.

@@ -286,6 +286,7 @@ jobs:
   # the machine's display. It draws with Metal itself, on the machine's paravirtual device. On
   # macOS 26, and each week on the oldest that uwui supports, macOS 15
   # (docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
+  # uwui-render's tests are `macos-metal`'s, below, so that each job keeps within the owner's 20 minutes.
   # Clippy for macOS runs in the Linux `lint` job.
   macos:
     runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
@@ -294,23 +295,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
+      # `uwui-[!r]*`: every crate of uwui's but uwui-render, whose tests of Metal, which the host turns on,
+      # refuse to run without Metal's validation: it would slow the host that the next step measures.
       - name: Tests
-        run: cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --no-fail-fast
+        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --no-fail-fast
       # On the example that the step above built, the same packages and features, so that nothing is
       # built twice; one test at a time, for they share the machine's mouse.
       - name: The application in a window
-        run: cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
-      # What the host itself asks of Metal (ADR-0400), under its validation of calls, which stops the
-      # program at the first wrong one, its warnings among them: its tests without a window, then the
-      # example in a window, at rest and as it is resized, its device and its surface lost. Apart from
-      # the step above, whose tests of rest and of the display's rate measure the host as it runs.
-      - name: The host's windows under Metal's validation
-        env:
-          MTL_DEBUG_LAYER: 1
-          MTL_DEBUG_LAYER_WARNING_MODE: assert
-        run: |
-          cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --lib -- --nocapture gpu::metal
-          cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture it_draws_again_after
+        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
+
+  # What uwui draws with Metal itself (ADR-0400), checked by Metal's validation, on the same machines as
+  # `macos`: all the tests of uwui-render, then what its desktop host asks of Metal.
+  macos-metal:
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the toolchain pinned in rust-toolchain.toml
+        run: rustup toolchain install
       # uwui's canvas and display lists drawn with Metal itself, without wgpu in the build, then
       # compared with wgpu's (ADR-0400): under Metal's validation of calls, which stops the program at
       # the first wrong one, and of shaders. Its warnings stop the program too, but for the
@@ -326,6 +328,22 @@ jobs:
         run: |
           MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast
           cargo test -p uwui-render --features metal --locked --test canvas_both --test drawing_both -- --nocapture
+      - name: The canvas and the display lists drawn with wgpu
+        if: ${{ !cancelled() }}
+        run: cargo test -p uwui-render --locked --no-fail-fast
+      # The host under the validation of calls, which stops the program at the first wrong one, its
+      # warnings among them: its tests without a window, then its example in a window, at rest and as it
+      # is resized, its device and its surface lost. The tests of `macos` measure the same example at
+      # rest and at the display's rate, as it runs without validation.
+      - name: The desktop host's windows drawn with Metal itself
+        if: ${{ !cancelled() }}
+        env:
+          MTL_DEBUG_LAYER: 1
+          MTL_DEBUG_LAYER_WARNING_MODE: assert
+        run: |
+          cargo test -p uwui-desktop --features agents --locked --lib -- --nocapture gpu::metal
+          cargo build -p uwui-desktop --features agents --locked --example application
+          cargo test -p uwui-desktop --features agents --locked --test macos -- --test-threads=1 --nocapture it_draws_again_after
       # Apple's compiler writes again the library that the crate keeps, from the source beside it: the
       # same bytes, for one version of Xcode, which both machines have. It runs even when a test
       # above failed: a shader changed without its library fails them all, and this step writes the
@@ -346,9 +364,9 @@ jobs:
           path: crates/uwui-render/src/metal/canvas.metal*
           retention-days: 14
 
-  # uwui's canvas and display lists drawn with Metal itself, as above, on a Mac with Intel's processor:
-  # the one machine here that builds for x86_64 on macOS, and whose GPU says that it has a memory of
-  # its own, as AMD's have, so that the renderer's buffers are managed ones. It has macOS 15, the
+  # What uwui draws with Metal itself, but in a window, on a Mac with Intel's processor: the one
+  # machine here that builds for x86_64 on macOS, and whose GPU says that it has a memory of its
+  # own, as AMD's have, so that the renderer's buffers are managed ones. It has macOS 15, the
   # oldest that uwui supports. Metal validates the calls alone: its validation of shaders stops the
   # program there, on a virtual GPU whose driver gives no argument encoder. The comparisons leave out
   # the sRGB targets, which wgpu views in a way that this validation refuses.
@@ -365,6 +383,12 @@ jobs:
         run: |
           MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast
           cargo test -p uwui-render --features metal --locked --test canvas_both --test drawing_both -- --nocapture
+      - name: The desktop host's images drawn with Metal itself
+        if: ${{ !cancelled() }}
+        env:
+          MTL_DEBUG_LAYER: 1
+          MTL_DEBUG_LAYER_WARNING_MODE: assert
+        run: cargo test -p uwui-desktop --locked --lib -- --nocapture gpu::metal
 
   # Clippy on Windows, and the programs that CI publishes, built in release and run.
   windows-release:
