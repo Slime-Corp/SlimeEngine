@@ -49,8 +49,14 @@ leaves both.** For uwui, all four are drawn now, beside the work in progress:
 | Metal | macOS | the same; iOS and tvOS after the 1.0, as planned |
 | The browser's WebGPU | the web | its drawing, the same; the page around it at uwui's Stage 5b |
 
-**Bindings alone stay dependencies:** thin crates that name a system's functions, as `ash` for Vulkan, which Yuna
-chose too. Each of the others is put to the owner by the milestone that needs it.
+**Bindings alone stay dependencies:** thin crates that name a system's functions. All are in `Cargo.lock` already:
+
+| Interface | Binding |
+|---|---|
+| Vulkan | `ash`, which Yuna chose too |
+| Direct3D 12 | `windows`, Microsoft's, which uwui's hosts use already |
+| Metal | `objc2-metal`, of the family that uwui's windows on macOS use |
+| WebGPU | `wasm-bindgen`, and a small JavaScript module of uwui's own |
 
 **One boundary, inside uwui's renderer:** the few things that its canvas asks, buffers, images, passes and a small
 set of pipelines. It is no general layer over the GPU. A host sees one type alone for each interface: what it
@@ -89,8 +95,16 @@ Stage 9c keeps what they open: several queues, mesh shaders, upscalers.
 
 **Shaders stay written in WGSL,** which the browser takes as it is. For Vulkan, `naga`, which wgpu brings already,
 translates them as uwui is built, and enters no program. A development build may hold it, to reload the canvas's
-shader. Direct3D 12 and Metal need a compiler more: which one, and whether `naga` stays, are put to the owner
-before their milestones. So is how a program gives a shader of its own.
+shader. On Direct3D 12 and Metal, what `naga` writes is compiled ahead by the system's own compiler, and the result
+kept in the repository, since neither compiler runs where uwui is built from Linux. CI compiles again on Windows
+and macOS and fails if what is kept is stale. No program ships a compiler, nor compiles a shader as it starts.
+
+- Direct3D 12: FXC, part of Windows, whose code every GPU of Direct3D 12 takes. On the engine's scene its code took
+  about twice DXC's time ([ADR-0066](0066-shipping-dxc-beside-the-programs.md)): the canvas is measured with both
+  before FXC is kept.
+- Metal: Apple's `metal`, on macOS.
+
+How a program gives a shader of its own is put to the owner before the first that asks it.
 
 **On Windows, uwui draws with Direct3D 12 alone:** `WGPU_BACKEND` goes with wgpu.
 
@@ -123,6 +137,9 @@ Stage 5b; Yuna's interface, which no longer needs a layer over wgpu.
   to reconcile after.
 - **Metal after the 1.0, WebGPU with Pluto on the web:** 6 milestones less now, but no window on macOS once wgpu has
   left, and a boundary closed before the browser, which answers later and never at once, has been tried on it.
+- **`web-sys` for WebGPU:** typed by Rust, but it asks an unstable option of every program that builds uwui, or some
+  19,800 lines copied into uwui, as wgpu does.
+- **DXC for the canvas:** faster code perhaps, but no GPU whose driver lacks shader model 6.
 - **The engine at its Stage 9c, as planned:** its port onto a uwui without wgpu would need a device of wgpu's lent
   as raw handles, a bridge to throw away.
 
@@ -132,6 +149,7 @@ Stage 5b; Yuna's interface, which no longer needs a layer over wgpu.
   left of them. The editor's port, its panels and 0.7 wait for the engine's 10 milestones more.
 - Four ways to draw are kept, each effect written once as a shader and checked four times.
 - Calls to Vulkan, Direct3D 12 and Metal are mostly `unsafe`, each block with its reason written.
+- The JavaScript module is checked by no compiler: tests in a browser alone hold it.
 - The faults of drivers that wgpu works around are uwui's to find. Cards of NVIDIA's and Intel's, checked nowhere
   today, matter more.
 - accesskit and rmcp alone move on both sides together.
