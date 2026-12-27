@@ -4,28 +4,32 @@ uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images 
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
 [ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, or its
-canvas alone with Vulkan itself ("Features", below). With wgpu, its host gives it a device, its
-queue and an encoder that it records its passes into and that the host submits, as egui-wgpu takes
-them ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The
-engine lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s
+canvas alone with Vulkan or Metal itself ("Features", below). With wgpu, its host gives it a device,
+its queue and an encoder that it records its passes into and that the host submits, as egui-wgpu
+takes them ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
+The engine lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s
 guarded door.
 
 ## Features
 
 wgpu is to leave uwui, one graphics interface of a system's after another
 ([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)). Until
-then, a feature brings each path, and the two can be built together:
+then, a feature brings each path, and the paths can be built together:
 
 - `wgpu`, on by default: the canvas and the display lists.
 - `vulkan`, off by default: the module `vulkan`, which draws the canvas with Vulkan itself. The
   crate then builds without wgpu, by `--no-default-features --features vulkan`. Display lists, with
   the glyphs' atlas, and a shader replaced while the program runs are wgpu's alone.
+- `metal`, off by default: the module `metal`, which draws the canvas with Metal itself, on macOS
+  15 or later, and as `vulkan` does without wgpu. On another system, the feature changes nothing.
 - `gles`: wgpu's GL backend, for the tests alone.
 
 What a canvas is and how its items become bytes, runs of one image and a frame's values is written
-once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu, and
-`src/vulkan.rs` with Vulkan, by the same shader: with Vulkan, `build.rs` turns it from WGSL into
-SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program.
+once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu,
+`src/vulkan.rs` with Vulkan, and `src/metal.rs` with Metal, by the same shader, and no compiler of
+shaders enters the program but wgpu's: with Vulkan, `build.rs` turns the shader from WGSL into
+SPIR-V, the form that Vulkan reads; with Metal, the crate holds the library that Apple's compiler
+made of it, kept in `src/metal` ("The shader kept for Metal", below).
 
 ## Role
 
@@ -58,10 +62,11 @@ SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the pr
   memory, the glyphs that no draw asked for the longest leaving first.
 - Gives a display list's images, which it names by keys, as the program that draws it resolves
   them: views of textures, or of targets that a view drew, which the program holds.
-- With Vulkan, records into the command buffers that its host lends and submits, and keeps what each
-  draw reads until its host says that the GPU has finished its frame: a steady frame allocates no
-  memory of the GPU's, and the renderer never waits. The rustdoc of the module `vulkan` is the
-  contract: who submits, who waits, when memory is used again, and what the host keeps.
+- With Vulkan or Metal, records into the command buffers that its host lends and submits, and keeps
+  what each draw reads until its host says that the GPU has finished its frame: a steady frame
+  allocates no memory of the GPU's, and the renderer never waits. The rustdoc of the module,
+  `vulkan` or `metal`, is the contract: who submits, who waits, when memory is used again, and what
+  the host keeps.
 - With wgpu, checks what it creates in error scopes of its own: memory that runs out for its
   buffers, textures and queries is its `Error`, and so is a shader or a pipeline refused, the
   pipeline it had kept; wgpu gives the device up when memory runs out for its other objects, which
@@ -108,12 +113,17 @@ SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the pr
   into the command buffer of a `vulkan::DrawContext`, which numbers the host's frame and says the
   last one that the GPU finished; `abandon(frame)` takes back a frame that is never submitted. All
   three are `unsafe`: Vulkan checks nothing of what a host gives.
+- `metal::CanvasRenderer` does the same with Metal, by the same three functions, on a
+  `metal::LentDevice`: the host's device, a pointer to Metal's object, as are the command buffer,
+  the images and the target. `metal::ended(commands)` says what became of a frame once the GPU has
+  ended it.
 
 ## A lost device
 
 With Vulkan, the driver tells the host, which submits, and the renderer where it asks for an object:
-`Error::DeviceLost`. With either interface, the host drops the renderer and makes another on a new
-device.
+`Error::DeviceLost`. Metal says nothing as a frame is recorded: the command buffer of a frame that
+failed says why, and `metal::ended` reads which failures are the device's end. With any interface,
+the host drops the renderer and makes another on a new device.
 
 wgpu cannot be asked whether a device is lost, and `uwui-render` sets no callback to learn it: its
 host does. On a lost device, wgpu makes invalid objects without a word, and drops the errors of the
@@ -127,7 +137,7 @@ ignores them once the device is lost, as `tests/common/mod.rs` does.
 ## Tests
 
 The tests draw on a bare device that they open themselves, as a host that is not the engine does.
-The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same expected values:
+The canvas's tests, `tests/canvas/mod.rs`, run on every interface, with the same expected values:
 
 - `tests/canvas_wgpu.rs` holds them on wgpu, whose device `tests/common/mod.rs` opens, its requests
   read with a waker that does nothing, beside what wgpu's path alone has: a shader replaced, a lost
@@ -139,8 +149,17 @@ The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same
   installed, it checks every call, its synchronization included, and any message fails the test;
   `scripts/check.sh` names its folder to the loader by `VK_ADD_LAYER_PATH`, from the development
   shell's `SLIME_VULKAN_LAYERS`;
-- `tests/canvas_both.rs` draws every kind of item on both, compares the bytes, and says how many
-  differ: none on lavapipe.
+- `tests/canvas_metal.rs` holds them on Metal, whose device `tests/common/on_metal.rs` opens with
+  objc2-metal, beside its contract's, the same as Vulkan's: the calls are refused by an object that
+  stands in front of Metal's (`tests/common/refusals_metal.rs`). Metal's validation layer checks
+  every call and stops the program at the first that is wrong, or that sets what is set already or
+  what no draw reads, of which it only warns otherwise: the tests fail where it is not on. With
+  Metal's validation of shaders on too, what it reports of a frame, a read past a buffer, fails its
+  test. In a virtual Mac on macOS 26, it finds fault with every texture read:
+  `MTL_SHADER_VALIDATION_TEXTURE_USAGE=0` turns that one check off, as CI does;
+- `tests/canvas_both.rs` draws every kind of item with wgpu and with the system's own interface,
+  Vulkan, or Metal on macOS, compares the bytes, and says how many differ: none on lavapipe. Metal's
+  layer lets its warnings go there, for wgpu sets again what is set.
 
 `tests/drawing.rs` draws display lists with wgpu: texts in every writing system, a tree of elements,
 and a lost device. The engine's bridge draws through the door in `slime-app`'s tests.
@@ -148,6 +167,11 @@ and a lost device. The engine's bridge draws through the door in `slime-app`'s t
 ```sh
 cargo test -p uwui-render --features vulkan                        # both paths
 cargo test -p uwui-render --no-default-features --features vulkan  # Vulkan without wgpu
+
+# On a Mac, under Metal's validation: Metal without wgpu, then compared with wgpu.
+export MTL_DEBUG_LAYER=1 MTL_SHADER_VALIDATION=1
+MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal
+cargo test -p uwui-render --features metal --test canvas_both
 ```
 
 wgpu's device takes every limit its adapter offers, or WebGL2's when `UWUI_RENDER_LIMITS=webgl2`,
@@ -162,6 +186,21 @@ sRGB target, which it cannot draw into.
 The rustdoc holds the contracts: the canvas's and the atlas's figures, what is left out, the errors
 and panics.
 
+## The shader kept for Metal
+
+Apple's compiler of shaders runs on a Mac with Xcode alone. So that the crate builds for macOS
+without it, `src/metal` keeps what it wrote, `canvas.metallib`, beside the source that it read,
+`canvas.metal`, which naga writes from the WGSL. `tests/shader_metal.rs` fails, on every system,
+once the shader changes and the source kept is no longer what naga writes. One command writes both
+again, on a Mac:
+
+```sh
+cargo test -p uwui-render --no-default-features --features metal --test shader_metal -- --ignored
+```
+
+CI runs it with the version of Xcode that `.github/workflows/ci.yml` names, and fails if a file
+changes; it then gives the files that it wrote as an artifact, for who has no Mac.
+
 ## Dependencies
 
 `uwui`, whose display list and glyphs it draws; `slime-color`, the colors of the canvas's items,
@@ -169,7 +208,9 @@ encoded into sRGB as an sRGB target mixes them; thiserror, which derives its err
 its `wgpu` feature, wgpu, the workspace's version and features, the GPU it draws with and whose
 textures hold the atlas, and etagere, which places the glyphs in the atlas. With its `vulkan`
 feature, ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns
-the shader into SPIR-V.
+the shader into SPIR-V. With its `metal` feature, on macOS, objc2, objc2-foundation and objc2-metal,
+the names of Metal's classes. Its tests build naga too, which writes the source that the one kept for
+Metal is compared with.
 
 ## Must not
 
@@ -178,6 +219,6 @@ the shader into SPIR-V.
   checks it ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
 - With wgpu, set a callback or a handler on the device it is given, poll it, submit work, or keep
   the device, its queue or a view of a target from one draw to the next.
-- With Vulkan, open the library, a device or a window, submit, wait for the GPU, or show a type of
-  ash's in its public interface: raw handles alone cross
+- With Vulkan or Metal, open the library, a device or a window, submit, wait for the GPU, or show a
+  type of ash's or objc2's in its public interface: raw handles alone cross
   ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).

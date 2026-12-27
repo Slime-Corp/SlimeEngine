@@ -126,6 +126,8 @@ if runs lint; then
     # without wgpu, as its programs are to build it, then beside wgpu, for the test that compares both.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
+    # Its feature for Metal, which changes nothing but on macOS.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
@@ -156,6 +158,9 @@ if runs lint; then
         --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
     # Left out of `--all-targets` by its `test = false`.
     cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
+    # The canvas drawn with Metal itself (ADR-0400): without wgpu, then beside the other paths.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets --target aarch64-apple-darwin -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,metal --all-targets --target aarch64-apple-darwin -- -D warnings
 
     step "Rustdoc"
     # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).
@@ -165,6 +170,8 @@ if runs lint; then
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
     # The canvas drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400).
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
+    # And with Metal itself, on macOS.
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --no-default-features --features metal --target aarch64-apple-darwin
 
     step "Dependencies (licenses, advisories, sources)"
     cargo deny --locked check
@@ -188,14 +195,16 @@ if runs lint; then
         echo "uwui-render depends on the engine crates above"
         exit 1
     fi
-    # Drawing with Vulkan itself, it builds without wgpu, and the compiler of its shader enters no
-    # program (ADR-0400).
-    uwui_render_vulkan_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
-        --features vulkan -e normal --target all --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_vulkan_dependencies"; then
-        echo "uwui-render with Vulkan alone depends on the crates above"
-        exit 1
-    fi
+    # Drawing with Vulkan or Metal itself, it builds without wgpu, and no compiler of shaders enters
+    # the program; with Metal, none is built either (ADR-0400).
+    for path in vulkan:normal metal:normal,build; do
+        uwui_render_path_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
+            --features "${path%:*}" -e "${path#*:}" --target all --prefix none)
+        if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_path_dependencies"; then
+            echo "uwui-render with ${path%:*} alone depends on the crates above"
+            exit 1
+        fi
+    done
     # uwui-accesskit names no engine crate either, its tests none but slime-color, the color of a
     # color well, which leaves with uwui (ADR-0262).
     uwui_accesskit_dependencies=$(cargo tree --locked -p uwui-accesskit -e normal,dev --target all \
@@ -395,6 +404,9 @@ if runs headless; then
         cargo test --locked -p uwui-render --features vulkan --test canvas_both
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         cargo test --locked -p uwui-render --no-default-features --features vulkan
+    # The shader kept for Metal is still what naga writes: the one check of that path that needs no
+    # Mac. The others run in CI's macOS job.
+    cargo test --locked -p uwui-render --no-default-features --features metal --test shader_metal
 
     # A clock set is the one way short of a suspend to make the kernel cancel the notice of a
     # resume, and it needs root: CI's throwaway runners alone run it, never a person's machine

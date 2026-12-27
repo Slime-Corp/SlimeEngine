@@ -1,9 +1,9 @@
 //! What goes wrong in `uwui-render`, whatever graphics interface it draws with.
 
 /// An error of `uwui-render`: memory that runs out, an object that the device refuses, a shader or
-/// a pipeline among them, or, with Vulkan, a device lost. With wgpu, a device lost is never one of
-/// them: wgpu cannot be asked whether a device is lost, and on a lost device every creation seems to
-/// succeed and draws nothing; the host, which knows of the loss, reports it.
+/// a pipeline among them, or, with Vulkan or Metal, a device lost. With wgpu, a device lost is
+/// never one of them: wgpu cannot be asked whether a device is lost, and on a lost device every
+/// creation seems to succeed and draws nothing; the host, which knows of the loss, reports it.
 ///
 /// The enumeration is `#[non_exhaustive]`, as every public one of uwui's that may gain cases
 /// (`docs/adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md`): a host matches the cases that
@@ -19,8 +19,8 @@ pub enum Error {
         /// The label of the object.
         label: String,
     },
-    /// A shader module was refused, usually because its WGSL does not compile; Vulkan, whose shaders
-    /// are compiled with the crate, gives none.
+    /// A shader module was refused, usually because its WGSL does not compile; Vulkan and Metal,
+    /// whose shaders are compiled before the program runs, give none.
     #[error("shader `{label}` was rejected:\n{message}")]
     Shader {
         /// The label of the shader.
@@ -28,27 +28,28 @@ pub enum Error {
         /// wgpu's message, with the line and column of the error in the source.
         message: String,
     },
-    /// A render pipeline was refused, as Direct3D 12's shader compiler may refuse one whose
-    /// shader wgpu accepted, or a Vulkan driver's.
+    /// A render pipeline was refused, as Direct3D 12's shader compiler may refuse one whose shader
+    /// wgpu accepted, or a Vulkan driver's; or, with Metal, the library that holds its shader.
     #[error("render pipeline `{label}` was rejected:\n{message}")]
     Pipeline {
         /// The label of the pipeline.
         label: String,
-        /// The message of wgpu, or of what the Vulkan driver answered.
+        /// The message of wgpu or of Metal, or of what the Vulkan driver answered.
         message: String,
     },
     /// The device is lost, as Vulkan's driver answered: nothing was recorded, and nothing that this
     /// renderer drew comes back. Its host drops the renderer, opens a device again and makes
-    /// another.
+    /// another. Metal says it of a frame alone, once the GPU has ended it (`metal::ended`).
     #[error("the GPU device is lost")]
     DeviceLost,
     /// The device refused an object for a reason that is neither its memory nor its loss, or it
-    /// lacks what the renderer needs: nothing was created, and asking again gives the same.
+    /// lacks what the renderer needs: nothing was created, and asking again gives the same. Of a
+    /// frame that Metal ended in error (`metal::ended`), that frame alone is lost.
     #[error("the GPU refused `{label}`: {message}")]
     Refused {
         /// The label of what was refused.
         label: String,
-        /// What the Vulkan driver answered, or what the device lacks.
+        /// What the Vulkan driver or Metal answered, or what the device lacks.
         message: String,
     },
 }

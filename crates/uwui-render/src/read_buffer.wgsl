@@ -1,5 +1,6 @@
 // The canvas's store read from a storage buffer, where both stages of the device can read one:
-// appended to `canvas.wgsl` by `canvas/on_wgpu.rs`, and by `build.rs` for Vulkan.
+// appended to `canvas.wgsl` by `canvas/on_wgpu.rs`, by `build.rs` for Vulkan, and by
+// `tests/shader_metal.rs` for Metal.
 
 @group(0) @binding(1) var<storage, read> store: array<vec4<u32>>;
 

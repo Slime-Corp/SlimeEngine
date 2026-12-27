@@ -27,6 +27,32 @@ tracing.workspace = true
 # workspace's version and features, Vulkan, Direct3D 12 and Metal, without the GL backend.
 wgpu = { workspace = true, optional = true }
 
+# Metal's interface, for the `metal` feature (ADR-0400): the classes and the functions that the canvas
+# names, no other.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true, optional = true }
+objc2-foundation = { workspace = true, features = [
+    "NSError",
+    "NSRange",
+    "NSString",
+], optional = true }
+objc2-metal = { workspace = true, features = [
+    "MTLAllocation",
+    "MTLBuffer",
+    "MTLCommandBuffer",
+    "MTLCommandEncoder",
+    "MTLDevice",
+    "MTLLibrary",
+    "MTLPixelFormat",
+    "MTLRenderCommandEncoder",
+    "MTLRenderPass",
+    "MTLRenderPipeline",
+    "MTLResource",
+    "MTLSampler",
+    "MTLTexture",
+    "MTLTypes",
+], optional = true }
+
 [build-dependencies]
 # Turns the canvas's shader into SPIR-V, for the `vulkan` feature (ADR-0400).
 naga = { workspace = true, optional = true }
@@ -34,12 +60,27 @@ naga = { workspace = true, optional = true }
 [dev-dependencies]
 # The tests' host opens Vulkan's library itself (`loaded`).
 ash = { workspace = true, features = ["loaded"] }
+# Writes the shader's source kept for Metal, on any system (`tests/shader_metal.rs`, ADR-0400).
+naga = { workspace = true, features = ["msl-out"] }
+
+# The tests' host makes Metal's queue, copies images from the program and back, and reads what
+# Metal's validation of shaders reports, which one test tries.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-metal = { workspace = true, features = [
+    "MTLBlitCommandEncoder",
+    "MTLCommandQueue",
+    "MTLComputeCommandEncoder",
+    "MTLComputePipeline",
+    "MTLFunctionLog",
+] }
 
 [features]
 default = ["wgpu"]
 # Draws the canvas with Vulkan itself, on a device that the host lends (ADR-0400): beside wgpu, or
 # without it in the build at all.
 vulkan = ["dep:ash", "dep:naga"]
+# Draws the canvas with Metal itself, on macOS alone: elsewhere, it changes nothing (ADR-0400).
+metal = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-metal"]
 # Draws with wgpu, the canvas and the display lists.
 wgpu = ["dep:etagere", "dep:wgpu"]
 # wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the canvas's tests on Mesa's GL
@@ -61,5 +102,14 @@ name = "canvas_vulkan"
 required-features = ["vulkan"]
 
 [[test]]
+name = "canvas_metal"
+required-features = ["metal"]
+
+[[test]]
+name = "shader_metal"
+required-features = ["metal"]
+
+# With `vulkan` too, or, on macOS, with `metal`: the file says it, for nothing here can.
+[[test]]
 name = "canvas_both"
-required-features = ["wgpu", "vulkan"]
+required-features = ["wgpu"]

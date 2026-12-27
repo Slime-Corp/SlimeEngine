@@ -1,7 +1,12 @@
-//! One canvas drawn by both paths, with wgpu and with Vulkan itself, on the same GPU: a scene of
-//! every kind of item, over a black target and within a window that is drawn first, into targets of
-//! floats and of 8 bits, encoded as sRGB or not. The two images are the same, within one step of 8
-//! bits a channel; the test says how many bytes differ.
+//! One canvas drawn by both paths, with wgpu and with the system's own interface, Vulkan itself or,
+//! on macOS, Metal itself, on the same GPU: a scene of every kind of item, over a black target and
+//! within a window that is drawn first, into targets of floats and of 8 bits, encoded as sRGB or
+//! not. The two images are the same, within one step of 8 bits a channel; the test says how many
+//! bytes differ.
+#![cfg(any(
+    all(feature = "vulkan", not(target_os = "macos")),
+    all(feature = "metal", target_os = "macos")
+))]
 
 #[expect(
     dead_code,
@@ -12,8 +17,9 @@ mod common;
     dead_code,
     reason = "this file draws and reads bytes alone, a frame at a time"
 )]
-#[path = "common/on_vulkan.rs"]
-mod on_vulkan;
+#[cfg_attr(not(target_os = "macos"), path = "common/on_vulkan.rs")]
+#[cfg_attr(target_os = "macos", path = "common/on_metal.rs")]
+mod own;
 #[path = "common/scene.rs"]
 mod scene;
 
@@ -66,8 +72,13 @@ fn windowed() -> Canvas {
 }
 
 fn with_wgpu(canvas: &Canvas, format: wgpu::TextureFormat) -> (Vec<u8>, CanvasStats) {
-    // Vulkan, whatever `WGPU_BACKEND` asks: the two paths draw on one driver.
-    let gpu = common::Bare::on(wgpu::Backends::VULKAN, common::Limits::Adapter);
+    // The system's own interface, whatever `WGPU_BACKEND` asks: the two paths draw on one driver.
+    let backend = if cfg!(target_os = "macos") {
+        wgpu::Backends::METAL
+    } else {
+        wgpu::Backends::VULKAN
+    };
+    let gpu = common::Bare::on(backend, common::Limits::Adapter);
     let mut renderer = gpu.renderer(format).expect("made");
     let coverage = gpu.texture("coverage", 4, 2, wgpu::TextureFormat::R8Unorm, &COVERAGE);
     let colors = gpu.texture("colors", 2, 2, wgpu::TextureFormat::Rgba8UnormSrgb, &COLORS);
@@ -79,24 +90,12 @@ fn with_wgpu(canvas: &Canvas, format: wgpu::TextureFormat) -> (Vec<u8>, CanvasSt
     (gpu.read_bytes_of(&target), stats)
 }
 
-fn with_vulkan(canvas: &Canvas, format: on_vulkan::TextureFormat) -> (Vec<u8>, CanvasStats) {
-    let gpu = on_vulkan::Bare::new();
+fn with_its_own(canvas: &Canvas, format: own::TextureFormat) -> (Vec<u8>, CanvasStats) {
+    let gpu = own::Bare::new();
     let mut renderer = gpu.renderer(format).expect("made");
-    let coverage = gpu.texture(
-        "coverage",
-        4,
-        2,
-        on_vulkan::TextureFormat::R8Unorm,
-        &COVERAGE,
-    );
-    let colors = gpu.texture(
-        "colors",
-        2,
-        2,
-        on_vulkan::TextureFormat::Rgba8UnormSrgb,
-        &COLORS,
-    );
-    let images = [&on_vulkan::view(&coverage), &on_vulkan::view(&colors)];
+    let coverage = gpu.texture("coverage", 4, 2, own::TextureFormat::R8Unorm, &COVERAGE);
+    let colors = gpu.texture("colors", 2, 2, own::TextureFormat::Rgba8UnormSrgb, &COLORS);
+    let images = [&own::view(&coverage), &own::view(&colors)];
     let target = gpu.target("both", SIZE, SIZE, format);
     let stats = gpu
         .record(|context| renderer.draw(context, canvas, &images, &target))
@@ -105,31 +104,31 @@ fn with_vulkan(canvas: &Canvas, format: on_vulkan::TextureFormat) -> (Vec<u8>, C
 }
 
 #[test]
-fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_kind_of_item() {
+fn wgpu_and_the_system_s_own_interface_draw_the_same_image_of_every_kind_of_item() {
     for (scene, canvas) in [
         ("over black", every_kind(1500, IMAGES)),
         ("in a window", windowed()),
     ] {
-        for (of_wgpu, of_vulkan) in [
+        for (of_wgpu, of_its_own) in [
             (
                 wgpu::TextureFormat::Rgba16Float,
-                on_vulkan::TextureFormat::Rgba16Float,
+                own::TextureFormat::Rgba16Float,
             ),
             (
                 wgpu::TextureFormat::Rgba8Unorm,
-                on_vulkan::TextureFormat::Rgba8Unorm,
+                own::TextureFormat::Rgba8Unorm,
             ),
             (
                 wgpu::TextureFormat::Rgba8UnormSrgb,
-                on_vulkan::TextureFormat::Rgba8UnormSrgb,
+                own::TextureFormat::Rgba8UnormSrgb,
             ),
         ] {
             let (expected, wgpu_stats) = with_wgpu(&canvas, of_wgpu);
-            let (drawn, stats) = with_vulkan(&canvas, of_vulkan);
+            let (drawn, stats) = with_its_own(&canvas, of_its_own);
             assert_eq!(expected.len(), drawn.len());
             assert_eq!(stats, wgpu_stats);
             let channels = |bytes: &[u8]| -> Vec<f32> {
-                if of_vulkan == on_vulkan::TextureFormat::Rgba16Float {
+                if of_its_own == own::TextureFormat::Rgba16Float {
                     images::f16s(bytes)
                 } else {
                     bytes.iter().map(|&byte| f32::from(byte) / 255.0).collect()
@@ -143,12 +142,12 @@ fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_kind_of_item() {
                 .map(|gap| if gap.is_nan() { f32::INFINITY } else { gap })
                 .fold(0.0, f32::max);
             println!(
-                "{scene}, {of_vulkan:?}: {bytes} bytes of {} differ, the largest gap {gap} of 1, \
+                "{scene}, {of_its_own:?}: {bytes} bytes of {} differ, the largest gap {gap} of 1, \
                  {} items",
                 drawn.len(),
                 stats.items
             );
-            assert!(gap <= 1.0 / 255.0 + 1e-6, "{scene}, {of_vulkan:?}: {gap}");
+            assert!(gap <= 1.0 / 255.0 + 1e-6, "{scene}, {of_its_own:?}: {gap}");
             // The scene is there to be compared: not one color everywhere.
             let first = &drawn[..of_wgpu.block_copy_size(None).expect("a color") as usize];
             assert!(drawn.chunks(first.len()).any(|pixel| pixel != first));

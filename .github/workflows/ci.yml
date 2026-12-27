@@ -282,6 +282,36 @@ jobs:
       # built twice; one test at a time, for they share the machine's mouse.
       - name: The application in a window
         run: cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
+      # uwui's canvas drawn with Metal itself, without wgpu in the build, then compared with wgpu's
+      # (ADR-0400): under Metal's validation of calls, which stops the program at the first wrong one,
+      # and of shaders. Its warnings stop the program too, but for the comparison: wgpu sets again
+      # what is set. The validation of shaders leaves out how textures are used: in a virtual Mac on
+      # macOS 26, as this machine, it finds fault with every texture read, and gives zeros for it. The
+      # validation of calls checks that a texture read was made to be.
+      - name: The canvas drawn with Metal itself
+        env:
+          MTL_DEBUG_LAYER: 1
+          MTL_SHADER_VALIDATION: 1
+          MTL_SHADER_VALIDATION_TEXTURE_USAGE: 0
+        run: |
+          MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast
+          cargo test -p uwui-render --features metal --locked --test canvas_both -- --nocapture
+      # Apple's compiler writes again the library that the crate keeps, from the source beside it: the
+      # same bytes, for one version of Xcode, which both machines have.
+      - name: The shader kept for Metal is what Apple's compiler writes
+        id: shader
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        run: |
+          cargo test -p uwui-render --no-default-features --features metal --locked --test shader_metal -- --ignored --nocapture
+          git diff --exit-code --stat -- crates/uwui-render/src/metal
+      - name: Upload the shader written again, if it changed
+        if: failure() && steps.shader.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uwui-render-shader-metal
+          path: crates/uwui-render/src/metal/canvas.metal*
+          retention-days: 14
 
   # Clippy on Windows, and the programs that CI publishes, built in release and run.
   windows-release:

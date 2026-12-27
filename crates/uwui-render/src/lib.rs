@@ -2,10 +2,20 @@
 // A public enumeration may gain cases without breaking a program; one closed by nature says why
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
+// `metal` turned on elsewhere than on macOS changes nothing: alone there, it draws nothing, and the
+// canvas is data that no renderer reads.
+#![cfg_attr(
+    not(any(
+        feature = "wgpu",
+        feature = "vulkan",
+        all(feature = "metal", target_os = "macos")
+    )),
+    allow(dead_code, reason = "no path is built on this system")
+)]
 
-#[cfg(not(any(feature = "wgpu", feature = "vulkan")))]
+#[cfg(not(any(feature = "wgpu", feature = "vulkan", feature = "metal")))]
 compile_error!(
-    "uwui-render draws with wgpu or with Vulkan: turn on its feature `wgpu` or `vulkan`"
+    "uwui-render draws with wgpu, Vulkan or Metal: turn on its feature `wgpu`, `vulkan` or `metal`"
 );
 
 #[cfg(feature = "wgpu")]
@@ -16,6 +26,8 @@ mod display_list;
 mod error;
 #[cfg(feature = "wgpu")]
 mod gpu;
+#[cfg(all(feature = "metal", target_os = "macos"))]
+pub mod metal;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
 
@@ -48,5 +60,7 @@ mod threads {
         }
         #[cfg(feature = "vulkan")]
         send_and_sync::<vulkan::CanvasRenderer>();
+        #[cfg(all(feature = "metal", target_os = "macos"))]
+        send_and_sync::<metal::CanvasRenderer>();
     }
 }
