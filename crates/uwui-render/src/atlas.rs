@@ -7,7 +7,7 @@
 //! ([`Atlas::take_changes`]). An interface whose queue writes at once does so directly; one that
 //! records its writes in its host's frames goes through [`recorded`].
 
-#[cfg(feature = "vulkan")]
+#[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
 pub(crate) mod recorded;
 
 use std::collections::{HashMap, HashSet};
@@ -21,8 +21,8 @@ use uwui::text::{Fonts, GlyphKey, GlyphPixels, GlyphRasterizer};
 /// glyph's image larger than a page, less the empty texel around it, is never drawn.
 pub const ATLAS_PAGE_SIZE: u32 = 1024;
 
-/// The memory that the atlas pages of a `UiRenderer` take at most by default, with wgpu or with
-/// Vulkan itself: 16 MiB, sixteen pages of coverage, some 50 000 glyphs of a text of 14 pixels.
+/// The memory that the atlas pages of a `UiRenderer` take at most by default, whatever it draws
+/// with: 16 MiB, sixteen pages of coverage, some 50 000 glyphs of a text of 14 pixels.
 pub const GLYPH_ATLAS_BUDGET: u64 = 16 << 20;
 
 /// How many draws a glyph that draws nothing stays known without one asking for it.

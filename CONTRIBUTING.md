@@ -123,6 +123,8 @@ scripts/host-cost.py [--gpu] [--starts <count>] [--keep <directory>]  # measure 
 powershell -ExecutionPolicy Bypass -File scripts/windows-host-times.ps1 -Program <application.exe>  # on Windows with a graphics card, compare uwui's desktop host's frames on the signal and just in time: input to present, input to shown, frames missed (ADR-0341)
 scripts/resources.sh [--gpu] [--heaptrack] [--undos <count>] [--plays <count>]  # measure the editor's and the game's memory, video memory and the GPU's power in a headless Yuna (ADR-0193, ADR-0337)
 scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the renderer costs an interface against the canvas alone (ADR-0180)
+cargo test -p uwui-render --test shaders_d3d12 -- --ignored  # after a change of the canvas's shader, write its files for Direct3D 12 again: the HLSL on any system, the programs on Windows alone (crates/uwui-render/README.md) (ADR-0400)
+cargo test -p uwui-render --no-default-features --features d3d12  # on Windows with its "Graphics Tools", the canvas and the display lists drawn with Direct3D 12 itself (ADR-0400)
 UWUI_DESCRIBE=write cargo test -p uwui-agent -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p uwui-agent --test request_memory -- --nocapture  # measure what a request's line costs in memory as it is read (ADR-0250)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
@@ -179,6 +181,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   elsewhere.
   `WGPU_DX12_COMPILER=fxc` asks for FXC, and `WGPU_DX12_COMPILER=dxc` for DXC wherever Windows
   finds `dxcompiler.dll`.
+- On Windows, the tests of `uwui-render`'s `d3d12` feature need Direct3D's debug layer, and fail
+  without it: install "Graphics Tools", one of Windows' optional features, from its settings.
 - `scripts/check.sh` runs the tests and the samples on lavapipe, Mesa's Vulkan driver that renders
   on the CPU, so that they give the same results on every machine and in CI. To run the GPU tests
   on your own GPU, run `cargo test` without `VK_DRIVER_FILES`; to reproduce the checks, run
@@ -596,7 +600,8 @@ OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
 with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
 and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer,
-as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan itself makes on Linux
+as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan itself makes on Linux,
+with its `d3d12` feature, clippy for Linux and Windows and rustdoc for Windows
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
 `cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
@@ -655,7 +660,7 @@ no adapter for screen readers ([ADR-0146](docs/adr/0146-screen-readers.md)), no 
 crate but `slime-color` among `uwui-render`'s dependencies
 ([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no GL backend of
 wgpu in the workspace's tree but through `uwui-render`'s `gles` feature, neither wgpu nor naga in
-`uwui-render`'s tree with Vulkan alone, no wgpu, windowing
+`uwui-render`'s tree with Vulkan alone or Direct3D 12 alone, no wgpu, windowing
 library, uwui nor `slime-input` in the trees of the engine's data layer, from `slime-files` to
 `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
@@ -707,7 +712,9 @@ an argument, the script runs the five, one after the other. Six Windows jobs run
 ([ADR-0104](docs/adr/0104-the-build-ci-and-measurements.md),
 [ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)). Five are the parts of
 `windows`: `windows (tests)` runs the workspace's tests but the renderer's, then the headless
-samples; `windows (render)` runs the renderer's tests; `windows (game)` fetches and cooks the sample
+samples; `windows (render)` runs the renderer's tests, and those of uwui's canvas and display lists
+drawn with Direct3D 12 itself, under Direct3D's debug layer, then compared with wgpu's;
+`windows (game)` fetches and cooks the sample
 game's zone and runs the tests that read it; `windows (host)` builds uwui's desktop host's examples
 and runs `uwui-desktop`'s `windows` test on the runner's desktop, at rest, under the mouse that
 `SendInput` moves, resized, closed, its device lost, with several windows, one dragged, and with an agent
@@ -722,8 +729,8 @@ shows what the image tests, the GPU timing test and the multi-pass test measured
 renderer's shaders made again and the device's limits, and one at a time (`--test-threads=1`):
 WARP's shader compiler crashes the process, now and then, when several threads compile shaders at
 once. They do not stop at the first test program that fails, and when a step fails, each publishes
-the images that the failing image tests rendered on WARP, as an artifact named
-`image-test-failures-windows-<part>`. The sixth, `windows-release`, runs clippy, builds in release and runs the headless samples, and publishes the
+the images that the failing image tests rendered on WARP, and the programs of the canvas's shader
+where they differ from those kept, as an artifact named `image-test-failures-windows-<part>`. The sixth, `windows-release`, runs clippy, builds in release and runs the headless samples, and publishes the
 `hello`, `headless`, `window`, `offscreen`, `interface`, `widgets`, `scene`, `world` and `application` examples and
 the `hunnawood` game built for Windows, with the sample cooked for `scene` and `world`, the zone
 cooked for the game and `scripts/windows-host-times.ps1`, as an artifact named `slime-examples-windows`, to run by hand on a Windows

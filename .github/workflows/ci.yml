@@ -100,9 +100,10 @@ jobs:
   # owner's limit of 20 minutes (docs/adr/0081-stage-5a-the-world.md,
   # docs/adr/0104-the-build-ci-and-measurements.md,
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): this one in five parts, `tests`,
-  # the debug build's tests but the renderer's, and its samples, `render`, the renderer's tests,
-  # `game`, the tests that read the sample game's zone, `host`, uwui's desktop host on the
-  # runner's desktop (docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
+  # the debug build's tests but the renderer's, and its samples, `render`, the renderer's tests and
+  # those of uwui's drawing with Direct3D 12 itself, `game`, the tests that read the sample game's
+  # zone, `host`, uwui's desktop host on the runner's desktop
+  # (docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
   # and `times`, when that host's images showed, on the older Windows Server whose DXGI tells it
   # without a graphics card (docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md);
   # `windows-release` runs clippy and builds the programs that CI publishes.
@@ -157,6 +158,18 @@ jobs:
       - name: The renderer's tests
         if: matrix.part == 'render'
         run: cargo test ${{ matrix.packages }} --locked --no-fail-fast -- --nocapture --test-threads=1
+      # uwui's canvas and display lists drawn with Direct3D 12 itself, which nothing in the workspace
+      # turns on: without wgpu in the build, under Direct3D's debug layer, any message of which fails a
+      # test, then compared with wgpu's path
+      # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md). They run in this
+      # part because `tests`, where uwui-render's others run, has no time left for them. Windows'
+      # compiler makes the shader's programs again here, as in `tests`: a byte that differs from those
+      # kept fails (crates/uwui-render/tests/shaders_d3d12.rs).
+      - name: uwui's canvas and display lists on Direct3D 12 itself
+        if: matrix.part == 'render' && !cancelled()
+        run: |
+          cargo test --locked -p uwui-render --no-default-features --features d3d12 --no-fail-fast -- --nocapture --test-threads=1
+          cargo test --locked -p uwui-render --features d3d12 --test canvas_both_d3d12 --test drawing_both_d3d12 -- --nocapture --test-threads=1
       - name: Headless samples
         if: matrix.part == 'tests'
         run: |
@@ -251,13 +264,17 @@ jobs:
         if: matrix.part == 'game'
         run: cargo test ${{ matrix.packages }} --locked -- --ignored
       # An image test that fails writes the image it rendered in target/tmp (CARGO_TARGET_TMPDIR).
-      # Only these jobs can show what WARP drew, and the runner is discarded with that image.
-      - name: Publish the images rendered by the image tests that failed
+      # Only these jobs can show what WARP drew, and the runner is discarded with that image. The test
+      # of the canvas's shader leaves there the programs that Windows' compiler made, when they differ
+      # from those kept (crates/uwui-render/tests/shaders_d3d12.rs): to be kept in their place.
+      - name: Publish what the tests that failed made
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-test-failures-windows-${{ matrix.part }}
-          path: target/tmp/*.actual.png
+          path: |
+            target/tmp/*.actual.png
+            target/tmp/*.dxbc
           if-no-files-found: ignore
           retention-days: 14
 

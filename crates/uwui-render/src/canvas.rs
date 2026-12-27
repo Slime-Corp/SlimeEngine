@@ -10,13 +10,13 @@
 //! stages of a pipeline, as WebGL2
 //! (`docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`).
 //!
-//! Two renderers draw it, each with a feature of the crate and a graphics interface of its own, both
-//! recording for a host that submits
+//! Several renderers draw it, each with a feature of the crate and a graphics interface of its own,
+//! all recording for a host that submits
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): `CanvasRenderer`,
-//! here, with wgpu (`wgpu`, on by default), and `vulkan::CanvasRenderer` with Vulkan itself
-//! (`vulkan`). What does not depend on the graphics interface is in `canvas.rs`, which knows no GPU,
-//! and is written once: the shapes, the items, the bytes that the shader reads and the draws that
-//! they take (`Drawn`).
+//! here, with wgpu (`wgpu`, on by default), `vulkan::CanvasRenderer` with Vulkan itself (`vulkan`),
+//! and `d3d12::CanvasRenderer` with Direct3D 12 itself (`d3d12`, on Windows). What does not depend on
+//! the graphics interface is in `canvas.rs`, which knows no GPU, and is written once: the shapes, the
+//! items, the bytes that the shader reads and the draws that they take (`Drawn`).
 //!
 //! [`ImagePart`] and the writer of values as bytes, `push_f32s`, mirror `slime-render`'s:
 //! `uwui-render` leaves the engine's repository with uwui, and cannot depend on its renderer
@@ -24,7 +24,7 @@
 
 #[cfg(feature = "wgpu")]
 mod on_wgpu;
-#[cfg(feature = "vulkan")]
+#[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
 pub(crate) mod slots;
 
 use std::fmt::Debug;
@@ -664,6 +664,12 @@ impl Drawn<'_> {
         self.batches.iter().any(|batch| batch.replaces)
     }
 
+    /// Whether it draws anything: an item, or a color over the whole target.
+    #[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
+    pub(crate) fn draws(&self) -> bool {
+        self.count() > 0 || self.clear.is_some()
+    }
+
     /// The color that the target is cleared with first, as the target mixes colors; none where it
     /// keeps what it holds.
     pub(crate) fn clear(&self, encode: bool) -> Option<[f32; 4]> {
@@ -955,7 +961,7 @@ pub enum TargetFormat {
     Rgba16Float,
 }
 
-#[cfg(feature = "vulkan")]
+#[cfg(any(feature = "vulkan", all(feature = "d3d12", windows)))]
 impl TargetFormat {
     /// Whether the canvas encodes its colors as sRGB before they mix.
     pub(crate) fn encodes(self) -> bool {
@@ -979,7 +985,7 @@ pub struct CanvasStats {
     /// How long a canvas took on the GPU: the latest that the renderer drew whose time came back, a
     /// few canvases ago, which is not this frame's total where it draws several; none where the
     /// device does not time passes (wgpu's `TIMESTAMP_QUERY`, a queue family of Vulkan's without
-    /// timestamps).
+    /// timestamps, a host of Direct3D 12's that has none timed).
     pub gpu_time: Option<Duration>,
 }
 

@@ -126,6 +126,9 @@ if runs lint; then
     # without wgpu, as its programs are to build it, then beside wgpu, for the test that compares both.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
+    # With Direct3D 12 itself, on Windows alone: elsewhere, the feature brings nothing and breaks
+    # nothing.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features d3d12 --all-targets -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
@@ -147,7 +150,8 @@ if runs lint; then
     cargo clippy --locked -p uwui-desktop --features agents --test windows --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p uwui-windowing --test tsf --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
     step "Clippy for macOS (compiles uwui's code for macOS without a Mac)"
     # uwui's crates and the two of the engine's that leave with it, which CI's macOS job tests
@@ -165,6 +169,8 @@ if runs lint; then
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
     # Interfaces drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400).
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
+    # And with Direct3D 12 itself, which Windows' build alone holds.
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features d3d12 --target x86_64-pc-windows-msvc
 
     step "Dependencies (licenses, advisories, sources)"
     cargo deny --locked check
@@ -194,6 +200,13 @@ if runs lint; then
         --features vulkan -e normal --target all --prefix none)
     if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_vulkan_dependencies"; then
         echo "uwui-render with Vulkan alone depends on the crates above"
+        exit 1
+    fi
+    # Nor with Direct3D 12 itself, whose programs of shaders are kept compiled.
+    uwui_render_d3d12_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
+        --features d3d12 -e normal,build --target x86_64-pc-windows-msvc --prefix none)
+    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_d3d12_dependencies"; then
+        echo "uwui-render with Direct3D 12 alone depends on the crates above"
         exit 1
     fi
     # uwui-accesskit names no engine crate either, its tests none but slime-color, the color of a

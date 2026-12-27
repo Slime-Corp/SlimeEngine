@@ -90,7 +90,7 @@ use std::sync::Arc;
 use ash::vk::{self, Handle};
 
 use crate::canvas::slots::Slots;
-use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, MAX_CANVAS_ITEMS, check_target};
+use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, check_target};
 use crate::error::Error;
 use atlas::Uploads;
 use device::{Device, Owned};
@@ -193,7 +193,6 @@ pub struct CanvasRenderer {
     layouts: Layouts,
     blank: Blank,
     format: TargetFormat,
-    warned_of_items: bool,
     device: Arc<Device>,
 }
 
@@ -232,7 +231,6 @@ impl CanvasRenderer {
             layouts,
             blank: Blank::new(&device)?,
             format,
-            warned_of_items: false,
             device,
         })
     }
@@ -323,27 +321,14 @@ impl CanvasRenderer {
                 ),
             });
         }
-        assert!(
-            context.frame > context.finished,
-            "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
-            context.frame,
-            context.finished
-        );
-        let drawn = canvas.drawn(MAX_CANVAS_ITEMS, images.len());
-        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
-        self.slots.finish(context.finished)?;
-        let stats = CanvasStats {
-            left_out: drawn.left_out,
-            gpu_time: self.slots.latest(),
-            ..CanvasStats::default()
-        };
-        let encode = self.format.encodes();
-        let clear = drawn
-            .clear(encode)
-            .or(target.fresh.then_some([0.0, 0.0, 0.0, 1.0]));
-        if drawn.count() == 0 && clear.is_none() {
+        let (frame, finished) = (context.frame, context.finished);
+        let (drawn, stats) =
+            self.slots
+                .begin(canvas, images.len(), target.fresh, frame, finished)?;
+        if stats.passes == 0 {
             return Ok(stats);
         }
+        let encode = self.format.encodes();
         if drawn.replaces() && self.replacing.is_none() {
             let made = pipeline(&self.device, &self.layouts, &self.passes, true)?;
             self.replacing = Some(made);
@@ -373,7 +358,7 @@ impl CanvasRenderer {
         let pass = Pass {
             framebuffer: view.framebuffer(),
             size: [target.width, target.height],
-            clear,
+            clear: drawn.clear(encode),
             area: vk::Rect2D {
                 offset: vk::Offset2D::default(),
                 extent: vk::Extent2D {
@@ -416,12 +401,7 @@ impl CanvasRenderer {
                 &self.passes,
             )
         };
-        Ok(CanvasStats {
-            items: drawn.count(),
-            draws: drawn.batches.len(),
-            passes: 1,
-            ..stats
-        })
+        Ok(stats)
     }
 
     /// Takes back what the draws of the frame `frame` hold, whose command buffers the host will not

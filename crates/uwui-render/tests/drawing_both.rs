@@ -1,15 +1,15 @@
-//! One display list drawn by both paths, with wgpu and with Vulkan itself, on the same GPU: the
-//! texts of every writing system of uwui's tests, emoji among them, images of colors and of coverage,
-//! boxes, a gradient and a shadow, over a black target and within a window, into targets of floats
-//! and of 8 bits, encoded as sRGB or not. The two images are the same, within one step of 8 bits a
-//! channel, and the two renderers say the same of what they drew; the test says how many bytes
-//! differ.
+//! One display list (`common/every_text.rs`) drawn by both paths, with wgpu and with Vulkan itself, on
+//! the same GPU, into targets of floats and of 8 bits, encoded as sRGB or not. The two images are the
+//! same, within one step of 8 bits a channel, and the two renderers say the same of what they drew; the
+//! test says how many bytes differ.
 
 #[expect(
     dead_code,
     reason = "this file draws and reads bytes alone, on the adapter that wgpu picks"
 )]
 mod common;
+#[path = "common/every_text.rs"]
+mod every_text;
 #[expect(dead_code, reason = "this file abandons no frame")]
 #[path = "common/lists_on_vulkan.rs"]
 mod lists_on_vulkan;
@@ -23,121 +23,12 @@ mod on_vulkan;
 #[path = "common/texts.rs"]
 mod texts;
 
-use std::sync::Arc;
-
 use common::images;
-use slime_color::LinearColor;
-use texts::{SCRIPTS, fonts, sentence};
-use uwui::Rect;
-use uwui::display::{
-    BoxPrimitive, DisplayList, GradientPrimitive, ImageKey, ImageKind, ImagePrimitive, Primitive,
-    ShadowPrimitive, TextPrimitive, WindowPrimitive,
-};
+use every_text::{COLORS, COVERAGE, HEIGHT, WIDTH, compared, scenes};
+use texts::fonts;
+use uwui::display::{DisplayList, ImageKey};
 use uwui::text::Fonts;
 use uwui_render::{GLYPH_ATLAS_BUDGET, UiRenderer, UiStats};
-
-const WIDTH: u32 = 640;
-const HEIGHT: u32 = 480;
-
-/// The images that the list draws: 4 × 2 texels of coverage, and 2 × 2 of colors.
-const COVERAGE: [u8; 8] = [0, 64, 128, 255, 255, 128, 64, 0];
-const COLORS: [u8; 16] = [
-    255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 200, 200, 200, 255,
-];
-
-/// The text of every writing system, each in a color of its own over a box, in rows, and one cut by
-/// its clip; images of both kinds beside them, and one that is not given.
-fn every_text(fonts: &mut Fonts) -> DisplayList {
-    let mut list = DisplayList::new();
-    list.push(
-        Primitive::Gradient(GradientPrimitive {
-            rect: Rect::new(0.0, 0.0, 640.0, 200.0),
-            radii: [0.0; 4],
-            corners: [
-                LinearColor::rgb(0.1, 0.1, 0.3),
-                LinearColor::rgb(0.3, 0.1, 0.1),
-                LinearColor::rgb(0.05, 0.2, 0.1),
-                LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
-            ],
-        }),
-        None,
-    );
-    for (index, &script) in SCRIPTS.iter().enumerate() {
-        let (row, share) = (index as f32 * 58.0, index as f32 / SCRIPTS.len() as f32);
-        let rect = Rect::new(8.0, row + 2.5, 624.0, 53.0);
-        list.push(
-            ShadowPrimitive {
-                rect,
-                radii: [6.0; 4],
-                color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
-                offset: [0.0, 2.0],
-                blur: 5.0,
-                spread: 0.0,
-                covered: true,
-            },
-            None,
-        );
-        list.push(
-            BoxPrimitive {
-                rect,
-                radii: [6.0; 4],
-                fill: LinearColor::rgba(0.2, 0.2 + share / 4.0, 0.25, 0.8),
-                border_width: 1.0,
-                border: LinearColor::rgb(0.5, 0.5, 0.6),
-            },
-            None,
-        );
-        list.push(
-            TextPrimitive {
-                origin: [16.4, row + 5.6],
-                layout: Arc::new(sentence(fonts, script, 1.0)),
-                color: LinearColor::rgba(1.0, 1.0 - share, 0.4 + share / 2.0, 0.95),
-            },
-            (index == 2).then(|| Rect::new(0.0, row, 500.5, 40.25)),
-        );
-    }
-    for (key, kind, x) in [
-        (1, ImageKind::Coverage, 520.0),
-        (2, ImageKind::Color, 560.0),
-        (3, ImageKind::Color, 600.0),
-    ] {
-        list.push(
-            ImagePrimitive {
-                rect: Rect::new(x, 130.5, 36.0, 30.0),
-                image: ImageKey(key),
-                part: Rect::new(0.25, 0.0, 0.75, 1.0),
-                kind,
-                color: LinearColor::rgba(1.0, 0.9, 0.8, 0.9),
-            },
-            Some(Rect::new(0.0, 0.0, 640.0, 156.75)),
-        );
-    }
-    list
-}
-
-/// `list` within a window, whose shadow lies in its margins, and which rounds what it holds.
-fn windowed(list: &DisplayList) -> DisplayList {
-    let mut list = list.clone();
-    let rect = Rect::new(20.0, 16.0, 600.0, 440.0);
-    let shadow = |offset, blur, spread, alpha| ShadowPrimitive {
-        rect,
-        radii: [12.0; 4],
-        color: LinearColor::rgba(0.0, 0.0, 0.0, alpha),
-        offset: [0.0, offset],
-        blur,
-        spread,
-        covered: true,
-    };
-    list.set_window(Some(WindowPrimitive {
-        rect,
-        radii: [12.0; 4],
-        background: LinearColor::rgba(0.02, 0.02, 0.03, 0.9),
-        shadow: shadow(6.0, 14.0, 0.0, 0.5),
-        outline: shadow(0.0, 0.0, 1.0, 0.7),
-        bounds: Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32),
-    }));
-    list
-}
 
 fn with_wgpu(fonts: &Fonts, list: &DisplayList, format: wgpu::TextureFormat) -> (Vec<u8>, UiStats) {
     // Vulkan, whatever `WGPU_BACKEND` asks: the two paths draw on one driver.
@@ -177,9 +68,7 @@ fn with_vulkan(
 fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_writing_system_and_of_images() {
     use on_vulkan::TextureFormat;
     let mut fonts = fonts();
-    let over_black = every_text(&mut fonts);
-    let in_a_window = windowed(&over_black);
-    for (scene, list) in [("over black", over_black), ("in a window", in_a_window)] {
+    for (scene, list) in scenes(&mut fonts) {
         for (of_wgpu, of_vulkan) in [
             (wgpu::TextureFormat::Rgba16Float, TextureFormat::Rgba16Float),
             (wgpu::TextureFormat::Rgba8Unorm, TextureFormat::Rgba8Unorm),
@@ -188,35 +77,12 @@ fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_writing_system_and_of_ima
                 TextureFormat::Rgba8UnormSrgb,
             ),
         ] {
-            let (expected, wgpu_stats) = with_wgpu(&fonts, &list, of_wgpu);
-            let (drawn, stats) = with_vulkan(&fonts, &list, of_vulkan);
-            assert_eq!(expected.len(), drawn.len());
-            assert_eq!(stats, wgpu_stats);
-            // A page of coverage and one of colors, and every glyph in them.
-            assert_eq!(stats.atlas_bytes, 5 << 20);
-            assert_eq!((stats.left_out_glyphs, stats.missing_images), (0, 1));
-            let channels = |bytes: &[u8]| -> Vec<f32> {
-                if of_vulkan == TextureFormat::Rgba16Float {
-                    images::f16s(bytes)
-                } else {
-                    bytes.iter().map(|&byte| f32::from(byte) / 255.0).collect()
-                }
-            };
-            let bytes = expected.iter().zip(&drawn).filter(|(a, b)| a != b).count();
-            let gap = channels(&expected)
-                .iter()
-                .zip(channels(&drawn))
-                .map(|(a, b)| (a - b).abs())
-                .map(|gap| if gap.is_nan() { f32::INFINITY } else { gap })
-                .fold(0.0, f32::max);
-            println!(
-                "{scene}, {of_vulkan:?}: {bytes} bytes of {} differ, the largest gap {gap} of 1, \
-                 {} glyphs, {} items",
-                drawn.len(),
-                stats.glyphs,
-                stats.canvas.items
+            compared(
+                &format!("{scene}, {of_vulkan:?}"),
+                of_vulkan == TextureFormat::Rgba16Float,
+                with_wgpu(&fonts, &list, of_wgpu),
+                with_vulkan(&fonts, &list, of_vulkan),
             );
-            assert!(gap <= 1.0 / 255.0 + 1e-6, "{scene}, {of_vulkan:?}: {gap}");
         }
     }
 }
