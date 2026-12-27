@@ -198,16 +198,24 @@ if runs lint; then
     step "Only slime-app's bridge and the engine's tests open slime-gfx's door to wgpu, and uwui-render's to the engine (ADR-0244, ADR-0406)"
     # Both features, `wgpu` and `parts`, are on wherever slime-app is, in every game: this check, not
     # the features, keeps the doors to the crate of each, to the bridge (crates/slime-app/src/drawing.rs
-    # and the folder beside it) and to the engine's tests, the `tests` folders of its crates. Any
-    # mention counts, a comment's too.
-    if git grep -n -E 'with_wgpu|WgpuLoan|EngineObjects|wgpu::|uwui_render::parts' -- '*.rs' \
-        ':!crates/slime-gfx/' ':!crates/slime-app/src/drawing.rs' ':!crates/slime-app/src/drawing/' \
-        ':(glob,exclude)crates/*/tests/**'; then
+    # and the folder beside it) and to the engine's tests, the `tests` folders of its crates. The first
+    # search reads comments too, for an example in the documentation is code. An import may also name a
+    # module on a line of its own, or under another name: the second search finds the word `wgpu`
+    # anywhere but in a comment, and the third finds `parts` where a path starts from it or where it is
+    # renamed. slime-world is left out of the third, for a module of its own of that name.
+    elsewhere=(-- '*.rs' ':!crates/slime-gfx/' ':!crates/slime-app/src/drawing.rs'
+        ':!crates/slime-app/src/drawing/' ':(glob,exclude)crates/slime-*/tests/**')
+    if git grep -n -E 'with_wgpu|WgpuLoan|EngineObjects|wgpu::|slime_gfx.*\bwgpu\b|uwui_render.*\bparts\b' \
+        "${elsewhere[@]}" \
+        || git grep -n -E -e '\bwgpu\b' --and --not -e '^[[:space:]]*//' "${elsewhere[@]}" \
+        || git grep -n -E -e '\bparts(::| as\b)' --and --not -e '\bparts as ([iuf][0-9]+|[iu]size)\b' \
+            "${elsewhere[@]}" ':!crates/slime-world/' ':!crates/uwui-render/'; then
         echo "the lines above open slime-gfx's door or uwui-render's: only slime-app's bridge and the engine's tests may"
         exit 1
     fi
-    # What uwui-render opens to the engine is no contract of its own: no other manifest turns it on.
-    if git grep -n -E '"(uwui-render/)?parts"' -- '*Cargo.toml' ':!crates/slime-app/Cargo.toml'; then
+    # What uwui-render opens to the engine is no contract of its own: no other manifest turns it on,
+    # by its name alone or after the name of a dependency, itself optional or not.
+    if git grep -n -E "[\"']([A-Za-z0-9_-]+\??/)?parts[\"']" -- '*Cargo.toml' ':!crates/slime-app/Cargo.toml'; then
         echo "the lines above turn on uwui-render's feature \`parts\`: slime-app alone may"
         exit 1
     fi
@@ -330,11 +338,16 @@ if runs lint; then
         echo "uwui depends on the crates above: it draws with each system's own graphics interface"
         exit 1
     fi
-    # In the whole workspace, slime-gfx alone depends on wgpu: the editor, the games and the examples,
-    # which hold uwui's interfaces, reach the GPU through it.
+    # In the whole workspace, slime-gfx alone depends on wgpu, or on one of the crates that wgpu is made
+    # of (wgpu-core, wgpu-hal, wgpu-types and the others that the lockfile names): the editor, the games
+    # and the examples, which hold uwui's interfaces, reach the GPU through it.
+    wgpu_crates=()
+    for crate in $(sed -n -E 's/^name = "(wgpu[a-z0-9-]*)"$/\1/p' Cargo.lock | sort -u); do
+        wgpu_crates+=(--invert "$crate")
+    done
     wgpu_users=$(cargo tree --locked --workspace -e normal,build,dev --target all --all-features \
-        --invert wgpu --depth 1 --prefix none)
-    if grep -v -E '^(wgpu|slime-gfx) ' <<< "$wgpu_users"; then
+        "${wgpu_crates[@]}" --depth 1 --prefix none)
+    if grep -v -E '^((wgpu[a-z0-9-]*|slime-gfx) |$)' <<< "$wgpu_users"; then
         echo "the crates above depend on wgpu: slime-gfx alone may"
         exit 1
     fi
