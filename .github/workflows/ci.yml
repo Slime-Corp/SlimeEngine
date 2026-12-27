@@ -344,6 +344,10 @@ jobs:
   # oldest that uwui supports. Metal validates the calls alone: its validation of shaders stops the
   # program there, on a virtual GPU whose driver gives no argument encoder. The comparisons leave out
   # the sRGB targets, which wgpu views in a way that this validation refuses.
+  # One test at a time: now and then that virtual GPU makes no texture, or no view of one, which the
+  # renderer calls `OutOfMemory`, with most of its memory free. Its driver confuses objects made soon
+  # after others are let go of, from one thread too (https://github.com/athei/mtld3d/issues/477): one
+  # test at a time makes fewer of them in the same time.
   macos-intel:
     runs-on: macos-15-intel
     timeout-minutes: 25
@@ -355,8 +359,8 @@ jobs:
         env:
           MTL_DEBUG_LAYER: 1
         run: |
-          MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast
-          cargo test -p uwui-render --features metal --locked --test canvas_both --test drawing_both -- --nocapture
+          MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal --locked --no-fail-fast -- --test-threads=1
+          cargo test -p uwui-render --features metal --locked --test canvas_both --test drawing_both -- --nocapture --test-threads=1
 
   # Clippy on Windows, and the programs that CI publishes, built in release and run.
   windows-release:
