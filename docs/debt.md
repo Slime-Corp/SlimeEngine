@@ -1445,7 +1445,8 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Its tally's write does not sync its directory, which `slime-files` does: a power cut just after may leave one run uncounted.
   Followed when the engine stands on uwui's host, at a port ([ADR-0306](adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md)).
 - **uwui drawn with Vulkan itself is tried on AMD's cards and on the processor alone.**
-  Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`, `drawing_vulkan.rs`, and `crates/uwui-desktop/src/gpu/vulkan/tests.rs` for the desktop host's device and swap chains), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost: the driver's answer is imitated.
+  Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`, `drawing_vulkan.rs`, and `crates/uwui-desktop/src/gpu/vulkan/tests.rs` for the desktop host's device and swap chains), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost, no GPU stayed silent and no driver forgot the end of a present: their answers are imitated.
+  On the integrated GPU tried, a Ryzen 7 7800X3D's under RADV, a pixel or a few come out otherwise in about one image in thirty of hundreds of small shapes, with wgpu as without, and never on an RX 9070 XT nor on lavapipe: the tests that compare such images to the byte fail there now and then. The cause was not looked for.
   The host's way on a driver older than `VK_EXT_swapchain_maintenance1` is tested by leaving the extension aside where the driver has it.
   Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **uwui's desktop host takes no image from a program.**

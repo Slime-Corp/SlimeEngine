@@ -30,6 +30,9 @@
 //! target in it. The slot is used again once its frame is finished. There are thus as many slots as
 //! draws in flight, whatever the length of the run: a steady frame allocates no memory of the GPU's. A
 //! slot grows as canvases do, and shrinks once it is many times what a draw asks. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
+//! On a GPU that has a memory of its own, as a discrete card has, the processor writes a slot in the
+//! machine's memory, and the commands of the draw copy what the shader reads into the GPU's, before the
+//! pass; on one that shares the machine's, the shader reads it where it was written.
 //!
 //! **The glyphs' atlas.** Its pages are images of the renderer's own, made as glyphs need them. A
 //! glyph's texels are copied into its page by the commands of the draw that asks for it first, before
@@ -96,7 +99,7 @@ use atlas::Uploads;
 use device::{Device, Owned};
 use image::Image;
 use pipeline::{Layouts, Passes, pipeline};
-use slots::{Held, LABEL, STORE_OFFSET, TargetView};
+use slots::{Held, LABEL, Needs, TargetView};
 
 pub use crate::canvas::TargetFormat;
 pub use crate::canvas::slots::MAX_DRAWS_IN_FLIGHT;
@@ -354,11 +357,11 @@ impl CanvasRenderer {
                 label: LABEL.to_owned(),
             });
         }
-        let (length, layouts) = (store.len() as u64 + uploads.size(), &self.layouts);
+        let needs = Needs::new(store.len(), uploads, images.len());
         let slot = self.slots.free(
-            length,
-            |held| held.fit(layouts, length, images.len()),
-            || Held::new(&self.device, layouts, length, images.len()),
+            needs.written,
+            |held| held.fit(&self.layouts, &needs),
+            || Held::new(&self.device, &self.layouts, &needs),
         )?;
         // SAFETY: the caller's word: the target is live, and as it says.
         let view = unsafe { TargetView::new(&self.device, &self.passes, target)? };
@@ -388,14 +391,12 @@ impl CanvasRenderer {
         let commands = vk::CommandBuffer::from_raw(context.commands);
         let functions = self.device.functions();
         // SAFETY: the caller's word: the command buffer is live and being recorded, outside a pass,
-        // of a queue that draws graphics, and submitted after those of the draws before. The slot
-        // holds the texels of the uploads right after the store, which is of whole vectors of 16
-        // bytes, and stays as it is until the frame is finished, until when the pages live, by the
-        // caller's word.
+        // of a queue that draws graphics, and submitted after those of the draws before. The slot was
+        // filled for these needs with these uploads, and stays as it is until the frame is finished,
+        // until when the pages live, by the caller's word.
         unsafe {
             self.blank.prepare(functions, commands, context);
-            let start = STORE_OFFSET + store.len() as u64;
-            uploads.record(functions, commands, held.buffer(), start);
+            held.record(commands, &needs, uploads);
         }
         let pipelines = Pipelines {
             over: self.over.get(),

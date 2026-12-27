@@ -42,17 +42,22 @@ impl Instance {
                 ));
             }
         };
-        Self::with(platform, true, Heard::default()).map(Rc::new)
-    }
-
-    /// Opens Vulkan with `platform`, the extension that makes the windows' surfaces, and, where
-    /// `maintenance`, with what the device's `VK_EXT_swapchain_maintenance1` needs, if it is there.
-    /// The validation layer, if it is, counts its messages in `heard`.
-    pub(super) fn with(platform: &CStr, maintenance: bool, heard: Heard) -> Result<Self, GpuError> {
         // SAFETY: the library is the system's loader of Vulkan, whose start and end do as Vulkan
         // says.
         let library = unsafe { ash::Entry::load() }
             .map_err(|cause| error("Vulkan's library cannot be opened", cause))?;
+        Self::with(library, platform, true, Heard::default()).map(Rc::new)
+    }
+
+    /// Opens Vulkan, of `library`, with `platform`, the extension that makes the windows' surfaces,
+    /// and, where `maintenance`, with what the device's `VK_EXT_swapchain_maintenance1` needs, if it is
+    /// there. The validation layer, if it is, counts its messages in `heard`.
+    pub(super) fn with(
+        library: ash::Entry,
+        platform: &CStr,
+        maintenance: bool,
+        heard: Heard,
+    ) -> Result<Self, GpuError> {
         // SAFETY: the library is loaded, and the call only reads its version.
         let version = unsafe { library.try_enumerate_instance_version() }
             .ok()
@@ -89,15 +94,15 @@ impl Instance {
 
         let Installed { layer, settings } = Installed::found(&library);
         let layers = [validation::LAYER.as_ptr()];
-        let yes = vk::TRUE.to_ne_bytes();
+        let yes = vk::TRUE;
         let checks = [vk::LayerSettingEXT {
-            // One value, of 32 bits.
+            // The layer reads one `VkBool32` there, at its alignment, as the instance is made.
             value_count: 1,
+            p_values: (&raw const yes).cast(),
             ..vk::LayerSettingEXT::default()
                 .layer_name(validation::LAYER)
                 .setting_name(c"validate_sync")
                 .ty(vk::LayerSettingTypeEXT::BOOL32)
-                .values(&yes)
         }];
         let mut checks = vk::LayerSettingsCreateInfoEXT::default().settings(&checks);
         let listening = validation::listening(&heard);

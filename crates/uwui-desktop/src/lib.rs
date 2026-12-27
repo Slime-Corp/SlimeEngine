@@ -138,10 +138,12 @@ pub const EXIT_TERMINATED: i32 = uwui_windowing::EXIT_TERMINATED;
 /// On Linux, it needs a Wayland compositor, which `WAYLAND_DISPLAY` names, else an X server, which
 /// `DISPLAY` names, and a GPU with Vulkan 1.1. Where several GPUs can draw into the window, the one
 /// that uses the least power does, unless `UWUI_POWER_PREFERENCE` is `high`; `low` says the same as
-/// nothing. In a debug build, Vulkan's validation layer checks every call where it is installed, and
-/// what it says goes to the program's log, by `tracing`. On Windows, it needs Direct3D 12 or another
-/// backend that `WGPU_BACKEND` names; on macOS, macOS 15 at least, and to be called on the program's
-/// main thread. Where one lacks, it ends with [`EXIT_HOST_FAILED`].
+/// nothing. One whose driver says that it passed no version of Vulkan's conformance tests, as Mesa's
+/// for some old GPUs, draws only where no other can but the processor. In a debug build, Vulkan's
+/// validation layer checks every call where it is installed, and what it says goes to the program's
+/// log, by `tracing`. On Windows, it needs Direct3D 12 or another backend that `WGPU_BACKEND` names; on
+/// macOS, macOS 15 at least, and to be called on the program's main thread. Where one lacks, it ends
+/// with [`EXIT_HOST_FAILED`].
 pub fn run(look: Look, window: WindowSettings, app: impl App) -> ! {
     std::process::exit(host::run(look, window, app))
 }

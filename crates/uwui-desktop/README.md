@@ -130,7 +130,8 @@ MIT OR Apache-2.0.
   rustdoc says what such a module gives:
   - `gpu/vulkan`, on Linux: Vulkan itself, from its version 1.1, and no wgpu in the program. Two frames
     at most are in flight, every window's together; each wait for the GPU has a limit, and nothing waits
-    at rest. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw. With the driver's
+    at rest. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw; one whose driver passed no version of
+    Vulkan's conformance tests comes after all others but the processor. With the driver's
     `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the swap
     chain is made again. In a debug build, Vulkan's validation layer checks every call where it is
     installed: what it says goes to the program's log.
@@ -213,7 +214,9 @@ application with a token of its own.
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
 `VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
-device lost; with `--features agents`, its channel's too, a tool of the test's own attached, driving,
+device lost; then, on functions that stand in for the driver's (`gpu/vulkan/tests/stand_in.rs`), X11's
+window that has a size of its own, a present refused, a GPU that never answers and a driver that tells no
+present's end; with `--features agents`, its channel's too, a tool of the test's own attached, driving,
 waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
 these tests and those below: a message from it fails the test. The `rest` tests, `test = false`, run the
 example on the display that the environment names, the Wayland compositor of `WAYLAND_DISPLAY`, else the

@@ -1,6 +1,7 @@
 //! The open device: its queue, the frames in flight, the waits for the GPU, and its loss.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -17,8 +18,9 @@ const FRAMES: usize = 2;
 pub(super) const PATIENCE: Duration = Duration::from_secs(1);
 
 /// How long what the GPU uses is kept for it to finish, once it is let go: longer than a driver takes
-/// to reset a GPU that hangs, 10 s on Linux.
-const LAST_PATIENCE: Duration = Duration::from_secs(15);
+/// to reset a GPU that hangs, 10 s on Linux. The unit tests, one of which waits for a GPU that never
+/// answers, have less.
+pub(super) const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
 
 /// The pause before a wait that ended too soon is asked again.
 const PAUSE: Duration = Duration::from_micros(100);
@@ -79,6 +81,12 @@ pub(super) struct Open {
     /// Whether Vulkan answered that the device is lost, rather than refused what the host cannot go
     /// on without.
     gone: Cell<bool>,
+    /// Whether a [last wait](Self::done_with) expired: the GPU is given no more time.
+    silent: Cell<bool>,
+    /// Whether the driver left a present's fence unsignaled: no present is given one anymore.
+    forgetful: Cell<bool>,
+    /// The fences that it left so, which it may still name: destroyed with the device.
+    forgotten: RefCell<Vec<vk::Fence>>,
     /// Closed after the device.
     pub(super) instance: Rc<Instance>,
 }
@@ -136,6 +144,9 @@ impl Open {
             finished: Cell::new(0),
             lost: Cell::new(false),
             gone: Cell::new(false),
+            silent: Cell::new(false),
+            forgetful: Cell::new(false),
+            forgotten: RefCell::default(),
             instance: Rc::clone(instance),
         };
         // What is made before a failure is destroyed with the device.
@@ -270,46 +281,77 @@ impl Open {
         answered
     }
 
+    /// Whether each present is given a fence, which tells its end: where the GPU has
+    /// `VK_EXT_swapchain_maintenance1`, as long as its driver signals them.
+    pub(super) fn tells_presents(&self) -> bool {
+        self.maintenance.is_some() && !self.forgetful.get()
+    }
+
+    /// The driver left the fence of a present unsignaled for longer than any takes: from now on, no
+    /// present is given one, and the end of each is waited for as where Vulkan tells none.
+    pub(super) fn forget_presents(&self) {
+        if !self.forgetful.replace(true) {
+            tracing::warn!("the driver does not say when a present is over: it is asked no more");
+        }
+    }
+
     /// Waits until the GPU has finished the frames up to `frame`, for `limit` at most, then until a swap
     /// chain's presents, which signal `presents` where Vulkan tells their end, are over: whether all
-    /// are, so that the chain and what its presents waited for may be destroyed.
+    /// are, so that the chain and what its presents waited for may be destroyed. The fences of the
+    /// presents that are over are taken out of `presents`: all of them, then.
     pub(super) fn over(
         &self,
         frame: u64,
-        presents: impl IntoIterator<Item = vk::Fence>,
+        presents: &mut VecDeque<vk::Fence>,
         limit: Duration,
     ) -> Result<bool, vk::Result> {
         let start = Instant::now();
         if !self.finish(frame, limit)? {
             return Ok(false);
         }
-        let mut told = self.maintenance.is_some();
-        for present in presents {
-            told &= self.signaled(present, limit.saturating_sub(start.elapsed()))?;
+        // Time of their own, however long the frames took, but none where it was seen to be lost.
+        let given = match self.forgetful.get() || self.silent.get() {
+            true => Duration::ZERO,
+            false => PATIENCE,
+        };
+        let finished = Instant::now();
+        while let Some(&oldest) = presents.front() {
+            if !self.signaled(oldest, given.saturating_sub(finished.elapsed()))? {
+                self.forget_presents();
+                break;
+            }
+            presents.pop_front();
+            // SAFETY: the fence is the device's, no longer named by any list, and signaled: the present
+            // that had it uses it no more.
+            unsafe { self.functions.destroy_fence(oldest, None) };
         }
-        if !told {
-            // Without `VK_EXT_swapchain_maintenance1`, Vulkan tells no end of a present: "In theory, this
-            // means vkDeviceWaitIdle can't guarantee that it's safe to delete swapchain resources. In
-            // practice, applications do this because there is no better alternative" (Vulkan Guide,
-            // "Swapchain Semaphore Reuse"). So too for a driver that forgets a present's fence, which
-            // would keep the window from ever being configured again. The wait has no limit of its own,
-            // but what is left in the queue waits only for the semaphores that the finished frames have
-            // signaled.
-            // SAFETY: the queue is the device's, used by this thread alone.
-            unsafe { self.functions.queue_wait_idle(self.queue) }?;
+        if self.tells_presents() {
+            return Ok(true);
         }
+        // Without `VK_EXT_swapchain_maintenance1`, Vulkan tells no end of a present: "In theory, this
+        // means vkDeviceWaitIdle can't guarantee that it's safe to delete swapchain resources. In
+        // practice, applications do this because there is no better alternative" (Vulkan Guide,
+        // "Swapchain Semaphore Reuse"). So too for a driver that forgets a present's fence, which would
+        // keep the window from ever being configured again. The wait has no limit of its own: every
+        // window's frames are waited for first, so that what is left in the queue waits only for the
+        // semaphores that they have signaled.
+        if !self.finish(self.last(), limit.saturating_sub(start.elapsed()))? {
+            return Ok(false);
+        }
+        // SAFETY: the queue is the device's, used by this thread alone.
+        unsafe { self.functions.queue_wait_idle(self.queue) }?;
+        self.forgotten.borrow_mut().extend(presents.drain(..));
         Ok(true)
     }
 
     /// Waits as [`over`](Self::over), longer, before what is let go is destroyed: whether that is
     /// safe. Where it is not, for the GPU never answers, what it may still use is to be kept until the
-    /// process ends, this value too; the device is lost.
-    pub(super) fn done_with(
-        &self,
-        frame: u64,
-        presents: impl IntoIterator<Item = vk::Fence>,
-    ) -> bool {
-        let mut limit = LAST_PATIENCE;
+    /// process ends, this value too; the device is lost, and what is let go after is given no time.
+    pub(super) fn done_with(&self, frame: u64, presents: &mut VecDeque<vk::Fence>) -> bool {
+        let mut limit = match self.silent.get() {
+            true => Duration::ZERO,
+            false => LAST_PATIENCE,
+        };
         if self.gone.get() {
             // SAFETY: the device is live, and its queue used by this thread alone. On a lost device too
             // the wait ends "in finite time", and what the device did counts as over, whatever the
@@ -320,7 +362,10 @@ impl Open {
         }
         match self.over(frame, presents, limit) {
             Ok(true) => return true,
-            Ok(false) => self.lose("the last wait for its frames", vk::Result::TIMEOUT),
+            Ok(false) => {
+                self.silent.set(true);
+                self.lose("the last wait for its frames", vk::Result::TIMEOUT);
+            }
             Err(cause) => self.lose("the last wait for its frames", cause),
         }
         self.gone.get()
@@ -331,9 +376,13 @@ impl Drop for Open {
     fn drop(&mut self) {
         // SAFETY: what was made with the device held it, and is gone: each waited for the GPU to finish
         // the frames that used it, or kept this value from ever being dropped. The slots' frames are
-        // those of the renderer, which waited for them all. Each object is destroyed once, and the ones
-        // never made are null, which Vulkan ignores.
+        // those of the renderer, which waited for them all, and the presents whose fences were forgotten
+        // are over, as far as Vulkan lets anyone know. Each object is destroyed once, and the ones never
+        // made are null, which Vulkan ignores.
         unsafe {
+            for &present in self.forgotten.get_mut().iter() {
+                self.functions.destroy_fence(present, None);
+            }
             for slot in &self.slots {
                 self.functions.destroy_fence(slot.done, None);
                 self.functions.destroy_semaphore(slot.taken, None);
