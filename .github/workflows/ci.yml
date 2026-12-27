@@ -292,7 +292,7 @@ jobs:
   # docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md):
   # the tests of its crates, its desktop host with its channel for agents among them, and of the
   # two of the engine's that leave with it; then the host's example, opened as an application on
-  # the machine's display. Its renderer draws through Metal, on the machine's paravirtual device. On
+  # the machine's display. It draws with Metal itself, on the machine's paravirtual device. On
   # macOS 26, and each week on the oldest that uwui supports, macOS 15
   # (docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
   # Clippy for macOS runs in the Linux `lint` job.
@@ -309,6 +309,17 @@ jobs:
       # built twice; one test at a time, for they share the machine's mouse.
       - name: The application in a window
         run: cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
+      # What the host itself asks of Metal (ADR-0400), under its validation of calls, which stops the
+      # program at the first wrong one, its warnings among them: its tests without a window, then the
+      # example in a window, at rest and as it is resized, its device and its surface lost. Apart from
+      # the step above, whose tests of rest and of the display's rate measure the host as it runs.
+      - name: The host's windows under Metal's validation
+        env:
+          MTL_DEBUG_LAYER: 1
+          MTL_DEBUG_LAYER_WARNING_MODE: assert
+        run: |
+          cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --lib -- --nocapture gpu::metal
+          cargo test -p 'uwui*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture it_draws_again_after
       # uwui's canvas and display lists drawn with Metal itself, without wgpu in the build, then
       # compared with wgpu's (ADR-0400): under Metal's validation of calls, which stops the program at
       # the first wrong one, and of shaders. Its warnings stop the program too, but for the
