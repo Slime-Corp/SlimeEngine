@@ -1099,6 +1099,23 @@ fn a_prompt_moved_counts_its_half_second_again() {
     assert_eq!(answers(&mut ui, &mut prompt), [Consent::Once(Level::Look)]);
 }
 
+/// The time that a host or an event gives may pass the prompt's half second between two frames: a
+/// frame is due at once, or its buttons would stay disabled until something else changed.
+#[test]
+fn a_prompt_whose_half_second_passed_without_a_frame_asks_for_one() {
+    let (mut ui, _) = interface();
+    let _prompt = Prompt::open(&mut ui, TargetId::MAIN, "a game", &agent("claude", AGENT));
+    ui.frame(TargetId::MAIN);
+    let once = prompt_button(&ui, "allow-once");
+    let passed = OPENED + PERSON_ROOT_DELAY + Duration::from_millis(20);
+    ui.set_now(passed);
+    assert!(ui.state(once).expect("a state").disabled, "drawn so");
+    assert_eq!(ui.next_frame_due(TargetId::MAIN), Some(passed));
+    later(&mut ui, passed - OPENED);
+    assert!(!ui.state(once).expect("a state").disabled);
+    assert_eq!(ui.next_frame_due(TargetId::MAIN), None);
+}
+
 /// The prompt shows its half second without actions: its buttons are disabled until it passes,
 /// the interface asks for the frame at which it does, and a Tab finds them in the order
 /// *Refuse*, *Allow this time*, *Always allow this agent*, then the choice, read before them.
