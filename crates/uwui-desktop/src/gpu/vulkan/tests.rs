@@ -5,18 +5,23 @@
 
 mod stand_in;
 
+use std::ptr::NonNull;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use raw_window_handle::{RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle};
 use uwui::tree::Ui;
 
-use super::super::tests::words;
-use super::super::{Configured, LAST_PATIENCE, PATIENCE, Taken};
+use super::super::tests::{one_over_the_other, words};
+use super::super::upkeep::Upkeep;
+use super::super::{self as gpu, Acquired, Configured, LAST_PATIENCE, PATIENCE, Taken};
+use crate::statistics::Statistics;
 
 use super::validation::Heard;
 use super::*;
 use stand_in::{
-    FLOATS, FORGETS, IDLE_WAITS, IN_VAIN, LOST, MADE, REFUSES, SILENT, UNSHOWN, UNTESTED, WINDOW,
+    COPIED, FLOATS, FORGETS, IDLE_WAITS, IN_VAIN, LOST, MADE, REFUSES, SILENT, UNSHOWN, UNTESTED,
+    WINDOW,
 };
 
 const SIZE: [u32; 2] = [96, 64];
@@ -426,6 +431,224 @@ fn a_swap_chain_takes_the_place_of_the_one_before_with_the_alpha_that_the_window
         let premultiplied = made.alpha == vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED;
         assert_eq!(premultiplied, translucent);
         nowhere.show(&mut device, &mut chain);
+    }
+}
+
+/// The pixels of `image`, drawn by `device` and not shown yet, row after row: red, green and blue.
+fn pixels(device: &Device, image: &Image) -> Vec<[u8; 3]> {
+    let open = &device.open;
+    let (functions, instance) = (&open.functions, &open.instance.functions);
+    let vk::Extent2D { width, height } = image.extent;
+    let length = u64::from(width * height * 4);
+    let copied = Use {
+        layout: vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+        access: vk::AccessFlags::TRANSFER_READ,
+        stage: vk::PipelineStageFlags::TRANSFER,
+    };
+    // SAFETY: all is made here on the live device, used while it lives, and destroyed once the queue is
+    // idle, which this thread alone uses. The image was made to be copied, its frame was submitted before,
+    // and it goes back to the layout that its frame left it in. The buffer holds four bytes for each of its
+    // pixels, in memory that the program sees, bound whole, mapped for the copy alone.
+    let read = unsafe {
+        let info = vk::BufferCreateInfo::default()
+            .size(length)
+            .usage(vk::BufferUsageFlags::TRANSFER_DST);
+        let buffer = functions.create_buffer(&info, None).expect("made");
+        let needs = functions.get_buffer_memory_requirements(buffer);
+        let seen = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
+        let kinds = instance.get_physical_device_memory_properties(open.physical);
+        let kind = (0..kinds.memory_type_count)
+            .find(|&kind| {
+                needs.memory_type_bits >> kind & 1 == 1
+                    && kinds.memory_types[kind as usize]
+                        .property_flags
+                        .contains(seen)
+            })
+            .expect("Vulkan promises one");
+        let info = vk::MemoryAllocateInfo::default()
+            .allocation_size(needs.size)
+            .memory_type_index(kind);
+        let memory = functions.allocate_memory(&info, None).expect("given");
+        functions
+            .bind_buffer_memory(buffer, memory, 0)
+            .expect("bound");
+        let info = vk::CommandPoolCreateInfo::default().queue_family_index(open.family);
+        let pool = functions.create_command_pool(&info, None).expect("made");
+        let info = vk::CommandBufferAllocateInfo::default()
+            .command_pool(pool)
+            .command_buffer_count(1);
+        let recorded = functions.allocate_command_buffers(&info).expect("given");
+        let commands = recorded[0];
+        functions
+            .begin_command_buffer(commands, &vk::CommandBufferBeginInfo::default())
+            .expect("begun");
+        turn(functions, commands, image.handle, SHOWN, copied);
+        let whole = vk::BufferImageCopy::default()
+            .image_subresource(vk::ImageSubresourceLayers {
+                aspect_mask: vk::ImageAspectFlags::COLOR,
+                layer_count: 1,
+                ..Default::default()
+            })
+            .image_extent(image.extent.into());
+        functions.cmd_copy_image_to_buffer(commands, image.handle, copied.layout, buffer, &[whole]);
+        turn(functions, commands, image.handle, copied, SHOWN);
+        functions.end_command_buffer(commands).expect("ended");
+        let submission = [vk::SubmitInfo::default().command_buffers(&recorded)];
+        functions
+            .queue_submit(open.queue, &submission, vk::Fence::null())
+            .and_then(|()| functions.queue_wait_idle(open.queue))
+            .expect("copied");
+        let mapped = functions
+            .map_memory(memory, 0, length, vk::MemoryMapFlags::empty())
+            .expect("mapped");
+        let read = std::slice::from_raw_parts(mapped.cast::<[u8; 4]>(), length as usize / 4);
+        let read = read.to_vec();
+        functions.destroy_command_pool(pool, None);
+        functions.destroy_buffer(buffer, None);
+        functions.free_memory(memory, None);
+        read
+    };
+    let first_is_red = device.format.0 == vk::Format::R8G8B8A8_UNORM;
+    let in_order = |[first, green, last, _]: [u8; 4]| match first_is_red {
+        true => [first, green, last],
+        false => [last, green, first],
+    };
+    read.into_iter().map(in_order).collect()
+}
+
+/// What the person's roots draw comes over what the program draws, which shows around it.
+#[test]
+fn the_persons_list_is_drawn_over_the_programs() {
+    let nowhere = Nowhere::imitated(true);
+    COPIED.set(true);
+    let (mut device, mut chain) = nowhere.open();
+    configure(&device, &mut chain, SIZE, false);
+    let ([program, person], expected) = one_over_the_other(SIZE);
+    let mut image = take(&device, &mut chain);
+    device
+        .draw(
+            &mut image,
+            nowhere.ui.fonts(),
+            &program,
+            Some(&person),
+            false,
+        )
+        .expect("drawn whole");
+    let read = pixels(&device, &image);
+    let middle = SIZE[1] / 2 * SIZE[0];
+    let [first, last] = [SIZE[0] / 4, SIZE[0] * 3 / 4].map(|at| read[(middle + at) as usize]);
+    assert_eq!([first, last], expected);
+    chain.discard(image);
+}
+
+/// The program records a frame while the GPU draws the one before: the third alone waits.
+#[test]
+fn a_second_frame_is_begun_while_the_gpu_draws_the_first() {
+    let nowhere = Nowhere::imitated(true);
+    let (mut device, mut chain) = nowhere.open();
+    configure(&device, &mut chain, SIZE, false);
+    SILENT.set(true);
+    nowhere.show(&mut device, &mut chain);
+    nowhere.show(&mut device, &mut chain);
+    let third = chain.take(&device);
+    SILENT.set(false);
+    assert!(matches!(third, Taken::Late), "{third:?}");
+    assert!(!device.lost());
+    nowhere.show(&mut device, &mut chain);
+}
+
+/// The host's own surface of a window that is nowhere, of images of [`SIZE`], and its device.
+fn hosted(nowhere: &Nowhere) -> (gpu::Device, gpu::Surface) {
+    use raw_window_handle::{WebDisplayHandle, WebWindowHandle};
+    let (device, chain) = nowhere.open();
+    let surface = gpu::Surface {
+        chain,
+        statistics: Statistics::default(),
+        // Those of none: a test that makes the surface again would need its window's.
+        handles: (
+            RawDisplayHandle::Web(WebDisplayHandle::new()),
+            raw_window_handle::RawWindowHandle::Web(WebWindowHandle::new(1)),
+        ),
+        upkeep: Upkeep::new(SIZE),
+    };
+    (hosted_on(device), surface)
+}
+
+fn hosted_on(interface: Device) -> gpu::Device {
+    gpu::Device {
+        interface,
+        lose_at_draw: false,
+        refusals: 0,
+    }
+}
+
+/// What the rules of a surface ask reaches its chain: its size, its alpha, and an image that a driver
+/// takes back or not, however many are not shown.
+#[test]
+fn a_windows_surface_gives_images_as_its_host_asks_them_however_many_are_not_shown() {
+    for maintenance in [true, false] {
+        let nowhere = Nowhere::imitated(maintenance);
+        let (mut device, mut surface) = hosted(&nowhere);
+        for step in 0..12 {
+            let (size, translucent) = ([SIZE[0] + step / 6, SIZE[1]], step / 3 % 2 == 1);
+            surface.resize(size);
+            MADE.take();
+            let image = match surface.acquire(&device, translucent) {
+                Ok(Acquired::Image(image)) => image,
+                other => panic!("an image was to be given, not {other:?}"),
+            };
+            assert_eq!([image.extent.width, image.extent.height], size);
+            let made = MADE.take().pop().map(|made| made.alpha);
+            // A swap chain is made where something changed, or without the driver's help each time.
+            assert_eq!(made.is_some(), step % 3 == 0 || !maintenance, "at {step}");
+            if let Some(alpha) = made {
+                let premultiplied = alpha == vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED;
+                assert_eq!(premultiplied, translucent);
+            }
+            let (drawn, result) = device.draw(image, nowhere.ui.fonts(), &nowhere.list, None);
+            result.expect("drawn whole");
+            surface.discard(drawn, &device);
+        }
+        drop((surface, device));
+    }
+}
+
+/// A card's device lost, the processor does not take its place; its own, it does. Where a card draws
+/// these tests, it replaces either.
+#[test]
+fn the_processor_replaces_no_card() {
+    for software in [true, false] {
+        let nowhere = Nowhere::imitated(true);
+        let (mut device, chain) = nowhere.open();
+        let processor = device.software;
+        device.software = software;
+        drop(chain);
+        let mut lost = hosted_on(device).let_go();
+        assert_eq!(lost.hardware, !software);
+        assert!(
+            lost.instance.is_some(),
+            "the first attempt opens through it"
+        );
+        let window = gpu::Remade {
+            handles: (
+                RawDisplayHandle::Wayland(WaylandDisplayHandle::new(NonNull::dangling())),
+                RawWindowHandle::Wayland(WaylandWindowHandle::new(NonNull::dangling())),
+            ),
+            size: SIZE,
+        };
+        // SAFETY: nothing reads the two handles: the first attempt opens through the lost device's
+        // instance, whose stand-in makes a surface without a window.
+        match unsafe { lost.replace(&[window]) } {
+            Ok((device, surfaces)) => {
+                assert!(software || !processor, "the processor replaces a card");
+                drop((surfaces, device));
+            }
+            Err(refused) => {
+                assert!(processor && !software, "{refused}");
+                let refused = refused.to_string();
+                assert!(refused.contains("draws on the processor"), "{refused}");
+            }
+        }
     }
 }
 

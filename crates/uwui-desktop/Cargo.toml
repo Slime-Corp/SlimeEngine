@@ -170,8 +170,15 @@ objc2-foundation = { workspace = true, features = [
     "NSString",
     "NSValue",
 ] }
-# What a test has the GPU wait for, so that its frames are late.
-objc2-metal = { workspace = true, features = ["MTLEvent"] }
+# What a test has the GPU wait for, so that its frames are late, and the copy that it reads an image
+# from.
+objc2-metal = { workspace = true, features = [
+    "MTLBlitCommandEncoder",
+    "MTLBuffer",
+    "MTLCommandEncoder",
+    "MTLEvent",
+    "MTLTypes",
+] }
 # The transactions within which a layer shows its images while its size changes.
 objc2-quartz-core = { workspace = true, features = ["CATransaction"] }
 

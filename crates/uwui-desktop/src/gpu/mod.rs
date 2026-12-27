@@ -3,8 +3,9 @@
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`).
 //!
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
-//! what a loss leads to, when a surface is given up, when a window's images showed, how long the GPU is
-//! waited for, and which one the environment asks for. Below it, one module calls the interface, chosen
+//! what a loss leads to, when a window's images showed, how long the GPU is
+//! waited for, and which one the environment asks for; `upkeep`, when a window's surface is configured,
+//! made again or given up. Below it, one module calls the interface, chosen
 //! as the crate is built: `vulkan` on Linux, `direct3d` on Windows, `metal` on macOS.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
@@ -78,6 +79,7 @@
 mod direct3d;
 #[cfg(target_os = "macos")]
 mod metal;
+mod upkeep;
 #[cfg(target_os = "linux")]
 mod vulkan;
 
@@ -96,6 +98,7 @@ use uwui::text::Fonts;
 use uwui::time::Instant;
 
 use crate::statistics::{Reading, Statistics, Told};
+use upkeep::{Images, Upkeep};
 
 /// A window's raw handles: its display, and itself.
 pub(crate) type Handles = (RawDisplayHandle, RawWindowHandle);
@@ -180,16 +183,11 @@ impl Preference {
     }
 }
 
-/// How many times in a row the surface is lost and made again without an image between before it
-/// is given up: a surface lost at every frame is otherwise made again, with a warning, at every
-/// frame (`docs/adr/0025-giving-up-a-lost-surface.md`).
-const MAX_LOSSES_IN_A_ROW: u32 = 3;
-
 /// What the window's surface gives a frame to draw into.
 #[derive(Debug)]
-pub(crate) enum Acquired {
+pub(crate) enum Acquired<I = interface::Image> {
     /// An image.
-    Image(interface::Image),
+    Image(I),
     /// None now: it is late, tried again later.
     Late,
     /// None while no part of the window shows, as AppKit tells on macOS: the platform's signal comes
@@ -199,17 +197,20 @@ pub(crate) enum Acquired {
 
 /// What a chain gives, asked for its next image.
 #[cfg_attr(
-    target_os = "macos",
+    all(target_os = "macos", not(test)),
     expect(dead_code, reason = "a layer of macOS' is never lost nor out of date")
 )]
 #[derive(Debug)]
-enum Taken {
+enum Taken<I = interface::Image> {
     /// An image.
-    Image(interface::Image),
+    Image(I),
     /// An image, drawn as it is: the chain no longer fits its window, and is configured again before
     /// the next one.
-    #[cfg_attr(windows, expect(dead_code, reason = "DXGI takes any size"))]
-    Suboptimal(interface::Image),
+    #[cfg_attr(
+        all(windows, not(test)),
+        expect(dead_code, reason = "DXGI takes any size")
+    )]
+    Suboptimal(I),
     /// None before the chain is configured again.
     Outdated,
     /// None: the surface is lost, and must be made again.
@@ -218,7 +219,7 @@ enum Taken {
     Late,
     /// None while the window is hidden, as [`Acquired::Hidden`].
     #[cfg_attr(
-        any(target_os = "linux", windows),
+        all(any(target_os = "linux", windows), not(test)),
         expect(dead_code, reason = "neither Vulkan nor DXGI tells it")
     )]
     Hidden,
@@ -226,7 +227,7 @@ enum Taken {
 
 /// What came of a chain's configuration.
 #[cfg_attr(
-    target_os = "macos",
+    all(target_os = "macos", not(test)),
     expect(dead_code, reason = "a layer of macOS' takes any size at once")
 )]
 enum Configured {
@@ -270,27 +271,56 @@ pub(crate) struct Lost {
     refusals: u32,
 }
 
-/// A window's surface on the device: its chain, its configuration, and its window's raw handles, on
+/// A window's surface on the device: its chain, what keeps it, and its window's raw handles, on
 /// which it is made again.
 pub(crate) struct Surface {
     chain: interface::Chain,
     /// Of this surface's chain alone: DXGI numbers each one's presents anew.
     statistics: Statistics,
-    /// The images' size asked, in physical pixels: one at least each way.
-    size: [u32; 2],
-    /// Whether the window's images show what lies behind it: premultiplied.
-    translucent: bool,
     /// The window's raw handles, live while this value is, as [`Device::surface`]'s caller
     /// promised.
     handles: Handles,
-    /// Why the surface was given up, while it is.
-    given_up: Option<String>,
-    /// The surface's losses since it last gave an image.
-    losses_in_a_row: u32,
-    /// Whether the surface is configured before its next image is taken: after it is resized, made
-    /// again, outdated, suboptimal, or an image that could not be given back. No interface configures
-    /// a surface while one of its images is held, so it waits for the next image.
-    unconfigured: bool,
+    /// When the chain is configured, made again or given up.
+    upkeep: Upkeep,
+}
+
+/// The chain of a [`Surface`] on `device`, as its upkeep uses it.
+struct OnDevice<'a> {
+    chain: &'a mut interface::Chain,
+    statistics: &'a mut Statistics,
+    /// The surface's, live while it is.
+    handles: Handles,
+    device: &'a Device,
+}
+
+impl Images for OnDevice<'_> {
+    type Image = interface::Image;
+
+    fn device_lost(&self) -> bool {
+        self.device.lost()
+    }
+
+    fn configure(&mut self, size: [u32; 2], translucent: bool) -> Configured {
+        self.chain
+            .configure(&self.device.interface, size, translucent)
+    }
+
+    fn take(&mut self) -> Taken {
+        self.chain.take(&self.device.interface)
+    }
+
+    fn discard(&mut self, image: interface::Image) -> bool {
+        self.chain.discard(image)
+    }
+
+    fn remake(&mut self) -> Result<(), GpuError> {
+        #[expect(unsafe_code, reason = "the chain draws on the window's raw handles")]
+        // SAFETY: the handles are those that the surface was made on, by `Surface::on`, and
+        // `Device::surface`'s caller keeps them live while the surface lives, which holds the chain.
+        unsafe { self.chain.remake(&self.device.interface, self.handles) }?;
+        *self.statistics = Statistics::default();
+        Ok(())
+    }
 }
 
 /// What the surface of a window is made with on the device that replaces a lost one: the window's raw
@@ -506,17 +536,14 @@ impl Surface {
         let mut surface = Self {
             chain,
             statistics: Statistics::default(),
-            size: size.map(|side| side.max(1)),
-            translucent: false,
             handles,
-            given_up: None,
-            losses_in_a_row: 0,
-            unconfigured: true,
+            upkeep: Upkeep::new(size),
         };
-        if interface::CONFIGURED_AS_OPENED
-            && let Configured::Refused(refused) = surface.configure(device)
-        {
-            return Err(error("the window's surface cannot be configured", refused));
+        if interface::CONFIGURED_AS_OPENED {
+            let (upkeep, mut chain) = surface.on(device);
+            if let Configured::Refused(refused) = upkeep.configure(&mut chain) {
+                return Err(error("the window's surface cannot be configured", refused));
+            }
         }
         Ok(surface)
     }
@@ -558,7 +585,7 @@ impl Surface {
 
     /// Whether the surface is given up, and must be made again ([`Surface::make_again`]).
     pub(crate) fn given_up(&self) -> bool {
-        self.given_up.is_some()
+        self.upkeep.given_up()
     }
 
     /// Whether the surface offers premultiplied alpha, through which its window may show what lies
@@ -567,71 +594,41 @@ impl Surface {
         self.chain.offers_translucency()
     }
 
-    /// Makes the window's images premultiplied from the next frame, where `translucent` and the
-    /// surface offers it; opaque otherwise.
-    pub(crate) fn set_translucent(&mut self, translucent: bool) {
-        let translucent = translucent && self.offers_translucency();
-        if translucent != self.translucent {
-            self.translucent = translucent;
-            self.unconfigured = true;
-        }
-    }
-
     /// Gives the surface up, for `reason`: it shows no image until it is made again.
-    pub(crate) fn give_up(&mut self, reason: impl Into<String>) {
-        let reason = reason.into();
-        tracing::error!(%reason, "the window's surface is given up");
-        self.given_up = Some(reason);
+    pub(crate) fn give_up(&mut self, reason: &str) {
+        self.upkeep.give_up(reason);
     }
 
     /// Makes the surface given up again, on the same window, with `device`, to be configured
-    /// before its next image; nothing for a surface that is not given up.
+    /// before its next image; nothing for a surface that is not given up. The old one goes, its last
+    /// image released, before the new one is configured: a window has one swap chain at a time.
     ///
     /// # Errors
     ///
     /// When the graphics interface cannot make it: it stays given up.
     pub(crate) fn make_again(&mut self, device: &Device) -> Result<(), GpuError> {
-        if self.given_up.is_none() {
-            return Ok(());
-        }
-        self.remake(device)?;
-        tracing::warn!("the window's surface, given up, is made again");
-        self.given_up = None;
-        self.losses_in_a_row = 0;
-        Ok(())
+        let (upkeep, mut chain) = self.on(device);
+        upkeep.make_again(&mut chain)
     }
 
-    /// Makes the window's surface again, configured before its first image. The old one goes, its
-    /// last image released, before the new one is configured: a window has one swap chain at a
-    /// time.
-    fn remake(&mut self, device: &Device) -> Result<(), GpuError> {
-        #[expect(unsafe_code, reason = "the chain draws on the window's raw handles")]
-        // SAFETY: `Device::surface`'s caller keeps the handles live while this value lives, which
-        // drops its chain first.
-        unsafe { self.chain.remake(&device.interface, self.handles) }?;
-        self.statistics = Statistics::default();
-        self.unconfigured = true;
-        Ok(())
-    }
-
-    /// Configures the surface on `device`, as it was last asked.
-    fn configure(&mut self, device: &Device) -> Configured {
-        let (size, translucent) = (self.size, self.translucent);
-        let configured = self.chain.configure(&device.interface, size, translucent);
-        self.unconfigured = !matches!(configured, Configured::Done);
-        configured
+    /// What keeps the surface, and its chain on `device`.
+    fn on<'a>(&'a mut self, device: &'a Device) -> (&'a mut Upkeep, OnDevice<'a>) {
+        let chain = OnDevice {
+            chain: &mut self.chain,
+            statistics: &mut self.statistics,
+            handles: self.handles,
+            device,
+        };
+        (&mut self.upkeep, chain)
     }
 
     /// Sizes the window's images at `size`, in physical pixels, from the next frame.
     pub(crate) fn resize(&mut self, size: [u32; 2]) {
-        let size = size.map(|side| side.max(1));
-        if size != self.size {
-            self.size = size;
-            self.unconfigured = true;
-        }
+        self.upkeep.resize(size);
     }
 
-    /// Takes the window's next image on `device`, if the surface gives one now ([`Acquired`]), the
+    /// Takes the window's next image on `device`, premultiplied where `translucent` and the surface
+    /// offers it, opaque otherwise, if the surface gives one now ([`Acquired`]), the
     /// frame drawing nothing otherwise. A surface lost, or whose configuration the graphics
     /// interface refuses, is made again at once, and given up at its fourth loss in a row without an
     /// image between (`docs/adr/0025-giving-up-a-lost-surface.md`).
@@ -639,73 +636,10 @@ impl Surface {
     /// # Errors
     ///
     /// When the device is lost, or the surface given up: the host makes them again.
-    pub(crate) fn acquire(&mut self, device: &Device) -> Result<Acquired, Loss> {
-        for _ in 0..2 {
-            if device.lost() {
-                return Err(Loss::Device);
-            }
-            if self.given_up() {
-                return Err(Loss::Surface);
-            }
-            if self.unconfigured {
-                match self.configure(device) {
-                    Configured::Done => {}
-                    // Configuring waits for the GPU, which may find the loss.
-                    _ if device.lost() => return Err(Loss::Device),
-                    Configured::Late => break,
-                    Configured::Refused(refused) => {
-                        tracing::warn!(%refused, "the window's surface cannot be configured");
-                        self.lost(device, Some(refused));
-                        continue;
-                    }
-                }
-            }
-            let image = match self.chain.take(&device.interface) {
-                Taken::Image(image) => image,
-                Taken::Suboptimal(image) => {
-                    // Drawn as it is; the surface is configured again before the next image.
-                    self.unconfigured = true;
-                    image
-                }
-                Taken::Outdated => {
-                    self.unconfigured = true;
-                    continue;
-                }
-                Taken::Lost => {
-                    self.lost(device, None);
-                    continue;
-                }
-                Taken::Hidden => return Ok(Acquired::Hidden),
-                Taken::Late => break,
-            };
-            self.losses_in_a_row = 0;
-            return Ok(Acquired::Image(image));
-        }
-        if device.lost() {
-            return Err(Loss::Device);
-        }
-        Ok(Acquired::Late)
-    }
-
-    /// The surface was lost, or its configuration `refused`: it is made again on `device`, or given
-    /// up when it cannot be, or when the losses follow one another without an image between.
-    fn lost(&mut self, device: &Device, refused: Option<String>) {
-        self.losses_in_a_row += 1;
-        if self.losses_in_a_row > MAX_LOSSES_IN_A_ROW {
-            let mut reason =
-                format!("it was lost again {MAX_LOSSES_IN_A_ROW} times after being made again");
-            if let Some(refused) = refused {
-                reason.push_str(&format!(
-                    ", the last because its configuration was refused: {refused}"
-                ));
-            }
-            self.give_up(reason);
-            return;
-        }
-        match self.remake(device) {
-            Ok(()) => tracing::warn!("the window's surface was lost; it is made again"),
-            Err(cause) => self.give_up(format!("it cannot be made again: {cause}")),
-        }
+    pub(crate) fn acquire(&mut self, device: &Device, translucent: bool) -> Result<Acquired, Loss> {
+        let translucent = translucent && self.offers_translucency();
+        let (upkeep, mut chain) = self.on(device);
+        upkeep.acquire(&mut chain, translucent)
     }
 
     /// Presents a frame's image, which `device` drew: on Wayland, the driver commits the window's
@@ -719,15 +653,15 @@ impl Surface {
     /// next image, which gives the swap chain its images back; not on a lost device, which the host
     /// replaces.
     pub(crate) fn discard(&mut self, drawn: Drawn, device: &Device) {
-        if !device.lost() {
-            self.unconfigured |= self.chain.discard(drawn.0);
-        }
+        let (upkeep, mut chain) = self.on(device);
+        upkeep.discard(&mut chain, drawn.0);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use uwui::display::Primitive;
+    use uwui::Rect;
+    use uwui::display::{BoxPrimitive, Primitive};
     use uwui::host::{TargetId, TargetSize};
     use uwui::tree::{Element, RootSettings, Ui};
 
@@ -760,6 +694,37 @@ mod tests {
         });
         assert!(drawn, "the words have glyphs");
         (ui, list)
+    }
+
+    /// Two lists for an image of `size`, and what the first quarter and the last of its middle row hold
+    /// once the second is drawn over the first, red, green and blue: a program's, red all over, and what
+    /// the person's roots draw, green in the right half alone.
+    pub(super) fn one_over_the_other(size: [u32; 2]) -> ([DisplayList; 2], [[u8; 3]; 2]) {
+        // A color of the interface's own, whose crate this one does not name.
+        let (_, words) = words(size);
+        let any = words.items().iter().find_map(|item| match &item.primitive {
+            Primitive::Text(text) => Some(text.color),
+            _ => None,
+        });
+        let filled = |left: f32, [r, g, b]: [f32; 3]| {
+            let mut fill = any.expect("a text");
+            (fill.r, fill.g, fill.b, fill.a) = (r, g, b, 1.0);
+            let [width, height] = size.map(|side| side as f32);
+            let mut list = DisplayList::new();
+            list.push(
+                BoxPrimitive {
+                    rect: Rect::new(left * width, 0.0, (1.0 - left) * width, height),
+                    radii: [0.0; 4],
+                    fill,
+                    border_width: 0.0,
+                    border: fill,
+                },
+                None,
+            );
+            list
+        };
+        let lists = [filled(0.0, [1.0, 0.0, 0.0]), filled(0.5, [0.0, 1.0, 0.0])];
+        (lists, [[255, 0, 0], [0, 255, 0]])
     }
 
     #[test]

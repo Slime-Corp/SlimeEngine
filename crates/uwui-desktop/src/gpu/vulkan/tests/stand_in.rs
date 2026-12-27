@@ -1,7 +1,7 @@
 //! Functions that stand in for Vulkan's own, between the host and the driver, and imitate what no
-//! driver of CI's does: a window that has a size of its own, as X11's, a driver that signals no present's
-//! fence, a GPU that never answers, a device that is lost, a present refused. They also keep what the
-//! host asked for.
+//! driver of CI's does: a window that a compositor's handles name, or that has a size of its own, as
+//! X11's, a driver that signals no present's fence, a GPU that never answers, a device that is lost, a
+//! present refused. They also keep what the host asked for.
 //!
 //! All is a thread's own: a test and its device run on one.
 
@@ -29,6 +29,9 @@ thread_local! {
     pub(super) static UNSHOWN: Cell<bool> = const { Cell::new(false) };
     /// Whether the windows take images of floats alone, which the canvas does not draw.
     pub(super) static FLOATS: Cell<bool> = const { Cell::new(false) };
+
+    /// Whether the test copies the images of the swap chains made, which the host never asks.
+    pub(super) static COPIED: Cell<bool> = const { Cell::new(false) };
 
     /// The time spent waiting for fences that were not signaled by then.
     pub(super) static IN_VAIN: Cell<Duration> = const { Cell::new(Duration::ZERO) };
@@ -92,7 +95,9 @@ fn library() -> &'static ash::Entry {
 /// Vulkan's library, some of whose functions are this file's, which imitate nothing yet.
 pub(super) fn stand_in() -> ash::Entry {
     WINDOW.set(None);
-    for imitated in [&FORGETS, &SILENT, &LOST, &UNTESTED, &UNSHOWN, &FLOATS] {
+    for imitated in [
+        &FORGETS, &SILENT, &LOST, &UNTESTED, &UNSHOWN, &FLOATS, &COPIED,
+    ] {
         imitated.set(false);
     }
     REFUSES.set(None);
@@ -132,6 +137,10 @@ unsafe extern "system" fn find(
     // Vulkan gives that name, and so is the one that stands in for it, which goes back to who asked for
     // it by that name.
     unsafe {
+        if CStr::from_ptr(name) == c"vkCreateWaylandSurfaceKHR" {
+            type Function = vk::PFN_vkCreateWaylandSurfaceKHR;
+            return Some(std::mem::transmute::<Function, Any>(wayland_surface));
+        }
         let found = (library().static_fn().get_instance_proc_addr)(instance, name)?;
         Some(match CStr::from_ptr(name).to_bytes() {
             b"vkGetDeviceProcAddr" => {
@@ -182,6 +191,30 @@ unsafe extern "system" fn find_of_device(
             }
             _ => found,
         })
+    }
+}
+
+/// `vkCreateWaylandSurfaceKHR`, which makes a surface without a window: it reads neither the display
+/// nor the window that `_info` names.
+///
+/// # Safety
+///
+/// As Vulkan's, of an instance with `VK_EXT_headless_surface`, but for the two that `_info` names.
+unsafe extern "system" fn wayland_surface(
+    instance: vk::Instance,
+    _info: *const vk::WaylandSurfaceCreateInfoKHR<'_>,
+    allocator: *const vk::AllocationCallbacks<'_>,
+    made: *mut vk::SurfaceKHR,
+) -> vk::Result {
+    let name = c"vkCreateHeadlessSurfaceEXT".as_ptr();
+    // SAFETY: the caller's word, which is the same. The function found is of the type that Vulkan
+    // gives its name.
+    unsafe {
+        let found = (library().static_fn().get_instance_proc_addr)(instance, name);
+        let make = std::mem::transmute::<Any, vk::PFN_vkCreateHeadlessSurfaceEXT>(
+            found.expect("the instance has the extension"),
+        );
+        make(instance, &Default::default(), allocator, made)
     }
 }
 
@@ -274,7 +307,7 @@ unsafe extern "system" fn capabilities(
     }
 }
 
-/// `vkCreateSwapchainKHR`, which keeps what was [asked](MADE).
+/// `vkCreateSwapchainKHR`, which keeps what was [asked](MADE), of images that may be [`COPIED`].
 ///
 /// # Safety
 ///
@@ -292,7 +325,11 @@ unsafe extern "system" fn make(
             replaces: (*info).old_swapchain != vk::SwapchainKHR::null(),
         };
         MADE.with_borrow_mut(|all| all.push(asked));
-        own(|own| &own.make)(device, info, allocator, made)
+        let mut info = *info;
+        if COPIED.get() {
+            info.image_usage |= vk::ImageUsageFlags::TRANSFER_SRC;
+        }
+        own(|own| &own.make)(device, &raw const info, allocator, made)
     }
 }
 

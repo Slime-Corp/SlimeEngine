@@ -134,7 +134,8 @@ It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
   A window opened meanwhile is drawn with the others. A GPU on the processor never takes the place of a
   card.
   The device goes with the last window of an application that stays open; the next window opened makes
-  another. `gpu` holds what is the same on every graphics interface, and one module below it calls the
+  another. `gpu` holds what is the same on every graphics interface, the rules of a window's surface
+  among it (`gpu/upkeep`): when it is configured, made again or given up. One module below it calls the
   system's, chosen as the crate is built
   ([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)); its
   rustdoc says what such a module gives:
@@ -233,17 +234,22 @@ application with a token of its own.
 
 ## Tests
 
-`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; on Windows,
+`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window: among them, the
+rules of a window's surface, on a stand-in for its chain, and those of a lost device, on an adapter that
+comes back at the third attempt, or never; on Windows,
 Direct3D 12's half too, on small windows that the tests open, drawn by the GPU, else by WARP: two frames
-at most in flight, an image given back, a window resized and the color around its images, several
+at most in flight, the person's list over the program's, an image given back, a window resized and the
+color around its images, several
 windows, a swap chain made again, a device lost and a GPU that never answers, any message of Direct3D's
 debug layer or of DXGI's failing the test where they are installed; on Linux,
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
-`VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
+`VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, the person's list over the
+program's, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
 device lost; then, on functions that stand in for the driver's (`gpu/vulkan/tests/stand_in.rs`), X11's
-window that has a size of its own, a present refused, a GPU that never answers and a driver that tells no
-present's end; on macOS, Metal's half, on layers without a window: the like, images shown within Core
+window that has a size of its own, a present refused, a GPU that never answers, a driver that tells no
+present's end, and a lost device replaced, by the processor only where the processor drew; on macOS,
+Metal's half, on layers without a window: the like, images shown within Core
 Animation's transactions too, a GPU that is late, and one that fails frames, as an object says that stands
 in for their commands; with `--features agents`, its channel's too, a tool of the test's own attached,
 driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under

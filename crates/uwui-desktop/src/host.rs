@@ -1333,8 +1333,8 @@ impl<A: App> Host<A> {
             shown.drawn = drawn;
             surface.resize(drawn.pixels);
         }
-        surface.set_translucent(shape.is_some_and(|shape| shape.translucent()));
-        let image = match surface.acquire(device) {
+        let translucent = shape.is_some_and(|shape| shape.translucent());
+        let image = match surface.acquire(device, translucent) {
             Ok(Acquired::Image(image)) => image,
             // No image now: tried again a signal's wait later, rather than at once.
             Ok(Acquired::Late) => {
