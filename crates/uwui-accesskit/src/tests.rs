@@ -1108,6 +1108,88 @@ fn notifications_are_read_as_they_come_a_warning_at_once() {
     }
 }
 
+/// Windows announces what goes from off to live: what a notification offers is off whatever it
+/// takes, though a dialog that opens covers it, and goes.
+#[test]
+fn a_dialog_that_covers_a_notification_makes_none_of_its_buttons_live() {
+    let (mut ui, _) = interface();
+    ui.notify(uwui::tree::Notification {
+        kind: uwui::tree::NotificationKind::Error,
+        text: "The disk is full".to_owned(),
+        ..Default::default()
+    });
+    ui.frame(TargetId::MAIN);
+    let mut readers = ScreenReaderTree::new(TargetId::MAIN);
+    let mut tree = Tree::new(readers.read(&mut ui, true, false, SIZE), true);
+    let live = |tree: &Tree| -> Vec<(bool, Live)> {
+        let state = tree.state();
+        let alert = state
+            .root()
+            .children()
+            .find(|node| node.role() == AccessRole::Alert)
+            .expect("the notification");
+        alert
+            .children()
+            .map(|node| {
+                (
+                    node.data().supports_action(AccessAction::Click),
+                    node.live(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(live(&tree), [(true, Live::Off)]);
+    let settings = RootSettings {
+        direction: LayoutDirection::LeftToRight,
+        modal: true,
+        target: TargetId::MAIN,
+        person: false,
+    };
+    ui.add_root("dialog", settings, |s| s);
+    ui.frame(TargetId::MAIN);
+    let update = readers.read(&mut ui, false, false, SIZE);
+    tree.update_and_process_changes(update, &mut Changes::default());
+    assert_eq!(
+        live(&tree),
+        [(false, Live::Off)],
+        "covered, it takes no press"
+    );
+}
+
+/// D-Bus refuses a zero character, and its bus closes the connection of who sends one: none reaches
+/// a screen reader, a window's title, a name, a value or a field's text.
+#[test]
+fn a_zero_character_is_told_as_a_space() {
+    let (mut ui, root) = empty();
+    ui.build(root, 1, |children| {
+        children.add("label", Element::label("a\0label"), |_| {});
+        children.add("button", Element::button("a\0button"), |_| {});
+        children.add("field", Element::text_field("a\0name"), |_| {});
+    });
+    let field = ui.element_by_path("main/field").expect("built");
+    assert!(ui.set_value(field, "a\0value"));
+    ui.frame(TargetId::MAIN);
+    let mut readers = ScreenReaderTree::new(TargetId::MAIN);
+    let changes = readers.changes(&mut ui, true).expect("a reader");
+    let update = readers.translate(changes, true, || {
+        let mut node = window(SIZE);
+        node.set_label("a\0title");
+        node
+    });
+    let told = format!("{update:?}");
+    assert!(!told.contains("\\0"), "{told}");
+    for text in ["a title", "a label", "a button", "a value"] {
+        assert!(told.contains(text), "{text}: {told}");
+    }
+}
+
+/// `uwui-windowing` gives this number to the window's node of the tree that it answers alone with
+/// (`readers.rs`, `lone_window`), and the whole tree must take its place.
+#[test]
+fn the_windows_node_has_the_number_that_the_layer_gives_it() {
+    assert_eq!(WINDOW, NodeId(0));
+}
+
 /// A dialog in a layer that leaves the rest to the person, as the sheet of the shortcuts, is not
 /// modal; and a status made of a text is read with it.
 #[test]

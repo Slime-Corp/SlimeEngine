@@ -46,6 +46,8 @@
 
 pub use accesskit;
 
+use std::borrow::Cow;
+
 use accesskit::{
     Action as AccessAction, ActionData, ActionRequest, HasPopup, Live, Node, NodeId,
     Rect as AccessRect, Role as AccessRole, ScrollUnit, TextDirection, TextPosition, TextSelection,
@@ -323,6 +325,9 @@ impl ScreenReaderTree {
         }
         if changes.whole || top_changed || window_changed {
             let mut node = window();
+            if let Some(Cow::Owned(title)) = node.label().map(readable) {
+                node.set_label(title);
+            }
             node.set_children(self.top.clone());
             nodes.push((WINDOW, node));
         }
@@ -349,12 +354,12 @@ fn element_nodes(node: &MeaningNode, nodes: &mut Vec<(NodeId, Node)>) {
     let mut element = Node::new(role);
     // A screen reader reads a text's words as its value, and the name of others.
     if meaning.role == Role::Label {
-        element.set_value(meaning.name.clone());
+        element.set_value(readable(&meaning.name));
     } else if !meaning.name.is_empty() {
-        element.set_label(meaning.name.clone());
+        element.set_label(readable(&meaning.name));
     }
     if let Some(value) = &meaning.value {
-        element.set_value(value.clone());
+        element.set_value(readable(value));
         if matches!(
             meaning.role,
             Role::SpinButton | Role::Slider | Role::Splitter | Role::ProgressIndicator
@@ -377,25 +382,21 @@ fn element_nodes(node: &MeaningNode, nodes: &mut Vec<(NodeId, Node)>) {
         element.set_level(level);
     }
     if let Some(description) = &meaning.description {
-        element.set_description(description.as_str());
+        element.set_description(readable(description.as_str()));
     }
     if let Some(placeholder) = &meaning.placeholder {
-        element.set_placeholder(placeholder.as_str());
+        element.set_placeholder(readable(placeholder.as_str()));
     }
     // A notification is read as it comes: a warning or an error at once.
     match meaning.role {
         Role::Status => element.set_live(Live::Polite),
         Role::Alert => element.set_live(Live::Assertive),
-        // What lies in it is read with it, by AccessKit's inheritance, but for the controls that it
-        // offers.
-        _ if meaning
-            .actions
-            .iter()
-            .any(|action| matches!(action, ElementAction::Press | ElementAction::SetValue)) =>
-        {
-            element.set_live(Live::Off);
-        }
-        _ => {}
+        // What tells something in it is read with it, by AccessKit's inheritance.
+        Role::Label | Role::Image | Role::Group | Role::GenericContainer => {}
+        // What the person uses is not, by its role, never by what it takes now: Windows' adapter
+        // announces an element as it goes from off to live, and a dialog that opens would have the
+        // buttons that it covers said.
+        _ => element.set_live(Live::Off),
     }
     if meaning.role == Role::Dialog && meaning.modal {
         element.set_modal();
@@ -505,11 +506,21 @@ fn element_nodes(node: &MeaningNode, nodes: &mut Vec<(NodeId, Node)>) {
     }
 }
 
+/// `text` as screen readers are told it: a space for each zero character, which D-Bus refuses in a
+/// text. AT-SPI's bus would close the connection, and the whole program would be read no more.
+fn readable(text: &str) -> Cow<'_, str> {
+    if text.contains('\0') {
+        Cow::Owned(text.replace('\0', " "))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 /// AccessKit's nodes of the runs of `text`, into `nodes`.
 fn run_nodes(text: &FieldText, nodes: &mut Vec<(NodeId, Node)>) {
     for run in &text.runs {
         let mut node = Node::new(AccessRole::TextRun);
-        node.set_value(run.text.clone());
+        node.set_value(readable(&run.text));
         node.set_bounds(rect(run.bounds));
         node.set_text_direction(if run.right_to_left {
             TextDirection::RightToLeft
