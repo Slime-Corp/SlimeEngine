@@ -6,7 +6,8 @@
   [0114](0114-hardware-tiers-and-the-gpus-limits.md) (one raised floor; the enthusiast tier's
   path tracing), [0115](0115-what-the-gpu-layer-gives-the-editor.md) (a render graph open to games, with
   compute) and [0208](0208-the-engines-promises-and-systems.md) (the ladder of light; learned models
-  at Stage 9a)
+  at Stage 9a); superseded in part by
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (rays tried on wgpu)
 - Date: 2026-11-07
 
 ## Context

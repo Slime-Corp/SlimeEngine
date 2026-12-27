@@ -1,6 +1,7 @@
 # 0359. The contract between uwui and Yuna: the GPU lent, the images and the failures
 
-- Status: Accepted
+- Status: Accepted; superseded in part by
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (how uwui reaches the GPU that Yuna lends)
 - Date: 2026-12-25
 
 ## Context
