@@ -6,7 +6,7 @@
 //! out of a later draw as an error, leaks nothing, and leaves a renderer that draws or that keeps
 //! saying it; a device lost, or that gives too little, and what is not the object that it should be,
 //! come out as errors. Its image of every kind of item is the one that the native paths draw, within
-//! one step of 8 bits a channel.
+//! the limits of `common/references.rs`.
 //!
 //! Runs in a browser, on a bare device of its adapter (`common/on_webgpu.rs`): `scripts/check.sh
 //! web`. An error that the browser tells a device alone fails the test that caused it. None is

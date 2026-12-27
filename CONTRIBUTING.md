@@ -204,7 +204,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   with Metal on macOS, wgpu nowhere
   ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
   variables above, wgpu's, change nothing and no DXC is needed. `UWUI_POWER_PREFERENCE=high` has the
-  fastest GPU draw rather than the one that uses the least power. A debug build turns on Vulkan's validation layer, or Direct3D's debug layer and DXGI's, where
+  fastest GPU draw rather than the one that uses the least power. A debug build turns on Vulkan's
+  validation layer, or Direct3D's debug layer and DXGI's, where
   they are installed, and tells what they say by `tracing`; `uwui-desktop`'s tests fail on any message
   of theirs. In `nix develop`, `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names Vulkan's to the program
   or to the tests. On macOS, `MTL_DEBUG_LAYER=1` has Metal check each call, and stop the program at a

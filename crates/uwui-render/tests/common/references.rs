@@ -36,12 +36,16 @@ macro_rules! reference {
     };
 }
 
-/// The furthest that a channel is from its reference's, in steps of 8 bits, in floats: no item laid
-/// over another rounds them.
-const FLOATS: f32 = 1.0;
+/// The furthest that a channel is from its reference's, in steps of 8 bits, in floats, where no item
+/// laid over another rounds them: 0 on lavapipe itself; below 1 on AMD's cards under RADV, and on the
+/// virtual Macs of GitHub's, those with Apple's processor and the one with Intel's; on WARP, Windows'
+/// renderer on the processor, 0.87 for the canvas's scene and 1.37 for the texts. The gap is the
+/// driver's, not the interface's: on WARP, `uwui_render::d3d12` and the engine's drawing differ from
+/// lavapipe by the same bytes.
+const FLOATS: f32 = 2.0;
 
-/// The furthest in 8 bits. A driver rounds at each item laid over a pixel, in its own way: AMD's and
-/// SwiftShader come to 3 steps of lavapipe, whatever draws with them.
+/// The furthest in 8 bits. A driver rounds at each item laid over a pixel, in its own way, whatever
+/// draws with it: 1 step from lavapipe on WARP; 3 under RADV, on those Macs and on SwiftShader.
 const BYTES: f32 = 3.0;
 
 impl Reference {
