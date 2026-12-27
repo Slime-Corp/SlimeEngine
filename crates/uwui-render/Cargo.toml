@@ -63,3 +63,7 @@ required-features = ["vulkan"]
 [[test]]
 name = "canvas_both"
 required-features = ["wgpu", "vulkan"]
+
+[[test]]
+name = "canvas_times"
+required-features = ["wgpu", "vulkan"]
