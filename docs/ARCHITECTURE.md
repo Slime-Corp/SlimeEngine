@@ -2191,8 +2191,8 @@ On uwui's desktop host, every application is read, without a feature
 
 ```text
 a screen reader begins to read, or      the adapter, from a thread of its own or within the window's
-asks something                          procedure → kept (readers), the loop woken; the adapter shows
-                                        a tree of the window alone meanwhile
+asks something                          procedure → kept (readers), the loop woken; meanwhile the
+                                        adapter shows a window that holds nothing, or none on Linux
 the next turn                           Happened: WindowHappened::reader → uwui-desktop: the actions
                                         done after the person's input, before the agents' requests;
                                         Pacing: up to three frames, though the window is hidden
@@ -2509,7 +2509,7 @@ starts just in time, the callback plus the period less its work and a margin, or
 time has passed, as for the first frame after a rest
 ([ADR-0309](adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md)); a window whose callback does not come, hidden, draws nothing for its own changes,
 and an event of the window or a wake runs a frame once the callback is late, as
-[ADR-0187](adr/0187-a-hidden-window-at-rest.md) says. The time given is predicted from the images
+[ADR-0187](adr/0187-a-hidden-window-at-rest.md) says, up to three while a screen reader reads it. The time given is predicted from the images
 shown that `wp_presentation` tells, its period theirs, else measured from the callbacks' gaps;
 where a compositor tells no presentation, frames start on the callback and the time given is on its
 grid. On Windows, frames start on the display's vertical blank; when an image showed is read from

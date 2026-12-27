@@ -292,7 +292,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   window of the runner's covered it. CI runs it before them. To fix with the next change there: the
   test's walk kept to the test's windows.
 - **uwui's desktop host's several windows share one thread and their costs are not measured** ([ADR-0324](adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md)).
-  One turn runs the application's step once, then draws each window whose frame is due, one after the other: under Fifo, which the host takes where a surface offers no Mailbox, a window whose image waits blocks the others' frames, and a hidden window whose interface moves draws once its signal is late after a wake, which on a driver without `wp_fifo_v1` may wait for a frame callback that a hidden surface never gets. Mesa's Vulkan driver offers Mailbox on Wayland.
+  One turn runs the application's step once, then draws each window whose frame is due, one after the other: under Fifo, which the host takes where a surface offers no Mailbox, a window whose image waits blocks the others' frames, and a hidden window whose interface moves draws once its signal is late after a wake, up to three times if a screen reader reads it, which on a driver without `wp_fifo_v1` may wait for a frame callback that a hidden surface never gets. Mesa's Vulkan driver offers Mailbox on Wayland.
   Each window's swap chain holds its images: the memory of several windows at 4K, and the turns and wakes of ten windows that move, are not measured; the quality bar sets no figure for them.
   A window whose surface cannot be made, as one on a display that the device's GPU does not draw, ends the run, as a surface lost past its budget does.
   On Windows, the windows share the host's one deadline: a window at rest stays watched by the cover's thread, its hooks alive, while another window's timer comes within a second. A later window opens beside the window in use, on its display; several displays, of different rates and scales, are checked by hand ([ADR-0325](adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md)).
@@ -1139,7 +1139,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   The palette finds commands by letters in order, without forgiving a letter typed wrong.
   The sheet of shortcuts takes no focus: a screen reader says nothing as it opens.
   A notification's mark that closes it is named `close` in English.
-  No check runs a screen reader on the live regions of notifications.
+  No check hears the notifications of the engine's windows as a screen reader does; uwui's desktop host's does, on Linux.
   The stack of notifications turns from its corner as a layer at a point does, which holds for a stack wider and taller than its margin, as every notification is.
 - **What the log says of agents' changes has limits** ([ADR-0340](adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md)).
   The tools read its last 1,000 lines (`slime_channel::MAX_LOG_LINES`), and each change of an agent is one: a thousand values set push out what the program said of itself.
@@ -1182,10 +1182,11 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   AT-SPI turned off then on within a few milliseconds is seen as one change: the program comes back on the bus without its windows, until it is turned off again.
   AT-SPI hears neither that a section opens or folds nor what a list to choose from holds ([its issue 824](https://github.com/AccessKit/accesskit/issues/824)); on Linux, a program is named after its executable's file; one object stays on the bus for each window closed while it is read.
   Its queue to AT-SPI has no bound; its thread ends with the bus, and nothing is read again until the program restarts; the text of a field is compared whole at each change.
-  Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): uwui's layer catches it, and the change is not announced; the engine's windows, through winit, do not.
+  Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): uwui's layer catches it, and the change is not announced, the panic's backtrace captured each time at a cost not measured; the engine's windows, through winit, do not.
   A client of UI Automation that asks an element's box as its window is destroyed can end the program.
   On uwui's desktop host, the end of a motion longer than some 200 ms, in a hidden window, is told at the next ask; while a window's surface is given up, what changes waits.
-  A press that a screen reader makes within the first half second of a guarded element, the agents' question or mark, is left out without a word, as a person's click is, though the element is told enabled.
+  A press that a screen reader makes within the first half second of a guarded element, the agents' question or mark, is left out without a word, as a person's click is, though the mark's buttons are told enabled.
+  The agents' question and mark are read by a check on Windows alone; no test holds that a reader's answer is taken before what an agent asks at the same turn.
   macOS' layer serves no screen reader yet: VoiceOver comes with M6d.7d3, after uwui's 1.0.
   Followed at AccessKit's next release for the above; a target's tree grafted into another's, with its first reader, a target drawn in another's image.
 - **uwui's reader of KDL** ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).

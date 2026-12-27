@@ -36,8 +36,10 @@ The owner's decisions of 2026-12-26 are the first, the fourth and the fifth.
    host two things: what readers asked of a window (`WindowHappened::reader`) and `Layer::update_reader`.
    `uwui-desktop` translates, through `uwui-accesskit`, and names no adapter.
 3. **The layer answers alone, the host at its next turn.** What a reader asks is kept and the loop woken;
-   until the host gives the tree, the adapter shows one of its own. No borrow and no lock of the layer's is
-   held as an adapter is called. The calls that AccessKit panics in are caught, and logged once.
+   until the host gives the tree, the adapter shows a window that holds nothing on Windows, and none on
+   Linux. No borrow and no lock of the layer's is held as an adapter is called. Where AccessKit panics,
+   the program goes on, and the log tells it once: in any call on Linux, as an event is announced on
+   Windows, where an update that the host made wrong still ends the run.
 4. **A hidden window that is read draws within a bound.** Each ask from outside, a reader's above all, is
    worth up to three frames, 100 ms apart, while the interface needs one; the times that the interface
    waits for, a notification's end, wake it. Then it rests, an endless motion in it or not.

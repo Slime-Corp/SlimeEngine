@@ -430,7 +430,8 @@ which needs no feature ([ADR-0397](docs/adr/0397-screen-readers-in-uwuis-desktop
 its test `windows` does through UI Automation. To try one, start Orca (`orca`, or the desktop's setting
 of accessibility), then the `interface` example, or the `world` example, whose panels F2, F3 and
 F6 reach. A
-program costs nothing until a screen reader asks for its tree. With
+program makes no tree until a screen reader asks for it; what the adapters cost before is measured
+([`docs/measurements.md`](docs/measurements.md#m6d8d-screen-readers-in-uwuis-desktop-host)). With
 `SLIME_LOG=info,zbus=warn,uwui_accesskit=debug`, the log says each action that a screen
 reader asks.
 
