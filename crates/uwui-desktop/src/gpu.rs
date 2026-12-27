@@ -4,8 +4,8 @@
 //!
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
 //! what a loss leads to, when a surface is given up, and when a window's images showed. Below it, one
-//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `on_wgpu` elsewhere,
-//! until Direct3D 12 and Metal take its place.
+//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `direct3d` on Windows,
+//! `on_wgpu` on macOS, until Metal takes its place.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
@@ -69,12 +69,16 @@
 //! A chain may be dropped while its frames are in flight, before its device and before its window's
 //! handles go: it waits for the GPU itself.
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+mod direct3d;
+#[cfg(not(any(target_os = "linux", windows)))]
 mod on_wgpu;
 #[cfg(target_os = "linux")]
 mod vulkan;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+use direct3d as interface;
+#[cfg(not(any(target_os = "linux", windows)))]
 use on_wgpu as interface;
 #[cfg(target_os = "linux")]
 use vulkan as interface;
@@ -137,6 +141,7 @@ enum Taken {
     Image(interface::Image),
     /// An image, drawn as it is: the chain no longer fits its window, and is configured again before
     /// the next one.
+    #[cfg_attr(windows, expect(dead_code, reason = "DXGI takes any size"))]
     Suboptimal(interface::Image),
     /// None before the chain is configured again.
     Outdated,
@@ -145,7 +150,10 @@ enum Taken {
     /// None now, nor soon, as [`Acquired::Late`]; or the device is lost.
     Late,
     /// None while the window is hidden, as [`Acquired::Hidden`].
-    #[cfg_attr(target_os = "linux", expect(dead_code, reason = "no Linux tells it"))]
+    #[cfg_attr(
+        any(target_os = "linux", windows),
+        expect(dead_code, reason = "neither Vulkan nor DXGI tells it")
+    )]
     Hidden,
 }
 
@@ -155,7 +163,7 @@ enum Configured {
     Done,
     /// Not now: the GPU still works with its images, or its window holds no pixel.
     #[cfg_attr(
-        not(target_os = "linux"),
+        not(any(target_os = "linux", windows)),
         expect(dead_code, reason = "wgpu waits as it configures")
     )]
     Late,

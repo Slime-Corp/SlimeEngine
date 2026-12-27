@@ -136,6 +136,47 @@ fn a_frame_holds_several_draws_into_one_target() {
     assert_eq!(pixel(&image, (48, 32))[..3], [1.0, 0.0, 0.0]);
 }
 
+/// What a target holds goes where its host says that it holds nothing to keep, under a canvas that
+/// fills a half of it, and under one that draws nothing; a window's color stands in for the black.
+#[test]
+fn a_fresh_target_is_cleared_by_the_draw() {
+    let Setup { gpu, mut renderer } = Setup::new();
+    // Black is another color than the one that the tests' targets are made to be cleared with.
+    gpu.take_windows_of_any_color();
+    let mut half = Canvas::new();
+    half.draw_box(&CanvasBox {
+        fill: BLUE,
+        ..shape(PixelRect::new(0.0, 0.0, 32.0, 64.0))
+    });
+    let mut window = Canvas::new();
+    window.draw_window(&CanvasWindow {
+        rect: WHOLE,
+        radii: [0.0; 4],
+        background: GREY,
+        shadows: &[],
+        bounds: WHOLE,
+    });
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let grey = [GREY.r, GREY.g, GREY.b, 1.0];
+    for (canvas, left, right) in [
+        (&half, [BLUE.r, BLUE.g, BLUE.b, 1.0], black),
+        (&Canvas::new(), black, black),
+        (&window, grey, grey),
+    ] {
+        let target = gpu.target("fresh", SIZE, SIZE, FORMAT);
+        gpu.record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
+            .expect("drawn");
+        target.renew();
+        let stats = gpu
+            .record(|frame| renderer.draw(frame, canvas, &[], &target))
+            .expect("drawn");
+        assert_eq!(stats.passes, 1);
+        let image = gpu.read_floats(&target);
+        assert_eq!(pixel(&image, (16, 32)), left);
+        assert_eq!(pixel(&image, (48, 32)), right);
+    }
+}
+
 /// A canvas that shows the whole of `image` over its whole target.
 fn showing(image: ImageId) -> Canvas {
     let mut canvas = Canvas::new();
@@ -255,6 +296,31 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
     }
     gpu.submit(earlier.expect("the last frame"));
     assert_eq!(calls, ["GetDeviceRemovedReason"; 12]);
+}
+
+/// The two buffers of a slot grown for one large canvas are made again, once, for the small ones that
+/// follow.
+#[test]
+fn what_one_large_canvas_took_is_given_back_by_the_next_small_one() {
+    let gpu = Bare::through(refusals::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let scene = Scene::new(&gpu);
+    let images = [&scene.images[0], &scene.images[1]];
+    let target = gpu.target("burst", SIZE, SIZE, FORMAT);
+    let made = [20_000, 200, 100].map(|count| {
+        let canvas = every_kind(count, [ImageId(0), ImageId(1)]);
+        refusals::take_calls();
+        gpu.record(|frame| renderer.draw(frame, &canvas, &images, &target))
+            .expect("drawn");
+        gpu.wait_idle();
+        let calls = refusals::take_calls();
+        calls
+            .iter()
+            .filter(|call| **call == "CreateCommittedResource")
+            .count()
+    });
+    // The first one's buffers are the whole slot's.
+    assert_eq!(made[1..], [2, 0]);
 }
 
 /// A large canvas, then smaller ones that take its slot: each draw copies the frame's values, its own

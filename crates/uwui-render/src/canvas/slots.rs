@@ -15,8 +15,14 @@ use crate::error::Error;
 /// a host that never says what is finished does not fill the memory.
 pub const MAX_DRAWS_IN_FLIGHT: usize = 256;
 
-/// The slots of a renderer: one for each draw in flight, made when none is free, each holding a
-/// `Held`, what one draw reads.
+/// How many draws a free slot is kept for once none takes it: what a burst asked for, more draws in
+/// flight or larger ones, is let go after it. Counted in draws, so that a renderer at rest does
+/// nothing: about four seconds of an animation at 240 frames a second. A slot that a draw needs only
+/// now and then is made again once in so many draws at most.
+const KEPT_FOR: u64 = 1000;
+
+/// The slots of a renderer: one for each draw in flight, made when none is free and dropped once no
+/// draw takes it anymore, each holding a `Held`, what one draw reads.
 pub(crate) struct Slots<Held: Hold> {
     slots: Vec<Slot<Held>>,
     /// How many draws it has given a slot to.
@@ -55,7 +61,7 @@ pub(crate) struct Slot<Held: Hold> {
     /// The frame that the GPU has not finished and that reads it, with what the draw keeps until
     /// then; none while the slot is free, when alone it is written.
     flight: Option<(u64, Held::Kept)>,
-    /// The place of its draw among the renderer's.
+    /// The place of its latest draw among the renderer's.
     draw: u64,
     pub(crate) held: Held,
 }
@@ -163,6 +169,7 @@ impl<Held: Hold> Slots<Held> {
     /// which `fit` grows, else a new one, which `make` makes. `fit` is given every slot found, so that
     /// it makes smaller a store that is no longer of a [size](fits) for its draws, and looks at the rest
     /// of what the draw asks. In a steady frame, each draw finds one as it is, and nothing is allocated.
+    /// The free slots that no draw has taken for [`KEPT_FOR`] draws are dropped.
     ///
     /// # Errors
     ///
@@ -173,6 +180,9 @@ impl<Held: Hold> Slots<Held> {
         fit: impl FnOnce(&mut Held) -> Result<(), Error>,
         make: impl FnOnce() -> Result<Held, Error>,
     ) -> Result<&mut Slot<Held>, Error> {
+        let draws = self.draws;
+        self.slots
+            .retain(|slot| slot.flight.is_some() || draws - slot.draw < KEPT_FOR);
         let free = self
             .slots
             .iter()
@@ -277,6 +287,51 @@ mod tests {
         assert_eq!(take(&mut slots, 5, 40), Ok(40));
         assert_eq!(slots.latest(), Some(Duration::from_nanos(3)));
         assert_eq!(slots.slots.len(), 3);
+    }
+
+    /// Large draws, three in flight, then small ones, two at a time: the third slot goes with what it
+    /// holds, and no other is made.
+    #[test]
+    fn a_slot_that_no_draw_takes_anymore_is_dropped() {
+        let mut slots = Slots::new();
+        for frame in 1..=3 {
+            take(&mut slots, frame, 100).expect("a slot");
+        }
+        for frame in 4..=KEPT_FOR + 10 {
+            // Two are in flight as the next is drawn: this one's and the one's before it.
+            slots.finish(frame - 2).expect("finished");
+            take(&mut slots, frame, 1).expect("a slot");
+            let kept = if slots.draws <= KEPT_FOR + 3 { 3 } else { 2 };
+            assert_eq!(slots.slots.len(), kept, "after {} draws", slots.draws);
+        }
+    }
+
+    /// Two draws in flight, once in as many draws as a slot is kept for: the second slot stays.
+    #[test]
+    fn a_slot_taken_now_and_then_is_kept() {
+        let mut slots = Slots::new();
+        let mut frame = 0;
+        let mut made = 0;
+        for _ in 0..3 {
+            for in_flight in 0..KEPT_FOR {
+                frame += 1;
+                // The first two of the round are in flight together.
+                let finished = if in_flight == 1 { frame - 2 } else { frame - 1 };
+                slots.finish(finished).expect("finished");
+                let slot = slots
+                    .free(
+                        1,
+                        |_| Ok(()),
+                        || {
+                            made += 1;
+                            Ok(Held(1, None))
+                        },
+                    )
+                    .expect("a slot");
+                slot.take(frame, ());
+            }
+        }
+        assert_eq!((made, slots.slots.len()), (2, 2));
     }
 
     #[test]
