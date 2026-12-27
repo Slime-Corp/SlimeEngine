@@ -141,8 +141,9 @@ pub const EXIT_TERMINATED: i32 = uwui_windowing::EXIT_TERMINATED;
 /// called on the program's main thread. Where one lacks, it ends with [`EXIT_HOST_FAILED`].
 ///
 /// On Linux and on Windows, where several GPUs can draw into the window, the one that uses the least
-/// power does, unless `UWUI_POWER_PREFERENCE` is `high`; `low` says the same as nothing. In a debug
-/// build, Vulkan's validation layer, or Direct3D's debug layer and DXGI's, check every call where they
+/// power does, unless `UWUI_POWER_PREFERENCE` is `high`; `low` says the same as nothing. On Linux, one
+/// whose driver says that it passed no version of Vulkan's conformance tests, as Mesa's for some old
+/// GPUs, draws only where no other can but the processor. In a debug build, Vulkan's validation layer, or Direct3D's debug layer and DXGI's, check every call where they
 /// are installed, and what they say goes to the program's log, by `tracing`.
 pub fn run(look: Look, window: WindowSettings, app: impl App) -> ! {
     std::process::exit(host::run(look, window, app))

@@ -8,7 +8,7 @@ use std::time::Duration;
 use ash::vk::{self, Handle};
 
 use super::atlas::Uploads;
-use super::device::{Device, Owned, refused};
+use super::device::{Device, Near, Owned, WRITTEN_IN_PLACE, refused};
 use super::image::whole_image;
 use super::pipeline::{Layouts, Passes};
 use super::{ImageView, Target};
@@ -16,19 +16,50 @@ use crate::canvas::slots::{Hold, fits};
 use crate::canvas::{FRAME_SIZE, ImageId, grown_size};
 use crate::error::Error;
 
-/// Where the store starts in a slot's buffer, after the frame's values: the largest alignment that
+/// Where the store starts in a slot's buffers, after the frame's values: the largest alignment that
 /// Vulkan lets a device ask of either. The glyphs that the draw uploads come right after the store.
-pub(super) const STORE_OFFSET: u64 = 256;
+const STORE_OFFSET: u64 = 256;
 const _: () = assert!(FRAME_SIZE <= STORE_OFFSET);
 
-/// The name of what a draw reads, in an error.
+/// The names of a slot's buffers, in an error.
 pub(super) const LABEL: &str = "canvas items and the glyphs uploaded with them";
+const COPY_LABEL: &str = "canvas items, copied into the GPU's own memory";
 
-/// What one draw reads: a buffer of its own, which holds the store and the glyphs that it uploads, the
-/// sets that name what its shader reads, and its two timestamps.
+/// What a draw asks of its slot.
+pub(super) struct Needs {
+    /// The bytes of its store.
+    store: u64,
+    /// The bytes that the processor writes after the frame's values: the store, and the texels of the
+    /// glyphs that it uploads.
+    pub(super) written: u64,
+    /// The images that it names.
+    images: usize,
+}
+
+impl Needs {
+    /// What a draw asks whose store holds `store` bytes, which uploads `uploads` and names `images`
+    /// images.
+    pub(super) fn new(store: usize, uploads: &Uploads<'_>, images: usize) -> Self {
+        let store = store as u64;
+        Self {
+            store,
+            written: store + uploads.size(),
+            images,
+        }
+    }
+}
+
+/// What one draw reads: a buffer of its own that the processor writes, with, on a GPU
+/// [apart](Device::apart), another in the GPU's own memory, into which the draw copies what its shader
+/// reads; the sets that name what the shader reads; and its two timestamps.
+///
+/// Each buffer holds the frame's values at its start, then the store at [`STORE_OFFSET`]; the first
+/// holds the texels of the draw's uploads after it, which are copied from there into their pages.
 pub(super) struct Held {
     device: Arc<Device>,
-    store: Store,
+    written: Written,
+    /// A pixel reads its item several times: from here, none of these reads crosses the bus.
+    copy: Option<Buffer>,
     sets: Sets,
     /// The timestamps of its pass's start and end; none where the queue counts no time.
     pub(super) times: Option<Owned<vk::QueryPool>>,
@@ -38,7 +69,7 @@ impl Hold for Held {
     type Kept = TargetView;
 
     fn size(&self) -> u64 {
-        self.store.size
+        self.written.buffer.size
     }
 
     fn time(&self) -> Result<Option<Duration>, Error> {
@@ -73,7 +104,7 @@ impl Hold for Held {
 }
 
 impl Held {
-    /// What a draw whose store and uploads hold `length` bytes and which names `images` images reads.
+    /// What a draw that asks for `needs` reads.
     ///
     /// # Errors
     ///
@@ -81,12 +112,15 @@ impl Held {
     pub(super) fn new(
         device: &Arc<Device>,
         layouts: &Layouts,
-        length: u64,
-        images: usize,
+        needs: &Needs,
     ) -> Result<Self, Error> {
         Ok(Self {
-            store: Store::new(device, LABEL, length)?,
-            sets: Sets::new(device, layouts, images)?,
+            written: Written::new(device, needs.written)?,
+            copy: match device.apart {
+                true => Some(copy(device, needs.store)?),
+                false => None,
+            },
+            sets: Sets::new(device, layouts, needs.images)?,
             times: match device.clock {
                 Some(_) => Some(times(device)?),
                 None => None,
@@ -95,23 +129,23 @@ impl Held {
         })
     }
 
-    /// Makes its store again if it is not of a [size](fits) for `length` bytes, and its sets if they do
-    /// not name `images` images. No draw in flight reads it.
+    /// Makes each of its buffers again if it is not of a [size](fits) for what `needs` asks, and its
+    /// sets if they do not name as many images. No draw in flight reads it.
     ///
     /// # Errors
     ///
     /// As [`Held::new`].
-    pub(super) fn fit(
-        &mut self,
-        layouts: &Layouts,
-        length: u64,
-        images: usize,
-    ) -> Result<(), Error> {
-        if !fits(self.store.size, length) {
-            self.store = Store::new(&self.device, LABEL, length)?;
+    pub(super) fn fit(&mut self, layouts: &Layouts, needs: &Needs) -> Result<(), Error> {
+        if !fits(self.written.buffer.size, needs.written) {
+            self.written = Written::new(&self.device, needs.written)?;
         }
-        if self.sets.images.len() <= images {
-            self.sets = Sets::new(&self.device, layouts, images)?;
+        if let Some(held) = &mut self.copy
+            && !fits(held.size, needs.store)
+        {
+            *held = copy(&self.device, needs.store)?;
+        }
+        if self.sets.images.len() <= needs.images {
+            self.sets = Sets::new(&self.device, layouts, needs.images)?;
         }
         Ok(())
     }
@@ -135,12 +169,13 @@ impl Held {
         let texels = uploads.texels(STORE_OFFSET + store.len() as u64);
         let parts = [(0, values), (STORE_OFFSET, store)];
         for (offset, bytes) in parts.into_iter().chain(texels) {
-            // SAFETY: the slot is free: the GPU reads nothing of its buffer.
-            unsafe { self.store.write(offset, bytes) };
+            // SAFETY: the slot is free: the GPU reads nothing of its buffers.
+            unsafe { self.written.write(offset, bytes) };
         }
+        let read = self.copy.as_ref().unwrap_or(&self.written.buffer);
         let buffer = |offset, bytes: &[u8]| {
             [vk::DescriptorBufferInfo {
-                buffer: self.store.buffer.get(),
+                buffer: read.buffer.get(),
                 offset,
                 // What was written alone: the shader reads nothing past it.
                 range: bytes.len() as u64,
@@ -178,9 +213,58 @@ impl Held {
         unsafe { self.device.functions().update_descriptor_sets(&writes, &[]) };
     }
 
-    /// The buffer that holds the frame's values, the store and the texels of the uploads.
-    pub(super) fn buffer(&self) -> vk::Buffer {
-        self.store.buffer.get()
+    /// Records what its draw asks before its pass, once it is [filled](Held::fill): on a GPU
+    /// [apart](Device::apart), the copy of the frame's values and of the store into the GPU's own
+    /// memory, no further than they were written, and what makes the draw wait for it; then the
+    /// `uploads` ([`Uploads::record`]).
+    ///
+    /// The copy waits for nothing: the slot's draw before is of a frame that the host saw finished.
+    ///
+    /// # Safety
+    ///
+    /// `commands` is live and being recorded, outside a pass, of a queue that draws graphics, and is
+    /// submitted after those of the draws before. The slot was filled with `uploads`, for `needs`; it
+    /// stays as it is, and the pages of `uploads` live, until the GPU has finished `commands`.
+    pub(super) unsafe fn record(
+        &self,
+        commands: vk::CommandBuffer,
+        needs: &Needs,
+        uploads: &Uploads<'_>,
+    ) {
+        let functions = self.device.functions();
+        let written = self.written.buffer.buffer.get();
+        let texels = STORE_OFFSET + needs.store;
+        if let Some(copy) = &self.copy {
+            let read = [vk::BufferCopy {
+                size: texels,
+                ..vk::BufferCopy::default()
+            }];
+            let turned = [vk::BufferMemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+                .dst_access_mask(vk::AccessFlags::UNIFORM_READ | vk::AccessFlags::SHADER_READ)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .buffer(copy.buffer.get())
+                .size(texels)];
+            // SAFETY: the caller's word for the command buffer, whose queue draws graphics and so
+            // copies too. Both buffers are the slot's, hold the bytes copied, and were made for it; no
+            // command in flight uses them, since the slot was free.
+            unsafe {
+                functions.cmd_copy_buffer(commands, written, copy.buffer.get(), &read);
+                functions.cmd_pipeline_barrier(
+                    commands,
+                    vk::PipelineStageFlags::TRANSFER,
+                    vk::PipelineStageFlags::VERTEX_SHADER | vk::PipelineStageFlags::FRAGMENT_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[],
+                    &turned,
+                    &[],
+                );
+            }
+        }
+        // SAFETY: the caller's word. The slot holds the texels right after the store, which is of whole
+        // vectors of 16 bytes.
+        unsafe { uploads.record(functions, commands, written, texels) };
     }
 
     /// The set of the frame's values and of the store.
@@ -194,39 +278,45 @@ impl Held {
     }
 }
 
-/// The buffer of a slot, which the processor writes and the GPU reads where it is: in the GPU's own
-/// memory where the processor reaches it, else in the machine's. The frame's values lie at its
-/// start, the store at [`STORE_OFFSET`], and the texels of the draw's uploads after it.
-///
-/// Its memory is an allocation of its own, not a part of a block shared with others: a renderer makes
-/// one for each draw in flight, `MAX_DRAWS_IN_FLIGHT` at most, where any device allows 4096, and
-/// makes no other in a steady frame.
-struct Store {
-    /// Where the buffer's memory is mapped, as long as it lives.
-    mapped: NonNull<u8>,
-    /// The bytes that it holds after the frame's values: the store and the uploads.
-    size: u64,
-    buffer: Owned<vk::Buffer>,
-    _memory: Owned<vk::DeviceMemory>,
+/// The buffer into which a slot of `device` copies the frame's values and a store of `store` bytes.
+fn copy(device: &Arc<Device>, store: u64) -> Result<Buffer, Error> {
+    let usage = READ_BY_THE_SHADER | vk::BufferUsageFlags::TRANSFER_DST;
+    let any = vk::MemoryPropertyFlags::empty();
+    Buffer::new(device, COPY_LABEL, store, usage, any, Near::Gpu)
 }
 
-// SAFETY: `mapped` points into memory that this value alone owns, and that no thread is bound to: it
-// is written through `&mut self` alone, and never read.
-unsafe impl Send for Store {}
-// SAFETY: a shared reference gives no way to `mapped`.
-unsafe impl Sync for Store {}
+/// How the shader reads a buffer: the frame's values, and the store.
+const READ_BY_THE_SHADER: vk::BufferUsageFlags = vk::BufferUsageFlags::from_raw(
+    vk::BufferUsageFlags::UNIFORM_BUFFER.as_raw() | vk::BufferUsageFlags::STORAGE_BUFFER.as_raw(),
+);
 
-impl Store {
-    /// A buffer that holds `length` bytes at least after the frame's values.
-    fn new(device: &Arc<Device>, label: &str, length: u64) -> Result<Self, Error> {
+/// A buffer of a slot, and its memory.
+///
+/// The memory is an allocation of its own, not a part of a block shared with others: a renderer makes
+/// two for each draw in flight, `MAX_DRAWS_IN_FLIGHT` at most, where any device allows 4096, and
+/// makes no other in a steady frame.
+struct Buffer {
+    /// The bytes that it holds after the frame's values.
+    size: u64,
+    buffer: Owned<vk::Buffer>,
+    memory: Owned<vk::DeviceMemory>,
+}
+
+impl Buffer {
+    /// A buffer that holds `length` bytes at least after the frame's values, used as `usage` says, in a
+    /// memory of the flags `kind`, `near` the one that is named.
+    fn new(
+        device: &Arc<Device>,
+        label: &str,
+        length: u64,
+        usage: vk::BufferUsageFlags,
+        kind: vk::MemoryPropertyFlags,
+        near: Near,
+    ) -> Result<Self, Error> {
         let size = grown_size(length);
         let info = vk::BufferCreateInfo::default()
             .size(STORE_OFFSET + size)
-            .usage(
-                vk::BufferUsageFlags::UNIFORM_BUFFER
-                    | vk::BufferUsageFlags::STORAGE_BUFFER
-                    | vk::BufferUsageFlags::TRANSFER_SRC,
-            )
+            .usage(usage)
             .sharing_mode(vk::SharingMode::EXCLUSIVE);
         // SAFETY: the device is live, and the buffer goes to its owner alone.
         let (buffer, needs) = unsafe {
@@ -237,33 +327,60 @@ impl Store {
                 .get_buffer_memory_requirements(buffer.get());
             (buffer, needs)
         };
-        // Written in place, without a flush: every device has such a type for a buffer.
-        let kind = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
-        let memory = device.allocate(label, needs, kind)?;
-        // SAFETY: the memory is of a type and a size that the buffer asks for, bound to nothing yet;
-        // it is the processor's to reach, and not mapped yet.
-        let mapped = unsafe {
+        let memory = device.allocate(label, needs, kind, near)?;
+        // SAFETY: the memory is of a type and a size that the buffer asks for, bound to nothing yet.
+        unsafe {
             device
                 .functions()
                 .bind_buffer_memory(buffer.get(), memory.get(), 0)
-                .and_then(|()| {
-                    device.functions().map_memory(
-                        memory.get(),
-                        0,
-                        vk::WHOLE_SIZE,
-                        vk::MemoryMapFlags::empty(),
-                    )
-                })
-        };
-        let mapped = mapped.map_err(|result| refused(label, result))?;
-        let mapped = NonNull::new(mapped.cast())
-            .ok_or_else(|| refused(label, vk::Result::ERROR_MEMORY_MAP_FAILED))?;
+        }
+        .map_err(|result| refused(label, result))?;
         Ok(Self {
-            mapped,
             size,
             buffer,
-            _memory: memory,
+            memory,
         })
+    }
+}
+
+/// The buffer of a slot that the processor writes: in the machine's memory on a GPU
+/// [apart](Device::apart), which copies it; else in the one that they share, where the shader reads
+/// it.
+struct Written {
+    /// Where the buffer's memory is mapped, as long as it lives.
+    mapped: NonNull<u8>,
+    buffer: Buffer,
+}
+
+// SAFETY: `mapped` points into memory that this value alone owns, and that no thread is bound to: it
+// is written through `&mut self` alone, and never read.
+unsafe impl Send for Written {}
+// SAFETY: a shared reference gives no way to `mapped`.
+unsafe impl Sync for Written {}
+
+impl Written {
+    /// A buffer that holds `length` bytes at least after the frame's values.
+    fn new(device: &Arc<Device>, length: u64) -> Result<Self, Error> {
+        let copied = vk::BufferUsageFlags::TRANSFER_SRC;
+        let (usage, near) = if device.apart {
+            (copied, Near::Processor)
+        } else {
+            (copied | READ_BY_THE_SHADER, Near::Gpu)
+        };
+        let buffer = Buffer::new(device, LABEL, length, usage, WRITTEN_IN_PLACE, near)?;
+        // SAFETY: the memory is the processor's to reach, and not mapped yet.
+        let mapped = unsafe {
+            device.functions().map_memory(
+                buffer.memory.get(),
+                0,
+                vk::WHOLE_SIZE,
+                vk::MemoryMapFlags::empty(),
+            )
+        };
+        let mapped = mapped.map_err(|result| refused(LABEL, result))?;
+        let mapped = NonNull::new(mapped.cast())
+            .ok_or_else(|| refused(LABEL, vk::Result::ERROR_MEMORY_MAP_FAILED))?;
+        Ok(Self { mapped, buffer })
     }
 
     /// Writes `bytes` from its byte `offset`. The GPU sees them at the next submission: the memory is
@@ -274,7 +391,7 @@ impl Store {
     /// The GPU reads nothing of the buffer.
     unsafe fn write(&mut self, offset: u64, bytes: &[u8]) {
         assert!(
-            offset + bytes.len() as u64 <= STORE_OFFSET + self.size,
+            offset + bytes.len() as u64 <= STORE_OFFSET + self.buffer.size,
             "a slot holds what it was asked for"
         );
         // SAFETY: the mapping holds `STORE_OFFSET + size` bytes, and what is written lies within it,

@@ -18,16 +18,35 @@ const PLAIN_MEMORY: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
         | vk::MemoryPropertyFlags::HOST_CACHED.as_raw(),
 );
 
+/// The flags of a memory that the processor writes in place, without a flush: every device has such a
+/// type for a buffer.
+pub(super) const WRITTEN_IN_PLACE: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
+    vk::MemoryPropertyFlags::HOST_VISIBLE.as_raw()
+        | vk::MemoryPropertyFlags::HOST_COHERENT.as_raw(),
+);
+
 /// A lent device, and what the renderer asks of it once.
 pub(super) struct Device {
     functions: ash::Device,
     memory: vk::PhysicalDeviceMemoryProperties,
+    /// Whether the GPU has a memory [of its own](apart), which the processor writes slowly or not at
+    /// all: what a draw reads is then written in the machine's, and copied.
+    pub(super) apart: bool,
     /// The largest target it draws into, in pixels a side.
     pub(super) largest_target: u32,
     /// The most bytes that a shader reads of one storage buffer.
     pub(super) largest_store: u64,
     /// How its queue counts time; none where it does not.
     pub(super) clock: Option<Clock>,
+}
+
+/// Whose memory an object is put in, where there is room.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Near {
+    /// The GPU's own, for what it reads or draws into.
+    Gpu,
+    /// The machine's, for what the processor writes.
+    Processor,
 }
 
 /// How a queue's timestamps count time.
@@ -104,6 +123,7 @@ impl Device {
             functions: unsafe {
                 ash::Device::load(instance.fp_v1_0(), vk::Device::from_raw(lent.device))
             },
+            apart: apart(properties.device_type, &memory),
             memory,
             largest_target: limits
                 .max_framebuffer_width
@@ -141,16 +161,18 @@ impl Device {
         }
     }
 
-    /// Memory for the object `label`, as it `needs`, of a type that has the flags `kind`: the GPU's
-    /// own where there is one, else another, the next one tried where the one before is full.
+    /// Memory for the object `label`, as it `needs`, of a type that has the flags `kind`: `near` the
+    /// one that is named where there is one, else another, the next one tried where the one before is
+    /// full.
     pub(super) fn allocate(
         self: &Arc<Self>,
         label: &str,
         needs: vk::MemoryRequirements,
         kind: vk::MemoryPropertyFlags,
+        near: Near,
     ) -> Result<Owned<vk::DeviceMemory>, Error> {
         let mut result = vk::Result::ERROR_OUT_OF_DEVICE_MEMORY;
-        for index in memory_types(&self.memory, needs, kind) {
+        for index in memory_types(&self.memory, needs, kind, near) {
             let info = vk::MemoryAllocateInfo::default()
                 .allocation_size(needs.size)
                 .memory_type_index(index);
@@ -168,15 +190,41 @@ impl Device {
     }
 }
 
-/// The types of `memory` that can hold what `needs` it with the flags `kind`: the GPU's own first,
-/// then the others, each in the device's order, which puts the fittest first.
+/// Whether a GPU of the kind `gpu`, of the types `memory`, has a memory of its own, apart from the
+/// machine's: whether what the processor writes there crosses the bus between them.
+///
+/// A discrete card's does, though it may let the processor write it in place: such writes wait for the
+/// card (`docs/measurements.md`, "G2, uwui's windows drawn by Vulkan itself on Linux"). An integrated
+/// GPU and one on the processor share the machine's memory, where a copy would only cost. Vulkan does
+/// not say where a virtual GPU's lies, nor one's of another kind: it is taken for a card's, since a copy
+/// costs little. Where all that the processor reaches is the GPU's own, there is no other memory to
+/// write in.
+fn apart(gpu: vk::PhysicalDeviceType, memory: &vk::PhysicalDeviceMemoryProperties) -> bool {
+    let shared = matches!(
+        gpu,
+        vk::PhysicalDeviceType::INTEGRATED_GPU | vk::PhysicalDeviceType::CPU
+    );
+    !shared
+        && memory.memory_types_as_slice().iter().any(|kind| {
+            let flags = kind.property_flags;
+            flags.contains(WRITTEN_IN_PLACE)
+                && PLAIN_MEMORY.contains(flags)
+                && !flags.contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
+        })
+}
+
+/// The types of `memory` that can hold what `needs` it with the flags `kind`: those `near` the one
+/// named first, then the others, each in the device's order, which puts the fittest first.
 fn memory_types(
     memory: &vk::PhysicalDeviceMemoryProperties,
     needs: vk::MemoryRequirements,
     kind: vk::MemoryPropertyFlags,
+    near: Near,
 ) -> impl Iterator<Item = u32> {
     let flags = |index: u32| memory.memory_types[index as usize].property_flags;
-    let own = move |&index: &u32| flags(index).contains(vk::MemoryPropertyFlags::DEVICE_LOCAL);
+    let first = move |&index: &u32| {
+        flags(index).contains(vk::MemoryPropertyFlags::DEVICE_LOCAL) == (near == Near::Gpu)
+    };
     let fits = move |&index: &u32| {
         let heap = memory.memory_types[index as usize].heap_index;
         needs.memory_type_bits & (1 << index) != 0
@@ -185,8 +233,8 @@ fn memory_types(
             && memory.memory_heaps[heap as usize].size >= needs.size
     };
     let types = 0..memory.memory_type_count;
-    let others = types.clone().filter(move |index| !own(index));
-    types.filter(own).chain(others).filter(fits)
+    let others = types.clone().filter(move |index| !first(index));
+    types.filter(first).chain(others).filter(fits)
 }
 
 /// The function of Vulkan's that destroys an object of the type `T`.
@@ -261,30 +309,19 @@ mod tests {
         ));
     }
 
-    /// A device as those of AMD's are: its own memory, the machine's, a part of its own that the
-    /// processor reaches, and the first two again, of a kind that a feature must turn on.
-    #[test]
-    fn memory_is_the_gpu_s_own_first_then_the_machine_s_and_never_of_a_kind_to_turn_on() {
-        let own = vk::MemoryPropertyFlags::DEVICE_LOCAL;
-        let reached =
-            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
-        let asked_for = vk::MemoryPropertyFlags::DEVICE_COHERENT_AMD;
+    const OWN: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::DEVICE_LOCAL;
+    const REACHED: vk::MemoryPropertyFlags = WRITTEN_IN_PLACE;
+    const ASKED_FOR: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::DEVICE_COHERENT_AMD;
+
+    /// The memory of a device of these types, each of a heap, of three heaps: the last one small.
+    fn memory_of(types: &[(u32, vk::MemoryPropertyFlags)]) -> vk::PhysicalDeviceMemoryProperties {
         let mut memory = vk::PhysicalDeviceMemoryProperties {
-            memory_type_count: 5,
+            memory_type_count: types.len() as u32,
             memory_heap_count: 3,
             ..Default::default()
         };
-        for (index, (heap_index, property_flags)) in [
-            (0, own),
-            (1, reached),
-            (2, own | reached),
-            (0, own | asked_for),
-            (1, reached | asked_for),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            memory.memory_types[index] = vk::MemoryType {
+        for (held, &(heap_index, property_flags)) in memory.memory_types.iter_mut().zip(types) {
+            *held = vk::MemoryType {
                 property_flags,
                 heap_index,
             };
@@ -292,18 +329,67 @@ mod tests {
         for (heap, size) in [(0, 1 << 34), (1, 1 << 34), (2, 1 << 28)] {
             memory.memory_heaps[heap].size = size;
         }
-        let types = |size, memory_type_bits, kind| {
+        memory
+    }
+
+    /// A card as those of AMD's are: its own memory, the machine's, a part of its own that the
+    /// processor reaches, and the first two again, of a kind that a feature must turn on.
+    fn card() -> vk::PhysicalDeviceMemoryProperties {
+        memory_of(&[
+            (0, OWN),
+            (1, REACHED),
+            (2, OWN | REACHED),
+            (0, OWN | ASKED_FOR),
+            (1, REACHED | ASKED_FOR),
+        ])
+    }
+
+    #[test]
+    fn a_gpu_is_apart_but_for_one_that_shares_the_machine_s_memory() {
+        for (gpu, expected) in [
+            (vk::PhysicalDeviceType::DISCRETE_GPU, true),
+            (vk::PhysicalDeviceType::VIRTUAL_GPU, true),
+            (vk::PhysicalDeviceType::OTHER, true),
+            // Its driver tells the same types as a card's, though they are one memory.
+            (vk::PhysicalDeviceType::INTEGRATED_GPU, false),
+            (vk::PhysicalDeviceType::CPU, false),
+        ] {
+            assert_eq!(apart(gpu, &card()), expected, "{}", gpu.as_raw());
+        }
+        // No memory of the machine's that the renderer may write in: the GPU's own alone.
+        let discrete = vk::PhysicalDeviceType::DISCRETE_GPU;
+        for types in [
+            &[(0, OWN), (0, OWN | REACHED)][..],
+            &[(0, OWN | REACHED), (1, REACHED | ASKED_FOR)],
+            &[
+                (0, OWN | REACHED),
+                (1, vk::MemoryPropertyFlags::HOST_VISIBLE),
+            ],
+        ] {
+            assert!(!apart(discrete, &memory_of(types)));
+        }
+    }
+
+    #[test]
+    fn memory_is_of_the_one_asked_first_then_of_the_other_and_never_of_a_kind_to_turn_on() {
+        let memory = card();
+        let types = |size, memory_type_bits, kind, near| {
             let needs = vk::MemoryRequirements {
                 size,
                 alignment: 256,
                 memory_type_bits,
             };
-            memory_types(&memory, needs, kind).collect::<Vec<_>>()
+            memory_types(&memory, needs, kind, near).collect::<Vec<_>>()
         };
-        assert_eq!(types(1 << 20, u32::MAX, reached), [2, 1]);
-        assert_eq!(types(1 << 20, u32::MAX, own), [0, 2]);
-        assert_eq!(types(1 << 29, u32::MAX, reached), [1], "a heap too small");
-        assert_eq!(types(1 << 20, 0b1011, reached), [1], "a type not allowed");
+        let all = u32::MAX;
+        let any = vk::MemoryPropertyFlags::empty();
+        assert_eq!(types(1 << 20, all, REACHED, Near::Gpu), [2, 1]);
+        assert_eq!(types(1 << 20, all, REACHED, Near::Processor), [1, 2]);
+        assert_eq!(types(1 << 20, all, any, Near::Gpu), [0, 2, 1]);
+        let too_small = types(1 << 29, all, REACHED, Near::Gpu);
+        assert_eq!(too_small, [1], "a heap too small");
+        let not_allowed = types(1 << 20, 0b1011, REACHED, Near::Gpu);
+        assert_eq!(not_allowed, [1], "a type not allowed");
     }
 
     #[test]

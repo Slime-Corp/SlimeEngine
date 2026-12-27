@@ -6,30 +6,40 @@ use uwui_render::vulkan::TargetFormat;
 
 use super::super::Preference;
 
+/// A GPU, as a preference places it among the others.
+#[derive(Clone, Copy)]
+pub(super) struct Candidate {
+    pub(super) kind: vk::PhysicalDeviceType,
+    /// Whether its driver passed a version of Vulkan's conformance tests, or says nothing of it.
+    pub(super) conformant: bool,
+}
+
 impl Preference {
-    /// The place of a GPU of `kind` among the others: the lowest is tried first. One on the
-    /// processor is always the last.
-    fn place(self, kind: vk::PhysicalDeviceType) -> u32 {
-        match (kind, self) {
+    /// The place of `gpu` among the others: the lowest is tried first. One whose driver says that it
+    /// passed no version of Vulkan's conformance tests, as Mesa's for some old GPUs, comes after all
+    /// those that did: it may draw wrong. One on the processor is always the last.
+    fn place(self, gpu: Candidate) -> (bool, bool, u32) {
+        let on_the_processor = gpu.kind == vk::PhysicalDeviceType::CPU;
+        let by_kind = match (gpu.kind, self) {
             (vk::PhysicalDeviceType::INTEGRATED_GPU, Self::LowPower)
             | (vk::PhysicalDeviceType::DISCRETE_GPU, Self::HighPerformance) => 0,
             (vk::PhysicalDeviceType::INTEGRATED_GPU | vk::PhysicalDeviceType::DISCRETE_GPU, _) => 1,
             (vk::PhysicalDeviceType::VIRTUAL_GPU, _) => 3,
-            (vk::PhysicalDeviceType::CPU, _) => 4,
             _ => 2,
-        }
+        };
+        (on_the_processor, !gpu.conformant, by_kind)
     }
 
-    /// The first of the GPUs of `kinds` that `fits`, which is given its place in `kinds`, asked in the
-    /// order of the preference, and in the system's where it is the same: what it gives. The GPUs after
-    /// it are not asked.
+    /// The first of `gpus` that `fits`, which is given its place in them, asked in the order of the
+    /// preference, and in the system's where it is the same: what it gives. The GPUs after it are not
+    /// asked.
     pub(super) fn first<T>(
         self,
-        kinds: &[vk::PhysicalDeviceType],
+        gpus: &[Candidate],
         fits: impl FnMut(usize) -> Option<T>,
     ) -> Option<T> {
-        let mut order: Vec<usize> = (0..kinds.len()).collect();
-        order.sort_by_key(|&at| self.place(kinds[at]));
+        let mut order: Vec<usize> = (0..gpus.len()).collect();
+        order.sort_by_key(|&at| self.place(gpus[at]));
         order.into_iter().find_map(fits)
     }
 }
@@ -123,16 +133,31 @@ pub(super) fn extent(
 mod tests {
     use super::*;
 
-    const DISCRETE: vk::PhysicalDeviceType = vk::PhysicalDeviceType::DISCRETE_GPU;
-    const INTEGRATED: vk::PhysicalDeviceType = vk::PhysicalDeviceType::INTEGRATED_GPU;
-    const VIRTUAL: vk::PhysicalDeviceType = vk::PhysicalDeviceType::VIRTUAL_GPU;
-    const PROCESSOR: vk::PhysicalDeviceType = vk::PhysicalDeviceType::CPU;
-    const OTHER: vk::PhysicalDeviceType = vk::PhysicalDeviceType::OTHER;
+    const DISCRETE: Candidate = conformant(vk::PhysicalDeviceType::DISCRETE_GPU);
+    const INTEGRATED: Candidate = conformant(vk::PhysicalDeviceType::INTEGRATED_GPU);
+    const VIRTUAL: Candidate = conformant(vk::PhysicalDeviceType::VIRTUAL_GPU);
+    const PROCESSOR: Candidate = conformant(vk::PhysicalDeviceType::CPU);
+    const OTHER: Candidate = conformant(vk::PhysicalDeviceType::OTHER);
 
-    /// The order in which `preference` asks the GPUs of `kinds`, by their places.
-    fn asked(preference: Preference, kinds: &[vk::PhysicalDeviceType]) -> Vec<usize> {
+    const fn conformant(kind: vk::PhysicalDeviceType) -> Candidate {
+        Candidate {
+            kind,
+            conformant: true,
+        }
+    }
+
+    /// `gpu`, of a driver that passed no version of the conformance tests.
+    const fn untested(gpu: Candidate) -> Candidate {
+        Candidate {
+            conformant: false,
+            ..gpu
+        }
+    }
+
+    /// The order in which `preference` asks `gpus`, by their places.
+    fn asked(preference: Preference, gpus: &[Candidate]) -> Vec<usize> {
         let mut asked = Vec::new();
-        let none: Option<()> = preference.first(kinds, |at| {
+        let none: Option<()> = preference.first(gpus, |at| {
             asked.push(at);
             None
         });
@@ -150,6 +175,21 @@ mod tests {
         assert_eq!(asked(Preference::LowPower, &twins), [1, 3, 0, 2]);
         assert_eq!(asked(Preference::HighPerformance, &twins), [0, 2, 1, 3]);
         assert!(asked(Preference::LowPower, &[]).is_empty());
+    }
+
+    #[test]
+    fn a_gpu_whose_driver_passed_no_test_is_asked_after_the_others_and_before_the_processor() {
+        let gpus = [
+            PROCESSOR,
+            untested(INTEGRATED),
+            untested(DISCRETE),
+            VIRTUAL,
+            DISCRETE,
+        ];
+        assert_eq!(asked(Preference::LowPower, &gpus), [4, 3, 1, 2, 0]);
+        assert_eq!(asked(Preference::HighPerformance, &gpus), [4, 3, 2, 1, 0]);
+        let last = [untested(PROCESSOR), untested(OTHER), PROCESSOR];
+        assert_eq!(asked(Preference::LowPower, &last), [1, 2, 0]);
     }
 
     #[test]
