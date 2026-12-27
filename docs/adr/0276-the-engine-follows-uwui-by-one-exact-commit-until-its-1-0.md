@@ -6,7 +6,8 @@
   superseded in part by
   [0296](0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)
   (`slime-color` among the re-exports, and the engine's lowest crate following uwui),
-  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (releases on crates.io, from the public launch)
+  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (releases on crates.io, from the public launch) and
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (wgpu among the libraries that move on both sides together)
 - Date: 2026-11-16
 
 ## Context

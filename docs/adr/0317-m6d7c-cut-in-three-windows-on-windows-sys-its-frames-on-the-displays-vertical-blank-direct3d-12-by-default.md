@@ -7,7 +7,8 @@
   (M6d.7c's third part), by
   [0325](0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md) (a signal's thread for each display, not each window)
   and by [0341](0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)
-  (the `windows` crate's types, used in one place)
+  (the `windows` crate's types, used in one place) and
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (another graphics interface chosen on Windows)
 - Date: 2026-11-25
 
 ## Context
