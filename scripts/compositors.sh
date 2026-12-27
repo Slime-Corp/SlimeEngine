@@ -89,6 +89,16 @@ step() { printf '\n==> %s: %s\n' "$name" "$*"; }
 # Writes an observation, which the report and the comparison read.
 observe() { echo "$1: $2" | tee -a "$observations"; }
 
+# Reads and uses uwui's desktop host's example as a screen reader does, through AT-SPI (ADR-0397).
+screen_reader() {
+    step "uwui's desktop host read and used through AT-SPI"
+    run UWUI_FRAME_SHADOW=1 timeout -k 10 180 scripts/screen-reader-check.sh application \
+        target/debug/examples/application >"$report/screen-reader.txt" 2>&1 ||
+        { cat "$report/screen-reader.txt"; exit 1; }
+    observe "uwui's host's screen readers" \
+        "read and used, $(sed -n 's/^boxes: //p' "$report/screen-reader.txt")"
+}
+
 step "Build"
 # `world` is the game that `edit_window`'s editor plays.
 cargo build --locked --example editor --example window --example world
@@ -96,7 +106,9 @@ cargo build --locked -p hunnawood
 cargo test --locked --no-run -p slime-mcp --test compositor --test edit_window --test drive
 cargo build --locked -p uwui-desktop --example application
 cargo test --locked --no-run -p uwui-desktop --test rest
-cargo test --locked --no-run -p uwui-windowing --test x11 --test x11_clipboard
+# With its host named, here and where they run: alone, the layer asks other features of a few crates,
+# and the screen readers' adapter would be built twice.
+cargo test --locked --no-run -p uwui-desktop -p uwui-windowing --test x11 --test x11_clipboard
 cooked=target/cooked/examples
 cargo run --locked -p slime-cook -- cook examples/assets "$cooked"
 scripts/fetch-assets.sh zone/
@@ -368,13 +380,13 @@ if [ "$name" = x11 ]; then
     # time: one covers the whole screen.
     run env -u WAYLAND_DISPLAY DESKTOP_STARTUP_ID='launcher "q" back\slash_TIME1234567890' \
         XCOMPOSEFILE="$PWD/crates/uwui-windowing/tests/compose/Compose" \
-        timeout -k 10 120 cargo test --locked -p uwui-windowing --test x11 -- --test-threads=1 \
+        timeout -k 10 120 cargo test --locked -p uwui-desktop -p uwui-windowing --test x11 -- --test-threads=1 \
         --nocapture 2>"$report/x11-layer.log" | tee "$work/x11-layer.txt" ||
         { cat "$report/x11-layer.log"; exit 1; }
     observe "uwui's host's cursor" "$(sed -n 's/^\(test .* \.\.\. \)\{0,1\}cursor: //p' "$work/x11-layer.txt")"
     # X11's clipboard against another client, which the tests play (ADR-0384): its forms, its long
     # texts in pieces, programs that leave or say nothing, a clipboard manager as the run ends.
-    run env -u WAYLAND_DISPLAY timeout -k 10 120 cargo test --locked -p uwui-windowing \
+    run env -u WAYLAND_DISPLAY timeout -k 10 120 cargo test --locked -p uwui-desktop -p uwui-windowing \
         --test x11_clipboard -- --test-threads=1 --nocapture 2>"$report/x11-clipboard.log" |
         tee "$report/x11-clipboard.txt" ||
         { cat "$report/x11-clipboard.log"; exit 1; }
@@ -382,6 +394,7 @@ if [ "$name" = x11 ]; then
     run timeout -k 10 120 cargo test --locked -p uwui-desktop --test rest -- --nocapture --exact \
         the_application_rests_through_a_click_elsewhere 2>"$report/application-elsewhere.log" ||
         { cat "$report/application-elsewhere.log"; exit 1; }
+    screen_reader
 fi
 
 # uwui's bar, where the compositor draws none (ADR-0326): the window moved by its caption, resized
@@ -435,6 +448,8 @@ case "$name" in
             2>"$report/application-scaled.log" | tee "$work/application-scaled.txt" ||
             { cat "$report/application-scaled.log"; exit 1; }
         observe "uwui's host's scale" "$(sed -n 's/^scale: //p' "$work/application-scaled.txt")"
+        # At this scale, and in a frame whose margins uwui draws where the compositor draws none.
+        screen_reader
         ;;
 esac
 stop_compositor

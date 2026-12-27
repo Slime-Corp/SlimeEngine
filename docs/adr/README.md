@@ -229,7 +229,7 @@ the ADR linking to it.
 | [0143](0143-what-agents-see-of-the-interface.md) | What agents see of the interface | Accepted; amends 0122, 0132 and 0140; amended by 0146, 0156, 0259 and 0260 |
 | [0144](0144-the-cooked-zones-key-in-ci.md) | The cooked zone's key in CI | Accepted; amends 0104 |
 | [0145](0145-text-edited.md) | Text edited | Accepted; superseded in part by 0387; amends 0131, 0132 and 0142 |
-| [0146](0146-screen-readers.md) | Screen readers | Accepted; amends 0122, 0132, 0140 and 0143; amended by 0147 and 0181 |
+| [0146](0146-screen-readers.md) | Screen readers | Accepted; amends 0122, 0132, 0140 and 0143; amended by 0147, 0181 and 0397 |
 | [0147](0147-the-screen-readers-check-in-ci.md) | The screen readers' check in CI | Accepted; amends 0146 |
 | [0148](0148-widgets.md) | Widgets | Accepted; amends 0131 and 0132; amended by 0149 |
 | [0149](0149-the-looks-foundations.md) | The look's foundations | Accepted; amends 0131, 0132, 0141 and 0148; amended by 0151, 0170, 0223, 0226, 0227 and 0237 |
@@ -270,7 +270,7 @@ the ADR linking to it.
 | [0184](0184-the-engines-logo.md) | The engine's logo | Accepted |
 | [0185](0185-rest-checked-in-ci.md) | Rest, checked in CI | Accepted; superseded in part by 0321 and 0329; amends 0021, 0156 and 0175; amended by 0195 |
 | [0186](0186-counters-and-ratios-in-ci.md) | Counters and ratios in CI | Accepted; amends 0005, 0104 and 0175; amended by 0189 |
-| [0187](0187-a-hidden-window-at-rest.md) | A hidden window at rest | Accepted; superseded in part by 0321 and 0344; amends 0021; amended by 0227, 0264 and 0271 |
+| [0187](0187-a-hidden-window-at-rest.md) | A hidden window at rest | Accepted; superseded in part by 0321 and 0344; amends 0021; amended by 0227, 0264, 0271 and 0397 |
 | [0188](0188-a-light-check-for-documentation.md) | A light check for documentation | Accepted; amends 0007 |
 | [0189](0189-first-measures-of-time.md) | First measures of time | Accepted; superseded in part by 0309 and 0337; amends 0104, 0175 and 0186; amended by 0191 and 0215 |
 | [0190](0190-uwuis-requirements.md) | uwui's requirements | Accepted; superseded in part by 0345, 0353, 0354, 0355, 0356 and 0357; amends 0170, 0171, 0173, 0175 and 0181; amended by 0194, 0197, 0199, 0202, 0203, 0205, 0209, 0211, 0212, 0213, 0218, 0220, 0222, 0225, 0226, 0227, 0234 and 0235 |
@@ -310,7 +310,7 @@ the ADR linking to it.
 | [0224](0224-a-files-change-reaches-the-application-through-the-development-tool.md) | A file's change reaches the application through the development tool | Accepted; amends 0212 |
 | [0225](0225-layouts-written-in-kdl-reached-from-code-by-their-names.md) | Layouts written in KDL, reached from code by their names | Accepted; superseded in part by 0357; amends 0080, 0132, 0141, 0181, 0190, 0210, 0220 and 0222; amended by 0226 and 0241 |
 | [0226](0226-an-application-started-in-one-call-each-root-given-its-look.md) | An application started in one call, each root given its look | Accepted; superseded in part by 0356; amends 0149, 0181, 0190, 0213, 0215, 0220, 0222, 0223 and 0225; amended by 0231, 0237 and 0248 |
-| [0227](0227-the-time-that-motion-reads.md) | The time that motion reads | Accepted; amends 0009, 0107, 0149, 0171, 0181, 0187, 0190, 0205 and 0211; amended by 0248, 0251, 0270 and 0271 |
+| [0227](0227-the-time-that-motion-reads.md) | The time that motion reads | Accepted; amends 0009, 0107, 0149, 0171, 0181, 0187, 0190, 0205 and 0211; amended by 0248, 0251, 0270, 0271 and 0397 |
 | [0228](0228-ci-split-again-each-job-within-20-minutes.md) | CI split again, each job within 20 minutes | Accepted; amends 0104, 0123 and 0155; amended by 0327 |
 | [0229](0229-styles-typed-as-declarations.md) | Styles typed as declarations, a rule's kind checked | Accepted; amends 0141, 0220 and 0222; amended by 0230, 0231, 0232, 0238 and 0241 |
 | [0230](0230-the-cores-roles-and-each-kinds-defaults.md) | The core's roles, and each kind's defaults from its look | Accepted; amends 0141, 0223 and 0229; amended by 0238 |
@@ -480,5 +480,6 @@ the ADR linking to it.
 | [0394](0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md) | Each budget of the interface in the repository of the code that it judges | Accepted |
 | [0395](0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md) | The engine keeps its series of compositors, on its own copy of the tools | Accepted |
 | [0396](0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) | uwui's rules for agents its own and short, written as its code arrives | Accepted |
+| [0397](0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md) | Screen readers in uwui's desktop host: AccessKit's adapters in the layer, always there | Accepted; amends 0146, 0187 and 0227 |
 | [0398](0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md) | Pluto first on uwui: on the desktop, on Android and on the web, before its 1.0 | Superseded by 0399 |
 | [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) | Pluto on its three platforms before the engine's editor and Yuna move onto uwui | Accepted; supersedes 0398; supersedes in part 0345, 0353 and 0354 |

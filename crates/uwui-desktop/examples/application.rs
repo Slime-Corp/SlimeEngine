@@ -48,6 +48,8 @@
 //!   termination signal, half a second after the first, still ends it.
 //! - `spin` shows a bar of progress without a share in the bar, and in each other window, which
 //!   moves at each frame: `spinning`. Frames then run until each window holds them.
+//! - `title <text>` gives the first window another title (`Window::set_title`): `naming the window`.
+//!   `notify <text>` shows a notification: `notifying`.
 //! - `slow` makes each step last [`SLOW`] at least from then on, longer than a refresh at 20 Hz
 //!   and above, as a turn on a slow processor's GPU does: `slowing`.
 //! - `where <path>` finds the element at a path of the interface, the prompt's buttons and the
@@ -69,7 +71,8 @@
 //!   focus to the element at a path as a program does: `focusing`, or `nowhere`. `holds <path>`
 //!   writes the text that the field there holds, with what an input method composes: `holds
 //!   <text>`, its line breaks written `\n`. `write <text>` gives the bar's field another text as a
-//!   program does: `writing`.
+//!   program does: `writing`. `set <path> <text>` gives the element at a path a value, as a screen
+//!   reader does (`Ui::set_value`): `setting`, or `nowhere`.
 //! - `stay` has the program stay open without a window from now on, on macOS alone
 //!   (`App::stays_open`): `staying open`. Opened again from the Dock, it writes `reopened` and opens
 //!   another window, as `window` does.
@@ -77,7 +80,7 @@
 //!   `uncloak` shows it again (`DWMWA_CLOAK`): `cloaking`, `uncloaking`.
 //!
 //! `--panic-in start` panics in its start, before it writes `started`; `--panic-in stop`, in its
-//! stop, before it writes `stopped`.
+//! stop, before it writes `stopped`. `--full-screen` opens its window over the whole display.
 
 use std::error::Error;
 use std::io::BufRead;
@@ -91,7 +94,7 @@ use uwui::look::{self, Colors, Density};
 use uwui::shortcuts::Shortcuts;
 use uwui::style::{Align, Dimension, FlexDirection, Justify, Sides, StyleBuilder};
 use uwui::text::Fonts;
-use uwui::tree::{Children, Element, ElementId, Role, RootSettings, Ui};
+use uwui::tree::{Children, Element, ElementId, Notification, Role, RootSettings, Ui};
 use uwui_desktop::{App, Asked, Close, Look, Window, WindowSettings, Windows};
 
 /// The height of the list's rows, in logical pixels.
@@ -158,6 +161,8 @@ struct Application {
     copies_last: Option<String>,
     /// The call that panics, `start` or `stop`, with `--panic-in`.
     panic_in: Option<String>,
+    /// Whether its window opens over the whole display, with `--full-screen`.
+    opens_full_screen: bool,
     asks: Asks,
     /// The window's size and whether it fills the display, as the last step saw them.
     seen: Option<([u32; 2], bool)>,
@@ -198,9 +203,14 @@ struct Buttons {
 }
 
 impl App for Application {
-    fn start(&mut self, ui: &mut Ui, _: &mut Windows) -> Result<(), Box<dyn Error>> {
+    fn start(&mut self, ui: &mut Ui, windows: &mut Windows) -> Result<(), Box<dyn Error>> {
         if self.panic_in.as_deref() == Some("start") {
             panic!("the application was made to panic in its start");
+        }
+        if self.opens_full_screen
+            && let Some(window) = windows.get_mut(TargetId::MAIN)
+        {
+            window.set_fullscreen(true);
         }
         self.rows = (1..=40).map(|row| format!("Row {row}")).collect();
         self.root = Some(ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| {
@@ -345,6 +355,27 @@ impl App for Application {
                     println!("writing");
                     self.name = command["write ".len()..].to_owned();
                     self.revision += 1;
+                }
+                command if command.starts_with("set ") => {
+                    let (path, text) = command["set ".len()..].split_once(' ').unwrap_or_default();
+                    let element = ui.element_by_path(path);
+                    if let Some(element) = element {
+                        ui.set_value(element, text);
+                    }
+                    println!("{}", element.map_or("nowhere", |_| "setting"));
+                }
+                command if command.starts_with("title ") => {
+                    println!("naming the window");
+                    if let Some(window) = first(windows) {
+                        window.set_title(&command["title ".len()..]);
+                    }
+                }
+                command if command.starts_with("notify ") => {
+                    println!("notifying");
+                    ui.notify(Notification {
+                        text: command["notify ".len()..].to_owned(),
+                        ..Default::default()
+                    });
                 }
                 "slow" => {
                     println!("slowing");
@@ -912,9 +943,12 @@ fn main() {
             argument.eq("--panic-in").then(|| given.next()).flatten(),
         ) {
             ("--commands", _) => application.commands = Commands::Asked,
+            ("--full-screen", _) => application.opens_full_screen = true,
             (_, Some(call @ ("start" | "stop"))) => application.panic_in = Some(call.to_owned()),
             _ => {
-                eprintln!("usage: application [--commands] [--panic-in start|stop]");
+                eprintln!(
+                    "usage: application [--commands] [--full-screen] [--panic-in start|stop]"
+                );
                 std::process::exit(2);
             }
         }

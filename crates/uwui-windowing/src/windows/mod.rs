@@ -93,6 +93,7 @@ mod frame;
 mod keyboard;
 mod life;
 mod pointer;
+mod reader;
 mod signal;
 mod text;
 mod timer;
@@ -107,6 +108,7 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Waker;
 
+use accesskit::TreeUpdate;
 use raw_window_handle::{
     RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle,
 };
@@ -135,8 +137,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SW_SHOWDEFAULT, SW_SHOWNA, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOZORDER, SendMessageW, SetCursor, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
     SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, USER_TIMER_MINIMUM,
-    UnregisterClassW, WM_APP, WM_CANCELMODE, WM_NCCREATE, WM_NCDESTROY, WM_SYSCOMMAND, WM_TIMER,
-    WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
+    UnregisterClassW, WM_APP, WM_CANCELMODE, WM_GETOBJECT, WM_NCCREATE, WM_NCDESTROY,
+    WM_SYSCOMMAND, WM_TIMER, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
 };
 
 use self::clipboard::Clipboard;
@@ -464,6 +466,11 @@ impl Run {
     /// What came since the last turn.
     fn happened(&self) -> Happened {
         self.lent.resume();
+        // Before what other threads ask is read: one that asks after it was read wakes the loop
+        // again, where a wake taken later than what it brings would lose it.
+        let asks = self.asks.get();
+        let woken = asks.is_some_and(|asks| asks.take_woken());
+        let terminated = asks.is_some_and(|asks| asks.take_terminated());
         // Before the events read from here on are timed: their anchor is made again after a
         // suspend.
         let resumed = self.suspends.borrow_mut().resumed();
@@ -494,12 +501,11 @@ impl Run {
             .iter()
             .filter_map(|window| Some((window.id, window.happened()?)))
             .collect();
-        let asks = self.asks.get();
         Happened {
             inputs,
             windows,
-            terminated: asks.is_some_and(|asks| asks.take_terminated()),
-            woken: asks.is_some_and(|asks| asks.take_woken()),
+            terminated,
+            woken,
             resumed,
             reopened: false,
             more,
@@ -918,6 +924,9 @@ impl Run {
             )
         };
         self.with_cover(|cover| cover.follow(id, hwnd));
+        // Before the window shows, and as it is in the run, where a client that asks finds it; before
+        // it fills its display too, which may activate it: the adapter hears every focus told.
+        window.reader_opens(running::Platform::waker(&View(self)));
         if opening.fullscreen {
             window.set_fullscreen(true);
         }
@@ -1009,6 +1018,7 @@ impl Run {
         let hwnd = window.hwnd();
         self.stop_text(id);
         self.with_cover(|cover| cover.forget(id, hwnd));
+        window.reader_closes();
         drop(window.notices.take());
         if self.last_active.get() == Some(id) {
             self.last_active.set(None);
@@ -1148,9 +1158,13 @@ unsafe extern "system" fn procedure(
         let own = window.run.dispatched.get() == hwnd;
         window.run.within(hwnd, false, || {
             let answer = window.message(message, wparam, lparam);
-            window.run.turn_within();
-            if !own {
-                window.run.ask_turn_within();
+            // A client of UI Automation waits on this one, within its own call: what it asks turns
+            // the host by a message posted.
+            if message != WM_GETOBJECT {
+                window.run.turn_within();
+                if !own {
+                    window.run.ask_turn_within();
+                }
             }
             answer
         })
@@ -1291,6 +1305,12 @@ impl running::Platform for View<'_> {
             .asks
             .get()
             .map_or_else(|| Waker::noop().clone(), Asks::waker)
+    }
+
+    fn update_reader(&mut self, window: WindowId, update: TreeUpdate) {
+        if let Some(window) = self.0.window(window) {
+            window.update_reader(update);
+        }
     }
 
     fn set_title(&mut self, window: WindowId, title: &str) {
@@ -1566,6 +1586,10 @@ impl running::Platform for Platform {
         View(&self.run).waker()
     }
 
+    fn update_reader(&mut self, window: WindowId, update: TreeUpdate) {
+        View(&self.run).update_reader(window, update);
+    }
+
     fn set_title(&mut self, window: WindowId, title: &str) {
         View(&self.run).set_title(window, title);
     }
@@ -1630,6 +1654,10 @@ impl running::Platform for Platform {
     fn end(&mut self) {
         let run = &self.run;
         if run.clipboard.waits() {
+            // As in `drop`: every window's before one is destroyed.
+            for window in run.windows() {
+                window.reader_closes();
+            }
             for window in run.windows() {
                 run.destroy_window(window.id);
             }
@@ -1655,6 +1683,10 @@ impl Drop for Platform {
         // Each window's registrations undone while it lives, then the window; the windows taken
         // out first, so that no borrow of the run is held while Windows sends their messages.
         let windows = std::mem::take(&mut *run.windows.borrow_mut());
+        // Of all, before the first window goes, which gives the keyboard to another.
+        for window in &windows {
+            window.reader_closes();
+        }
         for window in windows {
             drop(window.notices.take());
             // SAFETY: a live window of this thread, which the call destroys; its procedure holds

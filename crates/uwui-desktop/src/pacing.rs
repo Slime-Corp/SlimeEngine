@@ -41,6 +41,11 @@
 //!   [`SIGNAL_WAIT`] late; and so does the first change after each signal that is that late,
 //!   whatever asks, which finds an image presented to a device lost before the host knew it, whose
 //!   signal would never come.
+//! - *While a screen reader reads a window that holds its frames*, what asks from outside is worth
+//!   up to [`READ_FRAMES`] frames, [`SIGNAL_WAIT`] apart, while the interface needs one, since a
+//!   change may take several to be laid out; and the times that the interface waits for wake it. A
+//!   person who hears the program hears what they did there, then the window rests
+//!   (`docs/adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md`).
 //!
 //! The time given to the interface is when the frame shows
 //! (`docs/adr/0227-the-time-that-motion-reads.md`):
@@ -68,6 +73,10 @@ use uwui::time::{FrameShown, FrameSource, Instant};
 /// window shown keeps its frames in step with it, and short enough that a request to a hidden
 /// window is answered at once.
 pub(crate) const SIGNAL_WAIT: Duration = Duration::from_millis(100);
+
+/// The frames that what asks from outside is worth to a window that holds its frames while a screen
+/// reader reads it: a list's new rows are laid out in two, and a third tells what they moved.
+const READ_FRAMES: u8 = 3;
 
 /// The longest wait before a frame drawn in part is drawn again: its wait doubles from
 /// [`SIGNAL_WAIT`] up to it, so that a window whose GPU's memory comes back draws within two
@@ -142,9 +151,12 @@ pub(crate) struct Pacing {
     /// Whether a frame ran while the signal was late, since it last came: the one frame that checks
     /// each hold.
     checked: bool,
-    /// Whether something outside asked for a frame since the last one: an event of the window, a
-    /// wake of another thread or the system's resume. Forgotten once a step changed nothing.
-    outside: bool,
+    /// The frames that what asked from outside is worth still, an event of the window, a wake of
+    /// another thread or the system's resume: one, or [`READ_FRAMES`] while a screen reader reads
+    /// the window. Forgotten once a step changed nothing.
+    outside: u8,
+    /// Whether a screen reader reads the window.
+    read: bool,
     /// A change of the host's own that the next frame carries.
     pending: bool,
     /// The last signal, and whether a frame was drawn at it, so that the gap to the next one is a
@@ -261,7 +273,12 @@ impl Pacing {
     /// system's resume. It runs one even while the window holds its frames, once their signal is
     /// late.
     pub(crate) fn asked_from_outside(&mut self) {
-        self.outside = true;
+        self.outside = if self.read { READ_FRAMES } else { 1 };
+    }
+
+    /// A screen reader reads the window from now on, or none does any more, as `read` tells.
+    pub(crate) fn read(&mut self, read: bool) {
+        self.read = read;
     }
 
     /// A change of the host's own, a configure acknowledged or a request of the window, which the
@@ -284,7 +301,7 @@ impl Pacing {
     pub(crate) fn hidden(&mut self, now: Instant) {
         self.awaiting = Some(now);
         self.checked = true;
-        self.outside = false;
+        self.outside = 0;
     }
 
     /// The frame started at `now` was drawn in part and its image not presented, the GPU's memory
@@ -446,7 +463,7 @@ impl Pacing {
         let wanted = wanted || self.pending || due.is_some_and(|due| due <= now);
         if !wanted {
             // What asked from outside was served by a step that changed nothing.
-            self.outside = false;
+            self.outside = 0;
         }
         let start = self.just_in_time();
         // Whether the frame is drawn just in time: the host waited for its start, or the start had
@@ -468,7 +485,7 @@ impl Pacing {
             (None, _) => due.map_or(Next::Wait, Next::WaitUntil),
             (Some(asked), _) => {
                 let late = asked + SIGNAL_WAIT;
-                let may = self.outside || !self.checked;
+                let may = self.outside > 0 || !self.checked;
                 match (wanted, may) {
                     (true, true) if now >= late => Next::Frame,
                     (true, true) => Next::WaitUntil(late),
@@ -476,8 +493,13 @@ impl Pacing {
                     // once, no sooner than the signal is late.
                     (false, true) => due.map_or(Next::Wait, |due| Next::WaitUntil(due.max(late))),
                     // The window holds its frames: the signal, an event or a wake runs this
-                    // again. A hidden window wakes for nothing that it waits for (ADR-0227).
-                    (_, false) => Next::Wait,
+                    // again. A hidden window wakes for nothing that it waits for (ADR-0227), but
+                    // while a screen reader reads it (ADR-0397).
+                    (_, false) => match due.filter(|_| self.read) {
+                        None => Next::Wait,
+                        Some(due) if now >= due.max(late) => Next::Frame,
+                        Some(due) => Next::WaitUntil(due.max(late)),
+                    },
                 }
             }
         };
@@ -558,7 +580,7 @@ impl Pacing {
             signal.drawn_at = true;
         }
         self.awaiting = Some(now);
-        self.outside = false;
+        self.outside = self.outside.saturating_sub(1);
         self.pending = false;
         self.redraw = None;
     }
@@ -1574,6 +1596,68 @@ mod tests {
         pacing.drew(at(100), at(100), 0);
         // Checked, the hidden window waits for nothing but the signal, an event or a wake.
         assert_eq!(pacing.next(at(120), false, Some(at(300))), Next::Wait);
+    }
+
+    /// A pacing that holds its frames since 0 ms, checked at 100 ms, its window read.
+    fn hidden_and_read() -> Pacing {
+        let mut pacing = Pacing::default();
+        pacing.read(true);
+        assert_eq!(pacing.next(at(0), true, None), Next::Frame);
+        pacing.drew(at(0), at(0), 0);
+        assert_eq!(pacing.next(at(100), true, None), Next::Frame);
+        pacing.drew(at(100), at(100), 0);
+        pacing
+    }
+
+    #[test]
+    fn a_hidden_window_that_is_read_draws_three_frames_for_an_ask_then_rests() {
+        let mut pacing = hidden_and_read();
+        // The interface's own changes alone draw nothing.
+        assert_eq!(pacing.next(at(300), true, None), Next::Wait);
+        pacing.asked_from_outside();
+        for now in [300, 400, 500] {
+            assert_eq!(pacing.next(at(now), true, None), Next::Frame, "at {now}");
+            pacing.drew(at(now), at(now), 0);
+            let next = pacing.next(at(now + 1), true, None);
+            let rests = now == 500;
+            let wanted = if rests {
+                Next::Wait
+            } else {
+                Next::WaitUntil(at(now + 100))
+            };
+            assert_eq!(next, wanted, "after {now}");
+        }
+        // However long an endless motion asks more.
+        assert_eq!(pacing.next(at(60_000), true, None), Next::Wait);
+        // An ask whose change is laid out in one frame is worth no more.
+        pacing.asked_from_outside();
+        assert_eq!(pacing.next(at(60_000), true, None), Next::Frame);
+        pacing.drew(at(60_000), at(60_000), 0);
+        assert_eq!(pacing.next(at(60_001), false, None), Next::Wait);
+        assert_eq!(pacing.next(at(60_200), true, None), Next::Wait);
+    }
+
+    #[test]
+    fn a_hidden_window_that_is_read_wakes_for_the_times_that_it_waits_for() {
+        let mut pacing = hidden_and_read();
+        // A prompt that takes the person's answer half a second after it shows.
+        let due = Some(at(600));
+        assert_eq!(pacing.next(at(150), true, due), Next::WaitUntil(at(600)));
+        assert_eq!(pacing.next(at(600), false, due), Next::Frame);
+        pacing.drew(at(600), at(600), 0);
+        assert_eq!(pacing.next(at(601), true, None), Next::Wait);
+        // No sooner than the signal is late.
+        assert_eq!(
+            pacing.next(at(610), false, Some(at(620))),
+            Next::WaitUntil(at(700))
+        );
+        // Read no more, it waits for nothing.
+        pacing.read(false);
+        assert_eq!(pacing.next(at(800), false, Some(at(620))), Next::Wait);
+        pacing.asked_from_outside();
+        assert_eq!(pacing.next(at(800), true, None), Next::Frame);
+        pacing.drew(at(800), at(800), 0);
+        assert_eq!(pacing.next(at(900), true, None), Next::Wait);
     }
 
     #[test]

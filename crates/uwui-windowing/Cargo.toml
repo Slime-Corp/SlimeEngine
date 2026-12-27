@@ -11,6 +11,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# The tree that screen readers read of a window, which the host gives, and what they ask of it: the
+# types that AccessKit's adapters, below, take and give.
+accesskit.workspace = true
 # Its end on SIGTERM, SIGINT and SIGHUP, and on Windows the console's Ctrl+C and Ctrl+Break, told
 # to the host as a turn's (ADR-0270).
 ctrlc.workspace = true
@@ -25,6 +28,8 @@ tracing.workspace = true
 uwui-time.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Each window read by screen readers through AT-SPI, on D-Bus, from a thread of the adapter's own.
+accesskit_unix.workspace = true
 # The loop's poll, its eventfd that a wake writes, its timerfd on CLOCK_BOOTTIME for deadlines, and
 # the kernel's notice of a resume, a timerfd on CLOCK_REALTIME; the host's clock; the machine's
 # name, which X11's window gives with its process; the pipes that the clipboard's text goes through
@@ -97,6 +102,8 @@ objc2-quartz-core = { workspace = true, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
+# Each window read by screen readers through UI Automation, which asks in the window's procedure.
+accesskit_windows.workspace = true
 # The Text Services Framework, by which input methods, the emoji panel and dictation write in a
 # field: COM's interfaces, which windows-sys holds none of, and the attribute that implements one
 # (ADR-0389).
