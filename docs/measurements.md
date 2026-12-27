@@ -7092,3 +7092,15 @@ A very large window, its rows all in the tree, in release on the Ryzen 7 7800X3D
 | 1,000 | 0.57 + 0.37 ms | 1.6 + 1.4 µs |
 | 10,000 | 6.6 + 3.5 ms | 3.8 + 3.2 µs |
 | 50,000 | 29.3 + 17.6 ms | 7.4 + 6.6 µs |
+
+CI, on GitHub's machines, on 2026-12-27, the milestone's last two runs beside the two of `main` before it:
+
+| Job | Before | After | Of it, the readers' checks |
+|---|---|---|---|
+| `check (windowed)` | 12 and 13 min | 14 and 14 min | 29 s |
+| `windows (host)` | 10 and 11 min | 12 and 13 min | 45 s |
+| The series' five, the longest | 19 and 19 min | 23 and 23 min | 14 to 21 s |
+
+The two longest passed the 20 minutes aimed at, on two different jobs. In the first, X11's, 28 crates were built
+twice, 74 s, then no more: the next took 16 min. In the second, sway's, the same builds took 40 % longer than in the
+run before, on a slower machine.
