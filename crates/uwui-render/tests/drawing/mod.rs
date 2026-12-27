@@ -811,7 +811,7 @@ async fn every_writing_system_and_images_show_as_in_the_references() {
         };
         assert_eq!(stats, expected, "{}", reference.name);
         let drawn = answer!(gpu.read_bytes_of(&target));
-        reference.hold(format == FORMAT, width, &drawn);
+        reference.hold(&gpu, format == FORMAT, width, &drawn);
     }
 }
 

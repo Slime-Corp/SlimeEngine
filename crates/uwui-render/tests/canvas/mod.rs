@@ -806,7 +806,7 @@ pub async fn every_kind_of_item_shows_as_in_its_references(gpu: Bare) {
                 .expect("drawn");
             assert_eq!(stats, expected, "{}", reference.name);
             let drawn = answer!(gpu.read_bytes_of(&target));
-            reference.hold(format == TextureFormat::Rgba16Float, SIZE, &drawn);
+            reference.hold(&gpu, format == TextureFormat::Rgba16Float, SIZE, &drawn);
         }
     }
 }

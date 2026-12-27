@@ -221,10 +221,11 @@ Two of the shared tests hold every interface to the same images: a scene with ev
 (`tests/common/scene.rs`), and a list with every writing system, emoji and images
 (`tests/common/every_text.rs`), each drawn over black and in a window. The images are kept in
 `tests/reference`, as lavapipe, Mesa's renderer on the processor, draws them with Vulkan. A test
-says how many bytes differ, none on lavapipe, and fails when a channel is off by more than its
-limit: two steps of 8 bits in a target of floats, three in a target of 8 bits, whose colors each GPU
-rounds its own way as it mixes them. `tests/common/references.rs` holds the limits, and says how the
-files hold floats. After a change of what is drawn, or of the shader, one command writes them again:
+says how many bytes differ. On lavapipe it fails for one. On another driver it fails when a channel is
+off by more than its limit: two steps of 8 bits in a target of floats, three in a target of 8 bits,
+whose colors each GPU rounds its own way as it mixes them. `tests/common/references.rs` holds the
+limits, and says how the files hold floats. After a change of what is drawn, one command writes them
+again, on lavapipe alone:
 
 ```sh
 SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test -p uwui-render \

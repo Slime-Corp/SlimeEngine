@@ -328,6 +328,11 @@ impl Bare {
         true
     }
 
+    /// Whether lavapipe draws, which drew the images of `references.rs`: it is a driver of Vulkan's.
+    pub fn is_lavapipe(&self) -> bool {
+        false
+    }
+
     /// Whether the renderer gives a time of the GPU's: not with Metal itself, as its module says.
     pub fn can_time(&self) -> bool {
         false

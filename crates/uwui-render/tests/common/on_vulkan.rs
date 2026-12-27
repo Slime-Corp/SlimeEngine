@@ -436,6 +436,20 @@ impl Bare {
         true
     }
 
+    /// Whether lavapipe draws, which drew the images of `references.rs`. It names its device after
+    /// llvmpipe.
+    pub fn is_lavapipe(&self) -> bool {
+        // SAFETY: the instance is live, and the physical device its own.
+        let device = unsafe {
+            self.open
+                .instance
+                .get_physical_device_properties(self.open.physical)
+        };
+        device
+            .device_name_as_c_str()
+            .is_ok_and(|name| name.to_bytes().starts_with(b"llvmpipe"))
+    }
+
     /// Whether the device times passes.
     pub fn can_time(&self) -> bool {
         self.open.times

@@ -247,7 +247,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
       --features vulkan --test canvas_vulkan --test drawing_vulkan as_in_the_references
   ```
 
-  Their limits, and why, are in `crates/uwui-render/tests/common/references.rs`.
+  lavapipe must draw them again to the byte, and alone writes them. The limits of the other drivers,
+  and why, are in `crates/uwui-render/tests/common/references.rs`.
 
   uwui's fixtures of verdicts, `crates/uwui/tests/reference/verdicts/`, are what the reflected
   readers that its readers of KDL replaced read from random documents; nothing writes them again.

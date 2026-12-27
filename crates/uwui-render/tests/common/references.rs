@@ -7,7 +7,14 @@
 //! sRGB target and another one hold alike; in floats, its samples of 16 bits are the bits of the
 //! half floats, and a viewer shows them brighter than they are.
 //!
-//! This writes them again, on Linux, once a change alters on purpose what is drawn:
+//! lavapipe draws them again to the byte, whether Vulkan is called by uwui itself or by the engine's
+//! drawing: there, a byte that differs is a change of what is drawn. Seen with lavapipe free to use all
+//! of a Ryzen 7 7800X3D, and held to AVX; held to SSE 4.1, as on a processor without AVX, it comes to
+//! 0.12 step in floats, and the tests fail there. Another driver rounds its own way, and is held within
+//! [`FLOATS`] and [`BYTES`].
+//!
+//! This writes them again, on Linux, once a change alters on purpose what is drawn; it refuses any
+//! other driver than lavapipe:
 //!
 //! ```sh
 //! SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
@@ -18,6 +25,7 @@
 use png::{BitDepth, ColorType, Compression, Filter};
 
 use crate::images::f16s;
+use crate::interface::Bare;
 
 /// An image kept in the repository, a file of the name that it has here.
 pub struct Reference {
@@ -36,23 +44,24 @@ macro_rules! reference {
     };
 }
 
-/// The furthest that a channel is from its reference's, in steps of 8 bits, in floats, where no item
-/// laid over another rounds them: 0 on lavapipe itself; below 1 on AMD's cards under RADV, and on the
-/// virtual Macs of GitHub's, those with Apple's processor and the one with Intel's; on WARP, Windows'
-/// renderer on the processor, 0.87 for the canvas's scene and 1.37 for the texts. The gap is the
-/// driver's, not the interface's: on WARP, `uwui_render::d3d12` and the engine's drawing differ from
-/// lavapipe by the same bytes.
+/// The furthest that a channel is from its reference's on another driver than lavapipe, in steps of 8
+/// bits, in floats, where no item laid over another rounds them: below 1 on AMD's cards under RADV,
+/// and on the virtual Macs of GitHub's, those with Apple's processor and the one with Intel's; on
+/// WARP, Windows' renderer on the processor, 0.87 for the canvas's scene and 1.37 for the texts. The
+/// gap is the driver's, not the interface's: on WARP, `uwui_render::d3d12` and the engine's drawing
+/// differ from lavapipe by the same bytes.
 const FLOATS: f32 = 2.0;
 
 /// The furthest in 8 bits. A driver rounds at each item laid over a pixel, in its own way, whatever
-/// draws with it: 1 step from lavapipe on WARP; 3 under RADV, on those Macs and on SwiftShader.
+/// draws with it: 3 steps from lavapipe under RADV, on those Macs, on WARP and on SwiftShader.
 const BYTES: f32 = 3.0;
 
 impl Reference {
-    /// Fails unless `drawn`, the bytes of an image of `width` pixels a row, in floats or in 8 bits a
-    /// channel, is this one within [`FLOATS`] or [`BYTES`] steps a channel; says how many bytes
-    /// differ. Writes the file again instead if `SLIME_UPDATE_REFERENCE_IMAGES` is set.
-    pub fn hold(&self, floats: bool, width: u32, drawn: &[u8]) {
+    /// Fails unless `drawn`, the bytes of an image of `width` pixels a row that `gpu` drew, in floats
+    /// or in 8 bits a channel, is this one: to the byte on lavapipe, within [`FLOATS`] or [`BYTES`]
+    /// steps a channel elsewhere. Says how many bytes differ. Writes the file again instead if
+    /// `SLIME_UPDATE_REFERENCE_IMAGES` is set, on lavapipe alone.
+    pub fn hold(&self, gpu: &Bare, floats: bool, width: u32, drawn: &[u8]) {
         let name = self.name;
         let depth = if floats {
             BitDepth::Sixteen
@@ -60,6 +69,10 @@ impl Reference {
             BitDepth::Eight
         };
         if std::env::var_os("SLIME_UPDATE_REFERENCE_IMAGES").is_some() {
+            assert!(
+                gpu.is_lavapipe(),
+                "{name}: only lavapipe draws the references; VK_DRIVER_FILES names it"
+            );
             write(name, depth, width, drawn);
             return;
         }
@@ -84,6 +97,10 @@ impl Reference {
             drawn.len(),
             gap * 255.0
         );
+        if gpu.is_lavapipe() {
+            assert_eq!(differing, 0, "{name}: lavapipe draws it to the byte");
+            return;
+        }
         let steps = if floats { FLOATS } else { BYTES };
         assert!(gap <= steps / 255.0 + 1e-6, "{name}: {gap}");
     }

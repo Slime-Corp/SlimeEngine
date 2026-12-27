@@ -26,6 +26,7 @@ pub struct Bare {
     errors_after_loss: Arc<AtomicUsize>,
     /// Whether a texture can be viewed in another format: an sRGB one without its encoding.
     view_formats: bool,
+    lavapipe: bool,
 }
 
 /// The limits that a test's device is opened with.
@@ -88,6 +89,8 @@ impl Bare {
             .get_downlevel_capabilities()
             .flags
             .contains(wgpu::DownlevelFlags::VIEW_FORMATS);
+        // Mesa's GL on the processor bears the same name, and rounds otherwise.
+        let lavapipe = info.backend == wgpu::Backend::Vulkan && info.name.starts_with("llvmpipe");
         let (device, queue) = now(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("the interfaces' tests"),
             required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
@@ -117,6 +120,7 @@ impl Bare {
             lost,
             errors_after_loss,
             view_formats,
+            lavapipe,
         }
     }
 
@@ -134,6 +138,11 @@ impl Bare {
     /// A renderer of canvases into targets of `format`.
     pub fn renderer(&self, format: wgpu::TextureFormat) -> Result<CanvasRenderer, GfxError> {
         CanvasRenderer::new(&self.device, &self.queue, format)
+    }
+
+    /// Whether lavapipe draws, through Vulkan, which drew the images of `references.rs`.
+    pub fn is_lavapipe(&self) -> bool {
+        self.lavapipe
     }
 
     /// Whether the device views an sRGB target without its encoding.

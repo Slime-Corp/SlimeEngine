@@ -418,6 +418,11 @@ impl Bare {
         true
     }
 
+    /// Whether lavapipe draws, which drew the images of `references.rs`: it is a driver of Vulkan's.
+    pub fn is_lavapipe(&self) -> bool {
+        false
+    }
+
     /// Whether the queue counts time.
     pub fn can_time(&self) -> bool {
         self.open.timestamp_frequency > 0

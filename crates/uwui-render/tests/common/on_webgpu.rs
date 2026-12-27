@@ -184,6 +184,11 @@ impl Bare {
         true
     }
 
+    /// Whether lavapipe draws, which drew the images of `references.rs`: a browser does not say.
+    pub fn is_lavapipe(&self) -> bool {
+        false
+    }
+
     /// Whether the device times passes: one that does not is not opened.
     pub fn can_time(&self) -> bool {
         true
