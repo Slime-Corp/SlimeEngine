@@ -8,7 +8,7 @@
 //! 1. [`Listed::new`] places the texts' glyphs in the atlas and gives the canvas that draws the list;
 //! 2. [`Atlas::make_pages`] asks the interface for the textures of the pages that the atlas lacks;
 //! 3. the interface writes the atlas's changes into them ([`Atlas::take_changes`]), at once, or in
-//!    what it records before its pass, by the rule of `atlas::recorded`;
+//!    what it records before its pass, by the rules of `atlas::recorded`, which takes the step 2 too;
 //! 4. the interface draws the canvas with the images that [`Listed::images`] gives;
 //! 5. [`Listed::stats`] says what was drawn.
 //!
