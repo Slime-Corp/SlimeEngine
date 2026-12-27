@@ -1,9 +1,13 @@
 //! What the GPU reads of each draw while its frame is in flight, kept by the number that the host
 //! gave the frame, and used again once the host says that the GPU has finished it: the rule that
-//! the paths that call a graphics interface themselves share, whatever a slot holds there.
+//! the paths that call a graphics interface themselves share, whatever a slot holds there, with what
+//! each of their draws does first ([`Slots::begin`]).
 
 use std::time::Duration;
 
+use slime_color::LinearColor;
+
+use super::{Canvas, CanvasStats, Drawn, MAX_CANVAS_ITEMS};
 use crate::error::Error;
 
 /// The most draws of one renderer that the GPU has not finished: the frames that a host keeps in
@@ -11,14 +15,21 @@ use crate::error::Error;
 /// a host that never says what is finished does not fill the memory.
 pub const MAX_DRAWS_IN_FLIGHT: usize = 256;
 
-/// The slots of a renderer: one for each draw in flight, made when none is free, each holding a
-/// `Held`, what one draw reads.
+/// How many draws a free slot is kept for once none takes it: what a burst asked for, more draws in
+/// flight or larger ones, is let go after it. Counted in draws, so that a renderer at rest does
+/// nothing: about four seconds of an animation at 240 frames a second. A slot that a draw needs only
+/// now and then is made again once in so many draws at most.
+const KEPT_FOR: u64 = 1000;
+
+/// The slots of a renderer: one for each draw in flight, made when none is free and dropped once no
+/// draw takes it anymore, each holding a `Held`, what one draw reads.
 pub(crate) struct Slots<Held: Hold> {
     slots: Vec<Slot<Held>>,
     /// How many draws it has given a slot to.
     draws: u64,
     /// The time of the latest draw whose time came back, and that draw's place among them.
     latest: Option<(u64, Duration)>,
+    warned_of_items: bool,
 }
 
 /// What a slot holds for its draw, on one graphics interface.
@@ -29,7 +40,8 @@ pub(crate) trait Hold {
     /// The bytes that its store holds.
     fn size(&self) -> u64;
 
-    /// How long the GPU took for its draw, now finished; none where it is not known.
+    /// How long the GPU took for its draw, now finished, or for the one before it in the same slot,
+    /// where the interface tells a time late; none where it is not known.
     ///
     /// # Errors
     ///
@@ -50,7 +62,7 @@ pub(crate) struct Slot<Held: Hold> {
     /// The frame that the GPU has not finished and that reads it, with what the draw keeps until
     /// then; none while the slot is free, when alone it is written.
     flight: Option<(u64, Held::Kept)>,
-    /// The place of its draw among the renderer's.
+    /// The place of its latest draw among the renderer's.
     draw: u64,
     pub(crate) held: Held,
 }
@@ -61,7 +73,50 @@ impl<Held: Hold> Slots<Held> {
             slots: Vec::new(),
             draws: 0,
             latest: None,
+            warned_of_items: false,
         }
+    }
+
+    /// Begins a draw of `canvas` in the frame `frame`, given `images` images, once the slots of the
+    /// frames up to `finished`, the last that the GPU has finished, are free: what it draws, and what
+    /// it says of it. Where the target is `fresh`, holding nothing to keep, the pass clears it first,
+    /// to opaque black unless the canvas gives its window's color. A canvas that draws nothing takes
+    /// no pass otherwise ([`CanvasStats::passes`]), and its draw ends there.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Hold::time`].
+    ///
+    /// # Panics
+    ///
+    /// If `frame` is not above `finished`. If an item drawn reads an image that is not below `images`.
+    pub(crate) fn begin<'c>(
+        &mut self,
+        canvas: &'c Canvas,
+        images: usize,
+        fresh: bool,
+        frame: u64,
+        finished: u64,
+    ) -> Result<(Drawn<'c>, CanvasStats), Error> {
+        assert!(
+            frame > finished,
+            "a canvas is drawn in the frame {frame}, which the GPU has finished: the last one is \
+             {finished}"
+        );
+        let mut drawn = canvas.drawn(MAX_CANVAS_ITEMS, images);
+        if fresh {
+            drawn.clear.get_or_insert(LinearColor::rgb(0.0, 0.0, 0.0));
+        }
+        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
+        self.finish(finished)?;
+        let stats = CanvasStats {
+            items: drawn.count(),
+            left_out: drawn.left_out,
+            draws: drawn.batches.len(),
+            passes: usize::from(drawn.draws()),
+            gpu_time: self.latest(),
+        };
+        Ok((drawn, stats))
     }
 
     /// Frees the slots of the frames up to `finished`, their times read: what they hold is written, or
@@ -98,6 +153,12 @@ impl<Held: Hold> Slots<Held> {
 
     /// Whether a draw of a frame up to `frame`, after `finished`, the last that the GPU has finished,
     /// is in flight: whether what those draws read is still read.
+    #[cfg(any(
+        feature = "vulkan",
+        all(feature = "d3d12", windows),
+        all(feature = "metal", target_os = "macos"),
+        test
+    ))]
     pub(crate) fn read_up_to(&self, frame: u64, finished: u64) -> bool {
         self.slots.iter().any(|slot| {
             slot.flight
@@ -115,6 +176,7 @@ impl<Held: Hold> Slots<Held> {
     /// which `fit` grows, else a new one, which `make` makes. `fit` is given every slot found, so that
     /// it makes smaller a store that is no longer of a [size](fits) for its draws, and looks at the rest
     /// of what the draw asks. In a steady frame, each draw finds one as it is, and nothing is allocated.
+    /// The free slots that no draw has taken for [`KEPT_FOR`] draws are dropped.
     ///
     /// # Errors
     ///
@@ -125,6 +187,9 @@ impl<Held: Hold> Slots<Held> {
         fit: impl FnOnce(&mut Held) -> Result<(), Error>,
         make: impl FnOnce() -> Result<Held, Error>,
     ) -> Result<&mut Slot<Held>, Error> {
+        let draws = self.draws;
+        self.slots
+            .retain(|slot| slot.flight.is_some() || draws - slot.draw < KEPT_FOR);
         let free = self
             .slots
             .iter()
@@ -229,6 +294,51 @@ mod tests {
         assert_eq!(take(&mut slots, 5, 40), Ok(40));
         assert_eq!(slots.latest(), Some(Duration::from_nanos(3)));
         assert_eq!(slots.slots.len(), 3);
+    }
+
+    /// Large draws, three in flight, then small ones, two at a time: the third slot goes with what it
+    /// holds, and no other is made.
+    #[test]
+    fn a_slot_that_no_draw_takes_anymore_is_dropped() {
+        let mut slots = Slots::new();
+        for frame in 1..=3 {
+            take(&mut slots, frame, 100).expect("a slot");
+        }
+        for frame in 4..=KEPT_FOR + 10 {
+            // Two are in flight as the next is drawn: this one's and the one's before it.
+            slots.finish(frame - 2).expect("finished");
+            take(&mut slots, frame, 1).expect("a slot");
+            let kept = if slots.draws <= KEPT_FOR + 3 { 3 } else { 2 };
+            assert_eq!(slots.slots.len(), kept, "after {} draws", slots.draws);
+        }
+    }
+
+    /// Two draws in flight, once in as many draws as a slot is kept for: the second slot stays.
+    #[test]
+    fn a_slot_taken_now_and_then_is_kept() {
+        let mut slots = Slots::new();
+        let mut frame = 0;
+        let mut made = 0;
+        for _ in 0..3 {
+            for in_flight in 0..KEPT_FOR {
+                frame += 1;
+                // The first two of the round are in flight together.
+                let finished = if in_flight == 1 { frame - 2 } else { frame - 1 };
+                slots.finish(finished).expect("finished");
+                let slot = slots
+                    .free(
+                        1,
+                        |_| Ok(()),
+                        || {
+                            made += 1;
+                            Ok(Held(1, None))
+                        },
+                    )
+                    .expect("a slot");
+                slot.take(frame, ());
+            }
+        }
+        assert_eq!((made, slots.slots.len()), (2, 2));
     }
 
     #[test]

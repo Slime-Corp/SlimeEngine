@@ -7,20 +7,8 @@ use std::time::{Duration, Instant};
 
 use ash::{ext, khr, vk};
 
-use super::super::{GpuError, error};
+use super::super::{FRAMES, GpuError, LAST_PATIENCE, PATIENCE, error};
 use super::instance::Instance;
-
-/// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
-/// and one that the program records meanwhile.
-const FRAMES: usize = 2;
-
-/// How long a frame waits for the GPU, or for an image, before it is put off.
-pub(super) const PATIENCE: Duration = Duration::from_secs(1);
-
-/// How long what the GPU uses is kept for it to finish, once it is let go: longer than a driver takes
-/// to reset a GPU that hangs, 10 s on Linux. The unit tests, one of which waits for a GPU that never
-/// answers, have less.
-pub(super) const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
 
 /// The pause before a wait that ended too soon is asked again.
 const PAUSE: Duration = Duration::from_micros(100);

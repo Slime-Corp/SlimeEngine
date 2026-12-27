@@ -31,7 +31,7 @@ mod interface {
     }
 }
 
-use common::images;
+use common::images::{self, now};
 use drawing::{FORMAT, Setup, reference, worst};
 use texts::{SCRIPTS, fonts, sentence, text_list};
 use uwui_render::UiRenderer;
@@ -68,7 +68,7 @@ fn on_a_lost_device_a_list_draws_nothing_without_a_panic_and_a_new_renderer_draw
     assert_eq!(stats.canvas.items, 0, "its buffer refused, nothing drawn");
     assert_eq!(setup.gpu.errors_after_loss(), 0);
     let mut again = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
-    let (image, stats) = again.draw(&fonts, &list);
+    let (image, stats) = now(again.draw(&fonts, &list));
     assert!(stats.rasterized > 0);
     let (difference, at) = worst(&image, &reference(&fonts, &layout, [0, 0]));
     assert!(difference < 0.01, "{difference} at {at:?}");

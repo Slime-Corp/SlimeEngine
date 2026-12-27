@@ -22,8 +22,8 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 - As many tracks as can advance at once (the owner, 2026-12-24), one session each:
   - Track A, uwui's core: M6d.9a, cut in five
     ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)):
-    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) and M6d.10a1 done; next,
-    [M6d.10a2](stage-6d.md#m6d10a--what-the-move-needs).
+    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) and M6d.10a1 done;
+    [M6d.10a2](stage-6d.md#m6d10a--what-the-move-needs) in progress.
   - Track B, Windows, on hosted machines:
     done to M6d.7c3b and M6d.8, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines).
@@ -35,12 +35,12 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
   - Track E, levels of several files, beside Track D: M6c.6a1 and M6c.6a2a done; next,
     [M6c.6a2b](stage-6c.md#m6c6--levels-of-several-files-and-links).
   - Track G, uwui off wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): G1 in progress, in [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md).
-  - M6d.10a2, D1, M6d.11, M6d.10b and M6d.12 run alone, in order, Track G merging nothing
+  - M6d.10a2 runs beside Track G (the owner, 2026-12-27); then D1, M6d.11, M6d.10b, M6d.12 alone, in order, Track G merging nothing
     ([ADR-0390](adr/0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md)).
   - After M6d.11, beside the others: [T1](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts), the owner's request.
   - Timed measures and shared files: one session at a time.
 - Waiting for the owner: deleting the branches `m6d1b-bench`, `m6d4a-prototype` and
-  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype` and `e1c-prototype`, linked by measurements, the first run by the laptop; the
+  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype`, run by the laptop, and `e1c-prototype`, linked by measurements; the
   [checks by hand](#checks-by-hand-waiting-for-the-owner).
 - Then, beside uwui's stages: Stage 6e's first milestone, Stage 7's systems, and the rest of
   Stage 6c ([`stage-6c.md`](stage-6c.md)), each part that draws an interface after the stage of
@@ -61,7 +61,7 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 | [F1 — Images that never queue up](stage-6d.md#f1--images-that-never-queue-up) | Done |
 | [H1 — Windows' checks by hand, on hosted machines](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) | Done |
 | [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | Done |
-| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 planned |
+| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 in progress |
 | [D1 — The decisions consolidated](stage-6d.md#d1--the-decisions-consolidated) | Planned |
 | [M6d.11 — The move](stage-6d.md#m6d11--the-move) | Planned |
 | [T1 — The tools, ready for agents that write scripts](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts) | Planned, after M6d.11 |
@@ -105,18 +105,19 @@ runs with `--new --save <a file of its own>`. After Stage 6e's first milestone, 
 
 No virtual machine for Windows (the owner, 2026-12-24), but for the first measure below: hosted machines made its checks,
 in [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines), which answers each card that
-names that virtual machine. The owner keeps what those machines cannot tell.
+names one; the owner keeps what they cannot tell.
 
 - **Frames just in time on Windows** (M6d.7c3b): on a graphics card, in the virtual machine that the
-  owner offered on 2026-12-24 to give it to, and starts alone, the other sessions' work pushed first.
+  owner offered on 2026-12-24 and starts alone, the other sessions' work pushed first.
   From the artifact `slime-examples-windows` of `main`'s last CI run, unpacked in one folder:
   `powershell -ExecutionPolicy Bypass -File windows-host-times.ps1`; its `times.txt` decides the default
   ([ADR-0341](adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
-- **A Windows PC with a graphics card, where there is one** (H1): speed and a real driver, sixteen
-  passes to a submission included; the raw motion and the cursor held; displays of two scales and
-  rates; Windows 11 itself, Win+V and Game Bar; Narrator reading the editor's hierarchy, one title bar, and a password never spelled; a sleep
-  and a hibernation, their time told in the log; a restart with the example open; a touch screen and a pen;
-  the system's firewall as Play starts the game; how the editor feels ([Checkpoint A](stage-6c.md#checkpoint-a--the-owner-tries-the-editor)).
+- **A Windows PC with a graphics card, if any** (H1): speed and a real driver, reset by
+  `dxcap -forcetdr`, sixteen passes to a submission included; the GPU chosen among several; raw motion
+  and the cursor held; displays of two scales and rates, another GPU's included; Windows 11 itself,
+  Win+V and Game Bar; Narrator on the editor's hierarchy, one title bar, a password never spelled; a
+  sleep and a hibernation, their time in the log; a restart with the example open; a touch screen, a
+  pen; the firewall as Play starts; how a resize looks, how the editor feels ([Checkpoint A](stage-6c.md#checkpoint-a--the-owner-tries-the-editor)).
 - **Input methods on Windows 11** (M6d.8c), in uwui's `application` example: dictation; the touch
   keyboard's corrections; Bopomofo, left mid-word for another program and back; its window on a
   second screen of another scale.

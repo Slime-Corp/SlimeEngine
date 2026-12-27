@@ -4,9 +4,7 @@
 use ash::vk;
 use uwui_render::vulkan::TargetFormat;
 
-/// The environment variable that names which GPU draws, where the machine has several: `low`, the one
-/// that uses the least power, as without it, or `high`, the one that draws the fastest.
-const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
+use super::super::Preference;
 
 /// A GPU, as a preference places it among the others.
 #[derive(Clone, Copy)]
@@ -16,39 +14,7 @@ pub(super) struct Candidate {
     pub(super) conformant: bool,
 }
 
-/// Which GPU draws the windows, where several can.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Preference {
-    /// The one that uses the least power: an integrated GPU before a discrete one.
-    LowPower,
-    /// The one that draws the fastest: a discrete GPU before an integrated one.
-    HighPerformance,
-}
-
 impl Preference {
-    /// What the environment asks: the least power where it asks nothing.
-    pub(super) fn from_env() -> Self {
-        let Some(asked) = std::env::var_os(PREFERENCE_VARIABLE) else {
-            return Self::LowPower;
-        };
-        asked.to_str().and_then(Self::named).unwrap_or_else(|| {
-            tracing::warn!(
-                ?asked,
-                "{PREFERENCE_VARIABLE} is `low` or `high`: the GPU that uses the least power draws"
-            );
-            Self::LowPower
-        })
-    }
-
-    /// The preference that the variable's value names.
-    fn named(value: &str) -> Option<Self> {
-        match value {
-            "low" => Some(Self::LowPower),
-            "high" => Some(Self::HighPerformance),
-            _ => None,
-        }
-    }
-
     /// The place of `gpu` among the others: the lowest is tried first. One whose driver says that it
     /// passed no version of Vulkan's conformance tests, as Mesa's for some old GPUs, comes after all
     /// those that did: it may draw wrong. One on the processor is always the last.
@@ -96,7 +62,7 @@ pub(super) fn format(offered: &[vk::SurfaceFormatKHR]) -> Option<(vk::Format, Ta
 }
 
 /// How images are presented: Mailbox where the surface offers it, under which presenting never waits
-/// (`docs/adr/0021-present-modes.md`), else FIFO, which every surface offers.
+/// (`docs/adr/0021-frame-pacing.md`), else FIFO, which every surface offers.
 pub(super) fn present_mode(offered: &[vk::PresentModeKHR]) -> vk::PresentModeKHR {
     if offered.contains(&vk::PresentModeKHR::MAILBOX) {
         vk::PresentModeKHR::MAILBOX
@@ -236,15 +202,6 @@ mod tests {
         });
         assert_eq!(chosen, Some(0));
         assert_eq!(asked, [2, 0]);
-    }
-
-    #[test]
-    fn the_preference_is_named_low_or_high() {
-        assert_eq!(Preference::named("low"), Some(Preference::LowPower));
-        assert_eq!(Preference::named("high"), Some(Preference::HighPerformance));
-        for other in ["", "none", "LOW", "low "] {
-            assert_eq!(Preference::named(other), None, "{other:?}");
-        }
     }
 
     fn offered(format: vk::Format, color_space: vk::ColorSpaceKHR) -> vk::SurfaceFormatKHR {

@@ -68,6 +68,10 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+# Metal's own interface, for uwui-render's `metal` feature (ADR-0400): bindings alone, without what
+# its default features bring, blocks and Grand Central Dispatch among them. The version that wgpu
+# already brings.
+objc2-metal = { version = "0.3.2", default-features = false, features = ["std"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std"] }
 # Reads PNG files: the source images of the asset pipeline's cooker; the examples and tests write
 # and read them too (reference images, the offscreen example).
@@ -123,9 +127,17 @@ wgpu = { version = "30.0.1", default-features = false, features = ["std", "parki
 # already brings.
 ash = { version = "0.38.0", default-features = false, features = ["std"] }
 # uwui-render's build script alone, with its `vulkan` feature (ADR-0400): turns the canvas's shader
-# from WGSL into SPIR-V as the crate is built, and enters no program. wgpu's own compiler of shaders,
-# at the version that wgpu brings: the two are raised together.
+# from WGSL into SPIR-V as the crate is built, and enters no program; and its tests, which write it in
+# HLSL and in Metal's language (`hlsl-out`, `msl-out`). wgpu's own compiler of shaders, at the version
+# that wgpu brings: the two are raised together.
 naga = { version = "30.0.2", default-features = false, features = ["wgsl-in", "spv-out"] }
+# The calls between Rust and JavaScript in a build for the web, for uwui-render's `webgpu` feature
+# (ADR-0400), whose own module of JavaScript calls WebGPU. The versions that wgpu already brings; the
+# tests in a browser need `wasm-bindgen-cli` of the same one, `flake.nix`'s: they are raised together.
+wasm-bindgen = "0.2.129"
+# The tests in a browser alone: promises awaited from Rust, and what runs the tests there.
+js-sys = "0.3.106"
+wasm-bindgen-test = "0.3.79"
 # Default features, except that client-side decorations (drawn by the application when the
 # compositor does not draw them, as on GNOME) are built without title text: the text renderer
 # depends on `ttf-parser`, which is unmaintained (RUSTSEC-2026-0192).

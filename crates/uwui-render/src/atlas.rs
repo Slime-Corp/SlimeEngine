@@ -4,10 +4,15 @@
 //! page holds, and where, within what budget, which glyphs leave for others, and what must be written
 //! into which region of which page. An interface makes the pages' textures when it is asked
 //! ([`Atlas::make_pages`]), and gives them the changes that a draw reads before it reads them
-//! ([`Atlas::take_changes`]). An interface whose queue writes at once does so directly; one that
-//! records its writes in its host's frames goes through [`recorded`].
+//! ([`Atlas::take_changes`]). An interface whose queue writes at once does so directly, and minds the
+//! draws that its host may not have submitted yet ([`GlyphTexels::taken_over`]); one that records its
+//! writes in its host's frames goes through [`recorded`].
 
-#[cfg(feature = "vulkan")]
+#[cfg(any(
+    feature = "vulkan",
+    all(feature = "d3d12", windows),
+    all(feature = "metal", target_os = "macos")
+))]
 pub(crate) mod recorded;
 
 use std::collections::{HashMap, HashSet};
@@ -21,8 +26,8 @@ use uwui::text::{Fonts, GlyphKey, GlyphPixels, GlyphRasterizer};
 /// glyph's image larger than a page, less the empty texel around it, is never drawn.
 pub const ATLAS_PAGE_SIZE: u32 = 1024;
 
-/// The memory that the atlas pages of a `UiRenderer` take at most by default, with wgpu or with
-/// Vulkan itself: 16 MiB, sixteen pages of coverage, some 50 000 glyphs of a text of 14 pixels.
+/// The memory that the atlas pages of a `UiRenderer` take at most by default, whatever interface
+/// draws: 16 MiB, sixteen pages of coverage, some 50 000 glyphs of a text of 14 pixels.
 pub const GLYPH_ATLAS_BUDGET: u64 = 16 << 20;
 
 /// How many draws a glyph that draws nothing stays known without one asking for it.
@@ -52,6 +57,8 @@ struct Page<T> {
     texture: Option<T>,
     allocator: AtlasAllocator,
     color: bool,
+    /// Whether glyphs left it.
+    left: bool,
     /// Its place among the pages and the glyphs that came.
     order: u64,
 }
@@ -100,6 +107,13 @@ pub(crate) struct GlyphTexels {
     /// The region's texels, row after row without padding: a byte each in a page of coverage; four in
     /// a page of colors, red, green, blue and alpha, the colors encoded as sRGB.
     pub(crate) texels: Vec<u8>,
+    /// Whether its room may have been another glyph's, which a draw recorded before may still read:
+    /// what an interface that writes at once, not in the order of what it records, looks at.
+    #[cfg_attr(
+        not(all(feature = "webgpu", target_family = "wasm")),
+        expect(dead_code, reason = "WebGPU's path alone looks at it")
+    )]
+    pub(crate) taken_over: bool,
     key: GlyphKey,
     /// Its entry's, which tells it from the same glyph, gone and come again.
     order: u64,
@@ -191,6 +205,22 @@ impl<T> Atlas<T> {
     pub(crate) fn texture(&self, index: usize) -> &T {
         let page = self.pages[index].as_ref().expect("a page there");
         page.texture.as_ref().expect("made before a draw reads it")
+    }
+
+    /// As [`Atlas::texture`], to put another in its place, which holds the same.
+    #[cfg(all(feature = "webgpu", target_family = "wasm"))]
+    pub(crate) fn texture_mut(&mut self, index: usize) -> &mut T {
+        let page = self.pages[index].as_mut().expect("a page there");
+        page.texture.as_mut().expect("made before a draw reads it")
+    }
+
+    /// Starts again without a page, once what its pages' textures held is lost.
+    #[cfg(all(feature = "webgpu", target_family = "wasm"))]
+    pub(crate) fn restart(&mut self) {
+        *self = Self {
+            warned: self.warned,
+            ..Self::new(self.budget)
+        };
     }
 
     /// Once a draw has [placed](Atlas::place) its glyphs, gives back to `let_go` the texture of each
@@ -335,6 +365,7 @@ impl<T> Atlas<T> {
             width,
             height,
             texels: padded,
+            taken_over: self.pages[page].as_ref().is_some_and(|page| page.left),
             key,
             order,
         }));
@@ -421,6 +452,7 @@ impl<T> Atlas<T> {
             };
             let page = self.pages[place.page].as_mut().expect("its glyph is in it");
             page.allocator.deallocate(id);
+            page.left = true;
             if let Some(allocation) = page.allocator.allocate(size) {
                 return found(place.page, allocation);
             }
@@ -480,6 +512,7 @@ impl<T> Atlas<T> {
             texture: None,
             allocator,
             color,
+            left: false,
             order: self.count,
         };
         self.bytes += page_bytes(color);

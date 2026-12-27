@@ -44,8 +44,8 @@ use uwui_render::vulkan::{
     DrawContext, GetInstanceProcAddr, LentDevice, Target, TargetFormat, UiRenderer,
 };
 
-use super::{GpuError, Handles, error, only_software};
-use choice::{Candidate, Preference};
+use super::{GpuError, Handles, Preference, error, only_software};
+use choice::Candidate;
 use instance::Window;
 use open::{Chosen, Open};
 use swap_chain::Offers;
