@@ -5713,6 +5713,23 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   the measure that confirms games' interfaces, at the end of uwui's Stage 2; what the engine, Opium,
   Pluto's client, Slatty, Magnolia, Aerith, Hollow and Yuna ask, each placed in a stage of
   [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages).
+- **To settle first,** the owner's wish of 2026-12-27, reported by Pluto's session and not decided: the order of
+  the programs after Stage 1. Pluto on the desktop, then on Android, then on the web with the desktop's
+  interface, before a game's interface and Slatty. It would supersede in part ADR-0353 (the web before the 1.0)
+  and ADR-0354 (the order). Put to the owner with its cost:
+  - What moves ahead with it is [Pluto's to say](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms):
+    text styled by ranges, a host on Android and one in a page for the slice below; little more of Stage 2, and
+    four services of the system of Stage 3, for the whole client.
+  - What waits longer: Stage 2's test of the renderer by masks, blur and glass; Slatty; the engine's games'
+    interfaces, in its Stage 7.
+  - The answer to ADR-0354's refusal, the largest port and nothing to see for long: one thin slice first, the
+    list of threads, a conversation read and a message sent, on Linux, on the Pixel and in a browser.
+  - The web on WebGPU alone does not run without a flag in Chrome on Linux with an AMD GPU, nor in Firefox on
+    Linux (read on 2026-12-26): read again then. Tried on 2026-12-27 on an RX 9070 XT, in a browser on Chromium
+    159: no adapter by default nor with `--enable-unsafe-webgpu` alone; with `--use-angle=vulkan` and
+    `--enable-features=Vulkan` too, it computed, and drew in a Wayland window of a headless Yuna, though Chromium
+    warned that its Wayland is not compatible with Vulkan. WebGL2 would bring back the second path that ADR-0353 removes,
+    in Stage 1: this is settled before that.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
   components ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md));
