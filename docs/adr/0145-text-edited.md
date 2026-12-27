@@ -7,7 +7,7 @@
   presentation's interface, which takes a press on what it draws, and every press and key while a
   modal root is open; fields hold the focus too); superseded in part by
   [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) (a composition that the focus leaves);
-  superseded in part by [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) (a text given while a person types)
+  superseded in part by [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) (a text given while a person types, a value refused, Escape in a field)
 - Date: 2026-10-26
 
 ## Context

@@ -225,7 +225,7 @@ the ADR linking to it.
 | [0139](0139-text-drawn-and-the-display-list.md) | Text drawn, and the display list | Accepted; amends 0133 |
 | [0140](0140-the-tree-of-elements.md) | The tree of elements | Accepted; superseded in part by 0401 and 0402; amends 0131 and 0132; amended by 0141, 0143, 0146, 0175 and 0268 |
 | [0141](0141-style-sheets-and-themes.md) | Style sheets and themes | Accepted; amends 0140; amended by 0149, 0181, 0222, 0223, 0225, 0229, 0230, 0231 and 0241 |
-| [0142](0142-input-and-focus.md) | Input and focus | Accepted; amends 0131; amended by 0145, 0150, 0152, 0153, 0154, 0160, 0241 and 0268 |
+| [0142](0142-input-and-focus.md) | Input and focus | Accepted; superseded in part by 0404; amends 0131; amended by 0145, 0150, 0152, 0153, 0154, 0160, 0241 and 0268 |
 | [0143](0143-what-agents-see-of-the-interface.md) | What agents see of the interface | Accepted; amends 0122, 0132 and 0140; amended by 0146, 0156, 0259 and 0260 |
 | [0144](0144-the-cooked-zones-key-in-ci.md) | The cooked zone's key in CI | Accepted; amends 0104 |
 | [0145](0145-text-edited.md) | Text edited | Accepted; superseded in part by 0387 and 0402; amends 0131, 0132 and 0142 |
@@ -233,7 +233,7 @@ the ADR linking to it.
 | [0147](0147-the-screen-readers-check-in-ci.md) | The screen readers' check in CI | Accepted; amends 0146 |
 | [0148](0148-widgets.md) | Widgets | Accepted; superseded in part by 0401; amends 0131 and 0132; amended by 0149 |
 | [0149](0149-the-looks-foundations.md) | The look's foundations | Accepted; amends 0131, 0132, 0141 and 0148; amended by 0151, 0170, 0223, 0226, 0227 and 0237 |
-| [0150](0150-layers.md) | Layers | Accepted; amends 0142; amended by 0154, 0157 and 0174 |
+| [0150](0150-layers.md) | Layers | Accepted; superseded in part by 0404; amends 0142; amended by 0154, 0157 and 0174 |
 | [0151](0151-rich-widgets.md) | Rich widgets | Accepted; amends 0149 |
 | [0152](0152-the-dev-overlay-on-the-engines-interface.md) | The dev overlay on the engine's interface | Accepted; supersedes 0031 and 0105; amends 0131, 0137 and 0142; amended by 0153 |
 | [0153](0153-tab-and-f6-in-a-games-interface.md) | Tab and F6 in a game's interface | Accepted; amends 0142 and 0152; amended by 0172 |
@@ -465,12 +465,12 @@ the ADR linking to it.
 | [0379](0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md) | The clipboard always read through the system, its text carried within the loop | Accepted; supersedes in part 0255 |
 | [0380](0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md) | M6d.8 cut by subject in five; the middle button's paste with the desktop's settings | Accepted; supersedes in part 0270 |
 | [0381](0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md) | An input a named value placed in its step, a game's own commands, and the frame after a change | Accepted; supersedes in part 0378 |
-| [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md) | The declared action: a name, typed parameters, the person's by default, checked against three systems | Accepted; supersedes in part 0293; superseded in part by 0386 |
+| [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md) | The declared action: a name, typed parameters, the person's by default, checked against three systems | Accepted; supersedes in part 0293; superseded in part by 0386 and 0403 |
 | [0383](0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md) | A level of several files saved whole, through a record beside it | Accepted |
 | [0384](0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md) | X11's clipboard: a copy at the person's time, a read at the server's | Accepted |
 | [0385](0385-debug-builds-with-line-tables-only-a-profile-for-the-debugger.md) | Debug builds with line tables only, a profile for the debugger | Accepted; supersedes in part 0104 |
-| [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382 |
-| [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145 |
+| [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382; superseded in part by 0403 |
+| [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145; superseded in part by 0402 |
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |
 | [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) | Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes | Accepted; supersedes in part 0255 |
 | [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) | M6d.10a cut in two: what E1 cannot change decided beside it, the crates' names after | Accepted; supersedes in part 0294 and 0300 |
@@ -485,7 +485,7 @@ the ADR linking to it.
 | [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) | Pluto on its three platforms before the engine's editor and Yuna move onto uwui | Accepted; supersedes 0398; supersedes in part 0345, 0353 and 0354; superseded in part by 0400 |
 | [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) | The GPU reached directly: uwui, then the engine, leave wgpu | Accepted; supersedes in part 0016, 0098, 0173, 0181, 0216, 0244, 0276, 0317, 0359, 0394 and 0399 |
 | [0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) | uwui's widgets composed, or one public trait; its own kinds on it; `Ui::build` closed at its first stage | Accepted; supersedes in part 0140, 0148 and 0222 |
-| [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) | An element kept by the key of what it shows; a person's text never lost | Accepted; supersedes in part 0140, 0145 and 0319 |
-| [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) | Every change to an interface carries who caused it; what an agent may do | Accepted; supersedes in part 0319 |
-| [0404](0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md) | What a frame of uwui does again; its layers, seats, groups and elements in a text | Accepted |
+| [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) | An element kept by the key of what it shows; a person's text never lost | Accepted; supersedes in part 0140, 0145, 0319 and 0387 |
+| [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) | Every change to an interface carries who caused it; what an agent may do | Accepted; supersedes in part 0319, 0382 and 0386 |
+| [0404](0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md) | What a frame of uwui does again; its layers, seats, groups and elements in a text | Accepted; supersedes in part 0142 and 0150 |
 | [0405](0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md) | What fails in uwui: a signal gone, a widget that panics, a `Ui` dropped whole | Accepted; supersedes in part 0359 |

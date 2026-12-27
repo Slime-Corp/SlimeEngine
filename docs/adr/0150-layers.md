@@ -7,7 +7,8 @@
   (a modal layer's root is of the class `modal`, and a layer's root lays the backdrop that its
   style gives over the window below it) and
   [0174](0174-layouts-kept-floating-panels-and-closed-panels.md) (a floating panel that the pointer
-  moved or sized tells the program as it lets go)
+  moved or sized tells the program as it lets go);
+  superseded in part by [0404](0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md) (who opens a layer, what closes it, where the focus goes)
 - Date: 2026-10-27
 
 ## Context
