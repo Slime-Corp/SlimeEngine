@@ -1,10 +1,7 @@
 # 0398. Pluto first on uwui: on the desktop, on Android and on the web, before its 1.0
 
-- Status: Accepted; supersedes in part
-  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)
-  (when the web comes) and
-  [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) (the order of uwui's
-  stages and what each holds)
+- Status: Superseded by
+  [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)
 - Date: 2026-12-27
 
 ## Context

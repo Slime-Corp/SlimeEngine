@@ -22,7 +22,7 @@
   (when uwui's contributions open) and
   [0338](0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md)
   (when M6d.7d3 and M6d.7d4 run); superseded in part by
-  [0398](0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md) (when the web comes)
+  [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) (when the web comes)
 - Date: 2026-12-24
 
 ## Context

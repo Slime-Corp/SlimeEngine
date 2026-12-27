@@ -35,8 +35,8 @@ measured yet.
 - **Mark**: *indispensable* when the editor, a game or a decision of ADR-0207 to ADR-0220 cannot be
   met without it; *wished* otherwise. Each mark names the first stage that needs it: uwui's 1.0,
   when one of uwui's own promises that the engine relies on needs it; Stage 6c, when
-  the editor moves onto uwui's Stage 1; Stage 7, when games draw their interfaces, on uwui's Stage 2
-  ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)); Stage 9b, the
+  the editor is ported to uwui, after Pluto; Stage 7, when games draw their interfaces, on uwui's Stage 2
+  ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)); Stage 9b, the
   menus' timeline; Stage 11, the complete editor.
 - **In uwui's requirements**: whether [ADR-0190](adr/0190-uwuis-requirements.md),
   [ADR-0205](adr/0205-signals-change-uwuis-interface.md) and
@@ -68,7 +68,7 @@ The editor and games change their interfaces in two ways that applications rarel
 |---|---|---|---|
 | uwui embedded in a host that owns the loop, the engine's `slime-app`, which calls it at each frame it runs | The editor and every game | Indispensable: Stage 6c | Yes: embedded in a host |
 | Drawing into a target that the host gives, composited over or under the host's image, in the host's pass, at the host's rate: every frame in a game, on demand in the editor | The HUD over the 3D image; the editor's panels around its viewports | Indispensable: Stage 7 | Precision: the canvas on wgpu records into the host's encoder, which the host submits (M6d.4b1b); drawing at every frame into a pass of the host's is to say |
-| Both ways of drawing on a host's device kept, named and versioned: the host's device lent, uwui recording into the host's encoder ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), beside a hosted mode on uwui's own task, commands and image, as a compositor asks ([uwui#3](https://github.com/Slime-Corp/uwui/issues/3)) | The interface drawn in the game's frame and its render graph, with the game's materials; 3D within an interface; a HUD never a frame behind | Indispensable: Stage 7 | Precision: uwui#3 asks a hosted mode in place of lending; both kept: the hosted mode's contract is [ADR-0359](adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md), its code after uwui's Stage 1; drawing in the host's pass at Stage 2 ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)) |
+| Both ways of drawing on a host's device kept, named and versioned: the host's device lent, uwui recording into the host's encoder ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), beside a hosted mode on uwui's own task, commands and image, as a compositor asks ([uwui#3](https://github.com/Slime-Corp/uwui/issues/3)) | The interface drawn in the game's frame and its render graph, with the game's materials; 3D within an interface; a HUD never a frame behind | Indispensable: Stage 7 | Precision: uwui#3 asks a hosted mode in place of lending; both kept: the hosted mode's contract is [ADR-0359](adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md), its code after Pluto on its three platforms ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)); drawing in the host's pass at Stage 2 ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)) |
 | A root that is not a window: its size, scale and safe area given by the host, several roots in one frame | A game's interface at its resolution, scaled for a television across the room; interfaces placed in the world | Indispensable: Stage 7 | Yes: roots that are not a window ([ADR-0132](adr/0132-the-engines-ui-framework.md)); met in uwui's core at M6d.5e2 for the size and scale, given for each target by its host, which its roots fill (`Ui::set_target_size`, [ADR-0268](adr/0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md)); the safe area waits for its reader |
 | A clock given by the host, for each root: motion and timers that follow the game's time, paused and slowed, or real time | Menus that run while the game is paused; a HUD that slows with it | Indispensable: Stage 7 | Yes: each root given its time and speed at each frame, the game's interpolated between its steps; the application's motion and timers follow it, hover, press, focus and uwui's own timings stay on the host's clock; what runs during a pause, a root of its own ([ADR-0227](adr/0227-the-time-that-motion-reads.md)); met in uwui's core at M6d.5b (`Ui::set_root_clock`), its tasks' timers with its executor ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)) |
 | What lies behind an element read from the host's image, for its backdrop: blur, tint, glass | A menu over the blurred game; the editor's floating panels | Wished: Stage 7 | Precision: backdrops over what uwui drew; over the host's image is to say |
@@ -113,7 +113,7 @@ the look's first version, which does without the rest.
 | In the dock, a child of a split with a length of its own, the others sharing what is left; a default layout with an arrangement for each width | Sides that keep their width as the window or another side changes | Indispensable: Stage 6c, M6c.L | New: ADR-0374 says the rule |
 | Values of a look for one part of the tree, under another theme | What lies over the 3D view stays dark in the light theme | Wished: Stage 6c | Precision: a theme is a root's; a part's is to say |
 | A component that changes with the width of what holds it, not of the window | A tile's head and tools, narrow or wide | Wished: Stage 6c | New |
-| A conversation: rows of any height in a list that grows at its end, long texts styled by ranges, code, differences of files, an answer that arrives by pieces | The agent's tile ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)); Pluto's client | Indispensable: the agent's tile, after 0.7 | Precision: texts styled by ranges at uwui's Stage 2; the rest is to say, and its place, uwui or a crate that both programs share ([ADR-0355](adr/0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md)) |
+| A conversation: rows of any height in a list that grows at its end, long texts styled by ranges, code, differences of files, an answer that arrives by pieces | The agent's tile ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)); Pluto's client | Indispensable: the agent's tile, after 0.7 | Precision: texts styled by ranges at uwui's Stage 4; the rest is to say, and its place, uwui or a crate that both programs share ([ADR-0355](adr/0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md)) |
 | Curves drawn from points, with their thickness and their hit | Links of graphs, the sequencer's curves | Indispensable: Stage 9b | Yes: paths, at uwui's Stage 2 |
 
 ### Text, themes and accessibility
@@ -157,9 +157,9 @@ compositor Yuna draws itself. Kept here, beside the engine's, as uwui's general 
 Yuna's side is its ADR-0063, Hollow's [its own list](https://github.com/Slime-Corp/Hollow/blob/main/docs/needs.md). Hollow is one process, its
 bar, popups, notifications, launcher, on-screen displays, tray, dock, widgets, on-screen keyboard,
 lock screen and polkit agent; the greeter is a program of its own. Hollow writes no code before
-uwui's first stage, the owner's choice (Yuna's ADR-0003). **When:** Yuna's needs come right after
-uwui's Stage 1, their contract written before; Hollow's come after uwui's 1.0, Amane, the owner's
-present shell, serving meanwhile ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)).
+uwui's first stage, the owner's choice (Yuna's ADR-0003). **When:** Yuna's needs come once Pluto
+runs on uwui on its three platforms, their contract written before; Hollow's come after uwui's 1.0, Amane, the owner's
+present shell, serving meanwhile ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)).
 
 | Need | Its use | Mark | In uwui's requirements |
 |---|---|---|---|
@@ -243,8 +243,8 @@ repository, then in the engine once its games draw their interfaces
 
 ## What Stage 6c's panels need first
 
-Stage 6c's milestones that draw panels wait for uwui's Stage 1 and the editor's port to it, never for
-the 1.0 ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)). They need, before anything
+Stage 6c's milestones that draw panels wait for the editor's port onto uwui, after Pluto, never for
+the 1.0 ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)). They need, before anything
 else: the host and its frames on demand; an element drawn by the application with the pointer held;
 lists and trees of 100,000 rows; docking and floating panels; files of keys with sets laid over each
 other and the primary modifier; the editor's look, reworked with the owner

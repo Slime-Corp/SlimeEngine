@@ -26,9 +26,9 @@ milestones wait for are in [`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-ow
   - M6c.6a and M6c.M are of [Stage 7's foundations](stage-7.md#the-order), a track of their own, their
     changes to `slime-editor` agreed with Track A first;
   - M6c.Q3 and M6c.Q4 draw no new panel, and run beside Stage 7's systems;
-  - M6c.L, M6c.5f, M6c.6b, M6c.7 and M6c.8 draw panels: they wait for uwui's Stage 1, which delivers the
-    element's contract and ends with the editor ported to it
-    ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md));
+  - M6c.L, M6c.5f, M6c.6b, M6c.7 and M6c.8 draw panels: they wait for the editor's port onto uwui, which
+    comes once Pluto runs on it on the desktop, on Android and on the web
+    ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md));
   - the editor's look is not carried over as it is, and stays in the engine
     ([ADR-0356](adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md)). The owner chose the new
     one on 2026-12-25, from [mock-ups](mockups/editor/README.md)
@@ -326,9 +326,9 @@ Once uwui's desktop host follows the rule
 
 - **Goal.** The editor looks and is arranged as its [mock-ups](mockups/editor/README.md) show, for what
   0.7 holds ([ADR-0374](adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md)).
-- **When.** With the editor's port onto uwui's Stage 1, so that no panel is drawn twice; before M6c.5f.
+- **When.** With the editor's port onto uwui, so that no panel is drawn twice; before M6c.5f.
 - **Crates.** The engine's crate of the editor's look, which M6d.11 makes; `slime-editor`; `uwui`, for what
-  its Stage 1 holds, and its dock.
+  it holds by then, and its dock.
 - **Delivers.** The three themes and the two densities, their values taken from the mock-ups' `look/values.css`
   and each part's own lengths from `look/look.css` into theme files, the only place that holds them from then
   on; tokens of its own for what lies over the view; the rules of the parts, for the parts that

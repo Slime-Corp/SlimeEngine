@@ -466,7 +466,7 @@ Stage 6 is split in three parts (ADR-0116, ADR-0131): what the editor stands on,
 - The sample game's zone moved onto a kit of prefabs, which the editor places (ADR-0155)
 - The quality bar written and checked: rest and the counters of budgets in CI, the hierarchy's search spread over frames, readers fuzzed and crash reports, then an audit of the stage before its release (ADR-0175, ADR-0176, ADR-0177)
 
-The stage's milestones, their order and the owner's two checkpoints are decided in ADR-0155 and ADR-0175, and detailed in `docs/stage-6c.md`; one release, 0.7 (ADR-0131). The stage paused once M6c.Q2e was done, for Stage 6d; its other milestones run beside Stage 7, those that add panels once uwui's stage that they need is done (ADR-0345); it gains each step's author and time, and no work lost after a crash (ADR-0220).
+The stage's milestones, their order and the owner's two checkpoints are decided in ADR-0155 and ADR-0175, and detailed in `docs/stage-6c.md`; one release, 0.7 (ADR-0131). The stage paused once M6c.Q2e was done, for Stage 6d; its other milestones run beside Stage 7, those that add panels once the editor is ported to uwui, after Pluto (ADR-0399); it gains each step's author and time, and no work lost after a crash (ADR-0220).
 
 **Exit.** A level of the game is built, saved and reloaded entirely in the editor, with undo/redo on every operation. The editor uses no private engine API.
 
@@ -491,7 +491,7 @@ The stage's milestones are in `docs/stage-6d.md`, the later ones widened so that
 
 ### uwui's stages
 
-In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages): writing an application; Pluto on the desktop, on Android, then on the web; a game's interface, Slatty, Opium, each ended by a program that runs on it, to its 1.0 ([ADR-0398](adr/0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md)). The engine does not wait for that 1.0: Stage 7 runs beside uwui's stages, and only what draws an interface waits: the editor's and the systems' panels for uwui's Stage 1, games' interfaces for its Stage 2 (ADR-0345, ADR-0354). At the end of each of uwui's stages, a milestone of the engine ports it to that stage's uwui (ADR-0276, ADR-0345).
+In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages): writing an application; Pluto on the desktop, on Android, then on the web; the engine's editor and Yuna's first interface; a game's interface, Slatty, Opium, to its 1.0 ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)). The engine does not wait for that 1.0: Stage 7 runs beside uwui's stages, and only what draws an interface waits: the editor's and the systems' panels for the editor's port, games' interfaces for uwui's Stage 2 (ADR-0345, ADR-0354). The engine is ported once Pluto runs on its three platforms, then at the end of each later stage of uwui's; until then it keeps the uwui of its move (ADR-0276, ADR-0399).
 
 ### Stage 6e — The market measured
 
@@ -530,7 +530,7 @@ Before its criteria are judged: the scenes rebuilt alike in Unreal for physics, 
 - The core of skeletal animation: skeletons, skinning, clips, blending, moved from Stage 9b (ADR-0097); poses that are not entities, and bones that things are attached to (ADR-0108); clips imported from FBX and BVH beside glTF's (ADR-0209, ADR-0239); springs for hair, clothes and soft parts (ADR-0350)
 - The skeleton and the face's controls that a game's characters share (ADR-0370); a performance in tracks of values, choices and events, played by two unlike heads in grey (ADR-0347)
 - Input action mapping, on the keys and buttons held that Stage 6a keeps (ADR-0107); vibrations and haptics sent back to gamepads (ADR-0330); wheels with force feedback, flight sticks and gyroscopes; several players on one machine, each device given to a player, each player a view of a shared screen (ADR-0331); a press a little early or late forgiven (ADR-0350)
-- UI of games: text, menus, HUD, on uwui, whose Stage 2 gives it motion, transforms, masks, text styled by ranges, focus driven by gamepads and screens written in files (ADR-0354, ADR-0357); UI on surfaces in the world, screen readers, and UI documents, the games' screens as data (ADR-0098, ADR-0132); the engine's layer over uwui's core, drawn in the render graph with the game's materials, 3D within an interface, the game's time (ADR-0209); the foundations of section 4's menus: every input answered in the frame, transitions interrupted, screens preloaded, sound on the motion (ADR-0215)
+- UI of games: text, menus, HUD, on uwui, whose Stage 2 gives it motion, transforms, masks, focus driven by gamepads and screens written in files (ADR-0354, ADR-0357); UI on surfaces in the world, screen readers, and UI documents, the games' screens as data (ADR-0098, ADR-0132); the engine's layer over uwui's core, drawn in the render graph with the game's materials, 3D within an interface, the game's time (ADR-0209); the foundations of section 4's menus: every input answered in the frame, transitions interrupted, screens preloaded, sound on the motion (ADR-0215)
 - Physics', sound's and animation's criteria (section 4), their figures set by the design session (ADR-0372), measured against Unreal's on the scenes rebuilt alike (ADR-0215)
 - Games get the registry of operations that the editor has, and input actions that tester agents drive (ADR-0220); agents send mouse, gamepad and text, record images in sequence and sound, and read a trace (ADR-0349)
 - Several saves, and checkpoints, that a game offers (ADR-0081, ADR-0350); a game suspended, or its surface lost, a normal state (ADR-0350)
@@ -829,7 +829,7 @@ Direction only. None of this is planned work until Stage 11 is reached.
 | — | — | An audit pass and a foundations pass, released with 0.5 (ADR-0097, ADR-0116) |
 | 0.5 | 6a | What the editor stands on |
 | 0.6 | 6b | The engine's interface: its UI framework, and the editor's core |
-| 0.7 | 6c | Editor: its last milestones beside Stage 7, those with panels once uwui's stage that they need is done (ADR-0345) |
+| 0.7 | 6c | Editor: its last milestones beside Stage 7, those with panels once it is ported to uwui, after Pluto (ADR-0399) |
 | — | 6d | uwui leaves the engine, released with 0.7 (ADR-0194) |
 | — | — | uwui's stages, to its 1.0, in its repository, beside the engine's (ADR-0345) |
 | — | 6e | The market measured, no release of its own (ADR-0220) |

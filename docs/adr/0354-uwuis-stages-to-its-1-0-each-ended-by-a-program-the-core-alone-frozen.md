@@ -12,8 +12,8 @@
   is left to M6d.10b) and
   [0345](0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md) (which stage of
   uwui's each part of the engine waits for); superseded in part by
-  [0398](0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md) (the order of uwui's
-  stages and what each holds)
+  [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) (the order of uwui's
+  stages, what each holds, Stage 1's end, what the engine's panels wait for, when Yuna's interface comes)
 - Date: 2026-12-24
 
 ## Context

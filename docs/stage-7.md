@@ -40,7 +40,7 @@ to [`history.md`](history.md) and this file is removed; its text stays in git.
 | Agents compare | [M7.3](#m73--what-agents-compare-and-find) | after [M6d.9b](stage-6d.md#m6d9b--actions-declared-once); before M6d.10a2, or after the move |
 | The first new crates | [M7.5a to M7.5d](#the-new-crates-during-uwuis-move), side by side | from M6d.10a2 to M6d.12, on their branch, nothing merged |
 | The systems | [M7.4](#m74--gamesopen-world-in-hunna-woods-place), then [M7.6 to M7.11](#what-follows-cut-when-it-begins) | after uwui's move, M6d.11 and M6d.12 |
-| What draws an interface, and the end | [M7.12 to M7.17](#the-last-part) | panels after uwui's Stage 1, games' interfaces after its Stage 2 |
+| What draws an interface, and the end | [M7.12 to M7.17](#the-last-part) | panels after the editor's port onto uwui, games' interfaces after uwui's Stage 2 |
 
 M7.0c cut the stage: what comes first is written whole, the rest is cut when it begins
 ([ADR-0373](adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md)). In the host's row, a
@@ -452,7 +452,7 @@ After uwui's move, M6d.11 and M6d.12, in this order
 ([ADR-0373](adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md)). Each brings its format,
 its preview, its tools for agents and its check
 ([ADR-0349](adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md));
-a preview waits for uwui's Stage 1 without holding its system back. One marked ★ may run
+a preview waits for the editor's port onto uwui without holding its system back. One marked ★ may run
 beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may run beside them.
 
 ### M7.4 — `games/open-world` in *Hunna Wood*'s place
@@ -563,10 +563,10 @@ target, first and third person changed at any moment, a cockpit, a camera worn o
 
 ## The last part
 
-Cut when each begins, after the stage of uwui's that it needs
-([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)).
+Cut when each begins, after what it needs of uwui
+([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)).
 
-- **M7.12 — Previews.** After uwui's Stage 1, which delivers the element's contract and the editor ported:
+- **M7.12 — Previews.** After the editor's port onto uwui, once Pluto runs on it on its three platforms:
   the systems' previews that waited, and the trace's panel. Then, once they give at least two of each,
   the editor's named layouts, and its view's modes in one menu
   ([ADR-0374](adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md),
