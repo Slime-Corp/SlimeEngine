@@ -40,7 +40,8 @@ pub(crate) trait Hold {
     /// The bytes that its store holds.
     fn size(&self) -> u64;
 
-    /// How long the GPU took for its draw, now finished; none where it is not known.
+    /// How long the GPU took for its draw, now finished, or for the one before it in the same slot,
+    /// where the interface tells a time late; none where it is not known.
     ///
     /// # Errors
     ///
@@ -152,6 +153,12 @@ impl<Held: Hold> Slots<Held> {
 
     /// Whether a draw of a frame up to `frame`, after `finished`, the last that the GPU has finished,
     /// is in flight: whether what those draws read is still read.
+    #[cfg(any(
+        feature = "vulkan",
+        all(feature = "d3d12", windows),
+        all(feature = "metal", target_os = "macos"),
+        test
+    ))]
     pub(crate) fn read_up_to(&self, frame: u64, finished: u64) -> bool {
         self.slots.iter().any(|slot| {
             slot.flight

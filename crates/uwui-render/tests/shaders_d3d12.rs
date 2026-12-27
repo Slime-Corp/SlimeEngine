@@ -14,7 +14,8 @@
 //!
 //! FXC runs on Windows alone: elsewhere, the command writes the HLSL, and the programs are those that
 //! CI's Windows job publishes when its test fails, which leaves them in cargo's folder for tests.
-
+//! A browser, which opens no file, runs none of them.
+#![cfg(not(target_family = "wasm"))]
 #![cfg_attr(
     windows,
     expect(unsafe_code, reason = "FXC is called through Windows' own library")

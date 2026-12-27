@@ -35,6 +35,7 @@ mod stand_in;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
 use commands::Command;
+use images::now;
 use interface::{Bare, Renderer, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
@@ -543,7 +544,7 @@ fn a_device_removed_is_an_error_and_a_renderer_of_a_new_one_draws() {
     drop((frame, target, renderer, gpu));
 
     let mut setup = Setup::new();
-    let image = setup.draw(&filled(BLUE), &[]);
+    let image = now(setup.draw(&filled(BLUE), &[]));
     assert_eq!(pixel(&image, (32, 32))[..3], [0.0, 0.0, 1.0]);
 }
 
@@ -554,11 +555,11 @@ fn a_target_whose_bytes_go_from_blue_to_red_holds_the_same_colors() {
         (TextureFormat::Bgra8UnormSrgb, TextureFormat::Rgba8UnormSrgb),
         (TextureFormat::Bgra8Unorm, TextureFormat::Rgba8Unorm),
     ] {
-        let (_, mut blue_first, _) = drawn_bytes(&gpu, blue, &[600]);
+        let (_, mut blue_first, _) = now(drawn_bytes(&gpu, blue, &[600]));
         for pixel in blue_first.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
-        let (_, red_first, _) = drawn_bytes(&gpu, red, &[600]);
+        let (_, red_first, _) = now(drawn_bytes(&gpu, red, &[600]));
         assert!(
             blue_first == red_first,
             "the images of {blue:?} and {red:?} differ"
