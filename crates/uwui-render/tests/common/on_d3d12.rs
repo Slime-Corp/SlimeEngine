@@ -495,6 +495,7 @@ impl Bare {
             resource: self.made(kind, &description, state, clear.as_ref()),
             open: Rc::clone(&self.open),
             size: [width, height],
+            fresh: Cell::new(false),
             format,
             state: Cell::new(state),
         }))
@@ -639,6 +640,7 @@ impl Bare {
             resource,
             open: Rc::clone(&self.open),
             size,
+            fresh: Cell::new(false),
             format,
             state: Cell::new(D3D12_RESOURCE_STATE_PRESENT),
         }));
@@ -842,6 +844,8 @@ struct Allocated {
     resource: ID3D12Resource,
     open: Rc<Open>,
     size: [u32; 2],
+    /// Whether a renderer is told that it holds nothing to keep.
+    fresh: Cell<bool>,
     format: TextureFormat,
     /// The state that the last command recorded leaves it in.
     state: Cell<D3D12_RESOURCE_STATES>,
@@ -857,7 +861,13 @@ impl Texture {
         Target {
             resource: self.0.resource.as_raw(),
             format: self.0.format.target(),
+            fresh: self.0.fresh.get(),
         }
+    }
+
+    /// Has renderers told that the texture holds nothing to keep.
+    pub fn renew(&self) {
+        self.0.fresh.set(true);
     }
 }
 

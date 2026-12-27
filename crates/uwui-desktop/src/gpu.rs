@@ -3,9 +3,10 @@
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`).
 //!
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
-//! what a loss leads to, when a surface is given up, and when a window's images showed. Below it, one
-//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `on_wgpu` elsewhere,
-//! until Direct3D 12 and Metal take its place.
+//! what a loss leads to, when a surface is given up, when a window's images showed, how long the GPU is
+//! waited for, and which one the environment asks for. Below it, one module calls the interface, chosen
+//! as the crate is built: `vulkan` on Linux, `direct3d` on Windows, `on_wgpu` on macOS, until Metal
+//! takes its place.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
@@ -69,15 +70,22 @@
 //! A chain may be dropped while its frames are in flight, before its device and before its window's
 //! handles go: it waits for the GPU itself.
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+mod direct3d;
+#[cfg(not(any(target_os = "linux", windows)))]
 mod on_wgpu;
 #[cfg(target_os = "linux")]
 mod vulkan;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+use direct3d as interface;
+#[cfg(not(any(target_os = "linux", windows)))]
 use on_wgpu as interface;
 #[cfg(target_os = "linux")]
 use vulkan as interface;
+
+#[cfg(any(target_os = "linux", windows))]
+use std::time::Duration;
 
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 use uwui::display::DisplayList;
@@ -113,6 +121,62 @@ fn only_software(name: &str) -> GpuError {
     ))
 }
 
+/// The frames that the GPU may have unfinished at once, every window's together: one that it draws,
+/// and one that the program records meanwhile.
+#[cfg(any(target_os = "linux", windows))]
+const FRAMES: usize = 2;
+
+/// How long a frame waits for the GPU, or for an image, before it is put off.
+#[cfg(any(target_os = "linux", windows))]
+const PATIENCE: Duration = Duration::from_secs(1);
+
+/// How long what the GPU uses is kept for it to finish, once it is let go: longer than the system takes
+/// to reset a GPU that hangs, 10 s on Linux, 2 s and the driver's own time on Windows (`TdrDelay`,
+/// `TdrDdiDelay`). The unit tests, one of which waits for a GPU that never answers, have less.
+#[cfg(any(target_os = "linux", windows))]
+const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
+
+/// The environment variable that names which GPU draws, where the machine has several: `low`, the one
+/// that uses the least power, as without it, or `high`, the one that draws the fastest.
+#[cfg(any(target_os = "linux", windows))]
+const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
+
+/// Which GPU draws the windows, where several can.
+#[cfg(any(target_os = "linux", windows))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Preference {
+    /// The one that uses the least power: an integrated GPU before a discrete one.
+    LowPower,
+    /// The one that draws the fastest: a discrete GPU before an integrated one.
+    HighPerformance,
+}
+
+#[cfg(any(target_os = "linux", windows))]
+impl Preference {
+    /// What the environment asks: the least power where it asks nothing.
+    fn from_env() -> Self {
+        let Some(asked) = std::env::var_os(PREFERENCE_VARIABLE) else {
+            return Self::LowPower;
+        };
+        asked.to_str().and_then(Self::named).unwrap_or_else(|| {
+            tracing::warn!(
+                ?asked,
+                "{PREFERENCE_VARIABLE} is `low` or `high`: the GPU that uses the least power draws"
+            );
+            Self::LowPower
+        })
+    }
+
+    /// The preference that the variable's value names.
+    fn named(value: &str) -> Option<Self> {
+        match value {
+            "low" => Some(Self::LowPower),
+            "high" => Some(Self::HighPerformance),
+            _ => None,
+        }
+    }
+}
+
 /// How many times in a row the surface is lost and made again without an image between before it
 /// is given up: a surface lost at every frame is otherwise made again, with a warning, at every
 /// frame (`docs/adr/0025-giving-up-a-lost-surface.md`).
@@ -137,6 +201,7 @@ enum Taken {
     Image(interface::Image),
     /// An image, drawn as it is: the chain no longer fits its window, and is configured again before
     /// the next one.
+    #[cfg_attr(windows, expect(dead_code, reason = "DXGI takes any size"))]
     Suboptimal(interface::Image),
     /// None before the chain is configured again.
     Outdated,
@@ -145,7 +210,10 @@ enum Taken {
     /// None now, nor soon, as [`Acquired::Late`]; or the device is lost.
     Late,
     /// None while the window is hidden, as [`Acquired::Hidden`].
-    #[cfg_attr(target_os = "linux", expect(dead_code, reason = "no Linux tells it"))]
+    #[cfg_attr(
+        any(target_os = "linux", windows),
+        expect(dead_code, reason = "neither Vulkan nor DXGI tells it")
+    )]
     Hidden,
 }
 
@@ -155,7 +223,7 @@ enum Configured {
     Done,
     /// Not now: the GPU still works with its images, or its window holds no pixel.
     #[cfg_attr(
-        not(target_os = "linux"),
+        not(any(target_os = "linux", windows)),
         expect(dead_code, reason = "wgpu waits as it configures")
     )]
     Late,
@@ -595,6 +663,53 @@ impl Surface {
     pub(crate) fn discard(&mut self, drawn: Drawn, device: &Device) {
         if !device.lost() {
             self.unconfigured |= self.chain.discard(drawn.0);
+        }
+    }
+}
+
+#[cfg(all(test, any(target_os = "linux", windows)))]
+mod tests {
+    use uwui::display::Primitive;
+    use uwui::host::{TargetId, TargetSize};
+    use uwui::tree::{Element, RootSettings, Ui};
+
+    use super::*;
+
+    /// An interface of `size` which says a few words, with its fonts, and the list that draws them.
+    pub(super) fn words(size: [u32; 2]) -> (Ui, DisplayList) {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../uwui/tests/fonts/NotoSans.ttf"
+        );
+        let mut fonts = Fonts::new();
+        fonts
+            .register(std::fs::read(path).expect("the test font"))
+            .expect("a font");
+        let mut ui = Ui::new(fonts);
+        let size = TargetSize::new(size, 1.0).expect("a size");
+        ui.set_target_size(TargetId::MAIN, size);
+        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
+        ui.build(root, 0, |children| {
+            let words = Element::label("A few words");
+            let words = words.style(|style| style.fonts(vec!["Noto Sans".to_owned()]));
+            children.add("words", words, |_| {});
+        });
+        let (list, _) = ui.frame(TargetId::MAIN);
+        // Without a font that has its letters, a text is in the list and draws nothing.
+        let drawn = list.items().iter().any(|item| match &item.primitive {
+            Primitive::Text(text) => text.layout.runs().iter().any(|run| !run.glyphs.is_empty()),
+            _ => false,
+        });
+        assert!(drawn, "the words have glyphs");
+        (ui, list)
+    }
+
+    #[test]
+    fn the_preference_is_named_low_or_high() {
+        assert_eq!(Preference::named("low"), Some(Preference::LowPower));
+        assert_eq!(Preference::named("high"), Some(Preference::HighPerformance));
+        for other in ["", "none", "LOW", "low "] {
+            assert_eq!(Preference::named(other), None, "{other:?}");
         }
     }
 }

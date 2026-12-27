@@ -83,7 +83,7 @@
 //! stop, before it writes `stopped`. `--full-screen` opens its window over the whole display.
 //!
 //! In a debug build, it writes what its host tells of itself, by `tracing`, on its standard error:
-//! what the validation layer of the graphics interface says among it, which the tests refuse. A
+//! what Vulkan's validation layer or Direct3D's debug layer says among it, which the tests refuse. A
 //! release build, which the measures run, writes none of it.
 
 use std::error::Error;

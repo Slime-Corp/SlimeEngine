@@ -112,7 +112,7 @@ scripts/start-times.sh [--gpu] [--cold] [--runs <count>]  # time the editor's an
 scripts/input-to-present.sh [--gpu] [--programs <directory>]  # measure their input to present, a person's input given in a headless Yuna; --programs runs those of another commit, kept there (ADR-0191, ADR-0337)
 nix develop .#compositors -c scripts/compositors.sh yuna|sway|kwin|mutter|x11  # run the editor and the game in a headless compositor of the series, against docs/compositors.md (ADR-0195, ADR-0240, ADR-0337)
 XDG_STATE_HOME=<a directory> cargo run -p uwui-desktop --example application  # an application on uwui alone, on uwui's desktop host, on Wayland; it keeps its crash directory, and the person's grants to agents, in that state directory, else the user's; with --features agents, its button Agents lets agents ask to attach (ADR-0270, ADR-0306, ADR-0336)
-cargo test -p uwui-desktop --test windows -- --test-threads=1 --skip _through_touch_  # on Windows, the examples on the session's desktop, at rest, under the mouse, resized, closed, their losses, hidden, covered, resumed, the session's end, several windows; one test at a time, the mouse being one; build the examples first and put DXC beside them (scripts/fetch-dxc.sh target/debug/examples) (ADR-0317, ADR-0320, ADR-0325)
+cargo test -p uwui-desktop --test windows -- --test-threads=1 --skip _through_touch_  # on Windows, the examples on the session's desktop, at rest, under the mouse, resized, closed, their losses, hidden, covered, resumed, the session's end, several windows; one test at a time, the mouse being one; build the examples first (ADR-0317, ADR-0320, ADR-0325)
 cargo test -p uwui-desktop --test windows -- --test-threads=1 _through_touch_  # then the touch tests, last: the touch keyboard that Windows starts after a first touch wakes the next tests' examples
 cargo test -p uwui-desktop --features agents --test macos -- --test-threads=1  # on macOS, the example opened as an application: at rest, under the mouse and the trackpad, resized, filling the display, zoomed, minimized, closed, quit, several windows and none, its menus, its cursors, its losses, an agent attached; build it first, with the same feature (ADR-0342, ADR-0361)
 cargo test -p uwui-desktop --test rest                    # that example at rest, its losses, its panics and its ends, in the Wayland compositor that WAYLAND_DISPLAY names, each run in a state directory of its own; build the examples `application` and `blank` first; with --features agents on both commands, an agent attached by a click too (ADR-0271, ADR-0336)
@@ -173,8 +173,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   (`cargo test --workspace -- --test-threads=1`), as the Windows CI job does: WARP's shader
   compiler crashes the process now and then when several threads compile shaders at once (see
   [Known debt](docs/debt.md)).
-- On Windows, Direct3D 12 compiles shaders with DXC when its library, `dxcompiler.dll`, lies
-  beside the program, and otherwise with FXC, part of Windows, whose code runs slower: a warning in
+- On Windows, wgpu compiles the engine's shaders for Direct3D 12 with DXC when its library,
+  `dxcompiler.dll`, lies beside the program, and otherwise with FXC, part of Windows, whose code runs slower: a warning in
   the log says so ([ADR-0066](docs/adr/0066-shipping-dxc-beside-the-programs.md)). From Git Bash,
   `scripts/fetch-dxc.sh target/debug/examples target/debug` downloads DXC and puts it beside the
   samples and the game that cargo builds; `scripts/test-directories.sh --workspace | xargs -d '\n'
@@ -184,7 +184,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   `WGPU_DX12_COMPILER=fxc` asks for FXC, and `WGPU_DX12_COMPILER=dxc` for DXC wherever Windows
   finds `dxcompiler.dll`.
 - On Windows, the tests of `uwui-render`'s `d3d12` feature need Direct3D's debug layer, and fail
-  without it: install "Graphics Tools", one of Windows' optional features, from its settings.
+  without it: install "Graphics Tools", one of Windows' optional features, from its settings. Those of
+  `uwui-desktop` run without it, and check less.
 - `scripts/check.sh` runs the tests and the samples on lavapipe, Mesa's Vulkan driver that renders
   on the CPU, so that they give the same results on every machine and in CI. To run the GPU tests
   on your own GPU, run `cargo test` without `VK_DRIVER_FILES`; to reproduce the checks, run
@@ -199,13 +200,14 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
-- An application on uwui's desktop host draws with Vulkan itself on Linux
-  ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
-  variables above, wgpu's, change nothing. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw
-  rather than the one that uses the least power. A debug build turns on Vulkan's validation layer where
-  it is installed, and tells what it says by `tracing`; in `nix develop`,
-  `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names it to the program, or to `uwui-desktop`'s tests,
-  which fail on any message of it.
+- An application on uwui's desktop host draws with Vulkan itself on Linux and with Direct3D 12 itself
+  on Windows ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
+  where the variables above, wgpu's, change nothing and no DXC is needed.
+  `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw rather than the one that uses the least power.
+  A debug build turns on Vulkan's validation layer, or Direct3D's debug layer and DXGI's, where they
+  are installed, and tells what they say by `tracing`; `uwui-desktop`'s tests fail on any message of
+  theirs. In `nix develop`, `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names Vulkan's to the program or
+  to the tests.
 - `SLIME_GPU_MEMORY_BUDGET`, a percentage from 1 to 100, makes creations fail with
   `GfxError::OutOfMemory` once the memory in use would pass that share of what the driver allows,
   to try how a game handles a full GPU memory
@@ -569,9 +571,8 @@ marked so. It builds what it runs, in release, and keeps the traces in `target/h
 Windows, drawn on the display's signal and just in time, on a machine with a graphics card: about two
 minutes, the pointer left alone. It needs neither Rust nor this repository there: the artifact
 `slime-examples-windows` of a CI run holds it, with the example `application` that it runs, built to
-start on a Windows just installed, and DXC. Built by hand, that program needs
-`RUSTFLAGS="-C target-feature=+crt-static"` to start without the Visual C++ Redistributable, and
-`dxcompiler.dll` beside it (`scripts/fetch-dxc.sh`)
+start on a Windows just installed. Built by hand, that program needs
+`RUSTFLAGS="-C target-feature=+crt-static"` to start without the Visual C++ Redistributable
 ([ADR-0341](docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
 
 A windowed run measured on the machine's GPU, kept off the desktop in a headless Yuna, needs
@@ -722,14 +723,15 @@ browser, `nix develop .#web`, by itself; without an argument, the script runs th
 other. Six Windows jobs run beside them
 ([ADR-0104](docs/adr/0104-the-build-ci-and-measurements.md),
 [ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)). Five are the parts of
-`windows`: `windows (tests)` runs the workspace's tests but the renderer's, then the headless
-samples; `windows (render)` runs the renderer's tests, and those of uwui's canvas and display lists
+`windows`: `windows (tests)` runs the workspace's tests but the renderer's and uwui's desktop
+host's, then the headless samples; `windows (render)` runs the renderer's tests, and those of uwui's canvas and display lists
 drawn with Direct3D 12 itself, under Direct3D's debug layer, then compared with wgpu's;
 `windows (game)` fetches and cooks the sample
-game's zone and runs the tests that read it; `windows (host)` builds uwui's desktop host's examples
+game's zone and runs the tests that read it; `windows (host)` runs the unit tests of uwui's desktop host,
+which draws with Direct3D 12 itself, builds its examples
 and runs `uwui-desktop`'s `windows` test on the runner's desktop, at rest, under the mouse that
 `SendInput` moves, resized, closed, its device lost, with several windows, one dragged, and with an agent
-attached by a click
+attached by a click, all but the blank window under the debug layers of Direct3D and DXGI
 ([ADR-0317](docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
 [ADR-0325](docs/adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md));
 `windows (times)` runs that test's part of the images' times on `windows-2022`, where DXGI tells them,
