@@ -5807,6 +5807,19 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
 - **Done when.** No ADR in force is amended; each topic's ADR has been checked against those it
   replaces; `scripts/check.sh` passes; the owner has validated the cut of topics.
 - **Measured.** The ADRs in force and their words, before and after.
+- **Where it stands,** 2026-12-28, on the branch `d1`, not merged. The form changed twice, the owner's choices: pages of rules in place of ADRs
+  rewritten whole ([ADR-0410](adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md)), then those pages the one layer of rules: no new ADR after
+  0410, the old ones kept as history. 119 pages of 122 exist; [their README](rules/README.md#pages-not-checked-yet) says which are not checked.
+- **What is left.** ADR-0410 and the README made to say that one layer; the pages of the list, a few at a time, first those that uwui's move needs; what no
+  page took, found by joining the ledgers (`.delegation/d1/`, kept beside the branch, with the list of stale documents and of code that breaks a rule);
+  `AGENTS.md` and `docs/adr/README.md` made to follow; `scripts/check.sh`.
+- **Questions for the owner,** each found between two ADRs, to look at again before asking: a save that holds a newer version of a known type (0080, 0368), or one
+  part refused (0096, 0368); Escape and a press outside for floating panels (0404); the engine's frames just in time, on winit or on uwui's layer (0271, 0309);
+  screen readers in *Hunna Wood*'s editor (0146); the power budget on the new graphics card (0193, 0335); where an ADR with rules of both sides goes at the move (0391);
+  whether the engine's own backends ship their shaders compiled (0066, 0400); a stylus acting as a mouse (0318, 0353); an application's warm start, 100 or 150 ms (0190, 0192);
+  a component without a look (0230, 0356); an application that refuses power saving (0190); one seat and several windows (0256, 0404); the editor's texts through translation tables
+  (0207, 0284); the royalty on a game that uses the services (0214); engine code given to uwui at the port (0279, 0321); contributions to `slime-color` (0214);
+  the cells of a large world (0112, 0208); M7.4 before or after M7.2b2 (0373).
 
 ### M6d.11 — The move
 
