@@ -199,10 +199,12 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
-- An application on uwui's desktop host draws with Vulkan itself on Linux
+- An application on uwui's desktop host draws with Vulkan itself on Linux and Metal itself on macOS
   ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
   variables above, wgpu's, change nothing. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw
-  rather than the one that uses the least power. A debug build turns on Vulkan's validation layer where
+  rather than the one that uses the least power; on macOS, the one that drives the main display. On
+  macOS, `MTL_DEBUG_LAYER=1` has Metal check each call, and stop the program at a wrong one. On Linux, a
+  debug build turns on Vulkan's validation layer where
   it is installed, and tells what it says by `tracing`; in `nix develop`,
   `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names it to the program, or to `uwui-desktop`'s tests,
   which fail on any message of it.
@@ -669,7 +671,7 @@ library, uwui nor `slime-input` in the trees of the engine's data layer, from `s
 `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
 `slime-color` and `slime-input` in uwui's desktop host's tree, no crate of the workspace that
-depends on that host, neither wgpu nor naga in that host's tree on Linux, and no windowing library nor
+depends on that host, neither wgpu nor naga in that host's tree on Linux and macOS, and no windowing library nor
 wgpu in `uwui`'s tree
 ([ADR-0226](docs/adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)), each kept
 copy of a family's version holding, in the working tree, what it held when it was added
@@ -739,7 +741,7 @@ where they differ from those kept, as an artifact named `image-test-failures-win
 the `hunnawood` game built for Windows, with the sample cooked for `scene` and `world`, the zone
 cooked for the game and `scripts/windows-host-times.ps1`, as an artifact named `slime-examples-windows`, to run by hand on a Windows
 machine. One macOS job, `macos`, runs beside them the tests of uwui's crates, its desktop host with its channel for agents among them, then
-the host's example in a window, then `uwui-render`'s canvas and display lists drawn with Metal itself, under
+the host's example in a window, some of both again under Metal's validation, then `uwui-render`'s canvas and display lists drawn with Metal itself, under
 Metal's validation, and compared with wgpu's, then the shader kept for Metal, which Apple's compiler writes
 again to the same bytes, on a hosted Mac whose GPU is paravirtual, of macOS 26, and of
 macOS 15 in the weekly run

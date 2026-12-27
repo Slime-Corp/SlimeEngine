@@ -14,8 +14,8 @@
 //!
 //! The images of one transaction wait for its commit, and the layer has three: a size draws at once
 //! only where no other did since the last commit, and the last of several that AppKit gives in a
-//! row is drawn just before the commit. More would wait for good, for wgpu waits for a free image
-//! without a limit.
+//! row is drawn just before the commit. More would each hold the thread for a second, as long as the
+//! layer waits for a free image before it gives none.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -356,7 +356,7 @@ impl Window {
 
     /// Whether the size that AppKit just gave draws at once, rather than before Core Animation
     /// commits: the first since it last did, for each image drawn meanwhile keeps one of the
-    /// surface's three. On the way to full screen or back, AppKit first gives the content another
+    /// layer's three. On the way to full screen or back, AppKit first gives the content another
     /// size within the same frame, with or without its title bar, then the one that its animation
     /// shows, all in one call: that last one alone draws. Of two images given within one commit, the
     /// animation may show the first, whose size leaves some of the window bare.

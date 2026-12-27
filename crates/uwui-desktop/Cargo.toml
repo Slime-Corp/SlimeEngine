@@ -44,9 +44,50 @@ ash = { workspace = true, features = ["loaded"] }
 # entry, whose default feature, wgpu's half, a member cannot turn off.
 uwui-render = { path = "../uwui-render", default-features = false, features = ["vulkan"] }
 
-# The GPU by wgpu elsewhere, until Direct3D 12 and Metal take its place (ADR-0400): the device that
-# the host opens and the windows' surfaces.
-[target.'cfg(not(target_os = "linux"))'.dependencies]
+# The GPU by Metal itself on macOS (ADR-0400): the device, its queue and the images of the windows'
+# layers, through bindings that the platform layer builds already.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+# The window's view, asked for its Metal layer and whether some of its window shows.
+objc2-app-kit = { workspace = true, features = [
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+    "objc2-quartz-core",
+] }
+objc2-core-foundation = { workspace = true, features = ["CFCGTypes"] }
+# The images' color space, and the GPU that drives the display.
+objc2-core-graphics = { workspace = true, features = [
+    "CGColorSpace",
+    "CGDirectDisplay",
+    "CGDirectDisplayMetal",
+    "objc2",
+    "objc2-metal",
+] }
+objc2-foundation = { workspace = true, features = ["NSArray", "NSEnumerator", "NSString"] }
+objc2-metal = { workspace = true, features = [
+    "MTLAllocation",
+    "MTLCommandBuffer",
+    "MTLCommandQueue",
+    "MTLDevice",
+    "MTLDrawable",
+    "MTLPixelFormat",
+    "MTLResource",
+    "MTLTexture",
+] }
+objc2-quartz-core = { workspace = true, features = [
+    "CALayer",
+    "CAMetalLayer",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "objc2-metal",
+] }
+# Draws each frame's display list into the window's image: by its path, as Linux's above.
+uwui-render = { path = "../uwui-render", default-features = false, features = ["metal"] }
+
+# The GPU by wgpu elsewhere, until Direct3D 12 takes its place (ADR-0400): the device that the host
+# opens and the windows' surfaces.
+[target.'cfg(not(any(target_os = "linux", target_os = "macos")))'.dependencies]
 # Waits for wgpu's requests, which are futures: the adapter and the device it opens.
 pollster.workspace = true
 # Draws each frame's display list into the window's image.
@@ -125,6 +166,10 @@ objc2-foundation = { workspace = true, features = [
     "NSString",
     "NSValue",
 ] }
+# What a test has the GPU wait for, so that its frames are late.
+objc2-metal = { workspace = true, features = ["MTLEvent"] }
+# The transactions within which a layer shows its images while its size changes.
+objc2-quartz-core = { workspace = true, features = ["CATransaction"] }
 
 # The example run in a compositor, at rest, then ended by a signal: `scripts/check.sh windowed`
 # and `scripts/compositors.sh` run it, in a compositor of their own.

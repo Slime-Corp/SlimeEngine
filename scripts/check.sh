@@ -355,14 +355,16 @@ if runs lint; then
         echo "a crate of the workspace depends on uwui-desktop: the engine's programs build none of uwui's hosts"
         exit 1
     fi
-    # On Linux, the host draws with Vulkan itself: a program on uwui holds no wgpu there (ADR-0400).
-    # Its example `blank`, which its measures compare it with, still does.
-    host_linux_dependencies=$(cargo tree --locked -p uwui-desktop -e normal \
-        --target x86_64-unknown-linux-gnu --all-features --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_linux_dependencies"; then
-        echo "uwui-desktop depends on the crates above on Linux: it draws with Vulkan itself there"
-        exit 1
-    fi
+    # The host draws with Vulkan itself on Linux, with Metal itself on macOS: a program on uwui holds no
+    # wgpu there (ADR-0400). Its example `blank`, which its measures compare it with, still does.
+    for target in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin; do
+        host_system_dependencies=$(cargo tree --locked -p uwui-desktop -e normal \
+            --target "$target" --all-features --prefix none)
+        if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_system_dependencies"; then
+            echo "uwui-desktop depends on the crates above for $target: it calls the GPU itself there"
+            exit 1
+        fi
+    done
     # The host's platform layer knows neither uwui's interface nor the GPU, and is public nowhere but
     # to the host above it (ADR-0279).
     layer_dependencies=$(cargo tree --locked -p uwui-windowing -e normal,build,dev --target all \
@@ -382,11 +384,17 @@ if runs lint; then
         echo "uwui-time depends on the crates above"
         exit 1
     fi
-    # The host speaks no platform itself: its layer does.
+    # The host speaks no platform itself: its layer does. To draw with Metal, one module of its own
+    # calls Apple's bindings, of the window's view, its layer and the GPU (ADR-0400).
     host_direct=$(cargo tree --locked -p uwui-desktop -e normal --target all --depth 1 --prefix none)
     if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows|windows-core|windows-sys|objc2|objc2-[a-z-]+|accesskit_[a-z]+) ' \
-        <<< "$host_direct"; then
+        <<< "$host_direct" \
+        | grep -v -E '^objc2(-app-kit|-core-foundation|-core-graphics|-foundation|-metal|-quartz-core)? '; then
         echo "uwui-desktop speaks a platform through the crates above: only its layer may"
+        exit 1
+    fi
+    if grep -r -l 'objc2' crates/uwui-desktop/src | grep -v '^crates/uwui-desktop/src/gpu/metal'; then
+        echo "the files above of uwui-desktop call Apple's bindings: only gpu/metal may"
         exit 1
     fi
     layer_users=$(cargo tree --locked --workspace --exclude uwui-desktop --exclude uwui-windowing \

@@ -24,7 +24,9 @@
 //!   its border or its title; the Dock's Quit asks it, and an application that keeps its window
 //!   stays, asked twice; a quit that the system asks as it restarts, sent here by the test, stops
 //!   it and ends its process at once; a panic in its step ends it with 101.
-//! - Its GPU device lost on purpose, then its surface, it draws again after each, then rests.
+//! - Its GPU device lost on purpose, then its surface, it draws again after each, then rests; so too
+//!   while its border is dragged.
+//! - Windows opened, resized and closed over and over leave none of their images in its memory.
 //! - Where it is built with the feature `agents`, as this test then is, as CI builds both, an agent
 //!   attaches to it as the person allows it, by the mouse.
 //!
@@ -32,7 +34,9 @@
 //! application`, and the tests run one at a time, `-- --test-threads=1`: they share the mouse. They
 //! click where the example's window lies on the session's display, in whatever lies over it then:
 //! for a hosted machine, or a session where nothing else is touched meanwhile. Each run keeps its
-//! state and its trace in a directory of the test's own.
+//! state and its trace in a directory of the test's own. Metal's validation, which the variables
+//! `MTL_…` of the tests' environment turn on (`MTL_DEBUG_LAYER=1`), is the example's too: it stops the
+//! example at a wrong call.
 //!
 //! A program at rest leaves its waits for nothing: macOS counts each thread's time on the processor
 //! (`proc_pidinfo`), which reading does not wake. macOS itself wakes any program with a window, uwui
@@ -125,6 +129,16 @@ fn process_info<T>(pid: i32, flavor: i32, about: u64) -> Option<T> {
     // SAFETY: a live structure of the size given, which the call writes.
     let read = unsafe { libc::proc_pidinfo(pid, flavor, about, (&raw mut info).cast(), size) };
     (read > 0).then_some(info)
+}
+
+/// The memory that the system counts as the process `pid`'s, in bytes: its windows' images too.
+fn footprint(pid: i32) -> u64 {
+    // SAFETY: the structure asked is of numbers, for which zero is a value.
+    let mut usage: libc::rusage_info_v0 = unsafe { std::mem::zeroed() };
+    // SAFETY: a live structure of the kind that this flavor writes.
+    let read = unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V0, (&raw mut usage).cast()) };
+    assert_eq!(read, 0, "the system tells no memory of the process {pid}");
+    usage.ri_phys_footprint
 }
 
 /// The threads of the process `pid`, each by its number, with what the system tells of it.
@@ -642,6 +656,10 @@ impl Example {
             .write(true)
             .open(&input)
             .expect("the named pipe opens");
+        // The system gives an application none of the environment of what opens it.
+        let validation = std::env::vars()
+            .filter(|(name, _)| name.starts_with("MTL_"))
+            .flat_map(|(name, value)| ["--env".to_owned(), format!("{name}={value}")]);
         let surfaced = Instant::now();
         let started = Command::new("open")
             .arg("-n")
@@ -655,6 +673,7 @@ impl Example {
             .arg(format!("UWUI_TRACE={}", trace.display()))
             .arg("--env")
             .arg(format!("XDG_STATE_HOME={}", state.display()))
+            .args(validation)
             .arg(&bundle)
             .args(["--args", "--commands"])
             .status();
@@ -1667,6 +1686,86 @@ fn it_draws_again_after_its_device_and_its_surface_are_lost() {
     }
     example.surfaced = Instant::now();
     example.rests("after its losses");
+    signal(example.pid, libc::SIGTERM);
+    assert_eq!(example.ended(), ENDED);
+}
+
+/// What is lost is made again within the change of size, whose images show within Core Animation's
+/// transactions.
+#[test]
+fn it_draws_again_after_losses_while_its_border_is_dragged() {
+    park_mouse();
+    let mut example = Example::open("losses-in-resize");
+    let opened = example.frame();
+    let mut held = Held::right_border(opened);
+    for (command, taken) in [
+        ("lose device", "losing the device"),
+        ("lose surface", "losing the surface"),
+    ] {
+        held.drag(-60.0, 20);
+        example.command(command, taken);
+        let before = example.frames();
+        held.drag(-20.0, 20);
+        let took = example.drawn_after(before, command);
+        println!("{command}: drawn again in {} ms", took.as_millis());
+    }
+    let narrower = within_patience(|| (example.frame().width - (opened.width - 160.0)).abs() < 1.0);
+    // The window's last size may still be on its way to the display.
+    std::thread::sleep(Duration::from_secs(1));
+    example.shows_its_interface("as its border is held, after its losses");
+    drop(held);
+    assert!(narrower, "the drag did not resize the window");
+    signal(example.pid, libc::SIGTERM);
+    assert_eq!(example.ended(), ENDED);
+}
+
+#[test]
+fn windows_opened_resized_and_closed_leave_no_image_in_memory() {
+    /// How many windows come and go before the memory is first read, then until it is read again.
+    const FIRST: u32 = 4;
+    const THEN: u32 = 12;
+    park_mouse();
+    let mut example = Example::open("memory");
+    let opened = example.frame();
+    let mut read = Vec::new();
+    for number in 1..=FIRST + THEN {
+        example.command("window", &format!("opened window {number}"));
+        assert!(
+            within_patience(|| frames_of(example.pid).len() == 2),
+            "window {number} did not show"
+        );
+        example.command("maximize", "maximizing");
+        let larger = |frame: &Frame| frame.width > opened.width;
+        assert!(
+            within_patience(|| frames_of(example.pid).iter().any(larger)),
+            "the first window is not zoomed"
+        );
+        example.command("restore", "restoring");
+        assert!(
+            within_patience(|| frames_of(example.pid).contains(&opened)),
+            "the first window is not restored"
+        );
+        example.command(
+            &format!("close {number}"),
+            &format!("closing window {number}"),
+        );
+        assert_eq!(example.line("the close"), format!("window {number} closed"));
+        assert!(within_patience(|| frames_of(example.pid) == [opened]));
+        if number == FIRST || number == FIRST + THEN {
+            // What the system frees later.
+            std::thread::sleep(Duration::from_secs(3));
+            read.push(footprint(example.pid));
+        }
+    }
+    // Zoomed, the window is about as large as the display.
+    let display = CGDisplayBounds(CGMainDisplayID()).size;
+    let image = display.width * display.height * scale().powi(2) * 4.0;
+    let grown = read[1].saturating_sub(read[0]);
+    println!("memory: {read:?} bytes after {FIRST} windows then {THEN} more, an image {image}");
+    assert!(
+        (grown as f64) < f64::from(THEN) * image / 2.0,
+        "{grown} bytes more after {THEN} windows and changes of size"
+    );
     signal(example.pid, libc::SIGTERM);
     assert_eq!(example.ended(), ENDED);
 }

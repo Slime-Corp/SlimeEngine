@@ -62,7 +62,7 @@ mod app;
 mod crash;
 mod gpu;
 mod host;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 mod instance;
 mod pacing;
 mod readers;
@@ -141,7 +141,8 @@ pub const EXIT_TERMINATED: i32 = uwui_windowing::EXIT_TERMINATED;
 /// nothing. In a debug build, Vulkan's validation layer checks every call where it is installed, and
 /// what it says goes to the program's log, by `tracing`. On Windows, it needs Direct3D 12 or another
 /// backend that `WGPU_BACKEND` names; on macOS, macOS 15 at least, and to be called on the program's
-/// main thread. Where one lacks, it ends with [`EXIT_HOST_FAILED`].
+/// main thread. A Mac with several GPUs draws on the one that uses the least power too, or on the one
+/// that drives its main display where `UWUI_POWER_PREFERENCE` is `high`. Where one lacks, it ends with [`EXIT_HOST_FAILED`].
 pub fn run(look: Look, window: WindowSettings, app: impl App) -> ! {
     std::process::exit(host::run(look, window, app))
 }

@@ -4,8 +4,8 @@
 //!
 //! This file knows no graphics interface. It holds what is the same on each: what the host sees,
 //! what a loss leads to, when a surface is given up, and when a window's images showed. Below it, one
-//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `on_wgpu` elsewhere,
-//! until Direct3D 12 and Metal take its place.
+//! module calls the interface, chosen as the crate is built: `vulkan` on Linux, `metal` on macOS,
+//! `on_wgpu` elsewhere, until Direct3D 12 takes its place.
 //!
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
@@ -67,14 +67,19 @@
 //! - `Image`: an image taken.
 //!
 //! A chain may be dropped while its frames are in flight, before its device and before its window's
-//! handles go: it waits for the GPU itself.
+//! handles go: it waits for the GPU itself, as `close` does, but where the interface keeps what the GPU
+//! uses, as Metal does.
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
+mod metal;
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 mod on_wgpu;
 #[cfg(target_os = "linux")]
 mod vulkan;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
+use metal as interface;
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 use on_wgpu as interface;
 #[cfg(target_os = "linux")]
 use vulkan as interface;
@@ -107,6 +112,10 @@ fn error(what: &str, cause: impl std::fmt::Display) -> GpuError {
 
 /// The refusal of the GPU `name`, which draws on the processor, to replace one that did not: it would
 /// draw each frame many times slower.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "Metal has no GPU on the processor")
+)]
 fn only_software(name: &str) -> GpuError {
     GpuError(format!(
         "the only adapter left, {name}, draws on the processor, where the lost device did not"
@@ -131,6 +140,10 @@ pub(crate) enum Acquired {
 }
 
 /// What a chain gives, asked for its next image.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "a layer of macOS' is never lost nor out of date")
+)]
 #[derive(Debug)]
 enum Taken {
     /// An image.
@@ -150,12 +163,16 @@ enum Taken {
 }
 
 /// What came of a chain's configuration.
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "a layer of macOS' takes any size at once")
+)]
 enum Configured {
     /// It gives images as it was asked.
     Done,
     /// Not now: the GPU still works with its images, or its window holds no pixel.
     #[cfg_attr(
-        not(target_os = "linux"),
+        not(any(target_os = "linux", target_os = "macos")),
         expect(dead_code, reason = "wgpu waits as it configures")
     )]
     Late,
