@@ -170,15 +170,15 @@ impl Open {
             )
             .pfn_user_callback(Some(hear))
             .user_data(Arc::as_ptr(&messages).cast_mut().cast());
-        let yes = vk::TRUE.to_ne_bytes();
+        let yes = vk::TRUE;
         let settings = [vk::LayerSettingEXT {
-            // One value, of 32 bits.
+            // The layer reads one `VkBool32` there, at its alignment, as the instance is made.
             value_count: 1,
+            p_values: (&raw const yes).cast(),
             ..vk::LayerSettingEXT::default()
                 .layer_name(LAYER)
                 .setting_name(c"validate_sync")
                 .ty(vk::LayerSettingTypeEXT::BOOL32)
-                .values(&yes)
         }];
         let mut settings = vk::LayerSettingsCreateInfoEXT::default().settings(&settings);
         let layers = [LAYER.as_ptr()];

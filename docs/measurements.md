@@ -7109,30 +7109,82 @@ run before, on a slower machine.
 
 What drawing without wgpu gains (ADR-0400), on 2026-12-27: `crates/uwui-render/tests/canvas_times.rs`, in
 release, on a Ryzen 7 7800X3D and an RX 9070 XT under Mesa's RADV. The canvas is a full 4K screen of an
-application, 1,960 items in 40 draws, glyphs mostly. Four runs of each path, in turn, each pair once the processor
-and the GPU had been quiet for six seconds; other sessions used the machine that night. The middle of the four:
+application, 1,960 items in 40 draws, glyphs mostly. Four runs of each path, in turn, each once the processor
+and the GPU had been quiet for six seconds. The middle of the four:
 
 | | With wgpu | By Vulkan itself |
 |---|---|---|
-| First image, from the program's start of the GPU | 57 ms, from 52 to 61 | 39 ms, from 37 to 43 |
-| At 120 images a second: recorded and submitted | 497 µs, 99 % within 709 | 367 µs, 99 % within 553 |
-| At 120 images a second: the processor's time, an image | 511 µs | 372 µs |
-| Eight images at a time: recorded and submitted | 138 µs | 47 µs |
-| Eight images at a time: the processor's time, an image | 141 µs | 50 µs |
-| Eight images at a time: in all, an image | 155 µs | 75 µs |
-| The GPU's time, an image | 49.9 µs | 52.6 µs |
-| Memory (resident) | 73 MB | 65 MB |
+| First image, from the program's start of the GPU | 29 ms, from 28 to 50 | 22 ms, from 22 to 26 |
+| At 120 images a second: recorded and submitted | 500 µs, 99 % within 674 | 312 µs, 99 % within 400 |
+| At 120 images a second: the processor's time, an image | 510 µs | 318 µs |
+| Eight images at a time: recorded and submitted | 143 µs | 44 µs |
+| Eight images at a time: the processor's time, an image | 148 µs | 47 µs |
+| Eight images at a time: in all, an image | 162 µs | 87 µs |
+| The GPU's time, an image, its pass alone | 50.0 µs | 50.3 µs |
+| Memory (resident) | 65 MB | 57 MB |
 
-- The GPU does nearly the same work by both paths, 5 % more by Vulkan itself, of a cause not looked for. What is
-  gained is the processor's time, a quarter of it when an image is due every 8 ms, two thirds when the queue is
-  kept full.
+- The GPU does the same work by both paths. What is gained is the processor's time, a third of it when an image
+  is due every 8 ms, two thirds when the queue is kept full.
+- On the integrated GPU of the same processor, three runs of each path: the GPU takes 3.02 ms an image by both;
+  the processor, at 120 images a second, 189 µs with wgpu and 67 by Vulkan itself.
 - An image costs more at 120 a second than without a pause: the processor and the GPU slow down between two.
   The GPU's time is read with the queue full alone, since a GPU that waits lowers its clock.
 - Checking each index that the shader reads the store with, which naga does unless asked not to, brought the
   GPU's time by Vulkan to about 65 µs, a fifth more. The canvas writes these indices itself, so the programs
   leave the checks out.
 
-Not measured: a phone, an integrated GPU, and the GPUs of NVIDIA and Intel.
+Where the store lies, on a card that has a memory of its own. The same runs, by Vulkan itself alone: written by the
+processor straight into the card's memory, as it first was; written in the machine's memory and copied by the
+GPU before the pass, as it is; written in the machine's memory and read there by the shader:
+
+| | In the card's | In the machine's, copied | In the machine's, read there |
+|---|---|---|---|
+| At 120 images a second: the processor's time, an image | 383 µs | 318 µs | 314 µs |
+| Eight images at a time: the processor's time, an image | 53 µs | 47 µs | 47 µs |
+| Eight images at a time: in all, an image | 76 µs | 87 µs | 86 µs |
+| The GPU's time, an image, its pass alone | 52.7 µs | 50.3 µs | 62.0 µs |
+| The GPU's time, an image, from before the copy | 52.7 µs | 62.1 µs | 62.0 µs |
+
+- The processor gains 65 µs an image, and the GPU loses about 10: the bytes cross the bus while it waits for them.
+- The copy gains nothing on this card: the GPU takes as long to copy the store as its shader to read it across
+  the bus. It is kept for the cards that read the machine's memory more slowly, none of which was timed.
+- The part of the card's memory that the processor reaches is read more slowly by the shader than the rest: that
+  was the 5 % by which the pass took longer than wgpu's, which copies its store too.
+- An integrated GPU shares the machine's memory: nothing is copied there, and its figures did not change.
+
+Not measured: a phone, and the GPUs of NVIDIA and Intel.
+
+## G2, uwui's windows drawn by Vulkan itself on Linux
+
+What uwui's desktop host gains without wgpu (ADR-0400), on 2026-12-27: its example `application`, in release, on
+a Ryzen 7 7800X3D, in a headless Yuna at 3840x2160 and 240 Hz, the machine quiet. Three rounds of each program
+in turn, of ten starts each. The middle, and the range where it is not nil:
+
+| On the RX 9070 XT | With wgpu | By Vulkan itself |
+|---|---|---|
+| From the program's start to its first image | 48.1 ms, from 45.5 to 49.8 | 42.0 ms, from 41.8 to 42.3 |
+| The processor's time, a frame, while its bar moves | 473 µs, from 471 to 484 | 389 µs, from 388 to 394 |
+| The instructions of the program, a frame | 554,000 | 432,000 |
+| Memory (resident) | 62.4 MB | 55.2 MB |
+| Memory (Pss) | 59.1 MB | 51.8 MB |
+| Memory of the card | 94.3 MB | 76.0 MB |
+| Program, stripped | 19.35 MB | 14.69 MB |
+
+| On the processor's integrated GPU, the host's choice | With wgpu | By Vulkan itself |
+|---|---|---|
+| From the program's start to its first image | 47.8 ms, from 47.8 to 53.2 | 43.3 ms, from 42.1 to 45.6 |
+| The processor's time, a frame, while its bar moves | 240 µs, from 227 to 244 | 151 µs, from 149 to 164 |
+
+- Both show 240 frames a second on the card. The integrated GPU cannot at this size: it shows 194 with wgpu and 191
+  by Vulkan itself, of a cause not looked for, the canvas taking it the same time. At rest, over 10 s, neither
+  draws a frame nor wakes.
+- On the card, most of a frame's time on the processor is a wait for the card. Writing the store into its memory
+  took 151 to 254 µs of a frame, and writing it in the machine's takes under 1; yet the whole frame gained 5 to
+  13 µs alone, for the driver's own writes of its commands into the card's memory then wait instead. With both in
+  the machine's memory (`RADV_PERFTEST=nosam`, a setting of RADV's), a frame takes 162 to 222 µs; with one of the
+  two alone, 371 to 424. That fits a card that sleeps between two frames, and that the first write wakes.
+
+Not measured: a phone, and the GPUs of NVIDIA and Intel.
 
 ## uwui's windows drawn by Direct3D 12 itself, on a hosted Windows without a graphics card
 
@@ -7150,3 +7202,21 @@ then five times each. The middle of the five:
 | The program | 16,193,024 bytes | 10,051,584 bytes |
 
 Both windows, of 720 × 516 pixels, show the same image to the pixel, each time.
+## uwui's windows drawn by Metal itself, on GitHub's virtual Macs
+
+What uwui's desktop host gains without wgpu on macOS (ADR-0400), on 2026-12-27: `uwui-desktop`'s example
+`application`, in release, on GitHub's machines `macos-26` and `macos-15`. Their GPU is a virtual one, which
+passes the work on to the machine's own: these figures say nothing of a real Mac's speed. The program of
+`79e844f2`, by wgpu, and that of `72d92341` ran in turn, once uncounted, then five times each. The middle of the
+five:
+
+| | macOS 26, by wgpu | By Metal itself | macOS 15, by wgpu | By Metal itself |
+|---|---|---|---|---|
+| First image given to macOS, from the program's start | 331.6 ms, from 268.4 to 456.4 | 161.6 ms, from 146.7 to 197.9 | 263.2 ms, from 214.2 to 397.1 | 117.4 ms, from 68.6 to 154.4 |
+| Memory at rest, resident | 81.9 MiB | 76.9 MiB | 61.8 MiB | 55 MiB |
+| Memory at rest, the program's own (footprint) | 20.9 MiB | 18.3 MiB | 19.5 MiB | 14.6 MiB |
+
+On macOS 26, both windows show the same image to the pixel, each of the five times. On macOS 15, some 1,700
+pixels differ, by 5 of 255 at most, and not the same ones each time: all lie on the thin line that macOS draws
+along the window's edge and its round corners, where a single image's pixels already vary by as much from one
+to the next. Within that line, both images are the same.

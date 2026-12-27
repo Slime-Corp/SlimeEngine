@@ -13,27 +13,62 @@ use super::open::{Open, nanoseconds, within};
 use super::{Device, choice};
 use crate::statistics::Reading;
 
-/// What a window's surface offers a GPU.
-#[derive(Clone, Copy)]
+/// What a window's surface offers a GPU that shows images there.
 pub(super) struct Offers {
     surface: vk::SurfaceCapabilitiesKHR,
     present_mode: vk::PresentModeKHR,
+    pub(super) formats: Vec<vk::SurfaceFormatKHR>,
 }
 
 impl Offers {
-    /// What the surface of `window` offers the GPU `physical`.
-    pub(super) fn read(window: &Window, physical: vk::PhysicalDevice) -> Result<Self, vk::Result> {
+    /// What the surface of `window` offers the GPU `physical`, whose queues of the family `family`
+    /// draw: none if they show no image there.
+    pub(super) fn read(
+        window: &Window,
+        physical: vk::PhysicalDevice,
+        family: u32,
+    ) -> Result<Option<Self>, vk::Result> {
         let (surfaces, surface) = (&window.instance.surfaces, window.surface);
-        // SAFETY: the surface and the GPU are the instance's, and a queue of the GPU presents to the
-        // surface: `Device` asked first.
+        // SAFETY: the surface and the GPU are the instance's, and the family one of the GPU's. What the
+        // surface offers is asked once a queue of the GPU is known to present to it.
         unsafe {
-            Ok(Self {
+            if !surfaces.get_physical_device_surface_support(physical, family, surface)? {
+                return Ok(None);
+            }
+            Ok(Some(Self {
                 surface: surfaces.get_physical_device_surface_capabilities(physical, surface)?,
                 present_mode: choice::present_mode(
                     &surfaces.get_physical_device_surface_present_modes(physical, surface)?,
                 ),
-            })
+                formats: surfaces.get_physical_device_surface_formats(physical, surface)?,
+            }))
         }
+    }
+
+    /// What the surface of `window`, a window opened after the device or a surface made again, offers
+    /// the device `open`, which draws images of `format`.
+    ///
+    /// # Errors
+    ///
+    /// Where the device cannot draw into it.
+    pub(super) fn to(open: &Open, window: &Window, format: vk::Format) -> Result<Self, GpuError> {
+        let Some(offers) = Self::read(window, open.physical, open.family)
+            .map_err(|cause| error("the window's surface cannot be read", cause))?
+        else {
+            return Err(GpuError(
+                "the windows' GPU cannot draw into this window".to_owned(),
+            ));
+        };
+        if !offers.formats.contains(&vk::SurfaceFormatKHR {
+            format,
+            color_space: vk::ColorSpaceKHR::SRGB_NONLINEAR,
+        }) {
+            return Err(error(
+                "the window offers not the device's format",
+                format!("{format:?} among {:?}", offers.formats),
+            ));
+        }
+        Ok(offers)
     }
 
     pub(super) fn present_mode(&self) -> vk::PresentModeKHR {
@@ -90,8 +125,17 @@ impl Chain {
         let refused = |cause: vk::Result| Configured::Refused(cause.to_string());
         // On X11, the surface's size is its window's, which changes.
         if !choice::follows_the_images(&self.offers.surface) {
-            match Offers::read(&self.window, self.open.physical) {
-                Ok(offers) => self.offers = offers,
+            let surfaces = &self.window.instance.surfaces;
+            // SAFETY: the surface and the GPU are the instance's, and a queue of the GPU presents to the
+            // surface: it was asked as these offers were read.
+            let read = unsafe {
+                surfaces.get_physical_device_surface_capabilities(
+                    self.open.physical,
+                    self.window.surface,
+                )
+            };
+            match read {
+                Ok(surface) => self.offers.surface = surface,
                 Err(cause) => return self.fail("the window's surface", cause, refused),
             }
         }
@@ -99,7 +143,7 @@ impl Chain {
             return Configured::Late;
         };
         // The one before is destroyed as the new one takes its place: nothing may use it by then.
-        if let Some(old) = &self.images {
+        if let Some(old) = &mut self.images {
             match old.over() {
                 Ok(true) => {}
                 Ok(false) => return Configured::Late,
@@ -195,8 +239,7 @@ impl Chain {
 
     /// Puts `window`, the surface of the same window, in the place of the one before.
     pub(super) fn replace(&mut self, window: Window) -> Result<(), GpuError> {
-        self.offers = Offers::read(&window, self.open.physical)
-            .map_err(|cause| error("the window's surface cannot be read", cause))?;
+        self.offers = Offers::to(&self.open, &window, self.format)?;
         // The old swap chain goes, then its surface, before a swap chain is made on the new one: a window
         // has one at a time.
         self.images = None;
@@ -238,8 +281,8 @@ struct SwapChain {
     handle: vk::SwapchainKHR,
     extent: vk::Extent2D,
     images: Vec<(vk::Image, vk::Semaphore)>,
-    /// What the presents signal once they are over, the oldest first, where the GPU has
-    /// `VK_EXT_swapchain_maintenance1`: "The application can destroy the wait semaphores associated with
+    /// What the presents signal once they are over, the oldest first, where Vulkan
+    /// [tells it](Open::tells_presents): "The application can destroy the wait semaphores associated with
     /// a given presentation operation when at least one of the associated fences is signaled, and can
     /// destroy the swapchain when the fences associated with all past presentation requests referring to
     /// that swapchain have signaled" (`VkSwapchainPresentFenceInfoKHR`).
@@ -309,10 +352,9 @@ impl SwapChain {
         Ok(made)
     }
 
-    /// Whether nothing uses the swap chain anymore, waited for within [`PATIENCE`].
-    fn over(&self) -> Result<bool, vk::Result> {
-        let presents = self.presents.iter().copied();
-        self.open.over(self.last, presents, PATIENCE)
+    /// Whether nothing uses the swap chain anymore, the frames waited for within [`PATIENCE`].
+    fn over(&mut self) -> Result<bool, vk::Result> {
+        self.open.over(self.last, &mut self.presents, PATIENCE)
     }
 
     /// Takes the next image once a frame has room; Vulkan's refusal where the swap chain or its surface
@@ -399,10 +441,7 @@ impl SwapChain {
     fn present(&mut self, image: &Image) -> Result<(), vk::Result> {
         assert!(image.whole, "an image drawn in part is not shown");
         let open = Rc::clone(&self.open);
-        let over = match open.maintenance {
-            Some(_) => Some([self.fence()?]),
-            None => None,
-        };
+        let over = self.fence()?.map(|fence| [fence]);
         let mut tells = vk::SwapchainPresentFenceInfoEXT::default();
         let (drawn, chains, indices) = ([image.drawn], [self.handle], [image.index]);
         let mut info = vk::PresentInfoKHR::default()
@@ -444,10 +483,16 @@ impl SwapChain {
         }
     }
 
-    /// An unsignaled fence, for a present: the oldest one's, if it is over, or a new one. There are
-    /// thus about as many as images, however many are shown.
-    fn fence(&mut self) -> Result<vk::Fence, vk::Result> {
-        let functions = &self.open.functions;
+    /// An unsignaled fence, for a present, where Vulkan tells their end: the oldest one's, if it is
+    /// over, or a new one. There are thus about as many as images, however many are shown: a driver that
+    /// leaves twice as many unsignaled signals none, since an image is given again only once its present
+    /// before is over.
+    fn fence(&mut self) -> Result<Option<vk::Fence>, vk::Result> {
+        let open = &self.open;
+        if !open.tells_presents() {
+            return Ok(None);
+        }
+        let functions = &open.functions;
         if let Some(&oldest) = self.presents.front()
             // SAFETY: the fence is the device's, as every one of these.
             && unsafe { functions.get_fence_status(oldest) }?
@@ -455,19 +500,20 @@ impl SwapChain {
             // SAFETY: as above; it is signaled, so that the present that had it uses it no more.
             unsafe { functions.reset_fences(&[oldest]) }?;
             self.presents.pop_front();
-            return Ok(oldest);
+            return Ok(Some(oldest));
+        }
+        if self.presents.len() >= 2 * self.images.len() {
+            open.forget_presents();
+            return Ok(None);
         }
         // SAFETY: the device is live.
-        unsafe { functions.create_fence(&vk::FenceCreateInfo::default(), None) }
+        unsafe { functions.create_fence(&vk::FenceCreateInfo::default(), None) }.map(Some)
     }
 }
 
 impl Drop for SwapChain {
     fn drop(&mut self) {
-        if !self
-            .open
-            .done_with(self.last, self.presents.iter().copied())
-        {
+        if !self.open.done_with(self.last, &mut self.presents) {
             // The GPU may still use them: they are kept, with the device and the surface.
             std::mem::forget(Rc::clone(&self.window));
             std::mem::forget(Rc::clone(&self.open));
@@ -475,8 +521,8 @@ impl Drop for SwapChain {
         }
         let functions = &self.open.functions;
         // SAFETY: the frames that drew into the images are finished, and the presents that showed them
-        // over, so that nothing uses the swap chain, its semaphores nor its fences; each is the device's,
-        // destroyed once.
+        // over, so that nothing uses the swap chain nor its semaphores; nor its fences, if any is left: the
+        // device is lost then, and has no work anymore. Each is the device's, destroyed once.
         unsafe {
             for (_, drawn) in &self.images {
                 functions.destroy_semaphore(*drawn, None);
@@ -496,15 +542,4 @@ fn semaphore(open: &Open) -> Result<vk::Semaphore, vk::Result> {
         open.functions
             .create_semaphore(&vk::SemaphoreCreateInfo::default(), None)
     }
-}
-
-/// The formats of images that the surface of `window` offers the GPU `physical`.
-pub(super) fn formats(
-    window: &Window,
-    physical: vk::PhysicalDevice,
-) -> Result<Vec<vk::SurfaceFormatKHR>, vk::Result> {
-    let surfaces = &window.instance.surfaces;
-    // SAFETY: the surface and the GPU are the instance's, and a queue of the GPU presents to the
-    // surface: `Device` asked first.
-    unsafe { surfaces.get_physical_device_surface_formats(physical, window.surface) }
 }

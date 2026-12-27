@@ -116,8 +116,9 @@ MIT OR Apache-2.0.
   lost device replaced and a surface given up made again, its window holding its frames meanwhile;
   each window's frame drawn when its pacing says so, its work counted from its own draw, the
   platform's signal asked just before its present, and an image drawn in part not presented, the
-  frame drawn again after a wait that doubles. The interface's list without the person's roots is
-  drawn first, then theirs over it in a pass of its own, where one stands (`Ui::person_frame`).
+  frame drawn again after a wait that doubles, as is one that the GPU failed afterwards. The interface's
+  list without the person's roots is drawn first, then theirs over it in a pass of its own, where one
+  stands (`Ui::person_frame`).
 - Opens its own device (`gpu`) on the first window's raw handles, which draws every window, each
   window a surface of its own on it: on the GPU that uses the least power, each refresh showing the last
   image presented before it (Mailbox, and DXGI's present that waits for no refresh), or each image in
@@ -132,7 +133,8 @@ MIT OR Apache-2.0.
   rustdoc says what such a module gives:
   - `gpu/vulkan`, on Linux: Vulkan, from its version 1.1. Two frames at most are in flight, every
     window's together; each wait for the GPU has a limit, and nothing waits at rest.
-    `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw. With the driver's
+    `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw; one whose driver passed no version of
+    Vulkan's conformance tests comes after all others but the processor. With the driver's
     `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the
     swap chain is made again. In a debug build, Vulkan's validation layer checks every call where it
     is installed: what it says goes to the program's log.
@@ -142,15 +144,18 @@ MIT OR Apache-2.0.
     never takes the place of a GPU that was lost. Two frames, waits and `UWUI_POWER_PREFERENCE` are
     as on Linux. Each window has a swap chain of DXGI's flip model, whose images Windows shows
     without copying them, given a new size in place; while the window is larger than its last image,
-    the window's color fills the rest, and nothing is stretched. No window is translucent: a swap
-    chain made on a window refuses it. In a debug build, Direct3D's debug layer and DXGI's check
-    every call where Windows has them, by its optional feature "Graphics Tools": what they say goes
-    to the program's log.
+    the window's color fills the rest, black on an older Windows (`docs/debt.md`), and nothing is
+    stretched. No window is translucent: a swap chain made on a window refuses it. In a debug build,
+    Direct3D's debug layer and DXGI's check every call where Windows has them, by its optional
+    feature "Graphics Tools": what they say goes to the program's log.
   - `gpu/metal`, on macOS: Metal. Its images come from the layer that the window's view holds, which
     the platform layer makes; one is taken once the GPU has room for a frame, two at most in flight.
     Each wait has a limit but one, for Metal to schedule an image shown with the window's new size.
-    `UWUI_POWER_PREFERENCE=high` has the GPU that drives the main display draw. A frame that fails
-    loses the device, for Metal says a loss by nothing else: the host hears it at its next turn.
+    `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw: one that is not integrated, within the
+    Mac rather than outside it unless the one outside drives the main display. Metal says that a
+    frame failed once the GPU has ended it: the host hears it at its next turn. The device is lost
+    where its GPU was unplugged or closed to the program; for any other reason, a memory too small
+    among them, the frame alone is lost, and drawn again.
 - Writes a trace of its windows' frames, of when each image showed, of the frames that missed
   their refresh, and of each input to present, each event naming its window's target, where
   `UWUI_TRACE` names a file
@@ -229,9 +234,12 @@ debug layer or of DXGI's failing the test where they are installed; on Linux,
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
 `VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
-device lost; on macOS, Metal's half, on layers without a window: the like, images shown within Core
-Animation's transactions too, and a GPU that is late; with `--features agents`, its channel's too, a tool
-of the test's own attached, driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
+device lost; then, on functions that stand in for the driver's (`gpu/vulkan/tests/stand_in.rs`), X11's
+window that has a size of its own, a present refused, a GPU that never answers and a driver that tells no
+present's end; on macOS, Metal's half, on layers without a window: the like, images shown within Core
+Animation's transactions too, a GPU that is late, and one that fails frames, as an object says that stands
+in for their commands; with `--features agents`, its channel's too, a tool of the test's own attached,
+driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
 these tests and those below: a message from it fails the test. The `rest` tests, `test = false`, run the
 example on the display that the environment names, the Wayland compositor of `WAYLAND_DISPLAY`, else the
 X server of `DISPLAY`. The first:

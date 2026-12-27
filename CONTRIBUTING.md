@@ -204,8 +204,7 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   with Metal on macOS, wgpu nowhere
   ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
   variables above, wgpu's, change nothing and no DXC is needed. `UWUI_POWER_PREFERENCE=high` has the
-  fastest GPU draw rather than the one that uses the least power; on macOS, the one that drives the main
-  display. A debug build turns on Vulkan's validation layer, or Direct3D's debug layer and DXGI's, where
+  fastest GPU draw rather than the one that uses the least power. A debug build turns on Vulkan's validation layer, or Direct3D's debug layer and DXGI's, where
   they are installed, and tells what they say by `tracing`; `uwui-desktop`'s tests fail on any message
   of theirs. In `nix develop`, `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names Vulkan's to the program
   or to the tests. On macOS, `MTL_DEBUG_LAYER=1` has Metal check each call, and stop the program at a
@@ -761,16 +760,19 @@ where they differ from those kept, as an artifact named `image-test-failures-win
 `hello`, `headless`, `window`, `offscreen`, `interface`, `widgets`, `scene`, `world` and `application` examples and
 the `hunnawood` game built for Windows, with the sample cooked for `scene` and `world`, the zone
 cooked for the game and `scripts/windows-host-times.ps1`, as an artifact named `slime-examples-windows`, to run by hand on a Windows
-machine. One macOS job, `macos`, runs beside them the tests of uwui's crates, its desktop host with its channel for agents among them, then
-the host's example in a window, some of both again under Metal's validation, then `uwui-render`'s canvas and display lists drawn with Metal, under
-Metal's validation, and compared with the reference images, then the shader kept for Metal, which Apple's compiler writes
-again to the same bytes, on a hosted Mac whose GPU is paravirtual, of macOS 26, and of
-macOS 15 in the weekly run
+machine. Two macOS jobs run beside them, on hosted Macs whose GPU is paravirtual, of macOS 26, and of
+macOS 15 in the weekly run. `macos` runs the tests of uwui's crates but `uwui-render`, its desktop host with
+its channel for agents among them, then the host's example in a window. `macos-metal` runs `uwui-render`'s: its
+canvas and display lists drawn with Metal, under Metal's validation, and compared with the reference images;
+then the desktop host's that draw, again under that validation, and its example in a window
+as its device and its surface are lost; then the shader kept for Metal, which Apple's compiler writes again to
+the same bytes
 ([ADR-0338](docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md),
 [ADR-0342](docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md)).
-A smaller one, `macos-intel`, draws `uwui-render`'s canvas and display lists with Metal on a hosted
-Mac with Intel's processor, of macOS 15, under Metal's validation of calls alone: the one that builds for
-x86_64 on macOS, and whose GPU says that it has a memory of its own.
+A smaller one, `macos-intel`, draws `uwui-render`'s canvas and display lists, and the desktop host's images
+without a window, with Metal on a hosted Mac with Intel's processor, of macOS 15, under Metal's
+validation of calls alone: the one that builds for x86_64 on macOS, and whose GPU says that it has a memory
+of its own.
 GitHub sometimes has no Mac free: after 15 minutes it gives up the job, which fails without having
 run ("not acquired by Runner"); `gh run rerun <id> --failed` asks again.
 Each job that cooks the zone, `check (game)`, `windows (game)` and `windows-release`, keeps

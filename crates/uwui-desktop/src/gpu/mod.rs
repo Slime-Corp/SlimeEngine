@@ -64,6 +64,8 @@
 //!   - `fn last_present(&self) -> Option<u32>` and `fn reading(&self) -> Option<Result<Reading,
 //!     Disjoint>>`: the last present's number, and what the interface tells of the images shown
 //!     (`crate::statistics`); none where it tells nothing.
+//!   - `fn failed(&self) -> bool`, Metal's alone: whether the GPU failed the image presented last, as
+//!     [`Surface::failed`] tells it. Elsewhere a device that fails a frame is lost.
 //! - `Image`: an image taken.
 //!
 //! A chain may be dropped while its frames are in flight, before its device and before its window's
@@ -139,8 +141,7 @@ const PATIENCE: Duration = Duration::from_secs(1);
 const LAST_PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 15 });
 
 /// The environment variable that names which GPU draws, where the machine has several: `low`, the one
-/// that uses the least power, as without it, or `high`, the one that draws the fastest; on macOS, the one
-/// that drives the main display.
+/// that uses the least power, as without it, or `high`, the one that draws the fastest.
 const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
 
 /// Which GPU draws the windows, where several can.
@@ -148,8 +149,7 @@ const PREFERENCE_VARIABLE: &str = "UWUI_POWER_PREFERENCE";
 enum Preference {
     /// The one that uses the least power: an integrated GPU before a discrete one.
     LowPower,
-    /// The one that draws the fastest: a discrete GPU before an integrated one. On macOS, the one that
-    /// drives the main display, whichever it is (`metal::preferred`).
+    /// The one that draws the fastest: a discrete GPU before an integrated one.
     HighPerformance,
 }
 
@@ -494,6 +494,20 @@ impl Surface {
         }
     }
 
+    /// Whether the GPU failed the image that the window shows, by what [`Device::lost`] heard last: told
+    /// once, and the image is to be drawn again.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn failed(&self) -> bool {
+        self.chain.failed()
+    }
+
+    /// Never: a device that fails a frame is lost.
+    #[cfg(not(target_os = "macos"))]
+    #[expect(clippy::unused_self, reason = "Metal's fails a frame and goes on")]
+    pub(crate) fn failed(&self) -> bool {
+        false
+    }
+
     /// Whether the surface is given up, and must be made again ([`Surface::make_again`]).
     pub(crate) fn given_up(&self) -> bool {
         self.given_up.is_some()
@@ -674,7 +688,40 @@ impl Surface {
 
 #[cfg(test)]
 mod tests {
+    use uwui::display::Primitive;
+    use uwui::host::{TargetId, TargetSize};
+    use uwui::tree::{Element, RootSettings, Ui};
+
     use super::*;
+
+    /// An interface of `size` which says a few words, with its fonts, and the list that draws them.
+    pub(super) fn words(size: [u32; 2]) -> (Ui, DisplayList) {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../uwui/tests/fonts/NotoSans.ttf"
+        );
+        let mut fonts = Fonts::new();
+        fonts
+            .register(std::fs::read(path).expect("the test font"))
+            .expect("a font");
+        let mut ui = Ui::new(fonts);
+        let size = TargetSize::new(size, 1.0).expect("a size");
+        ui.set_target_size(TargetId::MAIN, size);
+        let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
+        ui.build(root, 0, |children| {
+            let words = Element::label("A few words");
+            let words = words.style(|style| style.fonts(vec!["Noto Sans".to_owned()]));
+            children.add("words", words, |_| {});
+        });
+        let (list, _) = ui.frame(TargetId::MAIN);
+        // Without a font that has its letters, a text is in the list and draws nothing.
+        let drawn = list.items().iter().any(|item| match &item.primitive {
+            Primitive::Text(text) => text.layout.runs().iter().any(|run| !run.glyphs.is_empty()),
+            _ => false,
+        });
+        assert!(drawn, "the words have glyphs");
+        (ui, list)
+    }
 
     #[test]
     fn the_preference_is_named_low_or_high() {

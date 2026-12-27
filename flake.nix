@@ -103,8 +103,9 @@
           SLIME_LAVAPIPE_ICD = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
 
           # Vulkan's validation layer, which hears the calls that the specification forbids:
-          # scripts/check.sh names its folder (VK_ADD_LAYER_PATH) to the tests of uwui's drawing
-          # alone (ADR-0400), since the engine's wgpu too turns it on wherever it finds it.
+          # scripts/check.sh and scripts/compositors.sh name its folder (VK_ADD_LAYER_PATH) to the
+          # tests of what draws with Vulkan itself alone, uwui's canvas and its desktop host
+          # (ADR-0400), since the engine's wgpu too turns it on wherever it finds it.
           SLIME_VULKAN_LAYERS = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
 
           # Mesa's EGL and glvnd's loader of it, which wgpu's GL backend opens at run time:

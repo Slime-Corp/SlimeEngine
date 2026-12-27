@@ -22,8 +22,8 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 - As many tracks as can advance at once (the owner, 2026-12-24), one session each:
   - Track A, uwui's core: M6d.9a, cut in five
     ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)):
-    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) and M6d.10a1 done; next,
-    [M6d.10a2](stage-6d.md#m6d10a--what-the-move-needs).
+    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) and M6d.10a1 done;
+    [M6d.10a2](stage-6d.md#m6d10a--what-the-move-needs) in progress.
   - Track B, Windows, on hosted machines:
     done to M6d.7c3b and M6d.8, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines).
@@ -35,12 +35,12 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
   - Track E, levels of several files, beside Track D: M6c.6a1 and M6c.6a2a done; next,
     [M6c.6a2b](stage-6c.md#m6c6--levels-of-several-files-and-links).
   - Track G, uwui off wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): G1 in progress, in [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md).
-  - M6d.10a2, D1, M6d.11, M6d.10b and M6d.12 run alone, in order, Track G merging nothing
+  - M6d.10a2 runs beside Track G (the owner, 2026-12-27); then D1, M6d.11, M6d.10b, M6d.12 alone, in order, Track G merging nothing
     ([ADR-0390](adr/0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md)).
   - After M6d.11, beside the others: [T1](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts), the owner's request.
   - Timed measures and shared files: one session at a time.
 - Waiting for the owner: deleting the branches `m6d1b-bench`, `m6d4a-prototype` and
-  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype` and `e1c-prototype`, linked by measurements, the first run by the laptop; the
+  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype`, run by the laptop, and `e1c-prototype`, linked by measurements; the
   [checks by hand](#checks-by-hand-waiting-for-the-owner).
 - Then, beside uwui's stages: Stage 6e's first milestone, Stage 7's systems, and the rest of
   Stage 6c ([`stage-6c.md`](stage-6c.md)), each part that draws an interface after the stage of
@@ -61,7 +61,7 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 | [F1 — Images that never queue up](stage-6d.md#f1--images-that-never-queue-up) | Done |
 | [H1 — Windows' checks by hand, on hosted machines](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) | Done |
 | [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | Done |
-| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 planned |
+| [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 in progress |
 | [D1 — The decisions consolidated](stage-6d.md#d1--the-decisions-consolidated) | Planned |
 | [M6d.11 — The move](stage-6d.md#m6d11--the-move) | Planned |
 | [T1 — The tools, ready for agents that write scripts](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts) | Planned, after M6d.11 |
@@ -154,10 +154,10 @@ names one; the owner keeps what they cannot tell.
 - **Layouts kept, floating and closed panels** (M6c.5e): a layout kept across starts, a panel
   floated, moved and sized by its bar and its corner, closed and opened again where it was, on
   Linux.
-- **Shortcuts on macOS** (M6d.3c1): the editor's menus and sheet of shortcuts in the macOS virtual
-  machine, `⇧⌘Z` and Apple's symbols; ⌘C, ⌘V and ⌘Z, Option and the arrows, and Option typing a
-  character, in a field; Blender's `Alt+A`, whose logical key Option changes; Option alone, which
-  opens the bar of menus.
+- **macOS**, in the virtual machine (M6d.3c1): the editor's menus, shortcuts' sheet, `⇧⌘Z`, Apple's
+  symbols; in a field, ⌘C, ⌘V, ⌘Z, Option with arrows, letters; `Alt+A`; Option alone.
+  On a real Mac, `application`: resized without flash or stretch, 120 Hz, Retina; two GPUs,
+  `UWUI_POWER_PREFERENCE=high` too; an external GPU unplugged, drawing, resting; wide-gamut colors.
 - **Layouts migrated** (M6d.3c2): the editor's layout as kept before 0.7, on Linux, shown as it was at the first start of an editor of 0.7, then kept in
   `<program's name>.layout.kdl`; an editor before 0.7 started after it, which keeps its own.
 - **Input methods as the host's outputs** (M6d.5c1): on the owner's Linux desktop with an input

@@ -2857,9 +2857,8 @@ interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)). `
 its surface made on the window's raw handles, which its platform layer keeps alive until the
 device and its surface are dropped, and every call of its half that speaks Vulkan, on Linux, or
 Direct3D 12 and DXGI, on Windows, or Metal, on macOS (`crates/uwui-desktop/src/gpu`), which its example
-`blank` holds too;
-`uwui-render`, with its features `vulkan`, `d3d12` and `metal`: its calls to Vulkan, to Direct3D 12
-and to Metal, on the device that its host lends; `uwui-windowing`: on Linux, its calls to libxkbcommon, loaded
+`blank` holds too; `uwui-render`, with its features `vulkan`, `d3d12` and `metal`: its calls to Vulkan,
+to Direct3D 12 and to Metal, on the device that its host lends; `uwui-windowing`: on Linux, its calls to libxkbcommon, loaded
 at run time; on Windows, its calls to Win32, its window procedure and the window's state that it
 reaches; on macOS, its calls to AppKit and the main run loop, and the methods of the view, the
 window's delegate and the application's that they call back; for both, the host lent by a pointer to

@@ -5,7 +5,8 @@
 //! It asks for Vulkan 1.1, `VK_KHR_swapchain` and the platform's surface, and no more. Where the
 //! driver has `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back, and the
 //! end of each present is told; without it, the swap chain is made again, and its presents are
-//! waited for as all programs did before.
+//! waited for as all programs did before. So are they once a driver that has it is seen to leave a
+//! present's end untold.
 //!
 //! - `instance`: Vulkan's library and its instance, which outlive a lost device, and the windows'
 //!   surfaces;
@@ -28,6 +29,7 @@ mod swap_chain;
 mod tests;
 mod validation;
 
+use std::collections::VecDeque;
 use std::ffi::CStr;
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
@@ -43,6 +45,7 @@ use uwui_render::vulkan::{
 };
 
 use super::{GpuError, Handles, Preference, error, only_software};
+use choice::Candidate;
 use instance::Window;
 use open::{Chosen, Open};
 use swap_chain::Offers;
@@ -74,13 +77,23 @@ pub(super) struct Device {
     open: Rc<Open>,
 }
 
+/// A GPU of Vulkan 1.1 at least, and what Vulkan tells of it.
+struct Gpu {
+    physical: vk::PhysicalDevice,
+    kind: vk::PhysicalDeviceType,
+    name: String,
+    extensions: Vec<vk::ExtensionProperties>,
+    /// Its driver's name and version, as a crash report tells them.
+    driver: String,
+    /// Whether the driver passed a version of Vulkan's conformance tests, or says nothing of it.
+    conformant: bool,
+}
+
 /// A GPU that can draw into a window, and what the window's surface offers it.
 struct Fit {
     chosen: Chosen,
     format: (vk::Format, TargetFormat),
     offers: Offers,
-    /// Whether the GPU says which driver it has.
-    names_its_driver: bool,
 }
 
 impl Device {
@@ -110,26 +123,31 @@ impl Device {
     ) -> Result<(Self, Chain), GpuError> {
         let instance = Rc::clone(&window.instance);
         let functions = &instance.functions;
-        // SAFETY: the instance is live, and these calls only read what its GPUs are.
-        let gpus = unsafe { functions.enumerate_physical_devices() }
+        // SAFETY: the instance is live, and the call only reads what its GPUs are.
+        let found = unsafe { functions.enumerate_physical_devices() }
             .map_err(|cause| error("the GPUs cannot be listed", cause))?;
-        let told: Vec<_> = gpus
+        let gpus: Vec<_> = found
             .iter()
-            // SAFETY: as above.
-            .map(|&gpu| unsafe { functions.get_physical_device_properties(gpu) })
+            .filter_map(|&physical| Gpu::read(&instance, physical))
             .collect();
-        let kinds: Vec<_> = told.iter().map(|gpu| gpu.device_type).collect();
-        let Some((at, fit)) = preference.first(&kinds, |at| {
-            Fit::of(&window, gpus[at], &told[at]).map(|fit| (at, fit))
+        let candidates: Vec<_> = gpus
+            .iter()
+            .map(|gpu| Candidate {
+                kind: gpu.kind,
+                conformant: gpu.conformant,
+            })
+            .collect();
+        let Some((gpu, fit)) = preference.first(&candidates, |at| {
+            Fit::of(&window, &gpus[at]).map(|fit| (&gpus[at], fit))
         }) else {
             return Err(GpuError(format!(
                 "no GPU can draw into the window with Vulkan 1.1, of the {} found",
-                gpus.len()
+                found.len()
             )));
         };
-        let software = kinds[at] == vk::PhysicalDeviceType::CPU;
+        let software = gpu.kind == vk::PhysicalDeviceType::CPU;
         if hardware && software {
-            return Err(only_software(&text(told[at].device_name_as_c_str())));
+            return Err(only_software(&gpu.name));
         }
         let open = Open::new(&instance, &fit.chosen)?;
         // SAFETY: the two types are one function pointer under two names: `vk::Instance` is a
@@ -151,7 +169,7 @@ impl Device {
         // never.
         let renderer = unsafe { UiRenderer::new(&lent, fit.format.1) }
             .map_err(|cause| error("the interface's renderer cannot be made", cause))?;
-        let described = described(&instance, open.physical, &told[at], fit.names_its_driver);
+        let described = format!("{}, driver {}, Vulkan", gpu.name, gpu.driver);
         tracing::info!(
             gpu = %described,
             format = ?fit.format.0,
@@ -182,25 +200,8 @@ impl Device {
 
     /// The chain of `window`, another one.
     fn chain_of(&self, window: Window) -> Result<Chain, GpuError> {
-        let physical = self.open.physical;
-        let unread = |cause| error("the window's surface cannot be read", cause);
-        if !presents(&window, physical, self.open.family).map_err(unread)? {
-            return Err(GpuError(
-                "the windows' GPU cannot draw into this window".to_owned(),
-            ));
-        }
-        let (format, color_space) = (self.format.0, vk::ColorSpaceKHR::SRGB_NONLINEAR);
-        let offered = swap_chain::formats(&window, physical).map_err(unread)?;
-        if !offered.contains(&vk::SurfaceFormatKHR {
-            format,
-            color_space,
-        }) {
-            return Err(error(
-                "the window offers not the device's format",
-                format!("{format:?} among {offered:?}"),
-            ));
-        }
-        let offers = Offers::read(&window, physical).map_err(unread)?;
+        let format = self.format.0;
+        let offers = Offers::to(&self.open, &window, format)?;
         Ok(Chain::new(&self.open, window, offers, format))
     }
 
@@ -310,7 +311,7 @@ impl Device {
 impl Drop for Device {
     fn drop(&mut self) {
         // The windows' chains are gone: what is left in flight is what they waited for.
-        if self.open.done_with(self.open.last(), None) {
+        if self.open.done_with(self.open.last(), &mut VecDeque::new()) {
             // SAFETY: the GPU has finished every frame, the device is still open, and the renderer is
             // dropped once, here, and not used after.
             unsafe { ManuallyDrop::drop(&mut self.renderer) };
@@ -321,63 +322,93 @@ impl Drop for Device {
     }
 }
 
-impl Fit {
-    /// What makes `physical`, of which Vulkan `told` this, draw into `window`: none if it cannot.
-    fn of(
-        window: &Window,
-        physical: vk::PhysicalDevice,
-        told: &vk::PhysicalDeviceProperties,
-    ) -> Option<Self> {
-        let instance = &window.instance;
-        let name = || text(told.device_name_as_c_str());
+impl Gpu {
+    /// What Vulkan tells of the GPU `physical` of `instance`: none if it draws nothing here.
+    fn read(instance: &Instance, physical: vk::PhysicalDevice) -> Option<Self> {
+        let functions = &instance.functions;
+        // SAFETY: the GPU is the instance's, and the call only reads what it is.
+        let told = unsafe { functions.get_physical_device_properties(physical) };
+        let name = text(told.device_name_as_c_str());
         if told.api_version < vk::API_VERSION_1_1 {
-            tracing::debug!(gpu = name(), "a GPU of Vulkan 1.0 draws nothing");
+            tracing::debug!(gpu = name, "a GPU of Vulkan 1.0 draws nothing");
             return None;
         }
-        Self::read(instance, window, physical).unwrap_or_else(|cause| {
-            tracing::warn!(gpu = name(), %cause, "a GPU does not say what it can draw");
+        // SAFETY: as above.
+        let read = unsafe { functions.enumerate_device_extension_properties(physical) };
+        let extensions = match read {
+            Ok(extensions) => extensions,
+            Err(cause) => {
+                tracing::warn!(gpu = name, %cause, "a GPU does not say what it can draw");
+                return None;
+            }
+        };
+        let mut gpu = Self {
+            physical,
+            kind: told.device_type,
+            name,
+            extensions,
+            driver: format!("{:#x}", told.driver_version),
+            conformant: true,
+        };
+        if gpu.has(khr::driver_properties::NAME) {
+            let mut driver = vk::PhysicalDeviceDriverProperties::default();
+            let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut driver);
+            // SAFETY: the GPU is the instance's, of Vulkan 1.1 at least, and has the extension whose
+            // structure is filled.
+            unsafe { functions.get_physical_device_properties2(physical, &mut properties) };
+            let (its_name, more) = (
+                text(driver.driver_name_as_c_str()),
+                text(driver.driver_info_as_c_str()),
+            );
+            gpu.driver = format!("{its_name} {more}");
+            // The version of the conformance tests that it passed: none is of version 0.
+            gpu.conformant = driver.conformance_version.major != 0;
+        }
+        Some(gpu)
+    }
+
+    /// Whether the GPU has the extension `name`.
+    fn has(&self, name: &CStr) -> bool {
+        self.extensions
+            .iter()
+            .any(|each| each.extension_name_as_c_str() == Ok(name))
+    }
+}
+
+impl Fit {
+    /// What makes `gpu` draw into `window`: none if it cannot.
+    fn of(window: &Window, gpu: &Gpu) -> Option<Self> {
+        Self::read(window, gpu).unwrap_or_else(|cause| {
+            tracing::warn!(gpu = gpu.name, %cause, "a GPU does not say what it can draw");
             None
         })
     }
 
-    fn read(
-        instance: &Instance,
-        window: &Window,
-        physical: vk::PhysicalDevice,
-    ) -> Result<Option<Self>, vk::Result> {
-        let functions = &instance.functions;
-        // SAFETY: the GPU is the instance's, and these calls only read what it is.
-        let (extensions, families) = unsafe {
-            (
-                functions.enumerate_device_extension_properties(physical)?,
-                functions.get_physical_device_queue_family_properties(physical),
-            )
-        };
-        let has = |name: &CStr| {
-            extensions
-                .iter()
-                .any(|each| each.extension_name_as_c_str() == Ok(name))
-        };
-        if !has(khr::swapchain::NAME) {
+    fn read(window: &Window, gpu: &Gpu) -> Result<Option<Self>, vk::Result> {
+        let instance = &window.instance;
+        let (functions, physical) = (&instance.functions, gpu.physical);
+        if !gpu.has(khr::swapchain::NAME) {
             return Ok(None);
         }
+        // SAFETY: the GPU is the instance's, and the call only reads what it is.
+        let families = unsafe { functions.get_physical_device_queue_family_properties(physical) };
         // One family draws and shows: every driver of a desktop has one.
-        let mut family = None;
-        for (at, each) in (0_u32..).zip(&families) {
+        let mut shows = None;
+        for (family, each) in (0_u32..).zip(&families) {
             if each.queue_flags.contains(vk::QueueFlags::GRAPHICS)
-                && presents(window, physical, at)?
+                && let Some(offers) = Offers::read(window, physical, family)?
             {
-                family = Some(at);
+                shows = Some((family, offers));
                 break;
             }
         }
-        let Some(family) = family else {
+        let Some((family, offers)) = shows else {
             return Ok(None);
         };
-        let Some(format) = choice::format(&swap_chain::formats(window, physical)?) else {
+        let Some(format) = choice::format(&offers.formats) else {
             return Ok(None);
         };
-        let maintained = instance.maintained && has(ext::swapchain_maintenance1::NAME) && {
+        let maintained = instance.maintained && gpu.has(ext::swapchain_maintenance1::NAME) && {
             let mut maintenance = vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT::default();
             let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut maintenance);
             // SAFETY: the GPU is the instance's, of Vulkan 1.1, and has the extension whose structure is
@@ -392,48 +423,9 @@ impl Fit {
                 maintained,
             },
             format,
-            offers: Offers::read(window, physical)?,
-            names_its_driver: has(khr::driver_properties::NAME),
+            offers,
         }))
     }
-}
-
-/// Whether the queues of the family `family` of the GPU `physical` show images in `window`.
-fn presents(
-    window: &Window,
-    physical: vk::PhysicalDevice,
-    family: u32,
-) -> Result<bool, vk::Result> {
-    let surfaces = &window.instance.surfaces;
-    // SAFETY: the surface and the GPU are the instance's, and the family one of the GPU's.
-    unsafe { surfaces.get_physical_device_surface_support(physical, family, window.surface) }
-}
-
-/// The GPU `physical`, of which Vulkan `told` this, and its driver, as a crash report tells them.
-fn described(
-    instance: &Instance,
-    physical: vk::PhysicalDevice,
-    told: &vk::PhysicalDeviceProperties,
-    names_its_driver: bool,
-) -> String {
-    let name = text(told.device_name_as_c_str());
-    if !names_its_driver {
-        return format!("{name}, driver {:#x}, Vulkan", told.driver_version);
-    }
-    let mut driver = vk::PhysicalDeviceDriverProperties::default();
-    let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut driver);
-    // SAFETY: the GPU is the instance's, of Vulkan 1.1 at least, and has the extension whose structure
-    // is filled.
-    unsafe {
-        instance
-            .functions
-            .get_physical_device_properties2(physical, &mut properties);
-    }
-    let (its_name, more) = (
-        text(driver.driver_name_as_c_str()),
-        text(driver.driver_info_as_c_str()),
-    );
-    format!("{name}, driver {its_name} {more}, Vulkan")
 }
 
 /// A name that Vulkan gives.

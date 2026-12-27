@@ -6,6 +6,7 @@
 //! edges that it was drawn for, neither stretched nor late. This module gives the layer the rest: the
 //! device, the format, the color space, and the images' size.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use objc2::rc::{Retained, autoreleasepool};
@@ -75,6 +76,8 @@ impl Window {
 pub(in crate::gpu) struct Chain {
     window: Window,
     open: Rc<Open>,
+    /// Whether the GPU failed the image shown last: its frame's own word, until it is told.
+    failed: Rc<Cell<bool>>,
 }
 
 /// An image taken from a window's layer.
@@ -110,6 +113,7 @@ impl Chain {
         Self {
             window,
             open: Rc::clone(open),
+            failed: Rc::default(),
         }
     }
 
@@ -137,6 +141,7 @@ impl Chain {
                 return Taken::Hidden;
             }
             if !self.open.has_room(PATIENCE) {
+                self.open.check_plugged();
                 return Taken::Late;
             }
             let Some(drawable) = self.window.layer.nextDrawable() else {
@@ -158,6 +163,7 @@ impl Chain {
             let Some(frame) = image.drawn else {
                 return;
             };
+            self.failed = Rc::clone(&frame.failed);
             let drawable: &ProtocolObject<dyn MTLDrawable> =
                 ProtocolObject::from_ref(&*image.drawable);
             if self.window.layer.presentsWithTransaction() {
@@ -172,6 +178,12 @@ impl Chain {
                 self.open.commit(frame);
             }
         });
+    }
+
+    /// Whether the GPU failed the image shown last, by what [`Open::lost`] heard last: told once. Of an
+    /// image that another has replaced since, nothing is left to draw again.
+    pub(in crate::gpu) fn failed(&self) -> bool {
+        self.failed.take()
     }
 
     /// Commits the frame drawn into `image`, if any, without showing it, so that the renderer's frames are

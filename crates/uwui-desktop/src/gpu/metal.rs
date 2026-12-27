@@ -3,18 +3,24 @@
 //! `uwui_render::metal`'s contract.
 //!
 //! - `choice`: which GPU draws, in plain values;
-//! - `open`: the device, its two frames in flight, the wait for one of them, and its loss;
+//! - `open`: the device, its two frames in flight, the wait for one of them, how each ended, and the
+//!   device's loss;
 //! - `chain`: a window's images, taken from the Metal layer of its view, shown or given back.
 //!
 //! *One thread* makes every call, AppKit's main one: nothing here is shared, and no call needs a lock.
 //! Nothing of this module runs by itself: no thread, no timer, no block that Metal calls back.
 //!
-//! *A loss.* Metal has no answer that says that a device is lost. A frame that failed says it, once the
-//! GPU has ended it, and the host asks at each of its turns ([`Device::lost`]). Whatever the failure, a
-//! GPU unplugged or closed to the program, work that took too long, a memory too small, the device then
-//! counts as lost and is replaced, so that the window's next image is drawn whole. So does one whose GPU
-//! was unplugged at rest, found as a layer gives no image. Nothing wakes the host for a loss: one that
-//! comes after the last turn is heard at the next one, and the window shows what it has.
+//! *A frame that fails.* Metal says it once the GPU has ended the frame, and the host asks at each of its
+//! turns ([`Device::lost`]). Where the reason may pass, a memory too small or work that took too long, that
+//! frame alone is lost: the renderer takes back what it held before the next draw, and the window that
+//! shows it is drawn again after a wait that grows ([`Chain::failed`]).
+//!
+//! *A loss.* The device is lost, and replaced, where a frame failed because its GPU was unplugged or closed
+//! to the program, for Metal says it by nothing else; or where its GPU is no longer among the Mac's, asked
+//! as the GPU gives no room for a frame, a layer no image, or a frame fails for another reason.
+//!
+//! Nothing wakes the host for either: what comes after its last turn is heard at the next one, and the
+//! window shows what it has.
 //!
 //! *What the GPU still uses.* Each frame's command buffer retains the images and the renderer's objects
 //! that it names until the GPU has ended it. So neither a window nor the device waits for the GPU as it
@@ -41,9 +47,7 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
 use objc2_core_graphics::{CGDirectDisplayCopyCurrentMetalDevice, CGMainDisplayID};
 use objc2_foundation::ns_string;
-use objc2_metal::{
-    MTLCommandBuffer, MTLCommandQueue, MTLCopyAllDevices, MTLCreateSystemDefaultDevice, MTLDevice,
-};
+use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLCopyAllDevices, MTLDevice};
 use raw_window_handle::RawDisplayHandle;
 use uwui::display::DisplayList;
 use uwui::text::Fonts;
@@ -165,8 +169,8 @@ impl Device {
     ///
     /// # Errors
     ///
-    /// When the GPU's memory cannot hold what the frame draws: the image is drawn in part. A device
-    /// lost meanwhile is no error: [`Device::lost`] tells it.
+    /// When Metal gives no commands, or the GPU's memory cannot hold what the frame draws: the image is
+    /// drawn in part, or not at all. A device lost meanwhile is no error: [`Device::lost`] tells it.
     pub(super) fn draw(
         &mut self,
         image: &mut Image,
@@ -176,14 +180,21 @@ impl Device {
         lose: bool,
     ) -> Result<(), GpuError> {
         autoreleasepool(|_| {
-            let Some(commands) = self.open.queue.commandBuffer() else {
-                self.open.lose("Metal gives no command buffer");
-                return Ok(());
-            };
+            for failed in self.open.take_failed() {
+                // SAFETY: the GPU has ended the frame's one command buffer. No draw was told that this
+                // frame or a later one is finished: how they ended was heard since the last one.
+                unsafe { self.renderer.abandon(failed) };
+            }
+            let commands = self
+                .open
+                .queue
+                .commandBuffer()
+                .ok_or_else(|| GpuError("Metal gives no commands for the frame".to_owned()))?;
             commands.setLabel(Some(ns_string!("uwui-desktop frame")));
             let frame = Frame {
                 number: self.open.begin(),
                 commands,
+                failed: Rc::default(),
             };
             let drawn = self
                 .record(image, &frame, fonts, list, true)
@@ -223,9 +234,10 @@ impl Device {
         };
         // SAFETY: the command buffer is of the device's queue, not committed, without an encoder open. It
         // is committed after those of the frames before, unless the device is lost: nothing is drawn
-        // anymore then. The GPU has finished the frames up to `finished`, and none failed. The texture is
-        // the layer's, of the device and the format of the renderer, made to be drawn into, and lives as
-        // long as `image`; the command buffer retains it.
+        // anymore then. The GPU has finished the frames up to `finished`, but those that it failed, which
+        // the renderer abandoned as this draw began: nothing was heard since. The texture is the layer's,
+        // of the device and the format of the renderer, made to be drawn into, and lives as long as
+        // `image`; the command buffer retains it.
         unsafe {
             self.renderer
                 .draw(&context, fonts, list, |_| None, &target)?
@@ -234,25 +246,28 @@ impl Device {
     }
 }
 
-/// The GPU that `preference` prefers, among those that the Mac has now.
+/// The GPU that `preference` prefers, among those that the Mac has now: not Metal's own default, which
+/// wakes the discrete GPU of a Mac that has two.
 fn preferred(preference: Instance) -> Option<Retained<ProtocolObject<dyn MTLDevice>>> {
-    match preference {
-        // Not Metal's own default, which wakes the discrete GPU of a Mac that has two.
-        Instance::LowPower => {
-            let gpus = MTLCopyAllDevices();
-            let kinds: Vec<_> = gpus
-                .iter()
-                .map(|gpu| choice::Kind {
-                    low_power: gpu.isLowPower(),
-                    headless: gpu.isHeadless(),
-                    removable: gpu.isRemovable(),
-                })
-                .collect();
-            let least = choice::least_power(&kinds)?;
-            Some(gpus.objectAtIndex(least))
+    let gpus = MTLCopyAllDevices();
+    let kinds: Vec<_> = gpus
+        .iter()
+        .map(|gpu| choice::Kind {
+            low_power: gpu.isLowPower(),
+            headless: gpu.isHeadless(),
+            removable: gpu.isRemovable(),
+        })
+        .collect();
+    let preferred = match preference {
+        Instance::LowPower => choice::least_power(&kinds),
+        Instance::HighPerformance => {
+            let shows = CGDirectDisplayCopyCurrentMetalDevice(CGMainDisplayID());
+            let shows = shows.and_then(|shows| {
+                let shows = shows.registryID();
+                gpus.iter().position(|gpu| gpu.registryID() == shows)
+            });
+            choice::fastest(&kinds, shows)
         }
-        // The one that drives the display shows its images without a copy to another GPU.
-        Instance::HighPerformance => CGDirectDisplayCopyCurrentMetalDevice(CGMainDisplayID())
-            .or_else(|| MTLCreateSystemDefaultDevice()),
-    }
+    }?;
+    Some(gpus.objectAtIndex(preferred))
 }

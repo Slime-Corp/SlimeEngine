@@ -3,11 +3,14 @@
 //! before the GPU has read the one before each keep their own content; a steady frame makes nothing
 //! but the names of its target; the draws in flight are bounded; a frame never submitted gives back
 //! what it held; each call that Vulkan can refuse, refused in turn, comes out as an error, leaks
-//! nothing, and leaves a renderer that draws.
+//! nothing, and leaves a renderer that draws. What depends on where a draw's items lie runs twice, on
+//! the GPU as it is, then told for a card, whose memory is its own (`common/card.rs`).
 //! Runs on a bare Vulkan device of whatever GPU the machine offers (`common/on_vulkan.rs`), under
 //! the validation layer where it is installed.
 
 mod canvas;
+#[path = "common/card.rs"]
+mod card;
 #[path = "common/images.rs"]
 mod images;
 #[path = "common/on_vulkan.rs"]
@@ -19,6 +22,7 @@ mod scene;
 
 use ash::vk;
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
+use card::{Memory, Through};
 use images::now;
 use interface::{Bare, Renderer, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
@@ -30,6 +34,18 @@ use uwui_render::canvas::{
 use uwui_render::vulkan::MAX_DRAWS_IN_FLIGHT;
 
 const WHOLE: PixelRect = PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32);
+
+/// The machine's GPU as it is, then told for a card.
+const EITHER: [Through; 2] = [|own| own, card::stand_in];
+/// As [`EITHER`], its calls [counted and refused](refusals).
+const EITHER_REFUSED: [Through; 2] = [refusals::stand_in, |own| {
+    refusals::stand_in(card::stand_in(own))
+}];
+
+/// How many times the call `name` is among `calls`.
+fn count(calls: &[&str], name: &str) -> usize {
+    calls.iter().filter(|call| **call == name).count()
+}
 
 /// A canvas that fills the targets with `color`.
 fn filled(color: LinearColor) -> Canvas {
@@ -67,7 +83,14 @@ fn the_validation_layer_hears_two_writes_that_nothing_orders() {
 
 #[test]
 fn frames_recorded_before_the_gpu_reads_the_first_keep_their_own_content() {
-    let Setup { gpu, mut renderer } = Setup::new();
+    for through in EITHER {
+        frames_keep_their_own_content(through);
+    }
+}
+
+fn frames_keep_their_own_content(through: Through) {
+    let gpu = Bare::through(through);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
     let colors = [RED, BLUE, GREY];
     let targets = colors.map(|_| gpu.target("own", SIZE, SIZE, FORMAT));
     // All recorded, then all submitted: a store written again too soon would show in the first.
@@ -264,13 +287,19 @@ impl Scene {
 /// has grown, a draw makes the view and the framebuffer of its target, and reads a time back.
 #[test]
 fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
-    let gpu = Bare::through(refusals::stand_in);
+    let [_, on_a_card] = EITHER_REFUSED.map(copies_of_steady_frames);
+    assert_eq!(on_a_card, 12, "one copy of what each draw reads");
+}
+
+/// Checks twelve steady frames, and gives the copies that they recorded.
+fn copies_of_steady_frames(through: Through) -> usize {
+    let gpu = Bare::through(through);
     let mut renderer = gpu.renderer(FORMAT).expect("made");
     let scene = Scene::new(&gpu);
     let images = [&scene.images[0], &scene.images[1]];
     let target = gpu.target("steady", SIZE, SIZE, FORMAT);
     let mut earlier = None;
-    let (mut calls, mut barriers) = (Vec::new(), 0);
+    let (mut calls, mut barriers, mut copies) = (Vec::new(), 0, 0);
     for frame in 0..24 {
         // Frames of 300 to 700 items, in no order, as an interface's are.
         let canvas = every_kind(300 + frame * 170 % 400, [ImageId(0), ImageId(1)]);
@@ -283,22 +312,18 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
             gpu.submit(earlier);
         }
         gpu.wait_idle();
-        let (called, recorded) = (refusals::take_calls(), refusals::take_barriers());
+        let called = refusals::take_calls();
+        let (turned, copied) = (refusals::take_barriers(), refusals::take_copies());
         if frame >= 12 {
             calls.extend(called);
-            barriers += recorded;
+            barriers += turned;
+            copies += copied;
         }
     }
     gpu.submit(earlier.expect("the last frame"));
-    assert_eq!(
-        calls
-            .iter()
-            .filter(|call| **call == "vkCreateFramebuffer")
-            .count(),
-        12
-    );
+    assert_eq!(count(&calls, "vkCreateFramebuffer"), 12);
     // The blank image is put in its layout by the first frames alone, before one is seen finished.
-    assert_eq!(barriers, 0, "recorded by a steady frame");
+    assert_eq!(barriers, copies, "recorded by a steady frame");
     calls.retain(|call| {
         ![
             "vkCreateImageView",
@@ -308,29 +333,68 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
         .contains(call)
     });
     assert_eq!(calls, [""; 0], "called by a steady frame");
+    copies
 }
 
-/// A store grown for one large canvas is made again, once, for the small ones that follow.
+/// A store grown for one large canvas is made again, once, for the small ones that follow; so is its
+/// copy, on a card.
 #[test]
 fn what_one_large_canvas_took_is_given_back_by_the_next_small_one() {
-    let gpu = Bare::through(refusals::stand_in);
+    for through in EITHER_REFUSED {
+        a_large_canvas_is_given_back(through);
+    }
+}
+
+fn a_large_canvas_is_given_back(through: Through) {
+    let gpu = Bare::through(through);
     let mut renderer = gpu.renderer(FORMAT).expect("made");
     let scene = Scene::new(&gpu);
     let images = [&scene.images[0], &scene.images[1]];
     let target = gpu.target("burst", SIZE, SIZE, FORMAT);
-    let made = [20_000, 200, 100].map(|count| {
-        let canvas = every_kind(count, [ImageId(0), ImageId(1)]);
+    let made = [20_000, 200, 100].map(|items| {
+        let canvas = every_kind(items, [ImageId(0), ImageId(1)]);
         gpu.record(|now| renderer.draw(now, &canvas, &images, &target))
             .expect("drawn");
         gpu.wait_idle();
-        let calls = refusals::take_calls();
-        calls
-            .iter()
-            .filter(|call| **call == "vkAllocateMemory")
-            .count()
+        let copied = refusals::take_copies();
+        let allocated = count(&refusals::take_calls(), "vkAllocateMemory");
+        (allocated, copied)
     });
     // The first one's allocations are the renderer's too, and the slot's.
-    assert_eq!(made[1..], [1, 0]);
+    let [_, (again, copied), (steady, _)] = made;
+    assert_eq!((again, steady), (1 + copied, 0));
+}
+
+/// The processor writes in the machine's memory alone, never across the bus, and the shader reads the
+/// card's alone.
+#[test]
+fn a_card_is_written_in_the_machine_s_memory_and_reads_its_own() {
+    let gpu = Bare::through(card::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    assert_eq!(card::take_allocated(), [Memory::Card], "the blank image");
+    let target = gpu.target("own", SIZE, SIZE, FORMAT);
+    gpu.record(|now| renderer.draw(now, &filled(RED), &[], &target))
+        .expect("drawn");
+    assert_eq!(card::take_allocated(), [Memory::Machine, Memory::Card]);
+}
+
+/// A card draws from the copy of what the processor wrote: the bytes of every canvas are the same, as
+/// a slot grows, is given back, and holds other items.
+#[test]
+fn a_card_draws_the_same_bytes_from_its_copy() {
+    let counts = [30, 3000, 200, 700, 40_000, 5];
+    let [shared, copied] = EITHER.map(|through| {
+        let gpu = Bare::through(through);
+        let mut renderer = gpu.renderer(TextureFormat::Rgba8Unorm).expect("made");
+        let scene = Scene::new(&gpu);
+        counts.map(|items| {
+            let canvas = every_kind(items, [ImageId(0), ImageId(1)]);
+            scene.draw(&mut renderer, &canvas, 2).expect("drawn")
+        })
+    });
+    for ((items, shared), copied) in counts.iter().zip(&shared).zip(&copied) {
+        assert!(shared == copied, "{items} items are drawn otherwise");
+    }
 }
 
 #[test]
@@ -438,7 +502,13 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
 
 #[test]
 fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_draw_is_whole() {
-    let gpu = Bare::through(refusals::stand_in);
+    for through in EITHER_REFUSED {
+        refused_canvases_are_errors(through);
+    }
+}
+
+fn refused_canvases_are_errors(through: Through) {
+    let gpu = Bare::through(through);
     let scene = Scene::new(&gpu);
     // A renderer's first draw, then one that makes the pipeline of windows, and a slot grown to hold
     // more items and more images.

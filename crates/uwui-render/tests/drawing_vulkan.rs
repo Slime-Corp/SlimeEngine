@@ -4,9 +4,14 @@
 //! let go lives as long as a frame reads it, no longer; the copies and the passes wait for one
 //! another; a steady frame makes nothing and copies nothing; each call that Vulkan can refuse, refused
 //! in turn, comes out as an error, leaks nothing, and leaves a renderer that draws the same list whole.
+//! What a draw records is read on the GPU as it is, then on one told for a card, whose memory is its
+//! own (`common/card.rs`).
 //! Runs on a bare Vulkan device of whatever GPU the machine offers (`common/on_vulkan.rs`), under
 //! the validation layer where it is installed.
 
+#[expect(dead_code, reason = "this file reads commands, not allocations")]
+#[path = "common/card.rs"]
+mod card;
 #[path = "common/commands.rs"]
 mod commands;
 mod drawing;
@@ -38,7 +43,8 @@ mod interface {
 use std::sync::Arc;
 
 use ash::vk;
-use commands::{Command, Turn};
+use card::Through;
+use commands::{Bytes, Command, Turn};
 use drawing::{FORMAT, HEIGHT, Setup, WIDTH, emoji, reference, worst};
 use images::now;
 use in_flight::{COLORS_PAGE, Page, holds, read_back, recorded};
@@ -90,7 +96,8 @@ fn a_list_that_draws_nothing_records_nothing_and_leaves_its_glyphs_to_the_next()
 }
 
 /// What a renderer recorded since the last time, but for the barrier of its blank image, which no copy
-/// writes: between two uses by a fragment shader.
+/// writes: between two uses by a fragment shader. But for the copy of what its draw reads too, on a
+/// card, once it checked that the shaders of the draw wait for the whole of it.
 fn recorded_commands() -> Vec<Command> {
     let shader = vk::PipelineStageFlags::FRAGMENT_SHADER;
     let mut commands = commands::take();
@@ -98,6 +105,29 @@ fn recorded_commands() -> Vec<Command> {
         !matches!(command, Command::Barrier { before, after, .. }
             if *before == shader && *after == shader)
     });
+    if let [Command::CopyOfBytes { into, size }, ..] = commands[..] {
+        let waited_for = Bytes {
+            buffer: into,
+            size,
+            accesses: [
+                vk::AccessFlags::TRANSFER_WRITE,
+                vk::AccessFlags::UNIFORM_READ | vk::AccessFlags::SHADER_READ,
+            ],
+        };
+        let Some(Command::Barrier {
+            before,
+            after,
+            images,
+            buffers,
+        }) = commands.get(1)
+        else {
+            panic!("nothing waits for what a draw reads: {commands:?}");
+        };
+        let shaders = vk::PipelineStageFlags::VERTEX_SHADER | shader;
+        assert!([*before, *after] == [vk::PipelineStageFlags::TRANSFER, shaders]);
+        assert!(images.is_empty() && buffers[..] == [waited_for]);
+        commands.drain(..2);
+    }
     commands
 }
 
@@ -113,6 +143,7 @@ fn copied(commands: &[Command], held: (vk::ImageLayout, vk::AccessFlags)) -> (vk
             before: from,
             after: to,
             images: first,
+            ..
         },
         Command::Copy {
             image,
@@ -123,6 +154,7 @@ fn copied(commands: &[Command], held: (vk::ImageLayout, vk::AccessFlags)) -> (vk
             before: then_from,
             after: then_to,
             images: second,
+            ..
         },
         Command::Pass,
     ] = commands
@@ -196,8 +228,17 @@ fn lie_apart(regions: &[vk::BufferImageCopy]) {
 /// would lack: they are read here as they are recorded.
 #[test]
 fn copies_wait_for_the_draws_before_and_the_draws_after_for_them() {
+    let either: [Through; 2] = [commands::stand_in, |own| {
+        commands::stand_in(card::stand_in(own))
+    }];
+    for through in either {
+        copies_and_draws_wait_for_one_another(through);
+    }
+}
+
+fn copies_and_draws_wait_for_one_another(through: Through) {
     let mut fonts = fonts();
-    let Setup { mut ui, gpu } = Setup::on(Bare::through(commands::stand_in), GLYPH_ATLAS_BUDGET);
+    let Setup { mut ui, gpu } = Setup::on(Bare::through(through), GLYPH_ATLAS_BUDGET);
     let [english, arabic, hebrew] =
         [0, 1, 2].map(|at| Arc::new(sentence(&mut fonts, SCRIPTS[at], 1.0)));
     let targets = [(); 4].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
@@ -256,7 +297,17 @@ fn copies_wait_for_the_draws_before_and_the_draws_after_for_them() {
 /// the framebuffer of its target, reads a time back, and records its pass.
 #[test]
 fn a_steady_frame_makes_nothing_copies_nothing_and_rasterizes_nothing() {
-    let gpu = Bare::through(|own| commands::stand_in(refusals::stand_in(own)));
+    let either: [Through; 2] = [
+        |own| commands::stand_in(refusals::stand_in(own)),
+        |own| commands::stand_in(refusals::stand_in(card::stand_in(own))),
+    ];
+    for through in either {
+        steady_frames_make_nothing(through);
+    }
+}
+
+fn steady_frames_make_nothing(through: Through) {
+    let gpu = Bare::through(through);
     let mut called = Vec::new();
     in_flight::a_page_scrolls(gpu, |frame| {
         let (calls, commands) = (refusals::take_calls(), recorded_commands());

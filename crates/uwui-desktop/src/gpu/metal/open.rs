@@ -1,4 +1,5 @@
-//! The open device: its queue, the frames in flight, the wait for the GPU, and its loss.
+//! The open device: its queue, the frames in flight and how each ended, the wait for the GPU, and the
+//! device's loss.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -8,11 +9,11 @@ use std::rc::Rc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
-use objc2::rc::Retained;
+use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::ns_string;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLCopyAllDevices, MTLDevice};
-use uwui_render::metal;
+use uwui_render::{Error, metal};
 
 use super::super::{FRAMES, GpuError};
 
@@ -26,6 +27,8 @@ const PAUSE: Duration = Duration::from_micros(100);
 pub(super) struct Frame {
     pub(super) number: u64,
     pub(super) commands: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
+    /// Whether the GPU failed it, once it has ended: the window that shows it reads it here.
+    pub(super) failed: Rc<Cell<bool>>,
 }
 
 /// An open device, its queue and its frames, numbered in the order in which they are committed.
@@ -36,8 +39,11 @@ pub(super) struct Open {
     in_flight: RefCell<VecDeque<Frame>>,
     /// The last frame begun.
     begun: Cell<u64>,
-    /// The last frame that the GPU has finished with all those before it, none of which failed.
+    /// The last frame that the GPU has finished with all those before it, but the ones that it failed.
     finished: Cell<u64>,
+    /// The frames that the GPU failed, the oldest first, until the renderer takes back what they hold:
+    /// [`FRAMES`] at most, for that comes before the next one is drawn.
+    failed: RefCell<Vec<u64>>,
     lost: Cell<bool>,
 }
 
@@ -56,11 +62,12 @@ impl Open {
             in_flight: RefCell::default(),
             begun: Cell::new(0),
             finished: Cell::new(0),
+            failed: RefCell::default(),
             lost: Cell::new(false),
         }))
     }
 
-    /// Whether the device is lost: nothing more is drawn with it. A frame that failed is heard here.
+    /// Whether the device is lost: nothing more is drawn with it. How the frames ended is heard here.
     pub(super) fn lost(&self) -> bool {
         self.hear();
         self.lost.get()
@@ -73,23 +80,33 @@ impl Open {
         }
     }
 
-    /// Loses the device if its GPU was unplugged from the Mac. A window's layer that gives no image is the
-    /// one sign of it where no frame is in flight, for none is then drawn, whose failure would tell.
+    /// Loses the device if its GPU was unplugged from the Mac: asked wherever the GPU or a window's layer
+    /// does not do what it should, for a frame that says why it failed is not always there to tell.
     pub(super) fn check_plugged(&self) {
+        if !self.device.isRemovable() {
+            return;
+        }
         let own = self.device.registryID();
-        let there = || {
+        let there = autoreleasepool(|_| {
             MTLCopyAllDevices()
                 .iter()
                 .any(|gpu| gpu.registryID() == own)
-        };
-        if self.device.isRemovable() && !there() {
+        });
+        if !there {
             self.lose("its GPU was unplugged");
         }
     }
 
-    /// The last frame that the GPU has finished with all those before it, as the renderer is told it.
+    /// The last frame that the GPU has finished with all those before it, but the ones that it
+    /// [failed](Self::take_failed), as the renderer is told it.
     pub(super) fn finished(&self) -> u64 {
         self.finished.get()
+    }
+
+    /// The frames that the GPU failed since they were last taken, the oldest first. Taken before the next
+    /// draw, none of them, nor any later one, was told to it as finished.
+    pub(super) fn take_failed(&self) -> Vec<u64> {
+        self.failed.take()
     }
 
     /// Begins the next frame: its number.
@@ -128,7 +145,8 @@ impl Open {
         }
     }
 
-    /// Asks Metal how the frames in flight ended, those that have: a frame that failed loses the device.
+    /// Asks Metal how the frames in flight ended, those that have. One that failed loses the device where
+    /// Metal says so, or where its GPU is no longer there; else that frame alone is lost.
     fn hear(&self) {
         let mut in_flight = self.in_flight.borrow_mut();
         while let Some(frame) = in_flight.front() {
@@ -137,7 +155,13 @@ impl Open {
                 Poll::Pending => return,
                 Poll::Ready(Ok(())) if !self.lost.get() => self.finished.set(frame.number),
                 Poll::Ready(Ok(())) => {}
-                Poll::Ready(Err(cause)) => self.lose(cause),
+                Poll::Ready(Err(Error::DeviceLost)) => self.lose(Error::DeviceLost),
+                Poll::Ready(Err(cause)) => {
+                    tracing::warn!(%cause, frame = frame.number, "the GPU failed a frame");
+                    frame.failed.set(true);
+                    self.failed.borrow_mut().push(frame.number);
+                    self.check_plugged();
+                }
             }
             in_flight.pop_front();
         }
