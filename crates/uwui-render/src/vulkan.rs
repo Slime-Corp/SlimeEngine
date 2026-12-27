@@ -18,7 +18,8 @@
 //! timeline semaphore go. It gives [`CanvasRenderer::draw`] a command buffer and the number of its
 //! frame, then submits the command buffer, once. It submits to one queue, in the order in which the
 //! draws were recorded, those of one frame among them: a frame may hold several draws of one renderer,
-//! in one command buffer or several.
+//! in one command buffer or several. While a draw records, no other thread uses its command buffer, nor
+//! the pool that it comes from, nor another command buffer of that pool: Vulkan guards none of them.
 //! The renderer never submits, and takes no queue.
 //!
 //! **Who waits.** The host, if anyone must. It says at each draw, in [`DrawContext::finished`], the
@@ -491,8 +492,9 @@ unsafe fn record(
     };
     // SAFETY: the caller's word for the command buffer and what lives; the commands before the pass
     // are allowed outside one, those within it inside. The framebuffer was made for these passes, and
-    // the area lies within it. Each draw's items lie within the store, whose reads the shader holds to
-    // its length, and its pipeline and sets are bound before it.
+    // the area lies within it. The shader checks none of its reads of the store (`build.rs`): each draw's
+    // items, and the transform that each names, lie within what the canvas wrote there, as its test
+    // `the_shader_reads_nothing_past_the_store` holds. The pipeline and the sets are bound before it.
     unsafe {
         if let Some(times) = pass.times {
             functions.cmd_reset_query_pool(commands, times, 0, 2);

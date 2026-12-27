@@ -7127,7 +7127,7 @@ The two longest passed the 20 minutes aimed at, on two different jobs. In the fi
 twice, 74 s, then no more: the next took 16 min. In the second, sway's, the same builds took 40 % longer than in the
 run before, on a slower machine.
 
-## G1 and G2, uwui's canvas drawn by Vulkan itself, RX 9070 XT
+## uwui's canvas drawn by Vulkan itself, RX 9070 XT
 
 What drawing without wgpu gains (ADR-0400), on 2026-12-27: `crates/uwui-render/tests/canvas_times.rs`, in
 release, on a Ryzen 7 7800X3D and an RX 9070 XT under Mesa's RADV. The canvas is a full 4K screen of an
@@ -7176,7 +7176,7 @@ GPU before the pass, as it is; written in the machine's memory and read there by
 
 Not measured: a phone, and the GPUs of NVIDIA and Intel.
 
-## G2, uwui's windows drawn by Vulkan itself on Linux
+## uwui's windows drawn by Vulkan itself on Linux
 
 What uwui's desktop host gains without wgpu (ADR-0400), on 2026-12-27: its example `application`, in release, on
 a Ryzen 7 7800X3D, in a headless Yuna at 3840x2160 and 240 Hz, the machine quiet. Three rounds of each program

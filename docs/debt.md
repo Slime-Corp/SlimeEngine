@@ -965,7 +965,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **uwui drawn with Metal itself gives no time of the GPU's** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   Apple's GPUs time a pass at the ends of its stages and others between its draws, each to be written apart; CI's Macs, whose device lists no counter, can check neither.
   Until then a host reads the time of its whole command buffer, `GPUStartTime` and `GPUEndTime`; `tests/canvas_times.rs`, which measures by hand on Linux, does not run on a Mac.
-  Followed by Track G ([`PLAN.md`](PLAN.md)).
+  Followed by [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#beside-it-before-stage-1).
 - **uwui drawn with Metal itself has run on GitHub's virtual Macs alone** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   No real card has drawn it, and its speed and its memory are not measured there.
   macOS 15 also runs on Macs with Intel's processors, some with an AMD card whose memory is its own: CI has one with Intel's processor, whose virtual GPU says so of its memory, but which is neither Intel's nor AMD's.
@@ -976,7 +976,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **uwui's desktop host is not told that a GPU outside the Mac is about to go** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   Metal tells it through a block that the program gives it as it lists the GPUs (`MTLCopyAllDevicesWithObserver`): the crate of blocks, `block2`, which ctrlc brings already, would become a dependency of the host's own.
   The host learns that the GPU is gone from the first frame that fails there, or the first image that the window's layer does not give, and draws the next one on another: the frame between shows late, and a window at rest keeps its last image. No machine has shown it. By default the host draws on such a GPU only where it is the last one; with `UWUI_POWER_PREFERENCE=high`, also where it drives the main display, or where the Mac's own are all integrated.
-  Followed by Track G ([`PLAN.md`](PLAN.md)).
+  Followed by [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#beside-it-before-stage-1).
 - **CI turns off one check of Metal's validation of shaders, how textures are used** (`MTL_SHADER_VALIDATION_TEXTURE_USAGE`, `.github/workflows/ci.yml`): in a virtual Mac on macOS 26, it finds fault with every texture that a shader reads, a right program's included (seen on macOS 26.7.3, not on macOS 15), until Apple mends it.
   On the Mac with Intel's processor, that validation is off whole: its virtual GPU gives no argument encoder, with which the validation begins each pass, and the program stops there without a word (macOS 15.7.9).
   The crate's shader is the same on every Mac, and validated on the two others.
@@ -1217,7 +1217,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A window's title set while the program runs does not reach its node: `slime-app` keeps the title it opened with.
   A host that gives `uwui-accesskit`'s tree another interface leaves the window's reader in the one it left, which keeps it until it goes, of 64 at most; `slime-app`'s presentations give one interface for a run ([ADR-0262](adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md)).
   `deny.toml` ignores three advisories of unmaintained crates that the adapter on Linux brings through zbus 5, zvariant, zbus_names and zvariant_derive, which zbus 6 holds: they go once AccessKit's adapter moves to zbus 6.
-  It also ignores a vulnerability of zbus 5, [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), which zbus corrects in 6.9.0 alone: another program of the person's session can cut an application off from its screen readers until it runs again, and do nothing more. It goes the same way; each release looks at it again.
+  It also ignores a vulnerability of zbus 5, [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), which zbus corrects in 6.9.0 alone: another program of the person's session can cut an application off from its screen readers until it runs again, and do nothing more. It goes the same way, or once zbus corrects its version 5 too, [asked on 2026-12-27](https://github.com/z-galaxy/zbus/issues/2264); each release looks at it again.
   Of AccessKit's adapters, in uwui's desktop host, each to be looked at again at AccessKit's next release:
   AT-SPI turned off then on within a few milliseconds is seen as one change: the program comes back on the bus without its windows, until it is turned off again.
   AT-SPI hears neither that a section opens or folds nor what a list to choose from holds ([its issue 824](https://github.com/AccessKit/accesskit/issues/824)); on Linux, a program is named after its executable's file; one object stays on the bus for each window closed while it is read.
@@ -1489,13 +1489,20 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`, `drawing_vulkan.rs`, and `crates/uwui-desktop/src/gpu/vulkan/tests.rs` for the desktop host's device and swap chains), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost, no GPU stayed silent and no driver forgot the end of a present: their answers are imitated.
   On the integrated GPU tried, a Ryzen 7 7800X3D's under RADV, a pixel or a few come out otherwise in about one image in thirty of hundreds of small shapes, in the engine's drawing through wgpu as in uwui's own, and never on an RX 9070 XT nor on lavapipe: the tests that compare such images to the byte fail there now and then. The cause was not looked for.
   The host's way on a driver older than `VK_EXT_swapchain_maintenance1` is tested by leaving the extension aside where the driver has it.
-  Followed by Track G ([`PLAN.md`](PLAN.md), [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  Followed by [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#beside-it-before-stage-1), after [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
+- **A window on uwui's desktop host may stay still for up to 32 s after its lost GPU is back, and that wait was tried on no real loss** ([ADR-0409](adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md)).
+  The host asks for another device after waits that double (`crates/uwui-desktop/src/recovery.rs`), and nothing hastens an attempt: each system has an event of its own that tells a GPU arrived, and none covers every loss.
+  The tests have attempts refused on purpose, on Linux and Windows (`crates/uwui-desktop/tests/rest.rs`, `windows.rs`); no test of the repository does so on a Mac, no driver was updated while an application ran, and no window went from a card to the GPU within the processor.
 - **uwui's desktop host writes the formula of sRGB's encoding again, `slime-color`'s.**
   It gives DXGI the color around a window's image (`crates/uwui-desktop/src/gpu/direct3d/choice.rs`), and does not name that crate: the formula goes there, or to `uwui`, with uwui's own colour ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)).
+- **The canvas's shader cannot be replaced while a program runs, and few of uwui's objects have a name in a captured frame.**
+  Each way of drawing compiles or loads the shader once, as its renderer is made (`crates/uwui-render/src/vulkan.rs`, `d3d12.rs`, `metal.rs`, `webgpu.rs`): who changes it builds the program again. On Linux, Windows and macOS the crate holds no compiler of its WGSL, which would weigh on every program.
+  With Vulkan and Direct3D 12, a tool that captures a frame, as RenderDoc, shows the renderer's objects by their addresses: nothing names them.
+  Followed when somebody works on the shader for long enough to need either.
 - **uwui drawn with the browser's WebGPU itself is tried in Chromium and on the processor alone.**
   Its tests run in CI on SwiftShader (`crates/uwui-render/tests/canvas_webgpu.rs`, `drawing_webgpu.rs`); none runs in Firefox, in Safari, on a phone or on a graphics card, and what a browser refuses is imitated, but for a pipeline that it really refuses.
   Its times on a graphics card are not measured, nor what a page of the atlas copied while frames are in flight costs there.
-  Followed by Track G ([`PLAN.md`](PLAN.md), [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  Followed by [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#beside-it-before-stage-1), after [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
 - **uwui's desktop host takes no image from a program.**
   uwui holds images' keys alone, the program their textures (`crates/uwui-render/src/display_list.rs`); the host gives `uwui-render` none, and its `App` has no way to give one.
   When it takes them, a program gives each with its source, a file or its encoded bytes, which the host decodes and makes again after a lost device, the program told nothing ([ADR-0305](adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md)).

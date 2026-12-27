@@ -1064,8 +1064,8 @@ fn push_f32s(bytes: &mut Vec<u8>, values: &[f32]) {
 mod tests {
     use super::*;
 
-    /// The shader kept for Metal checks none of its reads of the store (`tests/shader_metal.rs`):
-    /// each must lie within what is written.
+    /// Neither the shader made for Vulkan (`build.rs`) nor the one kept for Metal
+    /// (`tests/shader_metal.rs`) checks its reads of the store: each must lie within what is written.
     #[test]
     fn the_shader_reads_nothing_past_the_store() {
         let mut canvas = Canvas::new();

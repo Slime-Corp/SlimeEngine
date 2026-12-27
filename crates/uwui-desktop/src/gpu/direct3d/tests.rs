@@ -24,7 +24,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use windows_sys::w;
 
-use super::super::tests::words;
+use super::super::tests::{one_over_the_other, words};
 use super::super::{Configured, FRAMES, LAST_PATIENCE, Taken};
 use super::debug_layer::TOLD;
 use super::*;
@@ -505,6 +505,35 @@ fn a_window_that_grew_shows_its_image_as_it_was() {
         .take(SIZE[1] as usize)
         .flat_map(|line| &line[..SIZE[0] as usize]);
     assert!(kept.eq(&before), "the image is not as it was");
+}
+
+/// What the person's roots draw comes over what the program draws, which shows around it.
+#[test]
+fn the_persons_list_is_drawn_over_the_programs() {
+    let desk = Desk::new();
+    let window = Window::new();
+    let mut device = desk.open();
+    let mut chain = chain(&device, &window);
+    configure(&device, &mut chain, SIZE);
+    let ([program, person], expected) = one_over_the_other(SIZE);
+    let mut image = take(&device, &mut chain);
+    device
+        .draw(&mut image, desk.ui.fonts(), &program, Some(&person), false)
+        .expect("drawn whole");
+    chain.present(&device, image);
+    let start = Instant::now();
+    loop {
+        let read = on_the_desktop(SIZE);
+        let middle = SIZE[1] / 2 * SIZE[0];
+        let [first, last] = [SIZE[0] / 4, SIZE[0] * 3 / 4].map(|at| read[(middle + at) as usize]);
+        if [first, last] == expected {
+            break;
+        }
+        assert!(
+            start.elapsed() < SLOW,
+            "{first:?} and {last:?} show, not {expected:?}"
+        );
+    }
 }
 
 #[test]

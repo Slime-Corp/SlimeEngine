@@ -125,8 +125,9 @@ pub(crate) struct Requests {
     /// The application asked the window to be brought to the front, or to ask for attention: the
     /// last request made.
     pub(crate) activation: Option<Activation>,
-    /// The application asked the GPU's device lost, on purpose.
-    pub(crate) lose_device: bool,
+    /// The application asked the GPU's device lost, on purpose, and how many attempts to replace it
+    /// fail first.
+    pub(crate) lose_device: Option<u32>,
     /// The application asked the window's surface given up, on purpose.
     pub(crate) lose_surface: bool,
 }
@@ -258,8 +259,15 @@ impl Window {
     /// fourth device lost within five minutes ends the run with
     /// [`EXIT_HOST_FAILED`](crate::EXIT_HOST_FAILED)
     /// (`docs/adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md`).
-    pub fn lose_device(&mut self) {
-        self.requests.lose_device = true;
+    ///
+    /// The first `refusals` attempts to open the new device fail, as while a driver is updated: the
+    /// host makes the first at once, then waits a second, twice as long after each that fails,
+    /// drawing nothing meanwhile, and the application goes on. The seventh that fails, about a minute
+    /// after the loss, ends the run the same way
+    /// (`docs/adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md`).
+    /// Asked while the device is lost already, it does nothing.
+    pub fn lose_device(&mut self, refusals: u32) {
+        self.requests.lose_device = Some(refusals);
     }
 
     /// Gives the window's surface up on purpose after this step, as a surface lost each time it
@@ -556,8 +564,9 @@ pub trait App {
     }
 
     /// The run ends: the last window closed, the application allowed the whole program to close,
-    /// or the host failed, its connection to the compositor broken, or its device or a surface lost
-    /// more often than it makes them again, the windows then perhaps gone. The last call, so that
+    /// or the host failed, its connection to the compositor broken, its device or a surface lost
+    /// more often than it makes them again, or no device replacing a lost one within a minute, the
+    /// windows then perhaps gone. The last call, so that
     /// the application may keep its work; the interface is still whole, every window's roots
     /// included. By default, nothing.
     ///

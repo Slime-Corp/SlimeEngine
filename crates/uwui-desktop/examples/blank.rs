@@ -212,7 +212,7 @@ impl Gpu {
         fonts: &Fonts,
         ask_signal: impl FnOnce() -> Option<u64>,
     ) -> Result<Option<u64>, String> {
-        let image = match self.surface.acquire(&self.device) {
+        let image = match self.surface.acquire(&self.device, false) {
             Ok(Acquired::Image(image)) => image,
             Ok(Acquired::Late | Acquired::Hidden) => return Ok(None),
             Err(Loss::Device) => return Err("the GPU's device is lost".to_owned()),

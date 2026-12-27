@@ -16,7 +16,8 @@
 //! agents did; the application steps once; the
 //! windows that it opened are asked of the layer, those that close told to it and their targets
 //! removed, the last ending the run unless the application stays open; each window's requests are made; a device lost is replaced and
-//! a surface given up made again, within their budget (`recovery`); uwui's frame of each window is
+//! a surface given up made again, within their budget, after waits during which their windows draw
+//! nothing (`recovery`); uwui's frame of each window is
 //! told its title and whether it is solid, where they changed; each window whose pacing says so
 //! draws a frame, its shape given to the layer before its image is taken, the signal asked just
 //! before its present; the screen readers that read a window are told what changed in it
@@ -49,10 +50,10 @@ use uwui_windowing::{
 
 use crate::app::{App, Asked, Look, Window, WindowSettings, Windows};
 use crate::crash::{self, Crashes};
-use crate::gpu::{Acquired, Device, Loss, Surface};
+use crate::gpu::{Acquired, Device, Handles, Loss, Lost, Remade, Surface};
 use crate::pacing::{Judge, Missed, Next, Pacing};
 use crate::readers::{Readers, WindowNode};
-use crate::recovery::{Budget, MAX_RECOVERIES, Remake, WINDOW};
+use crate::recovery::{MAX_RECOVERIES, Remake, Replacement, WINDOW};
 use crate::session::{Session, StartError, Unwound};
 use crate::text_input::{self, Fields, Method};
 use crate::trace::Trace;
@@ -157,7 +158,8 @@ pub(crate) fn run<A: App>(look: Look, settings: WindowSettings, app: A) -> i32 {
         crashes,
         windows: vec![Shown::new(WindowId::FIRST, TargetId::MAIN, judge)],
         device: None,
-        devices: Budget::default(),
+        lost: None,
+        devices: Replacement::default(),
         trace: None,
         failure: None,
         ended: None,
@@ -299,7 +301,10 @@ fn report(what: &str, error: &dyn Error) {
 struct Shown {
     window: WindowId,
     target: TargetId,
-    /// Its surface, from the layer's `opened` until it closes, or until a lost device takes it.
+    /// Whether the layer told it opened, its size known, and so tells it closing.
+    opened: bool,
+    /// Its surface, from the layer's `opened` until it closes, but while a lost device is not
+    /// replaced.
     surface: Option<Surface>,
     pacing: Pacing,
     /// How its images are drawn now.
@@ -319,6 +324,7 @@ impl Shown {
         Self {
             window,
             target,
+            opened: false,
             surface: None,
             pacing: Pacing::judged_by(judge),
             drawn: Drawn {
@@ -360,8 +366,10 @@ struct Host<A> {
     /// The windows' device, from the first window's opening until the last closes; a new one with
     /// the next, for an application that stays open without a window.
     device: Option<Device>,
-    /// The devices that replaced lost ones, within the budget's window.
-    devices: Budget,
+    /// What a lost device leaves until another replaces it: no window draws meanwhile.
+    lost: Option<Lost>,
+    /// When a lost device is replaced.
+    devices: Replacement,
     /// The trace that the environment asks for, from the first window's opening.
     trace: Option<Trace>,
     failure: Option<Failure>,
@@ -477,6 +485,7 @@ impl<A: App> Host<A> {
 
     /// `window` opened, its images drawn at `drawn`: its surface made; the device made with the
     /// first window's, or again where none was open, and the application started with the first.
+    /// While a lost device is not replaced, its surface is made with those of the other windows.
     fn open(
         &mut self,
         layer: &mut Layer<'_>,
@@ -489,22 +498,28 @@ impl<A: App> Host<A> {
         let Some(handles) = layer.raw_handles(window) else {
             return Ok(());
         };
+        let shown = &mut self.windows[at];
+        shown.opened = true;
+        shown.drawn = drawn;
         if let Some(device) = &self.device {
             #[expect(unsafe_code, reason = "the surface draws on the window's raw handles")]
             // SAFETY: the layer keeps the handles live until `closing` returns for the window,
             // which drops its surface, and drops the host before them otherwise.
             let surface = unsafe { device.surface(handles, drawn.pixels) };
-            let surface = match surface {
-                Ok(surface) => surface,
+            match surface {
+                Ok(surface) => shown.surface = Some(surface),
+                // The turn replaces the device, which this found lost, for this window too.
+                Err(_) if device.lost() => {}
                 Err(cause) => {
                     self.failure = Some(Failure::Run(failed("a window's surface", cause)));
                     return Err(Stopped);
                 }
-            };
-            let shown = &mut self.windows[at];
-            shown.surface = Some(surface);
-            shown.drawn = drawn;
+            }
             // Its first frame runs at once, its size given.
+            shown.pacing.host_changed();
+            return Ok(());
+        }
+        if self.lost.is_some() {
             shown.pacing.host_changed();
             return Ok(());
         }
@@ -532,7 +547,6 @@ impl<A: App> Host<A> {
         }
         self.device = Some(device);
         self.windows[at].surface = Some(surface);
-        self.windows[at].drawn = drawn;
         if self.session.is_some() {
             // The application runs already, and had no window: its device went with the last.
             self.windows[at].pacing.host_changed();
@@ -851,7 +865,8 @@ impl<A: App> Host<A> {
             let shown: Vec<TargetId> = self
                 .windows
                 .iter()
-                // Not one whose surface was given up, which shows no mark until it is made again.
+                // Not one whose surface was given up, or lost with its device, which shows no mark
+                // until it is made again.
                 .filter(|shown| shown.surface.is_some() && shown.remake.next().is_none())
                 .map(|shown| shown.target)
                 .filter(|&target| session.windows.get(target).is_some())
@@ -859,20 +874,22 @@ impl<A: App> Host<A> {
             agents.tend(&mut session.ui, &mut session.windows, &shown);
         }
         for shown in &mut self.windows {
-            // Without a device, until the first window opened after a while without one is sized,
-            // its requests wait.
-            if let (Some(window), Some(device)) =
-                (session.windows.get_mut(shown.target), &mut self.device)
-                && make_requests(window, layer, shown, device)
+            if let Some(window) = session.windows.get_mut(shown.target)
+                && make_requests(window, layer, shown, self.device.as_mut())
             {
                 shown.pacing.host_changed();
             }
         }
         let now = layer.now();
-        self.recover(layer, now)?;
+        self.recover(|window| layer.raw_handles(window), now)?;
         self.tell_frames();
         let mut deadline: Option<Instant> = None;
         let mut earlier = |at: Instant| deadline = Some(deadline.map_or(at, |due| due.min(at)));
+        // While a lost device is not replaced, no window has a surface: the next attempt alone wakes
+        // the loop.
+        if let Some(attempt) = self.devices.next() {
+            earlier(attempt);
+        }
         // The agents' requests that this turn's budget left run another at once.
         #[cfg(feature = "agents")]
         if self
@@ -888,7 +905,8 @@ impl<A: App> Host<A> {
                 return Ok(Control::Exit);
             };
             let shown = &mut self.windows[at];
-            // Not sized yet, or closed in this turn: its surface goes at the layer's `closing`.
+            // Not sized yet, its device lost, or closed in this turn: its surface goes at the
+            // layer's `closing`.
             if shown.surface.is_none() || layer.raw_handles(shown.window).is_none() {
                 continue;
             }
@@ -1036,10 +1054,10 @@ impl<A: App> Host<A> {
             });
             for target in closed {
                 if let Some(at) = self.windows.iter().position(|shown| shown.target == target) {
-                    // Its surface goes at the layer's `closing`, before the window; one that the
-                    // platform never sized has none, and no `closing` comes.
+                    // Its surface goes at the layer's `closing`, before the window; for one that the
+                    // platform never sized, no `closing` comes.
                     layer.close(self.windows[at].window);
-                    if self.windows[at].surface.is_none() {
+                    if !self.windows[at].opened {
                         let shown = self.windows.remove(at);
                         self.served.fields.forget(shown.window);
                     }
@@ -1070,63 +1088,40 @@ impl<A: App> Host<A> {
     }
 
     /// Replaces a lost device and makes the surfaces given up again, at `now`, within their budget
-    /// (`crate::recovery`): the first frame after either runs even while its window holds its
+    /// (`crate::recovery`), on the raw handles that `handles` gives of each window open: the first
+    /// frame after either runs even while its window holds its
     /// frames, since the image that the lost device presented may never reach the compositor,
     /// whose signal would then never come. An image that the GPU failed, on a device that goes on, is
     /// drawn again after a wait, and spends nothing of that budget.
     ///
     /// # Errors
     ///
-    /// When the losses pass their budget, or no device replaces the lost one.
-    fn recover(&mut self, layer: &Layer<'_>, now: Instant) -> Result<(), HostError> {
-        let Some(device) = &self.device else {
-            return Ok(());
-        };
-        if device.lost() {
-            if !self.devices.spend(now) {
+    /// When the losses pass their budget, or no device replaces the lost one after every attempt.
+    fn recover(
+        &mut self,
+        handles: impl Fn(WindowId) -> Option<Handles>,
+        now: Instant,
+    ) -> Result<(), HostError> {
+        if self.device.as_ref().is_some_and(Device::lost) {
+            if !self.devices.lost(now) {
                 return Err(HostError(format!(
                     "the GPU's device was lost again after {MAX_RECOVERIES} new ones within {} \
                      minutes",
                     WINDOW.as_secs() / 60
                 )));
             }
-            let Some(lost) = self.device.take() else {
-                return Ok(());
-            };
             // Every surface of the lost device goes first, then the device.
-            let mut remade = Vec::new();
-            let mut on = Vec::new();
-            for (at, shown) in self.windows.iter_mut().enumerate() {
-                if let Some(surface) = shown.surface.take()
-                    && layer.raw_handles(shown.window).is_some()
-                {
-                    remade.push(surface.remade_with());
-                    on.push(at);
-                }
+            for shown in &mut self.windows {
+                shown.surface = None;
             }
-            #[expect(unsafe_code, reason = "the device draws on the windows' raw handles")]
-            // SAFETY: each window's handles stay live until `closing` returns for it, which drops
-            // its surface, and the layer drops the host before them otherwise.
-            let restored = unsafe { lost.restore(&remade) }
-                .map_err(|cause| failed("no new GPU device replaces the lost one", cause))?;
-            let (device, surfaces) = restored;
-            tracing::warn!("the GPU's device was lost; a new one replaces it");
-            if let Some(crashes) = &mut self.crashes {
-                crashes.set_gpu(device.described());
-            }
-            self.device = Some(device);
-            for (at, surface) in on.into_iter().zip(surfaces) {
-                let shown = &mut self.windows[at];
-                shown.surface = Some(surface);
-                // The new device's surface is new too.
-                shown.remake.made();
-                shown.redraw_whole();
-                if let Some(trace) = &mut self.trace {
-                    trace.unanswered(shown.target.0);
-                }
-            }
-            return Ok(());
+            self.lost = self.device.take().map(Device::let_go);
         }
+        if self.lost.is_some() {
+            return self.replace(handles, now);
+        }
+        let Some(device) = &self.device else {
+            return Ok(());
+        };
         for shown in &mut self.windows {
             let Some(surface) = &mut shown.surface else {
                 continue;
@@ -1164,6 +1159,72 @@ impl<A: App> Host<A> {
                         return Err(failed("a window's surface cannot be made again", cause));
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// Asks for a device in place of the lost one, if an attempt is due at `now`, for every window
+    /// open on the raw handles that `handles` gives: the windows closed since the last attempt are
+    /// left out, those opened since taken. Without one, the loss waits for the next to open.
+    ///
+    /// # Errors
+    ///
+    /// When the last attempt fails.
+    fn replace(
+        &mut self,
+        handles: impl Fn(WindowId) -> Option<Handles>,
+        now: Instant,
+    ) -> Result<(), HostError> {
+        let Some(lost) = &mut self.lost else {
+            return Ok(());
+        };
+        let (on, windows): (Vec<usize>, Vec<Remade>) = self
+            .windows
+            .iter()
+            .enumerate()
+            .filter(|(_, shown)| shown.opened)
+            .filter_map(|(at, shown)| {
+                let remade = Remade {
+                    handles: handles(shown.window)?,
+                    size: shown.drawn.pixels,
+                };
+                Some((at, remade))
+            })
+            .unzip();
+        if windows.is_empty() {
+            lost.close();
+            self.devices.start_again();
+            return Ok(());
+        }
+        let replaced = self.devices.attempt(now, || {
+            #[expect(unsafe_code, reason = "the device draws on the windows' raw handles")]
+            // SAFETY: each window's handles, which the layer gave in this turn, stay live until
+            // `closing` returns for it, which drops its surface, and the layer drops the host before
+            // them otherwise.
+            unsafe {
+                lost.replace(&windows)
+            }
+        });
+        let Some((device, surfaces)) =
+            replaced.map_err(|cause| failed("no new GPU device replaces the lost one", cause))?
+        else {
+            return Ok(());
+        };
+        tracing::warn!("the GPU's device was lost; a new one replaces it");
+        if let Some(crashes) = &mut self.crashes {
+            crashes.set_gpu(device.described());
+        }
+        self.lost = None;
+        self.device = Some(device);
+        for (at, surface) in on.into_iter().zip(surfaces) {
+            let shown = &mut self.windows[at];
+            shown.surface = Some(surface);
+            // The new device's surface is new too.
+            shown.remake.made();
+            shown.redraw_whole();
+            if let Some(trace) = &mut self.trace {
+                trace.unanswered(shown.target.0);
             }
         }
         Ok(())
@@ -1272,8 +1333,8 @@ impl<A: App> Host<A> {
             shown.drawn = drawn;
             surface.resize(drawn.pixels);
         }
-        surface.set_translucent(shape.is_some_and(|shape| shape.translucent()));
-        let image = match surface.acquire(device) {
+        let translucent = shape.is_some_and(|shape| shape.translucent());
+        let image = match surface.acquire(device, translucent) {
             Ok(Acquired::Image(image)) => image,
             // No image now: tried again a signal's wait later, rather than at once.
             Ok(Acquired::Late) => {
@@ -1373,20 +1434,21 @@ fn asks_from_outside(happened: &WindowHappened) -> bool {
 
 /// Makes the requests of `window` that the application made, on the layer's window of `shown`:
 /// whether an image must follow to apply one, as the platform says. The losses asked on purpose
-/// are made on `device` and on the window's surface: the surface's at once, the device's in the
-/// next frame's draw.
+/// are made on `device` and on the window's surface, where there is one: the surface's at once, the
+/// device's in the next frame's draw.
 fn make_requests(
     window: &mut Window,
     layer: &mut Layer<'_>,
     shown: &mut Shown,
-    device: &mut Device,
+    device: Option<&mut Device>,
 ) -> bool {
     let requests = window.take_requests();
     let on = shown.window;
-    // A device is lost in a frame's draw, which must follow.
-    let mut image = requests.lose_device;
-    if requests.lose_device {
-        device.lose_at_next_draw();
+    let mut image = false;
+    if let (Some(refusals), Some(device)) = (requests.lose_device, device) {
+        device.lose_at_next_draw(refusals);
+        // A device is lost in a frame's draw, which must follow.
+        image = true;
     }
     if requests.lose_surface
         && let Some(surface) = &mut shown.surface
@@ -1620,10 +1682,11 @@ fn frame_of(configured: &Configured, solid: bool) -> WindowFrame {
 
 /// Whether the frame that uwui draws for `shown` is solid, without margins, shadow or rounded
 /// corners: on an adapter that draws on the processor, the lowest tier, unless `shadow_forced`;
-/// where the window's surface offers no premultiplied alpha, or has none yet; without a device.
+/// where the window's surface offers no premultiplied alpha, or has none yet. Without a device, as it
+/// was last told, for the one that replaces a lost one most often answers the same; solid at first.
 fn solid_frame(device: Option<&Device>, shown: &Shown, shadow_forced: bool) -> bool {
     let Some(device) = device else {
-        return true;
+        return shown.frame.as_ref().is_none_or(|frame| frame.solid);
     };
     (device.software() && !shadow_forced)
         || !shown
@@ -1806,7 +1869,8 @@ mod tests {
             crashes: None,
             windows: Vec::new(),
             device: None,
-            devices: Budget::default(),
+            lost: None,
+            devices: Replacement::default(),
             trace: None,
             failure: None,
             ended: None,
@@ -1840,6 +1904,100 @@ mod tests {
     }
 
     const FIRST: WindowId = WindowId::FIRST;
+
+    /// A host whose windows of `windows` are open and wait for a device in place of one lost at 0 s,
+    /// which the first `refusals` attempts do not give.
+    fn without_its_device(windows: &[WindowId], refusals: u32) -> Host<Calls> {
+        let mut host = started(&Rc::default());
+        for (&window, target) in windows.iter().zip(0..) {
+            let mut shown = Shown::new(window, TargetId(target), Judge::Signal);
+            shown.opened = true;
+            host.windows.push(shown);
+        }
+        host.lost = Some(Lost::refused(refusals));
+        assert!(host.devices.lost(Instant::from_nanos(0)));
+        host
+    }
+
+    /// The raw handles of any window: those of none, since every attempt is refused before it reads
+    /// them.
+    fn nowhere(_: WindowId) -> Option<Handles> {
+        use raw_window_handle::{
+            RawDisplayHandle, RawWindowHandle, WebDisplayHandle, WebWindowHandle,
+        };
+        Some((
+            RawDisplayHandle::Web(WebDisplayHandle::new()),
+            RawWindowHandle::Web(WebWindowHandle::new(1)),
+        ))
+    }
+
+    /// A driver that never comes back: the host wakes for each attempt alone, and the run ends with
+    /// the last one's error.
+    #[test]
+    fn a_device_that_never_comes_back_ends_the_run_with_its_error() {
+        let mut host = without_its_device(&[FIRST], u32::MAX);
+        let mut now = Instant::from_nanos(0);
+        let mut wakes = 0;
+        let ended = loop {
+            if let Err(ended) = host.recover(nowhere, now) {
+                break ended;
+            }
+            assert!(host.device.is_none() && host.windows[0].surface.is_none());
+            now = host.devices.next().expect("another attempt comes");
+            wakes += 1;
+        };
+        assert_eq!((wakes, now), (6, Instant::from_nanos(63_000_000_000)));
+        assert_eq!(
+            ended.to_string(),
+            "no new GPU device replaces the lost one: the application has this attempt refused"
+        );
+    }
+
+    /// A window closed while the device is lost is left out of the next attempt, and once the last one
+    /// closed, nothing is asked for nor ends the run, however long it lasts, until another opens.
+    #[test]
+    fn a_window_closed_while_the_device_is_lost_asks_for_none() {
+        let second = FIRST.next();
+        let mut host = without_its_device(&[FIRST, second], u32::MAX);
+        let asked = RefCell::new(Vec::new());
+        let handles = |window| {
+            asked.borrow_mut().push(window);
+            nowhere(window)
+        };
+        let at = |second: u64| Instant::from_nanos(second * 1_000_000_000);
+        host.recover(handles, at(0)).expect("it waits");
+        assert_eq!(asked.take(), [FIRST, second]);
+        host.closing(FIRST);
+        host.recover(handles, at(1)).expect("it waits");
+        assert_eq!(asked.take(), [second]);
+        assert_eq!(host.devices.next(), Some(at(3)));
+        // The other one closes, asked first: the layer gives its handles no more.
+        host.recover(|_| None, at(2)).expect("it waits");
+        assert_eq!(host.devices.next(), None, "nothing wakes the host");
+        host.closing(second);
+        for hour in 1..8 {
+            host.recover(handles, at(hour * 3600)).expect("it goes on");
+            assert_eq!(host.devices.next(), None);
+        }
+        // Another is asked for, which no attempt is made for before the platform sized it.
+        host.windows
+            .push(Shown::new(second.next(), TargetId(2), Judge::Signal));
+        host.recover(handles, at(36_000)).expect("it goes on");
+        assert_eq!((asked.take(), host.devices.next()), (Vec::new(), None));
+        host.windows[0].opened = true;
+        host.recover(handles, at(36_001)).expect("it waits");
+        assert_eq!(asked.take(), [second.next()]);
+        assert_eq!(host.devices.next(), Some(at(36_002)));
+    }
+
+    /// The interface is not laid out anew, without its frame's margins, for a device that comes back.
+    #[test]
+    fn a_frame_stays_as_it_was_while_the_device_is_lost() {
+        let mut shown = Shown::new(FIRST, TargetId::MAIN, Judge::Signal);
+        assert!(solid_frame(None, &shown, false), "solid before any device");
+        shown.frame = Some(WindowFrame::new(""));
+        assert!(!solid_frame(None, &shown, false));
+    }
 
     fn moved(at: u64, x: f32) -> (EventTime, WindowId, Given) {
         (

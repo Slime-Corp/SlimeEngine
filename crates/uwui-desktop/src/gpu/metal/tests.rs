@@ -10,14 +10,15 @@ use objc2::{AnyThread, DefinedClass, define_class, msg_send};
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceSRGB};
 use objc2_foundation::NSError;
 use objc2_metal::{
-    MTLCommandBufferError, MTLCommandBufferErrorDomain, MTLCommandBufferStatus, MTLDrawable,
-    MTLEvent, MTLPixelFormat, MTLSharedEvent, MTLTexture,
+    MTLBlitCommandEncoder, MTLBuffer, MTLCommandBufferError, MTLCommandBufferErrorDomain,
+    MTLCommandBufferStatus, MTLCommandEncoder, MTLDrawable, MTLEvent, MTLOrigin, MTLPixelFormat,
+    MTLResourceOptions, MTLSharedEvent, MTLSize, MTLTexture,
 };
 use objc2_quartz_core::{CAMetalLayer, CATransaction};
 use uwui::tree::Ui;
 use uwui_render::metal::MAX_DRAWS_IN_FLIGHT;
 
-use super::super::tests::words;
+use super::super::tests::{one_over_the_other, words};
 use super::super::{Configured, FRAMES, PATIENCE, Taken};
 use super::*;
 
@@ -246,6 +247,65 @@ fn at_most_two_frames_are_in_flight() {
     }
     assert!(all_end(&device));
     assert_eq!((device.open.in_flight(), device.open.finished()), (0, 40));
+}
+
+/// What the person's roots draw comes over what the program draws, which shows around it.
+#[test]
+fn the_persons_list_is_drawn_over_the_programs() {
+    let words = Words::new();
+    let layer = CAMetalLayer::new();
+    // The host's images are for drawing alone; this one is copied too.
+    layer.setFramebufferOnly(false);
+    let (mut device, mut chain) = open_on(layer);
+    configure(&device, &mut chain, SIZE);
+    let ([program, person], expected) = one_over_the_other(SIZE);
+    let mut image = take(&device, &mut chain);
+    device
+        .draw(&mut image, words.ui.fonts(), &program, Some(&person), false)
+        .expect("drawn whole");
+    let [width, height] = SIZE.map(|side| side as usize);
+    let read = device
+        .open
+        .device
+        .newBufferWithLength_options(4 * width * height, MTLResourceOptions::StorageModeShared)
+        .expect("made");
+    let commands = &image.drawn.as_ref().expect("just drawn").commands;
+    let copy = commands.blitCommandEncoder().expect("made");
+    let (origin, size) = (
+        MTLOrigin { x: 0, y: 0, z: 0 },
+        MTLSize {
+            width,
+            height,
+            depth: 1,
+        },
+    );
+    // SAFETY: the buffer holds four bytes for each pixel of the image, row after row, and both live until
+    // the GPU has ended the frame, which is waited for below.
+    unsafe {
+        copy.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage(
+            &image.texture(),
+            0,
+            0,
+            origin,
+            size,
+            &read,
+            0,
+            4 * width,
+            4 * width * height,
+        );
+    }
+    copy.endEncoding();
+    chain.discard(image);
+    assert!(all_end(&device));
+    // SAFETY: the buffer's bytes, whole and never empty, which the GPU has ended writing.
+    let pixels = unsafe {
+        std::slice::from_raw_parts(read.contents().cast::<[u8; 4]>().as_ptr(), width * height)
+    };
+    let [first, last] = [width / 4, width * 3 / 4].map(|at| {
+        let [b, g, r, _] = pixels[height / 2 * width + at];
+        [r, g, b]
+    });
+    assert_eq!([first, last], expected);
 }
 
 #[test]

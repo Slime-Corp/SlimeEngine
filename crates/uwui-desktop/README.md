@@ -63,8 +63,10 @@ It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
   - `recovery`: the budgets within which it makes a lost device and a lost surface again, the
     engine's, adapted
     ([ADR-0264](../../docs/adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md),
-    [ADR-0305](../../docs/adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md)):
-    a device replaced at once, a surface given up made again after a wait or at once when its
+    [ADR-0305](../../docs/adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md),
+    [ADR-0409](../../docs/adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md)):
+    a device replaced at once, or after waits that double where none opens, for about a minute; a
+    surface given up made again after a wait or at once when its
     window changes, each window's surface within a budget of its own; past the budgets, the run
     ends.
   - `session`: the application's run, its interface and its windows, in the order of its calls:
@@ -125,9 +127,15 @@ It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
   turn where the surface offers that alone (Fifo). It draws each frame's display list with
   `uwui-render` into the window's image. A lost device is replaced through the same instance of the
   graphics interface, every surface and every object of the old one gone first, each window's surface
-  made again on the new one.
+  made again on the new one. Where none opens, as while a driver is updated, the windows stay open and
+  draw nothing: one wake for each attempt, through an instance of its own, while the application, the
+  person's input and the system's questions go on
+  ([ADR-0409](../../docs/adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md)).
+  A window opened meanwhile is drawn with the others. A GPU on the processor never takes the place of a
+  card.
   The device goes with the last window of an application that stays open; the next window opened makes
-  another. `gpu` holds what is the same on every graphics interface, and one module below it calls the
+  another. `gpu` holds what is the same on every graphics interface, the rules of a window's surface
+  among it (`gpu/upkeep`): when it is configured, made again or given up. One module below it calls the
   system's, chosen as the crate is built
   ([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)); its
   rustdoc says what such a module gives:
@@ -226,17 +234,22 @@ application with a token of its own.
 
 ## Tests
 
-`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window; on Windows,
+`cargo test -p uwui-desktop` runs the core's tests, on every platform, without a window: among them, the
+rules of a window's surface, on a stand-in for its chain, and those of a lost device, on an adapter that
+comes back at the third attempt, or never; on Windows,
 Direct3D 12's half too, on small windows that the tests open, drawn by the GPU, else by WARP: two frames
-at most in flight, an image given back, a window resized and the color around its images, several
+at most in flight, the person's list over the program's, an image given back, a window resized and the
+color around its images, several
 windows, a swap chain made again, a device lost and a GPU that never answers, any message of Direct3D's
 debug layer or of DXGI's failing the test where they are installed; on Linux,
 Vulkan's half too, on surfaces without a window (`VK_EXT_headless_surface`), each test with
-`VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, an image given back, a
+`VK_EXT_swapchain_maintenance1` and without it: two frames at most in flight, the person's list over the
+program's, an image given back, a
 window resized, made translucent and closed while its frames are drawn, several windows, a surface and a
 device lost; then, on functions that stand in for the driver's (`gpu/vulkan/tests/stand_in.rs`), X11's
-window that has a size of its own, a present refused, a GPU that never answers and a driver that tells no
-present's end; on macOS, Metal's half, on layers without a window: the like, images shown within Core
+window that has a size of its own, a present refused, a GPU that never answers, a driver that tells no
+present's end, and a lost device replaced, by the processor only where the processor drew; on macOS,
+Metal's half, on layers without a window: the like, images shown within Core
 Animation's transactions too, a GPU that is late, and one that fails frames, as an object says that stands
 in for their commands; with `--features agents`, its channel's too, a tool of the test's own attached,
 driving, waiting and refused. `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` puts Vulkan's validation layer under
@@ -249,7 +262,12 @@ and at rest again; its field clicked, `s` and `a`
 typed, and the row that *Add* makes named `sa`, at rest again; then ended by SIGTERM through its
 closing. The second: its device lost
 on purpose, then its surface, each followed by a new swap chain's image, then at rest; two devices
-more replaced, and the fourth ending the run with `EXIT_HOST_FAILED`, the application stopped. The
+more replaced, and the fourth ending the run with `EXIT_HOST_FAILED`, the application stopped. One
+more gives the first of two windows' surface up, then loses the device before that surface is made
+again: both windows are drawn again. Two
+more have the first attempts to replace the device fail: at rest between two attempts, answering, a
+window closed and another opened meanwhile, then drawn again; and closed when asked, no device ever
+back. The
 third: the window drawn at the scale that the compositor prefers, and the start's token of
 activation passed on. The fourth: a panic in its step ending the run with `EXIT_PANICKED`, neither
 `stop` called nor the application dropped, its crash report written and its marker left; the next
@@ -303,7 +321,7 @@ drawn while the button is held, from within Win32's modal loop of the resize, do
 size and no smaller; Ctrl+Break during such a drag ending the run, the button still held; closed
 by `WM_CLOSE`, as the close button asks, and by Ctrl+Break, each through its closing; its device
 then its surface lost, each drawn again, then at rest; the same losses while the window changes its
-size; two windows at rest, the first closed, a
+size; a device back at the fourth attempt, the example answering meanwhile; two windows at rest, the first closed, a
 command and Ctrl+Break still reaching the program; the second dragged by its title, each step
 made longer than a refresh, both drawing
 while the button is held still, then closed within its drag, the first drawing on; both held under

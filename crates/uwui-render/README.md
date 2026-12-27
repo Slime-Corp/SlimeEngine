@@ -44,8 +44,8 @@ canvas with images. The first lines of `src/display_list.rs` say in which order.
 
 - With Vulkan, Direct3D 12 and Metal, `display_list.rs` and `atlas.rs`, in `src/vulkan`, `src/d3d12`
   and `src/metal`, record the copies into the host's commands. An interface that records so counts on
-  no frame before its own, since a host may drop one: `src/atlas/recorded.rs` holds that rule, for all
-  of them.
+  no frame before its own, since a host may drop one, and keeps the texture of a page let go while a
+  frame may read it: `src/atlas/recorded.rs` holds both rules, for all of them.
 - With WebGPU, `src/webgpu/display_list.rs` writes through the device's queue, at once. Draws
   recorded and not submitted yet would show what is written so: when a glyph takes the room of one
   that they may read, its page goes on in a copy, and they keep the page as it was.
@@ -165,20 +165,23 @@ on every interface with the same expected values, and on the engine's bridge, in
 tests, which hold the same files. They are async functions, for a browser gives what it draws by a
 promise; a native interface has it at once, which `tests/common/shared.rs` sees to. For the canvas:
 
-- `tests/canvas_vulkan.rs` holds them on Vulkan, whose device `tests/common/on_vulkan.rs` opens with
-  ash, beside its contract's: frames in flight, a steady frame's allocations, and each call that
-  Vulkan can refuse, refused in turn by functions that stand in for the driver's
+- `tests/canvas/in_flight.rs` holds what the contracts of Vulkan, Direct3D 12 and Metal all say of the
+  frames: those in flight each keep their own content, the draws in flight are bounded, a frame never
+  submitted takes nothing from the others;
+- `tests/canvas_vulkan.rs` holds both files on Vulkan, whose device `tests/common/on_vulkan.rs` opens
+  with ash, beside its own contract's: a steady frame's allocations, and each call that Vulkan can
+  refuse, refused in turn by functions that stand in for the driver's
   (`tests/common/refusals.rs`). Where Vulkan's validation layer, `VK_LAYER_KHRONOS_validation`, is
   installed, it checks every call, its synchronization included, and any message fails the test;
   `scripts/check.sh` names its folder to the loader by `VK_ADD_LAYER_PATH`, from the development
   shell's `SLIME_VULKAN_LAYERS`;
-- `tests/canvas_d3d12.rs` holds them on Direct3D 12, on Windows, whose device
+- `tests/canvas_d3d12.rs` holds both files on Direct3D 12, on Windows, whose device
   `tests/common/on_d3d12.rs` opens, beside its contract's, as Vulkan's: `tests/common/refusals_d3d12.rs`
   is a device that refuses each call in turn; a device is removed on purpose; and a canvas is drawn into
   a buffer of a window's, as DXGI makes it. They need Direct3D's debug layer, which Windows installs with
   its optional feature "Graphics Tools", and fail without it: it checks every call, and what the shaders
   read as they run (its GPU-based validation), and any message, a warning too, fails the test;
-- `tests/canvas_metal.rs` holds them on Metal, whose device `tests/common/on_metal.rs` opens with
+- `tests/canvas_metal.rs` holds both files on Metal, whose device `tests/common/on_metal.rs` opens with
   objc2-metal, beside its contract's, the same as Vulkan's: the calls are refused by an object that
   stands in front of Metal's (`tests/common/refusals_metal.rs`). Metal's validation layer checks
   every call and stops the program at the first that is wrong, or that sets what is set already or
@@ -187,12 +190,12 @@ promise; a native interface has it at once, which `tests/common/shared.rs` sees 
   test. In a virtual Mac on macOS 26, that one finds fault with every texture read:
   `MTL_SHADER_VALIDATION_TEXTURE_USAGE=0` turns that one check off, as CI does. On GitHub's Macs with
   Intel's processors, it stops the program at the first pass, without a word: it is left off there;
-- `tests/canvas_webgpu.rs` holds them on the browser's WebGPU, whose device `tests/common/on_webgpu.rs`
-  opens, beside its contract's: frames in flight, a steady frame that makes nothing, each object that
-  the browser can refuse, refused in turn by a device that stands in for the browser's
-  (`tests/common/stand_in.js`), renderers dropped that their device does not keep, a device lost, one
-  that gives too little, and objects that are not what they are said to be. An error that the browser
-  tells the device alone fails the test.
+- `tests/canvas_webgpu.rs` holds `tests/canvas/mod.rs` on the browser's WebGPU, whose device
+  `tests/common/on_webgpu.rs` opens, beside its contract's: frames in flight, a steady frame that
+  makes nothing, each object that the browser can refuse, refused in turn by a device that stands in
+  for the browser's (`tests/common/stand_in.js`), renderers dropped that their device does not keep,
+  a device lost, one that gives too little, and objects that are not what they are said to be. An
+  error that the browser tells the device alone fails the test.
 
 For display lists, whose tests draw texts in every writing system, images, a tree of elements and a
 window's frame, in atlases with room and without:
@@ -237,7 +240,7 @@ browser opens no file. `gpu.js` is checked by the browser's tests alone, no comp
 function added there is called by one of them.
 
 In `src/atlas/recorded.rs`, a model of a GPU runs thousands of frames drawn, dropped and finished by
-chance, and checks that each reads its own glyphs.
+chance, and checks that each reads its own glyphs, from pages that live as long as it may read them.
 
 ```sh
 cargo test -p uwui-render --features vulkan

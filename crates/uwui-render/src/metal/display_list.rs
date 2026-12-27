@@ -9,8 +9,8 @@ use uwui::text::Fonts;
 use super::atlas::{Uploads, page};
 use super::slots::Texture;
 use super::{CanvasRenderer, DrawContext, ImageView, LentDevice, Target, TargetFormat};
-use crate::atlas::recorded::Recorded;
-use crate::atlas::{Atlas, GLYPH_ATLAS_BUDGET};
+use crate::atlas::GLYPH_ATLAS_BUDGET;
+use crate::atlas::recorded::InFrames;
 use crate::canvas::{Canvas, CanvasStats};
 use crate::display_list::{Listed, UiStats};
 use crate::error::Error;
@@ -28,12 +28,7 @@ use crate::error::Error;
 /// [`Fonts`] each time: its atlas knows a glyph by the face that those fonts number.
 pub struct UiRenderer {
     canvas: CanvasRenderer,
-    atlas: Atlas<Texture>,
-    /// The atlas's changes that no finished frame is known to have made.
-    changes: Recorded,
-    /// The textures of the pages let go, each with the frame whose draw let go of it: no later one
-    /// reads it.
-    let_go: Vec<(u64, Texture)>,
+    atlas: InFrames<Texture>,
 }
 
 impl UiRenderer {
@@ -73,9 +68,7 @@ impl UiRenderer {
         Ok(Self {
             // SAFETY: the caller's word, which is the same.
             canvas: unsafe { CanvasRenderer::new(lent, format)? },
-            atlas: Atlas::new(budget),
-            changes: Recorded::new(),
-            let_go: Vec::new(),
+            atlas: InFrames::new(budget),
         })
     }
 
@@ -111,34 +104,22 @@ impl UiRenderer {
         images: impl FnMut(ImageKey) -> Option<ImageView>,
         target: &Target,
     ) -> Result<UiStats, Error> {
-        let Self {
-            canvas,
-            atlas,
-            changes,
-            let_go,
-        } = self;
+        let Self { canvas, atlas } = self;
         // As in the canvas's draw, for what Metal makes for a page or a copy.
         autoreleasepool(|_| {
-            let listed = Listed::new(atlas, fonts, list, images);
-            // The draws that read a page are of frames up to the one that let go of it: once they are
-            // finished or abandoned, nothing reads it.
-            let_go.retain(|(frame, _)| canvas.slots.read_up_to(*frame, context.finished));
-            atlas.make_pages(
-                |texture| let_go.push((context.frame, texture)),
-                |color| page(&canvas.device, color),
-            )?;
-            changes.take(atlas, context.finished);
-            let uploads = Uploads::new(atlas, changes.lacking(context.frame));
-            let views = listed.images(atlas, |page| ImageView(NonNull::from(page.get()).cast()));
+            let listed = Listed::new(&mut atlas.atlas, fonts, list, images);
+            atlas.prepare(&canvas.slots, context.frame, context.finished, |color| {
+                page(&canvas.device, color)
+            })?;
+            let uploads = Uploads::new(&atlas.atlas, atlas.lacking(context.frame));
+            let views = listed.images(&atlas.atlas, |page| {
+                ImageView(NonNull::from(page.get()).cast())
+            });
             // SAFETY: the caller's word. The pages are the device's own, tracked, made to be read by
-            // shaders, and live until the frame is finished: with the atlas, then in `let_go`, which
-            // keeps them as long as a slot of a frame that may read or write them is taken.
+            // shaders, and live until the frame is finished or abandoned (`InFrames::prepare`).
             let stats =
                 unsafe { canvas.draw_after(&uploads, context, &listed.canvas, &views, target)? };
-            // A canvas that draws nothing leaves the changes to the next draw.
-            if stats.passes > 0 {
-                changes.record(context.frame);
-            }
+            atlas.drawn(context.frame, &stats);
             Ok(listed.stats(stats))
         })
     }
@@ -181,6 +162,6 @@ impl UiRenderer {
     pub unsafe fn abandon(&mut self, frame: u64) {
         // SAFETY: the caller's word, which is the same.
         unsafe { self.canvas.abandon(frame) };
-        self.changes.abandon(frame);
+        self.atlas.abandon(frame);
     }
 }

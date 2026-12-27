@@ -574,32 +574,42 @@ mod tests {
 
     use super::*;
 
-    /// Letters of which some twenty fill a page: each with the size of its image and its texels, an
-    /// empty one around it.
-    pub(super) fn letters(fonts: &mut Fonts) -> Vec<(GlyphKey, [u32; 2], Vec<u8>)> {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../uwui/tests/fonts/NotoSans.ttf");
-        let font = std::fs::read(path).expect("the font is there");
+    /// A glyph, the size of its image, an empty texel around it, and that image's texels.
+    pub(super) type Glyph = (GlyphKey, [u32; 2], Vec<u8>);
+
+    /// Letters of which some twenty fill a page of coverage.
+    pub(super) fn letters(fonts: &mut Fonts) -> Vec<Glyph> {
+        let text = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        glyphs(fonts, "NotoSans.ttf", "Noto Sans", text)
+    }
+
+    /// The glyphs of `text`, large, of uwui's font `file`, of the family `family`.
+    pub(super) fn glyphs(fonts: &mut Fonts, file: &str, family: &str, text: &str) -> Vec<Glyph> {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../uwui/tests/fonts");
+        let font = std::fs::read(folder.join(file)).expect("the font is there");
         fonts.register(font).expect("a font");
         let style = TextStyle {
-            fonts: vec!["Noto Sans".to_owned()],
+            fonts: vec![family.to_owned()],
             size: 250.0,
             ..TextStyle::default()
         };
-        let text = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
         let layout = fonts.lay_out(text, &style, 1.0, TextBounds::default());
         let mut rasterizer = GlyphRasterizer::new();
         let keys = layout.runs().iter().flat_map(|run| run.placed());
         keys.filter_map(|glyph| {
-            // The font is a part of its family's, without some of the letters.
+            // The font is a part of its family's, without some of the glyphs.
             let image = rasterizer.rasterize(fonts, glyph.key)?;
-            let GlyphPixels::Coverage(pixels) = &image.pixels else {
-                panic!("a letter of coverage");
+            let (pixels, texel) = match &image.pixels {
+                GlyphPixels::Coverage(pixels) => (pixels, 1),
+                GlyphPixels::Color(pixels) => (pixels, 4),
+                _ => panic!("a glyph of coverage or of colors"),
             };
             let (width, height) = (image.width + 2, image.height + 2);
-            let mut padded = vec![0; (width * height) as usize];
-            for (at, &byte) in pixels.iter().enumerate() {
+            let mut padded = vec![0; (width * height) as usize * texel];
+            for (at, bytes) in pixels.chunks_exact(texel).enumerate() {
                 let (x, y) = (at as u32 % image.width, at as u32 / image.width);
-                padded[((y + 1) * width + x + 1) as usize] = byte;
+                let start = ((y + 1) * width + x + 1) as usize * texel;
+                padded[start..start + texel].copy_from_slice(bytes);
             }
             Some((glyph.key, [width, height], padded))
         })

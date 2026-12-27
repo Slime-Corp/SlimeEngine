@@ -87,6 +87,8 @@
 //! on its standard input, and finds frames drawn after each, then the example at rest; it writes how
 //! long each took, `lose device: drawn again in 120 ms`. Another loses them while the window changes
 //! its size, one at a time, then both, in each order: it draws again each time, and rests in the end.
+//! A third has the first two attempts to replace the device fail, as while a driver is updated: the
+//! example answers and draws nothing until the next, 3 s after the loss, then draws again and rests.
 //!
 //! Where Direct3D's debug layer is installed, by Windows' optional feature "Graphics Tools", as on
 //! CI's machines, it checks every call of the application built for debug, as DXGI's does: any
@@ -3556,6 +3558,37 @@ fn the_application_draws_again_after_losses_during_a_resize() {
         panic!("the example is not at rest after its losses during a resize: {error}");
     }
     println!("lost during a resize: drawn again");
+    example.close();
+    let (success, _) = example.ended();
+    assert!(success, "the example did not end with success");
+}
+
+#[test]
+fn a_device_that_comes_back_later_finds_the_application_answering() {
+    let mut example = Example::start("late-device", &["--commands"]);
+    window_of(example.pid());
+    if let Err(error) = example.settled() {
+        panic!("the example never settled: {error}");
+    }
+    let before = example.frames();
+    example.command("lose device 3", "losing the device");
+    let told = "no new GPU device replaces the lost one yet";
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while example.read_log().matches(told).count() < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "it did not ask twice for a new device"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // The device comes back at the fourth attempt, 6 s later.
+    example.command("title without a device", "naming the window");
+    assert_eq!(example.frames(), before, "it drew without a device");
+    example.drawn_after(before, "the device came back");
+    if let Err(error) = example.at_rest() {
+        panic!("the example is not at rest once its device came back: {error}");
+    }
+    println!("lost for a while: answering, then drawn again");
     example.close();
     let (success, _) = example.ended();
     assert!(success, "the example did not end with success");
