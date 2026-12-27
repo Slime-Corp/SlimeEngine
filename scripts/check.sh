@@ -130,8 +130,8 @@ if runs lint; then
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
-    # uwui's interfaces drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400):
-    # without wgpu, as its programs are to build it, then beside wgpu, for the test that compares both.
+    # uwui's interfaces drawn with Vulkan itself (ADR-0400): without wgpu, as its programs build
+    # it, then beside wgpu, for the test that compares both.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
     # With Direct3D 12 itself, on Windows alone: elsewhere, the feature brings nothing and breaks
@@ -175,7 +175,7 @@ if runs lint; then
     # The editor's look, which only the examples' dev-dependency turns on, and so the workspace's
     # documentation leaves out (ADR-0148).
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
-    # Interfaces drawn with Vulkan itself, which nothing in the workspace turns on (ADR-0400).
+    # Interfaces drawn with Vulkan itself (ADR-0400), beside wgpu.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
     # And with Direct3D 12 itself, which Windows' build alone holds.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features d3d12 --target x86_64-pc-windows-msvc
