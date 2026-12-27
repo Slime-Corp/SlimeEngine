@@ -980,6 +980,11 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **CI turns off one check of Metal's validation of shaders, how textures are used** (`MTL_SHADER_VALIDATION_TEXTURE_USAGE`, `.github/workflows/ci.yml`): in a virtual Mac on macOS 26, it finds fault with every texture that a shader reads, a right program's included (seen on macOS 26.7.3, not on macOS 15), until Apple mends it.
   On the Mac with Intel's processor, that validation is off whole: its virtual GPU gives no argument encoder, with which the validation begins each pass, and the program stops there without a word (macOS 15.7.9).
   The crate's shader is the same on every Mac, and validated on the two others.
+- **A window that goes to full screen on macOS showed white once** (`the_program_fills_the_display_with_its_window_zooms_and_minimizes_it`, `crates/uwui-desktop/tests/macos.rs`).
+  On GitHub's macOS 26, a capture begun 505 ms after the change found a white point 4 pixels from the display's right edge, as the host still drew with wgpu there. Not diagnosed.
+  A guess, not checked: AppKit gives the window its last size while it still says that the window is hidden, for which the host draws nothing, so that the image of the old size shows within the new one until the change ends.
+  The test now says each white point, and CI publishes what it captured when it fails.
+  Followed by the track that takes wgpu out of uwui.
 - **`uwui-render`'s path by wgpu reads its error scopes at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and that path then knows no error: memory that runs out, or a shader refused, goes unreported there.
   The path that calls the browser's WebGPU itself, `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
