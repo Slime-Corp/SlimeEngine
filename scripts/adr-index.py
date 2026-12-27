@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Writes, or checks, the index of docs/adr/README.md from the ADRs themselves.
+"""Writes, or checks, the index of docs/adr/README.md from the ADRs, and that of docs/rules/README.md from its pages.
 
 Each ADR's title is its heading; its status in the index is read from the `Status` lines. A
 relation between two ADRs, one amending or superseding the other, whole or in part, counts when
 either one's status names it: the oldest ADRs wrote it on one side alone. An ADR superseded in part
 stays in force for the rest. The check refuses a status that names an ADR
-that does not exist, and, from ADR-0280 on, a supersession that both sides do not name
-(docs/adr/0281-decisions-written-whole-consolidated-before-the-move-the-changelog-in-fragments.md).
+that does not exist, and, from ADR-0280 on, a supersession that both sides do not name.
 
-    scripts/adr-index.py           check that the index is the one the ADRs give
-    scripts/adr-index.py --write   write it
+A page of docs/rules/ holds the rules in force on a topic, each with the ADR that decided it. The check
+refuses a page that is not of the form its README gives, one that cites an ADR superseded whole, and an ADR
+in force that no page cites and that the README does not list as holding no rule
+(docs/adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md).
+
+    scripts/adr-index.py           check that both indexes are the ones the ADRs and the pages give
+    scripts/adr-index.py --write   write them
 """
 
 import re
@@ -18,7 +22,16 @@ from pathlib import Path
 
 ADR_DIRECTORY = Path(__file__).resolve().parent.parent / "docs" / "adr"
 README = ADR_DIRECTORY / "README.md"
-INDEX_HEADER = "| ADR | Title | Status |\n|---|---|---|\n"
+INDEX_HEADER = "| ADR | Title | Rules | Status |\n|---|---|---|---|\n"
+RULES_DIRECTORY = ADR_DIRECTORY.parent / "rules"
+RULES_README = RULES_DIRECTORY / "README.md"
+RULES_INDEX_START = "<!-- index: written by scripts/adr-index.py --write -->\n"
+RULES_INDEX_END = "<!-- end of the index -->\n"
+RULES_WITHOUT = "## Decisions without a rule"
+SIDES = {"engine": "The engine", "uwui": "uwui"}
+# A page's sections: the first is always there.
+RULES_SECTIONS = ["In force", "Decided, not built", "See also"]
+PAGE_WORDS = 1200
 # The first ADR whose supersessions both sides must name.
 BOTH_SIDES_FROM = 280
 
@@ -161,14 +174,74 @@ def relations_of(adrs, problems):
     return relations
 
 
+class Page:
+    """One page of rules: its path from docs/rules/, its title, and the ADRs that its rules name."""
+
+    def __init__(self, path, problems):
+        self.path = path.relative_to(RULES_DIRECTORY).as_posix()
+        text = path.read_text(encoding="utf-8")
+        heading = re.match(r"# (.+)\n", text)
+        self.title = heading.group(1) if heading else self.path
+        parts = re.split(r"^## (.+)\n", text, flags=re.MULTILINE)
+        sections = dict(zip(parts[1::2], parts[2::2]))
+        if not heading:
+            problems.append(f"docs/rules/{self.path}: its first line is not a title")
+        in_order = [name for name in RULES_SECTIONS if name in sections]
+        if parts[1::2] != in_order or not {"In force", "Decided, not built"} & sections.keys():
+            problems.append(f"docs/rules/{self.path}: its sections are not {', '.join(RULES_SECTIONS)}, in that order")
+        self.adrs = set()
+        for name in RULES_SECTIONS[:2]:
+            for rule in re.split(r"^- ", sections.get(name, ""), flags=re.MULTILINE)[1:]:
+                rule = re.split(r"\n\n(?!  )", rule)[0]
+                self.adrs |= set(LINK.findall(rule))
+                if "](" not in rule:
+                    problems.append(f"docs/rules/{self.path}: a rule names no decision: {rule[:60]!r}")
+        # Without the links' targets, which a reader does not read.
+        words = len(re.sub(r"\]\([^)]*\)", "]", text).split())
+        if words > PAGE_WORDS:
+            problems.append(f"docs/rules/{self.path}: {words} words, more than {PAGE_WORDS}: cut it by question")
+
+
+def pages_index(pages):
+    lines = []
+    for side, name in SIDES.items():
+        lines.append(f"\n### {name}\n\n")
+        own = sorted((page for page in pages if page.path.startswith(side + "/")), key=lambda page: page.title.lower())
+        lines += [f"- [{page.title}]({page.path})\n" for page in own]
+    return "".join(lines) + "\n"
+
+
+def check_pages(pages, adrs, relations, without, problems):
+    superseded = {adr.number for adr in adrs if relations[adr.number]["superseded_by"]}
+    known, cited = {adr.number for adr in adrs}, set()
+    for page in pages:
+        cited |= page.adrs
+        for number in sorted(page.adrs & superseded):
+            problems.append(f"docs/rules/{page.path} names {number}, which is superseded")
+        for number in sorted(page.adrs - known):
+            problems.append(f"docs/rules/{page.path} names {number}, which does not exist")
+    for number in sorted(known - superseded - cited - without):
+        problems.append(f"{number} is in force: no page of docs/rules/ names it, and its README does not say why")
+    for number in sorted(without & (cited | superseded)):
+        problems.append(f"docs/rules/README.md lists {number} as without a rule: a page names it, or it is superseded")
+
+
 def main():
     if sys.argv[1:] not in ([], ["--write"]):
         raise SystemExit("usage: scripts/adr-index.py [--write]")
     adrs = [Adr(path) for path in sorted(ADR_DIRECTORY.glob("[0-9][0-9][0-9][0-9]-*.md"))]
     problems = []
     relations = relations_of(adrs, problems)
+    pages = [Page(path, problems) for side in SIDES for path in sorted((RULES_DIRECTORY / side).glob("*.md"))]
+    rules_text = RULES_README.read_text(encoding="utf-8")
+    without = set(LINK.findall(rules_text[rules_text.index("\n" + RULES_WITHOUT) :]))
+    check_pages(pages, adrs, relations, without, problems)
+
+    def rules_of(adr):
+        return ", ".join(f"[{Path(page.path).stem}](../rules/{page.path})" for page in pages if adr.number in page.adrs)
+
     rows = "".join(
-        f"| [{adr.number}]({adr.file}) | {adr.title} | {index_status(adr, relations[adr.number])} |\n"
+        f"| [{adr.number}]({adr.file}) | {adr.title} | {rules_of(adr)} | {index_status(adr, relations[adr.number])} |\n"
         for adr in adrs
     )
     text = README.read_text(encoding="utf-8")
@@ -177,10 +250,14 @@ def main():
     while text.startswith("| [", end):
         end = text.index("\n", end) + 1
     written = text[:start] + rows + text[end:]
-    if sys.argv[1:] == ["--write"]:
-        README.write_text(written, encoding="utf-8")
-    elif written != text:
-        problems.append("docs/adr/README.md's index is not the one the ADRs give: run scripts/adr-index.py --write")
+    head, rest = rules_text.split(RULES_INDEX_START)
+    rules_written = head + RULES_INDEX_START + pages_index(pages) + RULES_INDEX_END + rest.split(RULES_INDEX_END)[1]
+    for path, old, new in ((README, text, written), (RULES_README, rules_text, rules_written)):
+        if sys.argv[1:] == ["--write"]:
+            path.write_text(new, encoding="utf-8")
+        elif new != old:
+            name = path.relative_to(ADR_DIRECTORY.parent.parent)
+            problems.append(f"{name}'s index is not current: run scripts/adr-index.py --write")
     for problem in problems:
         print(problem, file=sys.stderr)
     sys.exit(1 if problems else 0)

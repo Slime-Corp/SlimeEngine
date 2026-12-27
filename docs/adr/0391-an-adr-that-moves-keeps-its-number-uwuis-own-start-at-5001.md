@@ -1,6 +1,7 @@
 # 0391. An ADR that moves to uwui keeps its number; uwui's own start at 5001
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [0410](0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md)
+  (the ADRs that D1 writes, and what the code's comments cite)
 - Date: 2026-12-26
 
 ## Context
