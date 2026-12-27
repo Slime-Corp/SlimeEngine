@@ -38,6 +38,7 @@
 //!
 //! - `lose device` loses the GPU device on purpose, `lose surface` gives the first window's surface
 //!   up (`Window::lose_device`, `Window::lose_surface`): `losing the device`, `losing the surface`.
+//!   `lose device <n>` has the first `n` attempts to replace it fail too.
 //! - `window` opens another window, its title and its button *Close* on a target of its own
 //!   (`Windows::open`): `opened window <n>`, `n` its target's number.
 //! - `close <n>` closes the window of the target numbered `n`, the first's 0 (`Window::close`):
@@ -258,10 +259,11 @@ impl App for Application {
         };
         for line in lines {
             match line.trim() {
-                "lose device" => {
+                command if command.starts_with("lose device") => {
                     println!("losing the device");
+                    let refusals = command["lose device".len()..].trim().parse().unwrap_or(0);
                     if let Some(window) = first(windows) {
-                        window.lose_device();
+                        window.lose_device(refusals);
                     }
                 }
                 "lose surface" => {

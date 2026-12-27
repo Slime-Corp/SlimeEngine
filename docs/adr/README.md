@@ -388,7 +388,7 @@ the ADR linking to it.
 | [0302](0302-m6d7a2b-cut-in-three-the-platform-layer-runs-the-loop-waylands-mouse-and-touch.md) | M6d.7a2b cut in three; the platform layer runs the loop; Wayland's mouse and touch | Accepted |
 | [0303](0303-s1-cut-in-three-safe-files-the-editors-journal-saves-migrated.md) | S1 cut in three: safe files, the editor's journal, saves migrated | Accepted |
 | [0304](0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md) | Rust 1.100 in a milestone of its own after S1; new crate versions three days old | Accepted |
-| [0305](0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md) | uwui's desktop host makes its device and its surface again; a program's images made again from their source | Accepted |
+| [0305](0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md) | uwui's desktop host makes its device and its surface again; a program's images made again from their source | Accepted; superseded in part by 0409 |
 | [0306](0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md) | uwui's crash reports: a marker held by a lock, the hours counted; a panic ends with 101 | Accepted; amends 0270 |
 | [0307](0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md) | M6d.7a2c cut in two, the host measured first; the blank window on winit in a package of its own | Accepted; superseded in part by 0406 |
 | [0308](0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md) | M6d.9a2c cut in four; each family's messages described in lines read from its types, a kept copy for each version | Accepted; supersedes in part 0295; superseded in part by 0314 |
@@ -492,3 +492,4 @@ the ADR linking to it.
 | [0406](0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md) | wgpu out of uwui; the engine keeps the half that draws uwui with it | Accepted; supersedes in part 0244, 0247 and 0307 |
 | [0407](0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) | uwui's crates that leave, and their names; one crate of types below the core | Accepted; supersedes in part 0296 and 0354 |
 | [0408](0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md) | `uwui` names the core that its 1.0 freezes; the facade is `uwui-app` | Accepted; supersedes in part 0226 |
+| [0409](0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md) | A lost device that does not come back at once is waited for in uwui's desktop host | Accepted; supersedes in part 0305 |

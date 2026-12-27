@@ -10,11 +10,12 @@
 //! One device draws every window, each window a surface of its own ([`Surface`]): the device holds
 //! no window's handles, which each surface keeps
 //! (`docs/adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md`).
-//! A lost device is replaced by a new one, every surface made again on it ([`Device::restore`]),
-//! and a lost surface made again ([`Surface::make_again`]); the host decides when, within its
-//! budget (`crate::recovery`). A surface's alpha is part of its configuration: premultiplied while
-//! its window shows what lies behind it, in a frame's margins or rounded corners, where the surface
-//! offers it; opaque otherwise; kept as the surface or the device is made again
+//! A lost device is let go of ([`Device::let_go`]) and replaced by a new one, every surface made on
+//! it ([`Lost::replace`]), and a lost surface made again ([`Surface::make_again`]); the host decides
+//! when, within its budget (`crate::recovery`). A surface's alpha is part of its configuration:
+//! premultiplied while its window shows what lies behind it, in a frame's margins or rounded corners,
+//! where the surface offers it; opaque otherwise. The host tells it before each image, so that a
+//! surface made again, or on a new device, has its window's
 //! (`docs/adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md`).
 //! Nothing of the interface lives on the device but what `uwui-render`
 //! makes again at its first frame: the atlas of glyphs and the canvas's buffers. The program gives
@@ -26,7 +27,8 @@
 //! Each has the same names, which this file alone uses. The compiler checks them for the system that
 //! it builds for.
 //!
-//! - `Instance`: what outlives a lost device, and opens the next one.
+//! - `Instance`: what outlives a lost device, and opens the next one: the first attempt to replace it
+//!   alone, each later one through an instance of its own, which sees the GPUs as they are then.
 //!   - `fn instance(display: RawDisplayHandle) -> Result<Instance, GpuError>` makes it, for windows of
 //!     that display.
 //! - `CONFIGURED_AS_OPENED: bool`: whether a window's surface is configured as it opens, rather than
@@ -96,7 +98,7 @@ use uwui::time::Instant;
 use crate::statistics::{Reading, Statistics, Told};
 
 /// A window's raw handles: its display, and itself.
-type Handles = (RawDisplayHandle, RawWindowHandle);
+pub(crate) type Handles = (RawDisplayHandle, RawWindowHandle);
 
 /// Why the device or the surface failed.
 #[derive(Debug)]
@@ -239,7 +241,7 @@ enum Configured {
 /// What keeps a window from having an image now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Loss {
-    /// The device is lost: the host replaces it ([`Device::restore`]).
+    /// The device is lost: the host replaces it ([`Device::let_go`]).
     Device,
     /// The window's surface is given up: the host makes it again after a wait
     /// ([`Surface::make_again`]).
@@ -254,6 +256,18 @@ pub(crate) struct Device {
     interface: interface::Device,
     /// Whether the next draw loses the device at its submission: the door of the tests.
     lose_at_draw: bool,
+    /// How many attempts to replace it fail first: the same door.
+    refusals: u32,
+}
+
+/// A device lost and let go of, until another replaces it ([`Lost::replace`]).
+pub(crate) struct Lost {
+    /// Its instance, for the first attempt.
+    instance: Option<interface::Instance>,
+    /// Whether it drew on a card: none that draws on the processor replaces it.
+    hardware: bool,
+    /// How many attempts fail still, whatever the machine holds: the door of the tests.
+    refusals: u32,
 }
 
 /// A window's surface on the device: its chain, its configuration, and its window's raw handles, on
@@ -279,12 +293,11 @@ pub(crate) struct Surface {
     unconfigured: bool,
 }
 
-/// What a window's surface is made again with on a device that replaces a lost one: the window's
-/// raw handles, its images' size, and whether they are translucent.
+/// What the surface of a window is made with on the device that replaces a lost one: the window's raw
+/// handles, and its images' size, in physical pixels.
 pub(crate) struct Remade {
-    handles: Handles,
-    size: [u32; 2],
-    translucent: bool,
+    pub(crate) handles: Handles,
+    pub(crate) size: [u32; 2],
 }
 
 /// A frame's image, drawn, to be presented once the platform's signal is asked for
@@ -311,46 +324,15 @@ impl Device {
         }
     }
 
-    /// Replaces this device, lost, with a new one that draws into the windows of `windows`, each
-    /// as its surface was ([`Surface::remade_with`]), its alpha kept where the new surface offers
-    /// it: the GPU that `new` would choose for the first, the lost
-    /// device's again after a reset of the driver; each window's surface made again on it, in
-    /// their order. Every object of the lost device goes first, its renderer with it, its windows'
-    /// surfaces dropped by the caller before: Direct3D 12 opens no device on an adapter while a
-    /// removed one lives in the process.
-    ///
-    /// # Errors
-    ///
-    /// When no device opens or a window's surface cannot be made, and when the only GPU left
-    /// draws on the processor where the lost device did not.
-    ///
-    /// # Safety
-    ///
-    /// As [`Device::new`], for each window's handles.
-    #[expect(unsafe_code, reason = "its caller keeps the raw handles live")]
-    pub(crate) unsafe fn restore(
-        self,
-        windows: &[Remade],
-    ) -> Result<(Self, Vec<Surface>), GpuError> {
-        let hardware = !self.software();
-        let instance = self.interface.close();
-        let Some((first, rest)) = windows.split_first() else {
-            return Err(GpuError("no window to draw into".to_owned()));
-        };
-        #[expect(unsafe_code, reason = "the device draws on the windows' raw handles")]
-        // SAFETY: the caller keeps the handles live while the surfaces returned live.
-        let (device, mut surface) =
-            unsafe { Self::open(instance, first.handles, first.size, hardware) }?;
-        surface.set_translucent(first.translucent);
-        let mut surfaces = vec![surface];
-        for each in rest {
-            #[expect(unsafe_code, reason = "the device draws on the windows' raw handles")]
-            // SAFETY: as above.
-            let mut surface = unsafe { device.surface(each.handles, each.size) }?;
-            surface.set_translucent(each.translucent);
-            surfaces.push(surface);
+    /// Lets go of this device, lost, its windows' surfaces dropped by the caller before: every object
+    /// of it goes before another opens, its renderer with it, for Direct3D 12 opens no device on an
+    /// adapter while a removed one lives in the process.
+    pub(crate) fn let_go(self) -> Lost {
+        Lost {
+            hardware: !self.software(),
+            refusals: self.refusals,
+            instance: Some(self.interface.close()),
         }
-        Ok((device, surfaces))
     }
 
     /// Opens the device that draws into the window of `handles`, with its surface, through
@@ -373,6 +355,7 @@ impl Device {
         let device = Self {
             interface,
             lose_at_draw: false,
+            refusals: 0,
         };
         let surface = Surface::new(&device, chain, handles, size)?;
         Ok((device, surface))
@@ -412,16 +395,18 @@ impl Device {
         self.interface.software()
     }
 
-    /// Whether the device is lost, and must be replaced ([`Device::restore`]).
+    /// Whether the device is lost, and must be replaced ([`Device::let_go`]).
     pub(crate) fn lost(&self) -> bool {
         self.interface.lost()
     }
 
     /// Loses the device on purpose in the next draw, while it holds its image, before its
-    /// submission, as a reset of the driver found there would: the door of the tests
+    /// submission, as a reset of the driver found there would, and has the first `refusals` attempts
+    /// to replace it fail: the door of the tests
     /// ([`Window::lose_device`](crate::Window::lose_device)).
-    pub(crate) fn lose_at_next_draw(&mut self) {
+    pub(crate) fn lose_at_next_draw(&mut self, refusals: u32) {
         self.lose_at_draw = true;
+        self.refusals = refusals;
     }
 
     /// Draws `list`, laid out with `fonts`, into `image` over a clear one, and submits it: cleared
@@ -444,6 +429,69 @@ impl Device {
         let lose = std::mem::take(&mut self.lose_at_draw);
         let drawn = self.interface.draw(&mut image, fonts, list, person, lose);
         (Drawn(image), drawn)
+    }
+}
+
+impl Lost {
+    /// Opens a device in place of the lost one, which draws into the windows of `windows`, each with
+    /// its surface, in their order: the GPU that [`Device::new`] would choose for the first, the lost
+    /// device's again after a reset of the driver. What an attempt that fails opened is let go of.
+    ///
+    /// # Errors
+    ///
+    /// When no device opens or a window's surface cannot be made, and when the only GPU left
+    /// draws on the processor where the lost device did not.
+    ///
+    /// # Safety
+    ///
+    /// As [`Device::new`], for each window's handles.
+    #[expect(unsafe_code, reason = "its caller keeps the raw handles live")]
+    pub(crate) unsafe fn replace(
+        &mut self,
+        windows: &[Remade],
+    ) -> Result<(Device, Vec<Surface>), GpuError> {
+        let kept = self.instance.take();
+        if let Some(left) = self.refusals.checked_sub(1) {
+            self.refusals = left;
+            return Err(GpuError(
+                "the application has this attempt refused".to_owned(),
+            ));
+        }
+        let Some((first, rest)) = windows.split_first() else {
+            return Err(GpuError("no window to draw into".to_owned()));
+        };
+        let instance = match kept {
+            Some(kept) => kept,
+            None => interface::instance(first.handles.0)?,
+        };
+        #[expect(unsafe_code, reason = "the device draws on the windows' raw handles")]
+        // SAFETY: the caller keeps the handles live while the surfaces returned live.
+        let (device, surface) =
+            unsafe { Device::open(instance, first.handles, first.size, self.hardware) }?;
+        // After the device, which made them: they are dropped before it where one fails.
+        let mut surfaces = vec![surface];
+        for each in rest {
+            #[expect(unsafe_code, reason = "the device draws on the windows' raw handles")]
+            // SAFETY: as above.
+            surfaces.push(unsafe { device.surface(each.handles, each.size) }?);
+        }
+        Ok((device, surfaces))
+    }
+
+    /// Lets go of what was kept of the lost device, where no window is there to draw into: it goes
+    /// before the last window does, as a device goes.
+    pub(crate) fn close(&mut self) {
+        self.instance = None;
+    }
+
+    /// A card's device lost, which `refusals` attempts fail to replace.
+    #[cfg(test)]
+    pub(crate) fn refused(refusals: u32) -> Self {
+        Self {
+            instance: None,
+            hardware: true,
+            refusals,
+        }
     }
 }
 
@@ -511,15 +559,6 @@ impl Surface {
     /// Whether the surface is given up, and must be made again ([`Surface::make_again`]).
     pub(crate) fn given_up(&self) -> bool {
         self.given_up.is_some()
-    }
-
-    /// What a device that replaces a lost one makes the surface again with ([`Device::restore`]).
-    pub(crate) fn remade_with(&self) -> Remade {
-        Remade {
-            handles: self.handles,
-            size: self.size,
-            translucent: self.translucent,
-        }
     }
 
     /// Whether the surface offers premultiplied alpha, through which its window may show what lies

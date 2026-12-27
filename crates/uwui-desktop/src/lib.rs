@@ -74,7 +74,8 @@ pub use trace::TRACE_ENV_VAR;
 
 /// The process's exit status when the host cannot start, a compositor or a GPU missing, or stops
 /// on a failure of its own: the connection to the compositor broken, the device or the surface lost
-/// more often than it makes them again. What failed is told on the standard error.
+/// more often than it makes them again, or no device that replaces a lost one within about a minute.
+/// What failed is told on the standard error.
 pub const EXIT_HOST_FAILED: i32 = 1;
 
 /// The process's exit status when the application's look does not read or its

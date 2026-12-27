@@ -2,7 +2,9 @@
 
 - Status: Accepted; applies [0264](0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md)'s
   budget of a lost surface and [0075](0075-recovering-from-a-lost-gpu-device.md)'s of a lost device
-  to uwui's desktop host
+  to uwui's desktop host; superseded in part by
+  [0409](0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md) (when a lost
+  device is replaced)
 - Date: 2026-11-18
 
 ## Context

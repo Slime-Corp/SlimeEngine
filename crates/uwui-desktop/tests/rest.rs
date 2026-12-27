@@ -17,6 +17,14 @@
 //! Another loses them while the window changes its size, one at a time, then both, in each order: it
 //! finds a new swap chain's image presented each time, then the example at rest.
 //!
+//! Another gives the first of two windows' surface up, then loses the device before that surface is made
+//! again, and finds both windows drawn on the new one.
+//!
+//! Two have the first attempts to replace the lost device fail, as while a driver is updated. The
+//! first gives one back at the fourth, 7 s after the loss: meanwhile the example answers, one of its two
+//! windows closes, another opens, and none of its threads wakes between two attempts; the two that are
+//! open then draw. The second gives none back, and the example closes as it is asked.
+//!
 //! Where `VK_ADD_LAYER_PATH` names the folder of Vulkan's validation layer, the layer checks every
 //! call of the example, built in debug: one test finds that it listens, and any message of it, in the
 //! example's log, fails the test that ran it.
@@ -994,6 +1002,141 @@ fn the_application_draws_again_after_losses_during_a_resize() {
         example.end_on_sigterm(),
         ["closing asked", "stopped", "dropped"]
     );
+}
+
+impl Example {
+    /// Waits, for at most 10 s, until `done` says that it did `what`.
+    fn until(&self, what: &str, done: impl Fn() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done() {
+            assert!(
+                Instant::now() < deadline,
+                "not done within 10 s: {what}: {}",
+                self.log.display()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Waits, for at most 10 s, until it told that `attempts` to replace its lost device failed.
+    fn device_refused(&self, attempts: usize) {
+        let told = "no new GPU device replaces the lost one yet";
+        self.until(&format!("{attempts} attempts at a new device"), || {
+            self.read_log().matches(told).count() >= attempts
+        });
+    }
+
+    /// The frames of the window of the target numbered `target`, as its trace tells them.
+    fn frames_of(&self, target: u32) -> usize {
+        let of = format!("\"target\":{target}}}");
+        let trace = self.read_trace();
+        let lines = trace.lines().filter(|line| line.contains(&of));
+        lines.map(|line| traced(line, "frame")).sum()
+    }
+}
+
+/// The first window's surface is given up, then the device is lost by the other window's next frame,
+/// while the host still waits to make that surface again: the new device makes both.
+#[test]
+fn a_window_without_its_surface_as_the_device_is_lost_draws_again_with_the_others() {
+    let mut example = Example::start_with("lost-together-application.log", "", true);
+    example.first_image_of(0);
+    example.command("window", "opened window 1");
+    example.first_image_of(1);
+    // Every window draws without an end.
+    example.command("spin", "spinning");
+    example.send("lose surface");
+    example.send("lose device");
+    for taken in ["losing the surface", "losing the device"] {
+        assert_eq!(example.next_line(taken), taken);
+    }
+    let replaced = "the GPU's device was lost; a new one replaces it";
+    example.until("the device replaced", || {
+        example.read_log().contains(replaced)
+    });
+    let before = [0, 1].map(|target| example.frames_of(target));
+    example.until("both windows drawn on the new device", || {
+        (0..)
+            .zip(before)
+            .all(|(target, before)| example.frames_of(target) > before)
+    });
+    println!("a surface and the device lost: both windows drawn again");
+    assert_eq!(
+        example.end_on_sigterm(),
+        ["closing asked", "stopped", "dropped"]
+    );
+}
+
+/// The device comes back at the fourth attempt: the attempts come at once, then 1, 3 and 7 s after
+/// the loss.
+#[test]
+fn a_device_that_comes_back_later_finds_the_application_at_rest_and_answering() {
+    let mut example = Example::start_with("late-device-application.log", "", true);
+    example.first_image_of(0);
+    example.command("window", "opened window 1");
+    example.first_image_of(1);
+    if let Err(error) = settled(&example) {
+        panic!("the example never settled with two windows: {error}");
+    }
+    let (presented, made) = example.presented();
+    example.command("lose device 3", "losing the device");
+    example.device_refused(1);
+    // It answers, and the window closed is no longer one to draw into.
+    example.command("close 1", "closing window 1");
+    assert_eq!(
+        example.next_line("a window closed without a device"),
+        "window 1 closed"
+    );
+    example.command("title without a device", "naming the window");
+    example.command("window", "opened window 2");
+    example.device_refused(3);
+    // Two seconds of the four before the next attempt, once this one's turn is over.
+    std::thread::sleep(Duration::from_millis(500));
+    let before = threads(example.pid()).expect("it runs");
+    std::thread::sleep(Duration::from_secs(2));
+    let after = threads(example.pid()).expect("it runs");
+    assert_eq!(before, after, "it woke between two attempts for a device");
+    assert_eq!(
+        example.presented(),
+        (presented, made),
+        "it presented an image without a device: {}",
+        example.log.display()
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let (now_presented, now_made) = example.presented();
+        if now_presented > presented && now_made > made {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the device came back, and no image was presented: {}",
+            example.log.display()
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    example.first_image_of(2);
+    if let Err(error) = settled(&example) {
+        panic!("the example never settled once its device came back: {error}");
+    }
+    println!("lost for a while: at rest, answering, then drawn again");
+    assert_eq!(
+        example.end_on_sigterm(),
+        ["closing asked", "stopped", "dropped"]
+    );
+}
+
+#[test]
+fn an_application_without_its_device_closes_when_asked() {
+    let mut example = Example::start_with("no-device-application.log", "", true);
+    example.first_image_of(0);
+    example.command("lose device 100", "losing the device");
+    example.device_refused(2);
+    assert_eq!(
+        example.end_on_sigterm(),
+        ["closing asked", "stopped", "dropped"]
+    );
+    println!("lost for good: closed when asked");
 }
 
 /// The files in `directory` whose names start with `start`, sorted.

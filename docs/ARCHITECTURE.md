@@ -2817,7 +2817,9 @@ The rules every change keeps; each links to where it is enforced or told whole.
 - A lost device is replaced, within a bound of new devices over a time, then the run stops with
   an error ([above](#losing-the-gpu)); uwui's desktop host replaces its own, and makes its
   window's surface again, within the same bounds
-  ([ADR-0305](adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md)). A termination signal ends a run through its `stop` methods
+  ([ADR-0305](adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md)),
+  and waits for a device that does not come back at once
+  ([ADR-0409](adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md)). A termination signal ends a run through its `stop` methods
   ([above](#termination-signals)); a panic ends it without them, the last save left as it was
   ([ADR-0298](adr/0298-a-panic-ends-a-run-without-stop-the-same-rule-in-both-hosts.md)).
 - What the engine reads and promises of each file, damaged or of another version:
