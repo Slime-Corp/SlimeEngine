@@ -128,9 +128,22 @@ fn example(workspace: &Path, example: &Path, assets: &Path, state: &Path, log: &
         .expect("the example starts")
 }
 
-/// Where the example listens, once `list_programs` lists it.
+/// What the example's log says once its window shows.
+const SHOWN: &str = "the first image is presented";
+
+/// Where the example listens, once its window shows and `list_programs` lists it. A prompt takes no
+/// key in the half second after its first frame: opened with the window, whose first image takes
+/// seconds on a slow machine, it would lose the first of the person's keys.
 fn listed(session: &mut Session, log: &Path) -> String {
     let until = Instant::now() + Duration::from_secs(300);
+    while !fs::read_to_string(log).unwrap_or_default().contains(SHOWN) {
+        assert!(
+            Instant::now() < until,
+            "the example never showed: {}",
+            fs::read_to_string(log).unwrap_or_default()
+        );
+        thread::sleep(Duration::from_millis(100));
+    }
     loop {
         let (said, _) = session.tool("list_programs", json!({}));
         if let Some(line) = said
