@@ -1489,7 +1489,7 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Followed by [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#beside-it-before-stage-1), after [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
 - **A window on uwui's desktop host may stay still for up to 32 s after its lost GPU is back, and that wait was tried on no real loss** ([ADR-0409](adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md)).
   The host asks for another device after waits that double (`crates/uwui-desktop/src/recovery.rs`), and nothing hastens an attempt: each system has an event of its own that tells a GPU arrived, and none covers every loss.
-  The tests have attempts refused on purpose, on Linux and Windows (`crates/uwui-desktop/tests/rest.rs`, `windows.rs`); no test of the repository does so on a Mac, and no driver was updated while an application ran.
+  The tests have attempts refused on purpose, on Linux and Windows (`crates/uwui-desktop/tests/rest.rs`, `windows.rs`); no test of the repository does so on a Mac, no driver was updated while an application ran, and no window went from a card to the GPU within the processor.
 - **uwui's desktop host writes the formula of sRGB's encoding again, `slime-color`'s.**
   It gives DXGI the color around a window's image (`crates/uwui-desktop/src/gpu/direct3d/choice.rs`), and does not name that crate: the formula goes there, or to `uwui`, with uwui's own colour ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)).
 - **The canvas's shader cannot be replaced while a program runs, and few of uwui's objects have a name in a captured frame.**
