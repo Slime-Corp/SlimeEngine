@@ -1,5 +1,5 @@
 //! The renderer of display lists of `uwui_render::webgpu`, on the bare device of `on_webgpu.rs`: it
-//! draws with the calls that wgpu's takes.
+//! draws with the calls that the shared tests make.
 
 use uwui::display::{DisplayList, ImageKey};
 use uwui::text::Fonts;

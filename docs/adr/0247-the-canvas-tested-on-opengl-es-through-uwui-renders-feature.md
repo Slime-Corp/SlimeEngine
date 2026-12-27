@@ -4,7 +4,9 @@
   `uwui-render`'s tests alone) and
   [0243](0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md) (the store chosen
   from the device's limits and a layout it accepts); superseded in part by
-  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (the canvas on WebGL2 and OpenGL ES)
+  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (the canvas on WebGL2 and OpenGL ES) and
+  [0406](0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md) (the crate whose feature
+  turns on wgpu's GL backend)
 - Date: 2026-11-12
 
 ## Context

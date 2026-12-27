@@ -32,7 +32,7 @@ mod texts;
 /// What `drawing/mod.rs` asks of the host of an interface.
 mod interface {
     pub use crate::lists_on_webgpu::{UiRenderer, ui_renderer};
-    pub use crate::on_webgpu::{Bare, Texture, TextureFormat, TextureView, run, view};
+    pub use crate::on_webgpu::{Bare, Error, Texture, TextureFormat, TextureView, run, view};
 }
 
 use std::sync::Arc;

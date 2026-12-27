@@ -1,5 +1,5 @@
 //! The renderer of display lists of `uwui_render::vulkan`, as a host that keeps its contract holds
-//! it, on the bare device of `on_vulkan.rs`: it draws with the calls that wgpu's takes.
+//! it, on the bare device of `on_vulkan.rs`: it draws with the calls that the shared tests make.
 
 #![expect(unsafe_code, reason = "a host keeps the contract of Vulkan's renderer")]
 

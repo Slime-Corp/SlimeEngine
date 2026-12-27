@@ -6,8 +6,6 @@
 //! in turn, comes out as an error, leaks nothing, and leaves a renderer that draws the same list whole.
 //! What a draw records is read on the GPU as it is, then on one told for a card, whose memory is its
 //! own (`common/card.rs`).
-//! These last are not of wgpu's path: with wgpu, the host numbers no frame and abandons none, its queue
-//! writes the glyphs itself, and wgpu records the barriers.
 //! Runs on a bare Vulkan device of whatever GPU the machine offers (`common/on_vulkan.rs`), under
 //! the validation layer where it is installed.
 
@@ -39,7 +37,7 @@ mod texts;
 /// What `drawing/mod.rs` and `drawing/in_flight.rs` ask of the host of an interface.
 mod interface {
     pub use crate::lists_on_vulkan::{UiRenderer, ui_renderer};
-    pub use crate::on_vulkan::{Bare, Recording, Texture, TextureFormat, TextureView, view};
+    pub use crate::on_vulkan::{Bare, Error, Recording, Texture, TextureFormat, TextureView, view};
 }
 
 use std::sync::Arc;

@@ -1,7 +1,8 @@
-//! The guarded door through which the engine lends its wgpu device to a library that draws with
-//! wgpu itself, uwui's renderer (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`),
-//! under the engine's policy: a lost device and memory that runs out are errors that the program
-//! recovers from, and any other error of wgpu is a bug, which panics.
+//! The guarded door through which the engine lends its wgpu device to `slime-app`'s bridge, which
+//! draws uwui's interfaces on it
+//! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`), under the engine's
+//! policy: a lost device and memory that runs out are errors that the program recovers from, and
+//! any other error of wgpu is a bug, which panics.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,8 +26,8 @@ pub struct WgpuLoan<'a> {
     pub device: &'a wgpu::Device,
     /// Its queue. What it writes reaches the GPU before the encoder's commands.
     pub queue: &'a wgpu::Queue,
-    /// What the adapter can do below WebGPU's full feature set, as a library that also runs on
-    /// WebGL2 reads it.
+    /// What the adapter can do below WebGPU's full feature set, as what draws at WebGL2's limits
+    /// too reads it.
     pub downlevel: &'a wgpu::DownlevelCapabilities,
     /// The encoder that the closure records into, submitted by the door after it returns.
     pub encoder: &'a mut wgpu::CommandEncoder,
@@ -98,13 +99,13 @@ impl EngineObjects<'_> {
 
 impl Gpu {
     /// Lends the wgpu device behind this one to `lend`, under the engine's policy: the one door
-    /// through which wgpu leaves this crate, for `slime-app`'s bridge to uwui's renderer and the
-    /// engine's own tests (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
+    /// through which wgpu leaves this crate, for `slime-app`'s bridge to uwui and the engine's own
+    /// tests (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
     ///
     /// It checks the loss first: on a lost device, `lend` does not run. It runs `lend` on the
     /// calling thread, inside wgpu's error scopes of memory, validation and internal errors, which
-    /// belong to the thread; scopes that `lend` pushes itself catch what happens inside them, as a
-    /// library that checks its shaders does. It then finishes the encoder, submits it under the
+    /// belong to the thread; scopes that `lend` pushes itself catch what happens inside them, as the
+    /// bridge does to check what it creates. It then finishes the encoder, submits it under the
     /// lock that every submission of the engine takes, marks drawn the targets lent to be drawn
     /// into ([`EngineObjects::target`]), and asks whether the device is still valid, as the engine does
     /// after each creation, at the cost of one small buffer. `label` names the encoder in GPU

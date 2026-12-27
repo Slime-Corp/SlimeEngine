@@ -1,7 +1,7 @@
 //! A bare WebGPU device for `uwui-render`'s tests, as a host that is not the engine opens one: the
 //! host of `uwui_render::webgpu`'s contract, whose calls to the browser are in `on_webgpu.js`. It
-//! gives the tests what the host of wgpu does (`common/mod.rs`), by the same names; what the
-//! browser answers later, a device and an image read back, is awaited.
+//! gives the shared tests what every host of theirs does, by the same names; what the browser
+//! answers later, a device and an image read back, is awaited.
 //!
 //! An error that a device tells no one else (`uncapturederror`) fails the test that caused it, as
 //! it ends ([`run`]).
@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use js_sys::futures::JsFuture;
 use js_sys::{Promise, Uint8Array};
-use uwui_render::Error;
+pub use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::webgpu::{
     self, CanvasRenderer, CommandEncoder, Device, DrawContext, Target, TargetFormat,
@@ -182,6 +182,11 @@ impl Bare {
     /// does.
     pub fn views_without_srgb(&self) -> bool {
         true
+    }
+
+    /// Whether lavapipe draws, which drew the images of `references.rs`: a browser does not say.
+    pub fn is_lavapipe(&self) -> bool {
+        false
     }
 
     /// Whether the device times passes: one that does not is not opened.

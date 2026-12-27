@@ -1,4 +1,4 @@
-- An application on `uwui-desktop` draws with Direct3D 12 itself on Windows, and no longer holds
+- An application on `uwui-desktop` draws with Direct3D 12 on Windows, and no longer holds
   wgpu (ADR-0400). Its images are the same, and its program is more than a third smaller. Drawn by
   the processor, where it was measured, its first image comes in about half the time, and its own
   memory falls to an eighth. No compiler of shaders is looked for anymore: a program ships no

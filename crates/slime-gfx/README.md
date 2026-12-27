@@ -43,7 +43,7 @@ Not there yet: array textures.
 
 - Owns every use of wgpu but one. Its public API uses engine-owned types only
   (`docs/adr/0016-gpu-layer-with-wgpu.md`); behind its `wgpu` feature, its guarded door lends the
-  device to uwui's renderer, under the engine's policy
+  device to `slime-app`'s bridge, which draws uwui's interfaces, under the engine's policy
   (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
 - Opens the GPU with the graphics API of each platform: Vulkan on Linux, Direct3D 12 on Windows.
 - Works without a window: offscreen rendering and its tests need no windowing system.
@@ -220,13 +220,19 @@ how it behaves on each graphics API.
 
 ## The `wgpu` feature
 
-The guarded door, `Gpu::with_wgpu` (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`),
-for `slime-app`'s bridge to uwui's renderer and the engine's own tests: `slime-app` turns it on, so
+The guarded door, `Gpu::with_wgpu`
+(`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`), for `slime-app`'s bridge to
+uwui and the engine's own tests; and wgpu itself, given again as `slime_gfx::wgpu`, so that they
+name the types that it lends without a dependency of their own. `slime-app` turns the feature on, so
 that it is on in every game, and `scripts/check.sh` checks that nothing else opens the door. Its
-tests, `tests/door.rs`, need it: `cargo test --workspace` turns it on, and so does
-`cargo test -p slime-gfx --features wgpu`. `slime-app`'s windowed lifecycle test takes a clone of
-the device out of the door, to make it invalid without telling the engine, as wgpu does before it
-reports a driver reset.
+tests, `tests/door.rs`, need it: `cargo test --workspace` turns it on, and so does `cargo test -p
+slime-gfx --features wgpu`. `slime-app`'s windowed lifecycle test takes a clone of the device out of
+the door, to make it invalid without telling the engine, as wgpu does before it reports a driver
+reset.
+
+A second feature, `gles`, builds wgpu's GL backend, for `slime-app`'s tests of the interface's canvas
+at WebGL2's limits alone: `scripts/check.sh gles` turns it on, and nothing else
+(`docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md`).
 
 ## Must not
 

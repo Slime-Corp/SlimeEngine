@@ -12,7 +12,7 @@ without one and what GitHub's terms of service let its users do on GitHub.
 What this notice does not cover:
 
 - **uwui**, the user-interface framework in `crates/uwui`, `crates/uwui-accesskit`,
-  `crates/uwui-agent`, `crates/uwui-blank-winit`, `crates/uwui-channel`, `crates/uwui-desktop`, `crates/uwui-mcp`, `crates/uwui-render`, `crates/uwui-kdl`, `crates/uwui-macros`, `crates/uwui-time` and `crates/uwui-windowing`, and `crates/slime-input`, which moves to
+  `crates/uwui-agent`, `crates/uwui-channel`, `crates/uwui-desktop`, `crates/uwui-mcp`, `crates/uwui-render`, `crates/uwui-kdl`, `crates/uwui-macros`, `crates/uwui-time` and `crates/uwui-windowing`, and `crates/slime-input`, which moves to
   uwui's repository, and `crates/slime-color`, which stays in the engine, are licensed under either of the MIT license or the Apache License 2.0, at
   your choice, as the `LICENSE-MIT` and `LICENSE-APACHE` files in each of these crates say. They
   depend on no crate that this notice covers, which `scripts/check.sh` checks.

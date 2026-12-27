@@ -1,6 +1,6 @@
 //! A bare Metal device for `uwui-render`'s tests, as a host that is not the engine opens one, with
 //! `objc2-metal`: the host of `uwui_render::metal`'s contract. It opens the device, commits and
-//! waits. It gives the tests what the host of wgpu does (`common/mod.rs`), by the same names.
+//! waits. It gives the shared tests what every host of theirs does, by the same names.
 //!
 //! Its command buffers retain nothing of what they read: what the renderer must keep, it alone
 //! keeps. A frame that the GPU ends in error fails its test, with Metal's reason.
@@ -29,7 +29,7 @@ use objc2_metal::{
     MTLStoreAction, MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage,
 };
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
-use uwui_render::Error;
+pub use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::metal::{
     CanvasRenderer, DrawContext, ImageView, LentDevice, Target, TargetFormat, ended,
@@ -326,6 +326,11 @@ impl Bare {
     /// Whether the device views an sRGB target without its encoding, as every one does.
     pub fn views_without_srgb(&self) -> bool {
         true
+    }
+
+    /// Whether lavapipe draws, which drew the images of `references.rs`: it is a driver of Vulkan's.
+    pub fn is_lavapipe(&self) -> bool {
+        false
     }
 
     /// Whether the renderer gives a time of the GPU's: not with Metal itself, as its module says.

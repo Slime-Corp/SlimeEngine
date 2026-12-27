@@ -43,8 +43,8 @@ missing is listed in `docs/debt.md`, the known debt.
 - With its `accessibility` feature, which the examples turn on, and the editor once it has a window,
   and games leave out until Stage 7, gives screen readers what the presentation's interface means,
   through AccessKit's adapter of the window (`docs/adr/0146-screen-readers.md`).
-- Draws uwui's display lists and canvases over the engine's targets, with its images, through
-  `uwui-render`: the engine's bridge to uwui (`InterfaceRenderer`,
+- Draws uwui's display lists and canvases over the engine's targets, with its images: the engine's
+  bridge to uwui (`InterfaceRenderer`,
   `docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
 - Sets up the engine's diagnostics.
 
@@ -318,12 +318,8 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
   the targets that it draws into, `InterfaceRenderer::new(gpu, format)`, it draws a display list
   over a target, `draw(gpu, &fonts, &list, images, &target)`, the engine's images given by their
   keys as `InterfaceImage`s, textures or targets that views drew, or a canvas that the program
-  fills itself, `draw_canvas(gpu, &canvas, &images, &target)`, through `uwui-render`, whose
-  glyphs' atlas it keeps. Each call lends `uwui-render` the device through `slime-gfx`'s guarded
-  door (`Gpu::with_wgpu`), the only code outside the engine's tests that opens it: its own encoder,
-  submitted by the door, the device checked once after; `uwui-render`'s errors come back as
-  `GfxError`s. A program drops it when the GPU device is lost, and makes it again with the new
-  one.
+  fills itself, `draw_canvas(gpu, &canvas, &images, &target)`. A program drops it when the GPU device
+  is lost, and makes it again with the new one. "How the bridge draws", below, says what is behind it.
 - `Controls`: which key or mouse button gives each action its value, a table in the game's code
   (`AppConfig::controls`): `button` gives 1 while it is held, `axis` gives 1 for one and −1 for
   another, `turn` turns an angle at a speed while one of two is held.
@@ -428,6 +424,42 @@ writing them counts in the spans. In GPU capture tools such as RenderDoc, the re
 draw the window's image of each frame, and their command buffers, are named `window, frame <index>`,
 the index of the `frame` span; the image itself keeps the name the graphics API gives it.
 
+## How the bridge draws
+
+uwui draws with the graphics interface of each system itself, on a device of that interface that its
+host lends, where the engine's device is wgpu's. So, until the engine draws with Vulkan and Direct3D
+12 itself (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`), the bridge
+draws uwui with wgpu, from what `uwui-render` opens to it alone, its module `parts`: the shader, the
+bytes that the shader reads, the draws that they take, and the atlas of the glyphs. The bridge adds
+what is wgpu's:
+
+- `src/drawing.rs`, `InterfaceRenderer`: each call opens `slime-gfx`'s guarded door (`Gpu::with_wgpu`),
+  the only code outside the engine's tests that does, records into an encoder of its own, which the door
+  submits, and has the device checked once after;
+- `src/drawing/canvas.rs`: a canvas drawn in one pass, its items in the *store*, a storage buffer where
+  the device lets both stages of a pipeline read one, else a texture of `Rgba32Uint`, as on WebGL2 and
+  OpenGL ES (`docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`);
+- `src/drawing/lists.rs`: a display list, through that canvas, its atlas's pages textures of wgpu's,
+  written through its queue;
+- `src/drawing/gpu.rs`: the error scopes in which they check what they create. Memory that runs out, a
+  shader or a pipeline refused come back as `GfxError`s; the pipeline refused leaves the one before.
+
+They set no callback nor handler on the device, poll nothing, and keep neither the device, its queue nor
+a view of a target from one draw to the next. On a lost device, wgpu makes invalid objects without a
+word: they use none of its helpers that panic then (`create_buffer_init`, `poll`), draw nothing, and
+leave the loss for the door to tell.
+
+`tests/canvas_wgpu.rs` and `tests/drawing_wgpu.rs` hold them to the tests that `uwui-render` runs on
+each graphics interface, the same files, and to the same images of reference, on a bare device that
+`tests/common/bare_wgpu.rs` opens, beside what is wgpu's alone: a shader refused, a device lost without a
+word, items read from a texture. `UWUI_RENDER_LIMITS=webgl2` opens that device at WebGL2's limits, which
+give no storage buffer, and `scripts/check.sh` runs them both ways on lavapipe. `scripts/check.sh gles`
+runs them on Mesa's OpenGL ES 3.0 on the processor, with the feature `gles`, off by default and turned on
+by nothing else, and compares the images of both backends
+(`docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md`): two tests say there
+that they are skipped, the pass's time, which OpenGL ES does not give, and an sRGB target, which it cannot
+draw into.
+
 ## Dependencies
 
 - `ctrlc`: handles termination signals.
@@ -437,7 +469,7 @@ the index of the `frame` span; the image itself keeps the name the graphics API 
   spent suspended (`CLOCK_BOOTTIME` and `CLOCK_MONOTONIC`; the performance counter and the
   unbiased interrupt time, three calls in `unsafe`, ADR-0251).
 - `slime-gfx`: the GPU and the window's surface, for windowed runs; with its `wgpu` feature, the
-  guarded door through which `InterfaceRenderer` lends uwui's renderer the device (ADR-0244).
+  guarded door through which `InterfaceRenderer` draws, and wgpu's types by their names (ADR-0244).
 - `slime-platform`: the window and its events, for windowed runs.
 - `slime-sim`: the simulation's host, which a run drives, and what a game names of it.
 - `slime-world`: the game's world, which the presentation reads and the development channel changes.
@@ -445,8 +477,9 @@ the index of the `frame` span; the image itself keeps the name the graphics API 
   read and change them; the world depends on it in every build.
 - `uwui`: the interface that a presentation gives, which the run connects to the window and
   the development channel reads and acts on; it needs no window nor GPU.
-- `uwui-render`: the canvas and the glyphs' atlas through which `InterfaceRenderer` draws uwui's
-  display lists; every program built on `slime-app` compiles it.
+- `uwui-render`: uwui's canvas and its display lists' atlas of glyphs, which `InterfaceRenderer` draws;
+  with its feature `parts`, which no other crate turns on. Every program built on `slime-app` compiles
+  it.
 - `slime-channel`, `slime-serialize` and `slime-files`, with the `development` feature only: the
   development channel, the documents through which it reads and writes values as text, and the
   user's state directory, where the person's grants to agents are kept.
@@ -460,6 +493,7 @@ the index of the `frame` span; the image itself keeps the name the graphics API 
 
 ## Must not
 
-- Use the windowing library or wgpu directly: windows and input go through `slime-platform`, the
-  GPU through `slime-gfx`.
+- Use the windowing library directly, nor wgpu but in the bridge (`src/drawing.rs` and `src/drawing/`),
+  through `slime-gfx`'s door: windows and input go through `slime-platform`, the GPU through
+  `slime-gfx`.
 - Touch the windowing system or the GPU when it runs headless.

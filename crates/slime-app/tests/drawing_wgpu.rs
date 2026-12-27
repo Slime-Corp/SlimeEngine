@@ -1,40 +1,56 @@
-//! Display lists drawn with wgpu: the tests of `drawing/mod.rs`, which run on every graphics interface,
-//! and what wgpu alone asks: on a device lost without a word, a list draws nothing without a panic,
-//! after which a new renderer draws the text again.
-//! Runs on a bare wgpu device of whatever adapter the machine offers (`common/mod.rs`), as a host that
-//! is not the engine opens one.
+//! uwui's display lists drawn by the engine's bridge with wgpu (`src/drawing/lists.rs`): the tests that
+//! `uwui-render` runs on every graphics interface (its `tests/drawing/mod.rs`), and what wgpu alone
+//! asks: on a device lost without a word, a list draws nothing without a panic, after which a new
+//! renderer draws the text again.
+//! Runs on a bare wgpu device of whatever adapter the machine offers (`common/bare_wgpu.rs`).
 
 use std::sync::Arc;
 
 #[expect(
     dead_code,
-    reason = "this file reads targets of floats alone, and times nothing"
+    reason = "this file draws no canvas without a list's renderer, and times nothing"
 )]
-mod common;
+#[path = "common/bare_wgpu.rs"]
+mod bare;
+#[path = "../../uwui-render/tests/drawing/mod.rs"]
 mod drawing;
-#[path = "common/texts.rs"]
+#[expect(dead_code, reason = "this file reads no target of 4 bytes a pixel")]
+#[path = "../../uwui-render/tests/common/images.rs"]
+mod images;
+#[path = "../../uwui-render/tests/common/texts.rs"]
 mod texts;
+
+/// The bridge's drawing, which `slime-app` keeps to itself.
+#[path = "../src/drawing"]
+mod half {
+    #[expect(dead_code, reason = "this file replaces no shader of the canvas's")]
+    pub mod canvas;
+    pub mod gpu;
+    pub mod lists;
+}
 
 /// What `drawing/mod.rs` asks of the host of an interface.
 mod interface {
-    pub use crate::common::{Bare, view};
-    pub use uwui_render::UiRenderer;
-    pub use wgpu::{Texture, TextureFormat, TextureView};
+    pub use slime_gfx::GfxError as Error;
+    pub use slime_gfx::wgpu::{Texture, TextureFormat, TextureView};
+
+    pub use crate::bare::{Bare, view};
+    pub use crate::half::lists::UiRenderer;
 
     /// A renderer of display lists into targets of `format`, whose atlas takes at most `budget` bytes.
     pub fn ui_renderer(
         gpu: &Bare,
         format: TextureFormat,
         budget: u64,
-    ) -> Result<UiRenderer, uwui_render::Error> {
+    ) -> Result<UiRenderer, Error> {
         UiRenderer::with_budget(&gpu.device, &gpu.queue, format, budget)
     }
 }
 
-use common::images::{self, now};
 use drawing::{FORMAT, Setup, reference, worst};
+use half::lists::UiRenderer;
+use images::now;
 use texts::{SCRIPTS, fonts, sentence, text_list};
-use uwui_render::UiRenderer;
 
 /// A bare device gives no word of its loss. A renderer that drew before it records on, a new page
 /// of its atlas made and its glyphs written on the lost device; one made after it draws nothing.

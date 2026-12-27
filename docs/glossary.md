@@ -122,13 +122,15 @@ the elements made anew; one whose element is gone, or now of another kind, waits
 note ([ADR-0225](adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md)). Not a
 *bind group*'s bindings, nor the prototypes' closures that a signal runs again.
 
-**Blank window.** A program that only clears its window and presents it, measured on each
+**Blank window.** A program that shows an empty window and draws nothing in it, measured on each
 machine and each screen beside the programs on uwui and their rivals: what any window already costs,
 its driver's memory, a start, power and the GPU's floor. A program's *own cost* is what it adds
-above it ([ADR-0213](adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md)). Two exist: one on
-uwui's platform layer, `uwui-desktop`'s example `blank`, and one on winit, `uwui-blank-winit`; each
-presents again at each input, so that input to present has a floor too
-([ADR-0307](adr/0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md)).
+above it ([ADR-0213](adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md)). uwui's is
+`uwui-desktop`'s example `blank`: the desktop host's platform layer and its half that reaches the
+GPU, drawing an empty list, again at each input, so that input to present has a floor too: above it, a
+program's own cost is what an application adds to the host. A comparison with rivals needs another,
+which holds nothing of uwui's and is not written yet ([`debt.md`](debt.md);
+[ADR-0307](adr/0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md)).
 
 **Blending.** Laying a color over what a *render target* holds by its alpha, rather than replacing
 it, as a pipeline of the GPU layer may (`slime_gfx::Blend`): glass, smoke, the soft edges of icons
@@ -193,14 +195,14 @@ origin as at it ([ADR-0048](adr/0048-rendering-relative-to-the-camera.md),
 **Candela (cd).** The unit of luminous intensity, lumens per steradian: the strength of a point or
 spot light (`intensity`). A surface facing such a light d metres away receives intensity / d² *lux*.
 
-**Canvas.** What uwui draws in two dimensions, after the *views*, into any target: boxes
-with rounded corners and borders, their shadows, boxes filled with a gradient between their corners'
-colors ([ADR-0152](adr/0152-the-dev-overlay-on-the-engines-interface.md)), and images, each
-clipped, in the order given (`uwui_render::canvas::Canvas`, drawn by `CanvasRenderer::draw`, and
-by the engine through `slime_app::InterfaceRenderer`). Into an sRGB target, its colors mix as their
-*sRGB encoding*'s values do, as design tools mix them ([ADR-0137](adr/0137-the-canvas.md)). The
-engine's UI framework draws its *display list* through it, glyphs as images of the *glyph atlas*
-([ADR-0132](adr/0132-the-engines-ui-framework.md)).
+**Canvas.** What uwui draws in two dimensions, after the *views*, into any target: boxes with
+rounded corners and borders, their shadows, boxes filled with a gradient between their corners'
+colors ([ADR-0152](adr/0152-the-dev-overlay-on-the-engines-interface.md)), and images, each clipped,
+in the order given (`uwui_render::canvas::Canvas`, drawn by the `CanvasRenderer` of each graphics
+interface, and by the engine through `slime_app::InterfaceRenderer`). Into an sRGB target, its
+colors mix as their *sRGB encoding*'s values do, as design tools mix them
+([ADR-0137](adr/0137-the-canvas.md)). The engine's UI framework draws its *display list* through it,
+glyphs as images of the *glyph atlas* ([ADR-0132](adr/0132-the-engines-ui-framework.md)).
 
 **Carrier (agents).** The code that owns a connection of uwui's *core for agents*: it gives the
 core's session the bytes that came, and sends the bytes that the session gives back. On the
@@ -766,9 +768,9 @@ that it changed; reaching a value without writing it changes nothing
 
 **Guarded door.** The one method through which `slime-gfx` lends its wgpu device, its queue, an
 encoder and the wgpu objects behind its targets and textures to code that draws with wgpu itself,
-uwui's renderer (`Gpu::with_wgpu`): it runs that code under the engine's policy, a lost device
-and memory that runs out as errors, any other error of wgpu a panic, and submits what it recorded
-([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
+`slime-app`'s bridge to uwui (`Gpu::with_wgpu`): it runs that code under the engine's policy, a lost
+device and memory that runs out as errors, any other error of wgpu a panic, and submits what it
+recorded ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
 
 **Guarded element.** An element of a program on uwui that asks something of the person alone, such
 as keeping what an agent proposes (`Element::guarded`): no agent acts on it, on what it holds
@@ -1560,7 +1562,7 @@ averaged under the reflection lobe of a growing roughness, so that one lookup gi
 surface reflects ([ADR-0039](adr/0039-image-based-lighting-computed-on-the-cpu.md)).
 
 **Premultiplied (color).** A color whose red, green and blue are already multiplied by its alpha, as
-wgpu's premultiplied blending lays it over a target: a shape that covers a pixel in part
+the GPU's premultiplied blending lays it over a target: a shape that covers a pixel in part
 multiplies its color and its alpha alike, and an image whose texels are so before they are filtered
 mixes without the dark fringes that a transparent texel's color leaves otherwise. The *canvas*'s
 colors are ([ADR-0137](adr/0137-the-canvas.md)).
@@ -2037,9 +2039,9 @@ and after it (`slime_editor::Editor`, [ADR-0134](adr/0134-the-editors-core.md)).
 values that a whole draw reads.
 
 **Store (canvas).** Where the *canvas*'s renderer keeps a frame's items, then the transforms that
-they name, for its shader to read by their index (`uwui_render::canvas::ItemStore`): a *storage
-buffer* where the device lets both stages of a pipeline read one, or else a texture of
-`Rgba32Uint`, a word of four 32-bit values a texel, as on WebGL2 and OpenGL ES
+they name, for its shader to read by their index: a *storage buffer*; or, for the engine's bridge
+alone, where the device does not let both stages of a pipeline read one, a texture of `Rgba32Uint`,
+a word of four 32-bit values a texel, as on WebGL2 and OpenGL ES
 ([ADR-0243](adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md)).
 
 **Stretch.** How much an entity's own meshes and shapes are scaled along its own axes, which its

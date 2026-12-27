@@ -19,7 +19,11 @@ use std::time::Duration;
 
 use uwui::time::Instant;
 
-use crate::pacing::GAP_RANGE;
+/// The shortest and the longest gap between two refreshes, or two signals of them, that counts as a
+/// period: shorter, two signals of one refresh; longer, a window that the compositor signals rarely,
+/// as niri a hidden one, once a second.
+pub(crate) const GAP_RANGE: (Duration, Duration) =
+    (Duration::from_micros(500), Duration::from_millis(250));
 
 /// How many presents wait for their image's time at most: the oldest is let go of past it.
 const WAITING: usize = 16;

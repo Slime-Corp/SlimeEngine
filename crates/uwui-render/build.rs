@@ -1,6 +1,7 @@
 //! Turns the canvas's shader into SPIR-V, the form that Vulkan reads, for the `vulkan` feature
-//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): with wgpu, the
-//! shader is compiled as the program runs, and this script does nothing.
+//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`). Without
+//! it, this script does nothing: the other interfaces' forms are kept in the repository, or made by the
+//! browser.
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");

@@ -127,12 +127,11 @@
 //! elements, presses *Add*, waits for a dialog and is refused a capture; one on the mark's *Detach*
 //! ends the connection. It writes `agents: allowed, attached, detached`.
 //!
-//! The examples are built first, `cargo build -p uwui-desktop --features agents --example application
-//! --example blank`; the second draws with wgpu, which takes FXC, Windows' own compiler of shaders,
-//! unless DXC lies beside it. Each run keeps its state, its crash reports and its marker, in a
-//! directory of the test's own, which `LOCALAPPDATA` names. Its trace (`UWUI_TRACE`) is read for its
-//! frames and for an input to present; its standard error, kept in a file, is written on the test's
-//! once it ends.
+//! The examples are built first, `cargo build -p uwui-desktop --features agents --example
+//! application --example blank`. Each run keeps its state, its crash reports and its marker, in a
+//! directory of the test's own, which `LOCALAPPDATA` names. Its trace (`UWUI_TRACE`) is read for
+//! its frames and for an input to present; its standard error, kept in a file, is written on the
+//! test's once it ends.
 //!
 //! A program at rest leaves its waits for nothing: Windows counts each thread's cycles on the
 //! processor (`QueryThreadCycleTime`), which reading does not wake. Every thread of the process

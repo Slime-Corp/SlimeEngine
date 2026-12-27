@@ -1,5 +1,5 @@
 //! The renderer of display lists of `uwui_render::d3d12`, as a host that keeps its contract holds
-//! it, on the bare device of `on_d3d12.rs`: it draws with the calls that wgpu's takes.
+//! it, on the bare device of `on_d3d12.rs`: it draws with the calls that the shared tests make.
 
 #![expect(
     unsafe_code,

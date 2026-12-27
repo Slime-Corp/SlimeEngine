@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Measures uwui's desktop host's own cost
+"""Measures what an application on uwui's desktop host costs above an empty window
 (docs/adr/0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md):
-three programs run in turn in one headless sway of their own, its output at 1920 × 1080 and
-240 Hz: the *blank window* on the host's platform layer (`uwui-desktop`'s example `blank`), the
-same on winit (`uwui-blank-winit`), and the host's example `application`. A blank window only
-clears its window and presents it, again at each input; what the example costs above the first is
-the host's and the interface's own.
+two programs run in turn in one headless sway of their own, its output at 1920 × 1080 and 240 Hz:
+the *blank window* (`uwui-desktop`'s example `blank`), and the host's example `application`. The
+blank window holds the host's platform layer and its half that reaches the GPU, the same code, and
+draws an empty list, again at each input; what the example costs above it is the interface's and the
+application's own, its text and its shapes among it.
 
     scripts/host-cost.py [--gpu] [--starts <count>] [--keep <directory>]
 
@@ -25,12 +25,12 @@ For each program, built in release, it measures:
   fewer than the display's refreshes, so that the program may rest a little between them; and
   inputs in motion, 1,000 notches 400 a second, more than the display's refreshes, so that every
   refresh finds an input waiting and the frames run without a rest. The notches go down and up in
-  turn over the window's list, so that each changes what the three programs show. The same measure
-  for the three programs, which an input that waits behind a long frame does not escape;
+  turn over the window's list, so that each changes what `application` shows. The same measure
+  for both programs, which an input that waits behind a long frame does not escape;
 - its input to shown: the same, to when the first image at or after the one that took it showed,
-  as its trace says where its platform tells it (`shown`, from `wp_presentation`); winit's program
-  tells none. And the frames drawn just in time that missed the refresh that they aimed at
-  (`missed`), which only the host draws and traces;
+  as its trace says where its platform tells it (`shown`, from `wp_presentation`). And the frames
+  drawn just in time that missed the refresh that they aimed at (`missed`), which `application`
+  alone draws and traces;
 - its binary's size, as built and stripped.
 
 The input reaches the window through the compositor, as a person's does, through the virtual
@@ -68,8 +68,7 @@ RELEASE = ROOT / "target" / "release"
 
 # The programs, in the order they run: their name in the table, and their binary.
 PROGRAMS = [
-    ("blank, uwui's layer", RELEASE / "examples" / "blank"),
-    ("blank, winit", RELEASE / "uwui-blank-winit"),
+    ("blank", RELEASE / "examples" / "blank"),
     ("application", RELEASE / "examples" / "application"),
 ]
 
@@ -127,12 +126,13 @@ def arguments():
 
 
 def build():
-    """Builds the three programs in release."""
-    for command in (
-        ["-p", "uwui-desktop", "--example", "blank", "--example", "application"],
-        ["-p", "uwui-blank-winit"],
-    ):
-        subprocess.run(["cargo", "build", "--locked", "--release", *command], cwd=ROOT, check=True)
+    """Builds the two programs in release."""
+    examples = ["--example", "blank", "--example", "application"]
+    subprocess.run(
+        ["cargo", "build", "--locked", "--release", "-p", "uwui-desktop", *examples],
+        cwd=ROOT,
+        check=True,
+    )
 
 
 def gpu_busy():
@@ -365,9 +365,8 @@ def events(path):
 
 
 def first_window(event):
-    """Whether `event` is of the first window, target 0, which every program measured opens alone:
-    the host and the blank window name each window's target, the program on winit none."""
-    return event.get("args", {}).get("target", 0) == 0
+    """Whether `event` is of the first window, target 0, which both programs open alone."""
+    return event["args"]["target"] == 0
 
 
 def frames(trace):
@@ -490,7 +489,7 @@ class Run:
         }
 
     def stop(self):
-        """Ends it by SIGTERM; winit's program, which takes none, ends by it."""
+        """Ends it by SIGTERM."""
         if self.process.poll() is None:
             self.process.send_signal(signal.SIGTERM)
             try:
@@ -645,10 +644,10 @@ def measure(name, binary, sway, devices, work, given):
 
 
 def table(figures):
-    """The figures as a table of Markdown, a column per program and the host's own cost last."""
+    """The figures as a table of Markdown, a column per program and what `application` adds last."""
     names = [name for name, _ in PROGRAMS]
     blank = figures[names[0]]
-    application = figures[names[2]]
+    application = figures[names[1]]
 
     def p99(values):
         return percentile(sorted(values), 0.99)
@@ -748,7 +747,7 @@ def table(figures):
         ("Other programs' load meanwhile", load, ""),
     ]
     lines = [
-        "| Measure | " + " | ".join(names) + " | The host's own cost |",
+        "| Measure | " + " | ".join(names) + " | What `application` adds |",
         "|---|" + "---|" * (len(names) + 1),
     ]
     for label, cell, difference in rows:
