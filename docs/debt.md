@@ -958,9 +958,10 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   The shader's programs come from FXC, which runs on Windows alone: who changes the shader elsewhere takes them from what CI publishes when its test fails.
   No test refuses the mapping of a buffer that was made: the device that stands in refuses the device's own calls.
   Followed when uwui's desktop host draws its windows on Windows with it, wgpu leaving then.
-- **`uwui-render` reads its error scopes at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
-  On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `uwui-render` then knows no error: memory that runs out, or a shader refused, goes unreported there.
-  Followed at the web's trial, where uwui draws in a browser ([`stage-6d.md`](stage-6d.md#stage-6d--uwui-leaves-the-engine)).
+- **`uwui-render`'s path by wgpu reads its error scopes at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
+  On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and that path then knows no error: memory that runs out, or a shader refused, goes unreported there.
+  The path that calls the browser's WebGPU itself, `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
+  Ends with wgpu's path, once uwui leaves wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **The canvas's choice of a texture on a device that refuses storage buffers to the vertex stage is not tested** ([ADR-0247](adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)).
   Such a device, of OpenGL ES 3.1, counts storage buffers in the fragment stage alone; the canvas tries a layout with one in both stages in an error scope, and takes a texture when it is refused.
   No device of CI or of the owner's machine refuses it: Vulkan, Direct3D 12 and Mesa's desktop GL accept it, and OpenGL ES 3.0 counts none.
@@ -995,7 +996,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   M6c.Q2d measures the editor's start against its budget, and follows it.
 - **CI's jobs and their limit of 20 minutes** ([ADR-0123](adr/0123-the-linux-checks-in-two-jobs.md), [ADR-0144](adr/0144-the-cooked-zones-key-in-ci.md), [ADR-0155](adr/0155-the-editors-design.md), [ADR-0175](adr/0175-the-quality-bar.md), [ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   Each job of CI must end within 20 minutes, and every milestone adds to the checks.
-  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, five since ADR-0247, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
+  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, six since ADR-0400, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
   `check (headless)` has the least room: the runners' speed varies by about 40 % from one day to the next, the same code included, which would take it near its limit on the slowest day seen ([ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   The cooked zone is cached, keyed on the packages that the cooker is built from: a change of the cooker's sources or packages cooks it again, which adds about 3 minutes to `check (game)`, `windows (game)` and `windows-release`.
   `check (game)` also runs the benchmarks' counters, about 2 minutes ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)).
@@ -1454,6 +1455,10 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
 - **uwui drawn with Vulkan itself is tried on AMD's cards and on the processor alone.**
   Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`, `drawing_vulkan.rs`, and `crates/uwui-desktop/src/gpu/vulkan/tests.rs` for the desktop host's device and swap chains), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost: the driver's answer is imitated.
   The host's way on a driver older than `VK_EXT_swapchain_maintenance1` is tested by leaving the extension aside where the driver has it.
+  Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+- **uwui drawn with the browser's WebGPU itself is tried in Chromium and on the processor alone.**
+  Its tests run in CI on SwiftShader (`crates/uwui-render/tests/canvas_webgpu.rs`, `drawing_webgpu.rs`); none runs in Firefox, in Safari, on a phone or on a graphics card, and what a browser refuses is imitated, but for a pipeline that it really refuses.
+  Its times on a graphics card are not measured, nor what a page of the atlas copied while frames are in flight costs there.
   Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **uwui's desktop host takes no image from a program.**
   uwui holds images' keys alone, the program their textures (`crates/uwui-render/src/display_list.rs`); the host gives `uwui-render` none, and its `App` has no way to give one.

@@ -46,31 +46,21 @@ mod interface {
 use std::sync::Arc;
 
 use commands::{Command, Region, Resource, Turn};
-use drawing::{FORMAT, HEIGHT, Setup, WIDTH, crowding, reference, worst};
+use drawing::{FORMAT, HEIGHT, Setup, WIDTH, crowding, emoji, reference, worst};
+use images::now;
 use interface::{Bare, Texture, TextureFormat, TextureView, UiRenderer, ui_renderer, view};
 use on_d3d12::Recording;
 use slime_color::LinearColor;
 use texts::{SCRIPTS, fonts, sentence, text_list};
 use uwui::Rect;
 use uwui::display::{DisplayList, ImageKey, ImageKind, ImagePrimitive, TextPrimitive};
-use uwui::text::{Fonts, TextBounds, TextLayout, TextStyle};
+use uwui::text::{Fonts, TextLayout};
 use uwui_render::{ATLAS_PAGE_SIZE, Error, GLYPH_ATLAS_BUDGET, UiStats};
 use windows::Win32::Graphics::Direct3D12::*;
 
 /// The memory of a page of coverage, and of one of colors.
 const COVERAGE_PAGE: u64 = 1 << 20;
 const COLORS_PAGE: u64 = 4 << 20;
-
-/// Emoji alone, whose glyphs all go into a page of colors.
-fn emoji(fonts: &mut Fonts) -> Arc<TextLayout> {
-    let style = TextStyle {
-        fonts: vec!["Noto Color Emoji".to_owned()],
-        size: 32.0,
-        ..TextStyle::default()
-    };
-    let text = "\u{2705}\u{1F7E2}\u{1F4BB}";
-    Arc::new(fonts.lay_out(text, &style, 1.0, TextBounds::default()))
-}
 
 /// `layout`, white, recorded in a new frame over a target of its own.
 fn recorded(
@@ -682,7 +672,7 @@ fn on_a_lost_device_a_draw_says_so_and_a_new_renderer_draws_the_list_again() {
     drop((frame, targets, ui, gpu));
 
     let mut again = Setup::new(GLYPH_ATLAS_BUDGET);
-    let (image, stats) = again.draw(&fonts, &list);
+    let (image, stats) = now(again.draw(&fonts, &list));
     assert!(stats.rasterized > 0);
     let (difference, at) = worst(&image, &reference(&fonts, &layout, [0, 0]));
     assert!(difference < 0.01, "{difference} at {at:?}");

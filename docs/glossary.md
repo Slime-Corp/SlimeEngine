@@ -236,8 +236,8 @@ Play, then building a part of the game's zone again by hand as the stage's exit 
 ([`docs/stage-6c.md`](stage-6c.md), [ADR-0155](adr/0155-the-editors-design.md)).
 
 **Checks (the).** The automated checks of the *definition of done*, which `scripts/check.sh` runs
-and the five Linux CI jobs run unchanged, one for each of its parts, `lint`, `headless`,
-`windowed`, `game` and `gles` ([ADR-0123](adr/0123-the-linux-checks-in-two-jobs.md),
+and the six Linux CI jobs run unchanged, one for each of its parts, `lint`, `headless`,
+`windowed`, `game`, `gles` and `web` ([ADR-0123](adr/0123-the-linux-checks-in-two-jobs.md),
 [ADR-0155](adr/0155-the-editors-design.md),
 [ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)): formatting, clippy (for Windows too), the
 build, the tests on lavapipe, rustdoc, the dependency rules, the source assets and their cooking,

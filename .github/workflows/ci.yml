@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   # Every check, in the same Nix shell that contributors use: a local run of scripts/check.sh does
-  # what these five jobs do together (docs/adr/0007-documentation-tooling-and-ci.md), but the
+  # what these six jobs do together (docs/adr/0007-documentation-tooling-and-ci.md), but the
   # headless job's clock set
   # (docs/adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md).
   # Each runs one part of the script, side by side, each within the owner's limit of 20 minutes
@@ -38,14 +38,17 @@ jobs:
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
   # code without running it, `headless`, the build, the tests and the runs that need neither a
   # compositor nor the sample game's zone, `windowed`, the examples and the windowed lifecycle test
-  # run in headless Yuna compositors, `game`, everything that reads the zone, and `gles`,
+  # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`,
   # uwui-render's canvas on wgpu's GL backend, which nothing else builds
-  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md).
+  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `web`, its
+  # canvas and its display lists drawn with the browser's WebGPU itself, in a Chromium without a
+  # screen
+  # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
   check:
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, headless, windowed, game, gles]
+        part: [lint, headless, windowed, game, gles, web]
     name: check (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30

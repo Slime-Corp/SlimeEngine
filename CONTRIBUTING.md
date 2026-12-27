@@ -154,10 +154,10 @@ scripts/screen-reader-check.sh application <the application example's program>  
 cargo run --quiet -p slime-mcp                            # the engine's MCP server, through which an agent drives a game (crates/slime-mcp/README.md)
 ```
 
-`scripts/check.sh lint`, `headless`, `windowed`, `game` and `gles` run one of its five parts, as
-CI's five Linux jobs do ([Checks](#checks)); `scripts/check.sh docs` checks the links between Markdown files and
-the lengths of `AGENTS.md` and `docs/PLAN.md` alone, without the development shell, as CI's
-`docs` workflow does.
+`scripts/check.sh lint`, `headless`, `windowed`, `game`, `gles` and `web` run one of its six parts,
+as CI's six Linux jobs do ([Checks](#checks)); `scripts/check.sh docs` checks the links between
+Markdown files and the lengths of `AGENTS.md` and `docs/PLAN.md` alone, without the development
+shell, as CI's `docs` workflow does.
 
 ### GPU
 
@@ -231,6 +231,9 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   (`examples/common/style_fixture.rs`): a change of the look or of `uwui::style::Style` changes
   them on purpose; a change of the cascade must not
   ([ADR-0229](docs/adr/0229-styles-typed-as-declarations.md)).
+
+  The image that a browser's drawing is compared with, `crates/uwui-render/tests/reference/`, is
+  written again by a command of its own, which `crates/uwui-render/tests/canvas_both.rs` gives.
 
   uwui's fixtures of verdicts, `crates/uwui/tests/reference/verdicts/`, are what the reflected
   readers that its readers of KDL replaced read from random documents; nothing writes them again.
@@ -601,7 +604,9 @@ OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
 and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer,
 as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan itself makes on Linux,
-with its `d3d12` feature, clippy for Linux and Windows and rustdoc for Windows
+with `uwui-render`'s `d3d12` feature, clippy for Linux and Windows and rustdoc for Windows, with its
+`webgpu` feature, clippy and rustdoc for the web, then its canvas and its display lists drawn by the
+browser's WebGPU itself, in a Chromium without a screen
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
 `cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
@@ -660,9 +665,9 @@ no adapter for screen readers ([ADR-0146](docs/adr/0146-screen-readers.md)), no 
 crate but `slime-color` among `uwui-render`'s dependencies
 ([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no GL backend of
 wgpu in the workspace's tree but through `uwui-render`'s `gles` feature, neither wgpu nor naga in
-`uwui-render`'s tree with Vulkan alone or Direct3D 12 alone, no wgpu, windowing
-library, uwui nor `slime-input` in the trees of the engine's data layer, from `slime-files` to
-`slime-world`, and of the simulation's host, `slime-sim`
+`uwui-render`'s tree with Vulkan alone, with Direct3D 12 alone nor, for the web, with WebGPU alone, nor
+web-sys there, no wgpu, windowing library, uwui nor `slime-input` in the trees of the engine's data
+layer, from `slime-files` to `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
 `slime-color` and `slime-input` in uwui's desktop host's tree, no crate of the workspace that
 depends on that host, neither wgpu nor naga in that host's tree on Linux, and no windowing library nor
@@ -695,7 +700,7 @@ weekly run runs CI whole: a project at rest still
 learns of new advisories against its dependencies (`cargo deny`) and of changes to CI's
 environment. A push during the weekly run supersedes it, as it supersedes any run of its branch.
 GitHub turns the weekly run off after 60 days without activity in a public repository; a click in
-the repository's Actions tab turns it on again. Five Linux jobs run the same script side by side, each one of its five parts
+the repository's Actions tab turns it on again. Six Linux jobs run the same script side by side, each one of its six parts
 ([ADR-0123](docs/adr/0123-the-linux-checks-in-two-jobs.md),
 [ADR-0155](docs/adr/0155-the-editors-design.md),
 [ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)): `scripts/check.sh lint`,
@@ -707,8 +712,10 @@ the windowed lifecycle test run in headless Yuna compositors, which cooks first 
 and `scripts/check.sh game`,
 everything that reads the sample game's zone, which it fetches and cooks first: the tests that read
 it, the agent's session with its editor, the benchmarks' counters, and the game's runs in a headless
-Yuna compositor, and `scripts/check.sh gles`, `uwui-render` with wgpu's GL backend; without
-an argument, the script runs the five, one after the other. Six Windows jobs run beside them
+Yuna compositor, `scripts/check.sh gles`, `uwui-render` with wgpu's GL backend, and
+`scripts/check.sh web`, `uwui-render` with the browser's WebGPU, which enters the shell of the
+browser, `nix develop .#web`, by itself; without an argument, the script runs the six, one after the
+other. Six Windows jobs run beside them
 ([ADR-0104](docs/adr/0104-the-build-ci-and-measurements.md),
 [ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)). Five are the parts of
 `windows`: `windows (tests)` runs the workspace's tests but the renderer's, then the headless
