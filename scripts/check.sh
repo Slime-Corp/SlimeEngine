@@ -337,6 +337,14 @@ if runs lint; then
         echo "a crate of the workspace depends on uwui-desktop: the engine's programs build none of uwui's hosts"
         exit 1
     fi
+    # On Linux, the host draws with Vulkan itself: a program on uwui holds no wgpu there (ADR-0400).
+    # Its example `blank`, which its measures compare it with, still does.
+    host_linux_dependencies=$(cargo tree --locked -p uwui-desktop -e normal \
+        --target x86_64-unknown-linux-gnu --all-features --prefix none)
+    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_linux_dependencies"; then
+        echo "uwui-desktop depends on the crates above on Linux: it draws with Vulkan itself there"
+        exit 1
+    fi
     # The host's platform layer knows neither uwui's interface nor the GPU, and is public nowhere but
     # to the host above it (ADR-0279).
     layer_dependencies=$(cargo tree --locked -p uwui-windowing -e normal,build,dev --target all \
@@ -396,6 +404,10 @@ if runs headless; then
         cargo test --locked -p uwui-render --features vulkan --test canvas_both --test drawing_both
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         cargo test --locked -p uwui-render --no-default-features --features vulkan
+    # uwui's desktop host's device and swap chains by Vulkan itself, on surfaces without a window,
+    # with the same layer (ADR-0400): the workspace's tests above ran them without it.
+    VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        cargo test --locked -p uwui-desktop --lib -- gpu::
 
     # A clock set is the one way short of a suspend to make the kernel cancel the notice of a
     # resume, and it needs root: CI's throwaway runners alone run it, never a person's machine
@@ -489,15 +501,17 @@ if runs windowed; then
     # threads waking in 10 s; hovered, clicked and typed into through the seat's virtual pointer
     # and keyboard as a person would, its *Add* clicked, at rest again; then ended by SIGTERM
     # through its closing (ADR-0270, ADR-0271, ADR-0321); its device and its surface lost on
-    # purpose, each drawn again (ADR-0305); then drawn at the compositor's scale; a panic and a
-    # killed run leaving their report and marker, and a second termination ending it (ADR-0306);
-    # an agent let in by the person's click, at rest with its mark, and let go by another
-    # (ADR-0336); a text copied and pasted between two of it (ADR-0379);
+    # purpose, each drawn again, while its window changes its size too (ADR-0305); then drawn at the
+    # compositor's scale, and at another's as its window goes to a second output and comes back, or as
+    # its output's changes; a panic and a killed run leaving their report and marker, and a second
+    # termination ending it (ADR-0306); an agent let in by the person's click, at rest with its
+    # mark, and let go by another (ADR-0336); a text copied and pasted between two of it (ADR-0379);
     # the blank window that the host is measured above, ended by SIGTERM (ADR-0307). One test at a
     # time: each test of rest watches a window alone in its compositor. The test fails unless the
-    # keys typed reached the row added.
+    # keys typed reached the row added, and on any message of Vulkan's validation layer (ADR-0400).
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_input" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        SLIME_COMPOSITOR_INPUT="$runtime/input" timeout -k 10 180 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 ||
+        VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" SLIME_COMPOSITOR_INPUT="$runtime/input" UWUI_TEST_SETS_SCALE=1 \
+        timeout -k 10 300 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 ||
         { cat "$runtime/yuna_input.log"; exit 1; }
     # The same application written in through an input method (ADR-0387): what it composes, commits
     # and deletes, a composition left for another field or window, at rest while it composes. Yuna
@@ -505,7 +519,8 @@ if runs windowed; then
     # its own, whose display it tells. The series does the same in sway and KWin.
     serve_method
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$(sed -n 's/^display //p' "$runtime/method.told")" \
-        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_SERIES=yuna SLIME_INPUT_METHOD="$runtime/method" \
+        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" \
+        SLIME_SERIES=yuna SLIME_INPUT_METHOD="$runtime/method" \
         timeout -k 10 60 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 --exact \
         an_input_method_writes_in_a_field a_composition_left_is_kept_and_nothing_of_it_comes_late \
         a_field_that_takes_text_rests ||
