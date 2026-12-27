@@ -154,12 +154,9 @@ impl Bare {
         Self::opened("core", true).await
     }
 
-    /// A device with nothing asked: `"core"` or `"compatibility"`, as `level` says.
-    pub async fn least(level: &str) -> Self {
-        Self::opened(level, false).await
-    }
-
-    async fn opened(level: &str, most: bool) -> Self {
+    /// A device of the level `"core"` or `"compatibility"`: where `most`, with every limit of its
+    /// adapter, its passes timed, else with nothing asked.
+    pub async fn opened(level: &str, most: bool) -> Self {
         Self {
             host: answer(open(level, most)).await.unchecked_into(),
             frames: Rc::default(),

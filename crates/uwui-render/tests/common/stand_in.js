@@ -1,6 +1,7 @@
 // Functions that stand in for a WebGPU device's own, the browser's behind them, for the tests
-// (`canvas_webgpu.rs`): they note each object made, count those that hold memory of the GPU's and
-// are not destroyed, and have the browser refuse one, asked for as it never makes one.
+// (`stand_in.rs`): they note each object made, count those that hold memory of the GPU's and are not
+// destroyed, tell which the browser has collected, count the writes into textures, and have the
+// browser refuse an object, asked for as it never makes one.
 
 // How the browser is asked for what it refuses, by the function that makes it.
 const REFUSED = {
@@ -9,7 +10,8 @@ const REFUSED = {
   createBindGroupLayout: { entries: Array(2).fill({ binding: 0, visibility: 1, sampler: {} }) },
   createBuffer: { usage: 0 },
   createPipelineLayout: { bindGroupLayouts: Array(1000).fill(null) },
-  createQuerySet: { count: 1 << 20 },
+  // Of a type that it does not know, at which it throws.
+  createQuerySet: { type: 'none' },
   // Of triangles that are no strip.
   createRenderPipeline: { primitive: { stripIndexFormat: 'uint16' } },
   createSampler: { lodMinClamp: -1 },
@@ -22,14 +24,26 @@ export class StandIn {
   constructor(device) {
     this.made = [];
     this.live = 0;
+    this.written = 0;
+    // Each object made, by the function that made it, held so that the browser may collect it.
+    this.kept = [];
     // How many objects are still made before the one refused; none is, where it is undefined.
     this.through = undefined;
     // Whether the next answer about memory is that it ran out.
     this.starved = false;
     for (const name in REFUSED) {
       const own = device[name].bind(device);
-      device[name] = (asked) => this.count(own(this.asked(name, asked)));
+      device[name] = (asked) => {
+        const object = this.count(own(this.asked(name, asked)));
+        this.kept.push([name, new WeakRef(object)]);
+        return object;
+      };
     }
+    const write = device.queue.writeTexture.bind(device.queue);
+    device.queue.writeTexture = (...asked) => {
+      this.written += 1;
+      write(...asked);
+    };
     const pop = device.popErrorScope.bind(device);
     device.popErrorScope = async () => {
       const { starved } = this;
@@ -69,6 +83,17 @@ export class StandIn {
   refuse(through, memory) {
     this.through = through;
     this.memory = memory;
+  }
+
+  /** The functions that made what the browser still keeps, though nothing uses it, by name. */
+  async uncollected() {
+    // An object may be held until the page has turned a few times.
+    for (let turn = 0; turn < 5; turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      globalThis.gc();
+    }
+    const kept = this.kept.filter(([, object]) => object.deref());
+    return kept.map(([name]) => name).join(' ');
   }
 
   /** The functions called since the last time they were asked. */

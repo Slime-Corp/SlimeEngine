@@ -6,9 +6,16 @@
 //! program's content within it, none of it once maximized.
 //!
 //! These tests run once on each graphics interface that the crate draws display lists with, with the
-//! same expected values: `drawing_wgpu.rs` and `drawing_vulkan.rs` each hold this module, beside the
-//! tests of theirs alone, and name `interface` the host that opens a bare device of whatever the
-//! machine offers, as a host that is not the engine does.
+//! same expected values: `drawing_wgpu.rs`, `drawing_vulkan.rs` and `drawing_webgpu.rs` each hold this
+//! module, beside the tests of theirs alone, and name `interface` the host that opens a bare device of
+//! whatever the machine offers, as a host that is not the engine does.
+//!
+//! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
+//! says how.
+
+#[macro_use]
+#[path = "../common/shared.rs"]
+mod shared;
 
 use std::sync::Arc;
 
@@ -28,7 +35,7 @@ use uwui_render::{ATLAS_PAGE_SIZE, UiStats};
 
 use crate::images::FloatImage;
 use crate::interface::{Bare, Texture, TextureFormat, TextureView, UiRenderer, ui_renderer, view};
-use crate::texts::{SCRIPTS, fonts, sentence, tests, text_list};
+use crate::texts::{SCRIPTS, fonts, sentence, text, text_list};
 
 pub const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 pub const WIDTH: u32 = 640;
@@ -40,7 +47,14 @@ pub struct Setup {
     pub gpu: Bare,
 }
 
+/// A device, and a renderer on it whose atlas takes at most `budget` bytes.
+async fn setup(budget: u64) -> Setup {
+    Setup::on(answer!(Bare::new()), budget)
+}
+
 impl Setup {
+    /// As [`setup`], for the tests of a native interface alone.
+    #[cfg(not(target_family = "wasm"))]
     pub fn new(budget: u64) -> Self {
         Self::on(Bare::new(), budget)
     }
@@ -70,12 +84,12 @@ impl Setup {
     }
 
     /// `list` drawn over black, read back, and what drawing it reported.
-    pub fn draw(&mut self, fonts: &Fonts, list: &DisplayList) -> (FloatImage, UiStats) {
+    pub async fn draw(&mut self, fonts: &Fonts, list: &DisplayList) -> (FloatImage, UiStats) {
         let target = self.target();
         let stats = self
             .draw_into(fonts, list, |_| None, &target)
             .expect("drawn");
-        (self.gpu.read_floats(&target), stats)
+        (answer!(self.gpu.read_floats(&target)), stats)
     }
 }
 
@@ -133,15 +147,14 @@ pub fn worst(image: &FloatImage, expected: &[f32]) -> (f32, (u32, u32)) {
     worst
 }
 
-#[test]
-fn the_text_of_each_writing_system_is_drawn_where_its_layout_places_its_glyphs() {
+async fn the_text_of_each_writing_system_is_drawn_where_its_layout_places_its_glyphs() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     for &script in SCRIPTS {
         for scale in [1.0, 2.0] {
             let layout = Arc::new(sentence(&mut fonts, script, scale));
             // An origin between two pixels is rounded to the nearest.
-            let (image, stats) = setup.draw(&fonts, &text_list(&layout, [10.4, 12.6]));
+            let (image, stats) = setup.draw(&fonts, &text_list(&layout, [10.4, 12.6])).await;
             assert!(stats.glyphs > 0, "{}: no glyph drawn", script.0);
             assert_eq!(stats.left_out_glyphs, 0, "{}", script.0);
             let expected = reference(&fonts, &layout, [10, 13]);
@@ -155,13 +168,12 @@ fn the_text_of_each_writing_system_is_drawn_where_its_layout_places_its_glyphs()
     }
 }
 
-#[test]
-fn a_glyph_drawn_again_is_read_from_the_atlas_not_rasterized_again() {
+async fn a_glyph_drawn_again_is_read_from_the_atlas_not_rasterized_again() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
-    let (_, first) = setup.draw(&fonts, &text_list(&layout, [0.0, 0.0]));
-    let (image, again) = setup.draw(&fonts, &text_list(&layout, [0.0, 0.0]));
+    let (_, first) = setup.draw(&fonts, &text_list(&layout, [0.0, 0.0])).await;
+    let (image, again) = setup.draw(&fonts, &text_list(&layout, [0.0, 0.0])).await;
     assert!(first.rasterized > 0);
     assert_eq!(again.rasterized, 0);
     assert_eq!(again.glyphs, first.glyphs);
@@ -178,8 +190,8 @@ fn a_glyph_drawn_again_is_read_from_the_atlas_not_rasterized_again() {
 /// two do not.
 pub fn crowding(fonts: &mut Fonts) -> [Arc<TextLayout>; 2] {
     let page = u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE);
-    let text = std::fs::read_to_string(tests().join("texts/english.txt")).expect("a text");
-    let sentence = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let text = text("english").split_whitespace();
+    let sentence = text.collect::<Vec<_>>().join(" ");
     let lay_out = |fonts: &mut Fonts, size: f32| {
         let style = TextStyle {
             fonts: vec!["Noto Sans".to_owned()],
@@ -211,19 +223,18 @@ pub fn crowding(fonts: &mut Fonts) -> [Arc<TextLayout>; 2] {
     [lay_out(fonts, size), lay_out(fonts, size + 1.0)]
 }
 
-#[test]
-fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_longest() {
+async fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_longest() {
     let mut fonts = fonts();
     let page = u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE);
-    let mut setup = Setup::new(page);
+    let mut setup = setup(page).await;
     let [first, second] = crowding(&mut fonts);
-    let (_, drawn) = setup.draw(&fonts, &text_list(&first, [0.0, 0.0]));
+    let (_, drawn) = setup.draw(&fonts, &text_list(&first, [0.0, 0.0])).await;
     assert_eq!(drawn.left_out_glyphs, 0);
     // The second's glyphs take the place of the first's, which no draw asks for any more.
-    let (_, drawn) = setup.draw(&fonts, &text_list(&second, [0.0, 0.0]));
+    let (_, drawn) = setup.draw(&fonts, &text_list(&second, [0.0, 0.0])).await;
     assert_eq!(drawn.left_out_glyphs, 0);
     assert_eq!(drawn.atlas_bytes, page);
-    let (_, again) = setup.draw(&fonts, &text_list(&first, [0.0, 0.0]));
+    let (_, again) = setup.draw(&fonts, &text_list(&first, [0.0, 0.0])).await;
     assert!(again.rasterized > 0, "the first's glyphs were let go");
     assert_eq!(again.left_out_glyphs, 0);
 
@@ -237,15 +248,14 @@ fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_lo
         },
         None,
     );
-    let (_, crowded) = setup.draw(&fonts, &list);
+    let (_, crowded) = setup.draw(&fonts, &list).await;
     assert!(crowded.left_out_glyphs > 0);
     assert!(crowded.glyphs > 0);
 }
 
-#[test]
-fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_out() {
+async fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_out() {
     let fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let red = view(&setup.gpu.texture(
         "red",
         1,
@@ -286,7 +296,7 @@ fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_ou
         )
         .expect("drawn");
     assert_eq!(stats.missing_images, 1);
-    let image = setup.gpu.read_floats(&target);
+    let image = answer!(setup.gpu.read_floats(&target));
     let pixel = |x: u32, y: u32| {
         let at = ((y * WIDTH + x) * 4) as usize;
         [image.pixels[at], image.pixels[at + 1], image.pixels[at + 2]]
@@ -300,10 +310,9 @@ fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_ou
 
 /// An atlas whose budget holds no page has room for no glyph: the text is left out, and what else the
 /// list draws is there.
-#[test]
-fn an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out() {
+async fn an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE) - 1);
+    let mut setup = setup(u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE) - 1).await;
     let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
     let mut list = text_list(&layout, [0.0, 0.0]);
     let rect = Rect::new(0.0, 120.0, 40.0, 40.0);
@@ -317,7 +326,7 @@ fn an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out() {
         },
         None,
     );
-    let (image, stats) = setup.draw(&fonts, &list);
+    let (image, stats) = setup.draw(&fonts, &list).await;
     assert_eq!((stats.glyphs, stats.atlas_bytes), (0, 0));
     assert!(stats.left_out_glyphs > 0);
     let inside = |x: u32, y: u32| x < 40 && y >= 120;
@@ -329,10 +338,9 @@ fn an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out() {
 }
 
 /// A canvas that the program fills itself, drawn with the renderer of its lists, over one of them.
-#[test]
-fn a_canvas_is_drawn_with_the_renderer_of_lists() {
+async fn a_canvas_is_drawn_with_the_renderer_of_lists() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
     let list = text_list(&layout, [0.0, 0.0]);
     let texels = [255, 0, 0, 255];
@@ -359,7 +367,7 @@ fn a_canvas_is_drawn_with_the_renderer_of_lists() {
         .record(|context| ui.draw_canvas(context, &canvas, &[&red], &target))
         .expect("drawn");
     assert_eq!(stats.items, 1);
-    let image = setup.gpu.read_floats(&target);
+    let image = answer!(setup.gpu.read_floats(&target));
     let mut expected = reference(&fonts, &layout, [0, 0]);
     for (index, value) in expected.iter_mut().enumerate() {
         let (x, y) = (index as u32 % WIDTH, index as u32 / WIDTH);
@@ -371,10 +379,9 @@ fn a_canvas_is_drawn_with_the_renderer_of_lists() {
     assert!(difference < 0.01, "{difference} at {at:?}");
 }
 
-#[test]
-fn a_text_cut_by_its_clip_is_drawn_inside_it_alone() {
+async fn a_text_cut_by_its_clip_is_drawn_inside_it_alone() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
     let mut list = DisplayList::new();
     list.push(
@@ -385,7 +392,7 @@ fn a_text_cut_by_its_clip_is_drawn_inside_it_alone() {
         },
         Some(Rect::new(0.0, 0.0, 200.0, HEIGHT as f32)),
     );
-    let (image, _) = setup.draw(&fonts, &list);
+    let (image, _) = setup.draw(&fonts, &list).await;
     let mut expected = reference(&fonts, &layout, [0, 0]);
     for (index, value) in expected.iter_mut().enumerate() {
         if index as u32 % WIDTH >= 200 {
@@ -398,10 +405,9 @@ fn a_text_cut_by_its_clip_is_drawn_inside_it_alone() {
 
 /// Each kind of primitive, cut by clips all around it, quarter of a pixel by quarter: those that
 /// [`Primitive::hidden_by`] says hidden draw no pixel, nor give the canvas anything.
-#[test]
-fn what_a_clip_is_said_to_hide_draws_nothing() {
+async fn what_a_clip_is_said_to_hide_draws_nothing() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let style = |size| TextStyle {
         fonts: ["Noto Sans", "Noto Sans Thai", "Noto Color Emoji"]
             .map(str::to_owned)
@@ -488,7 +494,7 @@ fn what_a_clip_is_said_to_hide_draws_nothing() {
         let stats = setup
             .draw_into(&fonts, &hidden, |_| Some(&white), &target)
             .expect("drawn");
-        let image = setup.gpu.read_floats(&target);
+        let image = answer!(setup.gpu.read_floats(&target));
         let (pixels, _) = image.pixels.as_chunks::<4>();
         let lit = pixels.iter().filter(|pixel| pixel[..3] != [0.0; 3]);
         assert_eq!(lit.count(), 0, "{primitive:?}");
@@ -499,10 +505,9 @@ fn what_a_clip_is_said_to_hide_draws_nothing() {
     }
 }
 
-#[test]
-fn each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_left_out() {
+async fn each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_left_out() {
     let mut fonts = fonts();
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let red = view(&setup.gpu.texture(
         "red",
         1,
@@ -558,37 +563,36 @@ fn each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_left_ou
     }
 }
 
-#[test]
-fn a_page_whose_glyphs_a_draw_does_not_draw_makes_room_for_a_page_of_another_kind() {
-    let mut fonts = fonts();
-    // Room for one page of colors, or for four of coverage.
-    let mut setup = Setup::new(4 << 20);
-    let english = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
-    let (_, drawn) = setup.draw(&fonts, &text_list(&english, [0.0, 0.0]));
-    assert_eq!(drawn.atlas_bytes, 1 << 20);
-    // Emoji alone: their page of colors takes the place of the English text's page of coverage,
-    // which this draw does not draw.
+/// Emoji alone, whose glyphs all go into a page of colors.
+pub fn emoji(fonts: &mut Fonts) -> Arc<TextLayout> {
     let style = TextStyle {
         fonts: vec!["Noto Color Emoji".to_owned()],
         size: 32.0,
         ..TextStyle::default()
     };
-    let emoji = Arc::new(fonts.lay_out(
-        "\u{2705}\u{1F7E2}\u{1F4BB}",
-        &style,
-        1.0,
-        TextBounds::default(),
-    ));
-    let (image, drawn) = setup.draw(&fonts, &text_list(&emoji, [0.0, 0.0]));
+    let text = "\u{2705}\u{1F7E2}\u{1F4BB}";
+    Arc::new(fonts.lay_out(text, &style, 1.0, TextBounds::default()))
+}
+
+async fn a_page_whose_glyphs_a_draw_does_not_draw_makes_room_for_a_page_of_another_kind() {
+    let mut fonts = fonts();
+    // Room for one page of colors, or for four of coverage.
+    let mut setup = setup(4 << 20).await;
+    let english = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
+    let (_, drawn) = setup.draw(&fonts, &text_list(&english, [0.0, 0.0])).await;
+    assert_eq!(drawn.atlas_bytes, 1 << 20);
+    // Emoji alone: their page of colors takes the place of the English text's page of coverage,
+    // which this draw does not draw.
+    let emoji = emoji(&mut fonts);
+    let (image, drawn) = setup.draw(&fonts, &text_list(&emoji, [0.0, 0.0])).await;
     assert_eq!(drawn.left_out_glyphs, 0);
     assert_eq!(drawn.atlas_bytes, 4 << 20);
     let (difference, at) = worst(&image, &reference(&fonts, &emoji, [0, 0]));
     assert!(difference < 0.01, "{difference} at {at:?}");
 }
 
-#[test]
-fn a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_right_to_left() {
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+async fn a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_right_to_left() {
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let colors = [
         LinearColor::rgba(1.0, 0.0, 0.0, 1.0),
         LinearColor::rgba(0.0, 1.0, 0.0, 1.0),
@@ -631,7 +635,7 @@ fn a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_righ
             }
         });
         let (list, _) = ui.frame(TargetId::MAIN);
-        let (image, _) = setup.draw(ui.fonts(), &list);
+        let (image, _) = setup.draw(ui.fonts(), &list).await;
         let pixel = |x: f32, y: f32| {
             let index = (y as usize * WIDTH as usize + x as usize) * 4;
             [0, 1, 2].map(|channel| image.pixels[index + channel])
@@ -656,9 +660,8 @@ fn a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_righ
     }
 }
 
-#[test]
-fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it() {
-    let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
+async fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it() {
+    let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let mut ui = Ui::new(fonts());
     ui.set_target_size(
         TargetId::MAIN,
@@ -670,7 +673,7 @@ fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it
     });
     ui.set_window_frame(TargetId::MAIN, Some(uwui::host::WindowFrame::new("t")));
     let (list, _) = ui.frame(TargetId::MAIN);
-    let (image, _) = setup.draw(ui.fonts(), &list);
+    let (image, _) = setup.draw(ui.fonts(), &list).await;
     let pixel = |x: u32, y: u32| {
         let index = ((y * WIDTH + x) * 4) as usize;
         [0, 1, 2, 3].map(|channel| image.pixels[index + channel])
@@ -701,7 +704,7 @@ fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it
         TargetSize::new([WIDTH, HEIGHT], scale).expect("a size"),
     );
     let (list, _) = ui.frame(TargetId::MAIN);
-    let (image, _) = setup.draw(ui.fonts(), &list);
+    let (image, _) = setup.draw(ui.fonts(), &list).await;
     let window = list.window().expect("the window drawn first").rect;
     let (left, top) = (window.x.ceil(), window.y.ceil());
     let (right, bottom) = (
@@ -735,7 +738,22 @@ fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it
     maximized.maximized = true;
     ui.set_window_frame(TargetId::MAIN, Some(maximized));
     let (list, _) = ui.frame(TargetId::MAIN);
-    let (image, _) = setup.draw(ui.fonts(), &list);
+    let (image, _) = setup.draw(ui.fonts(), &list).await;
     let index = (((HEIGHT - 1) * WIDTH) * 4) as usize;
     assert_eq!(&image.pixels[index..index + 4], &[1.0, 0.0, 0.0, 1.0]);
+}
+
+tests! {
+    the_text_of_each_writing_system_is_drawn_where_its_layout_places_its_glyphs,
+    a_glyph_drawn_again_is_read_from_the_atlas_not_rasterized_again,
+    past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_longest,
+    an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_out,
+    an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out,
+    a_canvas_is_drawn_with_the_renderer_of_lists,
+    a_text_cut_by_its_clip_is_drawn_inside_it_alone,
+    what_a_clip_is_said_to_hide_draws_nothing,
+    each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_left_out,
+    a_page_whose_glyphs_a_draw_does_not_draw_makes_room_for_a_page_of_another_kind,
+    a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_right_to_left,
+    a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it,
 }

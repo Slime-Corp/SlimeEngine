@@ -2,6 +2,10 @@
 // A public enumeration may gain cases without breaking a program; one closed by nature says why
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
+#![cfg_attr(
+    not(any(feature = "wgpu", feature = "vulkan", target_family = "wasm")),
+    expect(dead_code, reason = "the feature `webgpu` draws on the web alone")
+)]
 
 #[cfg(not(any(feature = "wgpu", feature = "vulkan", feature = "webgpu")))]
 compile_error!(
@@ -10,10 +14,6 @@ compile_error!(
 );
 
 mod atlas;
-#[cfg_attr(
-    not(any(feature = "wgpu", feature = "vulkan", target_family = "wasm")),
-    expect(dead_code, reason = "the feature `webgpu` draws on the web alone")
-)]
 pub mod canvas;
 mod display_list;
 mod error;

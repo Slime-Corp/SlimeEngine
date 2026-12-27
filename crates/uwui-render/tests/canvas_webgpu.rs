@@ -20,35 +20,25 @@ mod images;
 mod interface;
 #[path = "common/scene.rs"]
 mod scene;
+#[expect(dead_code, reason = "a canvas alone writes into no texture")]
+#[path = "common/stand_in.rs"]
+mod stand_in;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
 use images::f16s;
 use interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
+use stand_in::StandIn;
 use uwui_render::Error;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasWindow, ImageId, ImageKind, ImagePart, ImageQuad, MAX_CANVAS_ITEMS,
     PixelRect,
 };
-use uwui_render::webgpu::{CanvasRenderer, Device, MAX_DRAWS_IN_FLIGHT};
+use uwui_render::webgpu::{CanvasRenderer, MAX_DRAWS_IN_FLIGHT};
 use wasm_bindgen::prelude::*;
 
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
-
-#[wasm_bindgen(module = "/tests/common/refusals.js")]
-extern "C" {
-    type StandIn;
-
-    #[wasm_bindgen(constructor)]
-    fn new(device: &Device) -> StandIn;
-    #[wasm_bindgen(method)]
-    fn refuse(this: &StandIn, through: usize, memory: bool);
-    #[wasm_bindgen(method)]
-    fn calls(this: &StandIn) -> String;
-    #[wasm_bindgen(method, getter)]
-    fn live(this: &StandIn) -> u32;
-}
 
 const WHOLE: PixelRect = PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32);
 
@@ -270,6 +260,50 @@ async fn a_renderer_dropped_gives_its_memory_back_once_the_gpu_has_read_it() {
     assert_eq!(pixel(&image, (50, 50)), [0.5, 0.5, 0.5, 1.0]);
 }
 
+/// Renderers made, drawn with and dropped while their device lives, as a host makes one for each
+/// window: the browser takes back all that they made.
+async fn renderers_dropped_are_not_kept_by_their_device() {
+    let gpu = Bare::new().await;
+    let target = gpu.target("kept", SIZE, SIZE, FORMAT);
+    let images = images(&gpu);
+    let made = StandIn::new(&gpu.device());
+    for _ in 0..5 {
+        let mut renderer = gpu.renderer(FORMAT).expect("made");
+        for _ in 0..3 {
+            let mut canvas = windowed();
+            scene::draw_every_kind(&mut canvas, 100, [ImageId(0), ImageId(1)]);
+            gpu.record(|frame| renderer.draw(frame, &canvas, &[&images[0], &images[1]], &target))
+                .expect("drawn");
+            gpu.wait_idle().await;
+        }
+    }
+    assert!(made.calls().contains("createRenderPipeline"));
+    assert_eq!(made.uncollected().await, "", "made and still kept");
+}
+
+/// What one canvas alone asked for, of more than a mebibyte, is not kept for the small ones after it.
+async fn memory_grown_for_one_canvas_is_given_back() {
+    let gpu = Bare::new().await;
+    let made = StandIn::new(&gpu.device());
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let target = gpu.target("burst", SIZE, SIZE, FORMAT);
+    let mut burst = Canvas::new();
+    for _ in 0..20_000 {
+        burst.draw_box(&shape(PixelRect::new(0.0, 0.0, 1.0, 1.0)));
+    }
+    let mut calls = |canvas: &Canvas| {
+        gpu.record(|frame| renderer.draw(frame, canvas, &[], &target))
+            .expect("drawn");
+        made.calls()
+    };
+    calls(&burst);
+    let small = filled(RED);
+    let again = calls(&small);
+    assert!(again.contains("createBuffer"), "made again, smaller");
+    assert_eq!(calls(&small), "", "and kept");
+    assert!(holds(&gpu, &target, RED).await);
+}
+
 /// Whether `error` is what the browser says of an object that it refused: for want of memory where
 /// `memory`, else for its description.
 fn told(error: &Error, memory: bool) -> bool {
@@ -291,9 +325,15 @@ async fn each_object_refused_as_a_renderer_is_made_comes_out_of_its_draws_and_le
     drop(gpu.renderer(FORMAT).expect("made"));
     assert_eq!(made.live(), kept, "all is destroyed with the renderer");
     let calls = made.calls();
-    assert!(calls.contains("createRenderPipeline"), "{calls}");
+    // What times the passes is made last, and is not needed to draw.
+    let (needed, timing) = calls
+        .split_once(" createQuerySet ")
+        .expect("the passes are timed");
+    assert!(needed.contains("createRenderPipeline"), "{calls}");
+    assert_eq!(timing, "createBuffer");
+    let needed: Vec<_> = needed.split(' ').collect();
     for memory in [false, true] {
-        for (through, name) in calls.split(' ').enumerate() {
+        for (through, name) in needed.iter().enumerate() {
             made.refuse(through, memory);
             let mut renderer = gpu.renderer(FORMAT).expect("not known yet");
             gpu.wait_idle().await;
@@ -315,6 +355,33 @@ async fn each_object_refused_as_a_renderer_is_made_comes_out_of_its_draws_and_le
     gpu.record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
         .expect("drawn");
     assert!(holds(&gpu, &target, RED).await);
+    drop(renderer);
+    // Whether the browser throws at a type of query that it does not know, or refuses later, before
+    // a draw or after the first.
+    for (memory, at_once) in [(false, false), (false, true), (true, false), (true, true)] {
+        for through in needed.len()..needed.len() + 2 {
+            made.refuse(through, memory);
+            let mut renderer = gpu.renderer(FORMAT).expect("not needed");
+            if at_once {
+                gpu.record(|frame| renderer.draw(frame, &filled(BLUE), &[], &target))
+                    .expect("not known yet");
+                // Refused as it is submitted, where the browser refuses what times it.
+                gpu.heard().await;
+            }
+            // Memory runs out by the test's word alone: what is there times the first draw.
+            let timed = at_once && memory;
+            for color in [BLUE, GREY, RED] {
+                gpu.wait_idle().await;
+                let stats = gpu
+                    .record(|frame| renderer.draw(frame, &filled(color), &[], &target))
+                    .expect("drawn untimed");
+                assert!(timed || stats.gpu_time.is_none(), "{:?}", stats.gpu_time);
+                assert!(holds(&gpu, &target, color).await);
+            }
+            drop(renderer);
+            assert_eq!(made.live(), kept, "{through}: left behind");
+        }
+    }
 }
 
 /// A slot made, then one grown: what the browser refuses of it is told once, and the next draw
@@ -417,7 +484,7 @@ async fn a_device_lost_comes_out_of_every_draw_and_a_new_renderer_draws_on_anoth
 /// The limits that every device of core WebGPU has hold the largest canvas; nothing times its
 /// passes.
 async fn a_device_opened_with_nothing_asked_draws_the_largest_canvas() {
-    let gpu = Bare::least("core").await;
+    let gpu = Bare::opened("core", false).await;
     let mut renderer = gpu.renderer(FORMAT).expect("made");
     let mut canvas = Canvas::new();
     for _ in 1..MAX_CANVAS_ITEMS {
@@ -438,8 +505,10 @@ async fn a_device_opened_with_nothing_asked_draws_the_largest_canvas() {
     assert!(holds(&gpu, &target, RED).await);
 }
 
-async fn a_device_whose_vertex_stage_reads_no_storage_buffer_is_refused() {
-    let gpu = Bare::least("compatibility").await;
+/// By the renderer, where the device says that it gives that stage none; else by the browser, for the
+/// shader asks for what the level lacks, whatever its limits.
+async fn a_device_of_the_compatibility_level_is_refused() {
+    let gpu = Bare::opened("compatibility", false).await;
     let Err(Error::Refused { message, .. }) = gpu.renderer(FORMAT) else {
         panic!("a renderer made on a device of the compatibility level");
     };
@@ -447,6 +516,14 @@ async fn a_device_whose_vertex_stage_reads_no_storage_buffer_is_refused() {
         message.contains("the canvas needs core WebGPU"),
         "{message}"
     );
+    let gpu = Bare::opened("compatibility", true).await;
+    let mut renderer = gpu.renderer(FORMAT).expect("not known yet");
+    let target = gpu.target("compatibility", SIZE, SIZE, FORMAT);
+    gpu.wait_idle().await;
+    let error = gpu
+        .record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
+        .expect_err("known now");
+    assert!(matches!(error, Error::Pipeline { .. }), "{error:?}");
 }
 
 /// A host casts its objects as it likes: one that is not what it is said to be is an error, and the
@@ -596,12 +673,14 @@ tests! {
     the_draws_in_flight_are_bounded_and_go_on_once_their_frame_is_submitted,
     a_frame_never_submitted_gives_back_what_it_held_and_the_next_draws_without_it,
     a_renderer_dropped_gives_its_memory_back_once_the_gpu_has_read_it,
+    renderers_dropped_are_not_kept_by_their_device,
+    memory_grown_for_one_canvas_is_given_back,
     each_object_refused_as_a_renderer_is_made_comes_out_of_its_draws_and_leaks_nothing,
     each_object_refused_for_a_draw_comes_out_of_the_next_and_the_one_after_is_whole,
     a_pipeline_of_windows_refused_comes_out_of_the_canvases_that_draw_one_alone,
     a_device_lost_comes_out_of_every_draw_and_a_new_renderer_draws_on_another,
     a_device_opened_with_nothing_asked_draws_the_largest_canvas,
-    a_device_whose_vertex_stage_reads_no_storage_buffer_is_refused,
+    a_device_of_the_compatibility_level_is_refused,
     what_is_not_the_object_that_it_should_be_is_refused_and_the_next_draw_is_whole,
     a_target_larger_than_the_device_draws_into_is_refused,
     #[should_panic(expected = "a canvas is drawn into a target that holds no pixel")]

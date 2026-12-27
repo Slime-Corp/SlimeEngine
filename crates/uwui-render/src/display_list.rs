@@ -2,8 +2,9 @@
 //! (`docs/adr/0139-text-drawn-and-the-display-list.md`).
 //!
 //! What is here knows no GPU, and is written once for every graphics interface. A renderer of an
-//! interface's, `UiRenderer`, here with wgpu and in `vulkan` with Vulkan itself, holds a canvas's
-//! renderer and an [`Atlas`], and draws a list in these steps:
+//! interface's, `UiRenderer`, here with wgpu, in `vulkan` with Vulkan itself and in `webgpu` with the
+//! browser's WebGPU itself, holds a canvas's renderer and an [`Atlas`], and draws a list in these
+//! steps:
 //!
 //! 1. [`Listed::new`] places the texts' glyphs in the atlas and gives the canvas that draws the list;
 //! 2. [`Atlas::make_pages`] asks the interface for the textures of the pages that the atlas lacks;

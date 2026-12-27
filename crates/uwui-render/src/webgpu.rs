@@ -1,8 +1,9 @@
-//! The canvas drawn with the browser's WebGPU itself, on a device that a host lends
+//! Canvases and display lists drawn with the browser's WebGPU itself, on a device that a host lends
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): with the feature
 //! `webgpu`, in a build for the web, `wasm32-unknown-unknown`, alone; elsewhere the feature adds
-//! nothing. It draws the same [`Canvas`] with the same shader, whose WGSL the browser takes as it
-//! is.
+//! nothing. [`CanvasRenderer`] draws the same [`Canvas`] with the same shader, whose WGSL the browser
+//! takes as it is. [`UiRenderer`] draws the display lists of `uwui` through one, the glyphs of their
+//! texts from an atlas of its own. A host makes the one that it needs: what follows holds for both.
 //!
 //! The host asks the browser for the adapter, the device and its canvas elements; the renderer
 //! opens nothing. What passes between them are the browser's own objects ([`Device`],
@@ -18,7 +19,8 @@
 //! [`CanvasRenderer::draw`] a command encoder and the number of its frame, then finishes the
 //! encoder and submits it to the device's one queue. It submits in the order in which the draws
 //! were recorded, those of one frame among them: a frame may hold several draws of one renderer, in
-//! one encoder or several.
+//! one encoder or several. The renderer never submits what the host records, and submits one thing
+//! of its own, the copy of a page of the glyphs' atlas, below.
 //!
 //! **Who waits.** No one can: a page that waited would stop the browser. The host says at each
 //! draw, in [`DrawContext::finished`], the last frame that is finished.
@@ -30,8 +32,18 @@
 //! **When memory is used again.** Each draw writes what it reads, its items and its times, in a
 //! slot of its own, which is used again once its frame is finished. There are thus as many slots as
 //! draws in the frames not finished, whatever the length of the run: a steady frame makes no
-//! buffer, no texture and no bind group. A slot grows as canvases do, and never shrinks. Past
-//! [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
+//! buffer, no texture and no bind group. A slot grows as canvases do, and shrinks once it is many
+//! times what a draw asks. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
+//!
+//! **The glyphs' atlas.** Its pages are textures of the renderer's own, made as glyphs need them. The
+//! draw that asks for a glyph first writes it into its page through the device's queue, at once:
+//! before anything submitted from then on, a frame recorded earlier among it. A glyph that takes the
+//! room of another would thus show in the draws recorded and not submitted yet. While there are any,
+//! its page goes on in another texture, which the renderer fills with a copy that it submits itself,
+//! and the draws before keep the one that they read. A host that submits each draw before the next
+//! never pays for that. A texture let go so, or with its page for another one, is destroyed at a later
+//! draw, once the frame that let go of it is finished or abandoned: until then, its memory adds to
+//! the budget's.
 //!
 //! **What the host keeps.** The images and the target of a draw are not destroyed (`destroy()`)
 //! before its frame is submitted, and nothing is written into the images meanwhile: the draw would
@@ -44,8 +56,9 @@
 //! **A panic.** A draw panics where its caller is at fault, and says when; nothing is recorded
 //! then.
 //!
-//! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], before it
-//! says that a later frame is finished.
+//! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], or
+//! [`UiRenderer::abandon`], before it says that a later frame is finished. The glyphs that came with it
+//! are in the atlas all the same.
 //!
 //! **A renderer dropped.** The host has submitted or abandoned every frame that it drew in. Its
 //! memory is given back once the GPU has read it.
@@ -59,8 +72,9 @@
 //! browser tells the device (`uncapturederror`): the frame shows nothing new. A host that draws
 //! only when something changes listens to its device, and draws again.
 //!
-//! - **Memory that ran out for what a draw reads** ([`Error::OutOfMemory`]) is told once. The next
-//!   draw asks for memory again.
+//! - **Memory that ran out for what a draw reads** ([`Error::OutOfMemory`]), its items or a page of
+//!   the glyphs' atlas, is told once. The next draw asks for memory again. A page refused takes the
+//!   atlas with it: the glyphs are rasterized again as draws ask for them.
 //! - **A pipeline refused** ([`Error::Pipeline`]), or memory that ran out for one or as the
 //!   renderer was made, is told by every draw that needs it. The pipeline that draws windows is
 //!   made at the first canvas that draws one, and its refusal is told by such canvases alone.
@@ -73,9 +87,12 @@
 //! # What it asks of the device
 //!
 //! Core WebGPU, whose vertex stage reads storage buffers. A device of the compatibility level
-//! (`featureLevel: "compatibility"`) gives it none, and is refused ([`Error::Refused`]). The limits
-//! that every device of core WebGPU has are enough. With the feature `timestamp-query`, turned on
-//! by the host, passes are timed; browsers round those times.
+//! (`featureLevel: "compatibility"`) cannot draw: [`CanvasRenderer::new`] refuses it
+//! ([`Error::Refused`]) where it gives that stage none, and one opened with all that its adapter
+//! allows, which may give some, has its pipeline refused at the first draw after the answer
+//! ([`Error::Pipeline`]). The limits that every device of core WebGPU has are enough. With the feature
+//! `timestamp-query`, turned on by the host, passes are timed; browsers round those times. A browser
+//! that names the feature and refuses its queries has canvases drawn untimed.
 //!
 //! # What differs from Vulkan
 //!
@@ -83,7 +100,8 @@
 //! - Errors come later, as said above; with Vulkan the call that failed says so.
 //! - A frame is finished once submitted; with Vulkan, once the GPU has read it.
 //! - The renderer writes the bytes through the device's queue, which it takes from the device, and
-//!   the browser carries them in memory of its own.
+//!   the browser carries them in memory of its own. Glyphs are so written once, and not copied again
+//!   by each frame in flight.
 //! - The size, the format and the samples of a target are read from it: the host does not say them.
 //! - A canvas's time comes back one draw later, for the browser gives it by a promise.
 //! - It stays on the thread of its device, as the browser's objects do: it is neither `Send` nor
@@ -91,14 +109,17 @@
 //!
 //! # What it does not do yet
 //!
-//! What the module `vulkan` does not either: a shader replaced while the program runs, display
-//! lists and the glyphs' atlas.
+//! A shader replaced while the program runs, which `canvas::CanvasRenderer::set_shader` does with
+//! wgpu alone.
 
+mod display_list;
 mod gpu;
 
 use std::time::Duration;
 
-use crate::canvas::slots::{Hold, Slots};
+use wasm_bindgen::JsValue;
+
+use crate::canvas::slots::{Hold, Slots, fits};
 use crate::canvas::{
     Canvas, CanvasStats, ITEM_VERTICES, ImageId, MAX_CANVAS_ITEMS, check_target, grown_size,
 };
@@ -107,6 +128,7 @@ use gpu::{Gpu, Memory, thrown};
 
 pub use crate::canvas::TargetFormat;
 pub use crate::canvas::slots::MAX_DRAWS_IN_FLIGHT;
+pub use display_list::UiRenderer;
 pub use gpu::{CommandEncoder, Device, Texture, TextureView};
 
 /// The canvas's shader, and the function `word` that reads the store from a storage buffer.
@@ -158,8 +180,9 @@ impl CanvasRenderer {
     ///
     /// # Errors
     ///
-    /// [`Error::Refused`] if the device is of the compatibility level, or is no `GPUDevice`. Memory
-    /// that runs out and a pipeline refused are told by a draw, as this [module](self) says.
+    /// [`Error::Refused`] if the device gives the vertex stage no storage buffer, as one of the
+    /// compatibility level, or is no `GPUDevice`. Memory that runs out and a pipeline refused are told
+    /// by a draw, as this [module](self) says.
     pub fn new(device: &Device, format: TargetFormat) -> Result<Self, Error> {
         let gpu = Gpu::new(device, name(format), SHADER).map_err(thrown)?;
         Ok(Self {
@@ -210,6 +233,18 @@ impl CanvasRenderer {
         context: &DrawContext,
         canvas: &Canvas,
         images: &[TextureView],
+        target: &Texture,
+    ) -> Result<CanvasStats, Error> {
+        let images = images.iter().map(|view| JsValue::clone(view)).collect();
+        self.record(context, canvas, images, target)
+    }
+
+    /// As [`CanvasRenderer::draw`], but that `images` may be pages of the glyphs' atlas too.
+    fn record(
+        &mut self,
+        context: &DrawContext,
+        canvas: &Canvas,
+        images: Vec<JsValue>,
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
         let mut said = [0; 3];
@@ -324,10 +359,10 @@ impl Held {
         Ok(Self { memory, size })
     }
 
-    /// Makes it again if it is too small for `length` bytes, or if the browser refused it. No draw
-    /// in flight reads it.
+    /// Makes it again if it is not of a [size](fits) for `length` bytes, or if the browser refused
+    /// it. No draw in flight reads it.
     fn fit(&mut self, gpu: &Gpu, length: u64) -> Result<(), Error> {
-        if self.size < length || self.memory.refused() {
+        if !fits(self.size, length) || self.memory.refused() {
             *self = Self::new(gpu, length)?;
         }
         Ok(())

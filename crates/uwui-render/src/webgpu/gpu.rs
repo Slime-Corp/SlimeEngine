@@ -59,7 +59,7 @@ extern "C" {
         store: &[u8],
         clear: &[f32],
         runs: &[u32],
-        images: &[TextureView],
+        images: Vec<JsValue>,
     ) -> Result<(), JsValue>;
 
     #[wasm_bindgen(method)]
@@ -78,6 +78,23 @@ extern "C" {
 
     #[wasm_bindgen(method)]
     pub(super) fn destroy(this: &Memory);
+
+    pub(super) type Page;
+
+    #[wasm_bindgen(constructor, catch)]
+    pub(super) fn new(gpu: &Gpu, side: u32, color: bool) -> Result<Page, JsValue>;
+
+    #[wasm_bindgen(method, getter)]
+    pub(super) fn refusal(this: &Page) -> Option<Refusal>;
+
+    #[wasm_bindgen(method)]
+    pub(super) fn write(this: &Page, x: u32, y: u32, width: u32, height: u32, texels: &[u8]);
+
+    #[wasm_bindgen(method)]
+    pub(super) fn renew(this: &Page) -> Page;
+
+    #[wasm_bindgen(method)]
+    pub(super) fn destroy(this: &Page);
 
     fn said(error: &JsValue) -> String;
 

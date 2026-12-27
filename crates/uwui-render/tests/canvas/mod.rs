@@ -13,9 +13,12 @@
 //! machine offers, as a host that is not the engine does: `common/mod.rs`, `common/on_vulkan.rs` or
 //! `common/on_webgpu.rs`.
 //!
-//! A browser gives a device and an image read back by a promise, for which nothing can wait but an
-//! async function. So each test is one, listed at the end of this file (`tests!`); what a host gives
-//! late is taken by `answer!`, and a native host gives it at once.
+//! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
+//! says how.
+
+#[macro_use]
+#[path = "../common/shared.rs"]
+mod shared;
 
 use crate::images::FloatImage;
 use crate::interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
@@ -32,47 +35,6 @@ pub const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 pub struct Setup {
     pub gpu: Bare,
     pub renderer: Renderer,
-}
-
-/// Makes a test of each async function named, with the attributes before its name, such as
-/// `#[should_panic]`: run at once on a native interface, in the browser on the web's. A function that
-/// is left out is dead code, which the lints refuse.
-macro_rules! tests {
-    ($($(#[$($attribute:tt)*])* $name:ident,)*) => {
-        mod tests {
-            $(
-                #[cfg(not(target_family = "wasm"))]
-                #[test]
-                $(#[$($attribute)*])*
-                fn $name() {
-                    crate::images::now(super::$name());
-                }
-
-                #[cfg(target_family = "wasm")]
-                #[wasm_bindgen_test::wasm_bindgen_test]
-                $(#[$($attribute)*])*
-                async fn $name() {
-                    crate::interface::run(super::$name()).await;
-                }
-            )*
-        }
-    };
-}
-
-/// What a host gives: at once on a native interface, by a promise on the web's.
-#[cfg(not(target_family = "wasm"))]
-macro_rules! answer {
-    ($given:expr) => {
-        $given
-    };
-}
-
-/// What a host gives: at once on a native interface, by a promise on the web's.
-#[cfg(target_family = "wasm")]
-macro_rules! answer {
-    ($given:expr) => {
-        $given.await
-    };
 }
 
 /// A device, and what draws canvases on it into targets of floats.

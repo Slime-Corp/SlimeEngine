@@ -49,8 +49,8 @@ default = ["wgpu"]
 # Draws the canvas and the display lists with Vulkan itself, on a device that the host lends
 # (ADR-0400): beside wgpu, or without it in the build at all.
 vulkan = ["dep:ash", "dep:naga"]
-# Draws the canvas with the browser's WebGPU itself, on a device that the host lends (ADR-0400), in
-# a build for the web: on another system it adds nothing.
+# Draws the canvas and the display lists with the browser's WebGPU itself, on a device that the host
+# lends (ADR-0400), in a build for the web: on another system it adds nothing.
 webgpu = ["dep:wasm-bindgen"]
 # Draws the canvas and the display lists with wgpu.
 wgpu = ["dep:wgpu"]
@@ -66,6 +66,10 @@ required-features = ["wgpu"]
 [[test]]
 name = "drawing_vulkan"
 required-features = ["vulkan"]
+
+[[test]]
+name = "drawing_webgpu"
+required-features = ["webgpu"]
 
 [[test]]
 name = "drawing_both"

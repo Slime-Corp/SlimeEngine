@@ -41,7 +41,8 @@ jobs:
   # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`,
   # uwui-render's canvas on wgpu's GL backend, which nothing else builds
   # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `web`, its
-  # canvas drawn with the browser's WebGPU itself, in a Chromium without a screen
+  # canvas and its display lists drawn with the browser's WebGPU itself, in a Chromium without a
+  # screen
   # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md).
   check:
     strategy:

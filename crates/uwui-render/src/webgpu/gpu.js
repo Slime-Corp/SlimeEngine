@@ -1,10 +1,12 @@
 // The calls to WebGPU that `uwui_render::webgpu` makes (`webgpu.rs`, whose documentation is the
 // contract). Rust decides what is drawn, in which order, and when memory is used again; it gives
 // numbers and bytes, and each canvas is recorded here in one call. Nothing checks this file's types
-// but the tests that run in a browser (`tests/canvas_webgpu.rs`), which call each of its functions.
+// but the tests that run in a browser (`tests/canvas_webgpu.rs`, `tests/drawing_webgpu.rs`), which
+// call each of its functions.
 //
-// WebGPU gives an object at once, and says later whether it is valid: `watch` asks, and what is
-// refused waits in `heard` until Rust asks for it (`refusal`).
+// WebGPU gives an object at once, and says later whether it is valid: `watch` asks. What is refused
+// waits until Rust asks for it, in `heard` for a canvas (`refusal`), in a page of the glyphs' atlas
+// for that page.
 
 // Where the store starts in the buffer of a draw, after the frame's values: the largest alignment
 // that WebGPU lets a device ask of either.
@@ -12,6 +14,14 @@ const STORE_OFFSET = 256;
 
 // The colors come multiplied by their alpha.
 const OVER = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+
+// Notes in `heard` that `device` is lost, once it is. A function apart: what `lost` calls is kept as
+// long as the device lives, with all that the function around it holds, a renderer otherwise.
+function hearLoss(device, heard) {
+  device.lost.then(({ message }) => {
+    heard.lost = { kind: 'lost', label: 'canvas', message };
+  });
+}
 
 /** What draws canvases into targets of one format, on the device that the host lends. */
 export class Gpu {
@@ -37,11 +47,8 @@ export class Gpu {
     // so that they mix as sRGB values.
     this.unencoded = format.replace('-srgb', '');
     // The errors heard and not told yet: the loss of the device, then one for each object's label.
-    // Apart from the rest, for the device keeps it as long as it lives.
-    const heard = (this.heard = {});
-    device.lost.then(({ message }) => {
-      heard.lost = { kind: 'lost', label: 'canvas', message };
-    });
+    this.heard = {};
+    hearLoss(device, this.heard);
     this.over = this.watch('canvas', 'pipeline', () => {
       const { VERTEX, FRAGMENT } = GPUShaderStage;
       this.module = device.createShaderModule({ label: 'canvas', code: shader });
@@ -79,25 +86,44 @@ export class Gpu {
         usage: GPUTextureUsage.TEXTURE_BINDING,
       });
       this.none = this.image(this.blank.createView());
-      if (device.features.has('timestamp-query')) {
-        // One pair for all draws: each copies its own out before the next writes them.
-        this.times = device.createQuerySet({ label: 'canvas', type: 'timestamp', count: 2 });
-        this.resolved = device.createBuffer({
-          label: 'canvas timestamps',
-          size: 16,
-          usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-        });
-      }
       return this.pipeline('canvas', { color: OVER, alpha: OVER });
     });
+    if (device.features.has('timestamp-query')) this.timePasses();
+  }
+
+  /** Makes what times the passes. Canvases are drawn untimed where the browser refuses it. */
+  timePasses() {
+    const { device } = this;
+    const untimed = () => {
+      this.times?.destroy();
+      this.resolved?.destroy();
+      this.times = undefined;
+      this.resolved = undefined;
+    };
+    const make = () => {
+      // One pair for all draws: each copies its own out before the next writes them.
+      this.times = device.createQuerySet({ label: 'canvas', type: 'timestamp', count: 2 });
+      this.resolved = device.createBuffer({
+        label: 'canvas timestamps',
+        size: 16,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+      });
+    };
+    try {
+      this.watch('canvas timestamps', 'other', make, untimed);
+    } catch {
+      // A browser may say that it has the feature, and know no query of its type.
+      untimed();
+    }
   }
 
   /**
-   * What `make` makes. The browser says later whether it refused it: that waits in `heard`, under
-   * `label`, as memory that ran out or as an error of the kind `kind`, and `refused` is called.
+   * What `make` makes. The browser says later whether it refused it: `refused` is then given what
+   * it said, as memory that ran out or as an error of the kind `kind`. Where it is not given, that
+   * waits in `heard`, under `label`.
    */
-  watch(label, kind, make, refused = () => {}) {
-    const { device, heard } = this;
+  watch(label, kind, make, refused = (refusal) => (this.heard[label] = refusal)) {
+    const { device } = this;
     device.pushErrorScope('validation');
     device.pushErrorScope('internal');
     device.pushErrorScope('out-of-memory');
@@ -110,12 +136,10 @@ export class Gpu {
         ([memory, internal, validation]) => {
           // Memory first: what is made from an object that no memory holds is refused too.
           const error = memory ?? internal ?? validation;
-          if (error) {
-            heard[label] = { kind: memory ? 'memory' : kind, label, message: error.message };
-            refused();
-          }
+          if (error) refused({ kind: memory ? 'memory' : kind, label, message: error.message });
         },
-        // A device alone that is lost gives no answer, and says so by `lost`.
+        // The specification has a lost device answer that nothing was refused, and say its loss by
+        // `lost`. A browser that refuses to answer says no more.
         () => {},
       );
     }
@@ -132,8 +156,9 @@ export class Gpu {
     });
   }
 
-  /** The group that names the image `view` to the shader. */
-  image(view) {
+  /** The group that names `image` to the shader: a view, or a page of the glyphs' atlas. */
+  image(image) {
+    const view = image instanceof Page ? image.view : image;
     let group = this.groups.get(view);
     if (!group) {
       group = this.device.createBindGroup({
@@ -180,17 +205,17 @@ export class Gpu {
    * Records a canvas into `encoder`, in a pass of its own over `texture`, which reads `memory`.
    * `values` are the frame's, `store` its items'; `clear` is the color that the target is cleared
    * with first, or empty; `runs` holds four numbers for each draw: its first vertex, how many it
-   * has, the place of its image among `images` counted from 1, or 0, and 1 if its items replace
-   * what lies under them, or 0.
+   * has, the place of its image among `images`, views and pages, counted from 1, or 0, and 1 if its
+   * items replace what lies under them, or 0.
    */
   draw(encoder, texture, memory, values, store, clear, runs, images) {
     const { queue } = this.device;
     queue.writeBuffer(memory.buffer, 0, values);
     queue.writeBuffer(memory.buffer, STORE_OFFSET, store);
     // What a host gives wrong throws here at the latest, before anything is recorded.
-    const groups = [this.none, ...images.map((view) => this.image(view))];
+    const groups = [this.none, ...images.map((image) => this.image(image))];
     // Its last times may still be on their way back: this draw is then not timed.
-    memory.timed = memory.ticks?.mapState === 'unmapped';
+    memory.timed = this.times && memory.ticks?.mapState === 'unmapped';
     const view = texture.createView({
       format: this.unencoded,
       mipLevelCount: 1,
@@ -266,8 +291,9 @@ export class Memory {
         this.ticks = device.createBuffer({ label, size: 16, usage: MAP_READ | COPY_DST });
       }
     };
-    gpu.watch(label, 'other', make, () => {
+    gpu.watch(label, 'other', make, (refusal) => {
       this.refused = true;
+      gpu.heard[label] = refusal;
     });
   }
 
@@ -281,16 +307,15 @@ export class Memory {
     this.nanoseconds = undefined;
     if (this.timed && !this.refused) {
       this.timed = false;
-      ticks.mapAsync(GPUMapMode.READ).then(
-        () => {
-          const [start, end] = new BigUint64Array(ticks.getMappedRange());
-          ticks.unmap();
-          // The browser rounds both, and a GPU may start its count again between them.
-          if (end >= start) this.nanoseconds = Number(end - start);
-        },
-        // The memory was given back since, or the device is lost: no time comes.
-        () => {},
-      );
+      const come = () => {
+        const [start, end] = new BigUint64Array(ticks.getMappedRange());
+        ticks.unmap();
+        // The browser rounds both, and a GPU may start its count again between them. Nothing wrote
+        // them where the frame was refused.
+        if (start && end >= start) this.nanoseconds = Number(end - start);
+      };
+      // Where the memory was given back since, or the device is lost, no time comes.
+      ticks.mapAsync(GPUMapMode.READ).then(come).catch(() => {});
     }
     return nanoseconds;
   }
@@ -299,6 +324,76 @@ export class Memory {
   destroy() {
     this.buffer.destroy();
     this.ticks?.destroy();
+  }
+}
+
+/** A page of the glyphs' atlas: a texture that a canvas reads as an image. */
+export class Page {
+  /**
+   * A page of `side` texels a side, which holds nothing: of colors encoded as sRGB where `color`,
+   * else of coverage, for the renderer `gpu`.
+   */
+  constructor(gpu, side, color) {
+    this.gpu = gpu;
+    this.side = side;
+    this.color = color;
+    // What the browser said against its texture, if it did.
+    this.refusal = undefined;
+    this.make(() => {});
+  }
+
+  /** Gives it a new texture, which `fill` fills. */
+  make(fill) {
+    const { gpu, side, color } = this;
+    const { TEXTURE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
+    const label = color ? "glyphs' atlas, colors" : "glyphs' atlas, coverage";
+    const make = () => {
+      this.texture = gpu.device.createTexture({
+        label,
+        size: [side, side],
+        format: color ? 'rgba8unorm-srgb' : 'r8unorm',
+        usage: TEXTURE_BINDING | COPY_SRC | COPY_DST,
+      });
+      this.view = this.texture.createView();
+      fill();
+    };
+    gpu.watch(label, 'other', make, (refusal) => {
+      // The first is the cause: what is copied from a texture refused is refused too.
+      this.refusal ??= refusal;
+    });
+  }
+
+  /**
+   * Writes the glyph `texels`, row after row, in the region at `x` and `y`: what is submitted from
+   * now on reads it.
+   */
+  write(x, y, width, height, texels) {
+    const { texture, gpu } = this;
+    const layout = { bytesPerRow: texels.length / height };
+    gpu.device.queue.writeTexture({ texture, origin: [x, y] }, texels, layout, [width, height]);
+  }
+
+  /**
+   * Goes on with another texture that holds the same, for what was recorded and is not submitted
+   * reads this one: what is written from now on would show there. Gives back a page that holds this
+   * one.
+   */
+  renew() {
+    const { gpu, side } = this;
+    const { device } = gpu;
+    const before = Object.assign(Object.create(Page.prototype), this);
+    this.make(() => {
+      const encoder = device.createCommandEncoder({ label: "glyphs' atlas" });
+      const copied = { texture: before.texture };
+      encoder.copyTextureToTexture(copied, { texture: this.texture }, [side, side]);
+      device.queue.submit([encoder.finish()]);
+    });
+    return before;
+  }
+
+  /** Gives its memory back, once what was recorded that reads it is submitted. */
+  destroy() {
+    this.texture.destroy();
   }
 }
 

@@ -9,12 +9,12 @@
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
 # cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
 # `... scripts/check.sh gles`, uwui-render's canvas on wgpu's GL backend, which nothing else builds
-# (ADR-0247), and `... scripts/check.sh web`, its canvas drawn with the browser's WebGPU itself, in
-# a Chromium without a screen (ADR-0400), for which it enters the shell `.#web`. Without an argument,
-# it runs the six parts, one after the other. `docs` checks the links between Markdown files, the
-# ADRs' index, the changelog's fragments and the lengths of AGENTS.md and docs/PLAN.md alone, which
-# the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on a change of
-# Markdown files outside the crates (ADR-0188, ADR-0281).
+# (ADR-0247), and `... scripts/check.sh web`, its canvas and its display lists drawn with the
+# browser's WebGPU itself, in a Chromium without a screen (ADR-0400), for which it enters the shell
+# `.#web`. Without an argument, it runs the six parts, one after the other. `docs` checks the links
+# between Markdown files, the ADRs' index, the changelog's fragments and the lengths of AGENTS.md and
+# docs/PLAN.md alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and
+# Python alone, on a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -47,9 +47,15 @@ cooked=target/check-cooked
 runtime=$(mktemp -d)
 # The compositors and the input's servers, ended with the script.
 started=()
-# `kill` fails when a process has already exited; that must not skip the rest of the cleanup. The
-# web's browser outlives what drives it, if that fails: its profile, in the directory, tells it.
-trap 'kill "${started[@]}" 2>/dev/null || true; pkill -KILL -f -- "--user-data-dir=$runtime/" || true; rm -rf "$runtime"' EXIT
+# Ends the web's browser and its driver, which outlive the tests' runner when it is killed. The
+# script's directory tells them: the browser keeps its profile there, and writes over its own
+# environment, which is all that tells its driver.
+end_browser() {
+    pkill -KILL -f -- "--user-data-dir=$runtime/" || true
+    grep -slzxF "TMPDIR=$runtime" /proc/[0-9]*/environ | cut -d / -f 3 | xargs -r kill -KILL
+}
+# `kill` fails when a process has already exited; that must not skip the rest of the cleanup.
+trap 'kill "${started[@]}" 2>/dev/null || true; end_browser 2>/dev/null || true; rm -rf "$runtime"' EXIT
 # `start_yuna`, with `$runtime` and `started` above.
 . scripts/yuna.sh
 # Serves a person's keys and pointer on the Yuna whose socket the first argument names, through its
@@ -875,7 +881,7 @@ if runs web; then
         -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
         HOME="$runtime/browser" TMPDIR="$runtime" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" \
         cargo test --locked -p uwui-render --no-default-features --features webgpu \
-        --target wasm32-unknown-unknown --test canvas_webgpu
+        --target wasm32-unknown-unknown --test canvas_webgpu --test drawing_webgpu
 fi
 
 if runs lint || [ "$part" = docs ]; then
