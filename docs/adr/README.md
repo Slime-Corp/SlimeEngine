@@ -181,7 +181,7 @@ the ADR linking to it.
 | [0095](0095-cooked-scene-files.md) | Cooked scene files | Accepted |
 | [0096](0096-the-files-the-engine-reads.md) | The files the engine reads: what they may hold, and what the engine promises | Accepted; amended by 0122 and 0176 |
 | [0097](0097-an-audit-pass-and-a-foundations-pass-before-stage-6.md) | An audit pass and a foundations pass before Stage 6, and the roadmap after them | Accepted; amends 0052 and 0090; amended by 0098, 0099, 0100, 0107, 0112, 0114, 0116, 0131 and 0177 |
-| [0098](0098-the-games-the-engine-aims-at.md) | The games the engine aims at, and the roadmap they shape | Accepted; amends 0016, 0052 and 0097; amended by 0114, 0116, 0131, 0132, 0170, 0173, 0207, 0208, 0209, 0215, 0216, 0217 and 0220 |
+| [0098](0098-the-games-the-engine-aims-at.md) | The games the engine aims at, and the roadmap they shape | Accepted; superseded in part by 0400; amends 0016, 0052 and 0097; amended by 0114, 0116, 0131, 0132, 0170, 0173, 0207, 0208, 0209, 0215, 0216, 0217 and 0220 |
 | [0099](0099-ai-agents-drive-the-engine.md) | AI agents drive the engine through its own MCP server | Accepted; amends 0097; amended by 0122, 0209 and 0218 |
 | [0100](0100-updates-of-shipped-games.md) | Updates of shipped games | Accepted; superseded in part by 0368; amends 0097; amended by 0173 |
 | [0101](0101-saves-and-identities-that-never-mislead.md) | Saves and identities that never mislead | Accepted; superseded in part by 0368; amends 0080, 0085, 0087, 0088, 0089, 0092 and 0093; amended by 0109, 0112, 0124 and 0125 |
@@ -256,7 +256,7 @@ the ADR linking to it.
 | [0170](0170-applications-on-the-ui-framework.md) | Applications on the engine's UI framework | Accepted; amends 0098, 0132 and 0149; amended by 0171, 0173, 0178, 0181, 0190 and 0194 |
 | [0171](0171-effects-of-the-interface.md) | Effects of the interface, at their lowest cost | Accepted; amends 0170; amended by 0190, 0194, 0227 and 0235 |
 | [0172](0172-regions-of-tabs.md) | Regions of tabs | Accepted; superseded in part by 0374; amends 0153 and 0155 |
-| [0173](0173-the-platforms-of-applications.md) | The platforms of applications | Accepted; amends 0015, 0098, 0100 and 0170; amended by 0181, 0190 and 0213 |
+| [0173](0173-the-platforms-of-applications.md) | The platforms of applications | Accepted; superseded in part by 0400; amends 0015, 0098, 0100 and 0170; amended by 0181, 0190 and 0213 |
 | [0174](0174-layouts-kept-floating-panels-and-closed-panels.md) | Layouts kept, floating panels and closed panels | Accepted; superseded in part by 0374; amends 0150 and 0155; amended by 0241 |
 | [0175](0175-the-quality-bar.md) | The quality bar | Accepted; superseded in part by 0309; amends 0104, 0110, 0114, 0123, 0137, 0138, 0140 and 0155; amended by 0185, 0186, 0189, 0190, 0191, 0192, 0193 and 0215 |
 | [0176](0176-fuzzing-and-crash-reports.md) | Fuzzing and crash reports | Accepted; amends 0096 and 0102; amended by 0215 |
@@ -264,7 +264,7 @@ the ADR linking to it.
 | [0178](0178-two-pilots-and-the-frameworks-name.md) | Two pilots, and the framework's name | Accepted; amends 0004 and 0170; amended by 0179, 0180, 0181, 0194 and 0203 |
 | [0179](0179-the-framework-named-uwui.md) | The framework named uwui | Accepted; amends 0178 |
 | [0180](0180-one-canvas-and-the-frameworks-foundations.md) | One canvas, and the framework's foundations | Accepted; amends 0178; amended by 0181 |
-| [0181](0181-uwuis-scope.md) | uwui's scope | Accepted; supersedes 0031; superseded in part by 0296 and 0353; amends 0011, 0080, 0141, 0146, 0170, 0173, 0178 and 0180; amended by 0182, 0190, 0194, 0197, 0198, 0203, 0213, 0223, 0225, 0226, 0227, 0233, 0236, 0241, 0243, 0244, 0248, 0270 and 0279 |
+| [0181](0181-uwuis-scope.md) | uwui's scope | Accepted; supersedes 0031; superseded in part by 0296, 0353 and 0400; amends 0011, 0080, 0141, 0146, 0170, 0173, 0178 and 0180; amended by 0182, 0190, 0194, 0197, 0198, 0203, 0213, 0223, 0225, 0226, 0227, 0233, 0236, 0241, 0243, 0244, 0248, 0270 and 0279 |
 | [0182](0182-the-engine-under-mit-or-apache-2-0.md) | The engine under MIT OR Apache-2.0 | Superseded by 0214 for the engine; amends 0006 and 0181 |
 | [0183](0183-uwuis-logo.md) | uwui's logo | Accepted |
 | [0184](0184-the-engines-logo.md) | The engine's logo | Accepted |
@@ -436,13 +436,13 @@ the ADR linking to it.
 | [0350](0350-what-the-genres-ask-written-into-the-roadmap.md) | What the genres ask, written into the roadmap | Accepted |
 | [0351](0351-an-asset-kind-by-its-name-declared-by-its-importer.md) | An asset kind by its name, declared by its importer | Accepted; supersedes in part 0071 |
 | [0352](0352-the-needs-that-no-stage-served-found-by-the-minutes-of-play.md) | The needs that no stage served, found by the minutes of play | Accepted |
-| [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) | uwui's 1.0 for the owner's projects, on Linux, Windows and Android phones; what waits, what is withdrawn | Accepted; supersedes in part 0181, 0190, 0197, 0199, 0213, 0214, 0233, 0243, 0247, 0276, 0279, 0289, 0292 and 0338; superseded in part by 0399 |
+| [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) | uwui's 1.0 for the owner's projects, on Linux, Windows and Android phones; what waits, what is withdrawn | Accepted; supersedes in part 0181, 0190, 0197, 0199, 0213, 0214, 0233, 0243, 0247, 0276, 0279, 0289, 0292 and 0338; superseded in part by 0399 and 0400 |
 | [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) | uwui's stages to its 1.0, each ended by a program; the core alone frozen | Accepted; supersedes in part 0190, 0206, 0209, 0234, 0235, 0236, 0300 and 0345; superseded in part by 0399 |
 | [0355](0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md) | A heavy component built by the program that asks it, on uwui's public contract | Accepted; supersedes in part 0190 |
 | [0356](0356-one-base-look-in-uwui-every-other-look-its-programs.md) | One base look in uwui; every other look its program's | Accepted; supersedes in part 0190, 0213, 0215, 0220, 0222 and 0226 |
 | [0357](0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md) | Screens written in Rust; in files for games' interfaces, from uwui's second stage | Accepted; supersedes in part 0190, 0222, 0225 and 0241 |
 | [0358](0358-a-calibration-at-profile-peak-each-benchmark-at-the-commit-that-recorded-it.md) | A calibration at `profile_peak`, each benchmark at the commit that recorded it | Accepted; supersedes in part 0335 |
-| [0359](0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md) | The contract between uwui and Yuna: the GPU lent, the images and the failures | Accepted |
+| [0359](0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md) | The contract between uwui and Yuna: the GPU lent, the images and the failures | Accepted; superseded in part by 0400 |
 | [0360](0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md) | The person chooses *Look* or *Act*; a lowering kept with the grant, a detach for the run; the played game follows the editor | Accepted; supersedes in part 0321, 0333, 0336 and 0343; superseded in part by 0376 |
 | [0361](0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md) | An application may stay open without a window on macOS alone; there, the usual menus and the system's own full screen | Accepted; supersedes in part 0324 |
 | [0362](0362-levels-of-several-files.md) | Levels of several files, each entity in a block of its own | Accepted; supersedes in part 0091, 0092, 0112 and 0155 |
@@ -481,4 +481,5 @@ the ADR linking to it.
 | [0395](0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md) | The engine keeps its series of compositors, on its own copy of the tools | Accepted |
 | [0396](0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) | uwui's rules for agents its own and short, written as its code arrives | Accepted |
 | [0398](0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md) | Pluto first on uwui: on the desktop, on Android and on the web, before its 1.0 | Superseded by 0399 |
-| [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) | Pluto on its three platforms before the engine's editor and Yuna move onto uwui | Accepted; supersedes 0398; supersedes in part 0345, 0353 and 0354 |
+| [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) | Pluto on its three platforms before the engine's editor and Yuna move onto uwui | Accepted; supersedes 0398; supersedes in part 0345, 0353 and 0354; superseded in part by 0400 |
+| [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) | The GPU reached directly: uwui, then the engine, leave wgpu | Accepted; supersedes in part 0098, 0173, 0181, 0353, 0359 and 0399 |

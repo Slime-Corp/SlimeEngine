@@ -5716,6 +5716,8 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
 - **Decided too,** on 2026-12-27: Pluto right after Stage 1, on the desktop, on Android, then on the web, before
   the engine's editor, Yuna's first interface, a game's interface and Slatty; the web among the 1.0's platforms
   ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)).
+- **And on the same day:** uwui leaves wgpu for each system's own graphics interface, Vulkan first
+  ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;

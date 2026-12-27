@@ -61,7 +61,7 @@ Each style aims at the best rendering possible: realistic, anime, painted or han
 | Games | Rust, C++, scripting, visual scripting, data | Public engine API |
 | SDK | C++ wrapper, plugin API, script bindings | Stable C ABI (promised from 1.0) |
 | Engine (Rust) | core, platform, gfx, render, ui, assets, reflect, world, jobs, physics, audio, animation, net | Internal Rust API (unstable) |
-| Foundation | OS, wgpu, then native backends (Vulkan / D3D12, Stage 9c), middleware | |
+| Foundation | OS, wgpu, then native backends (Vulkan / D3D12, before the editor's port onto uwui), middleware | |
 
 The editor sits beside games, not inside the engine: it is a client of the engine's public systems and never reaches into internals.
 
@@ -203,10 +203,10 @@ Realistic changes and failures, each with what it must leave true and how that i
 |---|---|
 | Engine language | Rust |
 | License | A licence of the engine's own, free until a game has earned 1 M$, 3 % above it, 2 % with the engine's services; an interim notice until its text is ready (ADR-0214); uwui under MIT OR Apache-2.0; code published from 2026-11-05 to the notice under MIT OR Apache-2.0, before it under MPL-2.0; the examples, the templates and the test games' code under MIT-0, made for code that people copy (ADR-0219) |
-| GPU abstraction | wgpu, then native backends, Vulkan and Direct3D 12, at Stage 9c, sooner if the high and enthusiast tiers need them (ADR-0098, ADR-0216). Their types stay inside the `gfx` and `render` crates, and the engine's own tests, through `slime-gfx`'s `wgpu` feature (ADR-0031); the rest of the engine uses engine-owned handles. |
+| GPU abstraction | wgpu, then native backends, Vulkan and Direct3D 12, just before the editor's port onto uwui, sooner if the high and enthusiast tiers need them; Metal with macOS's support; wgpu then leaves (ADR-0400, ADR-0216). Their types stay inside the `gfx` and `render` crates, and the engine's own tests, through `slime-gfx`'s `wgpu` feature (ADR-0031); the rest of the engine uses engine-owned handles. |
 | The GPU's floor | Vulkan, Direct3D 12 or Metal required on every tier, no renderer on OpenGL; one floor of the GPU's features for every tier, raised at Stage 9a's start: materials in a table read by index, textures in arrays, meshes readable as storage, shaders in 16-bit floats and subgroups, measured on the Steam Deck, RADV, WARP and lavapipe. Applications on uwui get a renderer on the CPU after its 1.0 (ADR-0216, ADR-0353) |
 | Shaders | WGSL to start |
-| First platforms | Linux (Wayland and X11) and Windows: games run on both from Stage 2 on. macOS is built and tested in CI from Stage 6d, and supported once a Mac can check it; wgpu stays for it after Stage 9c. The Steam Deck is a platform of the first rank, its criteria of verification checked before each game's release; consoles come through private layers, outside this repository; virtual reality, and mobile and web games for the engine's other users, are in the horizon (ADR-0209). Applications on uwui run on Linux, Windows and Android phones at its 1.0; macOS's rest, the web, iOS and televisions come after (ADR-0353). |
+| First platforms | Linux (Wayland and X11) and Windows: games run on both from Stage 2 on. macOS is built and tested in CI from Stage 6d, and supported once a Mac can check it, drawn through Metal (ADR-0400). The Steam Deck is a platform of the first rank, its criteria of verification checked before each game's release; consoles come through private layers, outside this repository; virtual reality, and mobile and web games for the engine's other users, are in the horizon (ADR-0209). Applications on uwui run on Linux, Windows and Android phones at its 1.0; macOS's rest, the web, iOS and televisions come after (ADR-0353). |
 | UI | uwui, the owner's framework, in a repository of its own, which receives its code at Stage 6d (ADR-0194, ADR-0197), under MIT OR Apache-2.0, which the engine depends on, never the reverse; GPU-rendered, for the editor, the UI of games and applications (ADR-0170, ADR-0179, ADR-0181): a retained tree of its own, on parley, taffy and AccessKit, embedded in a host that calls it, drawn on wgpu by its own canvas (ADR-0098, ADR-0132). The dev overlay, tooling, runs on it since Stage 6b, which removed egui (ADR-0152). No Qt or GTK. A light renderer on the CPU where there is no GPU, after uwui's 1.0 (ADR-0353). Agents reach an application, and the engine, through one core of uwui's, its protocol and its MCP server; the engine adds its families, the world, play and editing, and its channel speaks the core's protocol (ADR-0190, ADR-0218). Actions are declared once in uwui's core, which its shortcuts, palette, menus and agents read; undo and the journal are the program's, behind an interface of uwui's (ADR-0293). |
 | Game-facing API | Rust first. The C ABI and C++ SDK are derived later from a proven API. |
 | Windowing and input | winit, used only inside `platform`, its types never leaving it (ADR-0011); uwui's desktop host on a windowing layer of its own, Wayland, X11, Win32 and AppKit spoken directly (ADR-0270); the engine moved onto that layer at a port before uwui's 1.0, macOS after it, `platform` keeping its API (ADR-0279, ADR-0353) |
@@ -224,7 +224,7 @@ Each is decided by ADR at the stage where it becomes necessary, not earlier. uwu
 |---|---|---|
 | Audio backend | To evaluate, against the needs of ADR-0098 | Stage 7 |
 | Scripting language | Lua, C#, dedicated VM, WebAssembly, other; one sandboxed runtime for scripts and mods; *one language, two targets*, a game's Rust compiled to WebAssembly while developed and natively to ship (ADR-0208) | Stage 8 |
-| Shader language beyond WGSL | Slang, generated WGSL, with the native backends of Stage 9c in view | Stage 9b |
+| Shader language beyond WGSL | Slang, generated WGSL, with the native backends in view | Stage 9b |
 | Network transport | To evaluate | Stage 10b |
 | Games' interfaces | uwui's core with a layer of the engine's, confirmed by a measure; a framework of their own if it fails (ADR-0209) | The end of uwui's Stage 2 (ADR-0354) |
 | The light of each tier | one architecture of dynamic light, diffuse and reflected, sharp and glossy reflections among it (ADR-0330); on each tier, the way of tracing whose image is closest to the reference path tracer at equal GPU time: rays traced by the hardware, tracing in software, probes updated over frames, probes cooked; ray tracing never required (ADR-0216) | Stage 9a, by measure on each tier |
@@ -491,7 +491,7 @@ The stage's milestones are in `docs/stage-6d.md`, the later ones widened so that
 
 ### uwui's stages
 
-In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages): writing an application; Pluto on the desktop, on Android, then on the web; the engine's editor and Yuna's first interface; a game's interface, Slatty, Opium, to its 1.0 ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)). The engine does not wait for that 1.0: Stage 7 runs beside uwui's stages, and only what draws an interface waits: the editor's and the systems' panels for the editor's port, games' interfaces for uwui's Stage 2 (ADR-0345, ADR-0354). The engine is ported once Pluto runs on its three platforms, then at the end of each later stage of uwui's; until then it keeps the uwui of its move (ADR-0276, ADR-0399).
+In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages): writing an application; Pluto on the desktop, on Android, then on the web; the engine's editor and Yuna's first interface; a game's interface, Slatty, Opium, to its 1.0 ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)). The engine does not wait for that 1.0: Stage 7 runs beside uwui's stages, and only what draws an interface waits: the editor's and the systems' panels for the editor's port, games' interfaces for uwui's Stage 2 (ADR-0345, ADR-0354). The engine leaves wgpu for its native backends, then is ported, once Pluto runs on its three platforms (ADR-0400); then it is ported at the end of each later stage of uwui's; until then it keeps wgpu and the uwui of its move (ADR-0276, ADR-0399).
 
 ### Stage 6e — The market measured
 
@@ -594,7 +594,7 @@ The foundations:
 - The reference path tracer first, the ground truth of image tests and visual targets (ADR-0208), and the measure of an image's closeness to it; tracing in software built first, which serves the path tracer on CI's CPU drivers, the modest tier and the probes; the surface and the light that a ray meets computed by the same code as the rasterizer's (ADR-0216)
 - Virtual geometry, the base of all geometry, as its design decides (section 5); meshes cooked in clusters come with Stage 9b's cooked archives (ADR-0216)
 - Learned inference on the engine's own compute shaders (section 5)
-- The backends decided by measure: when rays start (section 5), and the native backends of Stage 9c brought sooner if the high and enthusiast tiers need them (ADR-0216)
+- The backends decided by measure: when rays start (section 5), and the native backends brought sooner than the editor's port if the high and enthusiast tiers need them (ADR-0216, ADR-0400)
 
 Light:
 
@@ -665,21 +665,20 @@ Story, sequencer and effects:
 
 **Exit.** Two characters act a scene, one realistic and one stylised, judged blind (ADR-0347); the 2D test game is sold, through the chain from the store to an update; the open-world test game grows into a short narrative vertical slice (animated character, cutscene, gameplay) that ships as a packaged build; faces and reactions judged blind, and the test of signature passed (ADR-0215, ADR-0220).
 
-Stage 9c is added by ADR-0098: the rendering of the games of section 1, and consoles one day, need native graphics APIs.
+Stage 9c is added by ADR-0098: the rendering of the games of section 1 needs what native graphics APIs alone give. The backends themselves come sooner (ADR-0400).
 
-### Stage 9c — Native GPU backends
+### Stage 9c — What the native GPU backends open
 
 **Goal.** Give the renderer the features of the GPU that wgpu lacks or holds as experimental.
 
-- Vulkan and Direct3D 12 backends behind the engine-owned API of `slime-gfx`
+- The Vulkan and Direct3D 12 backends behind the engine-owned API of `slime-gfx`, written before the editor's port onto uwui (ADR-0400)
 - Work on several queues of the GPU in parallel, ray tracing, mesh shaders, resources without a declaration per binding, explicit memory, upscalers and frame generation, the vendors' tools for latency and GPU crashes
-- wgpu stays for macOS, through Metal (ADR-0173); whether it also stays as a fallback or for debugging
 - The enthusiast tier's top rung, path tracing in real time, here unless Stage 9a brought it on wgpu (section 4, ADR-0216)
 - The vendors' accelerations for learned models, DLSS and XeSS as optional crates (ADR-0216)
 
-Before this stage, a feature that wgpu blocks goes through wgpu's access to the API underneath it. The stage comes right after Stage 9b and has no release of its own; what it delivers is released with 0.12 (ADR-0131, ADR-0170, ADR-0194).
+While the engine draws on wgpu, a feature that it blocks goes through wgpu's access to the API underneath it. The stage comes right after Stage 9b and has no release of its own; what it delivers is released with 0.12 (ADR-0131, ADR-0170, ADR-0194).
 
-**Exit.** The game runs on the native backends on Linux and on Windows, and the image tests pass on them as on wgpu.
+**Exit.** The game uses each of these features where its GPU offers it, on Linux and on Windows, and the image tests pass with and without them.
 
 Stage 10 is split in two (ADR-0097): streaming, which an open world needs, does not wait for networking, which the first game does not need.
 
@@ -772,7 +771,7 @@ These run through every stage. They are never "a phase for later".
 Direction only. None of this is planned work until Stage 11 is reached.
 
 - **Online platform for MMO-scale games.** A closed, paid service of the owner's, the engine complete without it (ADR-0207). Distinct from the engine: gateway, authentication, persistence, world and instance services, chat, economy, group finding, anti-cheat, observability, deployment. The engine supplies serialization, replication, headless servers and world partitioning.
-- **Consoles.** Only with official SDK access, and hardware to test on. Built on the native backends of Stage 9c (ADR-0098), each a private layer, outside this repository, for approved studios (ADR-0209).
+- **Consoles.** Only with official SDK access, and hardware to test on. Built on the native backends (ADR-0098, ADR-0400), each a private layer, outside this repository, for approved studios (ADR-0209).
 - **Virtual reality** through OpenXR, after Stage 9c, when a game asks; **mobile and web games** for the engine's other users, after 1.0 (ADR-0209), phones kept possible from Stage 7 (ADR-0350).
 - **What some genres ask further** (ADR-0350, ADR-0352): flight computed from a craft's shape; a whole planet streamed; players who make levels within a shipped game, beyond mods; a player's voice as an input; clips recorded in play; several screens for one view, the head followed, and a car's state sent to dashboards and moving seats, for driving simulations. Nothing built before blocks them.
 - **Large-team workflows.** Asset locking and distributed builds; editing at several moved to Stage 11 (ADR-0209); the shared cache of cooked data moved to Stage 9b, and cooking spread over machines to Stage 10a (ADR-0239).
@@ -838,7 +837,7 @@ Direction only. None of this is planned work until Stage 11 is reached.
 | 0.9 | 8 | Plugins, scripting |
 | 0.10 | 9a | Production renderer |
 | 0.11 | 9b | Content production |
-| — | 9c | Native GPU backends, released with 0.12 |
+| — | 9c | What the native GPU backends open, released with 0.12 |
 | 0.12 | 10a | Large worlds |
 | 0.13 | 10b | Networking |
 | 0.14 | 11 | Usable by external projects |

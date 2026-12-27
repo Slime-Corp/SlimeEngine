@@ -27,7 +27,8 @@
   superseded in part by
   [0296](0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)
   (what leaves with uwui: `slime-color` stays in the engine),
-  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (the web's trial before the API is declared stable; its core built for iOS)
+  [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) (the web's trial before the API is declared stable; its core built for iOS) and
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (its GPU layer and its backends)
 - Date: 2026-11-05
 
 ## Context

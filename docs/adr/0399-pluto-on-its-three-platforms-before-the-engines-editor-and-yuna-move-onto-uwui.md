@@ -7,7 +7,8 @@
   [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)
   (when the web comes) and
   [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) (the order of uwui's
-  stages, what each holds, Stage 1's end, what the engine's panels wait for, when Yuna's interface comes)
+  stages, what each holds, Stage 1's end, what the engine's panels wait for, when Yuna's interface comes); superseded in part by
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (the sizes of uwui's stages, and what comes before the engine's port)
 - Date: 2026-12-27
 
 ## Context
