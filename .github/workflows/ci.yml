@@ -185,6 +185,7 @@ jobs:
       # through UI Automation, a wake of the test's next example. An input method is played through
       # Windows' text services (crates/uwui-windowing/tests/tsf.rs), and Microsoft's Japanese one,
       # which the machine has, types in the example.
+      # The example is read and used through UI Automation, as screen readers do (ADR-0397).
       - name: uwui's desktop host on the runner's desktop
         if: matrix.part == 'host'
         run: |

@@ -14,15 +14,19 @@ use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, c_char, c_void};
 
 use ash::vk;
+use uwui_render::Error;
 use uwui_render::vulkan::GetInstanceProcAddr;
 
 thread_local! {
     static STATE: State = const { State {
         own: Cell::new(None),
         own_of_device: Cell::new(None),
+        own_barrier: Cell::new(None),
         calls: RefCell::new(Vec::new()),
         refusal: Cell::new(None),
         live: Cell::new(0),
+        barriers: Cell::new(0),
+        dependencies: RefCell::new(Vec::new()),
     } };
 }
 
@@ -30,12 +34,17 @@ struct State {
     /// The library's own functions that find the others.
     own: Cell<Option<GetInstanceProcAddr>>,
     own_of_device: Cell<Option<vk::PFN_vkGetDeviceProcAddr>>,
+    own_barrier: Cell<Option<vk::PFN_vkCmdPipelineBarrier>>,
     /// The calls that could fail, since they were last [taken](take_calls).
     calls: RefCell<Vec<&'static str>>,
     /// How many calls are still let through, then what the next ones answer.
     refusal: Cell<Option<(usize, vk::Result)>>,
     /// The objects made and not destroyed.
     live: Cell<usize>,
+    /// The barriers recorded, since they were last [taken](take_barriers).
+    barriers: Cell<usize>,
+    /// The dependencies of the passes made, since they were last [taken](take_dependencies).
+    dependencies: RefCell<Vec<vk::SubpassDependency>>,
 }
 
 /// What finds the functions that stand in, before `own`, the library's.
@@ -45,6 +54,8 @@ pub fn stand_in(own: GetInstanceProcAddr) -> GetInstanceProcAddr {
         state.calls.take();
         state.refusal.set(None);
         state.live.set(0);
+        state.barriers.set(0);
+        state.dependencies.take();
     });
     find
 }
@@ -52,6 +63,16 @@ pub fn stand_in(own: GetInstanceProcAddr) -> GetInstanceProcAddr {
 /// The calls that could fail since the last time they were taken, by their names.
 pub fn take_calls() -> Vec<&'static str> {
     STATE.with(|state| state.calls.take())
+}
+
+/// The barriers recorded since the last time they were taken.
+pub fn take_barriers() -> usize {
+    STATE.with(|state| state.barriers.take())
+}
+
+/// The dependencies of the passes made since the last time they were taken.
+pub fn take_dependencies() -> Vec<vk::SubpassDependency> {
+    STATE.with(|state| state.dependencies.take())
 }
 
 /// Lets the next `through` calls that can fail do so by themselves, then answers `result` to all.
@@ -124,6 +145,68 @@ unsafe extern "system" fn find(
             unsafe extern "system" fn(),
         >(find_of_device))
     }
+}
+
+/// `vkCmdPipelineBarrier`, counted.
+///
+/// # Safety
+///
+/// As Vulkan's.
+unsafe extern "system" fn vkCmdPipelineBarrier(
+    commands: vk::CommandBuffer,
+    before: vk::PipelineStageFlags,
+    after: vk::PipelineStageFlags,
+    flags: vk::DependencyFlags,
+    memory_count: u32,
+    memory: *const vk::MemoryBarrier<'_>,
+    buffer_count: u32,
+    buffers: *const vk::BufferMemoryBarrier<'_>,
+    image_count: u32,
+    images: *const vk::ImageMemoryBarrier<'_>,
+) {
+    STATE.with(|state| state.barriers.set(state.barriers.get() + 1));
+    let own = STATE.with(|state| state.own_barrier.get());
+    let own = own.expect("found before it is called");
+    // SAFETY: the caller's word, which is the same.
+    unsafe {
+        own(
+            commands,
+            before,
+            after,
+            flags,
+            memory_count,
+            memory,
+            buffer_count,
+            buffers,
+            image_count,
+            images,
+        );
+    }
+}
+
+/// `vkCreateRenderPass`, whose dependencies are kept.
+///
+/// # Safety
+///
+/// As Vulkan's.
+unsafe extern "system" fn keep_dependencies(
+    device: vk::Device,
+    info: *const vk::RenderPassCreateInfo<'_>,
+    allocator: *const vk::AllocationCallbacks<'_>,
+    pass: *mut vk::RenderPass,
+) -> vk::Result {
+    // SAFETY: the caller's word: the description is whole, and names as many dependencies as it says.
+    let dependencies = unsafe {
+        std::slice::from_raw_parts((*info).p_dependencies, (*info).dependency_count as usize)
+    };
+    STATE.with(|state| {
+        state
+            .dependencies
+            .borrow_mut()
+            .extend_from_slice(dependencies)
+    });
+    // SAFETY: the caller's word, which is the same.
+    unsafe { vkCreateRenderPass(device, info, allocator, pass) }
 }
 
 /// Writes functions that stand in for Vulkan's, and `find_of_device`, which finds them.
@@ -216,6 +299,23 @@ macro_rules! functions {
             // Vulkan gives that name: a pointer of a function like any other.
             unsafe {
                 Some(match name.to_str().unwrap_or("") {
+                    "vkCmdPipelineBarrier" => {
+                        let own = std::mem::transmute::<
+                            unsafe extern "system" fn(),
+                            vk::PFN_vkCmdPipelineBarrier,
+                        >(found);
+                        STATE.with(|state| state.own_barrier.set(Some(own)));
+                        std::mem::transmute::<
+                            vk::PFN_vkCmdPipelineBarrier,
+                            unsafe extern "system" fn(),
+                        >(vkCmdPipelineBarrier)
+                    }
+                    "vkCreateRenderPass" => {
+                        std::mem::transmute::<
+                            vk::PFN_vkCreateRenderPass,
+                            unsafe extern "system" fn(),
+                        >(keep_dependencies)
+                    }
                     $(stringify!($make) => {
                         std::mem::transmute::<vk::$make_type, unsafe extern "system" fn()>($make)
                     })*
@@ -296,4 +396,26 @@ functions! {
     call vkGetQueryPoolResults(PFN_vkGetQueryPoolResults)(
         queries: vk::QueryPool, first: u32, count: u32, size: usize, data: *mut c_void,
         stride: vk::DeviceSize, flags: vk::QueryResultFlags);
+}
+
+/// What a call is refused with in turn.
+pub const RESULTS: [vk::Result; 4] = [
+    vk::Result::ERROR_OUT_OF_HOST_MEMORY,
+    vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+    vk::Result::ERROR_DEVICE_LOST,
+    vk::Result::ERROR_UNKNOWN,
+];
+
+/// Whether `error` is what the crate says of `result`, answered to the call `name`.
+pub fn says(error: &Error, name: &str, result: vk::Result) -> bool {
+    match result {
+        vk::Result::ERROR_DEVICE_LOST => matches!(error, Error::DeviceLost),
+        vk::Result::ERROR_UNKNOWN => match name {
+            "vkCreateShaderModule" | "vkCreateGraphicsPipelines" => {
+                matches!(error, Error::Pipeline { .. })
+            }
+            _ => matches!(error, Error::Refused { .. }),
+        },
+        _ => matches!(error, Error::OutOfMemory { .. }),
+    }
 }

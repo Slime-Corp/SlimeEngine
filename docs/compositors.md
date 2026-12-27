@@ -52,6 +52,7 @@ A cell that starts with "—" is not observed: what it says comes from elsewhere
 | uwui's host's windows | two at rest, closed one by one | two at rest, closed one by one | two at rest, closed one by one | two at rest, closed one by one | two at rest, closed one by one |
 | uwui's host's clipboard | copied and pasted, lost after its program's end | copied and pasted, lost after its program's end | copied and pasted, lost after its program's end | copied and pasted, kept after its program's end | copied and pasted, lost after its program's end |
 | uwui's host's input method | kept when left; at rest; never ends; composed, written | kept when left; at rest; ends, another comes; composed, written, deleted, told | kept when left; at rest; never ends; composed, written, deleted, told | — GNOME Shell's alone, checked by hand | — not served |
+| uwui's host's screen readers | read and used, right at scale 1.5, margins of 0 and 0 | read and used, right at scale 1.5, margins of 0 and 0 | read and used, right at scale 1.5, margins of 0 and 0 | read and used, right at scale 1.5, margins of 24 and 22 | read and used, right on the screen, the window moved |
 
 The rows:
 
@@ -141,6 +142,11 @@ The rows:
   takes text. sway takes the method as a client, and KWin starts it. Yuna's is for agents alone: it
   deletes nothing, and tells it only that a field takes text
   ([ADR-0387](adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md)).
+- **uwui's host's screen readers**: the same example read and used through AT-SPI, on a private bus, by
+  [`scripts/screen-reader-check.sh`](../scripts/screen-reader-check.sh): whether each element's box is
+  where the example says that it is, at the output's scale, and the margins of the frame that uwui draws,
+  which the boxes leave out. X11 tells the window's place on the screen, Wayland none
+  ([ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
 - **uwui's host's frame**: where uwui draws the frame, the same example, its shadow forced on
   lavapipe, gives the compositor its window's shape with its images, as its protocol tells: the
   window within margins of its surface, wider below; its geometry, the window's size; an input

@@ -1,19 +1,28 @@
 //! The glyphs' atlas: textures that hold each glyph's image once, for every text that draws it.
+//!
+//! What is here knows no GPU, and is written once for every graphics interface: the glyph that each
+//! page holds, and where, within what budget, which glyphs leave for others, and what must be written
+//! into which region of which page. An interface makes the pages' textures when it is asked
+//! ([`Atlas::make_pages`]), and gives them the changes that a draw reads before it reads them
+//! ([`Atlas::take_changes`]). An interface whose queue writes at once does so directly; one that
+//! records its writes in its host's frames goes through [`recorded`].
+
+#[cfg(feature = "vulkan")]
+pub(crate) mod recorded;
 
 use std::collections::{HashMap, HashSet};
 
-use etagere::{AllocId, AtlasAllocator, size2};
+use etagere::{AllocId, Allocation, AtlasAllocator, Size, size2};
 
 use crate::error::Error;
-use crate::gpu::within_memory;
 use uwui::text::{Fonts, GlyphKey, GlyphPixels, GlyphRasterizer};
 
 /// The side of an atlas page, in texels: a page of coverage takes 1 MiB, one of colors 4 MiB. A
 /// glyph's image larger than a page, less the empty texel around it, is never drawn.
 pub const ATLAS_PAGE_SIZE: u32 = 1024;
 
-/// The memory that a [`UiRenderer`](crate::UiRenderer)'s atlas pages take at most by default: 16
-/// MiB, sixteen pages of coverage, some 50 000 glyphs of a text of 14 pixels.
+/// The memory that the atlas pages of a `UiRenderer` take at most by default, with wgpu or with
+/// Vulkan itself: 16 MiB, sixteen pages of coverage, some 50 000 glyphs of a text of 14 pixels.
 pub const GLYPH_ATLAS_BUDGET: u64 = 16 << 20;
 
 /// How many draws a glyph that draws nothing stays known without one asking for it.
@@ -36,13 +45,15 @@ pub(crate) struct Place {
     pub(crate) color: bool,
 }
 
-/// A page: a texture, and the allocator that places images in it.
-struct Page {
-    texture: wgpu::Texture,
-    /// The view that the canvas samples.
-    view: wgpu::TextureView,
+/// A page: the allocator that places images in it, and its texture, `T` on the graphics interface
+/// that draws.
+struct Page<T> {
+    /// None from when a glyph asks for the page until [`Atlas::make_pages`], in the same draw.
+    texture: Option<T>,
     allocator: AtlasAllocator,
     color: bool,
+    /// Its place among the pages and the glyphs that came.
+    order: u64,
 }
 
 /// What the atlas knows of a glyph.
@@ -60,7 +71,37 @@ enum Slot {
 struct Entry {
     slot: Slot,
     used: u64,
-    /// The order in which glyphs came, which orders those that a draw last asked for together.
+    /// Its place among the pages and the glyphs that came, which orders those that a draw last asked
+    /// for together.
+    order: u64,
+}
+
+/// What a page's texture must be given before a draw reads it, in the order in which it came.
+pub(crate) enum Change {
+    /// The page's texture is new and holds nothing: what its texels read as is not known, and no
+    /// draw reads one that no [`Change::Glyph`] wrote.
+    NewPage {
+        page: usize,
+        /// The page's own, which tells it from another of the same number.
+        order: u64,
+    },
+    /// The image of a glyph is to be written.
+    Glyph(GlyphTexels),
+}
+
+/// The image of a glyph, with the empty texel around it, as it is written into its page.
+pub(crate) struct GlyphTexels {
+    pub(crate) page: usize,
+    /// The region's top left texel in the page.
+    pub(crate) x: u32,
+    pub(crate) y: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    /// The region's texels, row after row without padding: a byte each in a page of coverage; four in
+    /// a page of colors, red, green, blue and alpha, the colors encoded as sRGB.
+    pub(crate) texels: Vec<u8>,
+    key: GlyphKey,
+    /// Its entry's, which tells it from the same glyph, gone and come again.
     order: u64,
 }
 
@@ -71,18 +112,22 @@ pub(crate) struct Placed {
     pub(crate) left_out: usize,
 }
 
-/// The pages, and the glyphs they hold, within a budget of memory.
-pub(crate) struct Atlas {
+/// The pages, their textures `T`, and the glyphs they hold, within a budget of memory.
+pub(crate) struct Atlas<T> {
     /// The pages by their numbers; none where a page was let go, a number that the next page
     /// takes.
-    pages: Vec<Option<Page>>,
+    pages: Vec<Option<Page<T>>>,
     glyphs: HashMap<GlyphKey, Entry>,
+    /// What the draws so far changed, and that no interface took yet.
+    changes: Vec<Change>,
+    /// The textures of the pages let go, which no interface took back yet.
+    let_go: Vec<T>,
     rasterizer: GlyphRasterizer,
     budget: u64,
     bytes: u64,
     /// The draw under way, which numbers each draw.
-    frame: u64,
-    /// The glyphs that came, which numbers each.
+    draw: u64,
+    /// The pages and the glyphs that came, which numbers each.
     count: u64,
     /// Of coverage and of colors, whether the draw under way found no more room for a new glyph.
     full: [bool; 2],
@@ -91,15 +136,17 @@ pub(crate) struct Atlas {
     warned: bool,
 }
 
-impl Atlas {
+impl<T> Atlas<T> {
     pub(crate) fn new(budget: u64) -> Self {
         Self {
             pages: Vec::new(),
             glyphs: HashMap::new(),
+            changes: Vec::new(),
+            let_go: Vec::new(),
             rasterizer: GlyphRasterizer::new(),
             budget,
             bytes: 0,
-            frame: 0,
+            draw: 0,
             count: 0,
             full: [false; 2],
             left_out: HashSet::new(),
@@ -110,13 +157,13 @@ impl Atlas {
     /// Starts a draw: the glyphs that it asks for stay in the atlas until it ends. Now and then,
     /// it forgets the glyphs that draw nothing and that no draw asked for in a while.
     pub(crate) fn begin(&mut self) {
-        self.frame += 1;
+        self.draw += 1;
         self.full = [false; 2];
         self.left_out.clear();
-        if self.frame.is_multiple_of(KEPT_WITHOUT_IMAGE) {
-            let frame = self.frame;
+        if self.draw.is_multiple_of(KEPT_WITHOUT_IMAGE) {
+            let draw = self.draw;
             self.glyphs.retain(|_, entry| {
-                matches!(entry.slot, Slot::Image(..)) || entry.used + KEPT_WITHOUT_IMAGE > frame
+                matches!(entry.slot, Slot::Image(..)) || entry.used + KEPT_WITHOUT_IMAGE > draw
             });
         }
     }
@@ -131,44 +178,105 @@ impl Atlas {
         self.pages.len()
     }
 
-    /// The view of each page there is, with its number.
-    pub(crate) fn views(&self) -> impl Iterator<Item = (usize, &wgpu::TextureView)> {
-        self.pages
-            .iter()
-            .enumerate()
-            .filter_map(|(index, page)| Some((index, &page.as_ref()?.view)))
+    /// The number of each page there is.
+    pub(crate) fn pages(&self) -> impl Iterator<Item = usize> {
+        (0..self.pages.len()).filter(|&index| self.pages[index].is_some())
     }
 
-    /// Where the image of the glyph `key` lies: kept from an earlier draw, or rasterized with
-    /// `fonts` and written into a page now. None for a glyph that draws nothing, or that no page
-    /// has room for within the budget, the glyphs of this draw kept, or larger than a page.
+    /// The texture of the page `index`.
+    ///
+    /// # Panics
+    ///
+    /// If there is no such page, or [`Atlas::make_pages`] has not made its texture.
+    pub(crate) fn texture(&self, index: usize) -> &T {
+        let page = self.pages[index].as_ref().expect("a page there");
+        page.texture.as_ref().expect("made before a draw reads it")
+    }
+
+    /// Once a draw has [placed](Atlas::place) its glyphs, gives back to `let_go` the texture of each
+    /// page that it let go, which draws recorded before may still read, then asks `make` for the
+    /// texture of each page that it needs anew: [`ATLAS_PAGE_SIZE`] texels a side, of colors encoded
+    /// as sRGB if it is given `true`, of coverage, one channel, otherwise.
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfMemory`] if a page cannot be made.
+    /// That of `make`. The pages without a texture are then let go, with their glyphs, so that the
+    /// next draw asks again for what it needs alone.
+    pub(crate) fn make_pages(
+        &mut self,
+        let_go: impl FnMut(T),
+        mut make: impl FnMut(bool) -> Result<T, Error>,
+    ) -> Result<(), Error> {
+        self.let_go.drain(..).for_each(let_go);
+        for index in 0..self.pages.len() {
+            if let Some(page) = &mut self.pages[index]
+                && page.texture.is_none()
+            {
+                match make(page.color) {
+                    Ok(texture) => page.texture = Some(texture),
+                    Err(error) => {
+                        self.let_go_of_unmade();
+                        return Err(error);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// What the pages' textures must be given, that this has not given yet, but for what has left the
+    /// atlas since: the pages all have a texture ([`Atlas::make_pages`]).
+    pub(crate) fn take_changes(&mut self) -> Vec<Change> {
+        self.forget_changes_gone();
+        std::mem::take(&mut self.changes)
+    }
+
+    /// Forgets the changes to what has left the atlas since.
+    fn forget_changes_gone(&mut self) {
+        let mut changes = std::mem::take(&mut self.changes);
+        changes.retain(|change| self.holds(change));
+        self.changes = changes;
+    }
+
+    /// Whether the page or the glyph of `change` is still in the atlas, in the same place: the room
+    /// of one that left may be another's.
+    pub(crate) fn holds(&self, change: &Change) -> bool {
+        match change {
+            &Change::NewPage { page, order } => {
+                let page = self.pages.get(page).and_then(Option::as_ref);
+                page.is_some_and(|page| page.order == order)
+            }
+            Change::Glyph(glyph) => {
+                let entry = self.glyphs.get(&glyph.key);
+                entry.is_some_and(|entry| entry.order == glyph.order)
+            }
+        }
+    }
+
+    /// Where the image of the glyph `key` lies: kept from an earlier draw, or rasterized with
+    /// `fonts` and given to a page now, which its [change](Change) says. None for a glyph that draws
+    /// nothing, or that no page has room for within the budget, the glyphs of this draw kept, or
+    /// larger than a page.
     pub(crate) fn place(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
         fonts: &Fonts,
         key: GlyphKey,
         placed: &mut Placed,
-    ) -> Result<Option<Place>, Error> {
-        let frame = self.frame;
+    ) -> Option<Place> {
         if let Some(entry) = self.glyphs.get_mut(&key) {
-            entry.used = frame;
-            return Ok(match entry.slot {
+            entry.used = self.draw;
+            return match entry.slot {
                 Slot::Image(place, _) => Some(place),
                 Slot::Nothing => None,
                 Slot::Oversized => {
                     placed.left_out += 1;
                     None
                 }
-            });
+            };
         }
         if self.left_out.contains(&key) {
             placed.left_out += 1;
-            return Ok(None);
+            return None;
         }
         placed.rasterized += 1;
         let image = self
@@ -177,30 +285,30 @@ impl Atlas {
             .filter(|image| image.width > 0 && image.height > 0);
         let Some(image) = image else {
             self.remember(key, Slot::Nothing);
-            return Ok(None);
+            return None;
         };
         let (pixels, color, texel) = match &image.pixels {
             GlyphPixels::Coverage(pixels) => (pixels, false, 1),
             GlyphPixels::Color(pixels) => (pixels, true, 4),
             // A kind of glyph's pixels that uwui gained and that this atlas does not keep yet.
-            _ => return Ok(None),
+            _ => return None,
         };
         // An empty texel around each image, so that filtering at its edge reads nothing of another.
         let (width, height) = (image.width + 2, image.height + 2);
         if width > ATLAS_PAGE_SIZE || height > ATLAS_PAGE_SIZE {
             self.remember(key, Slot::Oversized);
             self.leave_out(key, placed);
-            return Ok(None);
+            return None;
         }
         let found = if self.full[usize::from(color)] {
             None
         } else {
-            self.allocate(device, color, width, height)?
+            self.allocate(color, width, height)
         };
         let Some((page, id, x, y)) = found else {
             self.full[usize::from(color)] = true;
             self.leave_out(key, placed);
-            return Ok(None);
+            return None;
         };
         let row = (width * texel) as usize;
         let mut padded = vec![0; row * height as usize];
@@ -209,26 +317,6 @@ impl Atlas {
             let start = (index + 1) * row + texel as usize;
             padded[start..start + glyph_row].copy_from_slice(source);
         }
-        let texture = &self.pages[page].as_ref().expect("allocated in it").texture;
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d { x, y, z: 0 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            &padded,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(width * texel),
-                rows_per_image: Some(height),
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
         let place = Place {
             page,
             x: x + 1,
@@ -239,20 +327,32 @@ impl Atlas {
             top: image.top,
             color,
         };
-        self.remember(key, Slot::Image(place, id));
-        Ok(Some(place))
+        let order = self.remember(key, Slot::Image(place, id));
+        self.changes.push(Change::Glyph(GlyphTexels {
+            page,
+            x,
+            y,
+            width,
+            height,
+            texels: padded,
+            key,
+            order,
+        }));
+        Some(place)
     }
 
-    fn remember(&mut self, key: GlyphKey, slot: Slot) {
+    /// Keeps what it knows of the glyph `key`, and gives its place among those that came.
+    fn remember(&mut self, key: GlyphKey, slot: Slot) -> u64 {
         self.count += 1;
         self.glyphs.insert(
             key,
             Entry {
                 slot,
-                used: self.frame,
+                used: self.draw,
                 order: self.count,
             },
         );
+        self.count
     }
 
     /// Counts `key` left out of this draw, and says so the first time.
@@ -276,13 +376,12 @@ impl Atlas {
     /// allocation and its top left texel.
     fn allocate(
         &mut self,
-        device: &wgpu::Device,
         color: bool,
         width: u32,
         height: u32,
-    ) -> Result<Option<(usize, AllocId, u32, u32)>, Error> {
+    ) -> Option<(usize, AllocId, u32, u32)> {
         let size = size2(width as i32, height as i32);
-        let found = |page: usize, allocation: etagere::Allocation| {
+        let found = |page: usize, allocation: Allocation| {
             let min = allocation.rectangle.min;
             Some((page, allocation.id, min.x as u32, min.y as u32))
         };
@@ -291,19 +390,13 @@ impl Atlas {
                 && page.color == color
                 && let Some(allocation) = page.allocator.allocate(size)
             {
-                return Ok(found(index, allocation));
+                return found(index, allocation);
             }
         }
         let page_bytes = page_bytes(color);
         if self.bytes + page_bytes <= self.budget {
-            let index = self.make_page(device, color)?;
-            let allocation = self.pages[index]
-                .as_mut()
-                .expect("made above")
-                .allocator
-                .allocate(size)
-                .expect("an empty page holds an image no larger than a page");
-            return Ok(found(index, allocation));
+            let (index, allocation) = self.start_page(color, size);
+            return found(index, allocation);
         }
         // The glyphs of this kind that no draw asked for the longest leave first, until one page
         // has room.
@@ -311,7 +404,7 @@ impl Atlas {
             .glyphs
             .iter()
             .filter_map(|(&key, entry)| match entry.slot {
-                Slot::Image(place, _) if place.color == color && entry.used < self.frame => {
+                Slot::Image(place, _) if place.color == color && entry.used < self.draw => {
                     Some((entry.used, entry.order, key))
                 }
                 _ => None,
@@ -329,7 +422,7 @@ impl Atlas {
             let page = self.pages[place.page].as_mut().expect("its glyph is in it");
             page.allocator.deallocate(id);
             if let Some(allocation) = page.allocator.allocate(size) {
-                return Ok(found(place.page, allocation));
+                return found(place.page, allocation);
             }
         }
         // Pages, of either kind, whose glyphs this draw does not draw, let go until a page of this
@@ -351,7 +444,7 @@ impl Atlas {
             .iter()
             .enumerate()
             .filter_map(|(index, used)| {
-                used.filter(|&used| used < self.frame)
+                used.filter(|&used| used < self.draw)
                     .map(|used| (used, index))
             })
             .collect();
@@ -361,7 +454,7 @@ impl Atlas {
             .map(|&(_, index)| page_bytes_of(&self.pages[index]))
             .sum();
         if self.bytes - freeable + page_bytes > self.budget {
-            return Ok(None);
+            return None;
         }
         for (_, index) in idle {
             if self.bytes + page_bytes <= self.budget {
@@ -369,50 +462,28 @@ impl Atlas {
             }
             self.let_go(index);
         }
-        let index = self.make_page(device, color)?;
-        let allocation = self.pages[index]
-            .as_mut()
-            .expect("made above")
-            .allocator
-            .allocate(size)
-            .expect("an empty page holds an image no larger than a page");
-        Ok(found(index, allocation))
+        let (index, allocation) = self.start_page(color, size);
+        found(index, allocation)
     }
 
-    /// Makes a page of colors or of coverage, at the first number free, and gives its number.
-    fn make_page(&mut self, device: &wgpu::Device, color: bool) -> Result<usize, Error> {
-        let (format, label) = if color {
-            (wgpu::TextureFormat::Rgba8UnormSrgb, "glyphs' atlas, colors")
-        } else {
-            (wgpu::TextureFormat::R8Unorm, "glyphs' atlas, coverage")
-        };
-        // wgpu clears a texture before its first use: a page reads as zeros where no glyph lies.
-        let texture = within_memory(device, label, || {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: ATLAS_PAGE_SIZE,
-                    height: ATLAS_PAGE_SIZE,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            })
-        })?;
-        let bytes = page_bytes(color);
+    /// Adds a page of colors or of coverage, at the first number free, and places in it an image of
+    /// `size` texels, no larger than a page: gives its number, and the image's room. Its texture is
+    /// made by [`Atlas::make_pages`].
+    fn start_page(&mut self, color: bool, size: Size) -> (usize, Allocation) {
         let side = ATLAS_PAGE_SIZE as i32;
+        let mut allocator = AtlasAllocator::new(size2(side, side));
+        let allocation = allocator
+            .allocate(size)
+            .expect("an empty page holds an image no larger than a page");
+        self.count += 1;
         let page = Page {
-            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
-            texture,
-            allocator: AtlasAllocator::new(size2(side, side)),
+            texture: None,
+            allocator,
             color,
+            order: self.count,
         };
-        self.bytes += bytes;
-        Ok(match self.pages.iter().position(Option::is_none) {
+        self.bytes += page_bytes(color);
+        let index = match self.pages.iter().position(Option::is_none) {
             Some(index) => {
                 self.pages[index] = Some(page);
                 index
@@ -421,13 +492,30 @@ impl Atlas {
                 self.pages.push(Some(page));
                 self.pages.len() - 1
             }
-        })
+        };
+        self.changes.push(Change::NewPage {
+            page: index,
+            order: self.count,
+        });
+        (index, allocation)
+    }
+
+    /// Lets go of the pages that have no texture, and of what was to be written in them: a draw
+    /// refused again and again keeps nothing more each time.
+    fn let_go_of_unmade(&mut self) {
+        for index in 0..self.pages.len() {
+            if matches!(&self.pages[index], Some(page) if page.texture.is_none()) {
+                self.let_go(index);
+            }
+        }
+        self.forget_changes_gone();
     }
 
     /// Lets go of the page `index` and of the glyphs it holds.
     fn let_go(&mut self, index: usize) {
         let page = self.pages[index].take().expect("a page there");
         self.bytes -= page_bytes(page.color);
+        self.let_go.extend(page.texture);
         self.glyphs.retain(|_, entry| match entry.slot {
             Slot::Image(place, _) => place.page != index,
             _ => true,
@@ -442,6 +530,90 @@ fn page_bytes(color: bool) -> u64 {
 }
 
 /// The memory that a page takes; none where it was let go.
-fn page_bytes_of(page: &Option<Page>) -> u64 {
+fn page_bytes_of<T>(page: &Option<Page<T>>) -> u64 {
     page.as_ref().map_or(0, |page| page_bytes(page.color))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use uwui::text::{TextBounds, TextStyle};
+
+    use super::*;
+
+    /// Letters of which some twenty fill a page: each with the size of its image and its texels, an
+    /// empty one around it.
+    pub(super) fn letters(fonts: &mut Fonts) -> Vec<(GlyphKey, [u32; 2], Vec<u8>)> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../uwui/tests/fonts/NotoSans.ttf");
+        let font = std::fs::read(path).expect("the font is there");
+        fonts.register(font).expect("a font");
+        let style = TextStyle {
+            fonts: vec!["Noto Sans".to_owned()],
+            size: 250.0,
+            ..TextStyle::default()
+        };
+        let text = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        let layout = fonts.lay_out(text, &style, 1.0, TextBounds::default());
+        let mut rasterizer = GlyphRasterizer::new();
+        let keys = layout.runs().iter().flat_map(|run| run.placed());
+        keys.filter_map(|glyph| {
+            // The font is a part of its family's, without some of the letters.
+            let image = rasterizer.rasterize(fonts, glyph.key)?;
+            let GlyphPixels::Coverage(pixels) = &image.pixels else {
+                panic!("a letter of coverage");
+            };
+            let (width, height) = (image.width + 2, image.height + 2);
+            let mut padded = vec![0; (width * height) as usize];
+            for (at, &byte) in pixels.iter().enumerate() {
+                let (x, y) = (at as u32 % image.width, at as u32 / image.width);
+                padded[((y + 1) * width + x + 1) as usize] = byte;
+            }
+            Some((glyph.key, [width, height], padded))
+        })
+        .collect()
+    }
+
+    /// A page that the GPU does not hold fails the draw that needs it, not those after, which ask for
+    /// one only if they need it too.
+    #[test]
+    fn a_page_refused_is_asked_for_again_by_a_draw_that_needs_it_alone() {
+        let mut fonts = Fonts::new();
+        let (letter, ..) = letters(&mut fonts)[0];
+        let mut atlas = Atlas::<()>::new(GLYPH_ATLAS_BUDGET);
+        let mut draw = |letter: Option<GlyphKey>, makes: bool| {
+            atlas.begin();
+            let mut placed = Placed::default();
+            let place = letter.and_then(|letter| atlas.place(&fonts, letter, &mut placed));
+            assert_eq!(place.is_some(), letter.is_some());
+            let mut asked = 0;
+            let made = atlas.make_pages(
+                |()| panic!("a page that no draw read"),
+                |_| {
+                    asked += 1;
+                    if makes {
+                        Ok(())
+                    } else {
+                        Err(Error::DeviceLost)
+                    }
+                },
+            );
+            let changes = atlas.changes.len();
+            (
+                made.is_ok(),
+                asked,
+                placed.rasterized,
+                atlas.bytes(),
+                changes,
+            )
+        };
+        let page = page_bytes(false);
+        // Refused twice: nothing of the glyph is kept to be written.
+        assert_eq!(draw(Some(letter), false), (false, 1, 1, 0, 0));
+        assert_eq!(draw(Some(letter), false), (false, 1, 1, 0, 0));
+        assert_eq!(draw(None, false), (true, 0, 0, 0, 0));
+        // The page and the glyph, which nothing takes here.
+        assert_eq!(draw(Some(letter), true), (true, 1, 1, page, 2));
+        assert_eq!(draw(Some(letter), false), (true, 0, 0, page, 2));
+    }
 }

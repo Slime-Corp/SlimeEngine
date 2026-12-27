@@ -3,10 +3,10 @@
 uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images over a target, and
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
-[ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, or its
-canvas alone with Vulkan or Direct3D 12 themselves ("Features", below). With wgpu, its host gives it
-a device, its queue and an encoder that it records its passes into and that the host submits, as
-egui-wgpu takes them
+[ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, with
+Vulkan itself, or its canvas alone with Direct3D 12 itself ("Features", below). With wgpu, its host
+gives it a device, its queue and an encoder that it records its passes into and that the host
+submits, as egui-wgpu takes them
 ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The engine
 lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s guarded
 door.
@@ -18,9 +18,9 @@ wgpu is to leave uwui, one graphics interface of a system's after another
 then, a feature brings each path, and the two can be built together:
 
 - `wgpu`, on by default: the canvas and the display lists.
-- `vulkan`, off by default: the module `vulkan`, which draws the canvas with Vulkan itself. The
-  crate then builds without wgpu, by `--no-default-features --features vulkan`. Display lists, with
-  the glyphs' atlas, and a shader replaced while the program runs are wgpu's alone.
+- `vulkan`, off by default: the module `vulkan`, which draws both with Vulkan itself. The crate then
+  builds without wgpu, by `--no-default-features --features vulkan`. A shader replaced while the
+  program runs is wgpu's alone.
 - `d3d12`, off by default: the module `d3d12`, which draws the canvas with Direct3D 12 itself, on
   Windows, with or without wgpu in the build too. Elsewhere it brings nothing: alone there, the crate
   holds the canvas and nothing that draws it.
@@ -30,6 +30,15 @@ What a canvas is and how its items become bytes, runs of one image and a frame's
 once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu, and
 `src/vulkan.rs` with Vulkan, by the same shader: with Vulkan, `build.rs` turns it from WGSL into
 SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program.
+
+A display list becomes a canvas, and its glyphs find their places in the atlas, once too, in
+`src/display_list.rs` and `src/atlas.rs`, which know no GPU either. What an interface adds is small:
+it makes the texture of an atlas's page, writes regions of it before a draw reads them, and draws the
+canvas with images. The first lines of `src/display_list.rs` say in which order. With wgpu, that is
+`src/display_list/on_wgpu.rs`, whose queue writes at once. With Vulkan, `src/vulkan/display_list.rs`
+and `src/vulkan/atlas.rs` record the copies into the host's command buffer. An interface that records
+so counts on no frame before its own, since a host may drop one: `src/atlas/recorded.rs` holds that
+rule, for all of them.
 
 `src/d3d12.rs` draws it with Direct3D 12, by the same shader again, which Windows' compiler, FXC,
 alone makes into what every device reads (DXBC). That compiler runs on Windows only, so its two
@@ -75,10 +84,11 @@ Windows job publishes the programs that it made when they differ.
   memory, the glyphs that no draw asked for the longest leaving first.
 - Gives a display list's images, which it names by keys, as the program that draws it resolves
   them: views of textures, or of targets that a view drew, which the program holds.
-- With Vulkan, records into the command buffers that its host lends and submits, and keeps what each
-  draw reads until its host says that the GPU has finished its frame: a steady frame allocates no
-  memory of the GPU's, and the renderer never waits. The rustdoc of the module `vulkan` is the
-  contract: who submits, who waits, when memory is used again, and what the host keeps.
+- With Vulkan, records into the command buffers that its host lends and submits, the copies of new
+  glyphs before the pass that reads them, and keeps what each draw reads until its host says that the
+  GPU has finished its frame: a steady frame allocates no memory of the GPU's, copies no glyph, and
+  the renderer never waits. The rustdoc of the module `vulkan` is the contract: who submits, who
+  waits, when memory is used again, and what the host keeps.
 - With Direct3D 12, does the same with its host's command lists. The rustdoc of the module `d3d12` is
   the contract, with the states of the resources, how a target is made, what a draw leaves set in the
   command list, and where it differs from Vulkan's.
@@ -121,16 +131,20 @@ Windows job publishes the programs that it made when they differ.
   the canvas drew, the glyphs looked up, drawn, rasterized and left out, the images left out and the
   atlas's memory. `UiRenderer::draw_canvas(&mut context, &canvas, &images, &target)` records a canvas that
   a program fills itself, with the same canvas's renderer.
-
 - `vulkan::CanvasRenderer::new(&lent, format)` makes what draws canvases with Vulkan, on a
   `vulkan::LentDevice`: the host's instance, device and queue family, as raw handles, and the
   function that finds Vulkan's others. `draw(&context, &canvas, &images, &target)` records a canvas
   into the command buffer of a `vulkan::DrawContext`, which numbers the host's frame and says the
   last one that the GPU finished; `abandon(frame)` takes back a frame that is never submitted. All
   three are `unsafe`: Vulkan checks nothing of what a host gives.
-- `d3d12::CanvasRenderer` has the same three functions, on a `d3d12::LentDevice`, the pointer of the
+- `d3d12::CanvasRenderer` has the canvas's three functions, on a `d3d12::LentDevice`, the pointer of the
   host's `ID3D12Device` and the frequency of its queue's timestamps; its `DrawContext` holds a command
   list, its `Target` a resource, and its images are descriptors that the draw copies.
+- `vulkan::UiRenderer::new(&lent, format)`, or `with_budget(&lent, format, budget)`, makes what
+  draws display lists with Vulkan. `draw(&context, &fonts, &list, images, &target)` records a list
+  and returns its `UiStats`, `images` giving the `vulkan::ImageView` of each key, a raw handle that
+  the program holds until the frame is finished; `draw_canvas` records a canvas that a program fills
+  itself, and `abandon(frame)` does as the canvas's. A host makes this one or the canvas's, not both.
 
 ## A lost device
 
@@ -150,7 +164,8 @@ ignores them once the device is lost, as `tests/common/mod.rs` does.
 ## Tests
 
 The tests draw on a bare device that they open themselves, as a host that is not the engine does.
-The canvas's tests, `tests/canvas/mod.rs`, run on every interface, with the same expected values:
+Those of the canvas, `tests/canvas/mod.rs`, run on every interface, and those of display lists,
+`tests/drawing/mod.rs`, with wgpu and with Vulkan, each with the same expected values. For the canvas:
 
 - `tests/canvas_wgpu.rs` holds them on wgpu, whose device `tests/common/mod.rs` opens, its requests
   read with a waker that does nothing, beside what wgpu's path alone has: a shader replaced, a lost
@@ -172,8 +187,22 @@ The canvas's tests, `tests/canvas/mod.rs`, run on every interface, with the same
   message, a warning too, fails the test. `tests/canvas_both_d3d12.rs` compares the images with
   wgpu's on Direct3D 12.
 
-`tests/drawing.rs` draws display lists with wgpu: texts in every writing system, a tree of elements,
-and a lost device. The engine's bridge draws through the door in `slime-app`'s tests.
+For display lists, whose tests draw texts in every writing system, images, a tree of elements and a
+window's frame, in atlases with room and without:
+
+- `tests/drawing_wgpu.rs` holds them on wgpu, beside a lost device on which nothing is drawn;
+- `tests/drawing_vulkan.rs` holds them on Vulkan (`tests/common/lists_on_vulkan.rs`), beside what the
+  contract says of the atlas: glyphs copied while frames are in flight, their room and their pages
+  taken by others, every choice among three frames of those that are never submitted, a steady frame,
+  each call refused in turn. A driver that draws on the processor needs no barrier, and the
+  validation layer does not hear every one that lacks: `tests/common/commands.rs` stands in for the
+  driver's functions that record them, and a test reads what each says;
+- `tests/drawing_both.rs` draws one list of every writing system, emoji and images on both, compares
+  the bytes, and says how many differ: none on lavapipe.
+
+In `src/atlas/recorded.rs`, a model of a GPU runs thousands of frames drawn, dropped and finished by
+chance, and checks that each reads its own glyphs. The engine's bridge draws through the door in
+`slime-app`'s tests.
 
 ```sh
 cargo test -p uwui-render --features vulkan                        # both paths
@@ -196,12 +225,11 @@ and panics.
 ## Dependencies
 
 `uwui`, whose display list and glyphs it draws; `slime-color`, the colors of the canvas's items,
-encoded into sRGB as an sRGB target mixes them; thiserror, which derives its errors; tracing. With
-its `wgpu` feature, wgpu, the workspace's version and features, the GPU it draws with and whose
-textures hold the atlas, and etagere, which places the glyphs in the atlas. With its `vulkan`
-feature, ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns
-the shader into SPIR-V. With its `d3d12` feature, on Windows, windows, the names of Direct3D 12's
-interfaces.
+encoded into sRGB as an sRGB target mixes them; etagere, which places the glyphs in the atlas;
+thiserror, which derives its errors; tracing. With its `wgpu` feature, wgpu, the workspace's version
+and features, the GPU it draws with and whose textures hold the atlas. With its `vulkan` feature,
+ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns the shader
+into SPIR-V. With its `d3d12` feature, on Windows, windows, the names of Direct3D 12's interfaces.
 
 ## Must not
 

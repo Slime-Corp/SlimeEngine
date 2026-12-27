@@ -45,8 +45,8 @@
 //! Above it, its *core* knows no platform and is tested without a window, on every platform: the
 //! pacing of frames and the rest, the clock given to it (`pacing`), the budgets within which it
 //! makes a lost device and a lost surface again (`recovery`), and the application's run
-//! (`session`), when Windows' images showed (`statistics`), and what it keeps of the runs that did
-//! not end well (`crash`); `host` drives them
+//! (`session`), when Windows' images showed (`statistics`), what screen readers read of each window
+//! (`readers`), and what it keeps of the runs that did not end well (`crash`); `host` drives them
 //! at each turn, `gpu` draws each frame into its window's image, one device drawing every window,
 //! and `trace` writes the frames and each input to present where [`TRACE_ENV_VAR`] asks.
 //! The layer gives Wayland's windows, X11's, Windows' and macOS'.
@@ -64,6 +64,7 @@ mod gpu;
 mod host;
 mod instance;
 mod pacing;
+mod readers;
 mod recovery;
 mod session;
 mod statistics;

@@ -8,7 +8,9 @@
   [0143](0143-what-agents-see-of-the-interface.md), [0146](0146-screen-readers.md) (the mark of
   an element's meaning),
   [0175](0175-the-quality-bar.md) (a list's budget kept in the roadmap) and
-  [0268](0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md) (a root's size and scale are its target's)
+  [0268](0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md) (a root's size and scale are its target's);
+  superseded in part by [0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) (how a program builds, and what runs a builder again),
+  [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) (two siblings of one key)
 - Date: 2026-10-24
 
 ## Context

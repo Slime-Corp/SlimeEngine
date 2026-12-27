@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Reads and uses the `interface` example's window as a screen reader does, through AT-SPI
+# Reads and uses an example's window as a screen reader does, through AT-SPI
 # (docs/adr/0146-screen-readers.md): on a session bus of D-Bus of its own, which starts no service
-# by itself, it starts the AT-SPI service, turns it on, runs the example on the Wayland display that
-# the environment names, and has scripts/screen-reader-check.py read and use it. scripts/check.sh
-# runs it in a headless Yuna.
+# by itself, it starts the AT-SPI service, turns it on, runs the example on the display that the
+# environment names, and has scripts/screen-reader-check.py read and use it. scripts/check.sh runs
+# it in a headless Yuna, for the engine's `interface` example and uwui's desktop host's
+# `application`; scripts/compositors.sh runs the second in each compositor of the series, on X11 too.
 #
-# Usage: scripts/screen-reader-check.sh <the example's program> <cooked data>
+# Usage: scripts/screen-reader-check.sh interface <the example's program> <cooked data>
+#        scripts/screen-reader-check.sh application <the example's program>
 #
 # It needs the Nix shell's AT-SPI (`SLIME_AT_SPI`), D-Bus, Python with PyGObject and
 # `GI_TYPELIB_PATH`.
@@ -36,12 +38,18 @@ CONF
     exit "$status"
 fi
 
-example=$1
-assets=$2
+scenario=$1
+example=$2
 here=$(dirname "$0")
 logs=$SLIME_SCREEN_READER_BUS
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
+
+# On a session's bus where nothing serves AT-SPI yet.
+if [ "$scenario" = application ]; then
+    python3 "$here/screen-reader-check.py" alone "$example" "$logs/alone.log" ||
+        { grep -v '^\[' "$logs/alone.log"; exit 1; }
+fi
 
 # The AT-SPI bus and its registry, which a desktop's session would start; then AT-SPI turned on, as
 # a screen reader turns it on, which AccessKit's adapter waits for. The bus keeps that setting in
@@ -77,12 +85,19 @@ if ! gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
     exit 1
 fi
 
-"$example" --assets "$assets" >"$logs/example.log" 2>&1 &
-example_pid=$!
-pids+=("$example_pid")
-if ! python3 "$here/screen-reader-check.py"; then
+check=("$scenario")
+if [ "$scenario" = interface ]; then
+    "$example" --assets "$3" >"$logs/example.log" 2>&1 &
+    example_pid=$!
+    pids+=("$example_pid")
+else
+    # The check starts it, gives it commands and ends it.
+    check+=("$example" "$logs/example.log")
+fi
+if ! python3 "$here/screen-reader-check.py" "${check[@]}"; then
+    # Without its Wayland protocol, which the check reads there.
     echo "the example's log:"
-    cat "$logs/example.log"
+    grep -v '^\[' "$logs/example.log" || true
     echo "the AT-SPI bus's log:"
     cat "$logs/bus.log"
     echo "the AT-SPI registry's log:"
@@ -98,5 +113,7 @@ if ! python3 "$here/screen-reader-check.py"; then
     exit 1
 fi
 # The example stops as a termination signal asks, cleanly.
-kill -TERM "$example_pid"
-wait "$example_pid"
+if [ "$scenario" = interface ]; then
+    kill -TERM "$example_pid"
+    wait "$example_pid"
+fi
