@@ -41,8 +41,8 @@
 //! (`appkit_pointer`) knows AppKit by its numbers alone, tested on every platform too
 //! (`docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md`).
 //!
-//! Its name is provisional, until M6d.10a names uwui's crates. It is public nowhere but to
-//! `uwui-desktop`, which `scripts/check.sh` checks, with its other rule: it depends on neither
+//! It is public nowhere but to `uwui-desktop`, which `scripts/check.sh` checks, with its other
+//! rule: it depends on neither
 //! `uwui`, `uwui-render` nor wgpu. No type of a platform's library appears in its API; AccessKit's
 //! tree, which is no platform's, does. Its
 //! enumerations are open to new cases, as uwui's are

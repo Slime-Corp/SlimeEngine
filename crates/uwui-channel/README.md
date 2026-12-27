@@ -5,8 +5,8 @@ ends, carrying the session of uwui's core for agents (`uwui-agent`)
 ([ADR-0321](../../docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
 The engine's development channel, `slime-channel`, is this crate with the engine's families.
 
-Its name is provisional: the names of uwui's crates are settled at M6d.10a
-([ADR-0226](../../docs/adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)).
+It leaves with uwui at M6d.11, where it is renamed `uwui-agent-channel`
+([ADR-0407](../../docs/adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)).
 
 ## Status
 

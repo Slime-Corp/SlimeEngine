@@ -6,8 +6,8 @@ uwui's times: the host's clock, when each event came and each frame shows, and e
 the platform layer of uwui's desktop host, which knows nothing of uwui's interface, gives its
 events' times in them
 ([ADR-0279](../../docs/adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md)).
-Its name is provisional, until M6d.10a names uwui's crates; it leaves with uwui at M6d.11, under
-MIT OR Apache-2.0.
+It leaves with uwui at M6d.11, under MIT OR Apache-2.0, as the module `time` of a new crate,
+`uwui-types` ([ADR-0407](../../docs/adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)).
 
 ## Role
 
