@@ -28,7 +28,10 @@ to [`history.md`](history.md) and this file is removed; its text stays in git.
 - The simulation's host is a crate of its own: [M7.2a](#m72a--the-simulations-host-apart).
 - A game's steps, and commands between two of them, alone change its world:
   [M7.2b1](#m72b1--steps-and-commands-alone-change-the-world).
-- Next: [M7.2b2](#m72b2--the-same-bits-on-every-system).
+- M6d.10a2 is done since 2026-12-27, before M7.2b2, M7.2b3 and M7.3 began: they follow uwui's move, by
+  [the order](#the-order).
+- Next, beside the move: [M7.5a to M7.5d](#the-new-crates-during-uwuis-move), the crate of the engine's
+  mathematics first, alone; then [M7.2b2](#m72b2--the-same-bits-on-every-system).
 
 ## The order
 

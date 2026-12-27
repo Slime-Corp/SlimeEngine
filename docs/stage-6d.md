@@ -5727,13 +5727,15 @@ that M6d.10a names a crate, M6d.10a2 does.
     ([ADR-0395](adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md)).
   - uwui's rules for agents, its own, written as its code arrives
     ([ADR-0396](adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md)).
-- **M6d.10a2 delivers.** Put to the owner, then recorded: the crates that leave, on what E1 found, and
-  their names, that of the crate that holds the colour among them, each then kept on crates.io by a
-  version 0.0.0 at the owner's go
-  ([ADR-0290](adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md)), and those of
-  the facade and the reader of the system's preferences
-  ([ADR-0226](adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)); any decision
-  of M6d.10a1 that E1 contradicts.
+- **M6d.10a2.** Done on 2026-12-27: six decisions of the owner's, in two ADRs, after a `challenger` had
+  attacked the draft and turned two of its points. What they ask of M6d.11 is in [its sheet](#m6d11--the-move).
+  - The crates that leave, and their names: one new crate, `uwui-types`, for the input, the times and the colour;
+    `uwui-channel` renamed `uwui-agent-channel`; the reader of the system's preferences, `uwui-system-preferences`
+    ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)).
+  - `uwui` stays the core's name, and the facade is `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)).
+  - The twelve new names kept on crates.io by a version 0.0.0 each, at the owner's go
+    ([ADR-0290](adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md)).
+  - E1 contradicts no decision of M6d.10a1.
 - **Done when,** for each. The owner has validated its decisions; each is recorded in an ADR.
 
 ### M6d.10b — uwui's first stage planned
@@ -5782,7 +5784,7 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   whether its public structures are `#[non_exhaustive]`, which forbids a program to build one by its
   fields. Of [E1](#e1c--the-five-other-cases-yuna-the-decisions)'s contract, what was not tried, in each ADR's last part; the list of the ways by which an agent's act
   reaches a widget, call by call, which the kit of tests goes through; the types to settle before the 1.0
-  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. MyGo read for its contracts with the platforms and its delivery. Each item of
+  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. The window's words and the preferences moved into `uwui-types` ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); how a macro of uwui's names the core, `uwui::…` in scope, and the core's first page of documentation, which sends whoever writes an application to `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)); when the components take a crate of their own, since the 1.0 leaves them free to change ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
   [`debt.md`](debt.md) that says "uwui's first stage" given its stage. uwui's plan updated.
 - **Done when.** The owner has validated Stage 1's milestones; each decision is recorded in an ADR of
   uwui's repository.
@@ -5815,8 +5817,8 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   their former paths, and merged into uwui's repository, checked for personal data, authored by
   the owner's identity alone, its links to the engine's ADRs made absolute; the crates that leave
   with it, as M6d.10a decides, under MIT OR Apache-2.0 and free of the engine's crates
-  ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)): `slime-input`
-  among them, `slime-color` staying in the engine, uwui's own colour built first and the engine
+  ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)):
+  `slime-color` stays in the engine, uwui's own colour built first and the engine
   converting at its bridge ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)); its CI on Linux,
   Windows and macOS on Apple's chips, and its builds for the web and Android
   ([ADR-0353](adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)); the editor's look, `uwui::look` and the
@@ -5833,6 +5835,12 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   winit, by `cargo tree` as uwui's crates are; the quality bar's scenario of a new major version
   then names that check instead of review
   ([`ROADMAP.md`](ROADMAP.md#architecture-and-stability)).
+- **Delivers too,** decided by M6d.10a2 ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md), [ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)):
+  - `uwui-types`, of `slime-input`, `uwui-time` and uwui's colour, which `uwui` gives again as `input`, `time` and
+    `color`; `uwui-channel` renamed `uwui-agent-channel`. Both before the history is filtered.
+  - `scripts/check.sh`'s lists of what each crate may depend on, under the new names.
+  - `crates/slime-assets/tests/common/damage.rs`, which the tests of `uwui` and `uwui-kdl` read by its path: uwui
+    takes a copy.
 - **Delivers too,** decided by M6d.10a1:
   - The ADRs of uwui's topics, whole, their numbers kept; `scripts/adr-index.py` in both repositories, taking an
     absolute link to the other's, and a sentence in each index on the numbers that jump or left; the links and
