@@ -14,8 +14,9 @@
 //!
 //! **Who submits.** The host. It numbers its frames, each number above the last, as the values of a
 //! timeline semaphore go. It gives [`CanvasRenderer::draw`] a command buffer and the number of its
-//! frame, then submits the command buffer. It submits its frames to one queue, in the order in which
-//! they were drawn. A frame may hold several draws of one renderer, in one command buffer or several.
+//! frame, then submits the command buffer, once. It submits to one queue, in the order in which the
+//! draws were recorded, those of one frame among them: a frame may hold several draws of one renderer,
+//! in one command buffer or several.
 //! The renderer never submits, and takes no queue.
 //!
 //! **Who waits.** The host, if anyone must. It says at each draw, in [`DrawContext::finished`], the
@@ -28,8 +29,16 @@
 //! length of the run: a steady frame allocates no memory of the GPU's. A slot grows as canvases do,
 //! and never shrinks. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
 //!
-//! **What the host keeps.** The images and the target of a draw live, and hold still, until its frame
-//! is finished: the renderer keeps none of them.
+//! **What the host keeps.** The images and the target of a draw live until its frame is finished, and
+//! nothing writes the images meanwhile: the renderer keeps none of them.
+//!
+//! **What follows a draw.** What the host then does with the target, reads it, copies it or gives it
+//! to a presentation engine, waits for the draw: for the writes of the color attachment
+//! (`VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT`) at the stage
+//! `VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT`.
+//!
+//! **A panic.** A draw panics where its caller is at fault, and says when. A host that lets the panic
+//! unwind drops its renderer as below: it waits for the GPU first.
 //!
 //! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], before it
 //! says that a later frame is finished.
@@ -220,14 +229,15 @@ impl CanvasRenderer {
     ///
     /// [`Error::OutOfMemory`] if the GPU cannot hold what the draw reads, or once
     /// [`MAX_DRAWS_IN_FLIGHT`] draws are in flight; [`Error::DeviceLost`] if the driver says so;
+    /// [`Error::Refused`] if the target is larger than the device draws into;
     /// [`Error::Pipeline`] if it refuses the pipeline whose items replace what the target holds, made
     /// at the first canvas that draws a window; [`Error::Refused`] if it refuses an object for
     /// another reason. Nothing is recorded then, and the renderer draws again once the cause is gone.
     ///
     /// # Panics
     ///
-    /// If `target` does not have the renderer's format, holds several samples per pixel, or is empty
-    /// or larger than the device draws into. If an item drawn reads an image that is not below
+    /// If `target` does not have the renderer's format, holds several samples per pixel, or is empty.
+    /// If an item drawn reads an image that is not below
     /// `images.len()`. If `context.frame` is not above `context.finished`.
     ///
     /// # Safety
@@ -255,11 +265,20 @@ impl CanvasRenderer {
         check_target(self.format, target.format, target.samples);
         let sides = 1..=self.device.largest_target;
         assert!(
-            sides.contains(&target.width) && sides.contains(&target.height),
-            "the device draws into targets of {sides:?} pixels a side, not of {} × {}",
+            target.width > 0 && target.height > 0,
+            "a canvas is drawn into a target that holds no pixel, of {} × {}",
             target.width,
             target.height
         );
+        if !(sides.contains(&target.width) && sides.contains(&target.height)) {
+            return Err(Error::Refused {
+                label: "canvas target".to_owned(),
+                message: format!(
+                    "the device draws into targets of {sides:?} pixels a side, not of {} × {}",
+                    target.width, target.height
+                ),
+            });
+        }
         assert!(
             context.frame > context.finished,
             "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
@@ -580,7 +599,9 @@ impl Blank {
                 &barrier,
             );
         }
-        self.prepared = Some(context.frame);
+        // The first frame that does it, not the last: with several in flight, the last one is never
+        // finished yet.
+        self.prepared.get_or_insert(context.frame);
     }
 
     /// Forgets the layout that a command buffer of the frame `frame`, never submitted, was to give.

@@ -587,7 +587,7 @@ with `uwui-render`'s `gles` feature, clippy for Linux and Windows, then its test
 device of WebGL2's limits, its canvas reading its items from a texture, on lavapipe and on Mesa's
 OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
-with its `vulkan` feature, beside wgpu and without it, clippy for Linux and Windows, then its canvas
+with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
 drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,

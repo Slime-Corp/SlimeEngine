@@ -93,7 +93,9 @@ gives the path of its driver file in `SLIME_LAVAPIPE_ICD` (from nixpkgs' `mesa` 
 `uwui-render`'s canvas with Mesa's GL on the CPU, llvmpipe, through EGL, which wgpu's GL backend
 opens at run time: the shell gives glvnd's `libEGL` in `SLIME_GLVND` and Mesa's driver of it in
 `SLIME_MESA_EGL`, which the part names to the loader
-([ADR-0247](adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)).
+([ADR-0247](adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)). The canvas
+drawn with Vulkan itself runs its tests under Vulkan's validation layer, from nixpkgs'
+`vulkan-validation-layers` (Apache-2.0), whose folder the shell gives in `SLIME_VULKAN_LAYERS`.
 
 ## Fonts
 
