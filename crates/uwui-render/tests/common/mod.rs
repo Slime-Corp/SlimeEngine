@@ -6,13 +6,18 @@
 //! every error panics, as wgpu's own handler does. The tests, unlike the renderer, may poll the device
 //! to read their targets back.
 
+pub mod images;
+
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
-use uwui_render::DrawContext;
+pub use images::FloatImage;
+use images::{Image, f16s};
+use uwui_render::canvas::CanvasRenderer;
+use uwui_render::{DrawContext, Error};
 
 /// A device of the machine's most capable adapter, and its queue.
 #[derive(Clone)]
@@ -34,17 +39,6 @@ pub enum Limits {
     Adapter,
     /// WebGL2's, which give no storage buffer: the canvas reads its items from a texture.
     WebGl2,
-}
-
-/// An image read back from a target of floats: four channels a pixel, rows from the top.
-pub struct FloatImage {
-    pub width: u32,
-    pub pixels: Vec<f32>,
-}
-
-/// An image read back from a target of bytes: four channels a pixel, rows from the top.
-pub struct Image {
-    pub pixels: Vec<u8>,
 }
 
 /// The platform's graphics API: Direct3D 12 on Windows, Metal on macOS, Vulkan elsewhere.
@@ -147,6 +141,11 @@ impl Bare {
         } else {
             wgpu::TextureFormat::Rgba8Unorm
         }
+    }
+
+    /// A renderer of canvases into targets of `format`.
+    pub fn renderer(&self, format: wgpu::TextureFormat) -> Result<CanvasRenderer, Error> {
+        CanvasRenderer::new(&self.device, &self.queue, format)
     }
 
     /// Whether the device views an sRGB target without its encoding.
@@ -288,15 +287,9 @@ impl Bare {
     pub fn read_floats(&self, target: &wgpu::Texture) -> FloatImage {
         assert_eq!(target.format(), wgpu::TextureFormat::Rgba16Float);
         let bytes = self.read(target, 8);
-        let pixels = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&half| f16_to_f32(u16::from_le_bytes(half)))
-            .collect();
         FloatImage {
             width: target.width(),
-            pixels,
+            pixels: f16s(&bytes),
         }
     }
 
@@ -364,18 +357,5 @@ fn extent(width: u32, height: u32) -> wgpu::Extent3d {
         width,
         height,
         depth_or_array_layers: 1,
-    }
-}
-
-/// `half`, an IEEE 754 binary16 value, as an `f32`.
-fn f16_to_f32(half: u16) -> f32 {
-    let sign = if half & 0x8000 == 0 { 1.0 } else { -1.0 };
-    let exponent = i32::from((half >> 10) & 0x1f);
-    let fraction = f32::from(half & 0x3ff);
-    sign * match exponent {
-        0 => fraction * 2f32.powi(-24),
-        31 if fraction == 0.0 => f32::INFINITY,
-        31 => f32::NAN,
-        _ => (1.0 + fraction / 1024.0) * 2f32.powi(exponent - 15),
     }
 }
