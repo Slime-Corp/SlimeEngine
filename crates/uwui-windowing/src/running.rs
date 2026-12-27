@@ -21,6 +21,7 @@
 
 use std::task::Waker;
 
+use accesskit::{Affine, TreeUpdate};
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 use slime_input::{CursorShape, Pointer};
 use uwui_time::Instant;
@@ -107,6 +108,18 @@ pub(crate) trait Platform {
     /// [`Layer::stop_text`].
     fn stop_text(&mut self, window: WindowId) {
         let _ = window;
+    }
+
+    /// [`Layer::update_reader`]: nothing on a platform whose screen readers the layer does not serve
+    /// yet.
+    fn update_reader(&mut self, window: WindowId, update: TreeUpdate) {
+        let _ = (window, update);
+    }
+
+    /// [`Layer::reader_space`].
+    fn reader_space(&self, window: WindowId) -> Affine {
+        let _ = window;
+        Affine::IDENTITY
     }
 
     /// The run ended by the host's own will, every window told closing: the platform's last wait,

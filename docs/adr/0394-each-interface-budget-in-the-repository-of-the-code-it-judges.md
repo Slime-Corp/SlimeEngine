@@ -1,6 +1,7 @@
 # 0394. Each budget of the interface in the repository of the code that it judges
 
-- Status: Accepted
+- Status: Accepted; superseded in part by
+  [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) (what judges uwui's GPU time before its Stage 2)
 - Date: 2026-12-26
 
 ## Context
