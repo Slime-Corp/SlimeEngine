@@ -227,9 +227,15 @@ impl<T> Atlas<T> {
     /// What the pages' textures must be given, that this has not given yet, but for what has left the
     /// atlas since: the pages all have a texture ([`Atlas::make_pages`]).
     pub(crate) fn take_changes(&mut self) -> Vec<Change> {
+        self.forget_changes_gone();
+        std::mem::take(&mut self.changes)
+    }
+
+    /// Forgets the changes to what has left the atlas since.
+    fn forget_changes_gone(&mut self) {
         let mut changes = std::mem::take(&mut self.changes);
         changes.retain(|change| self.holds(change));
-        changes
+        self.changes = changes;
     }
 
     /// Whether the page or the glyph of `change` is still in the atlas, in the same place: the room
@@ -494,13 +500,15 @@ impl<T> Atlas<T> {
         (index, allocation)
     }
 
-    /// Lets go of the pages that have no texture.
+    /// Lets go of the pages that have no texture, and of what was to be written in them: a draw
+    /// refused again and again keeps nothing more each time.
     fn let_go_of_unmade(&mut self) {
         for index in 0..self.pages.len() {
             if matches!(&self.pages[index], Some(page) if page.texture.is_none()) {
                 self.let_go(index);
             }
         }
+        self.forget_changes_gone();
     }
 
     /// Lets go of the page `index` and of the glyphs it holds.
@@ -590,11 +598,22 @@ mod tests {
                     }
                 },
             );
-            (made.is_ok(), asked, placed.rasterized, atlas.bytes())
+            let changes = atlas.changes.len();
+            (
+                made.is_ok(),
+                asked,
+                placed.rasterized,
+                atlas.bytes(),
+                changes,
+            )
         };
-        assert_eq!(draw(Some(letter), false), (false, 1, 1, 0));
-        assert_eq!(draw(None, false), (true, 0, 0, 0));
-        assert_eq!(draw(Some(letter), true), (true, 1, 1, page_bytes(false)));
-        assert_eq!(draw(Some(letter), false), (true, 0, 0, page_bytes(false)));
+        let page = page_bytes(false);
+        // Refused twice: nothing of the glyph is kept to be written.
+        assert_eq!(draw(Some(letter), false), (false, 1, 1, 0, 0));
+        assert_eq!(draw(Some(letter), false), (false, 1, 1, 0, 0));
+        assert_eq!(draw(None, false), (true, 0, 0, 0, 0));
+        // The page and the glyph, which nothing takes here.
+        assert_eq!(draw(Some(letter), true), (true, 1, 1, page, 2));
+        assert_eq!(draw(Some(letter), false), (true, 0, 0, page, 2));
     }
 }

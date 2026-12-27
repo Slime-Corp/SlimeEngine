@@ -58,7 +58,8 @@ impl UiRenderer {
     /// A renderer of display lists into targets of `format`, on the device `lent`, whose atlas takes
     /// at most `budget` bytes of GPU memory, in pages of
     /// [`ATLAS_PAGE_SIZE`](crate::ATLAS_PAGE_SIZE) texels a side, made as glyphs need them. The pages
-    /// let go for others add to it until the GPU has finished the frames that may read them.
+    /// let go for others add to it until the GPU has finished the frames that may read them, and so do
+    /// the glyphs' texels on their way to the pages, once for each frame in flight that copies them.
     ///
     /// # Errors
     ///
@@ -122,9 +123,9 @@ impl UiRenderer {
             let_go,
         } = self;
         let listed = Listed::new(atlas, fonts, list, images);
-        // Nothing reads them anymore: the draws that do are of frames up to theirs. A frame abandoned
-        // frees none: those before it may be in flight.
-        let_go.retain(|(frame, _)| *frame > context.finished);
+        // The draws that read a page are of frames up to the one that let go of it: once they are
+        // finished or abandoned, nothing reads it.
+        let_go.retain(|(frame, _)| canvas.slots.read_up_to(*frame, context.finished));
         atlas.make_pages(
             |image| let_go.push((context.frame, image)),
             |color| page(&canvas.device, color),

@@ -212,7 +212,7 @@ impl<T: Copy> Drop for Owned<T> {
         // type (`Device::own`). The device is live and no longer uses the object: the host drops the
         // renderer only once the GPU has finished what it recorded, and before the device
         // (`CanvasRenderer::new`), and the renderer drops earlier only what no frame in flight
-        // reads (`slots.rs`), or what no frame has read.
+        // reads (`slots.rs`; `display_list.rs`, the atlas's pages), or what no frame has read.
         unsafe { (self.destroy)(&self.device.functions, self.object, None) };
     }
 }

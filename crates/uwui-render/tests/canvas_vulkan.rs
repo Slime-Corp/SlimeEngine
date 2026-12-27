@@ -270,6 +270,29 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
     assert_eq!(calls, [""; 0], "called by a steady frame");
 }
 
+/// A store grown for one large canvas is made again, once, for the small ones that follow.
+#[test]
+fn what_one_large_canvas_took_is_given_back_by_the_next_small_one() {
+    let gpu = Bare::through(refusals::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let scene = Scene::new(&gpu);
+    let images = [&scene.images[0], &scene.images[1]];
+    let target = gpu.target("burst", SIZE, SIZE, FORMAT);
+    let made = [20_000, 200, 100].map(|count| {
+        let canvas = every_kind(count, [ImageId(0), ImageId(1)]);
+        gpu.record(|now| renderer.draw(now, &canvas, &images, &target))
+            .expect("drawn");
+        gpu.wait_idle();
+        let calls = refusals::take_calls();
+        calls
+            .iter()
+            .filter(|call| **call == "vkAllocateMemory")
+            .count()
+    });
+    // The first one's allocations are the renderer's too, and the slot's.
+    assert_eq!(made[1..], [1, 0]);
+}
+
 #[test]
 fn the_draws_in_flight_are_bounded_and_go_on_once_a_frame_is_finished() {
     let Setup { gpu, mut renderer } = Setup::new();
