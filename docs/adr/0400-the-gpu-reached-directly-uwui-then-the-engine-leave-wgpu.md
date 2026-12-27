@@ -51,8 +51,9 @@ lost, each with its test.
 
 **A track of its own, from now on,** in this repository until the move, then in uwui's:
 
-1. a crate of uwui's draws the canvas with Vulkan into an image, against today's reference images, on lavapipe, the
-   PC and the Pixel. It touches no file of the others';
+1. `uwui-render`, which no other session changes, draws its canvas with Vulkan into an image, against today's
+   reference images, on lavapipe, the PC and the Pixel. Vulkan is a feature beside wgpu's path, both on one half that
+   knows no GPU: nothing is written twice;
 2. uwui's desktop host draws its windows with it on Linux, a lost device and a lost surface included. The engine
    does not use that host, and keeps `uwui-render` on wgpu;
 3. Direct3D 12, checked on GitHub's machines.
