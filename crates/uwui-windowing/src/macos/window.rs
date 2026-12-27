@@ -369,17 +369,21 @@ impl Window {
 
     /// Whether some of the window shows on a display, or none of it, as AppKit tells: as it shows,
     /// its link is made again, and the host draws, since an image given to a hidden window may
-    /// have been dropped.
-    fn occlusion_changed(&self) {
+    /// have been dropped. Whether the host draws at once, rather than as the loop is about to wait:
+    /// as AppKit takes the window to full screen or back, it may tell so just after the size that
+    /// the window goes to, which drew nothing, for some 15 ms alone, then hide it until its
+    /// animation ends.
+    fn occlusion_changed(&self) -> bool {
         let visible = self
             .ns
             .occlusionState()
             .contains(NSWindowOcclusionState::Visible);
         if self.visible.replace(visible) == visible || !visible {
-            return;
+            return false;
         }
         self.link_again();
         self.draw_again();
+        self.passing()
     }
 
     /// Shows the window in front, where its first image is drawn: one that waits for it comes in
@@ -544,9 +548,15 @@ define_class!(
 
         #[unsafe(method(windowDidChangeOcclusionState:))]
         fn occlusion(&self, _: &NSNotification) {
-            self.told(|window| {
-                window.occlusion_changed();
-                window.visible.get()
+            self.on_window(|run, window| {
+                let at_once = window.occlusion_changed();
+                if window.visible.get() {
+                    run.tell();
+                }
+                // One that was hidden was given no image that waits for the commit.
+                if at_once {
+                    run.turn();
+                }
             });
         }
 

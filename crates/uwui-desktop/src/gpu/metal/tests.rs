@@ -372,6 +372,31 @@ fn several_windows_share_the_device_and_close_while_their_frames_are_drawn() {
     assert!(gone, "{} layers of windows closed are left", left());
 }
 
+/// Metal lets go of an image that it shows after the host does, but on a busy machine; of one not shown,
+/// or shown by the host within a transaction, the host lets go last each time.
+#[test]
+fn a_window_closes_whole_whose_images_the_host_lets_go_of_last() {
+    let words = Words::new();
+    let (mut device, _first) = open();
+    for within in [false, true] {
+        let mut chain = another(&device);
+        let layer = Weak::new(chain.layer());
+        chain.layer().setPresentsWithTransaction(within);
+        let mut image = take(&device, &mut chain);
+        words.draw(&mut device, &mut image);
+        if within {
+            chain.present(&device, image);
+        } else {
+            chain.discard(image);
+        }
+        assert!(all_end(&device));
+        drop(chain);
+        CATransaction::flush();
+        let gone = within_longest(|| layer.load().is_none());
+        assert!(gone, "the layer is left, within a transaction: {within}");
+    }
+}
+
 #[test]
 fn a_window_drawn_by_another_device_goes_on_with_its_layer() {
     let words = Words::new();

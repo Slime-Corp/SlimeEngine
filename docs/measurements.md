@@ -6006,7 +6006,7 @@ of the threads that ran, read from within the program by a library that it loade
 | What wakes it | When | Main thread, each time | The bare window too |
 |---|---|---|---|
 | AppKit writes the state of the windows (`NSPersistentUIManager`) | 15 s and 30 s after the launch, and after a window closed | 0.7 to 22 ms | yes |
-| Core Animation tells that an image showed; `FramePacing` counts the images | about once a second for the 30 s after the launch, and once 30 s after a surface made again | none, up to 1.1 ms | yes |
+| Core Animation tells that an image showed; `FramePacing` counts the images | about once a second for the 30 s after the launch, and once 30 s after a surface made again; once in 276 lives, without end (below) | none, up to 1.1 ms | yes |
 | AppKit's timer that asks whether the program may quit quietly (`_updateCanQuitQuietlyAndSafely`) | 5 s after the launch, after a write of the state, and after a layout of the title bar | 0.1 to 0.5 ms | yes |
 | A timer on the main dispatch queue, whose owner was not read | some 30 s after the launch | 0.06 to 0.3 ms | yes |
 | A message of the window server's, which gives no event | one to three times in the first two minutes | 0.2 to 2.2 ms | yes |
@@ -6047,6 +6047,16 @@ Ten of the thirteen had a cause of the table above; the calls of two with an age
 were over when read. No thread but the main one, AppKit's for events and the system's workers ran.
 These are four lives: they show no part of the agent's, and do not prove that it has none.
 
+*Ticks without end.* On 2026-12-27, 276 lives of the example and of a bare window with a Metal
+layer, from `d16b7c62`, on hosted Macs, macOS 15 and 26.7.3, one at a time and four beside each other,
+with Metal's validation of calls and without: the ticks of `FramePacing` ended 31 to 44 s after the
+launch, for both programs, but in one life of the example on macOS 26, where they went on for the
+190 s that it was watched. On macOS 26, Core Animation told what became of the last image some 30 to
+34 s after it was given, by Metal's `addPresentedHandler`, in 37 lives of 38: in that one, never. Its
+heap then held one `FPInFlightDrawableLifetime` and one `FPInFlightCommandBuffer`, of which the 34
+lives read at rest held none. On macOS 15, the last image was told within 4 s, and the ticks went on
+for as long as on macOS 26.
+
 A longer interval for `FramePacing` changed nothing, asked by the program's defaults (six intervals,
 up to a year) or by the variable that its own text names, `FRAMEPACING_AGGREGATION_WINDOW_IN_SECONDS`
 (an hour). Nothing shows that it read either.
@@ -6056,6 +6066,18 @@ wake lost a whole watch. Since, it seeks 16 s in a row from whichever wake they 
 same time. Played on 14 of the lives recorded above, from each second of each, the first failed 14
 times of 1,180, the second none of 1,191. On the hosted Macs, 35 rests of 35 were then found, four
 rounds of seven on macOS 26 and one on macOS 15, the longest in 62.5 s.
+
+*Layers of windows closed.* On 2026-12-27, from `b9d4775e`, on four hosted Macs, macOS 15 and 26, a
+layer stayed in memory after its window where its last image was let go of outside a pool of
+autoreleased objects: each time where the program let go of it after Metal, seldom where Metal shows
+it, three programs at once keeping the Mac busy. A bare program with a Metal layer did the same.
+
+| Images shown by Metal, let go of | Layers closed | Left |
+|---|---|---|
+| after the pool, a bare program | 35,144 | 47 |
+| after the pool, `uwui-desktop` until then | 31,344 | 32 |
+| within it, a bare program | 100,056 | 0 |
+| within it, `uwui-desktop` since | 80,536 | 0 |
 
 ## M6d.7e2c2, Windows' buttons and Snap Layouts
 
