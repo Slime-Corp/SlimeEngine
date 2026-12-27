@@ -160,12 +160,14 @@ impl Chain {
     /// the current one.
     pub(in crate::gpu) fn present(&mut self, _: &Device, image: Image) {
         autoreleasepool(|_| {
-            let Some(frame) = image.drawn else {
+            // Both moved in: a drawable whose last count goes leaves its layer to the pool, which is to be
+            // this one, and not the thread's own.
+            let Image { drawable, drawn } = image;
+            let Some(frame) = drawn else {
                 return;
             };
             self.failed = Rc::clone(&frame.failed);
-            let drawable: &ProtocolObject<dyn MTLDrawable> =
-                ProtocolObject::from_ref(&*image.drawable);
+            let drawable: &ProtocolObject<dyn MTLDrawable> = ProtocolObject::from_ref(&*drawable);
             if self.window.layer.presentsWithTransaction() {
                 let commands = Retained::clone(&frame.commands);
                 self.open.commit(frame);
@@ -190,9 +192,12 @@ impl Chain {
     /// all committed; the image goes back to the layer by itself. The layer is as it was.
     pub(in crate::gpu) fn discard(&mut self, image: Image) -> bool {
         autoreleasepool(|_| {
-            if let Some(frame) = image.drawn {
+            // Both moved in, as in `present`.
+            let Image { drawable, drawn } = image;
+            if let Some(frame) = drawn {
                 self.open.commit(frame);
             }
+            drop(drawable);
         });
         false
     }

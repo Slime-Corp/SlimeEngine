@@ -6067,6 +6067,18 @@ same time. Played on 14 of the lives recorded above, from each second of each, t
 times of 1,180, the second none of 1,191. On the hosted Macs, 35 rests of 35 were then found, four
 rounds of seven on macOS 26 and one on macOS 15, the longest in 62.5 s.
 
+*Layers of windows closed.* On 2026-12-27, from `b9d4775e`, on four hosted Macs, macOS 15 and 26, a
+layer stayed in memory after its window where its last image was let go of outside a pool of
+autoreleased objects: each time where the program let go of it after Metal, seldom where Metal shows
+it, three programs at once keeping the Mac busy. A bare program with a Metal layer did the same.
+
+| Images shown by Metal, let go of | Layers closed | Left |
+|---|---|---|
+| after the pool, a bare program | 35,144 | 47 |
+| after the pool, `uwui-desktop` until then | 31,344 | 32 |
+| within it, a bare program | 100,056 | 0 |
+| within it, `uwui-desktop` since | 80,536 | 0 |
+
 ## M6d.7e2c2, Windows' buttons and Snap Layouts
 
 How long CI's jobs took for M6d.7e2c2, on GitHub's hosted runners, on 2026-12-24, on `c8b3cbfc`,
