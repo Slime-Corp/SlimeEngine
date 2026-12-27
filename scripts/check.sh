@@ -358,7 +358,7 @@ if runs lint; then
     fi
     # The host speaks no platform itself: its layer does.
     host_direct=$(cargo tree --locked -p uwui-desktop -e normal --target all --depth 1 --prefix none)
-    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows|windows-core|windows-sys|objc2|objc2-[a-z-]+) ' \
+    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows|windows-core|windows-sys|objc2|objc2-[a-z-]+|accesskit_[a-z]+) ' \
         <<< "$host_direct"; then
         echo "uwui-desktop speaks a platform through the crates above: only its layer may"
         exit 1
@@ -600,7 +600,12 @@ if runs windowed; then
     cargo build --locked --example interface
     env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        timeout -k 10 180 scripts/screen-reader-check.sh target/debug/examples/interface "$cooked/first" ||
+        timeout -k 10 180 scripts/screen-reader-check.sh interface target/debug/examples/interface "$cooked/first" ||
+        { cat "$runtime/yuna_check.log"; exit 1; }
+    # Then the application on uwui alone, whose windowing layer serves AT-SPI itself (ADR-0397).
+    env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" \
+        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 180 scripts/screen-reader-check.sh application target/debug/examples/application ||
         { cat "$runtime/yuna_check.log"; exit 1; }
     # The scene example draws the sample cooked above.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \

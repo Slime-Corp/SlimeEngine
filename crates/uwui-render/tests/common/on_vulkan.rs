@@ -33,6 +33,7 @@ pub enum TextureFormat {
     R8Unorm,
     Rgba8Unorm,
     Rgba8UnormSrgb,
+    Bgra8Unorm,
     Bgra8UnormSrgb,
     Rgba16Float,
 }
@@ -43,6 +44,7 @@ impl TextureFormat {
             Self::R8Unorm => vk::Format::R8_UNORM,
             Self::Rgba8Unorm => vk::Format::R8G8B8A8_UNORM,
             Self::Rgba8UnormSrgb => vk::Format::R8G8B8A8_SRGB,
+            Self::Bgra8Unorm => vk::Format::B8G8R8A8_UNORM,
             Self::Bgra8UnormSrgb => vk::Format::B8G8R8A8_SRGB,
             Self::Rgba16Float => vk::Format::R16G16B16A16_SFLOAT,
         }
@@ -54,6 +56,7 @@ impl TextureFormat {
             Self::R8Unorm => panic!("the canvas draws into no target of one channel"),
             Self::Rgba8Unorm => TargetFormat::Rgba8Unorm,
             Self::Rgba8UnormSrgb => TargetFormat::Rgba8UnormSrgb,
+            Self::Bgra8Unorm => TargetFormat::Bgra8Unorm,
             Self::Bgra8UnormSrgb => TargetFormat::Bgra8UnormSrgb,
             Self::Rgba16Float => TargetFormat::Rgba16Float,
         }
@@ -63,7 +66,7 @@ impl TextureFormat {
     fn size(self) -> u32 {
         match self {
             Self::R8Unorm => 1,
-            Self::Rgba8Unorm | Self::Rgba8UnormSrgb | Self::Bgra8UnormSrgb => 4,
+            Self::Rgba8Unorm | Self::Rgba8UnormSrgb | Self::Bgra8Unorm | Self::Bgra8UnormSrgb => 4,
             Self::Rgba16Float => 8,
         }
     }
@@ -550,6 +553,7 @@ impl Bare {
             image,
             memory,
             size: [width, height],
+            claimed: Cell::new([width, height]),
             format,
             samples,
             last: Cell::new(Use::NONE),
@@ -821,6 +825,8 @@ struct Allocated {
     image: vk::Image,
     memory: vk::DeviceMemory,
     size: [u32; 2],
+    /// The size that a renderer is told.
+    claimed: Cell<[u32; 2]>,
     format: TextureFormat,
     samples: u32,
     /// How the last command recorded uses it.
@@ -840,10 +846,15 @@ impl Texture {
         Target {
             image: self.0.image.as_raw(),
             format: self.0.format.target(),
-            width: self.0.size[0],
-            height: self.0.size[1],
+            width: self.0.claimed.get()[0],
+            height: self.0.claimed.get()[1],
             samples: self.0.samples,
         }
+    }
+
+    /// Has renderers told another size than the image's.
+    pub fn claim(&self, size: [u32; 2]) {
+        self.0.claimed.set(size);
     }
 }
 

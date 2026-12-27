@@ -132,6 +132,10 @@ impl<Held: Hold> Slots<Held> {
                 self.slots.len() - 1
             }
             None => {
+                tracing::warn!(
+                    "{MAX_DRAWS_IN_FLIGHT} draws of a canvas are in flight, and none more is taken: \
+                     the host does not say which frames the GPU has finished"
+                );
                 return Err(Error::OutOfMemory {
                     label: "canvas items".to_owned(),
                 });

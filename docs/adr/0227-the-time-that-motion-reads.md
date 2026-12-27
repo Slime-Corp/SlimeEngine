@@ -15,7 +15,9 @@
   and [0251](0251-the-engines-host-clock-and-its-times.md) (the next wake and a wake that draws
   nothing come with uwui's executor), then by [0270](0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md) (the desktop host reads each event's time
   from its platform; no pull request to winit for uwui) and [0271](0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md) (the time given: the
-  platform's, else on the grid)
+  platform's, else on the grid), then by
+  [0397](0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md) (a hidden
+  window that a screen reader reads wakes for the times that the interface waits for)
 - Date: 2026-11-10
 
 ## Context

@@ -3324,7 +3324,8 @@ It follows the rules of [every milestone of the stage](#stage-6d--uwui-leaves-th
 - **When.** After uwui's 1.0 ([ADR-0353](adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)).
 - **Goal.** A person types in an application on macOS, and one that nobody sees draws nothing.
 - **Delivers.** The keys, layouts, dead keys, modifiers and focus; a window minimized, hidden or
-  covered whole holding its frames; the wake's notice; when each image showed.
+  covered whole holding its frames; the wake's notice; when each image showed; VoiceOver, through
+  AccessKit's adapter in the layer ([ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
 - **Done when.** In CI on macOS, a name typed in the example's field is found, and a window covered
   whole draws nothing, then draws again; CI is green.
 - **By hand.** On a Mac with Apple's chips, once one is at hand ([ADR-0233](adr/0233-uwuis-platforms-apples-chips-ios-and-the-tvs.md), [`debt.md`](debt.md)):
@@ -4007,6 +4008,23 @@ check no longer waits for the owner nor for a virtual machine.
   - `accesskit_unix` calls its activation under a lock; `blocking` stays under 1.7.
   - `scripts/check.sh` refuses `uwui-desktop` a platform's crate: its rule changes, or the adapters
     live in the layer.
+- **Result.** Done on 2026-12-27
+  ([ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)):
+  every application on uwui's desktop host is read and used by screen readers, on Wayland, X11 and Windows,
+  without a feature, the owner's choice.
+  - The adapters live in the layer, which answers alone until the host gives the tree; the host names none.
+  - A hidden window that is read draws up to three frames for each ask, then rests; the question about an
+    agent is said at once, without the name that the agent gives itself: both the owner's choices.
+  - Told now, in the engine too: which dialog is modal; no control's own change as an announcement.
+  - The tests: `scripts/screen-reader-check.sh application`, through AT-SPI on a private bus, in Yuna in
+    CI and in the whole series; `screen_readers::` in `uwui-desktop`'s `windows`, through UI Automation, in
+    CI's `windows (host)`.
+  - Found by them: a wake taken after what it brings, on the three platforms, which could lose what a
+    reader asked; a reader's press that carried no time, refused for ever by a guarded button at rest, in
+    the engine too. By the closing review: a notification that a program gives after a rest, gone before it
+    showed; a zero character in a text, which took the whole program off AT-SPI's bus. AccessKit's own:
+    AT-SPI turned off then on at once is missed ([`debt.md`](debt.md)).
+  - Orca and Narrator themselves wait for the owner ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
 
 ### M6d.9 — Agents reach an application
 

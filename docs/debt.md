@@ -292,7 +292,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   window of the runner's covered it. CI runs it before them. To fix with the next change there: the
   test's walk kept to the test's windows.
 - **uwui's desktop host's several windows share one thread and their costs are not measured** ([ADR-0324](adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md)).
-  One turn runs the application's step once, then draws each window whose frame is due, one after the other: under Fifo, which the host takes where a surface offers no Mailbox, a window whose image waits blocks the others' frames, and a hidden window whose interface moves draws once its signal is late after a wake, which on a driver without `wp_fifo_v1` may wait for a frame callback that a hidden surface never gets. Mesa's Vulkan driver offers Mailbox on Wayland.
+  One turn runs the application's step once, then draws each window whose frame is due, one after the other: under Fifo, which the host takes where a surface offers no Mailbox, a window whose image waits blocks the others' frames, and a hidden window whose interface moves draws once its signal is late after a wake, up to three times if a screen reader reads it, which on a driver without `wp_fifo_v1` may wait for a frame callback that a hidden surface never gets. Mesa's Vulkan driver offers Mailbox on Wayland.
   Each window's swap chain holds its images: the memory of several windows at 4K, and the turns and wakes of ten windows that move, are not measured; the quality bar sets no figure for them.
   A window whose surface cannot be made, as one on a display that the device's GPU does not draw, ends the run, as a surface lost past its budget does.
   On Windows, the windows share the host's one deadline: a window at rest stays watched by the cover's thread, its hooks alive, while another window's timer comes within a second. A later window opens beside the window in use, on its display; several displays, of different rates and scales, are checked by hand ([ADR-0325](adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md)).
@@ -1139,7 +1139,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   The palette finds commands by letters in order, without forgiving a letter typed wrong.
   The sheet of shortcuts takes no focus: a screen reader says nothing as it opens.
   A notification's mark that closes it is named `close` in English.
-  No check runs a screen reader on the live regions of notifications.
+  No check hears the notifications of the engine's windows as a screen reader does; uwui's desktop host's does, on Linux.
   The stack of notifications turns from its corner as a layer at a point does, which holds for a stack wider and taller than its margin, as every notification is.
 - **What the log says of agents' changes has limits** ([ADR-0340](adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md)).
   The tools read its last 1,000 lines (`slime_channel::MAX_LOG_LINES`), and each change of an agent is one: a thousand values set push out what the program said of itself.
@@ -1160,11 +1160,10 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A game loses F6 while its interface shows a root that holds an element that can take the focus, and F6 gives a panel's bar the focus first.
   Its look, the editor's, is built into the program: its themes are files of `uwui`, read as the program starts, not from the disk while it runs.
   No check of CI runs a screen reader on it.
-- **Screen readers** ([ADR-0146](adr/0146-screen-readers.md)).
-  No check of CI runs a screen reader nor Windows' UI Automation.
-  CI reads and uses the `interface` example through AT-SPI on Linux ([ADR-0147](adr/0147-the-screen-readers-check-in-ci.md)).
-  The owner checks Orca and Narrator by hand, on the `interface` example and on the `world` example's dev overlay.
-  A modal dialog is not marked modal to screen readers, which find the elements below it taking nothing.
+- **Screen readers** ([ADR-0146](adr/0146-screen-readers.md), [ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
+  No check of CI runs a screen reader itself.
+  CI reads and uses the `interface` example through AT-SPI on Linux ([ADR-0147](adr/0147-the-screen-readers-check-in-ci.md)), and uwui's `application` through AT-SPI and through Windows' UI Automation; the engine's windows are read by no check on Windows.
+  The owner checks Orca and Narrator by hand, on the `interface` example, on the `world` example's dev overlay and on uwui's `application`.
   A label's text gives no runs: a screen reader reads it whole.
   A field of numbers takes no increment or decrement.
   The hover and the press are given to agents, not to screen readers, which AccessKit does not ask.
@@ -1179,7 +1178,18 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A window's title set while the program runs does not reach its node: `slime-app` keeps the title it opened with.
   A host that gives `uwui-accesskit`'s tree another interface leaves the window's reader in the one it left, which keeps it until it goes, of 64 at most; `slime-app`'s presentations give one interface for a run ([ADR-0262](adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md)).
   `deny.toml` ignores three advisories of unmaintained crates that the adapter on Linux brings through zbus 5, zvariant, zbus_names and zvariant_derive, which zbus 6 holds: they go once AccessKit's adapter moves to zbus 6.
-  Followed at [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows), the desktop host's accessibility; a target's tree grafted into another's, with its first reader, a target drawn in another's image.
+  Of AccessKit's adapters, in uwui's desktop host, each to be looked at again at AccessKit's next release:
+  AT-SPI turned off then on within a few milliseconds is seen as one change: the program comes back on the bus without its windows, until it is turned off again.
+  AT-SPI hears neither that a section opens or folds nor what a list to choose from holds ([its issue 824](https://github.com/AccessKit/accesskit/issues/824)); on Linux, a program is named after its executable's file; one object stays on the bus for each window closed while it is read.
+  Its queue to AT-SPI has no bound; its thread ends with the bus, and nothing is read again until the program restarts; the text of a field is compared whole at each change.
+  Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): uwui's layer catches it, and the change is not announced, the panic's backtrace captured each time at a cost not measured; the engine's windows, through winit, do not.
+  A client of UI Automation that asks an element's box as its window is destroyed can end the program.
+  Once a window was read there, a worker of Windows' own thread pool runs for some 30 µs now and then, though the program rests: the test lets it.
+  On uwui's desktop host, the end of a motion longer than some 200 ms, in a hidden window, is told at the next ask; while a window's surface is given up, what changes waits.
+  A press that a screen reader makes within the first half second of a guarded element, the agents' question or mark, is left out without a word, as a person's click is, though the mark's buttons are told enabled.
+  The agents' question and mark are read by a check on Windows alone; no test holds that a reader's answer is taken before what an agent asks at the same turn.
+  macOS' layer serves no screen reader yet: VoiceOver comes with M6d.7d3, after uwui's 1.0.
+  Followed at AccessKit's next release for the above; a target's tree grafted into another's, with its first reader, a target drawn in another's image.
 - **uwui's reader of KDL** ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   Random inputs test it in `cargo test`, from a seed; no fuzzer guided by coverage runs on it: `cargo-fuzz` needs a nightly compiler, and `bolero` cannot join the workspace; followed at uwui's first stage, in its CI.
   `Document::normal_form` converts a number in binary, octal or hexadecimal in time quadratic in its length, and its output grows with the square of a node's depth (its rustdoc has the figures): a program that writes a document from outside in its normal form may hang for hours on one number; the documents that uwui writes, from typed values, hold neither.
@@ -1436,6 +1446,9 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Its crash directory finds the user's state directory, writes the tally beside and renames it, and holds its marker by a lock (`crates/uwui-desktop/src/crash.rs`), as `slime-files` does (`directories.rs`, `write.rs`, `held.rs`); its second termination signal follows `crates/slime-app/src/signal.rs` (`crates/uwui-windowing/src/wake.rs`); one copy under each licence.
   Its tally's write does not sync its directory, which `slime-files` does: a power cut just after may leave one run uncounted.
   Followed when the engine stands on uwui's host, at a port ([ADR-0306](adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md)).
+- **uwui's canvas drawn with Vulkan itself is tried on AMD's cards and on the processor alone.**
+  Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost: the driver's answer is imitated.
+  Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **uwui's desktop host takes no image from a program.**
   uwui holds images' keys alone, the program their textures (`crates/uwui-render/src/display_list.rs`); the host gives `uwui-render` none, and its `App` has no way to give one.
   When it takes them, a program gives each with its source, a file or its encoded bytes, which the host decodes and makes again after a lost device, the program told nothing ([ADR-0305](adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md)).

@@ -147,7 +147,8 @@ cargo run --example widgets -- --output <file.png>        # the widgets of a pan
 cargo test -p slime-gfx --features wgpu --test door        # the tests of slime-gfx's guarded door alone, which need its feature (ADR-0244)
 UWUI_KDL_SEED=<seed> cargo test -p uwui-kdl --test hostile  # replay the random inputs that failed uwui's reader of KDL, from the seed it printed (crates/uwui-kdl/README.md)
 scripts/subset-fonts.sh <noto> <noto-cjk> <noto-emoji>    # make the fonts of uwui's tests again (crates/uwui/tests/fonts/README.md)
-scripts/screen-reader-check.sh <the interface example's program> <cooked data>  # read and use it through AT-SPI, as a screen reader does, on a Wayland display (ADR-0147)
+scripts/screen-reader-check.sh interface <the interface example's program> <cooked data>  # read and use it through AT-SPI, as a screen reader does, on a Wayland display (ADR-0147)
+scripts/screen-reader-check.sh application <the application example's program>  # the same of uwui's desktop host, on a Wayland or X11 display (ADR-0397)
 cargo run --quiet -p slime-mcp                            # the engine's MCP server, through which an agent drives a game (crates/slime-mcp/README.md)
 ```
 
@@ -424,10 +425,13 @@ which Narrator reads. `scripts/screen-reader-check.sh`, which `scripts/check.sh`
 Yuna, reads and uses the `interface` example through AT-SPI, as Orca does, on a session bus of
 its own ([ADR-0147](docs/adr/0147-the-screen-readers-check-in-ci.md)); Orca and Narrator themselves
 are checked by hand by the owner, on the `interface` example and on the `world` example's dev
-overlay ([`docs/PLAN.md`](docs/PLAN.md)). To try one, start Orca (`orca`, or the desktop's setting
+overlay ([`docs/PLAN.md`](docs/PLAN.md)). It does the same of `uwui-desktop`'s `application` example,
+which needs no feature ([ADR-0397](docs/adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md));
+its test `windows` does through UI Automation. To try one, start Orca (`orca`, or the desktop's setting
 of accessibility), then the `interface` example, or the `world` example, whose panels F2, F3 and
 F6 reach. A
-program costs nothing until a screen reader asks for its tree. With
+program makes no tree until a screen reader asks for it; what the adapters cost before is measured
+([`docs/measurements.md`](docs/measurements.md#m6d8d-screen-readers-in-uwuis-desktop-host)). With
 `SLIME_LOG=info,zbus=warn,uwui_accesskit=debug`, the log says each action that a screen
 reader asks.
 
@@ -583,7 +587,7 @@ with `uwui-render`'s `gles` feature, clippy for Linux and Windows, then its test
 device of WebGL2's limits, its canvas reading its items from a texture, on lavapipe and on Mesa's
 OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
-with its `vulkan` feature, beside wgpu and without it, clippy for Linux and Windows, then its canvas
+with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
 drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
@@ -599,7 +603,7 @@ available, the `editor` example's window drawn into an image, and an agent's ses
 copy of the examples' yard with the `editor` example run without its window, the windowed samples,
 the `interface` example's interface used by an agent's session through the MCP server, which
 presses a button that changes its world and gives a field a value, and read and used through AT-SPI
-as a screen reader does (`scripts/screen-reader-check.sh`,
+as a screen reader does, as is `uwui-desktop`'s `application` (`scripts/screen-reader-check.sh`,
 [ADR-0147](docs/adr/0147-the-screen-readers-check-in-ci.md)), the `widgets` example drawn into an
 image, run in a window and its widgets, menus, list to choose from and floating panel each used by
 an agent's session through the MCP server ([ADR-0148](docs/adr/0148-widgets.md),

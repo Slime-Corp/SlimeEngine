@@ -1246,7 +1246,7 @@ as Level or Profile, which the window's bar shows once there are two. Decided, f
 
 **Native backend.** An implementation of `slime-gfx`'s engine-owned API on a *graphics API*
 directly, Vulkan or Direct3D 12, without wgpu; planned just before the editor's port onto uwui
-([ADR-0098](adr/0098-the-games-the-engine-aims-at.md)).
+([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 
 **Nit (cd/m²).** The unit of luminance, candelas per square metre: the light that surfaces reflect
 and emit and the *sky*'s, as the renderer computes them before the *exposure*.
@@ -1839,7 +1839,8 @@ again when new cooked data changes it ([ADR-0091](adr/0091-scene-documents-and-p
 interface that its *target* draws: AccessKit's tree, whole when a screen reader asks for it, then
 what changed after each frame, below the window's node, which the host makes; a screen reader's
 requests go back through it to the interface (`uwui_accesskit::ScreenReaderTree`,
-[ADR-0262](adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md)).
+[ADR-0262](adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md)). AccessKit's
+*adapter* serves it to the system: AT-SPI on Linux, UI Automation on Windows.
 
 **Series (of compositors).** The five compositors without a screen in which the editor and *Hunna
 Wood* are checked, Yuna, and the reference of each family: sway, KWin, Mutter, and X11 through
