@@ -371,6 +371,13 @@ if runs lint; then
         echo "uwui-desktop depends on the crates above on Linux: it draws with Vulkan itself there"
         exit 1
     fi
+    # On Windows, with Direct3D 12 itself.
+    host_windows_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build \
+        --target x86_64-pc-windows-msvc --all-features --prefix none)
+    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_windows_dependencies"; then
+        echo "uwui-desktop depends on the crates above on Windows: it draws with Direct3D 12 itself there"
+        exit 1
+    fi
     # The host's platform layer knows neither uwui's interface nor the GPU, and is public nowhere but
     # to the host above it (ADR-0279).
     layer_dependencies=$(cargo tree --locked -p uwui-windowing -e normal,build,dev --target all \
@@ -390,11 +397,19 @@ if runs lint; then
         echo "uwui-time depends on the crates above"
         exit 1
     fi
-    # The host speaks no platform itself: its layer does.
+    # The host speaks no platform itself: its layer does. Of Windows' interfaces, it names the GPU's
+    # alone, with the events that a wait for it sleeps on: the features of `windows` say which ones.
     host_direct=$(cargo tree --locked -p uwui-desktop -e normal --target all --depth 1 --prefix none)
-    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows|windows-core|windows-sys|objc2|objc2-[a-z-]+|accesskit_[a-z]+) ' \
+    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows-core|windows-sys|objc2|objc2-[a-z-]+|accesskit_[a-z]+) ' \
         <<< "$host_direct"; then
         echo "uwui-desktop speaks a platform through the crates above: only its layer may"
+        exit 1
+    fi
+    host_features=$(cargo tree --locked -p uwui-desktop -e normal,features \
+        --target x86_64-pc-windows-msvc --all-features --depth 1 --prefix none)
+    if grep '^windows feature ' <<< "$host_features" |
+        grep -v -E '"(std|Win32_(Foundation|Graphics_(Direct3D|Direct3D12|Dxgi|Dxgi_Common)|Security|System_Threading))"'; then
+        echo "uwui-desktop speaks to Windows through the features above: only its layer may, but for the GPU"
         exit 1
     fi
     layer_users=$(cargo tree --locked --workspace --exclude uwui-desktop --exclude uwui-windowing \

@@ -1,5 +1,5 @@
-//! The host's device and its windows' surfaces on wgpu, where uwui calls no graphics interface of
-//! the system's yet: Direct3D 12 on Windows, Metal on macOS
+//! The host's device and its windows' surfaces on wgpu, on macOS, where uwui does not call the system's
+//! graphics interface yet, Metal
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`).
 //!
 //! The device is opened with wgpu's hint `MemoryHints::MemoryUsage`, whose allocator reserves
@@ -442,59 +442,14 @@ impl Chain {
         self.premultiplied
     }
 
-    /// The number that DXGI gave the last present; none where the surface is not Direct3D 12's.
-    ///
-    /// Its types, as [`reading`](Self::reading)'s, are the `windows` crate's, which wgpu-hal shows:
-    /// used in these two functions alone, never named, so that no dependency of the host's own must
-    /// follow wgpu's version of it (ADR-0341).
-    #[cfg(windows)]
-    pub(super) fn last_present(&self) -> Option<u32> {
-        #[expect(unsafe_code, reason = "wgpu's own swap chain, asked for a number")]
-        // SAFETY: `swap_chain` gives a counted reference, which keeps wgpu's swap chain alive for the
-        // call; the call reads it alone, and nothing here destroys or changes what wgpu owns.
-        let number = unsafe {
-            let chain = self
-                .surface
-                .as_hal::<wgpu::hal::api::Dx12>()?
-                .swap_chain()?;
-            chain.GetLastPresentCount()
-        };
-        number.ok()
-    }
-
-    /// What DXGI's statistics tell now, an error where they tell nothing, as at the first reading
-    /// and at a change of the display's mode; none where the surface is not Direct3D 12's.
-    #[cfg(windows)]
-    pub(super) fn reading(&self) -> Option<Result<Reading, Disjoint>> {
-        #[expect(unsafe_code, reason = "wgpu's own swap chain, asked what it showed")]
-        // SAFETY: as in `last_present`; the pointer is to a live value of the type that the call
-        // fills.
-        let (read, told) = unsafe {
-            let chain = self
-                .surface
-                .as_hal::<wgpu::hal::api::Dx12>()?
-                .swap_chain()?;
-            let mut told = Default::default();
-            (chain.GetFrameStatistics(&raw mut told), told)
-        };
-        Some(read.map_err(|_| Disjoint).map(|()| Reading {
-            present: told.PresentCount,
-            refresh: told.PresentRefreshCount,
-            timed: (
-                told.SyncRefreshCount,
-                uwui_windowing::performance_count(u64::try_from(told.SyncQPCTime).unwrap_or(0)),
-            ),
-        }))
-    }
-
-    #[cfg(not(windows))]
-    #[expect(clippy::unused_self, reason = "Windows' reads its surface")]
+    /// The number of the last present: Metal gives none.
+    #[expect(clippy::unused_self, reason = "Windows' module reads its swap chain")]
     pub(super) fn last_present(&self) -> Option<u32> {
         None
     }
 
-    #[cfg(not(windows))]
-    #[expect(clippy::unused_self, reason = "Windows' reads its surface")]
+    /// What tells when images showed: nothing here, where the platform's layer does.
+    #[expect(clippy::unused_self, reason = "Windows' module reads its swap chain")]
     pub(super) fn reading(&self) -> Option<Result<Reading, Disjoint>> {
         None
     }

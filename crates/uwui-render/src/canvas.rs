@@ -995,8 +995,9 @@ pub struct CanvasStats {
     pub left_out: usize,
     /// The draws it took: one per run of items that read one image.
     pub draws: usize,
-    /// The render passes it took: one, none for a canvas that draws nothing. Each boundary
-    /// between passes costs the GPU a wait, which the interface's budget counts
+    /// The render passes it took: one, none for a canvas that draws nothing, but over a target that
+    /// holds nothing to keep, which a pass clears. Each boundary between passes costs the GPU a wait,
+    /// which the interface's budget counts
     /// (`docs/adr/0245-the-interfaces-gpu-budget-counts-what-it-adds-to-the-frame.md`).
     pub passes: usize,
     /// How long a canvas took on the GPU: the latest that the renderer drew whose time came back, a

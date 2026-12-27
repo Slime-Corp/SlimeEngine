@@ -29,7 +29,8 @@
 //! uploads, its images' names and its timestamps, in a slot of its own, and keeps the view of its
 //! target in it. The slot is used again once its frame is finished. There are thus as many slots as
 //! draws in flight, whatever the length of the run: a steady frame allocates no memory of the GPU's. A
-//! slot grows as canvases do, and shrinks once it is many times what a draw asks. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
+//! slot grows as canvases do, shrinks once it is many times what a draw asks, and is dropped once no
+//! draw has taken it for a while. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
 //!
 //! **The glyphs' atlas.** Its pages are images of the renderer's own, made as glyphs need them. A
 //! glyph's texels are copied into its page by the commands of the draw that asks for it first, before
