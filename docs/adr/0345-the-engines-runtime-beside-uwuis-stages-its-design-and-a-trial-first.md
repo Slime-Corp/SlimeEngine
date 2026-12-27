@@ -7,8 +7,9 @@
   [0220](0220-the-roadmap-reshaped-by-the-market.md) (when Stage 6e, the rest of Stage 6c and Stage 7
   run); superseded in part by
   [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) (which stage of uwui's each part of the engine waits for),
-  [0368](0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md) (what a recording holds) and
-  [0373](0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md) (the order of the systems after uwui's move, and input's devices last)
+  [0368](0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md) (what a recording holds),
+  [0373](0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md) (the order of the systems after uwui's move, and input's devices last) and
+  [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) (when the engine is ported to uwui's stages)
 - Date: 2026-12-24
 
 ## Context

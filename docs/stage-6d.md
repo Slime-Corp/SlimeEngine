@@ -5713,12 +5713,15 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   the measure that confirms games' interfaces, at the end of uwui's Stage 2; what the engine, Opium,
   Pluto's client, Slatty, Magnolia, Aerith, Hollow and Yuna ask, each placed in a stage of
   [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages).
-- **Decided too,** on 2026-12-27: Pluto first after Stage 1, on the desktop, on Android, then on the web, before
-  a game's interface and Slatty; the web among the 1.0's platforms
-  ([ADR-0398](adr/0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md)).
+- **Decided too,** on 2026-12-27: Pluto right after Stage 1, on the desktop, on Android, then on the web, before
+  the engine's editor, Yuna's first interface, a game's interface and Slatty; the web among the 1.0's platforms
+  ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)).
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
-  Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes.
+  Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
+  [what the web asks of Pluto](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md) is there too. Where a
+  fix that the engine needs before its port is written, and how uwui's GPU time is judged before Stage 2. The size
+  of the five effects that Pluto takes from Stage 2 into Stages 4 and 5, estimated at 6 milestones.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
   components ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md));

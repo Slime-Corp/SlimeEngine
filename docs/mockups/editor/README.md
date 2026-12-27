@@ -176,14 +176,14 @@ The keys that the page adds to today's (`crates/slime-editor/editor.keys.kdl`), 
 
 | Part | It needs |
 |---|---|
-| The themes, the densities, the tiles, the bar, the status line, the hierarchy, the inspector, the console, the history, the states | [M6c.L](../../stage-6c.md#m6cl--the-editors-look), with the editor's port onto uwui's Stage 1; then Stage 6c's milestones that draw panels |
+| The themes, the densities, the tiles, the bar, the status line, the hierarchy, the inspector, the console, the history, the states | [M6c.L](../../stage-6c.md#m6cl--the-editors-look), with the editor's port onto uwui; then Stage 6c's milestones that draw panels |
 | One bar, the mark folded in it | uwui, which has neither; until then, two bars, and the mark over the content |
 | Images whose corners are rounded | uwui, whose boxes alone are; until then, square corners within a tile's edge |
 | Tiles that slide as they open or close | sizes that move, which uwui has for a section's height alone; until then they open at once |
 | Sides that keep their width, a default with an arrangement for each width | uwui's dock, whose splits share by parts alone: M6c.L |
 | The curves of the graphs, of the state machine and of the sequencer | uwui's paths, Stage 2; the engine's stages that bring these editors come later |
 | Named layouts, the menu of modes of the view | Stage 7, once there are two of them |
-| The agent's tile | just after 0.7, beside Stage 7: the editor on uwui, and proposals shown before they are applied ([M6d.9a3b3](../../stage-6d.md#m6d9a3b3--previews-in-the-editor)); words styled within a paragraph, uwui's Stage 2; the engine's own agent, one more choice in its list, Stage 11 |
+| The agent's tile | just after 0.7, beside Stage 7: the editor on uwui, and proposals shown before they are applied ([M6d.9a3b3](../../stage-6d.md#m6d9a3b3--previews-in-the-editor)); words styled within a paragraph, uwui's Stage 4; the engine's own agent, one more choice in its list, Stage 11 |
 
 What the engine asks of uwui for it is in [`uwui-needs.md`](../../uwui-needs.md).
 
