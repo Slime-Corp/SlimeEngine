@@ -4,7 +4,7 @@ uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images 
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
 [ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, or its
-canvas alone with Vulkan itself ("Features", below). With wgpu, its host gives it a device, its
+canvas alone with Vulkan itself or, on the web, the browser's WebGPU itself ("Features", below). With wgpu, its host gives it a device, its
 queue and an encoder that it records its passes into and that the host submits, as egui-wgpu takes
 them ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The
 engine lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s
@@ -20,12 +20,20 @@ then, a feature brings each path, and the two can be built together:
 - `vulkan`, off by default: the module `vulkan`, which draws the canvas with Vulkan itself. The
   crate then builds without wgpu, by `--no-default-features --features vulkan`. Display lists, with
   the glyphs' atlas, and a shader replaced while the program runs are wgpu's alone.
+- `webgpu`, off by default: the module `webgpu`, which draws the canvas with the browser's WebGPU
+  itself, in a build for the web, `wasm32-unknown-unknown`; elsewhere it adds nothing. The crate then
+  builds without wgpu, by `--no-default-features --features webgpu`. What Vulkan's path lacks, it
+  lacks too.
 - `gles`: wgpu's GL backend, for the tests alone.
 
 What a canvas is and how its items become bytes, runs of one image and a frame's values is written
 once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu, and
 `src/vulkan.rs` with Vulkan, by the same shader: with Vulkan, `build.rs` turns it from WGSL into
-SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program.
+SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program. In a browser,
+`src/webgpu.rs` draws it, by the same shader too, which WebGPU takes as it is. Rust decides there what
+is drawn and when memory is used again, and a small module of JavaScript, `src/webgpu/gpu.js`, makes
+the calls to WebGPU: each canvas crosses to it in one call, as numbers and bytes. wasm-bindgen's tool
+puts that module beside the program.
 
 ## Role
 
@@ -62,6 +70,11 @@ SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the pr
   draw reads until its host says that the GPU has finished its frame: a steady frame allocates no
   memory of the GPU's, and the renderer never waits. The rustdoc of the module `vulkan` is the
   contract: who submits, who waits, when memory is used again, and what the host keeps.
+- With WebGPU, records into the encoders that its host lends and submits, and keeps the same rule for
+  what a draw reads; a frame is finished there once it is submitted. The browser says later whether it
+  refused an object, so a refusal is the error of a later draw. The rustdoc of the module `webgpu` is
+  the contract; it is written for the web alone, so it is read with `--target
+  wasm32-unknown-unknown`.
 - With wgpu, checks what it creates in error scopes of its own: memory that runs out for its
   buffers, textures and queries is its `Error`, and so is a shader or a pipeline refused, the
   pipeline it had kept; wgpu gives the device up when memory runs out for its other objects, which
@@ -108,11 +121,17 @@ SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the pr
   into the command buffer of a `vulkan::DrawContext`, which numbers the host's frame and says the
   last one that the GPU finished; `abandon(frame)` takes back a frame that is never submitted. All
   three are `unsafe`: Vulkan checks nothing of what a host gives.
+- `webgpu::CanvasRenderer::new(&device, format)` makes what draws canvases with the browser's WebGPU,
+  on the host's `GPUDevice`, which the host casts to `webgpu::Device` from whatever bindings it uses.
+  `draw(&context, &canvas, &images, &target)` records a canvas into the encoder of a
+  `webgpu::DrawContext`, numbered as Vulkan's, and `abandon(frame)` is the same. Nothing of it is
+  `unsafe`.
 
 ## A lost device
 
 With Vulkan, the driver tells the host, which submits, and the renderer where it asks for an object:
-`Error::DeviceLost`. With either interface, the host drops the renderer and makes another on a new
+`Error::DeviceLost`. With WebGPU, the browser tells whoever asked, and every draw says so from then
+on, by the same error. With each interface, the host drops the renderer and makes another on a new
 device.
 
 wgpu cannot be asked whether a device is lost, and `uwui-render` sets no callback to learn it: its
@@ -127,7 +146,8 @@ ignores them once the device is lost, as `tests/common/mod.rs` does.
 ## Tests
 
 The tests draw on a bare device that they open themselves, as a host that is not the engine does.
-The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same expected values:
+The canvas's tests, `tests/canvas/mod.rs`, run on each interface, with the same expected values. They
+are async functions, for a browser gives what it draws by a promise; a native interface has it at once:
 
 - `tests/canvas_wgpu.rs` holds them on wgpu, whose device `tests/common/mod.rs` opens, its requests
   read with a waker that does nothing, beside what wgpu's path alone has: a shader replaced, a lost
@@ -139,16 +159,39 @@ The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same
   installed, it checks every call, its synchronization included, and any message fails the test;
   `scripts/check.sh` names its folder to the loader by `VK_ADD_LAYER_PATH`, from the development
   shell's `SLIME_VULKAN_LAYERS`;
-- `tests/canvas_both.rs` draws every kind of item on both, compares the bytes, and says how many
-  differ: none on lavapipe.
+- `tests/canvas_webgpu.rs` holds them on the browser's WebGPU, whose device `tests/common/on_webgpu.rs`
+  opens, beside its contract's: frames in flight, a steady frame that makes nothing, each object that
+  the browser can refuse, refused in turn (`tests/common/refusals.js`), a device lost, one that gives
+  too little, and objects that are not what they are said to be. An error that the browser tells the
+  device alone fails the test. The JavaScript is checked by nothing else: a function added to `gpu.js`
+  is called by one of these tests;
+- `tests/canvas_both.rs` draws every kind of item with wgpu and with Vulkan, compares the bytes, and
+  says how many differ: none on lavapipe. It also writes, when asked, `tests/reference/every_kind.bin`,
+  the image that a browser's is compared with.
 
 `tests/drawing.rs` draws display lists with wgpu: texts in every writing system, a tree of elements,
 and a lost device. The engine's bridge draws through the door in `slime-app`'s tests.
 
 ```sh
-cargo test -p uwui-render --features vulkan                        # both paths
+cargo test -p uwui-render --features vulkan                        # wgpu and Vulkan
 cargo test -p uwui-render --no-default-features --features vulkan  # Vulkan without wgpu
+scripts/check.sh web                                               # WebGPU, in a browser
 ```
+
+The browser's tests run in Chromium without a screen, on SwiftShader, its WebGPU on the CPU. They need
+Chromium, its ChromeDriver, and the `wasm-bindgen` tool of the very version of the crate in
+`Cargo.lock`: `nix develop .#web` has them, and `scripts/check.sh web` enters it by itself. There, one
+test runs by its name:
+
+```sh
+cargo test -p uwui-render --no-default-features --features webgpu \
+    --target wasm32-unknown-unknown --test canvas_webgpu -- a_steady_frame
+```
+
+`webdriver.json`, in the crate's folder, says how the browser is started: with WebGPU, which Chromium
+leaves off on Linux, on SwiftShader whatever the machine has; and without its sandbox, which needs a
+right that some systems keep from a browser that they did not install, since it opens these tests
+alone.
 
 wgpu's device takes every limit its adapter offers, or WebGL2's when `UWUI_RENDER_LIMITS=webgl2`,
 which gives no storage buffer: `scripts/check.sh` runs the tests both ways on lavapipe, and a test
@@ -169,7 +212,9 @@ encoded into sRGB as an sRGB target mixes them; thiserror, which derives its err
 its `wgpu` feature, wgpu, the workspace's version and features, the GPU it draws with and whose
 textures hold the atlas, and etagere, which places the glyphs in the atlas. With its `vulkan`
 feature, ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns
-the shader into SPIR-V.
+the shader into SPIR-V. With its `webgpu` feature, on the web, wasm-bindgen, which calls the crate's
+own JavaScript; not web-sys, whose WebGPU changes with its versions and asks each program for an
+option of the compiler.
 
 ## Must not
 
@@ -181,3 +226,5 @@ the shader into SPIR-V.
 - With Vulkan, open the library, a device or a window, submit, wait for the GPU, or show a type of
   ash's in its public interface: raw handles alone cross
   ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).
+- With WebGPU, ask for an adapter, a device or a canvas element, submit, wait, or listen to the
+  device's uncaptured errors, which are its host's.

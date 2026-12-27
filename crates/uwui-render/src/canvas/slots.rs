@@ -29,7 +29,8 @@ pub(crate) trait Hold {
     /// The bytes that its store holds.
     fn size(&self) -> u64;
 
-    /// How long the GPU took for its draw, now finished; none where it is not known.
+    /// How long the GPU took for its draw, now finished, or for the one before it in the same slot,
+    /// where the interface tells a time late; none where it is not known.
     ///
     /// # Errors
     ///

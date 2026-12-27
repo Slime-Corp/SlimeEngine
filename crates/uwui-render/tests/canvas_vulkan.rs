@@ -19,6 +19,7 @@ mod scene;
 
 use ash::vk;
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
+use images::now;
 use interface::{Bare, Renderer, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
@@ -382,11 +383,11 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
 #[test]
 fn a_target_whose_bytes_go_from_blue_to_red_holds_the_same_colors() {
     let gpu = Bare::new();
-    let (_, mut blue_first, _) = drawn_bytes(&gpu, TextureFormat::Bgra8UnormSrgb, &[600]);
+    let (_, mut blue_first, _) = now(drawn_bytes(&gpu, TextureFormat::Bgra8UnormSrgb, &[600]));
     for pixel in blue_first.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
-    let (_, red_first, _) = drawn_bytes(&gpu, TextureFormat::Rgba8UnormSrgb, &[600]);
+    let (_, red_first, _) = now(drawn_bytes(&gpu, TextureFormat::Rgba8UnormSrgb, &[600]));
     assert!(blue_first == red_first, "the images differ");
 }
 

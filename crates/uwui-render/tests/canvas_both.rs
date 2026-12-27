@@ -2,6 +2,15 @@
 //! every kind of item, over a black target and within a window that is drawn first, into targets of
 //! floats and of 8 bits, encoded as sRGB or not. The two images are the same, within one step of 8
 //! bits a channel; the test says how many bytes differ.
+//!
+//! A browser cannot draw beside them: `canvas_webgpu.rs` compares its image with a file that holds the
+//! first scene's, `reference/every_kind.bin`, the bytes of its pixels in floats, as lavapipe draws it.
+//! This writes the file again, once a change alters on purpose what the canvas draws:
+//!
+//! ```sh
+//! SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+//!     cargo test -p uwui-render --features vulkan --test canvas_both
+//! ```
 
 #[expect(
     dead_code,
@@ -152,6 +161,15 @@ fn wgpu_and_vulkan_itself_draw_the_same_image_of_every_kind_of_item() {
             // The scene is there to be compared: not one color everywhere.
             let first = &drawn[..of_wgpu.block_copy_size(None).expect("a color") as usize];
             assert!(drawn.chunks(first.len()).any(|pixel| pixel != first));
+            if (scene, of_vulkan) == ("over black", on_vulkan::TextureFormat::Rgba16Float)
+                && std::env::var_os("SLIME_UPDATE_REFERENCE_IMAGES").is_some()
+            {
+                let kept = concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/reference/every_kind.bin"
+                );
+                std::fs::write(kept, &drawn).expect("the reference is written");
+            }
         }
     }
 }

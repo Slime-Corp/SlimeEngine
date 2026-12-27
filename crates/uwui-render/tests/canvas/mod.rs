@@ -8,9 +8,14 @@
 //! follows kept within it.
 //!
 //! These tests run once on each graphics interface that the crate draws with, with the same expected
-//! values: `canvas_wgpu.rs` and `canvas_vulkan.rs` each hold this module, beside the tests of theirs
-//! alone, and name `interface` the host that opens a bare device of whatever the machine offers, as a
-//! host that is not the engine does: `common/mod.rs`, or `common/on_vulkan.rs`.
+//! values: `canvas_wgpu.rs`, `canvas_vulkan.rs` and `canvas_webgpu.rs` each hold this module, beside
+//! the tests of theirs alone, and name `interface` the host that opens a bare device of whatever the
+//! machine offers, as a host that is not the engine does: `common/mod.rs`, `common/on_vulkan.rs` or
+//! `common/on_webgpu.rs`.
+//!
+//! A browser gives a device and an image read back by a promise, for which nothing can wait but an
+//! async function. So each test is one, listed at the end of this file (`tests!`); what a host gives
+//! late is taken by `answer!`, and a native host gives it at once.
 
 use crate::images::FloatImage;
 use crate::interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
@@ -29,9 +34,60 @@ pub struct Setup {
     pub renderer: Renderer,
 }
 
+/// Makes a test of each async function named, with the attributes before its name, such as
+/// `#[should_panic]`: run at once on a native interface, in the browser on the web's. A function that
+/// is left out is dead code, which the lints refuse.
+macro_rules! tests {
+    ($($(#[$($attribute:tt)*])* $name:ident,)*) => {
+        mod tests {
+            $(
+                #[cfg(not(target_family = "wasm"))]
+                #[test]
+                $(#[$($attribute)*])*
+                fn $name() {
+                    crate::images::now(super::$name());
+                }
+
+                #[cfg(target_family = "wasm")]
+                #[wasm_bindgen_test::wasm_bindgen_test]
+                $(#[$($attribute)*])*
+                async fn $name() {
+                    crate::interface::run(super::$name()).await;
+                }
+            )*
+        }
+    };
+}
+
+/// What a host gives: at once on a native interface, by a promise on the web's.
+#[cfg(not(target_family = "wasm"))]
+macro_rules! answer {
+    ($given:expr) => {
+        $given
+    };
+}
+
+/// What a host gives: at once on a native interface, by a promise on the web's.
+#[cfg(target_family = "wasm")]
+macro_rules! answer {
+    ($given:expr) => {
+        $given.await
+    };
+}
+
+/// A device, and what draws canvases on it into targets of floats.
+async fn setup() -> Setup {
+    Setup::on(answer!(Bare::new()))
+}
+
 impl Setup {
+    /// As [`setup`], for the tests of a native interface alone.
+    #[cfg(not(target_family = "wasm"))]
     pub fn new() -> Self {
-        let gpu = Bare::new();
+        Self::on(Bare::new())
+    }
+
+    pub fn on(gpu: Bare) -> Self {
         let renderer = gpu.renderer(FORMAT).expect("the renderer is created");
         Self { gpu, renderer }
     }
@@ -54,10 +110,10 @@ impl Setup {
     }
 
     /// `canvas` drawn over a black target with `images`, read back.
-    pub fn draw(&mut self, canvas: &Canvas, images: &[&TextureView]) -> FloatImage {
+    pub async fn draw(&mut self, canvas: &Canvas, images: &[&TextureView]) -> FloatImage {
         let target = self.target("canvas");
         self.draw_into(canvas, images, &target).expect("drawn");
-        self.gpu.read_floats(&target)
+        answer!(self.gpu.read_floats(&target))
     }
 }
 
@@ -87,16 +143,15 @@ pub fn shape(rect: PixelRect) -> CanvasBox {
     }
 }
 
-#[test]
-fn a_box_fills_inside_its_rounded_corners_and_its_border_inside_its_edges() {
-    let mut setup = Setup::new();
+async fn a_box_fills_inside_its_rounded_corners_and_its_border_inside_its_edges() {
+    let mut setup = setup().await;
     let mut canvas = Canvas::new();
     canvas.draw_box(&CanvasBox {
         radii: [16.0, 16.0, 0.0, 0.0],
         border_width: 4.0,
         ..shape(PixelRect::new(8.0, 8.0, 48.0, 48.0))
     });
-    let image = setup.draw(&canvas, &[]);
+    let image = setup.draw(&canvas, &[]).await;
     // The fill, inside the border.
     assert_eq!(pixel(&image, (32, 32))[..3], [0.0, 0.0, 1.0]);
     // The border, 4 pixels wide inside each edge: its left at x 8 to 11, its bottom at y 52 to 55.
@@ -117,9 +172,8 @@ fn a_box_fills_inside_its_rounded_corners_and_its_border_inside_its_edges() {
     assert!(r > 0.05 && r < 0.95, "{r}");
 }
 
-#[test]
-fn a_shadow_fades_from_under_its_box_where_its_offset_puts_it() {
-    let mut setup = Setup::new();
+async fn a_shadow_fades_from_under_its_box_where_its_offset_puts_it() {
+    let mut setup = setup().await;
     let mut canvas = Canvas::new();
     canvas.draw_shadow(&CanvasShadow {
         rect: PixelRect::new(16.0, 16.0, 24.0, 24.0),
@@ -131,7 +185,7 @@ fn a_shadow_fades_from_under_its_box_where_its_offset_puts_it() {
         covered: false,
         clip: None,
     });
-    let image = setup.draw(&canvas, &[]);
+    let image = setup.draw(&canvas, &[]).await;
     // Whole under the middle of the box moved by its offset, (32, 32): its alpha.
     assert!(
         close(pixel(&image, (32, 32))[0], 0.8),
@@ -162,14 +216,13 @@ fn a_shadow_fades_from_under_its_box_where_its_offset_puts_it() {
         covered: false,
         clip: None,
     });
-    let image = setup.draw(&sharp, &[]);
+    let image = setup.draw(&sharp, &[]).await;
     assert!(close(pixel(&image, (14, 28))[0], 1.0));
     assert_eq!(pixel(&image, (13, 28))[0], 0.0);
 }
 
-#[test]
-fn a_shadow_is_its_box_blurred_by_a_gaussian_within_a_few_hundredths() {
-    let mut setup = Setup::new();
+async fn a_shadow_is_its_box_blurred_by_a_gaussian_within_a_few_hundredths() {
+    let mut setup = setup().await;
     // A square, a wide panel, a circle, corners of two radii, and a box smaller than its blur, each
     // with the largest error that the approximation makes of it, as `draw_shadow` states: the
     // circle, its blur near its radius, is the worst.
@@ -202,7 +255,7 @@ fn a_shadow_is_its_box_blurred_by_a_gaussian_within_a_few_hundredths() {
             covered: false,
             clip: None,
         });
-        let image = setup.draw(&canvas, &[]);
+        let image = setup.draw(&canvas, &[]).await;
         // The canvas counts a pixel's own width in the blur, a variance of 1/12.
         let sigma = (f64::from(blur / 2.0).powi(2) + 1.0 / 12.0).sqrt();
         let mut worst = (0.0, (0, 0));
@@ -273,9 +326,8 @@ fn erf(x: f64) -> f64 {
     x.signum() * (1.0 - polynomial * (-x * x).exp())
 }
 
-#[test]
-fn into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linear_ones() {
-    let mut setup = Setup::new();
+async fn into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linear_ones() {
+    let mut setup = setup().await;
     let gpu = setup.gpu.clone();
     // Black of alpha one half over white, and the same at a pixel that a box covers by half; then
     // an image of a grey of half the light, sRGB's 188.
@@ -314,7 +366,7 @@ fn into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linear_ones
     let target = gpu.target("srgb", SIZE, SIZE, gpu.encoded());
     gpu.record(|context| renderer.draw(context, &canvas, &images, &target))
         .expect("drawn");
-    let image = gpu.read_bytes(&target);
+    let image = answer!(gpu.read_bytes(&target));
     // Half of white's 255 as sRGB stores it, where linear mixing stores 188, its encoding of 0.5.
     for x in [16, 48] {
         let at = ((32 * SIZE + x) * 4) as usize;
@@ -324,16 +376,15 @@ fn into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linear_ones
     let red = image.pixels[((32 * SIZE + 60) * 4) as usize];
     assert!(red.abs_diff(188) <= 1, "{red}");
     // Into a target of floats, linear: one half.
-    let linear = setup.draw(&canvas, &images);
+    let linear = setup.draw(&canvas, &images).await;
     for x in [16, 48] {
         assert!(close(pixel(&linear, (x, 32))[0], 0.5));
     }
     assert!(close(pixel(&linear, (60, 32))[0], 0.5));
 }
 
-#[test]
-fn into_an_srgb_target_a_border_s_color_is_encoded_and_a_shadow_keeps_its_shape() {
-    let mut setup = Setup::new();
+async fn into_an_srgb_target_a_border_s_color_is_encoded_and_a_shadow_keeps_its_shape() {
+    let mut setup = setup().await;
     let gpu = setup.gpu.clone();
     // A border of sRGB's 128, and a sharp shadow whose top left corner is rounded by 16.
     let mut canvas = Canvas::new();
@@ -359,21 +410,20 @@ fn into_an_srgb_target_a_border_s_color_is_encoded_and_a_shadow_keeps_its_shape(
     let target = gpu.target("srgb", SIZE, SIZE, gpu.encoded());
     gpu.record(|context| renderer.draw(context, &canvas, &[], &target))
         .expect("drawn");
-    let image = gpu.read_bytes(&target);
+    let image = answer!(gpu.read_bytes(&target));
     let red = |(x, y): (u32, u32)| image.pixels[((y * SIZE + x) * 4) as usize];
     assert!(red((1, 32)).abs_diff(128) <= 1, "{}", red((1, 32)));
     // On the arc, the shadow covers as much of the pixel as in a target of floats: white over
     // black is its coverage in either.
-    let linear = setup.draw(&canvas, &[]);
+    let linear = setup.draw(&canvas, &[]).await;
     let covered = pixel(&linear, (36, 4))[0];
     assert!(covered > 0.05 && covered < 0.95, "{covered}");
     let stored = f32::from(red((36, 4))) / 255.0;
     assert!((stored - covered).abs() < 0.02, "{stored} {covered}");
 }
 
-#[test]
-fn a_clip_between_two_pixels_covers_them_in_part_and_an_empty_one_leaves_its_item_out() {
-    let mut setup = Setup::new();
+async fn a_clip_between_two_pixels_covers_them_in_part_and_an_empty_one_leaves_its_item_out() {
+    let mut setup = setup().await;
     let white = |clip: PixelRect| CanvasBox {
         fill: LinearColor::WHITE,
         clip: Some(clip),
@@ -383,7 +433,7 @@ fn a_clip_between_two_pixels_covers_them_in_part_and_an_empty_one_leaves_its_ite
     canvas.draw_box(&white(PixelRect::new(10.25, 0.0, 20.0, 32.0)));
     // A tenth of a pixel wide.
     canvas.draw_box(&white(PixelRect::new(40.3, 0.0, 0.1, 64.0)));
-    let image = setup.draw(&canvas, &[]);
+    let image = setup.draw(&canvas, &[]).await;
     assert!(close(pixel(&image, (10, 16))[0], 0.75));
     assert!(close(pixel(&image, (20, 16))[0], 1.0));
     assert!(close(pixel(&image, (30, 16))[0], 0.25));
@@ -394,13 +444,12 @@ fn a_clip_between_two_pixels_covers_them_in_part_and_an_empty_one_leaves_its_ite
     empty.draw_box(&white(PixelRect::new(10.5, 0.0, 0.0, 64.0)));
     empty.draw_box(&white(PixelRect::new(10.7, 0.0, -0.4, 64.0)));
     assert!(empty.is_empty());
-    let image = setup.draw(&empty, &[]);
+    let image = setup.draw(&empty, &[]).await;
     assert_eq!(pixel(&image, (10, 32))[0], 0.0);
 }
 
-#[test]
-fn an_image_cut_by_its_clip_keeps_its_place() {
-    let mut setup = Setup::new();
+async fn an_image_cut_by_its_clip_keeps_its_place() {
+    let mut setup = setup().await;
     // Red, red, blue, blue, across 64 pixels, its left half clipped away.
     let texture = setup.gpu.texture(
         "halves",
@@ -421,15 +470,14 @@ fn an_image_cut_by_its_clip_keeps_its_place() {
         color: LinearColor::WHITE,
         clip: Some(PixelRect::new(32.0, 0.0, 32.0, 64.0)),
     });
-    let drawn = setup.draw(&canvas, &images);
+    let drawn = setup.draw(&canvas, &images).await;
     assert_eq!(pixel(&drawn, (16, 32))[..3], [0.0; 3]);
     let [r, g, b, _] = pixel(&drawn, (48, 32));
     assert!(close(r, 0.0) && g == 0.0 && close(b, 1.0), "{r} {g} {b}");
 }
 
-#[test]
-fn past_its_bound_a_canvas_leaves_its_last_items_out() {
-    let mut setup = Setup::new();
+async fn past_its_bound_a_canvas_leaves_its_last_items_out() {
+    let mut setup = setup().await;
     let max = setup.renderer.max_items();
     assert!(max <= MAX_CANVAS_ITEMS);
     let mut canvas = Canvas::new();
@@ -441,30 +489,24 @@ fn past_its_bound_a_canvas_leaves_its_last_items_out() {
     assert_eq!((stats.items, stats.left_out), (max, 3));
 }
 
-#[test]
-#[should_panic(expected = "the renderer draws canvases into")]
-fn a_target_of_another_format_is_refused() {
-    let mut setup = Setup::new();
+async fn a_target_of_another_format_is_refused() {
+    let mut setup = setup().await;
     let target = setup.gpu.target("other", SIZE, SIZE, setup.gpu.encoded());
     let mut canvas = Canvas::new();
     canvas.draw_box(&shape(PixelRect::new(0.0, 0.0, 8.0, 8.0)));
     let _ = setup.draw_into(&canvas, &[], &target);
 }
 
-#[test]
-#[should_panic(expected = "a canvas draws into targets of one sample per pixel")]
-fn a_target_of_several_samples_is_refused() {
-    let mut setup = Setup::new();
+async fn a_target_of_several_samples_is_refused() {
+    let mut setup = setup().await;
     let target = setup.gpu.target_of("samples", SIZE, SIZE, FORMAT, 4);
     let mut canvas = Canvas::new();
     canvas.draw_box(&shape(PixelRect::new(0.0, 0.0, 8.0, 8.0)));
     let _ = setup.draw_into(&canvas, &[], &target);
 }
 
-#[test]
-#[should_panic(expected = "an item of the canvas reads image 1, beyond the images given (1)")]
-fn an_item_that_reads_an_image_not_given_is_refused() {
-    let mut setup = Setup::new();
+async fn an_item_that_reads_an_image_not_given_is_refused() {
+    let mut setup = setup().await;
     let texture = setup
         .gpu
         .texture("given", 1, 1, TextureFormat::R8Unorm, &[255]);
@@ -477,12 +519,11 @@ fn an_item_that_reads_an_image_not_given_is_refused() {
         color: LinearColor::WHITE,
         clip: None,
     });
-    setup.draw(&canvas, &[&view(&texture)]);
+    setup.draw(&canvas, &[&view(&texture)]).await;
 }
 
-#[test]
-fn a_clip_cuts_what_lies_outside_it() {
-    let mut setup = Setup::new();
+async fn a_clip_cuts_what_lies_outside_it() {
+    let mut setup = setup().await;
     let mut canvas = Canvas::new();
     canvas.draw_box(&CanvasBox {
         clip: Some(PixelRect::new(0.0, 0.0, 32.0, 64.0)),
@@ -498,7 +539,7 @@ fn a_clip_cuts_what_lies_outside_it() {
         covered: false,
         clip: Some(PixelRect::new(16.0, 0.0, 16.0, 64.0)),
     });
-    let image = setup.draw(&canvas, &[]);
+    let image = setup.draw(&canvas, &[]).await;
     assert_eq!(pixel(&image, (31, 32))[..3], [0.0, 0.0, 1.0]);
     assert_eq!(pixel(&image, (32, 32))[..3], [0.0; 3]);
     assert_eq!(pixel(&image, (20, 4))[..3], [1.0; 3]);
@@ -506,9 +547,8 @@ fn a_clip_cuts_what_lies_outside_it() {
     assert_eq!(pixel(&image, (32, 4))[..3], [0.0; 3]);
 }
 
-#[test]
-fn an_image_is_drawn_in_a_color_or_as_it_is() {
-    let mut setup = Setup::new();
+async fn an_image_is_drawn_in_a_color_or_as_it_is() {
+    let mut setup = setup().await;
     // Two texels of coverage, none then whole; two of colors, opaque red then transparent.
     let coverage = setup
         .gpu
@@ -538,7 +578,7 @@ fn an_image_is_drawn_in_a_color_or_as_it_is() {
         LinearColor::rgba(1.0, 1.0, 1.0, 0.5),
         32.0,
     ));
-    let image = setup.draw(&canvas, &images);
+    let image = setup.draw(&canvas, &images).await;
     // Coverage: none at the left, the color at the right, between in the middle.
     assert_eq!(pixel(&image, (4, 8))[..3], [0.0; 3]);
     assert!(close(pixel(&image, (60, 8))[0], 0.5));
@@ -550,9 +590,8 @@ fn an_image_is_drawn_in_a_color_or_as_it_is() {
     assert_eq!(pixel(&image, (60, 40))[..3], [0.0; 3]);
 }
 
-#[test]
-fn a_target_that_a_view_drew_is_drawn_as_an_image_into_a_panel() {
-    let mut setup = Setup::new();
+async fn a_target_that_a_view_drew_is_drawn_as_an_image_into_a_panel() {
+    let mut setup = setup().await;
     // The view's output: blue at its left half, red at its right.
     let viewed = setup.target("view");
     let mut drawn = Canvas::new();
@@ -573,15 +612,14 @@ fn a_target_that_a_view_drew_is_drawn_as_an_image_into_a_panel() {
         color: LinearColor::WHITE,
         clip: None,
     });
-    let image = setup.draw(&canvas, &images);
+    let image = setup.draw(&canvas, &images).await;
     assert_eq!(pixel(&image, (20, 32))[..3], [0.0, 0.0, 1.0]);
     assert_eq!(pixel(&image, (44, 32))[..3], [1.0, 0.0, 0.0]);
     assert_eq!(pixel(&image, (8, 32))[..3], [0.0; 3]);
 }
 
-#[test]
-fn items_are_drawn_in_their_order_few_draws_for_many() {
-    let mut setup = Setup::new();
+async fn items_are_drawn_in_their_order_few_draws_for_many() {
+    let mut setup = setup().await;
     let texture = |label| {
         setup
             .gpu
@@ -622,15 +660,14 @@ fn items_are_drawn_in_their_order_few_draws_for_many() {
         (0, 0),
         "nothing to draw, no pass"
     );
-    let image = setup.gpu.read_floats(&target);
+    let image = answer!(setup.gpu.read_floats(&target));
     assert_eq!(pixel(&image, (24, 24))[..3], [1.0, 0.0, 0.0]);
     assert_eq!(pixel(&image, (8, 8))[..3], [0.0, 0.0, 1.0]);
     assert_eq!(pixel(&image, (36, 44))[..3], [1.0; 3]);
 }
 
-#[test]
-fn shapes_drawn_at_twice_the_scale_keep_their_place() {
-    let mut setup = Setup::new();
+async fn shapes_drawn_at_twice_the_scale_keep_their_place() {
+    let mut setup = setup().await;
     let at = |scale: f32| {
         let mut canvas = Canvas::new();
         canvas.draw_box(&CanvasBox {
@@ -645,8 +682,8 @@ fn shapes_drawn_at_twice_the_scale_keep_their_place() {
         });
         canvas
     };
-    let one = setup.draw(&at(1.0), &[]);
-    let two = setup.draw(&at(2.0), &[]);
+    let one = setup.draw(&at(1.0), &[]).await;
+    let two = setup.draw(&at(2.0), &[]).await;
     // A pixel of the first, and the four that it becomes in the second: each the same part.
     for (x, y) in [(14, 14), (5, 14), (14, 5), (5, 5), (8, 6)] {
         let small = pixel(&one, (x, y));
@@ -664,9 +701,8 @@ fn shapes_drawn_at_twice_the_scale_keep_their_place() {
     }
 }
 
-#[test]
-fn the_canvas_s_time_on_the_gpu_comes_back_where_the_adapter_times() {
-    let mut setup = Setup::new();
+async fn the_canvas_s_time_on_the_gpu_comes_back_where_the_adapter_times() {
+    let mut setup = setup().await;
     if !setup.gpu.can_time() {
         eprintln!("skipped: the device does not time passes, as OpenGL ES");
         return;
@@ -677,7 +713,7 @@ fn the_canvas_s_time_on_the_gpu_comes_back_where_the_adapter_times() {
     let mut timed = None;
     for _ in 0..20 {
         let stats = setup.draw_into(&canvas, &[], &target).expect("drawn");
-        setup.gpu.wait_idle();
+        answer!(setup.gpu.wait_idle());
         if stats.gpu_time.is_some() {
             timed = stats.gpu_time;
             break;
@@ -686,9 +722,8 @@ fn the_canvas_s_time_on_the_gpu_comes_back_where_the_adapter_times() {
     assert!(timed.is_some(), "no time came back in 20 frames");
 }
 
-#[test]
-fn a_gradient_mixes_its_corners_by_each_point_s_place() {
-    let mut setup = Setup::new();
+async fn a_gradient_mixes_its_corners_by_each_point_s_place() {
+    let mut setup = setup().await;
     let gpu = setup.gpu.clone();
     // White, red, black and black at its corners: a square of saturation and value.
     let mut canvas = Canvas::new();
@@ -704,7 +739,7 @@ fn a_gradient_mixes_its_corners_by_each_point_s_place() {
         clip: None,
     });
     // Into a target of floats, linear: the corners at the corners, their mixes between.
-    let linear = setup.draw(&canvas, &[]);
+    let linear = setup.draw(&canvas, &[]).await;
     let top_left = pixel(&linear, (0, 0));
     let top_right = pixel(&linear, (63, 0));
     assert!(
@@ -729,7 +764,7 @@ fn a_gradient_mixes_its_corners_by_each_point_s_place() {
     let target = gpu.target("srgb", SIZE, SIZE, gpu.encoded());
     gpu.record(|context| renderer.draw(context, &canvas, &[], &target))
         .expect("drawn");
-    let image = gpu.read_bytes(&target);
+    let image = answer!(gpu.read_bytes(&target));
     let green = image.pixels[(32 * 4 + 1) as usize];
     assert!(green.abs_diff(128) <= 3, "{green}");
     // Rounded and clipped as a box is: its corner left out.
@@ -740,7 +775,7 @@ fn a_gradient_mixes_its_corners_by_each_point_s_place() {
         corners: [LinearColor::WHITE; 4],
         clip: Some(PixelRect::new(0.0, 0.0, 64.0, 32.0)),
     });
-    let rounded = setup.draw(&canvas, &[]);
+    let rounded = setup.draw(&canvas, &[]).await;
     assert_eq!(pixel(&rounded, (0, 0))[0], 0.0, "outside its corner");
     assert!(close(pixel(&rounded, (32, 16))[0], 1.0));
     assert_eq!(pixel(&rounded, (32, 48))[0], 0.0, "outside its clip");
@@ -749,7 +784,7 @@ fn a_gradient_mixes_its_corners_by_each_point_s_place() {
 /// What a new renderer of `gpu` draws into targets of `format` of [`every_kind`]'s canvas, once
 /// for each of `counts`, the store growing and then written again: that renderer, the
 /// bytes of the images, and the items of each draw.
-pub fn drawn_bytes(
+pub async fn drawn_bytes(
     gpu: &Bare,
     format: TextureFormat,
     counts: &[usize],
@@ -780,7 +815,7 @@ pub fn drawn_bytes(
         let stats = gpu
             .record(|context| renderer.draw(context, &canvas, &images, &target))
             .expect("drawn");
-        bytes.extend(gpu.read_bytes_of(&target));
+        bytes.extend(answer!(gpu.read_bytes_of(&target)));
         items.push(stats.items);
     }
     (renderer, bytes, items)
@@ -789,21 +824,19 @@ pub fn drawn_bytes(
 /// Into a target of 8 bits a channel without sRGB, as OpenGL ES and WebGL2 draw into, the canvas
 /// writes its colors encoded: the bytes that an sRGB target holds, drawn into without its
 /// encoding.
-#[test]
-fn into_a_target_of_8_bits_without_srgb_colors_are_written_encoded() {
-    let gpu = Bare::new();
+async fn into_a_target_of_8_bits_without_srgb_colors_are_written_encoded() {
+    let gpu = answer!(Bare::new());
     if !gpu.views_without_srgb() {
         eprintln!("skipped: the device draws into no sRGB target, as OpenGL ES");
         return;
     }
-    let (_, unorm, _) = drawn_bytes(&gpu, TextureFormat::Rgba8Unorm, &[600]);
-    let (_, srgb, _) = drawn_bytes(&gpu, TextureFormat::Rgba8UnormSrgb, &[600]);
+    let (_, unorm, _) = drawn_bytes(&gpu, TextureFormat::Rgba8Unorm, &[600]).await;
+    let (_, srgb, _) = drawn_bytes(&gpu, TextureFormat::Rgba8UnormSrgb, &[600]).await;
     assert!(unorm == srgb, "the images differ");
 }
 
-#[test]
-fn a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whole() {
-    let mut setup = Setup::new();
+async fn a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whole() {
+    let mut setup = setup().await;
     // A box on fractions of pixels, which the ring's hole rounds inwards; a small box whose
     // shadow's offset takes it out of its own quad, drawn whole then; a pill of fractional radii.
     let cases = [
@@ -830,7 +863,7 @@ fn a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whole() {
         ),
     ];
     for (rect, radii, offset, blur, spread) in cases {
-        let drawn = |setup: &mut Setup, covered| {
+        let drawn = async |setup: &mut Setup, covered| {
             let mut canvas = Canvas::new();
             canvas.draw_box(&CanvasBox {
                 fill: GREY,
@@ -850,10 +883,10 @@ fn a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whole() {
                 radii,
                 ..shape(rect)
             });
-            (setup.draw(&canvas, &[]), canvas.len())
+            (setup.draw(&canvas, &[]).await, canvas.len())
         };
-        let (whole, items) = drawn(&mut setup, false);
-        let (ring, ring_items) = drawn(&mut setup, true);
+        let (whole, items) = drawn(&mut setup, false).await;
+        let (ring, ring_items) = drawn(&mut setup, true).await;
         // The same image, pixel for pixel, its ring in up to eight items.
         for (index, (a, b)) in whole.pixels.iter().zip(&ring.pixels).enumerate() {
             assert!(
@@ -869,7 +902,7 @@ fn a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whole() {
 
 /// A target of `SIZE` × `SIZE` pixels holding red, then `canvas` drawn over it, read back with the
 /// canvas's statistics.
-fn over_red(setup: &mut Setup, canvas: &Canvas) -> (FloatImage, CanvasStats) {
+async fn over_red(setup: &mut Setup, canvas: &Canvas) -> (FloatImage, CanvasStats) {
     let target = setup.target("over red");
     let mut red = Canvas::new();
     red.draw_box(&CanvasBox {
@@ -878,12 +911,11 @@ fn over_red(setup: &mut Setup, canvas: &Canvas) -> (FloatImage, CanvasStats) {
     });
     setup.draw_into(&red, &[], &target).expect("drawn");
     let stats = setup.draw_into(canvas, &[], &target).expect("drawn");
-    (setup.gpu.read_floats(&target), stats)
+    (answer!(setup.gpu.read_floats(&target)), stats)
 }
 
-#[test]
-fn a_window_of_fractional_corners_is_opaque_but_beyond_their_arcs() {
-    let mut setup = Setup::new();
+async fn a_window_of_fractional_corners_is_opaque_but_beyond_their_arcs() {
+    let mut setup = setup().await;
     // A radius whose fraction is above half a pixel, as 12 at a scale of 1.15 gives.
     let radius = 7.6;
     let mut canvas = Canvas::new();
@@ -903,7 +935,7 @@ fn a_window_of_fractional_corners_is_opaque_but_beyond_their_arcs() {
         }],
         bounds: PixelRect::new(0.0, 0.0, 64.0, 64.0),
     });
-    let (image, _) = over_red(&mut setup, &canvas);
+    let (image, _) = over_red(&mut setup, &canvas).await;
     // Every pixel whose middle lies a pixel within the rounded window is its grey, opaque.
     let (left, top, right, bottom) = (12.0_f32, 10.0_f32, 52.0_f32, 52.0_f32);
     let r = radius.ceil();
@@ -924,9 +956,8 @@ fn a_window_of_fractional_corners_is_opaque_but_beyond_their_arcs() {
     }
 }
 
-#[test]
-fn a_window_without_a_shadow_to_draw_leaves_its_margins_transparent() {
-    let mut setup = Setup::new();
+async fn a_window_without_a_shadow_to_draw_leaves_its_margins_transparent() {
+    let mut setup = setup().await;
     let mut canvas = Canvas::new();
     canvas.draw_window(&CanvasWindow {
         rect: PixelRect::new(12.0, 10.0, 40.0, 42.0),
@@ -945,16 +976,15 @@ fn a_window_without_a_shadow_to_draw_leaves_its_margins_transparent() {
         }],
         bounds: PixelRect::new(0.0, 0.0, 64.0, 64.0),
     });
-    let (image, _) = over_red(&mut setup, &canvas);
+    let (image, _) = over_red(&mut setup, &canvas).await;
     for at in [(2, 2), (8, 30), (12, 10)] {
         assert_eq!(pixel(&image, at), [0.0; 4], "{at:?}");
     }
     assert_eq!(pixel(&image, (30, 30)), [0.5, 0.5, 0.5, 1.0]);
 }
 
-#[test]
-fn a_window_alone_clears_its_target_and_one_over_items_leaves_its_margins_as_they_were() {
-    let mut setup = Setup::new();
+async fn a_window_alone_clears_its_target_and_one_over_items_leaves_its_margins_as_they_were() {
+    let mut setup = setup().await;
     let whole = PixelRect::new(0.0, 0.0, 64.0, 64.0);
     // A window that fills its target, its program drawing nothing: a clear alone.
     let mut alone = Canvas::new();
@@ -966,7 +996,7 @@ fn a_window_alone_clears_its_target_and_one_over_items_leaves_its_margins_as_the
         bounds: whole,
     });
     assert_eq!((alone.len(), alone.is_empty()), (0, false));
-    let (image, stats) = over_red(&mut setup, &alone);
+    let (image, stats) = over_red(&mut setup, &alone).await;
     assert_eq!(stats.passes, 1);
     assert_eq!(pixel(&image, (0, 0)), [0.5, 0.5, 0.5, 1.0]);
     assert_eq!(pixel(&image, (63, 63)), [0.5, 0.5, 0.5, 1.0]);
@@ -992,16 +1022,15 @@ fn a_window_alone_clears_its_target_and_one_over_items_leaves_its_margins_as_the
         }],
         bounds: whole,
     });
-    let (image, _) = over_red(&mut setup, &after);
+    let (image, _) = over_red(&mut setup, &after).await;
     assert_eq!(pixel(&image, (0, 0))[..3], [0.0, 0.0, 1.0]);
     let [_, _, b, _] = pixel(&image, (10, 30));
     assert!(b > 0.4 && b < 0.95, "the blue darkened by the shadow: {b}");
     assert_eq!(pixel(&image, (30, 30)), [0.5, 0.5, 0.5, 1.0]);
 }
 
-#[test]
-fn a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows_within_it() {
-    let mut setup = Setup::new();
+async fn a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows_within_it() {
+    let mut setup = setup().await;
     let window = PixelRect::new(12.0, 10.0, 40.0, 42.0);
     let mut canvas = Canvas::new();
     let cast = CanvasShadow {
@@ -1035,7 +1064,7 @@ fn a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows_withi
     });
     setup.draw_into(&red, &[], &target).expect("drawn");
     let stats = setup.draw_into(&canvas, &[], &target).expect("drawn");
-    let image = setup.gpu.read_floats(&target);
+    let image = answer!(setup.gpu.read_floats(&target));
     // Far in the margins, nothing: transparent, the red cleared, the shadow's tail below a level.
     for at in [(0, 0), (63, 63), (0, 32), (63, 32)] {
         let [r, g, b, a] = pixel(&image, at);
@@ -1065,9 +1094,8 @@ fn a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows_withi
     assert_eq!(stats.draws, 2, "{stats:?}");
 }
 
-#[test]
-fn a_canvas_kept_within_a_window_leaves_its_margins_and_its_corners_as_they_were() {
-    let mut setup = Setup::new();
+async fn a_canvas_kept_within_a_window_leaves_its_margins_and_its_corners_as_they_were() {
+    let mut setup = setup().await;
     let whole = PixelRect::new(0.0, 0.0, 64.0, 64.0);
     let mut canvas = Canvas::new();
     canvas.keep_within(PixelRect::new(12.0, 10.0, 40.0, 42.0), [8.0; 4]);
@@ -1076,7 +1104,7 @@ fn a_canvas_kept_within_a_window_leaves_its_margins_and_its_corners_as_they_were
         fill: BLUE,
         ..shape(whole)
     });
-    let (image, _) = over_red(&mut setup, &canvas);
+    let (image, _) = over_red(&mut setup, &canvas).await;
     // The margins, and the corners beyond their arcs: the red that lay there.
     for at in [(0, 0), (63, 63), (10, 30), (30, 53), (12, 10), (51, 51)] {
         assert_eq!(pixel(&image, at), [1.0, 0.0, 0.0, 1.0], "{at:?}");
@@ -1084,4 +1112,35 @@ fn a_canvas_kept_within_a_window_leaves_its_margins_and_its_corners_as_they_were
     for at in [(30, 30), (12, 30), (30, 10), (51, 30), (30, 51)] {
         assert_eq!(pixel(&image, at), [0.0, 0.0, 1.0, 1.0], "{at:?}");
     }
+}
+
+tests! {
+    a_box_fills_inside_its_rounded_corners_and_its_border_inside_its_edges,
+    a_shadow_fades_from_under_its_box_where_its_offset_puts_it,
+    a_shadow_is_its_box_blurred_by_a_gaussian_within_a_few_hundredths,
+    into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linear_ones,
+    into_an_srgb_target_a_border_s_color_is_encoded_and_a_shadow_keeps_its_shape,
+    a_clip_between_two_pixels_covers_them_in_part_and_an_empty_one_leaves_its_item_out,
+    an_image_cut_by_its_clip_keeps_its_place,
+    past_its_bound_a_canvas_leaves_its_last_items_out,
+    #[should_panic(expected = "the renderer draws canvases into")]
+    a_target_of_another_format_is_refused,
+    #[should_panic(expected = "a canvas draws into targets of one sample per pixel")]
+    a_target_of_several_samples_is_refused,
+    #[should_panic(expected = "an item of the canvas reads image 1, beyond the images given (1)")]
+    an_item_that_reads_an_image_not_given_is_refused,
+    a_clip_cuts_what_lies_outside_it,
+    an_image_is_drawn_in_a_color_or_as_it_is,
+    a_target_that_a_view_drew_is_drawn_as_an_image_into_a_panel,
+    items_are_drawn_in_their_order_few_draws_for_many,
+    shapes_drawn_at_twice_the_scale_keep_their_place,
+    the_canvas_s_time_on_the_gpu_comes_back_where_the_adapter_times,
+    a_gradient_mixes_its_corners_by_each_point_s_place,
+    into_a_target_of_8_bits_without_srgb_colors_are_written_encoded,
+    a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whole,
+    a_window_of_fractional_corners_is_opaque_but_beyond_their_arcs,
+    a_window_without_a_shadow_to_draw_leaves_its_margins_transparent,
+    a_window_alone_clears_its_target_and_one_over_items_leaves_its_margins_as_they_were,
+    a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows_within_it,
+    a_canvas_kept_within_a_window_leaves_its_margins_and_its_corners_as_they_were,
 }

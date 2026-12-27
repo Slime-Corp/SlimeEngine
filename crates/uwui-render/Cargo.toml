@@ -27,19 +27,31 @@ tracing.workspace = true
 # workspace's version and features, Vulkan, Direct3D 12 and Metal, without the GL backend.
 wgpu = { workspace = true, optional = true }
 
+[target.'cfg(target_family = "wasm")'.dependencies]
+# Calls the crate's own module of JavaScript, which calls the browser's WebGPU (ADR-0400).
+wasm-bindgen = { workspace = true, optional = true }
+
 [build-dependencies]
 # Turns the canvas's shader into SPIR-V, for the `vulkan` feature (ADR-0400).
 naga = { workspace = true, optional = true }
 
-[dev-dependencies]
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 # The tests' host opens Vulkan's library itself (`loaded`).
 ash = { workspace = true, features = ["loaded"] }
+
+[target.'cfg(target_family = "wasm")'.dev-dependencies]
+# The tests' host awaits the browser's promises, and the tests run in it.
+js-sys.workspace = true
+wasm-bindgen-test.workspace = true
 
 [features]
 default = ["wgpu"]
 # Draws the canvas with Vulkan itself, on a device that the host lends (ADR-0400): beside wgpu, or
 # without it in the build at all.
 vulkan = ["dep:ash", "dep:naga"]
+# Draws the canvas with the browser's WebGPU itself, on a device that the host lends (ADR-0400), in
+# a build for the web: on another system it adds nothing.
+webgpu = ["dep:wasm-bindgen"]
 # Draws with wgpu, the canvas and the display lists.
 wgpu = ["dep:etagere", "dep:wgpu"]
 # wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the canvas's tests on Mesa's GL
@@ -59,6 +71,10 @@ required-features = ["wgpu"]
 [[test]]
 name = "canvas_vulkan"
 required-features = ["vulkan"]
+
+[[test]]
+name = "canvas_webgpu"
+required-features = ["webgpu"]
 
 [[test]]
 name = "canvas_both"

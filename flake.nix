@@ -141,6 +141,27 @@
           # Tells scripts/compositors.sh that it runs in this shell.
           SLIME_COMPOSITORS = "1";
         });
+
+        # The default shell and the browser in which uwui-render's tests of WebGPU run (ADR-0400),
+        # kept apart so that the default shell does not grow: `nix develop .#web`, which
+        # `scripts/check.sh web` enters by itself.
+        web = default.overrideAttrs (shell: {
+          nativeBuildInputs = shell.nativeBuildInputs ++ [
+            # A browser, and what drives it: crates/uwui-render/webdriver.json says how it is
+            # started.
+            pkgs.chromium
+            pkgs.chromedriver
+            # Gives a program built for the web its JavaScript, and runs its tests in the browser.
+            # Of the version of the crate wasm-bindgen that Cargo.lock holds, or it refuses.
+            pkgs.wasm-bindgen-cli_0_2_129
+          ];
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER = "wasm-bindgen-test-runner";
+          # The seconds that the runner gives to all of a file's tests. Its own 20 are too few on a
+          # machine under load.
+          WASM_BINDGEN_TEST_TIMEOUT = "300";
+          # Tells scripts/check.sh that it runs in this shell.
+          SLIME_WEB = "1";
+        });
       };
     };
 }

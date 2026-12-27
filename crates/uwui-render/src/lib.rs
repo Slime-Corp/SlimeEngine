@@ -3,13 +3,18 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 
-#[cfg(not(any(feature = "wgpu", feature = "vulkan")))]
+#[cfg(not(any(feature = "wgpu", feature = "vulkan", feature = "webgpu")))]
 compile_error!(
-    "uwui-render draws with wgpu or with Vulkan: turn on its feature `wgpu` or `vulkan`"
+    "uwui-render draws with wgpu, with Vulkan or, on the web, with WebGPU: turn on its feature \
+     `wgpu`, `vulkan` or `webgpu`"
 );
 
 #[cfg(feature = "wgpu")]
 mod atlas;
+#[cfg_attr(
+    not(any(feature = "wgpu", feature = "vulkan", target_family = "wasm")),
+    expect(dead_code, reason = "the feature `webgpu` draws on the web alone")
+)]
 pub mod canvas;
 #[cfg(feature = "wgpu")]
 mod display_list;
@@ -18,6 +23,8 @@ mod error;
 mod gpu;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
+#[cfg(all(feature = "webgpu", target_family = "wasm"))]
+pub mod webgpu;
 
 #[cfg(feature = "wgpu")]
 pub use atlas::{ATLAS_PAGE_SIZE, GLYPH_ATLAS_BUDGET};
