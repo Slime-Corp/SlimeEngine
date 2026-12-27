@@ -491,7 +491,7 @@ The stage's milestones are in `docs/stage-6d.md`, the later ones widened so that
 
 ### uwui's stages
 
-In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages): writing an application, a game's interface, Slatty, Pluto on the desktop then on Android, Opium, each ended by a program that runs on it, to its 1.0 (ADR-0354). The engine does not wait for that 1.0: Stage 7 runs beside uwui's stages, and only what draws an interface waits: the editor's and the systems' panels for uwui's Stage 1, games' interfaces for its Stage 2 (ADR-0345, ADR-0354). At the end of each of uwui's stages, a milestone of the engine ports it to that stage's uwui (ADR-0276, ADR-0345).
+In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages): writing an application; Pluto on the desktop, on Android, then on the web; a game's interface, Slatty, Opium, each ended by a program that runs on it, to its 1.0 ([ADR-0398](adr/0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md)). The engine does not wait for that 1.0: Stage 7 runs beside uwui's stages, and only what draws an interface waits: the editor's and the systems' panels for uwui's Stage 1, games' interfaces for its Stage 2 (ADR-0345, ADR-0354). At the end of each of uwui's stages, a milestone of the engine ports it to that stage's uwui (ADR-0276, ADR-0345).
 
 ### Stage 6e — The market measured
 
