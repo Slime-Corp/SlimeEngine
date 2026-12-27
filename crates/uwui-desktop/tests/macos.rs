@@ -46,6 +46,13 @@
 //! where nothing may run are sought from whichever wake they follow, within a limit: a program that
 //! wakes by itself more often, or draws, never gives them; one that wakes less often could pass. What
 //! ran before is written, each thread with its name.
+//!
+//! Once in 276 launches, macOS 26 never said what became of an image given to show, and its own
+//! framework that counts them, `FramePacing`, ticked once a second for as long as it was watched. Past
+//! the limit, such ticks alone are let be, and only while `FramePacing` still counts an image as in
+//! flight, which the system's `heap` tells. They run on the system's worker threads, which have no name;
+//! what is uwui's runs on the main thread or on a thread that it names, and must be still for the 16 s
+//! all the same.
 
 #![cfg(target_os = "macos")]
 #![expect(unsafe_code, reason = "macOS' calls, through objc2 and its C library")]
@@ -81,7 +88,8 @@ const START: Duration = Duration::from_secs(30);
 /// How long what it does may go on drawing, before it is watched.
 const DRAWS: Duration = Duration::from_secs(3);
 /// How long macOS may wake it to tell that its images showed, after its launch and after its surface
-/// is made again: some 30 s after each.
+/// is made again: some 30 s after each, but for the image that it never tells
+/// ([`image_in_flight`]).
 const RECORDS: Duration = Duration::from_secs(60);
 /// How long it may take to be still, once that is over.
 const SETTLE: Duration = Duration::from_secs(30);
@@ -170,9 +178,13 @@ fn threads(pid: i32) -> Threads {
         .collect()
 }
 
-/// What ran between `before` and `after`: each thread that did, that came or that ended, by its
-/// number and its name, with its time meanwhile. The first is the program's main thread.
-fn ran(before: &Threads, after: &Threads) -> String {
+/// The name of a thread that has none: a worker of the system's queues, or a thread that the example
+/// itself made, blocked but for a command.
+const UNNAMED: &str = "unnamed";
+
+/// What ran between `before` and `after`: the name of each thread that did, that came or that ended,
+/// with its number and its time meanwhile. The first is the program's main thread.
+fn ran<'a>(before: &'a Threads, after: &'a Threads) -> Vec<(&'a str, String)> {
     let every: BTreeMap<_, _> = before.iter().chain(after).collect();
     let main = every.keys().next().copied();
     let told = every.iter().filter_map(|(&id, thread)| {
@@ -184,20 +196,27 @@ fn ran(before: &Threads, after: &Threads) -> String {
         };
         let name = match &*thread.name {
             _ if Some(id) == main => "main",
-            "" => "unnamed",
+            "" => UNNAMED,
             name => name,
         };
-        Some(format!("{name} {id}: {what}"))
+        Some((name, format!("{id}: {what}")))
     });
-    told.collect::<Vec<_>>().join("; ")
+    told.collect()
 }
 
 /// Waits until nothing of the process `pid` ran for `long` in a row, which must begin by `latest`:
 /// how many threads it has then, or why not. What ran meanwhile is written.
+///
+/// Past `latest`, it is still too where the ticks of Apple's `FramePacing` alone ran for `long`, a row
+/// that began by then: threads without a name, in half of the looks at most, while an image is
+/// [in flight](image_in_flight).
 fn still(pid: i32, long: Duration, latest: Instant) -> Result<usize, String> {
     let start = Instant::now();
     let mut before = threads(pid);
-    let mut since = Instant::now();
+    let mut since = start;
+    // Since when nothing but threads without a name ran, and of the looks from then on, how many there
+    // were and in how many some did.
+    let (mut alone, mut looks, mut ticks) = (start, 0, 0);
     loop {
         if before.is_empty() {
             return Err("it ended".to_owned());
@@ -205,18 +224,43 @@ fn still(pid: i32, long: Duration, latest: Instant) -> Result<usize, String> {
         std::thread::sleep(LOOK);
         let read = Instant::now();
         let after = threads(pid);
-        if after != before {
-            let ran = ran(&before, &after);
-            println!("  ran after {:.1?}: {ran}", start.elapsed());
-            if read > latest {
-                return Err(format!("not {long:?} without a thread that ran, {ran}"));
+        looks += 1;
+        if after == before {
+            if read.duration_since(since) >= long {
+                return Ok(before.len());
             }
-            before = after;
-            since = Instant::now();
-        } else if read.duration_since(since) >= long {
-            return Ok(before.len());
+            continue;
         }
+        let ran = ran(&before, &after);
+        if ran.iter().all(|&(name, _)| name == UNNAMED) {
+            ticks += 1;
+        } else {
+            (alone, looks, ticks) = (read, 0, 0);
+        }
+        let ran = ran.into_iter().map(|(name, what)| format!("{name} {what}"));
+        let ran = ran.collect::<Vec<_>>().join("; ");
+        println!("  ran after {:.1?}: {ran}", start.elapsed());
+        let waited = read.duration_since(alone) >= long;
+        if alone > latest || (read > latest && waited) {
+            if alone <= latest && 2 * ticks <= looks && image_in_flight(pid) {
+                println!("  still, but for {ticks} ticks of FramePacing's, an image in flight");
+                return Ok(after.len());
+            }
+            return Err(format!("not {long:?} without a thread that ran, {ran}"));
+        }
+        before = after;
+        since = read;
     }
+}
+
+/// Whether Apple's `FramePacing`, within the process `pid`, still counts an image that was given to
+/// show as in flight, by the objects that the system's `heap` finds there: on macOS 26, it ticks until
+/// Core Animation says what became of the last one, some 30 s after it was given, or never.
+fn image_in_flight(pid: i32) -> bool {
+    let heap = Command::new("heap").arg(pid.to_string()).output();
+    heap.is_ok_and(|heap| {
+        String::from_utf8_lossy(&heap.stdout).contains("FPInFlightDrawableLifetime")
+    })
 }
 
 fn microseconds(nanoseconds: u64) -> String {
@@ -955,23 +999,27 @@ fn park_mouse() {
 /// itself, however late it is let begin, and one that ended.
 #[test]
 fn a_program_that_wakes_by_itself_is_not_at_rest() {
-    let watched = |script: &str| {
-        let mut shell = Command::new("sh")
-            .args(["-c", script])
+    let watched = |command: &[&str]| {
+        let mut program = Command::new(command[0])
+            .args(&command[1..])
             .stdin(Stdio::piped())
             .spawn()
-            .expect("a shell starts");
+            .expect("the program starts");
         let latest = Instant::now() + Duration::from_secs(4);
-        let found = still(shell.id().cast_signed(), Duration::from_secs(2), latest);
-        let _ = shell.kill();
-        shell.wait().expect("the shell ends");
+        let found = still(program.id().cast_signed(), Duration::from_secs(2), latest);
+        let _ = program.kill();
+        program.wait().expect("the program ends");
         found
     };
-    assert_eq!(watched("read line"), Ok(1));
-    let woke = watched("while sleep 1; do :; done").expect_err("it wakes each second");
+    assert_eq!(watched(&["sh", "-c", "read line"]), Ok(1));
+    let woke = watched(&["sh", "-c", "while sleep 1; do :; done"]).expect_err("each second");
     assert!(woke.contains("main"), "{woke}");
     // It ends while it is watched: nothing is left to run.
-    assert!(watched("sleep 1").is_err());
+    assert!(watched(&["sh", "-c", "sleep 1"]).is_err());
+    // As a worker of the system's does, but no image is in flight.
+    let ticks = "threads->create(sub { sleep 1 while 1 })->detach; <STDIN>";
+    let woke = watched(&["perl", "-Mthreads", "-e", ticks]).expect_err("each second, beside");
+    assert!(woke.contains(UNNAMED) && !woke.contains("main"), "{woke}");
 }
 
 #[test]
@@ -1263,8 +1311,11 @@ fn the_program_fills_the_display_with_its_window_zooms_and_minimizes_it() {
     example.framed("not restored at once", |frame| frame == opened);
     // A slow machine takes none within one of the five changes, not within all.
     assert!(captures >= 5, "{captures} captures within the changes");
+    // Each change hides the window for half a second and more, while nothing can be drawn. Where a
+    // return follows the way there at once, an image of the size that it goes back to parts the two.
     let gap = example.longest_gap(started);
     println!("asked: {} ms at most between two frames", gap.as_millis());
+    assert!(gap < Duration::from_secs(1), "no frame for {gap:?}");
 
     let minimize = |example: &mut Example| {
         example.command("minimize", "minimizing");
