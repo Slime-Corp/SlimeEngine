@@ -950,6 +950,12 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A canvas holds at most as many items as its store, a storage buffer or a texture, fewer in a texture on a device whose textures are small, as WebGL2's (`CanvasRenderer::max_items`).
   The interface's budget is checked on the RX 6900 XT alone, through ADR-0114's ratios.
   Writing a canvas's items into its buffer costs the CPU in proportion to their number, item by item ([`docs/measurements.md`](measurements.md), M6b.3a): 100,000 items made in 3.1 ms and written in 2.9 ms, one written alone in 1.2 µs ([M6d.4a](measurements.md#m6d4a-the-canvass-prototype)); followed at uwui's first stage, whose drawing keeps the items across frames and writes what changed ([ADR-0243](adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md)).
+- **The canvas drawn with Direct3D 12 itself has run on Windows' renderer on the processor alone** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  CI's Windows machine has no graphics card: no driver of one has drawn it, and its speed and its memory are not measured.
+  A card reads each draw's items from the machine's memory, where Vulkan's path may take some of the card's own that the processor writes: Direct3D 12 gives that on newer systems alone, and the path does not ask for it.
+  The shader's programs come from FXC, which runs on Windows alone: who changes the shader elsewhere takes them from what CI publishes when its test fails.
+  No test refuses the mapping of a buffer that was made: the device that stands in refuses the device's own calls.
+  Followed when uwui's desktop host draws its windows on Windows with it, wgpu leaving then.
 - **`uwui-render` reads its error scopes at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `uwui-render` then knows no error: memory that runs out, or a shader refused, goes unreported there.
   Followed at the web's trial, where uwui draws in a browser ([`stage-6d.md`](stage-6d.md#stage-6d--uwui-leaves-the-engine)).

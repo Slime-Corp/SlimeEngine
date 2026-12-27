@@ -8,6 +8,10 @@
 *.jpg binary
 *.jpeg binary
 *.meta text eol=lf
+# The canvas's shader for Direct3D 12: its programs, which a test compares byte for byte, and the
+# HLSL that they come from, which its writer gives the same bytes on every platform.
+*.dxbc binary
+*.hlsl text eol=lf
 # The fonts of uwui's tests, which hold binary tables.
 *.ttf binary
 *.otf binary

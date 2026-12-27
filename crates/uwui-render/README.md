@@ -4,11 +4,12 @@ uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images 
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
 [ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, or its
-canvas alone with Vulkan itself ("Features", below). With wgpu, its host gives it a device, its
-queue and an encoder that it records its passes into and that the host submits, as egui-wgpu takes
-them ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The
-engine lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s
-guarded door.
+canvas alone with Vulkan or Direct3D 12 themselves ("Features", below). With wgpu, its host gives it
+a device, its queue and an encoder that it records its passes into and that the host submits, as
+egui-wgpu takes them
+([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The engine
+lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s guarded
+door.
 
 ## Features
 
@@ -20,12 +21,28 @@ then, a feature brings each path, and the two can be built together:
 - `vulkan`, off by default: the module `vulkan`, which draws the canvas with Vulkan itself. The
   crate then builds without wgpu, by `--no-default-features --features vulkan`. Display lists, with
   the glyphs' atlas, and a shader replaced while the program runs are wgpu's alone.
+- `d3d12`, off by default: the module `d3d12`, which draws the canvas with Direct3D 12 itself, on
+  Windows, with or without wgpu in the build too. Elsewhere it brings nothing: alone there, the crate
+  holds the canvas and nothing that draws it.
 - `gles`: wgpu's GL backend, for the tests alone.
 
 What a canvas is and how its items become bytes, runs of one image and a frame's values is written
 once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu, and
 `src/vulkan.rs` with Vulkan, by the same shader: with Vulkan, `build.rs` turns it from WGSL into
 SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program.
+
+`src/d3d12.rs` draws it with Direct3D 12, by the same shader again, which Windows' compiler, FXC,
+alone makes into what every device reads (DXBC). That compiler runs on Windows only, so its two
+programs are kept in the repository, beside the HLSL that they come from, which naga writes from the
+WGSL: `src/d3d12/canvas.hlsl`, `canvas.vs.dxbc` and `canvas.ps.dxbc`. After a change of the shader,
+one command writes them again, the HLSL on any system, the programs on Windows:
+
+```sh
+cargo test -p uwui-render --test shaders_d3d12 -- --ignored
+```
+
+The other tests of that file say whether the three files are still what their sources give; CI's
+Windows job publishes the programs that it made when they differ.
 
 ## Role
 
@@ -62,6 +79,9 @@ SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the pr
   draw reads until its host says that the GPU has finished its frame: a steady frame allocates no
   memory of the GPU's, and the renderer never waits. The rustdoc of the module `vulkan` is the
   contract: who submits, who waits, when memory is used again, and what the host keeps.
+- With Direct3D 12, does the same with its host's command lists. The rustdoc of the module `d3d12` is
+  the contract, with the states of the resources, how a target is made, what a draw leaves set in the
+  command list, and where it differs from Vulkan's.
 - With wgpu, checks what it creates in error scopes of its own: memory that runs out for its
   buffers, textures and queries is its `Error`, and so is a shader or a pipeline refused, the
   pipeline it had kept; wgpu gives the device up when memory runs out for its other objects, which
@@ -108,12 +128,15 @@ SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the pr
   into the command buffer of a `vulkan::DrawContext`, which numbers the host's frame and says the
   last one that the GPU finished; `abandon(frame)` takes back a frame that is never submitted. All
   three are `unsafe`: Vulkan checks nothing of what a host gives.
+- `d3d12::CanvasRenderer` has the same three functions, on a `d3d12::LentDevice`, the pointer of the
+  host's `ID3D12Device` and the frequency of its queue's timestamps; its `DrawContext` holds a command
+  list, its `Target` a resource, and its images are descriptors that the draw copies.
 
 ## A lost device
 
 With Vulkan, the driver tells the host, which submits, and the renderer where it asks for an object:
-`Error::DeviceLost`. With either interface, the host drops the renderer and makes another on a new
-device.
+`Error::DeviceLost`. With Direct3D 12, each draw asks the device, and gives the same error. With any
+interface, the host drops the renderer and makes another on a new device.
 
 wgpu cannot be asked whether a device is lost, and `uwui-render` sets no callback to learn it: its
 host does. On a lost device, wgpu makes invalid objects without a word, and drops the errors of the
@@ -127,7 +150,7 @@ ignores them once the device is lost, as `tests/common/mod.rs` does.
 ## Tests
 
 The tests draw on a bare device that they open themselves, as a host that is not the engine does.
-The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same expected values:
+The canvas's tests, `tests/canvas/mod.rs`, run on every interface, with the same expected values:
 
 - `tests/canvas_wgpu.rs` holds them on wgpu, whose device `tests/common/mod.rs` opens, its requests
   read with a waker that does nothing, beside what wgpu's path alone has: a shader replaced, a lost
@@ -139,8 +162,15 @@ The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same
   installed, it checks every call, its synchronization included, and any message fails the test;
   `scripts/check.sh` names its folder to the loader by `VK_ADD_LAYER_PATH`, from the development
   shell's `SLIME_VULKAN_LAYERS`;
-- `tests/canvas_both.rs` draws every kind of item on both, compares the bytes, and says how many
-  differ: none on lavapipe.
+- `tests/canvas_both.rs` draws every kind of item with wgpu and with Vulkan, compares the bytes, and
+  says how many differ: none on lavapipe;
+- `tests/canvas_d3d12.rs` holds them on Direct3D 12, on Windows, whose device
+  `tests/common/on_d3d12.rs` opens, beside its contract's, as Vulkan's: `tests/common/refusals_d3d12.rs`
+  is a device that refuses each call in turn; and a device is removed on purpose. They need Direct3D's
+  debug layer, which Windows installs with its optional feature "Graphics Tools", and fail without it:
+  it checks every call, and what the shaders read as they run (its GPU-based validation), and any
+  message, a warning too, fails the test. `tests/canvas_both_d3d12.rs` compares the images with
+  wgpu's on Direct3D 12.
 
 `tests/drawing.rs` draws display lists with wgpu: texts in every writing system, a tree of elements,
 and a lost device. The engine's bridge draws through the door in `slime-app`'s tests.
@@ -148,6 +178,7 @@ and a lost device. The engine's bridge draws through the door in `slime-app`'s t
 ```sh
 cargo test -p uwui-render --features vulkan                        # both paths
 cargo test -p uwui-render --no-default-features --features vulkan  # Vulkan without wgpu
+cargo test -p uwui-render --no-default-features --features d3d12   # Direct3D 12 without wgpu, on Windows
 ```
 
 wgpu's device takes every limit its adapter offers, or WebGL2's when `UWUI_RENDER_LIMITS=webgl2`,
@@ -169,7 +200,8 @@ encoded into sRGB as an sRGB target mixes them; thiserror, which derives its err
 its `wgpu` feature, wgpu, the workspace's version and features, the GPU it draws with and whose
 textures hold the atlas, and etagere, which places the glyphs in the atlas. With its `vulkan`
 feature, ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns
-the shader into SPIR-V.
+the shader into SPIR-V. With its `d3d12` feature, on Windows, windows, the names of Direct3D 12's
+interfaces.
 
 ## Must not
 
@@ -178,6 +210,6 @@ the shader into SPIR-V.
   checks it ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
 - With wgpu, set a callback or a handler on the device it is given, poll it, submit work, or keep
   the device, its queue or a view of a target from one draw to the next.
-- With Vulkan, open the library, a device or a window, submit, wait for the GPU, or show a type of
-  ash's in its public interface: raw handles alone cross
+- With Vulkan or Direct3D 12, open the library, a device or a window, submit, wait for the GPU, or
+  show a type of ash's or windows' in its public interface: raw handles and pointers alone cross
   ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).

@@ -3,14 +3,24 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 
-#[cfg(not(any(feature = "wgpu", feature = "vulkan")))]
+#[cfg(not(any(feature = "wgpu", feature = "vulkan", feature = "d3d12")))]
 compile_error!(
-    "uwui-render draws with wgpu or with Vulkan: turn on its feature `wgpu` or `vulkan`"
+    "uwui-render draws with wgpu, with Vulkan or with Direct3D 12: turn on its feature `wgpu`, \
+     `vulkan` or `d3d12`"
 );
 
 #[cfg(feature = "wgpu")]
 mod atlas;
+#[cfg_attr(
+    not(any(feature = "wgpu", feature = "vulkan", all(feature = "d3d12", windows))),
+    expect(
+        dead_code,
+        reason = "`d3d12` alone draws on Windows alone: no renderer reads it here"
+    )
+)]
 pub mod canvas;
+#[cfg(all(feature = "d3d12", windows))]
+pub mod d3d12;
 #[cfg(feature = "wgpu")]
 mod display_list;
 mod error;
@@ -48,5 +58,7 @@ mod threads {
         }
         #[cfg(feature = "vulkan")]
         send_and_sync::<vulkan::CanvasRenderer>();
+        #[cfg(all(feature = "d3d12", windows))]
+        send_and_sync::<d3d12::CanvasRenderer>();
     }
 }
