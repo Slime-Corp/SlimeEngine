@@ -375,6 +375,8 @@ def use(program, log):
         focused = lambda: about.get_state_set().contains(Atspi.StateType.FOCUSED)
         until("the focus on *About*", focused)
         print("focus: told")
+    else:
+        print("focus: not checked, no compositor gave the window the keyboard")
 
     # A field given a value, which the example reads as committed; a secret, never spelled.
     entry = until("the field", lambda: find(app, "entry", "name"))
@@ -397,25 +399,10 @@ def use(program, log):
         if any("hunter2" in each for each in said):
             fail(f"a {node.get_role_name()} spells the secret")
 
-    # At rest while it is read, then its title, which asks no frame where the compositor draws it.
+    # At rest while it is read; then a notification that comes after a rest longer than it shows is
+    # said as it comes, without its button.
     example.rests("while it is read")
-    example.command("title Another title", "naming the window")
-    until("the window's new title", lambda: windows(app) == ["Another title"])
-
-    # A dialog, modal; its button gone once pressed: an ask that names it does nothing.
-    press(app, "About")
-    dialog = until("the dialog", lambda: find(app, "dialog", "about"))
-    if not dialog.get_state_set().contains(Atspi.StateType.MODAL):
-        fail("the dialog is not told modal")
-    close = until("its button", lambda: find(dialog, "button", "Close"))
-    Atspi.Action.do_action(close, 0)
-    until("the dialog closed", lambda: find(app, "dialog", "about") is None)
-    try:
-        Atspi.Action.do_action(close, 0)
-    except GLib.Error:
-        pass
-
-    # A notification is said as it comes, without its button.
+    time.sleep(4.0)
     said = []
     listener = Atspi.EventListener.new(lambda event: said.append(event.any_data))
     listener.register("object:announcement")
@@ -430,6 +417,24 @@ def use(program, log):
     if [str(each) for each in said] != ["Saved"]:
         fail(f"the notification is said {said}")
     listener.deregister("object:announcement")
+
+    # Its title, which asks no frame where the compositor draws it: a zero character in it, which
+    # D-Bus refuses, would take the whole program off the bus.
+    example.command("title Another\0title", "naming the window")
+    until("the window's new title", lambda: windows(app) == ["Another title"])
+
+    # A dialog, modal; its button gone once pressed: an ask that names it does nothing.
+    press(app, "About")
+    dialog = until("the dialog", lambda: find(app, "dialog", "about"))
+    if not dialog.get_state_set().contains(Atspi.StateType.MODAL):
+        fail("the dialog is not told modal")
+    close = until("its button", lambda: find(dialog, "button", "Close"))
+    Atspi.Action.do_action(close, 0)
+    until("the dialog closed", lambda: find(app, "dialog", "about") is None)
+    try:
+        Atspi.Action.do_action(close, 0)
+    except GLib.Error:
+        pass
 
     # A second window, closed as it is read: it leaves nothing on the bus but its own object.
     example.command("window", "opened window 1")

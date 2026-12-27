@@ -657,6 +657,13 @@ impl<A: App> Host<A> {
             return Ok(Control::Exit);
         };
         let now = layer.now();
+        // What the application does counts from now, though a rest left the last frame long ago; what
+        // the person did, from when they did it: a press that waited behind a long frame is judged
+        // at its own time.
+        let first_input = inputs.iter().map(|(time, ..)| time.at).min();
+        session
+            .ui
+            .set_now(first_input.map_or(now, |first| first.min(now)));
         let mut acts = Vec::new();
         for (window, part) in told {
             let WindowHappened {
@@ -785,6 +792,7 @@ impl<A: App> Host<A> {
             let served = &mut self.served;
             give(session, layer, served, now, (window, target), (time, input));
         }
+        session.ui.set_now(now);
         // What the person did through a screen reader, as their other input: before the agents',
         // so that what they answered or stopped holds for what an agent asks at the same turn.
         for (window, actions) in acts {

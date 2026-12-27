@@ -60,8 +60,8 @@ impl Ui {
     /// and the frame tells this one as given ([`FrameStats::shown`](super::FrameStats::shown)). A
     /// target given no time yet reads the interface's time.
     ///
-    /// The interface's time is the latest that the host gave, of any target's frame or of an event
-    /// ([`Event::time`](crate::host::Event::time)), and never goes back: what waits, the pointer's
+    /// The interface's time is the latest that the host gave, of any target's frame, of an event
+    /// ([`Event::time`](crate::host::Event::time)) or by [`Ui::set_now`], and never goes back: what waits, the pointer's
     /// rest and the notifications, counts on it. Until a host gives a time, it is the clock's zero:
     /// a host gives one before it adds what waits, which would otherwise wait from zero and end at
     /// the first time given. A target removed ([`Ui::remove_target`]) takes none.
@@ -78,11 +78,13 @@ impl Ui {
         self.now = self.now.max(shown.at);
     }
 
-    /// The interface's time is `now`, on the host's clock, though neither a frame nor an event says
-    /// it: a host gives it before it does what a person asked by another way, a screen reader's,
-    /// which would otherwise count from the last frame, that a rest left long ago, and find what
-    /// waits half a second ([`Element::guarded`](super::Element::guarded)) waiting still. It never
+    /// Gives the interface the time `now`, on the host's clock, without a frame or an event. It never
     /// goes back.
+    ///
+    /// An interface at rest has the time of its last frame, which may be long past. A host gives it
+    /// the time before what comes then without an event: the program's own step, whose notification
+    /// would otherwise end before it shows, and what a person does through a screen reader, which
+    /// what waits half a second ([`Element::guarded`](super::Element::guarded)) would refuse.
     pub fn set_now(&mut self, now: Instant) {
         self.now = self.now.max(now);
     }

@@ -80,7 +80,7 @@
 //!   `uncloak` shows it again (`DWMWA_CLOAK`): `cloaking`, `uncloaking`.
 //!
 //! `--panic-in start` panics in its start, before it writes `started`; `--panic-in stop`, in its
-//! stop, before it writes `stopped`.
+//! stop, before it writes `stopped`. `--full-screen` opens its window over the whole display.
 
 use std::error::Error;
 use std::io::BufRead;
@@ -161,6 +161,8 @@ struct Application {
     copies_last: Option<String>,
     /// The call that panics, `start` or `stop`, with `--panic-in`.
     panic_in: Option<String>,
+    /// Whether its window opens over the whole display, with `--full-screen`.
+    opens_full_screen: bool,
     asks: Asks,
     /// The window's size and whether it fills the display, as the last step saw them.
     seen: Option<([u32; 2], bool)>,
@@ -201,9 +203,14 @@ struct Buttons {
 }
 
 impl App for Application {
-    fn start(&mut self, ui: &mut Ui, _: &mut Windows) -> Result<(), Box<dyn Error>> {
+    fn start(&mut self, ui: &mut Ui, windows: &mut Windows) -> Result<(), Box<dyn Error>> {
         if self.panic_in.as_deref() == Some("start") {
             panic!("the application was made to panic in its start");
+        }
+        if self.opens_full_screen
+            && let Some(window) = windows.get_mut(TargetId::MAIN)
+        {
+            window.set_fullscreen(true);
         }
         self.rows = (1..=40).map(|row| format!("Row {row}")).collect();
         self.root = Some(ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| {
@@ -936,9 +943,12 @@ fn main() {
             argument.eq("--panic-in").then(|| given.next()).flatten(),
         ) {
             ("--commands", _) => application.commands = Commands::Asked,
+            ("--full-screen", _) => application.opens_full_screen = true,
             (_, Some(call @ ("start" | "stop"))) => application.panic_in = Some(call.to_owned()),
             _ => {
-                eprintln!("usage: application [--commands] [--panic-in start|stop]");
+                eprintln!(
+                    "usage: application [--commands] [--full-screen] [--panic-in start|stop]"
+                );
                 std::process::exit(2);
             }
         }

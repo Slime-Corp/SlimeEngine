@@ -337,7 +337,11 @@ fn a_screen_reader_reads_the_application_and_acts_in_it() {
     close.press().expect("pressed");
     told(&example, "window 1 closed");
     let _ = close.press();
-    assert_ne!(close.name(), "Another title");
+    assert_eq!(
+        close.name(),
+        "",
+        "a window that is gone still names its button"
+    );
 
     // The device and the surface lost: still read, and used.
     example.command("lose device", "losing the device");
@@ -458,10 +462,12 @@ fn the_application_ends_while_it_is_read() {
     for round in 0..3 {
         let example = Example::start("reader-end", &[]);
         let window = window_of(example.pid()) as isize;
+        let (reading, began) = std::sync::mpsc::channel();
         let reads = std::thread::spawn(move || {
             let client = Client::new();
             let window = window as HWND;
             client.find(window, UIA_ButtonControlTypeId, "Add");
+            let _ = reading.send(());
             let mut read = 0;
             // Until the window is gone, and no longer the program's.
             while let Ok(elements) = client.elements(window)
@@ -474,7 +480,8 @@ fn the_application_ends_while_it_is_read() {
             }
             read
         });
-        std::thread::sleep(Duration::from_millis(500 + 137 * round));
+        began.recv_timeout(2 * PATIENCE).expect("the client reads");
+        std::thread::sleep(Duration::from_millis(137 * round));
         example.close();
         let (code, last) = example.ended_with();
         assert_eq!(code, Some(0), "it ended with {last:?}, read");
@@ -483,4 +490,26 @@ fn the_application_ends_while_it_is_read() {
             reads.join().expect("the client")
         );
     }
+}
+
+/// A window that fills its display before it shows: a reader that comes later is told which element
+/// holds the focus.
+#[test]
+fn a_window_opened_over_the_whole_display_tells_its_focus() {
+    let mut example = Example::start("reader-full", &["--commands", "--full-screen"]);
+    let window = window_of(example.pid());
+    let client = Client::new();
+    example.command("focus main/window/bar/about", "focusing");
+    let about = client.find(window, UIA_ButtonControlTypeId, "About");
+    assert!(
+        // SAFETY: a call without arguments.
+        within(PATIENCE, || unsafe { GetForegroundWindow() } == window),
+        "the window never came to the foreground: {}",
+        foreground()
+    );
+    assert!(
+        within(PATIENCE, || about.focused()),
+        "*About* holds the focus, and is not told so"
+    );
+    ends(example);
 }

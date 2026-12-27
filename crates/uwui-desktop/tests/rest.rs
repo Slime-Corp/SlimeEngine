@@ -115,6 +115,11 @@ const STILL: Duration = Duration::from_secs(1);
 /// How long it may take to come to rest: its first frames, on a GPU of the CPU.
 const SETTLE: Duration = Duration::from_secs(60);
 
+/// A session bus that nothing serves: the developer's screen reader, if one runs, neither reads the
+/// example nor wakes it. Without an address, D-Bus would find the session's by its runtime folder.
+/// `scripts/screen-reader-check.sh` gives the example a bus of its own.
+const NO_BUS: &str = "unix:path=/nonexistent/uwui-tests-no-bus";
+
 /// Each thread's switches and time on the processor, by its id.
 type Threads = BTreeMap<u32, (u64, u64)>;
 
@@ -551,9 +556,7 @@ impl Example {
             .env("WAYLAND_DEBUG", "client")
             .env("XDG_ACTIVATION_TOKEN", token)
             .env("XDG_STATE_HOME", state)
-            // The developer's screen reader, if one runs, neither reads the example nor wakes it:
-            // scripts/screen-reader-check.sh gives one of its own.
-            .env_remove("DBUS_SESSION_BUS_ADDRESS")
+            .env("DBUS_SESSION_BUS_ADDRESS", NO_BUS)
             .stdout(Stdio::piped())
             .stderr(log_file)
             .spawn()
@@ -1699,7 +1702,7 @@ fn the_blank_window_presents_its_first_image_and_ends_on_a_signal() {
         Command::new(&blank)
             .env("UWUI_TRACE", &trace)
             .env("XDG_STATE_HOME", &directory)
-            .env_remove("DBUS_SESSION_BUS_ADDRESS")
+            .env("DBUS_SESSION_BUS_ADDRESS", NO_BUS)
             .stdout(Stdio::null())
             .spawn()
             .expect("the blank window starts"),
