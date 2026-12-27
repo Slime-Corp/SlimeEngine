@@ -137,7 +137,8 @@ The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same
   Vulkan can refuse, refused in turn by functions that stand in for the driver's
   (`tests/common/refusals.rs`). Where Vulkan's validation layer, `VK_LAYER_KHRONOS_validation`, is
   installed, it checks every call, its synchronization included, and any message fails the test;
-  `VK_ADD_LAYER_PATH` names the folder of a layer installed elsewhere than the loader looks;
+  `scripts/check.sh` names its folder to the loader by `VK_ADD_LAYER_PATH`, from the development
+  shell's `SLIME_VULKAN_LAYERS`;
 - `tests/canvas_both.rs` draws every kind of item on both, compares the bytes, and says how many
   differ: none on lavapipe.
 
