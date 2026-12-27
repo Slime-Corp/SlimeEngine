@@ -5720,7 +5720,8 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
   [what the web asks of Pluto](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md) is there too. Where a
-  fix that the engine needs before its port is written, and how uwui's GPU time is judged before Stage 2.
+  fix that the engine needs before its port is written, and how uwui's GPU time is judged before Stage 2. The size
+  of the five effects that Pluto takes from Stage 2 into Stages 4 and 5, estimated at 6 milestones.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
   components ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md));
