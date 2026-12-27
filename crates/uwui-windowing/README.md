@@ -11,8 +11,8 @@ through `objc2`'s bindings
 [ADR-0311](../../docs/adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md),
 [ADR-0317](../../docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
 [ADR-0342](../../docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md)).
-Its name is provisional, until M6d.10a names uwui's crates; it leaves with uwui at M6d.11, under
-MIT OR Apache-2.0, and becomes a crate that others use after uwui's 1.0, when the engine moves
+It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
+([ADR-0407](../../docs/adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)), and becomes a crate that others use after uwui's 1.0, when the engine moves
 onto it.
 
 ## Role
@@ -256,7 +256,8 @@ Windows' keyboard, on layouts that the tests write: dead keys, AltGr and its Con
 keys, the repeats, the scan codes' exceptions, a program's characters and their surrogates, the
 keys that Windows tells by their release alone, text without a press, Alt+Space and Alt+F4, the
 focus, the modifiers, and the keys found up at a turn; and the translation of macOS's mouse, a drag
-past the window's edge, a release that never came, Control's button. On Linux, it runs the
+past the window's edge, a release that never came, Control's button, a window that closes once
+macOS has ended its drag. On Linux, it runs the
 keyboard's, on layouts that libxkbcommon compiles from its rules, and the translation of the
 compositor's pointer, touch and keyboard events, without a compositor, each given to its window,
 a configure's states and the compositor's capabilities read, a frame's regions and its image

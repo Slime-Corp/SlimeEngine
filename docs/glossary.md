@@ -225,7 +225,7 @@ carried through *signals*, layers and tasks, where *origin* names who did one ac
 built yet ([ADR-0403](adr/0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md)).
 
 **Channel for agents.** uwui's link between a running program and the tools that drive it,
-`uwui-channel`: the program's listener at a Unix socket or a named pipe of the user's own, and the
+`uwui-channel`, renamed `uwui-agent-channel` as it leaves: the program's listener at a Unix socket or a named pipe of the user's own, and the
 tool's client, carrying the session of uwui's *core for agents*. The *development channel* is it,
 with the engine's *families*
 ([ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
@@ -570,7 +570,8 @@ the level's.
 the call that starts the application, chooses the host for the platform, and stands above uwui's
 core, its renderer, its components and the core's look. Another look is a crate beside it. The
 engine and libraries of components depend on the core, never on it. Decided, built in uwui's first
-stage ([ADR-0226](adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)).
+stage as `uwui-app` ([ADR-0226](adr/0226-an-application-started-in-one-call-each-root-given-its-look.md),
+[ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)).
 
 **Face (font).** One font of a font file, at one point of its variations, a variable font's
 weight among them: what draws a run of *glyphs* ([ADR-0136](adr/0136-the-interfaces-text.md)).
@@ -2306,9 +2307,9 @@ stays. A program gives it as `uwui::preferences::Preferences`, with less motion.
 **uwui.** The owner's UI framework, the base of the engine's interfaces and of *applications*: a
 retained tree of elements, its layout, text, input and widgets, embedded in a *host (uwui)*
 that calls it ([ADR-0132](adr/0132-the-engines-ui-framework.md),
-[ADR-0181](adr/0181-uwuis-scope.md)). Its crates are `uwui`, `uwui-accesskit`, `uwui-agent`,
-`uwui-render`, `uwui-kdl` and `uwui-macros` ([ADR-0179](adr/0179-the-framework-named-uwui.md));
-they move to a repository of their own at Stage 6d.
+[ADR-0181](adr/0181-uwuis-scope.md)). Its crates, all named `uwui` or `uwui-…`
+([ADR-0179](adr/0179-the-framework-named-uwui.md)), move to a repository of their own at Stage 6d:
+[ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) lists them.
 
 **Value (reflection).** A reflected value as plain data, without its Rust type: booleans, integers,
 floats of either width, text, structs, enums, options, lists, references to assets and entities

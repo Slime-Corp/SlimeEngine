@@ -2,7 +2,8 @@
 
 - Status: Accepted; supersedes in part [0181](0181-uwuis-scope.md) (what leaves with uwui) and
   [0276](0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md) (`slime-color` among
-  `slime-app`'s re-exports, and the engine's lowest crate following uwui's repository)
+  `slime-app`'s re-exports, and the engine's lowest crate following uwui's repository); superseded in part by
+  [0407](0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) (which crates leave with uwui, and as what)
 - Date: 2026-11-17
 
 ## Context

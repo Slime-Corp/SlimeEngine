@@ -308,6 +308,19 @@ jobs:
       # built twice; one test at a time, for they share the machine's mouse.
       - name: The application in a window
         run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
+      # What the display showed as a test of the windows last captured it, when the example drew, and what
+      # it wrote: some of these tests fail once in many runs, and the machine is discarded.
+      - name: Publish what the windows' tests left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-tests-macos
+          path: |
+            target/tmp/macos-*/captured.bmp
+            target/tmp/macos-*/trace.json
+            target/tmp/macos-*/errors
+          if-no-files-found: ignore
+          retention-days: 14
 
   # What uwui draws with Metal (ADR-0400), checked by Metal's validation, on the same machines as
   # `macos`: all the tests of uwui-render, then what its desktop host asks of Metal.
@@ -369,6 +382,10 @@ jobs:
   # own, as AMD's have, so that the renderer's buffers are managed ones. It has macOS 15, the
   # oldest that uwui supports. Metal validates the calls alone: its validation of shaders stops the
   # program there, on a virtual GPU whose driver gives no argument encoder.
+  # One test at a time: now and then that virtual GPU makes no texture, or no view of one, which the
+  # renderer calls `OutOfMemory`, with most of its memory free. Its driver confuses objects made soon
+  # after others are let go of, from one thread too (https://github.com/athei/mtld3d/issues/477): one
+  # test at a time makes fewer of them in the same time.
   macos-intel:
     runs-on: macos-15-intel
     timeout-minutes: 25
@@ -380,13 +397,13 @@ jobs:
         env:
           MTL_DEBUG_LAYER: 1
           MTL_DEBUG_LAYER_WARNING_MODE: assert
-        run: cargo test -p uwui-render --features metal --locked --no-fail-fast -- --nocapture
+        run: cargo test -p uwui-render --features metal --locked --no-fail-fast -- --nocapture --test-threads=1
       - name: The desktop host's images drawn with Metal
         if: ${{ !cancelled() }}
         env:
           MTL_DEBUG_LAYER: 1
           MTL_DEBUG_LAYER_WARNING_MODE: assert
-        run: cargo test -p uwui-desktop --locked --lib -- --nocapture gpu::metal
+        run: cargo test -p uwui-desktop --locked --lib -- --nocapture --test-threads=1 gpu::metal
 
   # Clippy on Windows, and the programs that CI publishes, built in release and run.
   windows-release:

@@ -460,13 +460,13 @@ impl Captured {
         [4.0, 60.0, 200.0].map(|from_edge| [self.frame.width - from_edge, bar + 300.0])
     }
 
-    /// Of a capture of the whole display, a point too bright for the desktop and the interface, if
-    /// one is, with its pixel.
-    fn bare(&self) -> Option<([f64; 2], [u8; 3])> {
+    /// Of a capture of the whole display, each point by the right edge that is too bright for the
+    /// desktop and the interface, with its pixel.
+    fn bare(&self) -> Vec<([f64; 2], [u8; 3])> {
         let points = [4.0, 60.0, 120.0].map(|from_edge| [self.frame.width - from_edge, 400.0]);
         let points = points.map(|at| (at, self.at(at)));
         let bright = |&(_, pixel): &([f64; 2], [u8; 3])| pixel.iter().any(|side| *side >= 90);
-        points.into_iter().find(bright)
+        points.into_iter().filter(bright).collect()
     }
 }
 
@@ -882,7 +882,7 @@ impl Example {
             let at = start.elapsed().as_millis();
             let captured = self.display();
             let bare = captured.bare();
-            assert!(bare.is_none(), "{what}: {bare:?} {at} ms after, or later");
+            assert!(bare.is_empty(), "{what}: {bare:?} {at} ms after, or later");
             captures.push(at);
         }
         println!("{what}: drawn whole in the captures begun after {captures:?} ms");
@@ -1215,7 +1215,7 @@ fn the_program_fills_the_display_with_its_window_zooms_and_minimizes_it() {
     let opened = example.frame();
     let started = example.frames();
     let desktop = example.display().bare();
-    assert!(desktop.is_none(), "no dark desktop: {desktop:?}");
+    assert!(desktop.is_empty(), "no dark desktop: {desktop:?}");
     let mut captures = 0;
 
     example.command("fill", "filling");

@@ -7,8 +7,13 @@
 //! window's edge too: a pointer that leaves then is told gone once the last button is let go of
 //! outside, as Wayland's and X11's implicit grabs tell it. The primary button with Control is the
 //! secondary one, macOS' custom, until it is let go of, whatever Control became meanwhile.
+//!
+//! [`Drag`] says when the windows that the host let go of may close, which the person may be dragging.
+
+use std::time::Duration;
 
 use slime_input::{ButtonState, MouseButton, Pointer, ScrollDelta};
+use uwui_time::Instant;
 
 use crate::Input;
 
@@ -129,6 +134,51 @@ fn told(button: MouseButton, state: ButtonState) -> Input {
     }
 }
 
+/// How long the windows that the host let go of wait before the next look at what holds them back: the
+/// primary button, whose release macOS may not tell, or their way to full screen.
+pub(crate) const LOOK_AGAIN: Duration = Duration::from_millis(50);
+
+/// How long macOS is given to end its drag of a window, once a look finds the button let go of. It tells
+/// no end of it, and the look may come first: it asks the mouse itself, ahead of the events.
+const DRAG_ENDS: Duration = Duration::from_millis(200);
+
+/// The drag of a window by its title, as looks at the primary button tell it. macOS moves the window by
+/// itself, and one closed meanwhile leaves the application without any event of the mouse. Nothing tells
+/// which window is dragged, nor whether one is: any press counts, but for one that ends before the first
+/// look.
+#[derive(Debug, Default)]
+pub(crate) enum Drag {
+    /// No look found the button held.
+    #[default]
+    None,
+    Held,
+    /// The first look that found the button let go of, after those that found it held.
+    LetGo(Instant),
+}
+
+impl Drag {
+    /// A look at `now` that finds the button `held`: how long to wait for the next, or none where the
+    /// windows may close.
+    pub(crate) fn look(&mut self, held: bool, now: Instant) -> Option<Duration> {
+        if held {
+            *self = Self::Held;
+            return Some(LOOK_AGAIN);
+        }
+        let since = match *self {
+            Self::None => return None,
+            Self::Held => now,
+            Self::LetGo(since) => since,
+        };
+        let left = DRAG_ENDS.saturating_sub(now.saturating_duration_since(since));
+        *self = if left.is_zero() {
+            Self::None
+        } else {
+            Self::LetGo(since)
+        };
+        (!left.is_zero()).then_some(left)
+    }
+}
+
 /// A scroll by `x` and `y`, AppKit's scrolling deltas, above zero to the left and up as the host
 /// counts: in logical pixels where the device is `precise`, a trackpad or a smooth wheel, at
 /// `scale` physical pixels each, else in lines. None for a scroll of nothing, which AppKit gives as
@@ -244,6 +294,25 @@ mod tests {
         // A press told twice.
         mouse.pressed(0, false);
         assert_eq!(mouse.pressed(0, false), None);
+    }
+
+    #[test]
+    fn a_window_closes_once_macos_has_ended_its_drag_not_as_the_button_goes_up() {
+        let at = |millis: u64| Instant::from_nanos(millis * 1_000_000);
+        let mut drag = Drag::default();
+        assert_eq!(drag.look(false, at(0)), None, "no drag");
+        for millis in [0, 50, 1_000] {
+            assert_eq!(drag.look(true, at(millis)), Some(LOOK_AGAIN));
+        }
+        // Counted from the first look that finds the button up, however many a turn of the host adds.
+        assert_eq!(drag.look(false, at(1_050)), Some(DRAG_ENDS));
+        let left = DRAG_ENDS - Duration::from_millis(30);
+        assert_eq!(drag.look(false, at(1_080)), Some(left));
+        // Pressed again: all over.
+        assert_eq!(drag.look(true, at(1_100)), Some(LOOK_AGAIN));
+        assert_eq!(drag.look(false, at(1_150)), Some(DRAG_ENDS));
+        assert_eq!(drag.look(false, at(1_150) + DRAG_ENDS), None);
+        assert_eq!(drag.look(false, at(1_400)), None, "another window, later");
     }
 
     #[test]

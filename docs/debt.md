@@ -980,6 +980,11 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **CI turns off one check of Metal's validation of shaders, how textures are used** (`MTL_SHADER_VALIDATION_TEXTURE_USAGE`, `.github/workflows/ci.yml`): in a virtual Mac on macOS 26, it finds fault with every texture that a shader reads, a right program's included (seen on macOS 26.7.3, not on macOS 15), until Apple mends it.
   On the Mac with Intel's processor, that validation is off whole: its virtual GPU gives no argument encoder, with which the validation begins each pass, and the program stops there without a word (macOS 15.7.9).
   The crate's shader is the same on every Mac, and validated on the two others.
+- **A window that goes to full screen on macOS showed white once** (`the_program_fills_the_display_with_its_window_zooms_and_minimizes_it`, `crates/uwui-desktop/tests/macos.rs`).
+  On GitHub's macOS 26, a capture begun 505 ms after the change found a white point 4 pixels from the display's right edge, as the host still drew with wgpu there. Not diagnosed.
+  A guess, not checked: AppKit gives the window its last size while it still says that the window is hidden, for which the host draws nothing, so that the image of the old size shows within the new one until the change ends.
+  The test now says each white point, and CI publishes what it captured when it fails.
+  Followed in uwui's repository after the move, by CI until then.
 - **The engine draws uwui through wgpu, whose error scopes it reads at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
   uwui itself, which calls the browser's WebGPU by `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
@@ -1325,7 +1330,7 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
 
 A review of 2026-11-16 read the code against what contributors, a change and a failure ask of it; it built and ran nothing, and its counts come from searches.
 Each item below is costlier the longer it waits: more code written on it, or more files in the wild.
-How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md); the rest of uwui's boundary with the engine is M6d.10a2's and M6d.10b's ([`PLAN.md`](PLAN.md#ideas-waiting-for-their-milestone)).
+How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md); its crates and their names are [ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) and [ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md); the rest of uwui's boundary with the engine is M6d.10b's ([`PLAN.md`](PLAN.md#ideas-waiting-for-their-milestone)).
 
 - **A case that uwui gains is told to its own crates by no compiler** ([ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md)).
   uwui's public enumerations are `#[non_exhaustive]`: `uwui-render`, `uwui-accesskit`, the engine and the examples match them with a behaviour for the cases they do not know, nothing drawn, a plain container read.
@@ -1407,7 +1412,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
 - **Outside contributors have no files of their own** ([ADR-0289](adr/0289-a-private-channel-for-vulnerabilities-now-the-rest-when-contributions-open.md)).
   `SECURITY.md` and a template of pull requests exist; a code of conduct and templates of issues come when contributions open.
   Contributions' terms are decided ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)), without the agreement's text or anything that checks it; source files carry no SPDX line.
-  Of uwui's crates, `uwui` alone is kept on crates.io; the others are kept once M6d.10a names them ([ADR-0290](adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md)); the names' policy that ADR-0207 promises before 0.14 is not written.
+  uwui's crates' names are kept on crates.io by versions without code ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); the names' policy that ADR-0207 promises before 0.14 is not written.
   Decisions for the owner; the agreement waits for the lawyer.
 - **The documentation is long, and older rules spread across amendments.**
   About 645,000 words of Markdown; `ARCHITECTURE.md` near 28,000.
