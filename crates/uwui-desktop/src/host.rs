@@ -793,7 +793,7 @@ impl<A: App> Host<A> {
             };
             let ui = &mut session.ui;
             for request in &actions {
-                shown.readers.act(ui, request);
+                shown.readers.act(ui, request, now);
             }
             let window = (window, shown.target);
             if !actions.is_empty() && serve_outputs(ui, layer, &mut self.served, window, now) {

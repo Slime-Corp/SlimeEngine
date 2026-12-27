@@ -78,6 +78,15 @@ impl Ui {
         self.now = self.now.max(shown.at);
     }
 
+    /// The interface's time is `now`, on the host's clock, though neither a frame nor an event says
+    /// it: a host gives it before it does what a person asked by another way, a screen reader's,
+    /// which would otherwise count from the last frame, that a rest left long ago, and find what
+    /// waits half a second ([`Element::guarded`](super::Element::guarded)) waiting still. It never
+    /// goes back.
+    pub fn set_now(&mut self, now: Instant) {
+        self.now = self.now.max(now);
+    }
+
     /// `target`'s record of its frames, made if it had none.
     pub(super) fn frame_record(&mut self, target: TargetId) -> &mut TargetFrame {
         let at = match self.frames.iter().position(|each| each.target == target) {

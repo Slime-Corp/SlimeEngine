@@ -268,9 +268,12 @@ fn a_screen_reader_reads_the_application_and_acts_in_it() {
     let secret = client.find(window, UIA_EditControlTypeId, "secret");
     assert!(secret.secret(), "the secret field is not told as one");
     secret.set("hunter2");
-    assert_eq!(
-        example.asked("holds main/window/fields/secret"),
-        "holds hunter2"
+    // Asked again: the command may come within the turn before.
+    assert!(
+        within(PATIENCE, || example
+            .asked("holds main/window/fields/secret")
+            == "holds hunter2"),
+        "the secret field did not take its value"
     );
     let masked = within(PATIENCE, || {
         secret
@@ -438,6 +441,10 @@ fn a_screen_reader_answers_the_question_about_an_agent() {
         .expect("let in by the person");
     // The mark's button, which says whom it lets go, as `agents::attaching` names it.
     let detach = format!("Detach a test's agent, {}", std::process::id());
+    client.find(window, UIA_ButtonControlTypeId, &detach);
+    // The mark is shown, and the window rests: its buttons take a press half a second later, which
+    // no frame tells.
+    std::thread::sleep(Duration::from_secs(1));
     client.press(window, &detach);
     agents::detached(&agent);
     ends(example);

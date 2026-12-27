@@ -7,6 +7,7 @@
 //! elements out, once one asks for the tree, or once the window's own node changed.
 
 use uwui::host::TargetId;
+use uwui::time::Instant;
 use uwui::tree::Ui;
 use uwui_accesskit::ScreenReaderTree;
 use uwui_accesskit::accesskit::{ActionRequest, Affine, Node, Rect, Role, TreeUpdate};
@@ -76,9 +77,9 @@ impl Readers {
         }
     }
 
-    /// Does what a screen reader asks, as the person's own act.
-    pub(crate) fn act(&self, ui: &mut Ui, request: &ActionRequest) {
-        self.tree.act(ui, request);
+    /// Does what a screen reader asks, as the person's own act at `now`.
+    pub(crate) fn act(&self, ui: &mut Ui, request: &ActionRequest, now: Instant) {
+        self.tree.act(ui, request, now);
     }
 
     /// A frame of the interface ran for the window.

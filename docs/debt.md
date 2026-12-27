@@ -1185,6 +1185,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): uwui's layer catches it, and the change is not announced; the engine's windows, through winit, do not.
   A client of UI Automation that asks an element's box as its window is destroyed can end the program.
   On uwui's desktop host, the end of a motion longer than some 200 ms, in a hidden window, is told at the next ask; while a window's surface is given up, what changes waits.
+  A press that a screen reader makes within the first half second of a guarded element, the agents' question or mark, is left out without a word, as a person's click is, though the element is told enabled.
   macOS' layer serves no screen reader yet: VoiceOver comes with M6d.7d3, after uwui's 1.0.
   Followed at AccessKit's next release for the above; a target's tree grafted into another's, with its first reader, a target drawn in another's image.
 - **uwui's reader of KDL** ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).

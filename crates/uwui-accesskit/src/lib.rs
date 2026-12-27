@@ -54,6 +54,7 @@ use accesskit::{
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::host::TargetId;
+use uwui::time::Instant;
 use uwui::tree::{
     ElementAction, ElementId, FieldText, LayoutDirection, MeaningChanges, MeaningNode,
     MeaningReader, Role, Ui,
@@ -187,7 +188,11 @@ impl ScreenReaderTree {
     /// screen reader may ask on a tree older than the window's last, whose element has moved
     /// since to another window
     /// (`docs/adr/0261-each-reader-of-meaning-its-changes-each-target-its-tree-no-number-on-a-screen-readers-action-m6d5d-cut-in-two.md`).
-    pub fn act(&self, ui: &mut Ui, request: &ActionRequest) {
+    ///
+    /// `now` is the time of the host's clock as it does it, which the interface's moves to
+    /// ([`Ui::set_now`]): what waits half a second for the person counts to it, at rest too.
+    pub fn act(&self, ui: &mut Ui, request: &ActionRequest, now: Instant) {
+        ui.set_now(now);
         // Without its data: the value that a screen reader sets may be a secret.
         tracing::debug!(action = ?request.action, node = request.target_node.0, "a screen reader asks");
         if request.target_tree != TreeId::ROOT {

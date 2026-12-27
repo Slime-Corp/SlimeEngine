@@ -45,7 +45,7 @@ fn window([width, height]: Size) -> Node {
 
 /// Does what `request` asks of `ui` for a window that shows `target`.
 fn act(ui: &mut Ui, target: TargetId, request: &ActionRequest) {
-    ScreenReaderTree::new(target).act(ui, request);
+    ScreenReaderTree::new(target).act(ui, request, Instant::ZERO);
 }
 
 /// The whole of what `ui`'s main target means, through a reader of its own, let go then.
@@ -790,6 +790,36 @@ fn a_guarded_section_waits_for_a_screen_reader_too() {
     }
 }
 
+/// An interface at rest draws nothing, and has no time but the one that the host gives with what
+/// the screen reader asks: the half second of what is guarded passes without a frame.
+#[test]
+fn what_is_guarded_takes_a_screen_readers_press_at_rest_once_its_half_second_has_passed() {
+    let (mut ui, root) = empty();
+    ui.build(root, 1, |children| {
+        children.add("answer", Element::button("Answer").guarded(1), |_| {});
+    });
+    let at = |millis: u64| Instant::from_nanos(millis * 1_000_000);
+    ui.set_frame_shown(TargetId::MAIN, FrameShown::simulated(at(1000)));
+    ui.frame(TargetId::MAIN);
+    let answer = ui.element_by_path("main/answer").expect("built");
+    let changes = whole(&mut ui);
+    let node = changes.nodes.iter().find(|node| node.meaning.id == answer);
+    let number = node.expect("the button").number;
+    let readers = ScreenReaderTree::new(TargetId::MAIN);
+    let click = ActionRequest {
+        action: AccessAction::Click,
+        target_tree: TreeId::ROOT,
+        target_node: NodeId(number),
+        data: None,
+    };
+    readers.act(&mut ui, &click, at(1499));
+    assert!(ui.take_actions().is_empty(), "within its half second");
+    readers.act(&mut ui, &click, at(1500));
+    let pressed = ui.take_actions();
+    assert_eq!(pressed.len(), 1, "{pressed:?}");
+    assert_eq!(pressed[0].element, Some(answer));
+}
+
 #[test]
 fn layers_are_given_with_their_roles_popups_and_descriptions_and_take_a_choice() {
     let (mut ui, root) = empty();
@@ -1145,12 +1175,12 @@ fn a_request_on_another_tree_or_on_another_window_s_element_does_nothing() {
     );
     // The main window's tree takes no request on the other window's button, nor on a tree of
     // another id.
-    main_window.act(&mut ui, &click(go, TreeId::ROOT));
+    main_window.act(&mut ui, &click(go, TreeId::ROOT), Instant::ZERO);
     let elsewhere = TreeId(accesskit::Uuid::from_u128(1));
-    main_window.act(&mut ui, &click(save, elsewhere));
+    main_window.act(&mut ui, &click(save, elsewhere), Instant::ZERO);
     assert!(ui.take_actions().is_empty());
-    other_window.act(&mut ui, &click(go, TreeId::ROOT));
-    main_window.act(&mut ui, &click(save, TreeId::ROOT));
+    other_window.act(&mut ui, &click(go, TreeId::ROOT), Instant::ZERO);
+    main_window.act(&mut ui, &click(save, TreeId::ROOT), Instant::ZERO);
     assert_eq!(ui.take_actions().len(), 2);
 }
 

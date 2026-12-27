@@ -28,7 +28,7 @@ and the engine's `slime-app`, with its `accessibility` feature.
 
 - `ScreenReaderTree::new(target)`: the tree of one window, which shows `target`.
 - Its methods follow the three events of an AccessKit adapter: `tree_requested()`,
-  `act(&mut ui, &request)`, `deactivated(ui)`.
+  `act(&mut ui, &request, now)`, `deactivated(ui)`.
 - `update(ui, window_changed, window)` after each frame of the target: the update to give the
   adapter, none while no screen reader reads. `window` makes the window's node, called only when
   the update holds it.

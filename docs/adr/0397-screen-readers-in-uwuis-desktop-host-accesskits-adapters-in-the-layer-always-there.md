@@ -44,7 +44,9 @@ The owner's decisions of 2026-12-26 are the first, the fourth and the fifth.
 5. **The question about an agent is said at once.** The prompt's first line is an alert, *An agent asks to
    drive* the program, by its name; the names that the agent gives itself are read after it, never announced.
 6. **What a reader does is the person's act**, done after the turn's input and before the agents' requests,
-   so that an answer or a *Detach* holds for what an agent asks at the same turn.
+   so that an answer or a *Detach* holds for what an agent asks at the same turn. It carries the host's time,
+   in the engine's host too: at rest, no frame has told it, and an element guarded for its first half second
+   would refuse the reader for ever.
 
 ## Alternatives considered
 
