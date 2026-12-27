@@ -261,6 +261,7 @@ uwui-render ──▶ uwui, wgpu (a display list drawn through its canvas, with 
 uwui-accesskit ──▶ uwui (its meaning read), accesskit (the tree of screen readers, re-exported)
 
 uwui-desktop ──▶ uwui (the application's interface, given its events and its frames' times),
+                 uwui-accesskit (what its windows give screen readers),
                  uwui-windowing (the platform layer that calls it back), uwui-render, wgpu (its
                  frames drawn on its own device), uwui-agent, uwui-channel (its channel for agents,
                  feature agents), slime-input (what an input method composes), windows-sys and windows (its
@@ -273,7 +274,8 @@ uwui-blank-winit ──▶ winit, wgpu (a blank window, the measure's reference)
 uwui-windowing ──▶ slime-input, uwui-time (its events and their times), wayland-client,
                    wayland-protocols, xkbcommon-dl, x11rb, rustix (Wayland, X11, the keyboard and
                    the loop, on Linux), windows-sys (Win32, on Windows), windows and windows-core
-                   (its input methods' COM interfaces), objc2 and its crates of
+                   (its input methods' COM interfaces), accesskit, accesskit_unix and
+                   accesskit_windows (screen readers, on Linux and Windows), objc2 and its crates of
                    Apple's frameworks, libc (AppKit and the clock, on macOS), ctrlc (the
                    termination signals); neither uwui, uwui-render nor wgpu,
                    and no crate but uwui-desktop depends on it
@@ -2182,6 +2184,20 @@ element above it that means something when it comes, goes, or comes to mean some
 a modal root opened or closed makes its target's next changes whole. No screen reader, no reader
 and no mark; the marks that a reader does not take are kept within a bound, past which its next
 changes are whole.
+
+On uwui's desktop host, every application is read, without a feature
+([ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
+`uwui-windowing` holds the adapter of each window, made before it shows:
+
+```text
+a screen reader begins to read, or      the adapter, from a thread of its own or within the window's
+asks something                          procedure → kept (readers), the loop woken; the adapter shows
+                                        a tree of the window alone meanwhile
+the next turn                           Happened: WindowHappened::reader → uwui-desktop: the actions
+                                        done after the person's input, before the agents' requests;
+                                        Pacing: up to three frames, though the window is hidden
+after the turn's frames                 ScreenReaderTree::update → Layer::update_reader → the adapter
+```
 
 ### Drawing an interface
 

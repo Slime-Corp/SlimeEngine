@@ -1160,11 +1160,10 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A game loses F6 while its interface shows a root that holds an element that can take the focus, and F6 gives a panel's bar the focus first.
   Its look, the editor's, is built into the program: its themes are files of `uwui`, read as the program starts, not from the disk while it runs.
   No check of CI runs a screen reader on it.
-- **Screen readers** ([ADR-0146](adr/0146-screen-readers.md)).
-  No check of CI runs a screen reader nor Windows' UI Automation.
-  CI reads and uses the `interface` example through AT-SPI on Linux ([ADR-0147](adr/0147-the-screen-readers-check-in-ci.md)).
-  The owner checks Orca and Narrator by hand, on the `interface` example and on the `world` example's dev overlay.
-  A modal dialog is not marked modal to screen readers, which find the elements below it taking nothing.
+- **Screen readers** ([ADR-0146](adr/0146-screen-readers.md), [ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
+  No check of CI runs a screen reader itself.
+  CI reads and uses the `interface` example through AT-SPI on Linux ([ADR-0147](adr/0147-the-screen-readers-check-in-ci.md)), and uwui's `application` through AT-SPI and through Windows' UI Automation; the engine's windows are read by no check on Windows.
+  The owner checks Orca and Narrator by hand, on the `interface` example, on the `world` example's dev overlay and on uwui's `application`.
   A label's text gives no runs: a screen reader reads it whole.
   A field of numbers takes no increment or decrement.
   The hover and the press are given to agents, not to screen readers, which AccessKit does not ask.
@@ -1179,7 +1178,15 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A window's title set while the program runs does not reach its node: `slime-app` keeps the title it opened with.
   A host that gives `uwui-accesskit`'s tree another interface leaves the window's reader in the one it left, which keeps it until it goes, of 64 at most; `slime-app`'s presentations give one interface for a run ([ADR-0262](adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md)).
   `deny.toml` ignores three advisories of unmaintained crates that the adapter on Linux brings through zbus 5, zvariant, zbus_names and zvariant_derive, which zbus 6 holds: they go once AccessKit's adapter moves to zbus 6.
-  Followed at [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows), the desktop host's accessibility; a target's tree grafted into another's, with its first reader, a target drawn in another's image.
+  Of AccessKit's adapters, in uwui's desktop host, each to be looked at again at AccessKit's next release:
+  AT-SPI turned off then on within a few milliseconds is seen as one change: the program comes back on the bus without its windows, until it is turned off again.
+  AT-SPI hears neither that a section opens or folds nor what a list to choose from holds ([its issue 824](https://github.com/AccessKit/accesskit/issues/824)); on Linux, a program is named after its executable's file; one object stays on the bus for each window closed while it is read.
+  Its queue to AT-SPI has no bound; its thread ends with the bus, and nothing is read again until the program restarts; the text of a field is compared whole at each change.
+  Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): uwui's layer catches it, and the change is not announced; the engine's windows, through winit, do not.
+  A client of UI Automation that asks an element's box as its window is destroyed can end the program.
+  On uwui's desktop host, the end of a motion longer than some 200 ms, in a hidden window, is told at the next ask; while a window's surface is given up, what changes waits.
+  macOS' layer serves no screen reader yet: VoiceOver comes with M6d.7d3, after uwui's 1.0.
+  Followed at AccessKit's next release for the above; a target's tree grafted into another's, with its first reader, a target drawn in another's image.
 - **uwui's reader of KDL** ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   Random inputs test it in `cargo test`, from a seed; no fuzzer guided by coverage runs on it: `cargo-fuzz` needs a nightly compiler, and `bolero` cannot join the workspace; followed at uwui's first stage, in its CI.
   `Document::normal_form` converts a number in binary, octal or hexadecimal in time quadratic in its length, and its output grows with the square of a node's depth (its rustdoc has the figures): a program that writes a document from outside in its normal form may hang for hours on one number; the documents that uwui writes, from typed values, hold neither.

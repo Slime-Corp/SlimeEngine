@@ -7061,3 +7061,34 @@ CI's jobs on 2026-12-26, on the pull request (`8841c018`) then on `main` (`7e9e8
 | `compositors (x11)` | 16 min 39 s | 18 min 3 s |
 
 All within the limit of 20 minutes. The new tests run in `windows (host)`.
+
+## M6d.8d, screen readers in uwui's desktop host
+
+What AccessKit's adapters, always there, cost the `application` example, on 2026-12-26, before the choice
+to have them always (ADR-0397): two builds of it, without and with, started twelve times each in turn, in
+release.
+
+Linux, Ryzen 7 7800X3D, in a headless sway at 1920x1080 and 240 Hz, drawn by lavapipe, the machine at rest:
+
+| | Start | Memory (Pss) | Threads | Wakes in 5 s at rest |
+|---|---|---|---|---|
+| No session bus | 35.2 → 35.6 ms | 35.5 → 36.2 MB | 36 → 36 | 0 → 0 |
+| A bus, no reader | 35.1 → 35.2 ms | 35.3 → 36.3 MB | 36 → 38 | 0 → 0 |
+| AT-SPI on | 35.0 → 35.4 ms | 35.1 → 37.2 MB | 36 → 38 | 0 → 0 |
+
+Windows, a hosted `windows-2025` on WARP, which tells no speed of a real machine: start 110.8 → 112.9 ms,
+within runs of 103 to 133; private memory 89.9 → 90.9 MB; threads 13 → 21; no processor time in 10 s at rest.
+
+| Build | Linux | Windows |
+|---|---|---|
+| Program, stripped on Linux | 15.5 → 19.3 MB | 14.92 → 15.38 MB |
+| Crates | 141 → 209 | 128 → 133 |
+
+A very large window, its rows all in the tree, in release on the Ryzen 7 7800X3D, one run: what
+`ScreenReaderTree::update` takes to translate, then AccessKit to take in, on the interface's thread:
+
+| Elements | The whole tree, once as a reader comes | One element changed |
+|---|---|---|
+| 1,000 | 0.57 + 0.37 ms | 1.6 + 1.4 µs |
+| 10,000 | 6.6 + 3.5 ms | 3.8 + 3.2 µs |
+| 50,000 | 29.3 + 17.6 ms | 7.4 + 6.6 µs |
