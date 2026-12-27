@@ -587,6 +587,9 @@ with `uwui-render`'s `gles` feature, clippy for Linux and Windows, then its test
 device of WebGL2's limits, its canvas reading its items from a texture, on lavapipe and on Mesa's
 OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
+with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
+drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer
+([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
 `cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
 advisory database, so it needs network access), the list of the sample game's source assets
@@ -641,7 +644,8 @@ no adapter for screen readers ([ADR-0146](docs/adr/0146-screen-readers.md)), no 
 `slime-app`'s bridge and the engine's tests that opens `slime-gfx`'s door to wgpu, and no engine
 crate but `slime-color` among `uwui-render`'s dependencies
 ([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no GL backend of
-wgpu in the workspace's tree but through `uwui-render`'s `gles` feature, no wgpu, windowing
+wgpu in the workspace's tree but through `uwui-render`'s `gles` feature, neither wgpu nor naga in
+`uwui-render`'s tree with Vulkan alone, no wgpu, windowing
 library, uwui nor `slime-input` in the trees of the engine's data layer, from `slime-files` to
 `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
