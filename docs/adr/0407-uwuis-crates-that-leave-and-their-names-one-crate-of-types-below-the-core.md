@@ -2,7 +2,8 @@
 
 - Status: Accepted; supersedes in part
   [0296](0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md) (which
-  crates leave with uwui, and as what)
+  crates leave with uwui, and as what) and [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)
+  (which crates the 1.0 freezes)
 - Date: 2026-12-27
 
 ## Context
@@ -46,7 +47,7 @@ The owner's decisions of 2026-12-27, taken one at a time.
 | `uwui-blank-winit` | none: Track G deletes it. If the move comes first, it leaves too, never published, and is deleted there |
 
 **`uwui-types` holds the types that the core shares with what stands beside or below it,** and nothing else. It
-depends on the standard library alone.
+depends on the standard library alone; its errors are written by hand.
 
 - Its modules at the move: `input`, `time` and `color`. In uwui's Stage 1: `window`, which ends the double, and
   `preferences`.
@@ -55,6 +56,10 @@ depends on the standard library alone.
   [ADR-0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)
   asks.
 - The windowing layer and `slime-platform` name it without building the interface.
+- **uwui's 1.0 freezes `uwui` and `uwui-types`,** what
+  [ADR-0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) calls the core: the types that
+  the core gives again are part of its promise. The two go to 1.0 together. The renderer, the hosts and the
+  components keep versions of their own, as that ADR has it.
 
 **The reader of the system's preferences is `uwui-system-preferences`,** built in uwui's Stage 1. uwui's hosts and
 `slime-platform` name it, never an application. `uwui::preferences` stays what the person chose, which comes before
@@ -68,6 +73,8 @@ holds no code and says so. The owner gave the go for these twelve alone: `uwui-a
 `uwui-desktop`, `uwui-windowing`, `uwui-accesskit`, `uwui-agent`, `uwui-agent-channel`, `uwui-mcp`, `uwui-kdl`,
 `uwui-macros` and `uwui-system-preferences`. The first real versions come with uwui's public launch
 ([ADR-0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)).
+
+**uwui's families of messages for agents stay in `uwui-agent`,** where the interface's and the actions' are.
 
 **Not named here,** each by the milestone that creates it: the crate of the contract with Yuna
 ([ADR-0359](0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)), the hosts of the
@@ -95,6 +102,8 @@ web and of Android, the components, the tests of agents' rules, and the engine's
   `scripts/check.sh`'s lists of dependencies.
 - The cooker, a tool, follows uwui's commit through `uwui-kdl`; the engine's data layer still follows nothing of
   uwui's.
+- The core shows types of `uwui-kdl`, in its errors, and of `uwui-agent`, behind a feature: before the 1.0, each is
+  hidden or frozen too, which M6d.10b places.
 - Two names, `uwui-app` and `uwui-system-preferences`, are kept before their code exists. crates.io forbids a name
   held for long without development behind it; the owner may still delete a crate that is little downloaded and that
   no other depends on.

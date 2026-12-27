@@ -5681,7 +5681,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     ([figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#two-of-uwuis-kinds-written-outside-it)).
     The first writing cost up to 3.4 times uwui's own: a scope made at each call, a style copied for each text laid out,
     a text kept for one width alone.
-  - For [M6d.10a2](#m6d10a--what-the-move-needs): none of the crates that leave is added nor removed; the facade gives `slime-input`'s types and
+  - For [M6d.10a2](#m6d10a--what-the-move-needs): none of the crates that leave is added nor removed; the core gives `slime-input`'s types and
     the colour, so that a widget's crate names `uwui` alone; the kit of tests for agents' rules reads through
     `uwui-accesskit` and `uwui-agent`, so it lives in one of theirs, or in a crate of its own that uwui's first stage would add. Nothing is asked of
     the platforms, nothing of M6d.10a1's decisions is contradicted, and no rule is added to those that [ADR-0396](adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) lists.
@@ -5784,7 +5784,7 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   whether its public structures are `#[non_exhaustive]`, which forbids a program to build one by its
   fields. Of [E1](#e1c--the-five-other-cases-yuna-the-decisions)'s contract, what was not tried, in each ADR's last part; the list of the ways by which an agent's act
   reaches a widget, call by call, which the kit of tests goes through; the types to settle before the 1.0
-  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. The window's words and the preferences moved into `uwui-types` ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); how a macro of uwui's names the core, `uwui::…` in scope, and the core's first page of documentation, which sends whoever writes an application to `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)); when the components take a crate of their own, since the 1.0 leaves them free to change ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
+  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. Which types of `uwui-kdl` and `uwui-agent` the core shows, hidden or frozen with it; the window's words and the preferences moved into `uwui-types` ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); how a macro of uwui's names the core, `uwui::…` in scope, and the core's first page of documentation, which sends whoever writes an application to `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)); when the components take a crate of their own, since the 1.0 leaves them free to change ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
   [`debt.md`](debt.md) that says "uwui's first stage" given its stage. uwui's plan updated.
 - **Done when.** The owner has validated Stage 1's milestones; each decision is recorded in an ADR of
   uwui's repository.
@@ -5838,9 +5838,14 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
 - **Delivers too,** decided by M6d.10a2 ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md), [ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)):
   - `uwui-types`, of `slime-input`, `uwui-time` and uwui's colour, which `uwui` gives again as `input`, `time` and
     `color`; `uwui-channel` renamed `uwui-agent-channel`. Both before the history is filtered.
-  - `scripts/check.sh`'s lists of what each crate may depend on, under the new names.
-  - `crates/slime-assets/tests/common/damage.rs`, which the tests of `uwui` and `uwui-kdl` read by its path: uwui
-    takes a copy.
+  - What names these crates by their paths, under the new names or from uwui's commit: `scripts/check.sh`'s lists of
+    what each crate may depend on, `scripts/compile-times.sh`, which edits a file of `slime-input`'s, and the paths that
+    start `.github/workflows/compositors.yml`.
+  - Copies for uwui's tests, which read them by their paths: `crates/slime-assets/tests/common/damage.rs`, and
+    `interface.style.kdl`, `dark.theme.kdl` and `light.theme.kdl` of `examples/assets/ui`.
+  - uwui's scripts moved: `host-cost.py`, `windows-host-times.ps1`, `subset-fonts.sh`, and `uwui-program.sh`, which then
+    builds a program of uwui's in place of an example of the engine's. `screen-reader-check.sh`, with its Python half, in
+    both.
 - **Delivers too,** decided by M6d.10a1:
   - The ADRs of uwui's topics, whole, their numbers kept; `scripts/adr-index.py` in both repositories, taking an
     absolute link to the other's, and a sentence in each index on the numbers that jump or left; the links and

@@ -13,7 +13,8 @@
   [0345](0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md) (which stage of
   uwui's each part of the engine waits for); superseded in part by
   [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) (the order of uwui's
-  stages, what each holds, Stage 1's end, what the engine's panels wait for, when Yuna's interface comes)
+  stages, what each holds, Stage 1's end, what the engine's panels wait for, when Yuna's interface comes) and
+  [0407](0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) (which crates the 1.0 freezes)
 - Date: 2026-12-24
 
 ## Context

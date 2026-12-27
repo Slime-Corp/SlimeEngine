@@ -25,7 +25,8 @@ the engine name the core. ADR-0226 left the names to M6d.10. The facade is built
 
 The owner's decision of 2026-12-27.
 
-**`uwui` is the core,** as today: what the 1.0 freezes. Libraries of components, uwui's renderer and hosts, and the
+**`uwui` is the core,** as today: what the 1.0 freezes, with the types that it gives again from `uwui-types`
+([ADR-0407](0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)). Libraries of components, uwui's renderer and hosts, and the
 engine name it.
 
 **`uwui-app` is the facade,** with a version of its own, which may break after uwui's 1.0. An application names it
@@ -53,7 +54,7 @@ engine depends on neither the facade nor uwui's hosts.
   at 0.x, or freezes the windows and the start too; the core's examples show `uwui_core::…`, which an application
   that names the facade alone cannot compile; and a component's author who names the wrong crate brings uwui's hosts
   into a game.
-- **One crate `uwui`, its start behind a feature marked unstable,** as Slint does: one name for all. But two promises
+- **One crate `uwui`, its start behind a feature marked unstable,** as Slint marks what it shows of wgpu and winit: one name for all. But two promises
   in one crate, harder to read and to check; the core must still become a crate of its own, below the renderer; and a
   feature that one crate turns on is on for all.
 
