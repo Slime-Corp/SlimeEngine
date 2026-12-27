@@ -11,7 +11,9 @@
   [0300](0300-m6d10-cut-in-two-what-the-move-needs-before-it-uwuis-first-stage-planned-after.md) (what
   is left to M6d.10b) and
   [0345](0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md) (which stage of
-  uwui's each part of the engine waits for)
+  uwui's each part of the engine waits for); superseded in part by
+  [0398](0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md) (the order of uwui's
+  stages and what each holds)
 - Date: 2026-12-24
 
 ## Context
