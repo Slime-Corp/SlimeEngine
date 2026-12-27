@@ -219,10 +219,10 @@ impl Chain {
 
 #[cfg(test)]
 impl Chain {
-    /// The swap chain, its images, and the presents that are not known to be over.
-    pub(super) fn held(&self) -> Option<(vk::SwapchainKHR, usize, usize)> {
+    /// How many images its swap chain has, and how many presents are not known to be over.
+    pub(super) fn held(&self) -> Option<(usize, usize)> {
         let images = self.images.as_ref()?;
-        Some((images.handle, images.images.len(), images.presents.len()))
+        Some((images.images.len(), images.presents.len()))
     }
 }
 
