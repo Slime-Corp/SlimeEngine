@@ -5630,6 +5630,23 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   `main`: 966 commits apart, with conflicts in `uwui`'s tree, layout and painting.
 - **Done when.** Each step's question has an answer in the draft, a figure or a test behind it; or the
   trait or the rules fell, and the owner was told.
+- **Done** on 2026-12-27, the seven steps whole: the trait holds, and the rules, but for a secret and what an
+  agent read, which need a type of uwui's and a change of the agents' protocol.
+  - The prototype, on the branch `e1b-prototype`, from which E1c starts: a button, a field, a list, a
+    timeline, a knob and a palette of commands written outside uwui.
+  - What each step showed, its tests and what was not checked are in
+    [the draft](element-contract.md#what-the-prototype-answered); the figures, in
+    [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-elements-contract-on-its-prototype-2026-12-27).
+  - What the attack on the draft had not seen: a cause must be the least trusted of *all* that was
+    written, not of what woke a binding; one test for each rule leaves ways around it, so that uwui's kit of
+    tests goes through each way in; a secret cannot be kept by the tree in a widget that holds its own
+    text; a person's own removal of a row must be said; a layer closed by the person stays closed until its
+    program gives it no more.
+  - For E1c, to put to the owner beside its cases: a text given while a person types, with the gesture that
+    gives up; a type of uwui's for secrets; as whom a host's plain build acts, and how long a value stays
+    an agent's ([the draft](element-contract.md#2-what-an-agent-may-do), "Left open").
+  - For [M6d.10a2](#m6d10a--what-the-move-needs): no crate more nor less, and
+    [what the facade must give](element-contract.md#what-the-contract-asks-of-the-crates).
 
 ### E1c — The five other cases, Yuna, the decisions
 
