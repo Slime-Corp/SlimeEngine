@@ -5708,7 +5708,10 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   - The answer to ADR-0354's refusal, the largest port and nothing to see for long: one thin slice first, the
     list of threads, a conversation read and a message sent, on Linux, on the Pixel and in a browser.
   - The web on WebGPU alone does not run without a flag in Chrome on Linux with an AMD GPU, nor in Firefox on
-    Linux (read on 2026-12-26): read again then. WebGL2 would bring back the second path that ADR-0353 removes,
+    Linux (read on 2026-12-26): read again then. Tried on 2026-12-27 on an RX 9070 XT, in a browser on Chromium
+    159: no adapter by default nor with `--enable-unsafe-webgpu` alone; with `--use-angle=vulkan` and
+    `--enable-features=Vulkan` too, it computed, and drew in a Wayland window of a headless Yuna, though Chromium
+    warned that its Wayland is not compatible with Vulkan. WebGL2 would bring back the second path that ADR-0353 removes,
     in Stage 1: this is settled before that.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
