@@ -541,8 +541,8 @@ pub struct WindowHappened {
     /// window's image, or takes with the next one what the layer told it since, as Wayland the
     /// place of an input method's window: the next image must be drawn and presented again.
     pub exposed: bool,
-    /// What screen readers asked of the window, if anything: its tree, or an action. It comes with
-    /// [`Happened::woken`]. Never on macOS yet.
+    /// What screen readers asked of the window, if anything: its tree, or an action. Each ask wakes
+    /// the loop. Never on macOS yet.
     pub reader: Option<ReaderAsked>,
 }
 

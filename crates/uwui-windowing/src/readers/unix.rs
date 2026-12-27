@@ -49,7 +49,9 @@ impl Reader {
         };
         let called = catch_unwind(AssertUnwindSafe(|| call(adapter, &self.asked)));
         if called.is_err() {
-            self.adapter = None;
+            // Its end reads the tree that a panic of another window's may have poisoned.
+            let lost = self.adapter.take();
+            let _ = catch_unwind(AssertUnwindSafe(|| drop(lost)));
             self.reads = false;
             tell_lost();
         }

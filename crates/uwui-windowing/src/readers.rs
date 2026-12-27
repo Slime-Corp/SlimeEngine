@@ -6,8 +6,8 @@
 //! A screen reader asks at any time: on Linux from a thread of the adapter's, on Windows from UI
 //! Automation's threads and within the window's procedure. What it asks is kept ([`Asked`]) and the
 //! loop woken; the host hears it at its next turn ([`crate::WindowHappened::reader`]) and answers by
-//! an update of the tree ([`crate::Layer::update_reader`]). Until then, the adapter shows a tree of
-//! its own.
+//! an update of the tree ([`crate::Layer::update_reader`]). Until then, the adapter shows the window
+//! without what it holds on Windows, and no window on Linux.
 //!
 //! Three rules keep a fault of AccessKit's from spreading:
 //!
@@ -132,17 +132,17 @@ impl DeactivationHandler for Asked {
 
 impl ActionHandler for Asked {
     fn do_action(&mut self, request: ActionRequest) {
-        {
+        let first_dropped = {
             let mut told = self.told();
-            if told.asked.actions.len() == ACTIONS {
-                if !std::mem::replace(&mut told.dropped, true) {
-                    tracing::warn!(
-                        "screen readers ask more than the program can do: the rest is dropped"
-                    );
-                }
-                return;
+            if told.asked.actions.len() < ACTIONS {
+                told.asked.actions.push(request);
+                false
+            } else {
+                !std::mem::replace(&mut told.dropped, true)
             }
-            told.asked.actions.push(request);
+        };
+        if first_dropped {
+            tracing::warn!("screen readers ask more than the program can do: the rest is dropped");
         }
         self.waker.wake_by_ref();
     }

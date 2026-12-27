@@ -233,7 +233,7 @@ onto it.
   each window holds AccessKit's adapter, made before it shows, for AT-SPI or UI Automation. The layer
   answers alone until the host gives a tree, keeps what readers ask and wakes the loop, 256 actions at
   most a turn; tells the adapter the focus, and on X11 the window's place on the screen, read only while
-  one reads. It catches the calls that AccessKit panics in.
+  one reads. It catches AccessKit's panics, in any call on Linux, as an event is announced on Windows.
 - Holds the keyboard's code of libxkbcommon, Linux's (`xkb`): the platform's keymap, as a text on
   Wayland or read from the X server, its state, the compose tables of the person's locale, each
   key turned into `slime-input`'s `KeyEvent`.

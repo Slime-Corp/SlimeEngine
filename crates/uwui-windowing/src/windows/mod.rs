@@ -924,11 +924,12 @@ impl Run {
             )
         };
         self.with_cover(|cover| cover.follow(id, hwnd));
+        // Before the window shows, and as it is in the run, where a client that asks finds it; before
+        // it fills its display too, which may activate it: the adapter hears every focus told.
+        window.reader_opens(running::Platform::waker(&View(self)));
         if opening.fullscreen {
             window.set_fullscreen(true);
         }
-        // Before the window shows, and as it is in the run, where a client that asks finds it.
-        window.reader_opens(running::Platform::waker(&View(self)));
         // Before the window shows: Windows tells its display's state at once.
         *window.notices.borrow_mut() = Some(Notices::register(hwnd));
         // The first as the program's start asks; a later one activated, but while a modal loop of
@@ -1653,6 +1654,10 @@ impl running::Platform for Platform {
     fn end(&mut self) {
         let run = &self.run;
         if run.clipboard.waits() {
+            // As in `drop`: every window's before one is destroyed.
+            for window in run.windows() {
+                window.reader_closes();
+            }
             for window in run.windows() {
                 run.destroy_window(window.id);
             }
