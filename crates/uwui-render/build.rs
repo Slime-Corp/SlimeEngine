@@ -44,9 +44,11 @@ mod spirv {
             // the other: some drivers read them as part of the interface.
             flags: spv::WriterFlags::ADJUST_COORDINATE_SPACE,
             bounds_check_policies: BoundsCheckPolicies {
-                // A read past the store's bytes gives its last word: what the shader reads is held
-                // within the buffer here, whatever the host turned on in the device.
-                buffer: BoundsCheckPolicy::Restrict,
+                // The store's words are read by indices that the canvas writes itself, each within what
+                // it wrote: a batch's items, their fields, and the constant transforms that they
+                // name. A check of each, once a pixel, took a fifth of the GPU's time
+                // (`docs/measurements.md`).
+                buffer: BoundsCheckPolicy::Unchecked,
                 // The six corners of a quad alone, indexed modulo six.
                 index: BoundsCheckPolicy::Unchecked,
                 ..BoundsCheckPolicies::default()

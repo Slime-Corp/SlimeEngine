@@ -14,7 +14,7 @@ workspace = true
 # The functions of the Vulkan device that the host lends (ADR-0400).
 ash = { workspace = true, optional = true }
 # Places the glyphs' images in the atlas's pages, and frees them one by one (ADR-0132, ADR-0139).
-etagere = { workspace = true, optional = true }
+etagere.workspace = true
 # The canvas's colors, encoded into sRGB as an sRGB target mixes them (ADR-0137).
 slime-color.workspace = true
 # Its errors' `Display` and `Error`, derived (ADR-0282).
@@ -37,20 +37,27 @@ ash = { workspace = true, features = ["loaded"] }
 
 [features]
 default = ["wgpu"]
-# Draws the canvas with Vulkan itself, on a device that the host lends (ADR-0400): beside wgpu, or
-# without it in the build at all.
+# Draws the canvas and the display lists with Vulkan itself, on a device that the host lends
+# (ADR-0400): beside wgpu, or without it in the build at all.
 vulkan = ["dep:ash", "dep:naga"]
-# Draws with wgpu, the canvas and the display lists.
-wgpu = ["dep:etagere", "dep:wgpu"]
+# Draws the canvas and the display lists with wgpu.
+wgpu = ["dep:wgpu"]
 # wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the canvas's tests on Mesa's GL
 # alone: `scripts/check.sh gles` and its job of CI turn it on; nothing in the workspace does, which
 # `scripts/check.sh` checks (ADR-0247).
 gles = ["wgpu", "wgpu/gles"]
 
-# The display lists are drawn with wgpu alone.
 [[test]]
-name = "drawing"
+name = "drawing_wgpu"
 required-features = ["wgpu"]
+
+[[test]]
+name = "drawing_vulkan"
+required-features = ["vulkan"]
+
+[[test]]
+name = "drawing_both"
+required-features = ["wgpu", "vulkan"]
 
 [[test]]
 name = "canvas_wgpu"
@@ -62,4 +69,8 @@ required-features = ["vulkan"]
 
 [[test]]
 name = "canvas_both"
+required-features = ["wgpu", "vulkan"]
+
+[[test]]
+name = "canvas_times"
 required-features = ["wgpu", "vulkan"]

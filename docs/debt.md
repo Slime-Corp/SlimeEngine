@@ -1443,8 +1443,8 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Its crash directory finds the user's state directory, writes the tally beside and renames it, and holds its marker by a lock (`crates/uwui-desktop/src/crash.rs`), as `slime-files` does (`directories.rs`, `write.rs`, `held.rs`); its second termination signal follows `crates/slime-app/src/signal.rs` (`crates/uwui-windowing/src/wake.rs`); one copy under each licence.
   Its tally's write does not sync its directory, which `slime-files` does: a power cut just after may leave one run uncounted.
   Followed when the engine stands on uwui's host, at a port ([ADR-0306](adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md)).
-- **uwui's canvas drawn with Vulkan itself is tried on AMD's cards and on the processor alone.**
-  Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost: the driver's answer is imitated.
+- **uwui drawn with Vulkan itself is tried on AMD's cards and on the processor alone.**
+  Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`, `drawing_vulkan.rs`), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost: the driver's answer is imitated.
   Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **uwui's desktop host takes no image from a program.**
   uwui holds images' keys alone, the program their textures (`crates/uwui-render/src/display_list.rs`); the host gives `uwui-render` none, and its `App` has no way to give one.

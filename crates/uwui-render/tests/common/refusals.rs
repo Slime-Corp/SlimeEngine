@@ -14,6 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, c_char, c_void};
 
 use ash::vk;
+use uwui_render::Error;
 use uwui_render::vulkan::GetInstanceProcAddr;
 
 thread_local! {
@@ -395,4 +396,26 @@ functions! {
     call vkGetQueryPoolResults(PFN_vkGetQueryPoolResults)(
         queries: vk::QueryPool, first: u32, count: u32, size: usize, data: *mut c_void,
         stride: vk::DeviceSize, flags: vk::QueryResultFlags);
+}
+
+/// What a call is refused with in turn.
+pub const RESULTS: [vk::Result; 4] = [
+    vk::Result::ERROR_OUT_OF_HOST_MEMORY,
+    vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+    vk::Result::ERROR_DEVICE_LOST,
+    vk::Result::ERROR_UNKNOWN,
+];
+
+/// Whether `error` is what the crate says of `result`, answered to the call `name`.
+pub fn says(error: &Error, name: &str, result: vk::Result) -> bool {
+    match result {
+        vk::Result::ERROR_DEVICE_LOST => matches!(error, Error::DeviceLost),
+        vk::Result::ERROR_UNKNOWN => match name {
+            "vkCreateShaderModule" | "vkCreateGraphicsPipelines" => {
+                matches!(error, Error::Pipeline { .. })
+            }
+            _ => matches!(error, Error::Refused { .. }),
+        },
+        _ => matches!(error, Error::OutOfMemory { .. }),
+    }
 }

@@ -7104,3 +7104,32 @@ CI, on GitHub's machines, on 2026-12-27, the milestone's last two runs beside th
 The two longest passed the 20 minutes aimed at, on two different jobs. In the first, X11's, 28 crates were built
 twice, 74 s, then no more: the next took 16 min. In the second, sway's, the same builds took 40 % longer than in the
 run before, on a slower machine.
+
+## G1 and G2, uwui's canvas drawn by Vulkan itself, RX 9070 XT
+
+What drawing without wgpu gains (ADR-0400), on 2026-12-27: `crates/uwui-render/tests/canvas_times.rs`, in
+release, on a Ryzen 7 7800X3D and an RX 9070 XT under Mesa's RADV. The canvas is a full 4K screen of an
+application, 1,960 items in 40 draws, glyphs mostly. Four runs of each path, in turn, each pair once the processor
+and the GPU had been quiet for six seconds; other sessions used the machine that night. The middle of the four:
+
+| | With wgpu | By Vulkan itself |
+|---|---|---|
+| First image, from the program's start of the GPU | 57 ms, from 52 to 61 | 39 ms, from 37 to 43 |
+| At 120 images a second: recorded and submitted | 497 µs, 99 % within 709 | 367 µs, 99 % within 553 |
+| At 120 images a second: the processor's time, an image | 511 µs | 372 µs |
+| Eight images at a time: recorded and submitted | 138 µs | 47 µs |
+| Eight images at a time: the processor's time, an image | 141 µs | 50 µs |
+| Eight images at a time: in all, an image | 155 µs | 75 µs |
+| The GPU's time, an image | 49.9 µs | 52.6 µs |
+| Memory (resident) | 73 MB | 65 MB |
+
+- The GPU does nearly the same work by both paths, 5 % more by Vulkan itself, of a cause not looked for. What is
+  gained is the processor's time, a quarter of it when an image is due every 8 ms, two thirds when the queue is
+  kept full.
+- An image costs more at 120 a second than without a pause: the processor and the GPU slow down between two.
+  The GPU's time is read with the queue full alone, since a GPU that waits lowers its clock.
+- Checking each index that the shader reads the store with, which naga does unless asked not to, brought the
+  GPU's time by Vulkan to about 65 µs, a fifth more. The canvas writes these indices itself, so the programs
+  leave the checks out.
+
+Not measured: a phone, an integrated GPU, and the GPUs of NVIDIA and Intel.

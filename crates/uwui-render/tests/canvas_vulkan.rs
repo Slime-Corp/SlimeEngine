@@ -270,6 +270,29 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
     assert_eq!(calls, [""; 0], "called by a steady frame");
 }
 
+/// A store grown for one large canvas is made again, once, for the small ones that follow.
+#[test]
+fn what_one_large_canvas_took_is_given_back_by_the_next_small_one() {
+    let gpu = Bare::through(refusals::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let scene = Scene::new(&gpu);
+    let images = [&scene.images[0], &scene.images[1]];
+    let target = gpu.target("burst", SIZE, SIZE, FORMAT);
+    let made = [20_000, 200, 100].map(|count| {
+        let canvas = every_kind(count, [ImageId(0), ImageId(1)]);
+        gpu.record(|now| renderer.draw(now, &canvas, &images, &target))
+            .expect("drawn");
+        gpu.wait_idle();
+        let calls = refusals::take_calls();
+        calls
+            .iter()
+            .filter(|call| **call == "vkAllocateMemory")
+            .count()
+    });
+    // The first one's allocations are the renderer's too, and the slot's.
+    assert_eq!(made[1..], [1, 0]);
+}
+
 #[test]
 fn the_draws_in_flight_are_bounded_and_go_on_once_a_frame_is_finished() {
     let Setup { gpu, mut renderer } = Setup::new();
@@ -349,27 +372,6 @@ fn a_frame_recorded_after_one_never_submitted_draws_without_it() {
     }
 }
 
-/// Whether `error` is what the crate says of `result`, answered to the call `name`.
-fn says(error: &Error, name: &str, result: vk::Result) -> bool {
-    match result {
-        vk::Result::ERROR_DEVICE_LOST => matches!(error, Error::DeviceLost),
-        vk::Result::ERROR_UNKNOWN => match name {
-            "vkCreateShaderModule" | "vkCreateGraphicsPipelines" => {
-                matches!(error, Error::Pipeline { .. })
-            }
-            _ => matches!(error, Error::Refused { .. }),
-        },
-        _ => matches!(error, Error::OutOfMemory { .. }),
-    }
-}
-
-const RESULTS: [vk::Result; 4] = [
-    vk::Result::ERROR_OUT_OF_HOST_MEMORY,
-    vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
-    vk::Result::ERROR_DEVICE_LOST,
-    vk::Result::ERROR_UNKNOWN,
-];
-
 #[test]
 fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothing() {
     let gpu = Bare::through(refusals::stand_in);
@@ -377,7 +379,7 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
     assert_eq!(refusals::live(), 0, "all is destroyed with the renderer");
     let calls = refusals::take_calls();
     assert!(calls.contains(&"vkAllocateMemory"), "{calls:?}");
-    for result in RESULTS {
+    for result in refusals::RESULTS {
         for (through, name) in calls.iter().enumerate() {
             refusals::refuse_after(through, result);
             let made = gpu.renderer(FORMAT);
@@ -385,7 +387,10 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
             let Err(error) = made else {
                 panic!("{name}, call {through}, refused with {result}, and a renderer made");
             };
-            assert!(says(&error, name, result), "{name}, {result}: {error:?}");
+            assert!(
+                refusals::says(&error, name, result),
+                "{name}, {result}: {error:?}"
+            );
             assert_eq!(refusals::live(), 0, "{name}, {result}: left behind");
         }
     }
@@ -413,7 +418,7 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
         assert!(calls.contains(&"vkAllocateMemory"), "{calls:?}");
         assert!(calls.contains(&"vkAllocateDescriptorSets"), "{calls:?}");
     }
-    for result in RESULTS {
+    for result in refusals::RESULTS {
         for (draw, (_, calls)) in reference.iter().enumerate() {
             for through in 0..calls.len() {
                 let mut renderer = gpu.renderer(TextureFormat::Rgba8Unorm).expect("made");
@@ -434,7 +439,10 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
                     "vkGetQueryPoolResults" => calls[through + 1],
                     name => name,
                 };
-                assert!(says(&error, name, result), "{name}, {result}: {error:?}");
+                assert!(
+                    refusals::says(&error, name, result),
+                    "{name}, {result}: {error:?}"
+                );
                 let again = scene.draw(&mut renderer, canvas, images).expect("drawn");
                 assert!(
                     again == reference[draw].0,
