@@ -26,7 +26,6 @@ mod scene;
 mod stand_in;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
-use images::f16s;
 use interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
@@ -638,22 +637,8 @@ async fn a_frame_that_is_finished_is_refused() {
     let _ = renderer.draw(&mut frame, &filled(RED), &[], &target);
 }
 
-/// Every kind of item, 1500 boxes laid over each other among them, against the image that lavapipe
-/// draws (`canvas_both.rs`). In floats, which no item's mixing rounds: in a target of 8 bits, each
-/// driver rounds at every item, and SwiftShader ends up to 3 steps from lavapipe, whatever draws
-/// with it.
-async fn every_kind_of_item_shows_as_lavapipe_draws_it_within_a_step_of_8_bits() {
-    let gpu = Bare::new().await;
-    let (_, drawn, _) = drawn_bytes(&gpu, TextureFormat::Rgba16Float, &[1500]).await;
-    let reference = include_bytes!("reference/every_kind.bin");
-    assert_eq!(drawn.len(), reference.len());
-    let largest = f16s(&drawn)
-        .into_iter()
-        .zip(f16s(reference))
-        .map(|(channel, expected)| (channel - expected).abs())
-        .map(|gap| if gap.is_nan() { f32::INFINITY } else { gap })
-        .fold(0.0, f32::max);
-    assert!(largest <= 1.0 / 255.0, "a channel is {largest} of 1 away");
+async fn every_kind_of_item_shows_as_in_the_references() {
+    canvas::every_kind_of_item_shows_as_in_its_references(Bare::new().await).await;
 }
 
 async fn a_canvas_reads_the_last_of_its_images_whatever_their_number() {
@@ -727,7 +712,7 @@ tests! {
     an_empty_target_is_refused,
     #[should_panic(expected = "a canvas is drawn in the frame 1, which the GPU has finished")]
     a_frame_that_is_finished_is_refused,
-    every_kind_of_item_shows_as_lavapipe_draws_it_within_a_step_of_8_bits,
+    every_kind_of_item_shows_as_in_the_references,
     a_canvas_reads_the_last_of_its_images_whatever_their_number,
     a_target_whose_bytes_go_from_blue_to_red_holds_the_same_colors,
 }

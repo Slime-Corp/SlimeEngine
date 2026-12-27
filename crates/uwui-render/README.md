@@ -3,38 +3,35 @@
 uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images over a target, and
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
-[ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, or with a
-graphics interface itself: Vulkan, Direct3D 12 on Windows, Metal on macOS, the browser's WebGPU on the
-web ("Features", below). With wgpu, its host gives it a device, its queue and an encoder that it
-records its passes into and that the host submits, as egui-wgpu takes them
-([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The engine
-lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s guarded
-door.
+[ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with the graphics
+interface of the system itself
+([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): Vulkan,
+Direct3D 12 on Windows, Metal on macOS, the browser's WebGPU on the web. It opens no device and no
+window: its host does, lends it the device, and submits what it records.
 
 ## Features
 
-wgpu is to leave uwui, one graphics interface of a system's after another
-([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)). Until
-then, a feature brings each path, and they can be built together:
+Each interface has a feature and a module of the same name, which draws the canvas and the display
+lists. A program turns on the one of its system. None is on by default, and they can be built
+together:
 
-- `wgpu`, on by default: the canvas and the display lists.
-- `vulkan`, off by default: the module `vulkan`, which draws both with Vulkan itself. The crate then
-  builds without wgpu, by `--no-default-features --features vulkan`.
-- `d3d12`, off by default: the module `d3d12`, which draws both with Direct3D 12 itself, on Windows,
-  with wgpu in the build too or without it.
-- `metal`, off by default: the module `metal`, which does so with Metal itself, on macOS 15 or later.
-- `webgpu`, off by default: the module `webgpu`, which does so with the browser's WebGPU itself, in a
-  build for the web, `wasm32-unknown-unknown`.
-- `gles`: wgpu's GL backend, for the tests alone.
+- `vulkan`, with Vulkan;
+- `d3d12`, with Direct3D 12, on Windows;
+- `metal`, with Metal, on macOS 15 or later;
+- `webgpu`, with the browser's WebGPU, in a build for the web, `wasm32-unknown-unknown`.
 
-On another system than theirs, `d3d12`, `metal` and `webgpu` bring nothing: alone there, the crate
-holds the canvas and nothing that draws it. A shader replaced while the program runs is wgpu's alone.
+On another system than theirs, `d3d12`, `metal` and `webgpu` bring nothing. Without a feature that
+draws, the crate holds the canvas, as data, and nothing that draws it.
+
+One more is not for you: `parts` opens the module `parts` to the engine alone, whose bridge,
+`InterfaceRenderer` in `slime-app`, draws canvases and display lists with the graphics library of
+the engine's own. It is no stable contract, `scripts/check.sh` keeps it to that crate, and it goes
+once the engine draws with Vulkan and Direct3D 12 itself.
 
 What a canvas is and how its items become bytes, runs of one image and a frame's values is written
-once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu,
-`src/vulkan.rs` with Vulkan, `src/d3d12.rs` with Direct3D 12, `src/metal.rs` with Metal and
-`src/webgpu.rs` with WebGPU. The last four keep what a draw reads until its frame is finished, by one
-rule, in `src/canvas/slots.rs`.
+once, in `src/canvas.rs`, which knows no GPU. `src/vulkan.rs` draws it with Vulkan, `src/d3d12.rs` with
+Direct3D 12, `src/metal.rs` with Metal and `src/webgpu.rs` with WebGPU. They keep what a draw reads
+until its frame is finished, by one rule, in `src/canvas/slots.rs`.
 
 In a browser, Rust decides what is drawn and when memory is used again, and a small module of
 JavaScript, `src/webgpu/gpu.js`, makes the calls to WebGPU: each canvas crosses to it in one call, as
@@ -45,36 +42,34 @@ A display list becomes a canvas, and its glyphs find their places in the atlas, 
 it makes the texture of an atlas's page, writes regions of it before a draw reads them, and draws the
 canvas with images. The first lines of `src/display_list.rs` say in which order.
 
-- With wgpu, that is `src/display_list/on_wgpu.rs`, whose queue writes at once.
 - With Vulkan, Direct3D 12 and Metal, `display_list.rs` and `atlas.rs`, in `src/vulkan`, `src/d3d12`
   and `src/metal`, record the copies into the host's commands. An interface that records so counts on
   no frame before its own, since a host may drop one: `src/atlas/recorded.rs` holds that rule, for all
   of them.
-- With WebGPU, `src/webgpu/display_list.rs` writes through the device's queue, at once too. Draws
+- With WebGPU, `src/webgpu/display_list.rs` writes through the device's queue, at once. Draws
   recorded and not submitted yet would show what is written so: when a glyph takes the room of one
   that they may read, its page goes on in a copy, and they keep the page as it was.
 
-All draw with one shader, `src/canvas.wgsl`. Of the programs that draw without wgpu, none holds a
-compiler of shaders: the browser's WebGPU takes the WGSL as it is, and the others carry it compiled.
-For Vulkan, `build.rs` turns it into SPIR-V, the form that Vulkan reads. For Direct3D 12 and Metal,
-the repository keeps it compiled ("The shaders kept compiled", below).
+All draw with one shader, `src/canvas.wgsl`, and no program holds a compiler of shaders: the
+browser's WebGPU takes the WGSL as it is, and the others carry it compiled. For Vulkan, `build.rs`
+turns it into SPIR-V, the form that Vulkan reads. For Direct3D 12 and Metal, the repository keeps it
+compiled ("The shaders kept compiled", below).
 
 ## Role
 
-- Holds the canvas (`canvas`): what an interface draws in a frame, as data alone, boxes with
-  rounded corners and borders, their shadows, boxes filled with a gradient between their corners'
-  colors, and parts of images, each clipped, in their order; and what draws it over a target of
-  one format, after the views, in a pass of its own recorded into its host's encoder, the pass
-  timed where the device has timestamps. A shadow under an opaque box is drawn around the box
-  alone, in up to eight items that never overlap. A window drawn first, as uwui's frame draws one,
-  clears the target with its color, writes its shadows in its margins alone, and keeps every item
-  after it within its rounded corners
+- Holds the canvas (`canvas`): what an interface draws in a frame, as data alone, boxes with rounded
+  corners and borders, their shadows, boxes filled with a gradient between their corners' colors,
+  and parts of images, each clipped, in their order; and what draws it over a target of one format,
+  after the views, in a pass of its own recorded into its host's commands, the pass timed where the
+  device has timestamps. A shadow under an opaque box is drawn around the box alone, in up to eight
+  items that never overlap. A window drawn first, as uwui's frame draws one, clears the target with
+  its color, writes its shadows in its margins alone, and keeps every item after it within its
+  rounded corners
   ([ADR-0328](../../docs/adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md)).
   One shader, `canvas.wgsl`, in two pipelines, one whose items lie over the target and one whose
-  items replace what it holds, a window's margins, read each
-  item by its index, each field when the item's kind needs it, from the *store*: a storage buffer
-  where the device lets both stages read one, else a texture of `Rgba32Uint`, as on WebGL2 and
-  OpenGL ES, read by `read_buffer.wgsl` or `read_texture.wgsl`, appended to the shader
+  items replace what it holds, a window's margins, read each item by its index, each field when the
+  item's kind needs it, from the *store*, a storage buffer, which `read_buffer.wgsl`, appended to
+  the shader, reads
   ([ADR-0243](../../docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md)).
   Into an sRGB target, its colors mix as their sRGB values do, as design tools mix them, through a
   view of the target without its encoding, which the target must allow; into `Rgba8Unorm` or
@@ -104,11 +99,6 @@ the repository keeps it compiled ("The shaders kept compiled", below).
   whether it refused an object, so a refusal is the error of a later draw. The rustdoc of the module
   `webgpu` is the contract; it is written for the web alone, so it is read with `--target
   wasm32-unknown-unknown`.
-- With wgpu, checks what it creates in error scopes of its own: memory that runs out for its
-  buffers, textures and queries is its `Error`, and so is a shader or a pipeline refused, the
-  pipeline it had kept; wgpu gives the device up when memory runs out for its other objects, which
-  its host reports. It sets no handler nor callback on the device, polls nothing, and keeps neither
-  the device, its queue nor a view of a target from one draw to the next.
 
 ## Entry points
 
@@ -122,38 +112,23 @@ the repository keeps it compiled ("The shaders kept compiled", below).
   an `ImageQuad`, a part (`ImagePart`) of the image that its `ImageId` names: the index of the
   image in the list given when the canvas is drawn. Each item has its clip, and coordinates are the
   target's pixels (`PixelRect`).
-- `DrawContext { device, queue, encoder }` is what a draw records with; the host submits the
-  encoder before the same renderer draws again. `Error` is what goes wrong: memory that runs out,
-  a shader or a pipeline refused.
-- `canvas::CanvasRenderer::new(&device, &queue, format)` makes what draws canvases into targets of
-  a `wgpu::TextureFormat`, its shader, `canvas::SHADER`, compiled; `draw(&mut context, &canvas,
-  &images, &target)` records a canvas over a `wgpu::Texture` with its images, each a
-  `wgpu::TextureView` of colors or of coverage that a color tints (`ImageKind`), a texture's or a
-  target's that a view drew, and returns its `CanvasStats`, its GPU time among them;
-  `set_shader(&device, source)` replaces its shader while a program that holds it runs, keeping
-  the one it had when the new one is refused; `UiRenderer` and the engine's bridge do not offer
-  it. `item_store()` says where it keeps the items (`ItemStore`), and `max_items()` how many a
-  canvas holds: `MAX_CANVAS_ITEMS` at most, fewer in a texture of a device whose textures are
-  small.
-- `UiRenderer::new(&device, &queue, format)`, or `UiRenderer::with_budget(&device, &queue,
-  format, budget)`, makes a renderer of display lists into targets of `format`, with its own
-  canvas's renderer, whose atlas takes at most `budget` bytes, `GLYPH_ATLAS_BUDGET` by default.
-- `UiRenderer::draw(&mut context, &fonts, &list, images, &target)` records a list over a target
-  of the renderer's format, `images` giving the view of each key, and returns its `UiStats`: what
-  the canvas drew, the glyphs looked up, drawn, rasterized and left out, the images left out and the
-  atlas's memory. `UiRenderer::draw_canvas(&mut context, &canvas, &images, &target)` records a canvas that
-  a program fills itself, with the same canvas's renderer.
+- `Error` is what goes wrong, on every interface: memory that runs out, a pipeline or another object
+  refused, a device lost.
 - `vulkan::CanvasRenderer::new(&lent, format)` makes what draws canvases with Vulkan, on a
   `vulkan::LentDevice`: the host's instance, device and queue family, as raw handles, and the
   function that finds Vulkan's others. `draw(&context, &canvas, &images, &target)` records a canvas
   into the command buffer of a `vulkan::DrawContext`, which numbers the host's frame and says the
-  last one that the GPU finished; `abandon(frame)` takes back a frame that is never submitted. All
-  three are `unsafe`: Vulkan checks nothing of what a host gives.
+  last one that the GPU finished, its images, each of colors or of coverage that a color tints
+  (`ImageKind`), and returns its `CanvasStats`, its GPU time among them; `abandon(frame)` takes back a
+  frame that is never submitted. All three are `unsafe`: Vulkan checks nothing of what a host gives.
 - `vulkan::UiRenderer::new(&lent, format)`, or `with_budget(&lent, format, budget)`, makes what
-  draws display lists with Vulkan. `draw(&context, &fonts, &list, images, &target)` records a list
-  and returns its `UiStats`, `images` giving the `vulkan::ImageView` of each key, a raw handle that
-  the program holds until the frame is finished; `draw_canvas` records a canvas that a program fills
-  itself, and `abandon(frame)` does as the canvas's. A host makes this one or the canvas's, not both.
+  draws display lists with Vulkan, whose atlas takes at most `budget` bytes, `GLYPH_ATLAS_BUDGET` by
+  default. `draw(&context, &fonts, &list, images, &target)` records a list and returns its
+  `UiStats`: what the canvas drew, the glyphs looked up, drawn, rasterized and left out, the images
+  left out and the atlas's memory. `images` gives the `vulkan::ImageView` of each key, a raw handle
+  that the program holds until the frame is finished; `draw_canvas` records a canvas that a program
+  fills itself, and `abandon(frame)` does as the canvas's. A host makes this one or the canvas's,
+  not both.
 - `d3d12::CanvasRenderer` and `d3d12::UiRenderer` have the same functions, on a `d3d12::LentDevice`: the
   pointer of the host's `ID3D12Device` and the frequency of its queue's timestamps. Their `DrawContext`
   holds a command list, their `Target` a resource, and their images are descriptors that the draw
@@ -182,26 +157,14 @@ abandoned the frame that failed, whose glyphs may not be in the atlas. With WebG
 whoever asked, and every draw gives that error from then on. With any interface, the host of a lost
 device drops the renderer and makes another on a new one.
 
-wgpu cannot be asked whether a device is lost, and `uwui-render` sets no callback to learn it: its
-host does. On a lost device, wgpu makes invalid objects without a word, and drops the errors of the
-loss. `uwui-render` uses none of wgpu's helpers that panic then (`create_buffer_init`, `poll`), and
-fills the store it grows through a buffer's mapping, which an invalid buffer refuses, a texture
-then copied from that buffer: a renderer made after the loss draws nothing, and none raises an
-error. wgpu still raises errors of validation for what
-a host makes after the loss: a host that opens its own device, rather than the engine's door,
-ignores them once the device is lost, as `tests/common/mod.rs` does.
-
 ## Tests
 
 The tests draw on a bare device that they open themselves, as a host that is not the engine does.
-Those of the canvas, `tests/canvas/mod.rs`, and those of display lists, `tests/drawing/mod.rs`, run on
-every interface with the same expected values. They are async functions, for a browser gives what it
-draws by a promise; a native interface has it at once, which `tests/common/shared.rs` sees to. For the
-canvas:
+Those of the canvas, `tests/canvas/mod.rs`, and those of display lists, `tests/drawing/mod.rs`, run
+on every interface with the same expected values, and on the engine's bridge, in `slime-app`'s
+tests, which hold the same files. They are async functions, for a browser gives what it draws by a
+promise; a native interface has it at once, which `tests/common/shared.rs` sees to. For the canvas:
 
-- `tests/canvas_wgpu.rs` holds them on wgpu, whose device `tests/common/mod.rs` opens, its requests
-  read with a waker that does nothing, beside what wgpu's path alone has: a shader replaced, a lost
-  device on which nothing is drawn, items read from a texture;
 - `tests/canvas_vulkan.rs` holds them on Vulkan, whose device `tests/common/on_vulkan.rs` opens with
   ash, beside its contract's: frames in flight, a steady frame's allocations, and each call that
   Vulkan can refuse, refused in turn by functions that stand in for the driver's
@@ -229,20 +192,11 @@ canvas:
   the browser can refuse, refused in turn by a device that stands in for the browser's
   (`tests/common/stand_in.js`), renderers dropped that their device does not keep, a device lost, one
   that gives too little, and objects that are not what they are said to be. An error that the browser
-  tells the device alone fails the test;
-- `tests/canvas_both.rs` draws every kind of item with wgpu and with the system's own interface,
-  Vulkan, or Metal on macOS, compares the bytes, and says how many differ: none on lavapipe. Metal's
-  layer lets its warnings go there, for wgpu sets again what is set. On a Mac whose GPU is not
-  Apple's, the sRGB target is left out: wgpu does not make it with the usage that its view asks, and
-  Metal's layer refuses that there. On Linux, it also writes, when asked,
-  `tests/reference/every_kind.bin`, the image that a browser's is compared with;
-- `tests/canvas_both_d3d12.rs` compares the images with wgpu's on Direct3D 12: no byte differs on WARP,
-  Windows' renderer on the processor.
+  tells the device alone fails the test.
 
 For display lists, whose tests draw texts in every writing system, images, a tree of elements and a
 window's frame, in atlases with room and without:
 
-- `tests/drawing_wgpu.rs` holds them on wgpu, beside a lost device on which nothing is drawn;
 - `tests/drawing/in_flight.rs` holds what the contracts of Vulkan, Direct3D 12 and Metal all say of
   the atlas: glyphs copied while frames are in flight, their room and their pages taken by others,
   every choice among three frames of those that are never submitted, a steady frame;
@@ -261,31 +215,36 @@ window's frame, in atlases with room and without:
   (`tests/common/lists_on_webgpu.rs`), beside what its own contract says of the atlas: glyphs that take
   the room of others while frames are in flight, the copies of pages that this asks and those that it
   does not, pages let go and given back, frames abandoned, a steady frame, a page refused. It counts
-  the objects made and the glyphs written;
-- `tests/drawing_both.rs` draws one list of every writing system, emoji and images
-  (`tests/common/every_text.rs`) with wgpu and with the system's own interface, as `canvas_both.rs`,
-  compares the bytes, and says how many differ: none on lavapipe;
-- `tests/drawing_both_d3d12.rs` draws that same list with wgpu and with Direct3D 12, and fails if a byte
-  differs.
+  the objects made and the glyphs written.
+
+Two of the shared tests hold every interface to the same images: a scene with every kind of item
+(`tests/common/scene.rs`), and a list with every writing system, emoji and images
+(`tests/common/every_text.rs`), each drawn over black and in a window. The images are kept in
+`tests/reference`, as lavapipe, Mesa's renderer on the processor, draws them with Vulkan. A test
+says how many bytes differ, none on lavapipe, and fails when a channel is off by more than its
+limit: one step of 8 bits in a target of floats, three in a target of 8 bits, whose colors each GPU
+rounds its own way as it mixes them. `tests/common/references.rs` holds the limits, and says how the
+files hold floats. After a change of what is drawn, or of the shader, one command writes them again:
+
+```sh
+SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test -p uwui-render \
+    --features vulkan --test canvas_vulkan --test drawing_vulkan as_in_the_references
+```
 
 The fonts and the texts that they draw are built into the tests (`tests/common/texts.rs`), for a
 browser opens no file. `gpu.js` is checked by the browser's tests alone, no compiler reading it: a
 function added there is called by one of them.
 
 In `src/atlas/recorded.rs`, a model of a GPU runs thousands of frames drawn, dropped and finished by
-chance, and checks that each reads its own glyphs. The engine's bridge draws through the door in
-`slime-app`'s tests.
+chance, and checks that each reads its own glyphs.
 
 ```sh
-cargo test -p uwui-render --features vulkan                        # wgpu, Vulkan, and the two compared
-cargo test -p uwui-render --no-default-features --features vulkan  # Vulkan without wgpu
-cargo test -p uwui-render --features d3d12                         # on Windows: wgpu, Direct3D 12, and the two compared
-cargo test -p uwui-render --no-default-features --features d3d12   # on Windows: Direct3D 12 without wgpu
+cargo test -p uwui-render --features vulkan
+cargo test -p uwui-render --features d3d12   # on Windows
 
-# On a Mac, under Metal's validation: Metal without wgpu, then compared with wgpu.
-export MTL_DEBUG_LAYER=1 MTL_SHADER_VALIDATION=1
-MTL_DEBUG_LAYER_WARNING_MODE=assert cargo test -p uwui-render --no-default-features --features metal
-cargo test -p uwui-render --features metal --test canvas_both --test drawing_both
+# On a Mac, under Metal's validation.
+MTL_DEBUG_LAYER=1 MTL_SHADER_VALIDATION=1 MTL_DEBUG_LAYER_WARNING_MODE=assert \
+    cargo test -p uwui-render --features metal
 
 # WebGPU, in a browser.
 scripts/check.sh web
@@ -297,7 +256,7 @@ Chromium, its ChromeDriver, and the `wasm-bindgen` tool of the very version of t
 web` enters it by itself. There, one test runs by its name:
 
 ```sh
-cargo test -p uwui-render --no-default-features --features webgpu \
+cargo test -p uwui-render --features webgpu \
     --target wasm32-unknown-unknown --test drawing_webgpu -- a_steady_frame
 ```
 
@@ -306,15 +265,6 @@ leaves off on Linux, on SwiftShader whatever the machine has; with the function 
 JavaScript no longer uses, which a test calls to see what is kept; and without its sandbox, which
 needs a right that some systems keep from a browser that they did not install, since it opens these
 tests alone.
-
-wgpu's device takes every limit its adapter offers, or WebGL2's when `UWUI_RENDER_LIMITS=webgl2`,
-which gives no storage buffer: `scripts/check.sh` runs the tests both ways on lavapipe, and a test
-compares the bytes that both stores draw. The `gles` feature, off by default and turned on by
-nothing else in the workspace, gives wgpu's GL backend: `scripts/check.sh gles` runs the tests on
-Mesa's OpenGL ES 3.0 on the CPU at WebGL2's limits, and compares its images with lavapipe's
-([ADR-0247](../../docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)).
-There, two tests say that they are skipped: the pass's time, which OpenGL ES does not give, and an
-sRGB target, which it cannot draw into.
 
 The rustdoc holds the contracts: the canvas's and the atlas's figures, what is left out, the errors
 and panics.
@@ -335,7 +285,7 @@ any system and its programs on Windows; those for Metal on a Mac.
 
 ```sh
 cargo test -p uwui-render --test shaders_d3d12 -- --ignored
-cargo test -p uwui-render --no-default-features --features metal --test shader_metal -- --ignored
+cargo test -p uwui-render --features metal --test shader_metal -- --ignored
 ```
 
 CI compiles both again on its own machines, for Metal with the version of Xcode that
@@ -346,25 +296,23 @@ artifact, for who has no such machine.
 
 `uwui`, whose display list and glyphs it draws; `slime-color`, the colors of the canvas's items,
 encoded into sRGB as an sRGB target mixes them; etagere, which places the glyphs in the atlas;
-thiserror, which derives its errors; tracing. With its `wgpu` feature, wgpu, the workspace's version
-and features, the GPU it draws with and whose textures hold the atlas. With its `vulkan` feature,
-ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns the shader
-into SPIR-V. With its `d3d12` feature, on Windows, windows, the names of Direct3D 12's interfaces. With
-its `metal` feature, on macOS, objc2, objc2-foundation and objc2-metal, the names of Metal's classes.
-With its `webgpu` feature, on the web, wasm-bindgen, which calls the crate's own JavaScript; not
-web-sys, whose WebGPU changes with its versions and asks each program for an option of the compiler.
+thiserror, which derives its errors; tracing. With its `vulkan` feature, ash, the names of Vulkan's
+functions, and, as the crate is built alone, naga, which turns the shader into SPIR-V. With its
+`d3d12` feature, on Windows, windows, the names of Direct3D 12's interfaces. With its `metal`
+feature, on macOS, objc2, objc2-foundation and objc2-metal, the names of Metal's classes. With its
+`webgpu` feature, on the web, wasm-bindgen, which calls the crate's own JavaScript; not web-sys,
+whose WebGPU changes with its versions and asks each program for an option of the compiler.
 
 Its tests add a few more. On every system but the web, naga writes the sources that those kept for
-Direct3D 12 and Metal are compared with. On macOS, objc2-quartz-core gives the names of a window's
-layer. On the web, js-sys awaits the browser's promises, and wasm-bindgen-test runs the tests.
+Direct3D 12 and Metal are compared with, and png reads and writes the images of reference. On macOS,
+objc2-quartz-core gives the names of a window's layer. On the web, js-sys awaits the browser's
+promises, and wasm-bindgen-test runs the tests.
 
 ## Must not
 
 - Lay text out, or hold an interface's tree: `uwui` does, without a GPU.
 - Depend on an engine crate besides `slime-color`, which leaves with it; `scripts/check.sh`
   checks it ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
-- With wgpu, set a callback or a handler on the device it is given, poll it, submit work, or keep
-  the device, its queue or a view of a target from one draw to the next.
 - With Vulkan, Direct3D 12 or Metal, open the library, a device or a window, submit, wait for the GPU,
   or show a type of ash's, windows' or objc2's in its public interface: raw handles and pointers alone
   cross ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).

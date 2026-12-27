@@ -6,7 +6,6 @@
 // they change nothing.
 #![cfg_attr(
     not(any(
-        feature = "wgpu",
         feature = "vulkan",
         all(feature = "d3d12", windows),
         all(feature = "metal", target_os = "macos"),
@@ -14,22 +13,10 @@
     )),
     expect(
         dead_code,
-        reason = "no path is built on this system: no renderer reads the canvas, the lists nor the \
-                  atlas here"
+        reason = "no renderer is built on this system: none reads the whole of the canvas, of the \
+                  lists nor of the atlas here"
     )
 )]
-
-#[cfg(not(any(
-    feature = "wgpu",
-    feature = "vulkan",
-    feature = "d3d12",
-    feature = "metal",
-    feature = "webgpu"
-)))]
-compile_error!(
-    "uwui-render draws with wgpu, Vulkan, Direct3D 12, Metal or WebGPU: turn on its feature `wgpu`, \
-     `vulkan`, `d3d12`, `metal` or `webgpu`"
-);
 
 mod atlas;
 pub mod canvas;
@@ -37,22 +24,18 @@ pub mod canvas;
 pub mod d3d12;
 mod display_list;
 mod error;
-#[cfg(feature = "wgpu")]
-mod gpu;
 #[cfg(all(feature = "metal", target_os = "macos"))]
 pub mod metal;
+#[cfg(feature = "parts")]
+pub mod parts;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
 #[cfg(all(feature = "webgpu", target_family = "wasm"))]
 pub mod webgpu;
 
 pub use atlas::{ATLAS_PAGE_SIZE, GLYPH_ATLAS_BUDGET};
-#[cfg(feature = "wgpu")]
-pub use display_list::UiRenderer;
 pub use display_list::UiStats;
 pub use error::Error;
-#[cfg(feature = "wgpu")]
-pub use gpu::DrawContext;
 
 /// Which types may cross threads (`docs/ARCHITECTURE.md`, "Threads"): checked when the tests are
 /// compiled.
@@ -68,11 +51,6 @@ mod threads {
         send_and_sync::<canvas::CanvasStats>();
         send_and_sync::<UiStats>();
         send_and_sync::<Error>();
-        #[cfg(feature = "wgpu")]
-        {
-            send_and_sync::<canvas::CanvasRenderer>();
-            send_and_sync::<UiRenderer>();
-        }
         #[cfg(feature = "vulkan")]
         {
             send_and_sync::<vulkan::CanvasRenderer>();

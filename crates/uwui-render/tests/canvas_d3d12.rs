@@ -616,3 +616,11 @@ fn a_window_s_buffer_is_drawn_into_as_dxgi_makes_it() {
         assert!(heard.is_empty(), "{format:?}: {heard:?}");
     }
 }
+
+#[test]
+fn every_kind_of_item_shows_as_in_the_references() {
+    let gpu = Bare::new();
+    // One of the scenes has a window of its own color.
+    gpu.take_windows_of_any_color();
+    now(canvas::every_kind_of_item_shows_as_in_its_references(gpu));
+}

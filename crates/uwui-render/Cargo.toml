@@ -23,9 +23,6 @@ uwui.workspace = true
 # A warning when a frame's glyphs do not fit the atlas's budget, or a canvas's items its bound
 # (ADR-0282).
 tracing.workspace = true
-# The GPU that the canvas draws with, its host's device, queue and encoder (ADR-0244): the
-# workspace's version and features, Vulkan, Direct3D 12 and Metal, without the GL backend.
-wgpu = { workspace = true, optional = true }
 
 # The interfaces and structures of the Direct3D 12 device that the host lends, by their names, with
 # the errors of DXGI's that its calls answer (ADR-0400).
@@ -73,6 +70,10 @@ wasm-bindgen = { workspace = true, optional = true }
 # Turns the canvas's shader into SPIR-V, for the `vulkan` feature (ADR-0400).
 naga = { workspace = true, optional = true }
 
+[dev-dependencies]
+# The images that the tests compare their own with, kept in the repository (`tests/reference`).
+png.workspace = true
+
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 # The tests' host opens Vulkan's library itself (`loaded`).
 ash = { workspace = true, features = ["loaded"] }
@@ -113,13 +114,12 @@ js-sys.workspace = true
 wasm-bindgen-test.workspace = true
 
 [features]
-default = ["wgpu"]
 # Draws the canvas and the display lists with Vulkan itself, on a device that the host lends
-# (ADR-0400): beside wgpu, or without it in the build at all.
+# (ADR-0400).
 vulkan = ["dep:ash", "dep:naga"]
 # Draws the canvas and the display lists with Direct3D 12 itself, on a device that the host lends
-# (ADR-0400): on Windows alone, beside wgpu, or without it in the build at all; elsewhere, it brings
-# nothing. Its shader is kept compiled in the repository (`src/d3d12`).
+# (ADR-0400): on Windows alone; elsewhere, it brings nothing. Its shader is kept compiled in the
+# repository (`src/d3d12`).
 d3d12 = ["dep:windows"]
 # Draws the canvas and the display lists with Metal itself, as `d3d12` does, on macOS alone. Its
 # shader is kept compiled in the repository too (`src/metal`).
@@ -127,16 +127,10 @@ metal = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-metal"]
 # Draws the canvas and the display lists with the browser's WebGPU itself, on a device that the host
 # lends (ADR-0400), in a build for the web: on another system it adds nothing.
 webgpu = ["dep:wasm-bindgen"]
-# Draws the canvas and the display lists with wgpu.
-wgpu = ["dep:wgpu"]
-# wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the canvas's tests on Mesa's GL
-# alone: `scripts/check.sh gles` and its job of CI turn it on; nothing in the workspace does, which
-# `scripts/check.sh` checks (ADR-0247).
-gles = ["wgpu", "wgpu/gles"]
-
-[[test]]
-name = "drawing_wgpu"
-required-features = ["wgpu"]
+# For the engine alone, in the module `parts`: what its bridge draws the canvas and the display lists
+# from on its own device, until it draws with its own Vulkan and Direct3D 12 (ADR-0400, ADR-0406).
+# `scripts/check.sh` keeps it to `slime-app`.
+parts = []
 
 [[test]]
 name = "drawing_vulkan"
@@ -153,20 +147,6 @@ required-features = ["metal"]
 [[test]]
 name = "drawing_webgpu"
 required-features = ["webgpu"]
-
-# With `vulkan` too, or, on macOS, with `metal`: the file says it, for nothing here can. So does
-# `canvas_both`, below.
-[[test]]
-name = "drawing_both"
-required-features = ["wgpu"]
-
-[[test]]
-name = "drawing_both_d3d12"
-required-features = ["wgpu", "d3d12"]
-
-[[test]]
-name = "canvas_wgpu"
-required-features = ["wgpu"]
 
 [[test]]
 name = "canvas_vulkan"
@@ -189,13 +169,5 @@ name = "canvas_webgpu"
 required-features = ["webgpu"]
 
 [[test]]
-name = "canvas_both"
-required-features = ["wgpu"]
-
-[[test]]
-name = "canvas_both_d3d12"
-required-features = ["wgpu", "d3d12"]
-
-[[test]]
 name = "canvas_times"
-required-features = ["wgpu", "vulkan"]
+required-features = ["vulkan"]

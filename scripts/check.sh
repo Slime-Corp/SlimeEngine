@@ -8,9 +8,10 @@
 # examples and the windowed lifecycle test run in headless Yuna compositors, and
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
 # cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
-# `... scripts/check.sh gles`, uwui-render's canvas on wgpu's GL backend, which nothing else builds
-# (ADR-0247), and `... scripts/check.sh web`, its canvas and its display lists drawn with the
-# browser's WebGPU itself, in a Chromium without a screen (ADR-0400), for which it enters the shell
+# `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
+# nothing else builds (ADR-0247), and `... scripts/check.sh web`, uwui's canvas and its display
+# lists drawn with the browser's WebGPU, in a Chromium without a screen (ADR-0400), for which it
+# enters the shell
 # `.#web`. Without an argument, it runs the six parts, one after the other. `docs` checks the links
 # between Markdown files, the ADRs' index, the changelog's fragments and the lengths of AGENTS.md and
 # docs/PLAN.md alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and
@@ -130,14 +131,16 @@ if runs lint; then
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
-    # uwui's interfaces drawn with Vulkan itself (ADR-0400): without wgpu, as its programs build
-    # it, then beside wgpu, for the test that compares both.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features vulkan --all-targets -- -D warnings
+    # uwui's interfaces drawn with Vulkan (ADR-0400), as its programs build it: without what the
+    # engine alone is given of it, which the workspace's build turns on.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
-    # With Direct3D 12 itself, on Windows alone, and with Metal itself, on macOS alone: elsewhere, the
-    # feature brings nothing and breaks nothing.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features d3d12 --all-targets -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets -- -D warnings
+    # With Direct3D 12, on Windows alone, and with Metal, on macOS alone: elsewhere, the feature
+    # brings nothing and breaks nothing.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features d3d12 --all-targets -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --all-targets -- -D warnings
+    # uwui's desktop host as a program of uwui's builds it: without its tests, whose dependencies
+    # would turn on features that it lacks.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
@@ -159,8 +162,9 @@ if runs lint; then
     cargo clippy --locked -p uwui-desktop --features agents --test windows --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p uwui-windowing --test tsf --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib --target x86_64-pc-windows-msvc -- -D warnings
 
     step "Clippy for macOS (compiles uwui's code for macOS without a Mac)"
     # uwui's crates and the two of the engine's that leave with it, which CI's macOS job tests
@@ -169,12 +173,10 @@ if runs lint; then
         --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
     # Left out of `--all-targets` by its `test = false`.
     cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
-    # The canvas and the display lists drawn with Metal itself (ADR-0400): without wgpu, then beside
-    # the other paths, then the comparisons with wgpu's as CI's macOS job names them, for a test
-    # whose features are not turned on is passed over without a word unless it is named.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features metal --all-targets --target aarch64-apple-darwin -- -D warnings
+    # The canvas and the display lists drawn with Metal (ADR-0400): alone, then beside Vulkan's.
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --all-targets --target aarch64-apple-darwin -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,metal --all-targets --target aarch64-apple-darwin -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --test canvas_both --test drawing_both --target aarch64-apple-darwin -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib --target aarch64-apple-darwin -- -D warnings
 
     step "Rustdoc"
     # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).
@@ -182,25 +184,31 @@ if runs lint; then
     # The editor's look, which only the examples' dev-dependency turns on, and so the workspace's
     # documentation leaves out (ADR-0148).
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
-    # Interfaces drawn with Vulkan itself (ADR-0400), beside wgpu.
+    # Interfaces drawn with Vulkan (ADR-0400), without what the engine alone is given.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
-    # And with Direct3D 12 itself, which Windows' build alone holds, and Metal itself, which macOS's
-    # alone does.
+    # And with Direct3D 12, which Windows' build alone holds, and Metal, which macOS's alone does.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features d3d12 --target x86_64-pc-windows-msvc
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --no-default-features --features metal --target aarch64-apple-darwin
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features metal --target aarch64-apple-darwin
 
     step "Dependencies (licenses, advisories, sources)"
     cargo deny --locked check
 fi
 
 if runs lint; then
-    step "Only slime-app's bridge and the engine's tests open slime-gfx's door to wgpu (ADR-0244)"
-    # The `wgpu` feature is on wherever slime-app is, in every game: this check, not the feature,
-    # keeps the door to slime-gfx itself, the bridge (crates/slime-app/src/drawing.rs) and the
-    # engine's tests, the `tests` folders of its crates. Any mention counts, a comment's too.
-    if git grep -n -E 'with_wgpu|WgpuLoan|EngineObjects' -- '*.rs' \
-        ':!crates/slime-gfx/' ':!crates/slime-app/src/drawing.rs' ':(glob,exclude)crates/*/tests/**'; then
-        echo "the lines above open slime-gfx's door: only slime-app's bridge and the engine's tests may"
+    step "Only slime-app's bridge and the engine's tests open slime-gfx's door to wgpu, and uwui-render's to the engine (ADR-0244, ADR-0406)"
+    # Both features, `wgpu` and `parts`, are on wherever slime-app is, in every game: this check, not
+    # the features, keeps the doors to the crate of each, to the bridge (crates/slime-app/src/drawing.rs
+    # and the folder beside it) and to the engine's tests, the `tests` folders of its crates. Any
+    # mention counts, a comment's too.
+    if git grep -n -E 'with_wgpu|WgpuLoan|EngineObjects|wgpu::|uwui_render::parts' -- '*.rs' \
+        ':!crates/slime-gfx/' ':!crates/slime-app/src/drawing.rs' ':!crates/slime-app/src/drawing/' \
+        ':(glob,exclude)crates/*/tests/**'; then
+        echo "the lines above open slime-gfx's door or uwui-render's: only slime-app's bridge and the engine's tests may"
+        exit 1
+    fi
+    # What uwui-render opens to the engine is no contract of its own: no other manifest turns it on.
+    if git grep -n -E '"(uwui-render/)?parts"' -- '*Cargo.toml' ':!crates/slime-app/Cargo.toml'; then
+        echo "the lines above turn on uwui-render's feature \`parts\`: slime-app alone may"
         exit 1
     fi
     # uwui-render names no engine crate but slime-color, which leaves with it; uwui's own links to
@@ -211,17 +219,6 @@ if runs lint; then
         echo "uwui-render depends on the engine crates above"
         exit 1
     fi
-    # Drawing with Vulkan, Direct3D 12 or Metal itself, it builds without wgpu, and no compiler of
-    # shaders enters the program; with the last two, whose shaders are kept compiled, none is built
-    # either (ADR-0400).
-    for path in vulkan:normal d3d12:normal,build metal:normal,build; do
-        uwui_render_path_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
-            --features "${path%:*}" -e "${path#*:}" --target all --prefix none)
-        if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$uwui_render_path_dependencies"; then
-            echo "uwui-render with ${path%:*} alone depends on the crates above"
-            exit 1
-        fi
-    done
     # uwui-accesskit names no engine crate either, its tests none but slime-color, the color of a
     # color well, which leaves with uwui (ADR-0262).
     uwui_accesskit_dependencies=$(cargo tree --locked -p uwui-accesskit -e normal,dev --target all \
@@ -319,7 +316,45 @@ if runs lint; then
         exit 1
     fi
 
-    step "Nothing in the workspace builds wgpu's GL backend, which uwui-render's gles feature alone turns on (ADR-0247)"
+    step "uwui holds neither wgpu nor, in its programs, a compiler of shaders; in the engine and its games, slime-gfx alone holds wgpu (ADR-0400, ADR-0406)"
+    # uwui draws with the graphics interface of each system. Its crates are read with every feature and
+    # their tests, on every system at once: Linux, Windows, macOS and the web among them. The trees are
+    # read first, so that a failure of cargo stops the check rather than passing it.
+    uwui_crates=()
+    for manifest in crates/uwui*/Cargo.toml; do
+        uwui_crates+=(-p "$(basename "$(dirname "$manifest")")")
+    done
+    uwui_tree=$(cargo tree --locked "${uwui_crates[@]}" -e normal,build,dev --target all \
+        --all-features --prefix none)
+    if grep -E '^wgpu[a-z-]* ' <<< "$uwui_tree"; then
+        echo "uwui depends on the crates above: it draws with each system's own graphics interface"
+        exit 1
+    fi
+    # In the whole workspace, slime-gfx alone depends on wgpu: the editor, the games and the examples,
+    # which hold uwui's interfaces, reach the GPU through it.
+    wgpu_users=$(cargo tree --locked --workspace -e normal,build,dev --target all --all-features \
+        --invert wgpu --depth 1 --prefix none)
+    if grep -v -E '^(wgpu|slime-gfx) ' <<< "$wgpu_users"; then
+        echo "the crates above depend on wgpu: slime-gfx alone may"
+        exit 1
+    fi
+    # uwui's sources do not name it either, nor their comments nor documents, but in an ADR's name.
+    if git grep -n -i wgpu -- 'crates/uwui*' | sed -E 's|adr/[0-9]{4}-[a-z0-9-]+\.md||g' | grep -i ':.*:.*wgpu'; then
+        echo "the lines above name wgpu, which uwui left"
+        exit 1
+    fi
+    # naga, which turns the canvas's shader into the forms that the interfaces read, enters no program;
+    # it is built for Vulkan's alone, the others being kept compiled, and for the tests.
+    uwui_programs=$(cargo tree --locked "${uwui_crates[@]}" -e normal --target all --all-features \
+        --prefix none)
+    uwui_render_kept=$(cargo tree --locked -p uwui-render -e normal,build --target all \
+        --features d3d12,metal,webgpu --prefix none)
+    if grep -E '^naga(-types)? ' <<< "$uwui_programs"$'\n'"$uwui_render_kept"; then
+        echo "a program on uwui holds the compiler of shaders above, or builds it for shaders that are kept compiled"
+        exit 1
+    fi
+
+    step "Nothing in the workspace builds wgpu's GL backend, which slime-app's gles feature alone turns on (ADR-0247)"
     # glow, the GL bindings that the backend alone brings, stands for it in the tree.
     workspace_dependencies=$(cargo tree --locked --workspace -e normal,build,dev --target all \
         --prefix none)
@@ -348,7 +383,7 @@ if runs lint; then
         exit 1
     fi
 
-    step "uwui's desktop host and the engine pull nothing of each other; uwui no windowing library nor wgpu; the host's layer neither uwui nor wgpu (ADR-0226, ADR-0270, ADR-0279)"
+    step "uwui's desktop host and the engine pull nothing of each other; uwui no windowing library; the host's layer neither uwui nor the GPU (ADR-0226, ADR-0270, ADR-0279)"
     # Every edge, on every platform and with every feature, at any depth. The trees are read first,
     # so that a failure of cargo stops the check rather than passing it.
     host_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build,dev --target all \
@@ -363,15 +398,13 @@ if runs lint; then
         echo "a crate of the workspace depends on uwui-desktop: the engine's programs build none of uwui's hosts"
         exit 1
     fi
-    # The host calls the system's own graphics interface, Vulkan, Direct3D 12 or Metal: a program on uwui
-    # holds no wgpu, nor, where its shader is kept compiled, a compiler of shaders to build (ADR-0400).
-    # Its example `blank`, which its measures compare it with, still draws with wgpu.
-    for target in x86_64-unknown-linux-gnu:normal x86_64-pc-windows-msvc:normal,build \
-        aarch64-apple-darwin:normal,build x86_64-apple-darwin:normal,build; do
-        host_system_dependencies=$(cargo tree --locked -p uwui-desktop -e "${target#*:}" \
-            --target "${target%:*}" --all-features --prefix none)
-        if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types) ' <<< "$host_system_dependencies"; then
-            echo "uwui-desktop depends on the crates above for ${target%:*}: it calls the GPU itself there"
+    # Where the shader is kept compiled, for Windows and macOS, a program on uwui builds no compiler of
+    # shaders either (ADR-0400).
+    for target in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
+        host_system_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build \
+            --target "$target" --all-features --prefix none)
+        if grep -E '^naga(-types)? ' <<< "$host_system_dependencies"; then
+            echo "uwui-desktop builds the compiler of shaders above for $target, whose shaders are kept compiled"
             exit 1
         fi
     done
@@ -379,7 +412,7 @@ if runs lint; then
     # to the host above it (ADR-0279).
     layer_dependencies=$(cargo tree --locked -p uwui-windowing -e normal,build,dev --target all \
         --all-features --prefix none)
-    if grep -E '^(uwui|uwui-render|wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|ash) ' <<< "$layer_dependencies"; then
+    if grep -E '^(uwui|uwui-render|naga|ash) ' <<< "$layer_dependencies"; then
         echo "uwui-windowing depends on uwui's interface or the GPU above: only the host above it may"
         exit 1
     fi
@@ -445,20 +478,17 @@ if runs headless; then
     # that turns them on also turns on in the engine (feature unification): the renderer and the
     # world must keep them.
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p slime-render -p slime-world --features glam/debug-glam-assert
-    # uwui's canvas and display lists drawn with Vulkan itself, beside wgpu's path and compared with
-    # it, then without wgpu in the build (ADR-0400): with Vulkan's validation layer, any message of
-    # which fails a test.
+    # uwui's canvas and display lists drawn with Vulkan (ADR-0400), with Vulkan's validation layer, any
+    # message of which fails a test: the workspace's tests above ran them without it.
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p uwui-render --features vulkan --test canvas_both --test drawing_both
-    VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p uwui-render --no-default-features --features vulkan
+        cargo test --locked -p uwui-render --features vulkan
     # uwui's desktop host's device and swap chains by Vulkan itself, on surfaces without a window,
     # with the same layer (ADR-0400): the workspace's tests above ran them without it.
     VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         cargo test --locked -p uwui-desktop --lib -- gpu::
     # The shader kept for Metal is still what naga writes: the one check of that path that needs no
     # Mac. The others run in CI's macOS job.
-    cargo test --locked -p uwui-render --no-default-features --features metal --test shader_metal
+    cargo test --locked -p uwui-render --features metal --test shader_metal
 
     # A clock set is the one way short of a suspend to make the kernel cancel the notice of a
     # resume, and it needs root: CI's throwaway runners alone run it, never a person's machine
@@ -888,9 +918,9 @@ if runs headless; then
 fi
 
 if runs gles; then
-    step "uwui-render's gles feature, wgpu's GL backend, on Linux and Windows"
-    cargo clippy --locked -p uwui-render --all-targets --features gles -- -D warnings
-    cargo clippy --locked -p uwui-render --all-targets --features gles --target x86_64-pc-windows-msvc -- -D warnings
+    step "slime-app's gles feature, wgpu's GL backend, on Linux and Windows"
+    cargo clippy --locked -p slime-app --all-targets --features gles -- -D warnings
+    cargo clippy --locked -p slime-app --all-targets --features gles --target x86_64-pc-windows-msvc -- -D warnings
 
     # wgpu asks EGL for desktop GL 3.3 first: Mesa, told to offer desktop GL up to 3.2 alone,
     # refuses it, and wgpu falls back to OpenGL ES 3.0, whose shaders are WebGL2's; the tests
@@ -902,30 +932,30 @@ if runs gles; then
         MESA_GL_VERSION_OVERRIDE=3.2 MESA_GLES_VERSION_OVERRIDE=3.0
     )
 
-    step "uwui-render's tests on lavapipe at WebGL2's limits, its canvas reading from a texture (ADR-0243)"
+    step "The engine's drawing of uwui on lavapipe at WebGL2's limits, the canvas reading from a texture (ADR-0243)"
     # The device gives no storage buffer; the test that compares OpenGL ES with lavapipe runs too.
     env -u WAYLAND_DISPLAY -u DISPLAY "${mesa_gles[@]}" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" UWUI_RENDER_LIMITS=webgl2 \
-        cargo test --locked -p uwui-render --features gles
+        cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
 
-    step "uwui-render's tests on Mesa's OpenGL ES 3.0 on the CPU, at WebGL2's limits, and compared with lavapipe's (ADR-0247)"
+    step "The engine's drawing of uwui on Mesa's OpenGL ES 3.0 on the CPU, at WebGL2's limits, and compared with lavapipe's (ADR-0247)"
     env -u WAYLAND_DISPLAY -u DISPLAY "${mesa_gles[@]}" \
         WGPU_BACKEND=gl UWUI_RENDER_LIMITS=webgl2 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p uwui-render --features gles
+        cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
 fi
 
 if runs web; then
     step "uwui-render's webgpu feature, compiled for the web, and for Linux, where it adds nothing (ADR-0400)"
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features webgpu --all-targets --target wasm32-unknown-unknown -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --no-default-features --features webgpu --all-targets -- -D warnings
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --no-default-features --features webgpu --target wasm32-unknown-unknown
-    # It reaches WebGPU through a module of JavaScript of its own: neither wgpu, nor a compiler of
-    # shaders, nor web-sys, whose WebGPU changes with its versions, is downloaded with a page. The
-    # tree is read first, so that a failure of cargo stops the check rather than passing it.
-    uwui_render_web_dependencies=$(cargo tree --locked -p uwui-render --no-default-features \
-        --features webgpu -e normal --target wasm32-unknown-unknown --prefix none)
-    if grep -E '^(wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|naga-types|web-sys) ' <<< "$uwui_render_web_dependencies"; then
-        echo "uwui-render with WebGPU alone depends on the crates above"
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features webgpu --all-targets --target wasm32-unknown-unknown -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features webgpu --all-targets -- -D warnings
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features webgpu --target wasm32-unknown-unknown
+    # It reaches WebGPU through a module of JavaScript of its own: web-sys, whose WebGPU changes with
+    # its versions, is not downloaded with a page. The tree is read first, so that a failure of cargo
+    # stops the check rather than passing it.
+    uwui_render_web_dependencies=$(cargo tree --locked -p uwui-render --features webgpu -e normal \
+        --target wasm32-unknown-unknown --prefix none)
+    if grep '^web-sys ' <<< "$uwui_render_web_dependencies"; then
+        echo "uwui-render depends on web-sys on the web"
         exit 1
     fi
 
@@ -938,7 +968,7 @@ if runs web; then
     "${web_shell[@]}" env -u WAYLAND_DISPLAY -u DISPLAY \
         -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
         HOME="$runtime/browser" TMPDIR="$runtime" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" \
-        cargo test --locked -p uwui-render --no-default-features --features webgpu \
+        cargo test --locked -p uwui-render --features webgpu \
         --target wasm32-unknown-unknown --test canvas_webgpu --test drawing_webgpu
 fi
 

@@ -14,12 +14,11 @@ use crate::display_list::{Listed, UiStats};
 use crate::error::Error;
 
 /// Draws display lists ([`DisplayList`]) through its canvas's renderer ([`CanvasRenderer`]), into
-/// targets of one format, as `uwui_render::UiRenderer` does with wgpu: the glyphs of their texts kept
-/// in an atlas, images that hold each glyph's own once, rasterized the first time a draw asks for it,
-/// in pages of coverage and pages of colors for emoji, within a budget of memory, the glyphs that no
-/// draw asked for the longest leaving first
-/// (`docs/adr/0139-text-drawn-and-the-display-list.md`). A glyph that finds no room is left out of
-/// that draw, and one larger than a page of every draw ([`UiStats`]).
+/// targets of one format: the glyphs of their texts kept in an atlas, images that hold each glyph's
+/// own once, rasterized the first time a draw asks for it, in pages of coverage and pages of colors
+/// for emoji, within a budget of memory, the glyphs that no draw asked for the longest leaving
+/// first (`docs/adr/0139-text-drawn-and-the-display-list.md`). A glyph that finds no room is left
+/// out of that draw, and one larger than a page of every draw ([`UiStats`]).
 ///
 /// The [module](super) says what its host owes it, and how its atlas is written while frames are in
 /// flight. After a lost device, the host drops it and makes another on a new device, which rasterizes

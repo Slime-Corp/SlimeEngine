@@ -376,9 +376,8 @@ the clocks.
 
 ## Must not
 
-- Depend on `uwui`, `uwui-render`, wgpu or its GPU's libraries, nor on an engine crate but
-  `slime-input`, nor be depended on by a crate but `uwui-desktop`: `scripts/check.sh` checks all
-  three.
+- Depend on `uwui`, `uwui-render` or the GPU's libraries, nor on an engine crate but `slime-input`,
+  nor be depended on by a crate but `uwui-desktop`: `scripts/check.sh` checks all three.
 - Show a type of a platform's library in its API.
 - Run, poll or wake while nothing happens.
 - Use `unsafe` but where it calls libxkbcommon and libxkbcommon-x11, and Win32, and where

@@ -19,7 +19,6 @@ use std::collections::{HashMap, HashSet};
 
 use etagere::{AllocId, Allocation, AtlasAllocator, Size, size2};
 
-use crate::error::Error;
 use uwui::text::{Fonts, GlyphKey, GlyphPixels, GlyphRasterizer};
 
 /// The side of an atlas page, in texels: a page of coverage takes 1 MiB, one of colors 4 MiB. A
@@ -232,11 +231,11 @@ impl<T> Atlas<T> {
     ///
     /// That of `make`. The pages without a texture are then let go, with their glyphs, so that the
     /// next draw asks again for what it needs alone.
-    pub(crate) fn make_pages(
+    pub(crate) fn make_pages<E>(
         &mut self,
         let_go: impl FnMut(T),
-        mut make: impl FnMut(bool) -> Result<T, Error>,
-    ) -> Result<(), Error> {
+        mut make: impl FnMut(bool) -> Result<T, E>,
+    ) -> Result<(), E> {
         self.let_go.drain(..).for_each(let_go);
         for index in 0..self.pages.len() {
             if let Some(page) = &mut self.pages[index]
@@ -624,11 +623,7 @@ mod tests {
                 |()| panic!("a page that no draw read"),
                 |_| {
                     asked += 1;
-                    if makes {
-                        Ok(())
-                    } else {
-                        Err(Error::DeviceLost)
-                    }
+                    if makes { Ok(()) } else { Err("refused") }
                 },
             );
             let changes = atlas.changes.len();

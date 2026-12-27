@@ -119,14 +119,14 @@ cargo test -p uwui-desktop --test rest                    # that example at rest
 env -u WAYLAND_DISPLAY XCOMPOSEFILE=$PWD/crates/uwui-windowing/tests/compose/Compose DESKTOP_STARTUP_ID='a "quote" and a \backslash' cargo test -p uwui-windowing --test x11 -- --test-threads=1  # X11's layer as another client sees it, under an X server of its own that DISPLAY names, never the person's: it sets the server's keymap, focus, pointer and X resources; without WAYLAND_DISPLAY, else the layer opens on Wayland (ADR-0311, ADR-0313)
 env -u WAYLAND_DISPLAY cargo test -p uwui-windowing --test x11_clipboard -- --test-threads=1  # its clipboard against another client, on such a server too (ADR-0384)
 cargo test -p uwui-windowing --test tsf -- --test-threads=1  # on Windows, an input method that the test plays through Windows' text services, and keys pressed on the session's desktop; one test at a time, the keyboard being one (ADR-0389)
-scripts/host-cost.py [--gpu] [--starts <count>] [--keep <directory>]  # measure uwui's desktop host above a blank window on its layer and one on winit: start, memory, binary, rest, input to present and to shown, in a headless sway at 240 Hz (ADR-0307, ADR-0309)
+scripts/host-cost.py [--gpu] [--starts <count>] [--keep <directory>]  # measure what an application on uwui's desktop host costs above a blank window drawn by the same host: start, memory, binary, rest, input to present and to shown, in a headless sway at 240 Hz (ADR-0307, ADR-0309)
 powershell -ExecutionPolicy Bypass -File scripts/windows-host-times.ps1 -Program <application.exe>  # on Windows with a graphics card, compare uwui's desktop host's frames on the signal and just in time: input to present, input to shown, frames missed (ADR-0341)
 scripts/resources.sh [--gpu] [--heaptrack] [--undos <count>] [--plays <count>]  # measure the editor's and the game's memory, video memory and the GPU's power in a headless Yuna (ADR-0193, ADR-0337)
 scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the renderer costs an interface against the canvas alone (ADR-0180)
 cargo test -p uwui-render --test shaders_d3d12 -- --ignored  # after a change of the canvas's shader, write its files for Direct3D 12 again: the HLSL on any system, the programs on Windows alone (crates/uwui-render/README.md) (ADR-0400)
-cargo test -p uwui-render --no-default-features --features d3d12  # on Windows with its "Graphics Tools", the canvas and the display lists drawn with Direct3D 12 itself (ADR-0400)
-cargo test -p uwui-render --no-default-features --features metal  # on a Mac, under Metal's validation, uwui's canvas and display lists drawn with Metal itself: the variables to set and the comparison with wgpu are in crates/uwui-render/README.md (ADR-0400)
-cargo test -p uwui-render --no-default-features --features metal --test shader_metal -- --ignored  # on a Mac with Xcode, after a change of the canvas's shader, write its files for Metal again (same README)
+cargo test -p uwui-render --features d3d12  # on Windows with its "Graphics Tools", the canvas and the display lists drawn with Direct3D 12 (ADR-0400)
+cargo test -p uwui-render --features metal  # on a Mac, under Metal's validation, uwui's canvas and display lists drawn with Metal: the variables to set are in crates/uwui-render/README.md (ADR-0400)
+cargo test -p uwui-render --features metal --test shader_metal -- --ignored  # on a Mac with Xcode, after a change of the canvas's shader, write its files for Metal again (same README)
 UWUI_DESCRIBE=write cargo test -p uwui-agent -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p uwui-agent --test request_memory -- --nocapture  # measure what a request's line costs in memory as it is read (ADR-0250)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
@@ -200,8 +200,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
-- An application on uwui's desktop host draws with Vulkan itself on Linux, with Direct3D 12 itself on
-  Windows and with Metal itself on macOS
+- An application on uwui's desktop host draws with Vulkan on Linux, with Direct3D 12 on Windows and
+  with Metal on macOS, wgpu nowhere
   ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
   variables above, wgpu's, change nothing and no DXC is needed. `UWUI_POWER_PREFERENCE=high` has the
   fastest GPU draw rather than the one that uses the least power; on macOS, the one that drives the main
@@ -238,8 +238,16 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   them on purpose; a change of the cascade must not
   ([ADR-0229](docs/adr/0229-styles-typed-as-declarations.md)).
 
-  The image that a browser's drawing is compared with, `crates/uwui-render/tests/reference/`, is
-  written again by a command of its own, which `crates/uwui-render/tests/canvas_both.rs` gives.
+  uwui's own images, `crates/uwui-render/tests/reference/`, hold each graphics interface that draws
+  uwui, and the engine's drawing of it, to lavapipe's drawing with Vulkan. They are written again,
+  and looked at, in the same way:
+
+  ```sh
+  SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test -p uwui-render \
+      --features vulkan --test canvas_vulkan --test drawing_vulkan as_in_the_references
+  ```
+
+  Their limits, and why, are in `crates/uwui-render/tests/common/references.rs`.
 
   uwui's fixtures of verdicts, `crates/uwui/tests/reference/verdicts/`, are what the reflected
   readers that its readers of KDL replaced read from random documents; nothing writes them again.
@@ -561,13 +569,14 @@ of its own, a test of the benchmarks' `tests/canvas_cost.rs` that `cargo test` i
 its own, under `target/uwui-program`, with the workspace's lock: the crates that a program on uwui
 compiles, whether the renderer, the world or the editor are among them, its builds from nothing
 and after a change of its code, and the size of its binary.
-[`scripts/host-cost.py`](scripts/host-cost.py) measures uwui's desktop host's own cost: a blank
-window on its platform layer, the same on winit and the host's example `application`, run in turn
-in one headless sway at 240 Hz, each with directories of its own. Their start, read from the trace
+[`scripts/host-cost.py`](scripts/host-cost.py) measures what an application on uwui's desktop host
+costs above an empty window: a blank window, which the host's platform layer opens and its half that
+reaches the GPU draws black, and the host's example `application`, run in turn in one headless sway
+at 240 Hz, each with directories of its own. Their start, read from the trace
 that `UWUI_TRACE` asks for, their memory, binary and rest; their input to present, from each notch
 of the wheel that it sends through wlroots' virtual pointer to the image that took it, and their
 input to shown, to when that image showed, inputs apart, in a row and in motion. The last
-column is what the example adds above the blank window; a program that other work disturbed is
+column is what the example adds, its interface, its text and its shapes; a program that other work disturbed is
 marked so. It builds what it runs, in release, and keeps the traces in `target/host-cost/`.
 [`scripts/windows-host-times.ps1`](scripts/windows-host-times.ps1) compares the same host's frames on
 Windows, drawn on the display's signal and just in time, on a machine with a graphics card: about two
@@ -602,18 +611,18 @@ nix develop -c scripts/check.sh
 [`scripts/check.sh`](scripts/check.sh) runs rustfmt, clippy with warnings as errors, the build and
 tests of every target, the renderer's and the world's tests again with glam's assertions on
 (`--features glam/debug-glam-assert`, which a game that turns them on also turns on in the engine),
-with `uwui-render`'s `gles` feature, clippy for Linux and Windows, then its tests again on a
-device of WebGL2's limits, its canvas reading its items from a texture, on lavapipe and on Mesa's
-OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
+with `slime-app`'s `gles` feature, clippy for Linux and Windows, then the tests of its bridge that
+draws uwui again on a device of WebGL2's limits, the canvas reading its items from a texture, on
+lavapipe and on Mesa's OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
 ([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
-with its `vulkan` feature, clippy for Linux, beside wgpu and without it, and for Windows, then its canvas
-and its display lists drawn by Vulkan itself, compared with wgpu's and heard by Vulkan's validation layer,
-as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan itself makes on Linux,
+with `uwui-render`'s `vulkan` feature, clippy for Linux and Windows, then its canvas and its display
+lists drawn with Vulkan, compared with the reference images and heard by Vulkan's validation layer,
+as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan makes on Linux,
 with `uwui-render`'s `d3d12` feature, clippy for Linux and Windows and rustdoc for Windows, with its
 `metal` feature, clippy for Linux and macOS, rustdoc for macOS, and a test that the shader kept for
 Metal is still what naga writes from the crate's own, with its `webgpu` feature, clippy for Linux and
-the web and rustdoc for the web, then its canvas and its display lists drawn by the browser's WebGPU
-itself, in a Chromium without a screen
+the web and rustdoc for the web, then its canvas and its display lists drawn by the browser's WebGPU,
+in a Chromium without a screen
 ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
 rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
 `cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
@@ -668,17 +677,19 @@ agents, each detector first finding what it looks for in the game's default buil
 ([ADR-0152](docs/adr/0152-the-dev-overlay-on-the-engines-interface.md),
 [ADR-0259](docs/adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md)), the game, which must hold
 no adapter for screen readers ([ADR-0146](docs/adr/0146-screen-readers.md)), no code but
-`slime-app`'s bridge and the engine's tests that opens `slime-gfx`'s door to wgpu, and no engine
-crate but `slime-color` among `uwui-render`'s dependencies
-([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no GL backend of
-wgpu in the workspace's tree but through `uwui-render`'s `gles` feature, neither wgpu nor naga in
-`uwui-render`'s tree with Vulkan alone, Direct3D 12 alone, Metal alone nor, for the web, WebGPU
-alone, nor web-sys there, no wgpu, windowing library, uwui nor `slime-input` in the trees of the
+`slime-app`'s bridge and the engine's tests that opens `slime-gfx`'s door to wgpu, or names the
+parts of its canvas that `uwui-render` lends to that bridge, and no engine crate
+but `slime-color` among `uwui-render`'s dependencies
+([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no wgpu in the
+tree nor in the sources of uwui's crates, tests and examples included, on Linux, Windows, macOS nor
+the web, no crate of the engine nor of its games that depends on wgpu but `slime-gfx`, no compiler of
+shaders, naga, in an application on uwui, nor built for it where its shaders are kept compiled, no GL
+backend of wgpu in the workspace's tree but through `slime-app`'s `gles` feature, no web-sys in
+`uwui-render`'s tree for the web, no wgpu, windowing library, uwui nor `slime-input` in the trees of the
 engine's data layer, from `slime-files` to `slime-world`, and of the simulation's host, `slime-sim`
 ([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
 `slime-color` and `slime-input` in uwui's desktop host's tree, no crate of the workspace that
-depends on that host, neither wgpu nor naga in that host's tree on any system, and no windowing library nor
-wgpu in `uwui`'s tree
+depends on that host, and no windowing library in `uwui`'s tree
 ([ADR-0226](docs/adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)), each kept
 copy of a family's version holding, in the working tree, what it held when it was added
 ([ADR-0308](docs/adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md)), `lychee` (links
@@ -719,7 +730,7 @@ the windowed lifecycle test run in headless Yuna compositors, which cooks first 
 and `scripts/check.sh game`,
 everything that reads the sample game's zone, which it fetches and cooks first: the tests that read
 it, the agent's session with its editor, the benchmarks' counters, and the game's runs in a headless
-Yuna compositor, `scripts/check.sh gles`, `uwui-render` with wgpu's GL backend, and
+Yuna compositor, `scripts/check.sh gles`, the engine's drawing of uwui on wgpu's GL backend, and
 `scripts/check.sh web`, `uwui-render` with the browser's WebGPU, which enters the shell of the
 browser, `nix develop .#web`, by itself; without an argument, the script runs the six, one after the
 other. Six Windows jobs run beside them
@@ -727,13 +738,14 @@ other. Six Windows jobs run beside them
 [ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)). Five are the parts of
 `windows`: `windows (tests)` runs the workspace's tests but the renderer's and uwui's desktop
 host's, then the headless samples; `windows (render)` runs the renderer's tests, and those of uwui's canvas and display lists
-drawn with Direct3D 12 itself, under Direct3D's debug layer, then compared with wgpu's;
+drawn with Direct3D 12, under Direct3D's debug layer, and compared with the reference images;
 `windows (game)` fetches and cooks the sample
 game's zone and runs the tests that read it; `windows (host)` runs the unit tests of uwui's desktop host,
-which draws with Direct3D 12 itself, builds its examples
+which draws with Direct3D 12, builds its examples
 and runs `uwui-desktop`'s `windows` test on the runner's desktop, at rest, under the mouse that
 `SendInput` moves, resized, closed, its device lost, with several windows, one dragged, and with an agent
-attached by a click, all but the blank window under the debug layers of Direct3D and DXGI
+attached by a click, the debug layers of Direct3D and DXGI heard in all but the blank window,
+which keeps no log
 ([ADR-0317](docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
 [ADR-0325](docs/adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md));
 `windows (times)` runs that test's part of the images' times on `windows-2022`, where DXGI tells them,
@@ -750,13 +762,13 @@ where they differ from those kept, as an artifact named `image-test-failures-win
 the `hunnawood` game built for Windows, with the sample cooked for `scene` and `world`, the zone
 cooked for the game and `scripts/windows-host-times.ps1`, as an artifact named `slime-examples-windows`, to run by hand on a Windows
 machine. One macOS job, `macos`, runs beside them the tests of uwui's crates, its desktop host with its channel for agents among them, then
-the host's example in a window, some of both again under Metal's validation, then `uwui-render`'s canvas and display lists drawn with Metal itself, under
-Metal's validation, and compared with wgpu's, then the shader kept for Metal, which Apple's compiler writes
+the host's example in a window, some of both again under Metal's validation, then `uwui-render`'s canvas and display lists drawn with Metal, under
+Metal's validation, and compared with the reference images, then the shader kept for Metal, which Apple's compiler writes
 again to the same bytes, on a hosted Mac whose GPU is paravirtual, of macOS 26, and of
 macOS 15 in the weekly run
 ([ADR-0338](docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md),
 [ADR-0342](docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md)).
-A smaller one, `macos-intel`, draws `uwui-render`'s canvas and display lists with Metal itself on a hosted
+A smaller one, `macos-intel`, draws `uwui-render`'s canvas and display lists with Metal on a hosted
 Mac with Intel's processor, of macOS 15, under Metal's validation of calls alone: the one that builds for
 x86_64 on macOS, and whose GPU says that it has a memory of its own.
 GitHub sometimes has no Mac free: after 15 minutes it gives up the job, which fails without having

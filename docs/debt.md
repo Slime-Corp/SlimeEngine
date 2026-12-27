@@ -9,7 +9,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **The engine's device reserves large blocks of video memory** ([measured at M6d.0a](measurements.md#m6d0a-the-renderer-against-the-canvas-and-a-program-on-uwui)).
   `slime-gfx`'s `Gpu::new` keeps wgpu's default hint, `MemoryHints::Performance`, whose allocator reserves its blocks at their largest.
   A game fills them; a small program that draws only an interface never does, and pays for them in video memory.
-  uwui's desktop host opens its own device, by Vulkan, Direct3D 12 or Metal itself, and takes only the memory that its renderer asks for ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): an application on uwui no longer pays; its video memory against the blank window is measured by M6d.7a2c's tool.
+  uwui's desktop host opens its own device, by Vulkan, Direct3D 12 or Metal itself, and takes only the memory that its renderer asks for ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): an application on uwui no longer pays, and `scripts/host-cost.py` measures its video memory.
   Smaller blocks may cost a game allocations in more pieces: not measured; followed at Stage 7's planning, with one memory budget for every load and renderer, [M7.6](stage-7.md#what-follows-cut-when-it-begins)'s, part 2.
 - **What a load reads waits in staging memory until its copies are submitted** ([ADR-0118](adr/0118-the-task-pool-and-the-copies-to-the-gpu.md)).
   The renderer's uploader sends at most a budget of bytes per frame; nothing holds back loads that read faster.
@@ -345,7 +345,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A restore that fails in a windowed run is not tested, nothing making one fail there; so nothing tests that `run` then returns the application's error first (ADR-0103).
 - **Three behaviours of wgpu 30 are worked around, and not reported to its authors** ([ADR-0103](adr/0103-a-lost-device-is-recovered-wherever-the-loss-is-found.md)).
   wgpu holds a device invalid before it reports the loss, without a way to ask, and reports the use of objects created in between as a misuse: the engine asks with a buffer of 4 bytes after each creation, and once after each draw of uwui through its door (ADR-0244).
-  `uwui-render`, which cannot ask, fills the buffer of a canvas's items that it grows through its mapping, which a buffer made on a lost device refuses: wgpu would refuse to write it through the queue, a misuse that no loss excuses; a host that opens a device of its own ignores wgpu's errors once it is lost.
+  `slime-app`'s bridge, which draws uwui through that door and cannot ask, fills the buffer of a canvas's items that it grows through its mapping, which a buffer made on a lost device refuses: wgpu would refuse to write it through the queue, a misuse that no loss excuses.
   `Device::poll` panics on a lost device: the engine waits for the GPU by submitting empty work, which wakes later than a poll would (`Gpu::wait_idle` says how much).
   On Vulkan, wgpu panics when it destroys a swap chain whose image work in flight still holds: the engine releases a surface's last image before its swap chain.
   Reporting them waits for the owner's agreement, which P3 asked.
@@ -959,8 +959,8 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Followed by the owner's [checks by hand](PLAN.md#checks-by-hand-waiting-for-the-owner) on a Windows PC, which draw with it since the host does.
 - **uwui drawn with Metal itself gives no time of the GPU's** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   Apple's GPUs time a pass at the ends of its stages and others between its draws, each to be written apart; CI's Macs, whose device lists no counter, can check neither.
-  Until then a host reads the time of its whole command buffer, `GPUStartTime` and `GPUEndTime`; `tests/canvas_times.rs`, which measures the paths by hand on Linux, does not run on a Mac.
-  Followed by the track that takes wgpu out of uwui.
+  Until then a host reads the time of its whole command buffer, `GPUStartTime` and `GPUEndTime`; `tests/canvas_times.rs`, which measures by hand on Linux, does not run on a Mac.
+  Followed by Track G ([`PLAN.md`](PLAN.md)).
 - **uwui drawn with Metal itself has run on GitHub's virtual Macs alone** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   No real card has drawn it, and its speed and its memory are not measured.
   macOS 15 also runs on Macs with Intel's processors, some with an AMD card whose memory is its own: CI has one with Intel's processor, whose virtual GPU says so of its memory, but which is neither Intel's nor AMD's.
@@ -970,14 +970,14 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **uwui's desktop host is not told that a GPU outside the Mac is about to go** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   Metal tells it through a block that the program gives it as it lists the GPUs (`MTLCopyAllDevicesWithObserver`): the crate of blocks, `block2`, which ctrlc brings already, would become a dependency of the host's own.
   The host learns that the GPU is gone from the first frame that fails there, or the first image that the window's layer does not give, and draws the next one on another: the frame between shows late, and a window at rest keeps its last image. No machine has shown it. By default the host draws on such a GPU only where it is the last one, or where `UWUI_POWER_PREFERENCE=high` asks the one that drives the display.
-  Followed by the track that takes wgpu out of uwui.
+  Followed by Track G ([`PLAN.md`](PLAN.md)).
 - **CI turns off one check of Metal's validation of shaders, how textures are used** (`MTL_SHADER_VALIDATION_TEXTURE_USAGE`, `.github/workflows/ci.yml`): in a virtual Mac on macOS 26, it finds fault with every texture that a shader reads, a right program's included (seen on macOS 26.7.3, not on macOS 15), until Apple mends it.
   On the Mac with Intel's processor, that validation is off whole: its virtual GPU gives no argument encoder, with which the validation begins each pass, and the program stops there without a word (macOS 15.7.9).
   The crate's shader is the same on every Mac, and validated on the two others.
-- **`uwui-render`'s path by wgpu reads its error scopes at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
-  On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and that path then knows no error: memory that runs out, or a shader refused, goes unreported there.
-  The path that calls the browser's WebGPU itself, `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
-  Ends with wgpu's path, once uwui leaves wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+- **The engine draws uwui through wgpu, whose error scopes it reads at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
+  On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
+  uwui itself, which calls the browser's WebGPU by `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
+  Ends with that bridge's half, when the engine leaves wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **The canvas's choice of a texture on a device that refuses storage buffers to the vertex stage is not tested** ([ADR-0247](adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)).
   Such a device, of OpenGL ES 3.1, counts storage buffers in the fragment stage alone; the canvas tries a layout with one in both stages in an error scope, and takes a texture when it is refused.
   No device of CI or of the owner's machine refuses it: Vulkan, Direct3D 12 and Mesa's desktop GL accept it, and OpenGL ES 3.0 counts none.
@@ -1471,13 +1471,13 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
 - **uwui drawn with Vulkan itself is tried on AMD's cards and on the processor alone.**
   Its tests run on lavapipe in CI (`crates/uwui-render/tests/canvas_vulkan.rs`, `drawing_vulkan.rs`, and `crates/uwui-desktop/src/gpu/vulkan/tests.rs` for the desktop host's device and swap chains), and by hand on RADV; none runs on Windows, a phone, or a card of NVIDIA's or Intel's, and no device was really lost: the driver's answer is imitated.
   The host's way on a driver older than `VK_EXT_swapchain_maintenance1` is tested by leaving the extension aside where the driver has it.
-  Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  Followed by Track G ([`PLAN.md`](PLAN.md), [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **uwui's desktop host writes the formula of sRGB's encoding again, `slime-color`'s.**
   It gives DXGI the color around a window's image (`crates/uwui-desktop/src/gpu/direct3d/choice.rs`), and does not name that crate: the formula goes there, or to `uwui`, with uwui's own colour ([ADR-0296](adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)).
 - **uwui drawn with the browser's WebGPU itself is tried in Chromium and on the processor alone.**
   Its tests run in CI on SwiftShader (`crates/uwui-render/tests/canvas_webgpu.rs`, `drawing_webgpu.rs`); none runs in Firefox, in Safari, on a phone or on a graphics card, and what a browser refuses is imitated, but for a pipeline that it really refuses.
   Its times on a graphics card are not measured, nor what a page of the atlas copied while frames are in flight costs there.
-  Followed by the track that takes wgpu out of uwui ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+  Followed by Track G ([`PLAN.md`](PLAN.md), [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 - **uwui's desktop host takes no image from a program.**
   uwui holds images' keys alone, the program their textures (`crates/uwui-render/src/display_list.rs`); the host gives `uwui-render` none, and its `App` has no way to give one.
   When it takes them, a program gives each with its source, a file or its encoded bytes, which the host decodes and makes again after a lost device, the program told nothing ([ADR-0305](adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md)).

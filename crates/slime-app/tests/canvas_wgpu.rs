@@ -1,32 +1,46 @@
-//! The canvas drawn with wgpu: the tests of `canvas/mod.rs`, which run on every graphics interface,
-//! and what wgpu's renderer alone has: its shader is replaced, and a broken one refused, since the
-//! program holds wgpu's compiler of WGSL; on a device lost without a word it draws nothing without a
-//! panic, and a new renderer draws it again; its items are read from a texture where the device gives
-//! no storage buffer, which Vulkan always does; and it draws on wgpu's GL backend.
-//! Runs on a bare wgpu device of whatever adapter the machine offers (`common/mod.rs`), as a host
-//! that is not the engine opens one.
+//! uwui's canvas drawn by the engine's bridge with wgpu (`src/drawing/canvas.rs`): the tests that
+//! `uwui-render` runs on every graphics interface (its `tests/canvas/mod.rs`), and what wgpu alone
+//! has: a broken shader is refused, since the program holds wgpu's compiler of WGSL; on a device lost
+//! without a word it draws nothing without a panic, and a new renderer draws it again; its items are
+//! read from a texture where the device gives no storage buffer, which Vulkan always does; and it
+//! draws on wgpu's GL backend.
+//! Runs on a bare wgpu device of whatever adapter the machine offers (`common/bare_wgpu.rs`).
 
+#[path = "common/bare_wgpu.rs"]
+mod bare;
+#[path = "../../uwui-render/tests/canvas/mod.rs"]
 mod canvas;
-mod common;
-#[path = "common/scene.rs"]
+#[path = "../../uwui-render/tests/common/images.rs"]
+mod images;
+#[path = "../../uwui-render/tests/common/scene.rs"]
 mod scene;
+
+/// The bridge's drawing, which `slime-app` keeps to itself.
+#[path = "../src/drawing"]
+mod half {
+    pub mod canvas;
+    pub mod gpu;
+}
 
 /// What `canvas/mod.rs` asks of the host of an interface.
 mod interface {
-    pub use crate::common::{Bare, view};
-    pub use uwui_render::canvas::CanvasRenderer as Renderer;
-    pub use wgpu::{Texture, TextureFormat, TextureView};
+    pub use slime_gfx::GfxError as Error;
+    pub use slime_gfx::wgpu::{Texture, TextureFormat, TextureView};
+
+    pub use crate::bare::{Bare, view};
+    pub use crate::half::canvas::CanvasRenderer as Renderer;
 }
 
+use bare::{Bare, Limits, platform, view};
 use canvas::{FORMAT, Setup, pixel, shape};
-use common::{Bare, Limits, images, platform, view};
+use half::canvas::{CanvasRenderer, ItemStore};
 use images::now;
 use slime_color::LinearColor;
-use uwui_render::Error;
+use slime_gfx::{GfxError, wgpu};
 use uwui_render::canvas::{
-    Canvas, CanvasRenderer, ImageId, ImageKind, ImagePart, ImageQuad, ItemStore, MAX_CANVAS_ITEMS,
-    PixelRect, SHADER,
+    Canvas, ImageId, ImageKind, ImagePart, ImageQuad, MAX_CANVAS_ITEMS, PixelRect,
 };
+use uwui_render::parts::SHADER;
 
 #[test]
 fn the_canvas_s_shader_is_replaced_and_a_broken_one_refused() {
@@ -49,7 +63,7 @@ fn the_canvas_s_shader_is_replaced_and_a_broken_one_refused() {
         .renderer
         .set_shader(&setup.gpu.device, &broken)
         .expect_err("refused");
-    let Error::Shader { label, .. } = &error else {
+    let GfxError::Shader { label, .. } = &error else {
         panic!("{error:?}");
     };
     assert_eq!(label, "canvas.wgsl");
@@ -195,4 +209,11 @@ fn a_store_holds_as_many_items_as_its_device_allows() {
     let texture = Bare::on(platform(), Limits::WebGl2);
     let made = CanvasRenderer::new(&texture.device, &texture.queue, FORMAT).expect("made");
     assert_eq!(made.max_items(), 466_033);
+}
+
+#[test]
+fn every_kind_of_item_shows_as_in_the_references() {
+    now(canvas::every_kind_of_item_shows_as_in_its_references(
+        Bare::new(),
+    ));
 }

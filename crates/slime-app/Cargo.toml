@@ -21,8 +21,8 @@ slime-files = { workspace = true, optional = true }
 # The settings of a presentation's views, described to the development channel (ADR-0127); the
 # world depends on it in every build.
 slime-reflect.workspace = true
-# `wgpu`: the guarded door through which the bridge lends uwui's renderer the engine's device
-# (ADR-0244); scripts/check.sh keeps it to slime-app and the engine's tests.
+# `wgpu`: the guarded door through which the bridge draws uwui on the engine's device, and wgpu's
+# types by their names (ADR-0244); scripts/check.sh keeps it to slime-app and the engine's tests.
 slime-gfx = { workspace = true, features = ["wgpu"] }
 slime-platform.workspace = true
 # The simulation's host, which the run drives, and which games take from here (ADR-0364).
@@ -30,8 +30,10 @@ slime-sim.workspace = true
 # The interface that a presentation gives, which the development channel reads and acts on
 # (ADR-0143).
 uwui.workspace = true
-# The bridge through which the engine draws uwui's display lists and canvases (ADR-0244).
-uwui-render.workspace = true
+# uwui's canvas and display lists, which the bridge draws on the engine's device (ADR-0244).
+# `parts`: what they open to it alone, until the engine draws with its own Vulkan and Direct3D 12
+# (ADR-0400, ADR-0406); scripts/check.sh keeps it to slime-app.
+uwui-render = { workspace = true, features = ["parts"] }
 # The interface's meaning translated into the tree that screen readers read, and their requests
 # given back to it, with the `accessibility` feature (ADR-0146, ADR-0261).
 uwui-accesskit = { workspace = true, optional = true }
@@ -57,6 +59,10 @@ development = [
 # window (ADR-0146): built into the examples, and into the editor once it has a window, left out of
 # games until Stage 7.
 accessibility = ["dep:uwui-accesskit", "slime-platform/accessibility"]
+# wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the tests of the interface's canvas
+# on Mesa's GL alone: `scripts/check.sh gles` and its job of CI turn it on; nothing in the workspace
+# does, which `scripts/check.sh` checks (ADR-0247).
+gles = ["slime-gfx/gles"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix.workspace = true
@@ -70,6 +76,8 @@ windows-sys.workspace = true
 slime-color.workspace = true
 # The channel test is a tool that drives a run.
 slime-channel.workspace = true
+# The reference images of uwui's, with which the tests compare the interfaces' drawing.
+png.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 # The run on a GPU that falls behind moves the pointer over its window.

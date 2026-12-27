@@ -110,8 +110,7 @@
 //!
 //! # What it does not do yet
 //!
-//! A shader replaced while the program runs, which `canvas::CanvasRenderer::set_shader` does with
-//! wgpu alone.
+//! A shader replaced while the program runs.
 
 mod display_list;
 mod gpu;

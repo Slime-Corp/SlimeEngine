@@ -130,28 +130,27 @@ MIT OR Apache-2.0.
   system's, chosen as the crate is built
   ([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)); its
   rustdoc says what such a module gives:
-  - `gpu/vulkan`, on Linux: Vulkan itself, from its version 1.1, and no wgpu in the program. Two frames
-    at most are in flight, every window's together; each wait for the GPU has a limit, and nothing waits
-    at rest. `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw. With the driver's
-    `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the swap
-    chain is made again. In a debug build, Vulkan's validation layer checks every call where it is
-    installed: what it says goes to the program's log.
-  - `gpu/direct3d`, on Windows, from Windows 10's version 1803: Direct3D 12 itself, by DXGI, on a GPU
-    of its feature level 11_0 at least. The program holds neither wgpu nor a compiler of shaders,
-    which `uwui-render` holds compiled. Without such a GPU, Windows' own renderer on the processor,
-    WARP, draws; it never takes the place of a GPU that was lost. Two frames, waits and
-    `UWUI_POWER_PREFERENCE` are as on Linux. Each window has a swap chain of DXGI's flip model, whose
-    images Windows shows without copying them, given a new size in place; while the window is larger
-    than its last image, the window's color fills the rest, and nothing is stretched. No window is
-    translucent: a swap chain made on a window refuses it. In a debug build, Direct3D's debug layer and
-    DXGI's check every call where Windows has them, by its optional feature "Graphics Tools": what they
-    say goes to the program's log.
-  - `gpu/metal`, on macOS: Metal itself, and no wgpu in the program. Its images come from the layer that
-    the window's view holds, which the platform layer makes; one is taken once the GPU has room for a
-    frame, two at most in flight. Each wait has a limit but one, for Metal to schedule an image shown with
-    the window's new size. `UWUI_POWER_PREFERENCE=high` has the GPU that drives the main display draw. A
-    frame that fails loses the device, for Metal says a loss by nothing else: the host hears it at its
-    next turn.
+  - `gpu/vulkan`, on Linux: Vulkan, from its version 1.1. Two frames at most are in flight, every
+    window's together; each wait for the GPU has a limit, and nothing waits at rest.
+    `UWUI_POWER_PREFERENCE=high` has the fastest GPU draw. With the driver's
+    `VK_EXT_swapchain_maintenance1`, an image drawn and not shown is given back; without it, the
+    swap chain is made again. In a debug build, Vulkan's validation layer checks every call where it
+    is installed: what it says goes to the program's log.
+  - `gpu/direct3d`, on Windows, from Windows 10's version 1803: Direct3D 12, by DXGI, on a GPU of
+    its feature level 11_0 at least. The program holds no compiler of shaders, which `uwui-render`
+    holds compiled. Without such a GPU, Windows' own renderer on the processor, WARP, draws; it
+    never takes the place of a GPU that was lost. Two frames, waits and `UWUI_POWER_PREFERENCE` are
+    as on Linux. Each window has a swap chain of DXGI's flip model, whose images Windows shows
+    without copying them, given a new size in place; while the window is larger than its last image,
+    the window's color fills the rest, and nothing is stretched. No window is translucent: a swap
+    chain made on a window refuses it. In a debug build, Direct3D's debug layer and DXGI's check
+    every call where Windows has them, by its optional feature "Graphics Tools": what they say goes
+    to the program's log.
+  - `gpu/metal`, on macOS: Metal. Its images come from the layer that the window's view holds, which
+    the platform layer makes; one is taken once the GPU has room for a frame, two at most in flight.
+    Each wait has a limit but one, for Metal to schedule an image shown with the window's new size.
+    `UWUI_POWER_PREFERENCE=high` has the GPU that drives the main display draw. A frame that fails
+    loses the device, for Metal says a loss by nothing else: the host hears it at its next turn.
 - Writes a trace of its windows' frames, of when each image showed, of the frames that missed
   their refresh, and of each input to present, each event naming its window's target, where
   `UWUI_TRACE` names a file
@@ -214,11 +213,11 @@ application with a token of its own.
   <text>` and `closing with <text>`, which copy as it ends, or as it is asked to), and, on Windows,
   its window cloaked (`cloak`, `uncloak`) taken on its standard input. Built with the feature `agents`, its bar holds *Agents*, which has it listen for agents,
   or stop.
-- `examples/blank.rs`: a *blank window* on the platform layer alone and wgpu, on Linux too, which clears its
-  window and presents it again at each input, and nothing at rest; it writes the same trace, with
-  the host's `trace.rs`; with `--fullscreen`, it opens filling its display.
-  `scripts/host-cost.py` measures it, the same program on winit (`uwui-blank-winit`) and
-  `application` in one compositor: the host's own cost is what `application` adds above it.
+- `examples/blank.rs`: a *blank window*, the platform layer and `gpu` alone, whose files it takes from
+  `src` as they are: it draws an empty list, a black window, and again at each input, and nothing at
+  rest. It writes the same trace, with the host's `trace.rs`; with `--fullscreen`, it opens filling its
+  display. `scripts/host-cost.py` measures it and `application` in one compositor: what `application`
+  adds above it is the interface's and the application's own cost, its text and its shapes among it.
 
 ## Tests
 
@@ -281,9 +280,9 @@ clipboard's in Yuna, sway, KWin and Mutter, the third on an output at 1.5; the b
 which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the losses'
 during a resize, the two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
 ([`compositors.md`](../../docs/compositors.md)). `scripts/check.sh lint` checks that its tree
-holds no engine crate but `slime-color` and `slime-input`, and neither wgpu nor naga on any system, that
-no other crate of the workspace depends on it, that `uwui` pulls no windowing library nor wgpu, and that
-its platform layer pulls neither `uwui`, `uwui-render` nor wgpu, and serves no other crate.
+holds no engine crate but `slime-color` and `slime-input`, that no other crate of the workspace depends
+on it, that `uwui` pulls no windowing library nor the GPU's, and that its platform layer pulls neither
+`uwui`, `uwui-render` nor the GPU's, and serves no other crate.
 
 On Windows, the `windows` test, `test = false`, runs the examples on the desktop of the session,
 the examples built first, one test at a time: the application at rest after its
@@ -411,8 +410,8 @@ test Apple's frameworks, through `objc2`'s bindings.
   its window shows: nothing else.
 - Show a type of a platform's library in its public API.
 - Run, poll or draw while nothing happens.
-- Hold wgpu on any system, which `scripts/check.sh` checks; nor have `gpu.rs` know a graphics interface,
-  which its modules call.
+- Reach the GPU by another library than the system's own interface, which `scripts/check.sh` checks of
+  every crate of uwui's; nor have `gpu/mod.rs` know that interface, which the modules below it call.
 - Use `unsafe` but where it calls Vulkan, in `gpu/vulkan`, or Direct3D 12 and DXGI, in `gpu/direct3d`,
   lends Metal's objects to the renderer, in `gpu/metal`, or keeps the window's raw handles live for the
   surface made on them, each with its `// SAFETY:`.

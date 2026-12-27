@@ -6,14 +6,19 @@
 //! program's content within it, none of it once maximized.
 //!
 //! These tests run once on each graphics interface that the crate draws display lists with, with the
-//! same expected values: `drawing_wgpu.rs`, `drawing_vulkan.rs`, `drawing_d3d12.rs`,
-//! `drawing_metal.rs` and `drawing_webgpu.rs` each hold this module, beside the tests of theirs alone,
-//! and name `interface` the host that opens a bare device of whatever the machine offers, as a host that
-//! is not the engine does.
+//! same expected values: `drawing_vulkan.rs`, `drawing_d3d12.rs`, `drawing_metal.rs` and
+//! `drawing_webgpu.rs` each hold this module, beside the tests of theirs alone, and name `interface` the
+//! host that opens a bare device of whatever the machine offers, as a host that is not the engine does.
+//! The engine's bridge holds it too, in `slime-app`'s tests.
 //!
 //! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
 //! says how.
 
+#[path = "../common/every_text.rs"]
+mod every_text;
+#[macro_use]
+#[path = "../common/references.rs"]
+mod references;
 #[macro_use]
 #[path = "../common/shared.rs"]
 mod shared;
@@ -31,12 +36,16 @@ use uwui::host::TargetSize;
 use uwui::style::{Align, Dimension};
 use uwui::text::{Fonts, GlyphPixels, GlyphRasterizer, TextBounds, TextLayout, TextStyle};
 use uwui::tree::{Element, LayoutDirection, RootSettings, Ui};
+use uwui_render::canvas::CanvasStats;
 use uwui_render::canvas::{Canvas, ImageId, ImagePart, ImageQuad, PixelRect};
-use uwui_render::{ATLAS_PAGE_SIZE, UiStats};
+use uwui_render::{ATLAS_PAGE_SIZE, GLYPH_ATLAS_BUDGET, UiStats};
 
 use crate::images::FloatImage;
-use crate::interface::{Bare, Texture, TextureFormat, TextureView, UiRenderer, ui_renderer, view};
+use crate::interface::{
+    Bare, Error, Texture, TextureFormat, TextureView, UiRenderer, ui_renderer, view,
+};
 use crate::texts::{SCRIPTS, fonts, sentence, text, text_list};
+use references::Reference;
 
 pub const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 pub const WIDTH: u32 = 640;
@@ -78,7 +87,7 @@ impl Setup {
         list: &DisplayList,
         images: impl FnMut(ImageKey) -> Option<&'i TextureView>,
         target: &Texture,
-    ) -> Result<UiStats, uwui_render::Error> {
+    ) -> Result<UiStats, Error> {
         let ui = &mut self.ui;
         self.gpu
             .record(|context| ui.draw(context, fonts, list, images, target))
@@ -744,6 +753,68 @@ async fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_wit
     assert_eq!(&image.pixels[index..index + 4], &[1.0, 0.0, 0.0, 1.0]);
 }
 
+/// The texts of every writing system and images, over a black target and within a window, into
+/// targets of floats and, in the window, of 8 bits, encoded as sRGB or not: the glyphs in a page of
+/// coverage and in one of colors, the image that the program does not give left out.
+async fn every_writing_system_and_images_show_as_in_the_references() {
+    let gpu = answer!(Bare::new());
+    let mut fonts = fonts();
+    let srgb = TextureFormat::Rgba8UnormSrgb;
+    let coverage = TextureFormat::R8Unorm;
+    let coverage = gpu.texture("coverage", 4, 2, coverage, &every_text::COVERAGE);
+    let colors = gpu.texture("colors", 2, 2, srgb, &every_text::COLORS);
+    let views = [view(&coverage), view(&colors)];
+    let (width, height) = (every_text::WIDTH, every_text::HEIGHT);
+    let over_black = every_text::every_text(&mut fonts);
+    let in_a_window = every_text::in_a_window(&over_black);
+    let in_floats = reference!("texts-in-a-window-floats");
+    let in_8_bits = reference!("texts-in-a-window-8-bits");
+    for (list, (items, draws), format, reference) in [
+        (
+            &over_black,
+            (603, 9),
+            FORMAT,
+            &reference!("texts-over-black-floats"),
+        ),
+        (&in_a_window, (573, 10), FORMAT, &in_floats),
+        (
+            &in_a_window,
+            (573, 10),
+            TextureFormat::Rgba8Unorm,
+            &in_8_bits,
+        ),
+        (&in_a_window, (573, 10), srgb, &in_8_bits),
+    ] {
+        if format == srgb && !gpu.views_without_srgb() {
+            eprintln!("skipped: the device draws into no sRGB target, as OpenGL ES");
+            continue;
+        }
+        let mut ui = ui_renderer(&gpu, format, GLYPH_ATLAS_BUDGET).expect("made");
+        let target = gpu.target(reference.name, width, height, format);
+        let images = |key: ImageKey| views.get(key.0 as usize - 1);
+        let stats = gpu
+            .record(|context| ui.draw(context, &fonts, list, images, &target))
+            .expect("drawn");
+        let expected = UiStats {
+            canvas: CanvasStats {
+                items,
+                draws,
+                passes: 1,
+                ..CanvasStats::default()
+            },
+            looked_up: 624,
+            glyphs: 546,
+            rasterized: 358,
+            left_out_glyphs: 0,
+            missing_images: 1,
+            atlas_bytes: 5 << 20,
+        };
+        assert_eq!(stats, expected, "{}", reference.name);
+        let drawn = answer!(gpu.read_bytes_of(&target));
+        reference.hold(format == FORMAT, width, &drawn);
+    }
+}
+
 tests! {
     the_text_of_each_writing_system_is_drawn_where_its_layout_places_its_glyphs,
     a_glyph_drawn_again_is_read_from_the_atlas_not_rasterized_again,
@@ -757,4 +828,5 @@ tests! {
     a_page_whose_glyphs_a_draw_does_not_draw_makes_room_for_a_page_of_another_kind,
     a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_right_to_left,
     a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_within_it,
+    every_writing_system_and_images_show_as_in_the_references,
 }

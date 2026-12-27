@@ -1,6 +1,6 @@
-//! The display list that wgpu's path and another one both draw, on one GPU, and what is compared of the
-//! two images: the texts of every writing system of uwui's tests, emoji among them, images of colors
-//! and of coverage, boxes, a gradient and a shadow, over a black target and within a window.
+//! The display list that every graphics interface draws as in its references (`references.rs`): the
+//! texts of every writing system of uwui's tests, emoji among them, images of colors and of coverage,
+//! boxes, a gradient and a shadow, over a black target and within a window.
 
 use std::sync::Arc;
 
@@ -11,9 +11,7 @@ use uwui::display::{
     ShadowPrimitive, TextPrimitive, WindowPrimitive,
 };
 use uwui::text::Fonts;
-use uwui_render::UiStats;
 
-use crate::images::f16s;
 use crate::texts::{SCRIPTS, sentence};
 
 pub const WIDTH: u32 = 640;
@@ -25,20 +23,14 @@ pub const COLORS: [u8; 16] = [
     255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 200, 200, 200, 255,
 ];
 
-/// The list over black, and within a window, each with its name.
-pub fn scenes(fonts: &mut Fonts) -> [(&'static str, DisplayList); 2] {
-    let over_black = every_text(fonts);
-    let in_a_window = windowed(&over_black);
-    [("over black", over_black), ("in a window", in_a_window)]
-}
-
 /// The text of every writing system, each in a color of its own over a box, in rows, and one cut by
-/// its clip; images of both kinds beside them, and one that is not given.
-fn every_text(fonts: &mut Fonts) -> DisplayList {
+/// its clip; images of both kinds beside them, and one that is not given; a gradient under a word,
+/// small, for each of its pixels weighs in the references.
+pub fn every_text(fonts: &mut Fonts) -> DisplayList {
     let mut list = DisplayList::new();
     list.push(
         Primitive::Gradient(GradientPrimitive {
-            rect: Rect::new(0.0, 0.0, 640.0, 200.0),
+            rect: Rect::new(552.0, 0.0, 44.0, 30.0),
             radii: [0.0; 4],
             corners: [
                 LinearColor::rgb(0.1, 0.1, 0.3),
@@ -103,7 +95,7 @@ fn every_text(fonts: &mut Fonts) -> DisplayList {
 }
 
 /// `list` within a window, whose shadow lies in its margins, and which rounds what it holds.
-fn windowed(list: &DisplayList) -> DisplayList {
+pub fn in_a_window(list: &DisplayList) -> DisplayList {
     let mut list = list.clone();
     let rect = Rect::new(20.0, 16.0, 600.0, 440.0);
     let shadow = |offset, blur, spread, alpha| ShadowPrimitive {
@@ -124,42 +116,4 @@ fn windowed(list: &DisplayList) -> DisplayList {
         bounds: Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32),
     }));
     list
-}
-
-/// Fails unless the two paths say the same of what they drew, a page of coverage and one of colors that
-/// hold every glyph, and drew the same image, `expected` by wgpu, within one step of 8 bits a channel;
-/// says how many bytes differ, and gives their number. The images are of floats, or of 8 bits a
-/// channel.
-pub fn compared(
-    scene: &str,
-    floats: bool,
-    (expected, of_wgpu): (Vec<u8>, UiStats),
-    (drawn, stats): (Vec<u8>, UiStats),
-) -> usize {
-    assert_eq!(expected.len(), drawn.len());
-    assert_eq!(stats, of_wgpu);
-    assert_eq!(stats.atlas_bytes, 5 << 20);
-    assert_eq!((stats.left_out_glyphs, stats.missing_images), (0, 1));
-    let channels = |bytes: &[u8]| -> Vec<f32> {
-        if floats {
-            f16s(bytes)
-        } else {
-            bytes.iter().map(|&byte| f32::from(byte) / 255.0).collect()
-        }
-    };
-    let bytes = expected.iter().zip(&drawn).filter(|(a, b)| a != b).count();
-    let gap = channels(&expected)
-        .iter()
-        .zip(channels(&drawn))
-        .map(|(a, b)| (a - b).abs())
-        .map(|gap| if gap.is_nan() { f32::INFINITY } else { gap })
-        .fold(0.0, f32::max);
-    println!(
-        "{scene}: {bytes} bytes of {} differ, the largest gap {gap} of 1, {} glyphs, {} items",
-        drawn.len(),
-        stats.glyphs,
-        stats.canvas.items
-    );
-    assert!(gap <= 1.0 / 255.0 + 1e-6, "{scene}: {gap}");
-    bytes
 }

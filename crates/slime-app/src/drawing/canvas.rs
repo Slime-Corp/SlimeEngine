@@ -1,33 +1,34 @@
-//! The canvas drawn with wgpu, recorded into its host's encoder
+//! The canvas of `uwui-render` drawn with wgpu, recorded into the encoder that the door lends
 //! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`): its items kept in a
 //! storage buffer, or in a texture where the device cannot read one in both stages of a pipeline.
+//! `uwui-render` gives the shader, the bytes that it reads and the draws (`uwui_render::parts`).
 
+use std::borrow::Cow;
 use std::num::NonZeroU64;
 use std::sync::{Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
-use super::{
-    Canvas, CanvasStats, FRAME_SIZE, ITEM_SIZE, ITEM_VERTICES, MAX_CANVAS_ITEMS, WORD_SIZE,
-    check_target, grown_size, items_within,
-};
-use crate::error::Error;
-use crate::gpu::{DrawContext, within_checks, within_memory};
+use slime_gfx::{GfxError, wgpu};
+use uwui_render::canvas::{Canvas, CanvasStats};
+use uwui_render::parts::{Canvases, FRAME_SIZE, READ_BUFFER, SHADER};
 
-/// The canvas's shader, in WGSL, which [`CanvasRenderer::new`] compiles: `canvas.wgsl`, embedded in
-/// the program when it is compiled. It reads the canvas's store through one function, `word`, which
-/// the renderer appends to it as its device allows ([`ItemStore`]), so that the lines of an error
-/// are those of this source.
-pub const SHADER: &str = include_str!("../canvas.wgsl");
+use super::gpu::{DrawContext, within_checks, within_memory};
 
-/// `word` from a storage buffer ([`ItemStore::Buffer`]).
-const READ_BUFFER: &str = include_str!("../read_buffer.wgsl");
+/// What the shader reads the store with from a texture ([`ItemStore::Texture`]), as [`READ_BUFFER`]
+/// from a storage buffer: appended to [`SHADER`], so that the lines of an error are those of that
+/// source.
+const READ_TEXTURE: &str = include_str!("read_texture.wgsl");
 
-/// `word` from a texture ([`ItemStore::Texture`]).
-const READ_TEXTURE: &str = include_str!("../read_texture.wgsl");
-
-/// The label of the canvas's shader, which a shader's error names ([`Error::Shader`]'s
+/// The label of the canvas's shader, which a shader's error names ([`GfxError::Shader`]'s
 /// `label`).
 const SHADER_LABEL: &str = "canvas.wgsl";
+
+/// The bytes of a word of the store: a texel of its texture.
+const WORD_SIZE: u64 = 16;
+
+/// The bytes that the store's buffer takes at least, 64 items: a canvas that grows little by little
+/// makes it grow seldom.
+const SMALLEST_BUFFER: u64 = 9216;
 
 /// The width of the store's texture, in texels: the largest texture that every WebGL2 device
 /// makes. `read_texture.wgsl`'s `STORE_ROW`.
@@ -39,7 +40,6 @@ const STORE_ROW: u32 = 2048;
 /// bytes, the draws and the CPU's work are the same with both: only the binding and the write
 /// differ.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum ItemStore {
     /// A storage buffer, which both stages of a pipeline read: on Vulkan, Direct3D 12 and Metal,
     /// and on GL where its vertex stage reads one.
@@ -58,14 +58,14 @@ enum Store {
     Texture(Option<(wgpu::Texture, wgpu::TextureView)>, u32),
 }
 
-/// What draws canvases into targets of one format: its pipeline, made from [`SHADER`] or from
-/// the source that [`CanvasRenderer::set_shader`] gives, its layouts, its store, grown as canvases
-/// grow, its sampler, an image for the items that read none, and its timer.
+/// What draws canvases into targets of one format: its pipeline, made from [`SHADER`], its layouts,
+/// its store, grown as canvases grow, its sampler, an image for the items that read none, and its
+/// timer.
 ///
 /// It holds wgpu objects of the device it was made with, and none of the device itself: after a
 /// lost device, it is dropped before the device is replaced, and one made with the new device draws
 /// again. On a lost device, it draws nothing and reports nothing: wgpu cannot be asked whether its
-/// device is lost, and its host reports the loss.
+/// device is lost, and the door reports the loss.
 pub struct CanvasRenderer {
     frame_layout: wgpu::BindGroupLayout,
     image_layout: wgpu::BindGroupLayout,
@@ -74,21 +74,20 @@ pub struct CanvasRenderer {
     /// The same shader, its items replacing what lies under them: a window's margins; made at the
     /// first canvas that draws a window, so that a program that draws none pays nothing for it.
     replacing: Option<wgpu::RenderPipeline>,
-    /// The WGSL of the shader that the pipelines are made from: [`SHADER`], or the one that
-    /// [`CanvasRenderer::set_shader`] gave.
-    source: String,
+    /// The WGSL of the shader that the pipelines are made from: [`SHADER`], or the one that a test
+    /// gave.
+    source: Cow<'static, str>,
     format: wgpu::TextureFormat,
+    /// What turns a canvas into what the shader reads, with the most items that the store holds.
+    pub canvases: Canvases<wgpu::TextureFormat>,
     frame: wgpu::Buffer,
     /// The items, then the transforms that they name.
     store: Store,
-    /// The most items that the store holds.
-    max_items: usize,
     sampler: wgpu::Sampler,
     blank: wgpu::TextureView,
     /// Behind a lock, so that the canvas's renderer is shared between threads: a timer receives its
     /// times through a channel.
     timer: Option<Mutex<Timer>>,
-    warned_of_items: bool,
 }
 
 impl CanvasRenderer {
@@ -105,14 +104,14 @@ impl CanvasRenderer {
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfMemory`] if the GPU cannot hold its buffers, textures or queries,
-    /// [`Error::Shader`] or [`Error::Pipeline`] if the device refuses its shader or its pipeline,
-    /// as Direct3D 12's shader compiler may.
+    /// [`GfxError::OutOfMemory`] if the GPU cannot hold its buffers, textures or queries,
+    /// [`GfxError::Shader`] or [`GfxError::Pipeline`] if the device refuses its shader or its
+    /// pipeline, as Direct3D 12's shader compiler may.
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self, GfxError> {
         let (frame_layout, item_store) = frame_layout(device);
         let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("canvas image"),
@@ -191,12 +190,13 @@ impl CanvasRenderer {
             min_filter: wgpu::FilterMode::Linear,
             ..wgpu::SamplerDescriptor::default()
         });
-        let (store, max_items) = match item_store {
-            ItemStore::Buffer => (Store::Buffer(None), MAX_CANVAS_ITEMS),
+        let (store, most) = match item_store {
+            // The most items that a canvas draws fit a buffer of every device.
+            ItemStore::Buffer => (Store::Buffer(None), u64::MAX),
             ItemStore::Texture => {
                 let rows = device.limits().max_texture_dimension_2d;
                 let words = u64::from(STORE_ROW) * u64::from(rows);
-                (Store::Texture(None, rows), items_within(words))
+                (Store::Texture(None, rows), words * WORD_SIZE)
             }
         };
         Ok(Self {
@@ -205,31 +205,29 @@ impl CanvasRenderer {
             pipeline_layout,
             pipeline,
             replacing: None,
-            source: SHADER.to_owned(),
+            source: Cow::Borrowed(SHADER),
             format,
+            canvases: Canvases::new(format, encodes(format), most),
             frame,
             store,
-            max_items,
             sampler,
             blank: blank.create_view(&wgpu::TextureViewDescriptor::default()),
             timer: timer.map(Mutex::new),
-            warned_of_items: false,
         })
     }
 
-    /// Makes the pipeline again from `source`, the WGSL of a shader that replaces [`SHADER`], as a
-    /// program that reloads its shaders while it runs asks, with `device`, the renderer's. A source
-    /// that does not compile, or whose pipeline is refused, leaves the pipeline as it was: the
-    /// canvas draws on with it. Its errors are caught in scopes of its own: they never reach the
-    /// device's handler, nor a scope of its host. As for [`SHADER`], the renderer appends to it the
-    /// function that reads its store, `word`, and the store's binding, `@group(0) @binding(1)`,
-    /// which `source` must not declare.
+    /// Makes the pipeline again from `source`, the WGSL of a shader that replaces [`SHADER`], with
+    /// `device`, the renderer's: how the tests have a shader refused, which nothing else can. A source
+    /// that does not compile, or whose pipeline is refused, leaves the pipeline as it was. As for
+    /// [`SHADER`], the renderer appends to it the function that reads its store, `word`, and the
+    /// store's binding, `@group(0) @binding(1)`, which `source` must not declare.
     ///
     /// # Errors
     ///
-    /// [`Error::Shader`] if the shader does not compile, labelled `canvas.wgsl`, with the line and
-    /// column of the error; [`Error::Pipeline`] if its pipeline is refused.
-    pub fn set_shader(&mut self, device: &wgpu::Device, source: &str) -> Result<(), Error> {
+    /// [`GfxError::Shader`] if the shader does not compile, labelled `canvas.wgsl`, with the line and
+    /// column of the error; [`GfxError::Pipeline`] if its pipeline is refused.
+    #[cfg(test)]
+    pub fn set_shader(&mut self, device: &wgpu::Device, source: &str) -> Result<(), GfxError> {
         self.pipeline = pipeline(
             device,
             &self.pipeline_layout,
@@ -238,7 +236,7 @@ impl CanvasRenderer {
             source,
             false,
         )?;
-        source.clone_into(&mut self.source);
+        self.source = Cow::Owned(source.to_owned());
         // Made again from the new source at the next canvas that draws a window.
         self.replacing = None;
         Ok(())
@@ -252,16 +250,9 @@ impl CanvasRenderer {
         }
     }
 
-    /// The most items that one canvas draws with it: [`MAX_CANVAS_ITEMS`] from a storage buffer;
-    /// from a texture, those that the device's largest texture holds, 466,033 in 2048 rows, at
-    /// most [`MAX_CANVAS_ITEMS`].
-    pub fn max_items(&self) -> usize {
-        self.max_items
-    }
-
     /// Records `canvas`, drawn over what `target` holds, into `context`'s encoder, in a pass of its
     /// own: after a frame's views, the interface over them (`docs/adr/0137-the-canvas.md`). A
-    /// canvas that draws a window clears the target first, what views drew there included: a host
+    /// canvas that draws a window clears the target first, what views drew there included: a program
     /// draws no view into a window's image whose interface draws the window.
     /// `images` are the images that its quads name by their index ([`ImageId`]), each a view of a
     /// texture of the device: of one channel, `R8Unorm`, how much of each texel a shape covers,
@@ -281,15 +272,15 @@ impl CanvasRenderer {
     /// they mix linearly. The view is made at each draw, and
     /// kept by none.
     ///
-    /// The queue writes the items before the host submits the encoder, which it does before this
+    /// The queue writes the items before the encoder is submitted, which it is before this
     /// renderer draws again ([`DrawContext`]). Returns what it drew and the GPU time of an earlier
     /// canvas, the latest that came back once its encoder was submitted and the GPU finished it,
     /// which wgpu sees at a later submission.
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfMemory`] if the GPU cannot hold the canvas's items: nothing is recorded then.
-    /// [`Error::Shader`] or [`Error::Pipeline`] if the device refuses the pipeline whose items
+    /// [`GfxError::OutOfMemory`] if the GPU cannot hold the canvas's items: nothing is recorded then.
+    /// [`GfxError::Shader`] or [`GfxError::Pipeline`] if the device refuses the pipeline whose items
     /// replace what the target holds, made at the first canvas that draws a window: nothing is
     /// recorded then either.
     ///
@@ -297,32 +288,31 @@ impl CanvasRenderer {
     ///
     /// If `target` does not have the renderer's format, or holds several samples per pixel. If an
     /// item drawn reads an [`ImageId`] that is not below `images.len()`. wgpu refuses, through the
-    /// device's handler or its host's scopes, a target that does not allow its view without sRGB,
+    /// device's handler or the door's scopes, a target that does not allow its view without sRGB,
     /// an object of another device, and a canvas that draws its own target as an image.
     ///
-    /// [`ImageId`]: super::ImageId
-    /// [`ImageKind::Coverage`]: super::ImageKind::Coverage
-    /// [`ImageKind::Color`]: super::ImageKind::Color
+    /// [`ImageId`]: uwui_render::canvas::ImageId
+    /// [`ImageKind::Coverage`]: uwui_render::canvas::ImageKind::Coverage
+    /// [`ImageKind::Color`]: uwui_render::canvas::ImageKind::Color
     pub fn draw(
         &mut self,
         context: &mut DrawContext<'_>,
         canvas: &Canvas,
         images: &[&wgpu::TextureView],
         target: &wgpu::Texture,
-    ) -> Result<CanvasStats, Error> {
-        check_target(self.format, target.format(), target.sample_count());
-        let drawn = canvas.drawn(self.max_items, images.len());
-        let (count, left_out) = (drawn.count(), drawn.left_out);
-        drawn.warn_of_items(self.max_items, &mut self.warned_of_items);
-        let encode = encodes(self.format);
+    ) -> Result<CanvasStats, GfxError> {
+        let size = [target.width(), target.height()];
+        let into = (target.format(), target.sample_count(), size);
+        let drawn = self.canvases.pass(canvas, images.len(), into);
+        let left_out = drawn.left_out;
         let mut timer = self
             .timer
             .as_ref()
             .map(|timer| timer.lock().unwrap_or_else(PoisonError::into_inner));
         let gpu_time = timer.as_mut().and_then(|timer| timer.latest());
-        if count == 0 {
+        if drawn.items == 0 {
             // A window's clear alone, which a program that draws nothing in it still shows.
-            let passes = match drawn.clear(encode) {
+            let passes = match drawn.clear {
                 Some(color) => {
                     let view = target.create_view(&wgpu::TextureViewDescriptor {
                         label: Some("canvas target"),
@@ -356,7 +346,7 @@ impl CanvasRenderer {
             });
         }
         let device = context.device;
-        if drawn.replaces() && self.replacing.is_none() {
+        if self.replacing.is_none() && drawn.draws.iter().any(|draw| draw.replaces) {
             self.replacing = Some(pipeline(
                 device,
                 &self.pipeline_layout,
@@ -366,16 +356,14 @@ impl CanvasRenderer {
                 true,
             )?);
         }
-        let written = drawn.store(encode);
-        if !self.store.write(context, &written)? {
+        if !self.store.write(context, &drawn.store)? {
             return Ok(CanvasStats {
                 left_out,
                 gpu_time,
                 ..CanvasStats::default()
             });
         };
-        let frame = drawn.frame([target.width(), target.height()], encode);
-        context.queue.write_buffer(&self.frame, 0, &frame);
+        context.queue.write_buffer(&self.frame, 0, &drawn.frame);
         let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("canvas"),
             layout: &self.frame_layout,
@@ -397,10 +385,10 @@ impl CanvasRenderer {
             ],
         });
         let groups: Vec<wgpu::BindGroup> = drawn
-            .batches
+            .draws
             .iter()
-            .map(|batch| {
-                let view = batch.image.map_or(&self.blank, |id| images[id.0 as usize]);
+            .map(|draw| {
+                let view = draw.image.map_or(&self.blank, |id| images[id.0 as usize]);
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("canvas image"),
                     layout: &self.image_layout,
@@ -435,7 +423,7 @@ impl CanvasRenderer {
                         depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
-                            load: drawn.clear(encode).map_or(wgpu::LoadOp::Load, clear_with),
+                            load: drawn.clear.map_or(wgpu::LoadOp::Load, clear_with),
                             store: wgpu::StoreOp::Store,
                         },
                     })],
@@ -445,23 +433,22 @@ impl CanvasRenderer {
                     multiview_mask: None,
                 });
             pass.set_bind_group(0, &frame_group, &[]);
-            for (batch, group) in drawn.batches.iter().zip(&groups) {
+            for (draw, group) in drawn.draws.iter().zip(&groups) {
                 pass.set_pipeline(match &self.replacing {
-                    Some(replacing) if batch.replaces => replacing,
+                    Some(replacing) if draw.replaces => replacing,
                     _ => &self.pipeline,
                 });
                 pass.set_bind_group(1, group, &[]);
-                let vertices = batch.items.start * ITEM_VERTICES..batch.items.end * ITEM_VERTICES;
-                pass.draw(vertices, 0..1);
+                pass.draw(draw.vertices.clone(), 0..1);
             }
         }
         if let Some(timed) = timed {
             timed.read_back(context.encoder);
         }
         Ok(CanvasStats {
-            items: count,
+            items: drawn.items,
             left_out,
-            draws: drawn.batches.len(),
+            draws: drawn.draws.len(),
             passes: 1,
             gpu_time,
         })
@@ -476,12 +463,12 @@ impl Store {
     /// device refuses without a word, where the queue would refuse to write it with an error that
     /// no loss excuses; a texture is then copied from that buffer in the encoder. The queue writes
     /// a store made before.
-    fn write(&mut self, context: &mut DrawContext<'_>, bytes: &[u8]) -> Result<bool, Error> {
+    fn write(&mut self, context: &mut DrawContext<'_>, bytes: &[u8]) -> Result<bool, GfxError> {
         let device = context.device;
         let length = bytes.len() as u64;
         match self {
             Store::Buffer(buffer) => {
-                let size = grown_size(length);
+                let size = length.next_power_of_two().max(SMALLEST_BUFFER);
                 if buffer.as_ref().is_none_or(|&(_, held)| held < size) {
                     let grown = within_memory(device, "canvas items", || {
                         device.create_buffer(&wgpu::BufferDescriptor {
@@ -659,7 +646,7 @@ fn frame_layout(device: &wgpu::Device) -> (wgpu::BindGroupLayout, ItemStore) {
             layout(buffer_entry(
                 1,
                 wgpu::BufferBindingType::Storage { read_only: true },
-                ITEM_SIZE,
+                WORD_SIZE,
             ))
         });
         if refused.is_none() {
@@ -708,7 +695,7 @@ fn pipeline(
     store: ItemStore,
     source: &str,
     replacing: bool,
-) -> Result<wgpu::RenderPipeline, Error> {
+) -> Result<wgpu::RenderPipeline, GfxError> {
     let reader = match store {
         ItemStore::Buffer => READ_BUFFER,
         ItemStore::Texture => READ_TEXTURE,
@@ -720,7 +707,7 @@ fn pipeline(
         })
     });
     if let Some(error) = error {
-        return Err(Error::Shader {
+        return Err(GfxError::Shader {
             label: SHADER_LABEL.to_owned(),
             message: error.to_string().trim_end().to_owned(),
         });
@@ -762,7 +749,7 @@ fn pipeline(
     });
     match error {
         None => Ok(pipeline),
-        Some(error) => Err(Error::Pipeline {
+        Some(error) => Err(GfxError::Pipeline {
             label: label.to_owned(),
             message: error.to_string().trim_end().to_owned(),
         }),
@@ -956,14 +943,12 @@ fn encodes(format: wgpu::TextureFormat) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::TRANSFORMS_SIZE;
     use super::*;
 
     /// The parts of the store's texture that `items` and the transforms fill: (first word, first
     /// row, width, height) of each.
     fn parts(items: usize) -> Vec<(usize, u32, u32, u32)> {
-        let length = items * ITEM_SIZE as usize + TRANSFORMS_SIZE as usize;
-        rows(length)
+        rows((items * 9 + 2) * WORD_SIZE as usize)
             .map(|part| {
                 (
                     part.bytes.start / WORD_SIZE as usize,

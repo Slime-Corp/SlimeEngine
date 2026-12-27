@@ -267,7 +267,9 @@ mod tests {
             atlas.begin();
             let place = atlas.place(&fonts, glyphs[0].0, &mut Placed::default());
             assert!(place.is_some());
-            atlas.make_pages(|()| {}, |_| Ok(())).expect("made");
+            atlas
+                .make_pages(|()| {}, |_| Ok::<_, Error>(()))
+                .expect("made");
             recorded.take(&mut atlas, finished);
             // The page and its glyph.
             assert_eq!(recorded.lacking(frame).count(), lacking, "frame {frame}");

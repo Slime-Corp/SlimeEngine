@@ -1,10 +1,9 @@
 //! Canvases and display lists drawn with Direct3D 12 itself, on a device that a host lends
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): with the feature
-//! `d3d12`, on Windows alone, beside wgpu's path or without wgpu in the build at all.
-//! [`CanvasRenderer`] draws the same [`Canvas`] with the same shader, whose WGSL is kept compiled in
-//! the repository: no program holds or calls a compiler. [`UiRenderer`] draws the display lists of
-//! `uwui` through one, the glyphs of their texts kept in an atlas. A host makes the one that it needs:
-//! what follows holds for both.
+//! `d3d12`, on Windows alone. [`CanvasRenderer`] draws the same [`Canvas`] with the same shader,
+//! whose WGSL is kept compiled in the repository: no program holds or calls a compiler.
+//! [`UiRenderer`] draws the display lists of `uwui` through one, the glyphs of their texts kept in
+//! an atlas. A host makes the one that it needs: what follows holds for both.
 //!
 //! The host opens Direct3D, the device and its windows; the renderer opens nothing. What passes
 //! between them are Direct3D's raw interface pointers, and its descriptors' places as numbers, so
@@ -111,15 +110,14 @@
 //!   ([`LentDevice::timestamp_frequency`]);
 //! - an sRGB target is seen without its encoding by the format that it is made in ([`Target`]);
 //! - a draw is told by itself that the device is lost;
-//! - a draw's items are copied into the card's own memory, where Vulkan may give the renderer some that
-//!   the processor writes: Direct3D 12 gives such memory on newer systems alone. The time that a draw
-//!   reports is its pass's, without the copies, as wgpu's path tells it.
+//! - a draw's items are copied into the card's own memory, where Vulkan may give the renderer some
+//!   that the processor writes: Direct3D 12 gives such memory on newer systems alone. The time that
+//!   a draw reports is its pass's, without the copies.
 //!
 //! # What it does not do yet
 //!
-//! A shader replaced while the program runs, which `canvas::CanvasRenderer::set_shader` does with
-//! wgpu alone: the crate holds no compiler here. Names on its objects for the tools that capture a
-//! frame.
+//! A shader replaced while the program runs: the crate holds no compiler here. Names on its objects
+//! for the tools that capture a frame.
 
 #![expect(unsafe_code, reason = "Direct3D's calls, through windows")]
 

@@ -6,7 +6,7 @@
 //! one command writes both files again, on a Mac with Xcode:
 //!
 //! ```sh
-//! cargo test -p uwui-render --no-default-features --features metal --test shader_metal -- --ignored
+//! cargo test -p uwui-render --features metal --test shader_metal -- --ignored
 //! ```
 //!
 //! CI runs that command on macOS, with one version of Xcode, which it names, and fails if a file

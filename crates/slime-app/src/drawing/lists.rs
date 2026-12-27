@@ -1,14 +1,16 @@
-//! Display lists drawn with wgpu: the renderer that a host makes, and the atlas's pages as textures
-//! of wgpu's, written through its queue.
+//! uwui's display lists drawn with wgpu: the canvas that `uwui-render` turns each into
+//! (`uwui_render::parts`), and the pages of its glyphs' atlas as textures of wgpu's, written through
+//! its queue.
 
+use slime_gfx::{GfxError, wgpu};
 use uwui::display::{DisplayList, ImageKey};
 use uwui::text::Fonts;
+use uwui_render::canvas::{Canvas, CanvasStats};
+use uwui_render::parts::{Glyph, Lists};
+use uwui_render::{ATLAS_PAGE_SIZE, GLYPH_ATLAS_BUDGET, UiStats};
 
-use super::{Listed, UiStats};
-use crate::atlas::{ATLAS_PAGE_SIZE, Atlas, Change, GLYPH_ATLAS_BUDGET, GlyphTexels};
-use crate::canvas::{Canvas, CanvasRenderer, CanvasStats};
-use crate::error::Error;
-use crate::gpu::{DrawContext, within_memory};
+use super::canvas::CanvasRenderer;
+use super::gpu::{DrawContext, within_memory};
 
 /// Draws display lists ([`DisplayList`]) through its canvas ([`CanvasRenderer`]), into targets of
 /// one format, the glyphs of their texts kept in an atlas: textures that hold each glyph's image
@@ -22,12 +24,12 @@ use crate::gpu::{DrawContext, within_memory};
 ///
 /// It holds wgpu objects of the device it was made with, and none of the device itself: after a
 /// lost device, it is dropped before the device is replaced, and one made with the new device draws
-/// again, rasterizing its glyphs again. On a lost device, it draws nothing and reports nothing: its
-/// host reports the loss. It is to be used with the same [`Fonts`] each time: its atlas knows a
+/// again, rasterizing its glyphs again. On a lost device, it draws nothing and reports nothing: the
+/// door reports the loss. It is to be used with the same [`Fonts`] each time: its atlas knows a
 /// glyph by the face that those fonts number.
 pub struct UiRenderer {
     canvas: CanvasRenderer,
-    atlas: Atlas<Page>,
+    lists: Lists<Page>,
 }
 
 /// The texture of a page of the atlas.
@@ -48,7 +50,7 @@ impl UiRenderer {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self, GfxError> {
         Self::with_budget(device, queue, format, GLYPH_ATLAS_BUDGET)
     }
 
@@ -64,10 +66,10 @@ impl UiRenderer {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         budget: u64,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self, GfxError> {
         Ok(Self {
             canvas: CanvasRenderer::new(device, queue, format)?,
-            atlas: Atlas::new(budget),
+            lists: Lists::new(budget),
         })
     }
 
@@ -82,7 +84,7 @@ impl UiRenderer {
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfMemory`] if the GPU cannot hold an atlas page or the canvas's items: nothing
+    /// [`GfxError::OutOfMemory`] if the GPU cannot hold an atlas page or the canvas's items: nothing
     /// is recorded then.
     ///
     /// # Panics
@@ -97,20 +99,16 @@ impl UiRenderer {
         list: &DisplayList,
         images: impl FnMut(ImageKey) -> Option<&'i wgpu::TextureView>,
         target: &wgpu::Texture,
-    ) -> Result<UiStats, Error> {
-        let Self { canvas, atlas } = self;
-        let listed = Listed::new(atlas, fonts, list, images);
-        // wgpu keeps a texture dropped until the GPU has finished with it.
-        atlas.make_pages(drop, |color| Page::new(context.device, color))?;
-        for change in atlas.take_changes() {
-            // wgpu clears a texture before its first use: a new page asks for nothing.
-            if let Change::Glyph(glyph) = change {
-                atlas.texture(glyph.page).write(context.queue, &glyph);
-            }
-        }
-        let views = listed.images(atlas, |page| &page.view);
-        let stats = canvas.draw(context, &listed.canvas, &views, target)?;
-        Ok(listed.stats(stats))
+    ) -> Result<UiStats, GfxError> {
+        let (device, queue) = (context.device, context.queue);
+        // wgpu keeps a page let go until the GPU has finished with it, and clears a new one.
+        self.lists.draw(
+            (list, fonts),
+            images,
+            |color| Page::new(device, color),
+            |page, glyph| page.write(queue, glyph),
+            |canvas, views| self.canvas.draw(context, canvas, views, target),
+        )
     }
 
     /// Records `canvas`, which a program fills itself, drawn over what `target` holds, into
@@ -125,21 +123,27 @@ impl UiRenderer {
     ///
     /// As [`CanvasRenderer::draw`].
     ///
-    /// [`ImageId`]: crate::canvas::ImageId
+    /// [`ImageId`]: uwui_render::canvas::ImageId
     pub fn draw_canvas(
         &mut self,
         context: &mut DrawContext<'_>,
         canvas: &Canvas,
         images: &[&wgpu::TextureView],
         target: &wgpu::Texture,
-    ) -> Result<CanvasStats, Error> {
+    ) -> Result<CanvasStats, GfxError> {
         self.canvas.draw(context, canvas, images, target)
+    }
+}
+
+impl AsRef<wgpu::TextureView> for Page {
+    fn as_ref(&self) -> &wgpu::TextureView {
+        &self.view
     }
 }
 
 impl Page {
     /// The texture of a page of colors or of coverage.
-    fn new(device: &wgpu::Device, color: bool) -> Result<Self, Error> {
+    fn new(device: &wgpu::Device, color: bool) -> Result<Self, GfxError> {
         let (format, label) = if color {
             (wgpu::TextureFormat::Rgba8UnormSrgb, "glyphs' atlas, colors")
         } else {
@@ -168,7 +172,7 @@ impl Page {
     }
 
     /// Writes `glyph` through `queue`: before anything submitted later reads it.
-    fn write(&self, queue: &wgpu::Queue, glyph: &GlyphTexels) {
+    fn write(&self, queue: &wgpu::Queue, glyph: &Glyph<'_>) {
         let bytes_per_row = glyph.texels.len() as u32 / glyph.height;
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
@@ -181,7 +185,7 @@ impl Page {
                 },
                 aspect: wgpu::TextureAspect::All,
             },
-            &glyph.texels,
+            glyph.texels,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(bytes_per_row),

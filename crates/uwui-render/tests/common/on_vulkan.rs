@@ -1,7 +1,7 @@
 //! A bare Vulkan device for `uwui-render`'s tests, as a host that is not the engine opens one, with
 //! `ash`: the host of `uwui_render::vulkan`'s contract. It opens the device, submits, waits, and
-//! puts images in the layouts that the renderer asks for. It gives the tests what the host of wgpu
-//! does (`common/mod.rs`), by the same names.
+//! puts images in the layouts that the renderer asks for. It gives the shared tests what every host
+//! of theirs does, by the same names.
 //!
 //! Where Vulkan's validation layer is installed, it checks every call, those that must wait for one
 //! another included (its synchronization validation), and a device that heard a message from it
@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use ash::vk::{self, Handle};
-use uwui_render::Error;
+pub use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::vulkan::{
     CanvasRenderer, DrawContext, GetInstanceProcAddr, ImageView, LentDevice, Target, TargetFormat,

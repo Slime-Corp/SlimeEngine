@@ -12,20 +12,18 @@
 //!
 //! Several renderers draw it, each with a feature of the crate and a graphics interface of its own,
 //! all recording for a host that submits
-//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): `CanvasRenderer`,
-//! here, with wgpu (`wgpu`, on by default), `vulkan::CanvasRenderer` with Vulkan itself (`vulkan`),
-//! `d3d12::CanvasRenderer` with Direct3D 12 itself (`d3d12`, on Windows), `metal::CanvasRenderer`
-//! with Metal itself (`metal`, on macOS) and `webgpu::CanvasRenderer` with the browser's WebGPU itself
-//! (`webgpu`, on the web). What does not depend on the graphics interface is in `canvas.rs`, which
-//! knows no GPU, and is written once: the shapes, the items, the bytes that the shader reads and the
-//! draws that they take (`Drawn`).
+//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`):
+//! `vulkan::CanvasRenderer` with Vulkan (`vulkan`), `d3d12::CanvasRenderer` with Direct3D 12
+//! (`d3d12`, on Windows), `metal::CanvasRenderer` with Metal (`metal`, on macOS) and
+//! `webgpu::CanvasRenderer` with the browser's WebGPU (`webgpu`, on the web). The engine's bridge
+//! draws it too, with what the feature `parts` opens. What does not depend on the graphics
+//! interface is in `canvas.rs`, which knows no GPU, and is written once: the shapes, the items, the
+//! bytes that the shader reads and the draws that they take (`Drawn`).
 //!
 //! [`ImagePart`] and the writer of values as bytes, `push_f32s`, mirror `slime-render`'s:
 //! `uwui-render` leaves the engine's repository with uwui, and cannot depend on its renderer
 //! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
 
-#[cfg(feature = "wgpu")]
-mod on_wgpu;
 #[cfg(any(
     feature = "vulkan",
     all(feature = "d3d12", windows),
@@ -40,11 +38,8 @@ use std::time::Duration;
 
 use slime_color::{LinearColor, linear_to_srgb};
 
-#[cfg(feature = "wgpu")]
-pub use on_wgpu::{CanvasRenderer, ItemStore, SHADER};
-
 /// The bytes of a word of the store, four 32-bit values: a texel of the store's texture.
-const WORD_SIZE: u64 = 16;
+pub(crate) const WORD_SIZE: u64 = 16;
 
 /// The bytes of an item as the shader reads it: nine words.
 const ITEM_SIZE: u64 = 9 * WORD_SIZE;
@@ -740,8 +735,8 @@ pub(crate) fn check_target<F: PartialEq + Debug>(renderer: F, target: F, samples
 
 /// The most items that a store of `words` words holds with the transforms, [`MAX_CANVAS_ITEMS`] at
 /// most.
-#[cfg(feature = "wgpu")]
-fn items_within(words: u64) -> usize {
+#[cfg(feature = "parts")]
+pub(crate) fn items_within(words: u64) -> usize {
     let items = (words - TRANSFORMS_SIZE / WORD_SIZE) / (ITEM_SIZE / WORD_SIZE);
     usize::try_from(items).map_or(MAX_CANVAS_ITEMS, |items| items.min(MAX_CANVAS_ITEMS))
 }
@@ -1002,9 +997,8 @@ pub struct CanvasStats {
     pub passes: usize,
     /// How long a canvas took on the GPU: the latest that the renderer drew whose time came back, a
     /// few canvases ago, which is not this frame's total where it draws several; none where the
-    /// device does not time passes (wgpu's `TIMESTAMP_QUERY`, a queue family of Vulkan's without
-    /// timestamps, a host of Direct3D 12's that has none timed, a browser without
-    /// `timestamp-query`), and with Metal itself.
+    /// device does not time passes (a queue family of Vulkan's without timestamps, a host of
+    /// Direct3D 12's that has none timed, a browser without `timestamp-query`), and with Metal.
     pub gpu_time: Option<Duration>,
 }
 

@@ -1,7 +1,7 @@
 //! A bare Direct3D 12 device for `uwui-render`'s tests, as a host that is not the engine opens one,
-//! with `windows`: the host of `uwui_render::d3d12`'s contract. It opens the device, submits, waits,
-//! and puts resources in the states that the renderer asks for. It gives the tests what the host of
-//! wgpu does (`common/mod.rs`), by the same names.
+//! with `windows`: the host of `uwui_render::d3d12`'s contract. It opens the device, submits,
+//! waits, and puts resources in the states that the renderer asks for. It gives the shared tests
+//! what every host of theirs does, by the same names.
 //!
 //! Direct3D's debug layer checks every call, and what the shaders read as they run (its GPU-based
 //! validation). A device cannot be opened without it, and one that heard a message from it, a warning
@@ -20,7 +20,7 @@ use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
 use slime_color::linear_to_srgb;
-use uwui_render::Error;
+pub use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::d3d12::{
     CanvasRenderer, DrawContext, ImageView, LentDevice, Target, TargetFormat,
