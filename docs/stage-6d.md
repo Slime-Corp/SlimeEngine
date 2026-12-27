@@ -2671,7 +2671,8 @@ The third part of M6d.7a2 ([ADR-0273](adr/0273-m6d7a2-cut-in-three-waylands-keyb
 
 - **Cut in two** on 2026-11-18, the owner's choice ([ADR-0307](adr/0307-m6d7a2c-cut-in-two-the-host-measured-first-the-blank-window-on-winit-in-a-package-of-its-own.md)): the host measured first,
   then its frames put in step with the display and measured again. The blank window on winit in a
-  package of its own, `uwui-blank-winit`. M6d.7a2's "Done when" is met at M6d.7a2c2.
+  package of its own, `uwui-blank-winit`, until wgpu left uwui
+  ([ADR-0406](adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md)). M6d.7a2's "Done when" is met at M6d.7a2c2.
 
 ### M6d.7a2c1 — The host measured
 
