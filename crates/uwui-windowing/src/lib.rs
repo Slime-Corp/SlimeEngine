@@ -854,7 +854,7 @@ impl Layer<'_> {
 
     /// Gives the screen readers that read `window` an `update` of its tree, whose root is the
     /// window's node: whole, with [`TreeUpdate::tree`], once they asked for it
-    /// ([`Reads::Tree`](crate::Reads::Tree)), then what changed, each update once and in its order.
+    /// ([`Reads::Tree`]), then what changed, each update once and in its order.
     /// Nothing while none reads, for a window that is not open, and on macOS yet. The layer tells
     /// them whether the window has the keyboard, and on X11 where it lies.
     ///

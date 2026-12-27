@@ -119,7 +119,7 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 - **Input methods on Windows 11** (M6d.8c), in uwui's `application` example: dictation; the touch
   keyboard's corrections; Bopomofo, left mid-word for another program and back; its window on a
   second screen of another scale.
-- **Orca, and Narrator** (M6d.8d), in the same example.
+- **Orca, Narrator** (M6d.8d), in that example.
 
 - **An agent's proposal in the editor** (M6d.9a3b3): how *Keep*'s half second feels, whether the bar
   reads well at 4K on the graphics card, and what a screen reader says as a step is proposed.
