@@ -5,3 +5,5 @@
   showed: the host now gives the interface its time before the program's step.
 - On Linux, a zero character in a title, a name or a field's text took the whole program away from screen
   readers: they are told a space in its place.
+- The question about an agent could keep its buttons disabled past their half second, where the pointer
+  moved at that moment, until something else changed: the interface now asks for that frame.
