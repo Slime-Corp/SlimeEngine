@@ -3,12 +3,29 @@
 uwui's renderer: its *canvas*, which draws boxes, shadows, gradients and images over a target, and
 its display lists drawn through it, the glyphs of their texts kept in an atlas
 ([ADR-0137](../../docs/adr/0137-the-canvas.md),
-[ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu: its host
-gives it a device, its queue and an encoder that it records its passes into and that the host
-submits, as egui-wgpu takes them
-([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The
+[ADR-0139](../../docs/adr/0139-text-drawn-and-the-display-list.md)). It draws with wgpu, or its
+canvas alone with Vulkan itself ("Features", below). With wgpu, its host gives it a device, its
+queue and an encoder that it records its passes into and that the host submits, as egui-wgpu takes
+them ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)). The
 engine lends it its device from `slime-app`'s bridge, `InterfaceRenderer`, through `slime-gfx`'s
 guarded door.
+
+## Features
+
+wgpu is to leave uwui, one graphics interface of a system's after another
+([ADR-0400](../../docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)). Until
+then, a feature brings each path, and the two can be built together:
+
+- `wgpu`, on by default: the canvas and the display lists.
+- `vulkan`, off by default: the module `vulkan`, which draws the canvas with Vulkan itself. The
+  crate then builds without wgpu, by `--no-default-features --features vulkan`. Display lists, with
+  the glyphs' atlas, and a shader replaced while the program runs are wgpu's alone.
+- `gles`: wgpu's GL backend, for the tests alone.
+
+What a canvas is and how its items become bytes, runs of one image and a frame's values is written
+once, in `src/canvas.rs`, which knows no GPU. `src/canvas/on_wgpu.rs` draws it with wgpu, and
+`src/vulkan.rs` with Vulkan, by the same shader: with Vulkan, `build.rs` turns it from WGSL into
+SPIR-V, the form that Vulkan reads, so that no compiler of shaders enters the program.
 
 ## Role
 
@@ -41,11 +58,15 @@ guarded door.
   memory, the glyphs that no draw asked for the longest leaving first.
 - Gives a display list's images, which it names by keys, as the program that draws it resolves
   them: views of textures, or of targets that a view drew, which the program holds.
-- Checks what it creates in error scopes of its own: memory that runs out for its buffers, textures
-  and queries is its `Error`, and so is a shader or a pipeline refused, the pipeline it had kept;
-  wgpu gives the device up when memory runs out for its other objects, which its host reports. It sets no handler nor callback on
-  the device, polls nothing, and keeps neither the device, its queue nor a view of a target from
-  one draw to the next.
+- With Vulkan, records into the command buffers that its host lends and submits, and keeps what each
+  draw reads until its host says that the GPU has finished its frame: a steady frame allocates no
+  memory of the GPU's, and the renderer never waits. The rustdoc of the module `vulkan` is the
+  contract: who submits, who waits, when memory is used again, and what the host keeps.
+- With wgpu, checks what it creates in error scopes of its own: memory that runs out for its
+  buffers, textures and queries is its `Error`, and so is a shader or a pipeline refused, the
+  pipeline it had kept; wgpu gives the device up when memory runs out for its other objects, which
+  its host reports. It sets no handler nor callback on the device, polls nothing, and keeps neither
+  the device, its queue nor a view of a target from one draw to the next.
 
 ## Entry points
 
@@ -81,7 +102,18 @@ guarded door.
   atlas's memory. `UiRenderer::draw_canvas(&mut context, &canvas, &images, &target)` records a canvas that
   a program fills itself, with the same canvas's renderer.
 
+- `vulkan::CanvasRenderer::new(&lent, format)` makes what draws canvases with Vulkan, on a
+  `vulkan::LentDevice`: the host's instance, device and queue family, as raw handles, and the
+  function that finds Vulkan's others. `draw(&context, &canvas, &images, &target)` records a canvas
+  into the command buffer of a `vulkan::DrawContext`, which numbers the host's frame and says the
+  last one that the GPU finished; `abandon(frame)` takes back a frame that is never submitted. All
+  three are `unsafe`: Vulkan checks nothing of what a host gives.
+
 ## A lost device
+
+With Vulkan, the driver tells the host, which submits, and the renderer where it asks for an object:
+`Error::DeviceLost`. With either interface, the host drops the renderer and makes another on a new
+device.
 
 wgpu cannot be asked whether a device is lost, and `uwui-render` sets no callback to learn it: its
 host does. On a lost device, wgpu makes invalid objects without a word, and drops the errors of the
@@ -94,13 +126,30 @@ ignores them once the device is lost, as `tests/common/mod.rs` does.
 
 ## Tests
 
-`tests/canvas.rs` and `tests/drawing.rs` draw on a bare device that `tests/common/mod.rs` opens, as
-a host that is not the engine does, its requests read with a waker that does nothing: the
-canvas's shapes, a display list's texts in every writing system, a tree of elements, and a lost
-device on which nothing is drawn. The engine's bridge draws through the door in `slime-app`'s
-tests.
+The tests draw on a bare device that they open themselves, as a host that is not the engine does.
+The canvas's tests, `tests/canvas/mod.rs`, run on both interfaces, with the same expected values:
 
-The device takes every limit its adapter offers, or WebGL2's when `UWUI_RENDER_LIMITS=webgl2`,
+- `tests/canvas_wgpu.rs` holds them on wgpu, whose device `tests/common/mod.rs` opens, its requests
+  read with a waker that does nothing, beside what wgpu's path alone has: a shader replaced, a lost
+  device on which nothing is drawn, items read from a texture;
+- `tests/canvas_vulkan.rs` holds them on Vulkan, whose device `tests/common/on_vulkan.rs` opens with
+  ash, beside its contract's: frames in flight, a steady frame's allocations, and each call that
+  Vulkan can refuse, refused in turn by functions that stand in for the driver's
+  (`tests/common/refusals.rs`). Where Vulkan's validation layer, `VK_LAYER_KHRONOS_validation`, is
+  installed, it checks every call, its synchronization included, and any message fails the test;
+  `VK_ADD_LAYER_PATH` names the folder of a layer installed elsewhere than the loader looks;
+- `tests/canvas_both.rs` draws every kind of item on both, compares the bytes, and says how many
+  differ: none on lavapipe.
+
+`tests/drawing.rs` draws display lists with wgpu: texts in every writing system, a tree of elements,
+and a lost device. The engine's bridge draws through the door in `slime-app`'s tests.
+
+```sh
+cargo test -p uwui-render --features vulkan                        # both paths
+cargo test -p uwui-render --no-default-features --features vulkan  # Vulkan without wgpu
+```
+
+wgpu's device takes every limit its adapter offers, or WebGL2's when `UWUI_RENDER_LIMITS=webgl2`,
 which gives no storage buffer: `scripts/check.sh` runs the tests both ways on lavapipe, and a test
 compares the bytes that both stores draw. The `gles` feature, off by default and turned on by
 nothing else in the workspace, gives wgpu's GL backend: `scripts/check.sh gles` runs the tests on
@@ -114,15 +163,20 @@ and panics.
 
 ## Dependencies
 
-`uwui`, whose display list and glyphs it draws; wgpu, the workspace's version and features, the
-GPU it draws with and whose textures hold the atlas; `slime-color`, the colors of the canvas's
-items, encoded into sRGB as an sRGB target mixes them; etagere, which places the glyphs in the
-atlas; thiserror, which derives its errors; tracing.
+`uwui`, whose display list and glyphs it draws; `slime-color`, the colors of the canvas's items,
+encoded into sRGB as an sRGB target mixes them; thiserror, which derives its errors; tracing. With
+its `wgpu` feature, wgpu, the workspace's version and features, the GPU it draws with and whose
+textures hold the atlas, and etagere, which places the glyphs in the atlas. With its `vulkan`
+feature, ash, the names of Vulkan's functions, and, as the crate is built alone, naga, which turns
+the shader into SPIR-V.
 
 ## Must not
 
 - Lay text out, or hold an interface's tree: `uwui` does, without a GPU.
 - Depend on an engine crate besides `slime-color`, which leaves with it; `scripts/check.sh`
   checks it ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
-- Set a callback or a handler on the device it is given, poll it, submit work, or keep the device,
-  its queue or a view of a target from one draw to the next.
+- With wgpu, set a callback or a handler on the device it is given, poll it, submit work, or keep
+  the device, its queue or a view of a target from one draw to the next.
+- With Vulkan, open the library, a device or a window, submit, wait for the GPU, or show a type of
+  ash's in its public interface: raw handles alone cross
+  ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).

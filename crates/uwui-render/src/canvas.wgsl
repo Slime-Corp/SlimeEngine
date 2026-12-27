@@ -23,9 +23,9 @@ struct Frame {
 
 // The store: what `Canvas` in `canvas.rs` writes, as words of four 32-bit values, floats as their
 // bits. Each item is nine words, the item `i`'s field `f` the word `9 i + f`; the transforms follow
-// the items, two words each. `word(at)`, the one function that reads it, is appended to this source
-// by `canvas.rs`, as the device allows: from a storage buffer (`read_buffer.wgsl`) or from a
-// texture (`read_texture.wgsl`), as `docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`
+// the items, two words each. `word(at)`, the one function that reads it, is appended to this source,
+// with wgpu by `canvas/on_wgpu.rs`, as the device allows: from a storage buffer (`read_buffer.wgsl`)
+// or from a texture (`read_texture.wgsl`), and for Vulkan by `build.rs`, from a storage buffer, as `docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`
 // decides. Each stage reads the fields that the item's kind needs, and no other.
 //
 // An item's fields: a shadow keeps in some of them the values of its approximation, which the

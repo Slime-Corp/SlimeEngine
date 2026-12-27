@@ -1,9 +1,11 @@
-//! What `uwui-render` is given of its host's GPU, its errors, and the error scopes in which it
+//! What `uwui-render` is given of its host's GPU through wgpu, and the error scopes in which it
 //! checks what it creates (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
 
 use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
+
+use crate::error::Error;
 
 /// What a draw records with: its host's wgpu device, its queue, and the encoder that the draw
 /// records its pass into and that the host submits, as egui-wgpu takes them. The renderer keeps
@@ -20,44 +22,6 @@ pub struct DrawContext<'a> {
     pub queue: &'a wgpu::Queue,
     /// The encoder that the draw records into.
     pub encoder: &'a mut wgpu::CommandEncoder,
-}
-
-/// An error of `uwui-render`: memory that runs out, or a shader or a pipeline that the device
-/// refuses. A device lost is not one of them: wgpu cannot be asked whether a device is lost, and
-/// on a lost device every creation seems to succeed and draws nothing; the host, which knows of
-/// the loss, reports it.
-///
-/// The enumeration is `#[non_exhaustive]`, as every public one of uwui's that may gain cases
-/// (`docs/adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md`): a host matches the cases that
-/// it knows to errors of its own, as the engine's bridge does (`gfx_error` in `slime-app`'s
-/// `drawing.rs`), and maps the others to its nearest.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum Error {
-    /// The GPU's memory cannot hold an object being created, a buffer or a texture: nothing was
-    /// created, the device goes on, and the same draw can succeed once memory is freed.
-    #[error("out of GPU memory: cannot create `{label}`")]
-    OutOfMemory {
-        /// The label of the object.
-        label: String,
-    },
-    /// A shader module was refused, usually because its WGSL does not compile.
-    #[error("shader `{label}` was rejected:\n{message}")]
-    Shader {
-        /// The label of the shader.
-        label: String,
-        /// wgpu's message, with the line and column of the error in the source.
-        message: String,
-    },
-    /// A render pipeline was refused, as Direct3D 12's shader compiler may refuse one whose
-    /// shader wgpu accepted.
-    #[error("render pipeline `{label}` was rejected:\n{message}")]
-    Pipeline {
-        /// The label of the pipeline.
-        label: String,
-        /// wgpu's message.
-        message: String,
-    },
 }
 
 /// Runs `create`, which creates the GPU objects of `label`, inside an error scope of memory, and

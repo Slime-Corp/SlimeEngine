@@ -117,6 +117,14 @@ uuid = { version = "1.28.0", features = ["v4", "v8"] }
 # Vulkan on Linux, Direct3D 12 on Windows, Metal on macOS, WGSL shaders (ADR-0016,
 # ADR-0338). OpenGL and WebGPU are left out; `vulkan` also builds on Windows, where it is not used by default.
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "vulkan", "dx12", "metal", "wgsl"] }
+# Vulkan's functions, handles and structures by their names, for uwui-render's `vulkan` feature
+# (ADR-0400): bindings alone, without what opens Vulkan's library (`loaded`), which its host has done.
+# The version that wgpu already brings.
+ash = { version = "0.38.0", default-features = false, features = ["std"] }
+# uwui-render's build script alone, with its `vulkan` feature (ADR-0400): turns the canvas's shader
+# from WGSL into SPIR-V as the crate is built, and enters no program. wgpu's own compiler of shaders,
+# at the version that wgpu brings: the two are raised together.
+naga = { version = "30.0.2", default-features = false, features = ["wgsl-in", "spv-out"] }
 # Default features, except that client-side decorations (drawn by the application when the
 # compositor does not draw them, as on GNOME) are built without title text: the text renderer
 # depends on `ttf-parser`, which is unmaintained (RUSTSEC-2026-0192).

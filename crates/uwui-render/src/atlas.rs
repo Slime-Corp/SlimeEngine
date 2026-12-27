@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use etagere::{AllocId, AtlasAllocator, size2};
 
-use crate::gpu::{Error, within_memory};
+use crate::error::Error;
+use crate::gpu::within_memory;
 use uwui::text::{Fonts, GlyphKey, GlyphPixels, GlyphRasterizer};
 
 /// The side of an atlas page, in texels: a page of coverage takes 1 MiB, one of colors 4 MiB. A
