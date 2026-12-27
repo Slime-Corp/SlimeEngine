@@ -203,6 +203,22 @@ impl<T> Atlas<T> {
         page.texture.as_ref().expect("made before a draw reads it")
     }
 
+    /// As [`Atlas::texture`], to put another in its place, which holds the same.
+    #[cfg(all(feature = "webgpu", target_family = "wasm"))]
+    pub(crate) fn texture_mut(&mut self, index: usize) -> &mut T {
+        let page = self.pages[index].as_mut().expect("a page there");
+        page.texture.as_mut().expect("made before a draw reads it")
+    }
+
+    /// Starts again without a page, once what its pages' textures held is lost.
+    #[cfg(all(feature = "webgpu", target_family = "wasm"))]
+    pub(crate) fn restart(&mut self) {
+        *self = Self {
+            warned: self.warned,
+            ..Self::new(self.budget)
+        };
+    }
+
     /// Once a draw has [placed](Atlas::place) its glyphs, gives back to `let_go` the texture of each
     /// page that it let go, which draws recorded before may still read, then asks `make` for the
     /// texture of each page that it needs anew: [`ATLAS_PAGE_SIZE`] texels a side, of colors encoded

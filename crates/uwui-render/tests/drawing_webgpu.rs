@@ -46,6 +46,7 @@ use texts::{SCRIPTS, fonts, sentence, text_list};
 use uwui::Rect;
 use uwui::display::{DisplayList, TextPrimitive};
 use uwui::text::{Fonts, TextLayout};
+use uwui_render::webgpu::MAX_DRAWS_IN_FLIGHT;
 use uwui_render::{Error, GLYPH_ATLAS_BUDGET, UiStats};
 
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
@@ -201,6 +202,55 @@ async fn pages_are_copied_or_kept_only_while_a_draw_is_not_submitted() {
         }
         // The slot of the first draw has grown by the second at the latest.
         assert_eq!(live[2..], [live[2]; 4], "a page kept for each draw");
+    }
+}
+
+/// Draws whose glyphs take one another's room while others are not submitted, and that record nothing
+/// themselves: refused, past those that may be in flight or for their target, or of a text that is
+/// hidden. The page is copied for the first of them, and nothing reads the copy: the next write there.
+async fn draws_that_record_nothing_copy_a_page_once_whatever_their_number() {
+    let mut fonts = fonts();
+    let gpu = Bare::new().await;
+    let made = StandIn::new(&gpu.device());
+    let layouts = crowding(&mut fonts);
+    let own = gpu.target("own", WIDTH, HEIGHT, FORMAT);
+    let [shown, hidden] = [None, Some(Rect::new(0.0, 0.0, 0.0, 0.0))].map(|clip| {
+        layouts.each_ref().map(|layout| {
+            let mut list = DisplayList::new();
+            let text = TextPrimitive {
+                origin: [0.0, 0.0],
+                layout: Arc::clone(layout),
+                color: LinearColor::WHITE,
+            };
+            list.push(text, clip);
+            list
+        })
+    });
+    // The browser refuses to make it, and its object says what was asked.
+    let large = gpu.target("large", 1 << 20, 1, FORMAT);
+    assert_ne!(gpu.heard().await, "");
+    for (what, before, lists, target) in [
+        ("past those in flight", MAX_DRAWS_IN_FLIGHT, &shown, &own),
+        ("into a target too large", 1, &shown, &large),
+        ("of a text hidden", 1, &hidden, &own),
+    ] {
+        let kept = made.live();
+        let mut ui = ui_renderer(&gpu, FORMAT, COVERAGE_PAGE).expect("made");
+        let mut frame = gpu.begin();
+        made.calls();
+        for index in 0..before {
+            draw(&mut ui, &mut frame, &fonts, &layouts[index % 2], &own);
+        }
+        assert_eq!(textures(&made.calls()), before, "{what}: one for each");
+        for index in before..before + 10 {
+            let drawn = ui.draw(&mut frame, &fonts, &lists[index % 2], |_| None, target);
+            let recorded = drawn.is_ok_and(|stats| stats.canvas.passes > 0);
+            assert!(!recorded, "{what}: recorded");
+        }
+        assert_eq!(textures(&made.calls()), 1, "{what}: copied again");
+        gpu.submit(frame);
+        drop(ui);
+        assert_eq!(made.live(), kept, "{what}: left behind");
     }
 }
 
@@ -459,6 +509,31 @@ async fn a_page_refused_that_goes_on_in_another_texture_is_told_as_the_first_was
     holds(&gpu, &second, &expected, "the one after").await;
 }
 
+/// A page refused, whose place another took before the browser said so: the next draw tells it all the
+/// same, once, for the frame that read it shows nothing new.
+async fn a_page_refused_is_told_though_the_atlas_let_go_of_it_before() {
+    let mut fonts = fonts();
+    let gpu = Bare::new().await;
+    let made = StandIn::new(&gpu.device());
+    let mut ui = ui_renderer(&gpu, FORMAT, COLORS_PAGE).expect("made");
+    let english = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
+    let emoji = emoji(&mut fonts);
+    let [first, second, third] = targets(&gpu);
+    made.refuse(0, false);
+    for (layout, target) in [(&english, &first), (&emoji, &second)] {
+        let (frame, _) = recorded(&mut ui, &gpu, &fonts, layout, target);
+        gpu.submit(frame);
+    }
+    assert_ne!(gpu.heard().await, "", "the first frame is refused");
+    let expected = reference(&fonts, &emoji, [0, 0]);
+    holds(&gpu, &second, &expected, "the second").await;
+    let error = read_back(&mut ui, &gpu, &fonts, &emoji).await;
+    assert!(told(&error.map(|_| ()).expect_err("known now"), false));
+    let (frame, _) = recorded(&mut ui, &gpu, &fonts, &emoji, &third);
+    gpu.submit(frame);
+    holds(&gpu, &third, &expected, "the one after").await;
+}
+
 /// A page refused while a draw that reads another is not submitted: every page leaves the atlas, and
 /// that draw still shows its glyphs.
 async fn a_page_refused_takes_no_other_from_the_draws_that_read_it() {
@@ -522,12 +597,14 @@ tests! {
     glyphs_that_come_while_frames_are_recorded_are_drawn_by_each,
     glyphs_take_the_room_or_the_page_of_others_that_draws_not_submitted_still_read,
     pages_are_copied_or_kept_only_while_a_draw_is_not_submitted,
+    draws_that_record_nothing_copy_a_page_once_whatever_their_number,
     frames_abandoned_leave_the_atlas_true_whichever_they_are,
     a_frame_abandoned_gives_what_it_held_to_the_next,
     a_list_that_draws_nothing_leaves_its_glyphs_to_the_next,
     a_steady_frame_makes_nothing_writes_no_glyph_and_rasterizes_none,
     each_object_refused_for_a_list_comes_out_of_the_next_and_the_one_after_is_whole,
     a_page_refused_that_goes_on_in_another_texture_is_told_as_the_first_was,
+    a_page_refused_is_told_though_the_atlas_let_go_of_it_before,
     a_page_refused_takes_no_other_from_the_draws_that_read_it,
     a_device_lost_comes_out_of_every_list_and_a_new_renderer_draws_it_on_another,
 }

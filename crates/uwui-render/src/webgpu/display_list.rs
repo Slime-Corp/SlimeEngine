@@ -1,6 +1,5 @@
 //! Display lists drawn with WebGPU, through the canvas, and the pages of the glyphs' atlas.
 
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use uwui::display::{DisplayList, ImageKey};
@@ -27,12 +26,8 @@ use crate::error::Error;
 /// the face that those fonts number.
 pub struct UiRenderer {
     canvas: CanvasRenderer,
-    /// Its pages are shared with `let_go` as they leave it.
+    /// Its pages are shared with the draws in flight that read them.
     atlas: Atlas<Rc<Page>>,
-    /// The memory that the atlas's pages take at most, in bytes.
-    budget: u64,
-    /// The pages that no later draw reads, each with the frame whose draw let go of it.
-    let_go: Vec<(u64, Rc<Page>)>,
 }
 
 impl UiRenderer {
@@ -48,8 +43,8 @@ impl UiRenderer {
 
     /// A renderer of display lists into targets of `format`, on `device`, whose atlas takes at most
     /// `budget` bytes of GPU memory, in pages of [`ATLAS_PAGE_SIZE`] texels a side, made as glyphs
-    /// need them. The pages that a frame in flight may still read add to it until that frame is
-    /// finished, once their place in the atlas is another's.
+    /// need them. The textures that draws in flight read, and that the atlas has let go of, add to it
+    /// until those draws' frames are finished.
     ///
     /// # Errors
     ///
@@ -58,8 +53,6 @@ impl UiRenderer {
         Ok(Self {
             canvas: CanvasRenderer::new(device, format)?,
             atlas: Atlas::new(budget),
-            budget,
-            let_go: Vec::new(),
         })
     }
 
@@ -90,48 +83,34 @@ impl UiRenderer {
         mut images: impl FnMut(ImageKey) -> Option<&'i TextureView>,
         target: &Texture,
     ) -> Result<UiStats, Error> {
-        let Self {
-            canvas,
-            atlas,
-            budget,
-            let_go,
-        } = self;
-        // The draws that read a page let go are of frames up to the one that let go of it.
-        let_go.retain(|(frame, _)| canvas.slots.read_up_to(*frame, context.finished));
-        let mut pages = atlas.pages();
-        let refused = pages.find_map(|page| atlas.texture(page).refusal());
-        drop(pages);
-        if let Some(refusal) = refused {
-            // The page holds none of its glyphs, whose texels are not kept: the atlas starts again.
-            let pages = atlas.pages().map(|page| Rc::clone(atlas.texture(page)));
-            let_go.extend(pages.map(|page| (context.frame, page)));
-            *atlas = Atlas::new(*budget);
+        let Self { canvas, atlas } = self;
+        // Lets go of the pages that the draws now finished read.
+        canvas.slots.finish(context.finished)?;
+        if let Some(refusal) = canvas.gpu.page_refusal() {
+            // The page holds none of its glyphs, whose texels are not kept.
+            atlas.restart();
             return Err(refusal.into());
         }
         let listed = Listed::new(atlas, fonts, list, |key| images(key).map(AsRef::as_ref));
-        atlas.make_pages(
-            |page| let_go.push((context.frame, page)),
-            |color| Page::new(&canvas.gpu, color).map(Rc::new),
-        )?;
-        // What is written now shows in every frame submitted from now on, those recorded before among
-        // them: where it takes the room of a glyph that one may read, its page goes on in another
-        // texture first, once for all that this draw writes in it.
-        let in_flight = canvas.slots.read_up_to(context.frame, context.finished);
-        let mut renewed = BTreeSet::new();
+        atlas.make_pages(drop, |color| Page::new(&canvas.gpu, color).map(Rc::new))?;
         for change in atlas.take_changes() {
             // The browser clears a texture before its first use: a new page asks for nothing.
             let Change::Glyph(glyph) = change else {
                 continue;
             };
-            let page = atlas.texture(glyph.page);
-            if in_flight && glyph.taken_over && renewed.insert(glyph.page) {
-                let_go.push((context.frame, Rc::new(page.renew())));
+            let page = atlas.texture_mut(glyph.page);
+            // What is written now shows in every frame submitted from now on, those recorded before
+            // among them. Where a draw in flight reads the page, and the glyph takes the room of one
+            // that it may draw, the page goes on in another texture, which none reads yet.
+            if glyph.taken_over && Rc::strong_count(page) > 1 {
+                *page = Rc::new(page.copy());
             }
             page.write(&glyph);
         }
         let images = listed.images(atlas, |page| page.0.as_ref());
         let images = images.into_iter().cloned().collect();
-        let stats = canvas.record(context, &listed.canvas, images, target)?;
+        let pages = atlas.pages().map(|page| Rc::clone(atlas.texture(page)));
+        let stats = canvas.record(context, &listed.canvas, images, pages.collect(), target)?;
         Ok(listed.stats(stats))
     }
 
@@ -166,8 +145,9 @@ impl UiRenderer {
     }
 }
 
-/// A page of the atlas, whose memory is given back once it is dropped.
-struct Page(gpu::Page);
+/// A page of the atlas, whose memory is given back once it is dropped: by the atlas, and by each draw
+/// in flight that reads it.
+pub(super) struct Page(gpu::Page);
 
 impl Page {
     /// A page of colors or of coverage, which holds nothing.
@@ -177,20 +157,15 @@ impl Page {
             .map_err(thrown)
     }
 
-    /// What the browser said against it.
-    fn refusal(&self) -> Option<gpu::Refusal> {
-        self.0.refusal()
-    }
-
     /// Writes `glyph` at once.
     fn write(&self, glyph: &GlyphTexels) {
         self.0
             .write(glyph.x, glyph.y, glyph.width, glyph.height, &glyph.texels);
     }
 
-    /// Goes on in another texture that holds the same, and gives the one so far.
-    fn renew(&self) -> Self {
-        Self(self.0.renew())
+    /// Another page that holds the same, copied at once.
+    fn copy(&self) -> Self {
+        Self(self.0.copy())
     }
 }
 

@@ -38,12 +38,12 @@
 //! **The glyphs' atlas.** Its pages are textures of the renderer's own, made as glyphs need them. The
 //! draw that asks for a glyph first writes it into its page through the device's queue, at once:
 //! before anything submitted from then on, a frame recorded earlier among it. A glyph that takes the
-//! room of another would thus show in the draws recorded and not submitted yet. While there are any,
-//! its page goes on in another texture, which the renderer fills with a copy that it submits itself,
-//! and the draws before keep the one that they read. A host that submits each draw before the next
-//! never pays for that. A texture let go so, or with its page for another one, is destroyed at a later
-//! draw, once the frame that let go of it is finished or abandoned: until then, its memory adds to
-//! the budget's.
+//! room of another would thus show in the draws recorded and not submitted yet. Where one of them
+//! reads its page, the page goes on in another texture, which the renderer fills with a copy that it
+//! submits itself, and the draws before keep the one that they read. A host that makes each draw in a
+//! frame of its own, submitted before the next, never pays for that. A texture let go so, or with its
+//! page for another one, is destroyed once no draw in flight reads it: beside the atlas, each draw in
+//! flight thus keeps at most what the budget allows.
 //!
 //! **What the host keeps.** The images and the target of a draw are not destroyed (`destroy()`)
 //! before its frame is submitted, and nothing is written into the images meanwhile: the draw would
@@ -74,7 +74,8 @@
 //!
 //! - **Memory that ran out for what a draw reads** ([`Error::OutOfMemory`]), its items or a page of
 //!   the glyphs' atlas, is told once. The next draw asks for memory again. A page refused takes the
-//!   atlas with it: the glyphs are rasterized again as draws ask for them.
+//!   atlas with it, even one that the atlas let go of since: the glyphs are rasterized again as draws
+//!   ask for them.
 //! - **A pipeline refused** ([`Error::Pipeline`]), or memory that ran out for one or as the
 //!   renderer was made, is told by every draw that needs it. The pipeline that draws windows is
 //!   made at the first canvas that draws one, and its refusal is told by such canvases alone.
@@ -115,6 +116,7 @@
 mod display_list;
 mod gpu;
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use wasm_bindgen::JsValue;
@@ -124,6 +126,7 @@ use crate::canvas::{
     Canvas, CanvasStats, ITEM_VERTICES, ImageId, MAX_CANVAS_ITEMS, check_target, grown_size,
 };
 use crate::error::Error;
+use display_list::Page;
 use gpu::{Gpu, Memory, thrown};
 
 pub use crate::canvas::TargetFormat;
@@ -236,15 +239,17 @@ impl CanvasRenderer {
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
         let images = images.iter().map(|view| JsValue::clone(view)).collect();
-        self.record(context, canvas, images, target)
+        self.record(context, canvas, images, Vec::new(), target)
     }
 
-    /// As [`CanvasRenderer::draw`], but that `images` may be pages of the glyphs' atlas too.
+    /// As [`CanvasRenderer::draw`], but that `images` may be pages of the glyphs' atlas too: `pages`,
+    /// which the draw keeps as long as it is in flight.
     fn record(
         &mut self,
         context: &DrawContext,
         canvas: &Canvas,
         images: Vec<JsValue>,
+        pages: Vec<Rc<Page>>,
         target: &Texture,
     ) -> Result<CanvasStats, Error> {
         let mut said = [0; 3];
@@ -320,7 +325,7 @@ impl CanvasRenderer {
             images,
         )
         .map_err(thrown)?;
-        slot.take(context.frame, ());
+        slot.take(context.frame, pages);
         Ok(CanvasStats {
             items: drawn.count(),
             draws: drawn.batches.len(),
@@ -370,8 +375,9 @@ impl Held {
 }
 
 impl Hold for Held {
-    /// The browser keeps what a frame submitted reads, the view of its target included.
-    type Kept = ();
+    /// The pages of the glyphs' atlas that it reads, not destroyed before its frame is submitted. The
+    /// browser keeps the rest, the view of its target included.
+    type Kept = Vec<Rc<Page>>;
 
     fn size(&self) -> u64 {
         self.size

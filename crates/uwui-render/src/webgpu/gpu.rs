@@ -42,6 +42,9 @@ extern "C" {
     #[wasm_bindgen(method)]
     pub(super) fn refusal(this: &Gpu, replaces: bool) -> Option<Refusal>;
 
+    #[wasm_bindgen(method, js_name = pageRefusal)]
+    pub(super) fn page_refusal(this: &Gpu) -> Option<Refusal>;
+
     #[wasm_bindgen(method, catch)]
     pub(super) fn target(
         this: &Gpu,
@@ -84,14 +87,11 @@ extern "C" {
     #[wasm_bindgen(constructor, catch)]
     pub(super) fn new(gpu: &Gpu, side: u32, color: bool) -> Result<Page, JsValue>;
 
-    #[wasm_bindgen(method, getter)]
-    pub(super) fn refusal(this: &Page) -> Option<Refusal>;
-
     #[wasm_bindgen(method)]
     pub(super) fn write(this: &Page, x: u32, y: u32, width: u32, height: u32, texels: &[u8]);
 
     #[wasm_bindgen(method)]
-    pub(super) fn renew(this: &Page) -> Page;
+    pub(super) fn copy(this: &Page) -> Page;
 
     #[wasm_bindgen(method)]
     pub(super) fn destroy(this: &Page);

@@ -5,8 +5,7 @@
 // call each of its functions.
 //
 // WebGPU gives an object at once, and says later whether it is valid: `watch` asks. What is refused
-// waits until Rust asks for it, in `heard` for a canvas (`refusal`), in a page of the glyphs' atlas
-// for that page.
+// waits in `heard` until Rust asks for it (`refusal`, `pageRefusal`).
 
 // Where the store starts in the buffer of a draw, after the frame's values: the largest alignment
 // that WebGPU lets a device ask of either.
@@ -46,7 +45,8 @@ export class Gpu {
     // Drawn into without the sRGB encoding that the GPU would add: the shader encodes the colors,
     // so that they mix as sRGB values.
     this.unencoded = format.replace('-srgb', '');
-    // The errors heard and not told yet: the loss of the device, then one for each object's label.
+    // The errors heard and not told yet: the loss of the device (`lost`), the refusal of a page of the
+    // glyphs' atlas (`page`), then one for the label of each of the canvas's objects.
     this.heard = {};
     hearLoss(device, this.heard);
     this.over = this.watch('canvas', 'pipeline', () => {
@@ -190,6 +190,16 @@ export class Gpu {
   }
 
   /**
+   * Why a page of the glyphs' atlas holds nothing, of what was heard by now, whether the atlas still
+   * has it or not; undefined where nothing was. It is said once.
+   */
+  pageRefusal() {
+    const { page } = this.heard;
+    this.heard.page = undefined;
+    return page;
+  }
+
+  /**
    * Writes the width of the target `texture`, its height and its samples a pixel in `said`. Returns
    * its format where it is not the renderer's. Throws where it is no texture.
    */
@@ -330,36 +340,33 @@ export class Memory {
 /** A page of the glyphs' atlas: a texture that a canvas reads as an image. */
 export class Page {
   /**
-   * A page of `side` texels a side, which holds nothing: of colors encoded as sRGB where `color`,
-   * else of coverage, for the renderer `gpu`.
+   * A page of `side` texels a side, of colors encoded as sRGB where `color`, else of coverage, for the
+   * renderer `gpu`. It holds what `from`, such a page, holds by now, or nothing where none is given.
    */
-  constructor(gpu, side, color) {
+  constructor(gpu, side, color, from) {
     this.gpu = gpu;
     this.side = side;
     this.color = color;
-    // What the browser said against its texture, if it did.
-    this.refusal = undefined;
-    this.make(() => {});
-  }
-
-  /** Gives it a new texture, which `fill` fills. */
-  make(fill) {
-    const { gpu, side, color } = this;
+    const { device } = gpu;
     const { TEXTURE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
     const label = color ? "glyphs' atlas, colors" : "glyphs' atlas, coverage";
     const make = () => {
-      this.texture = gpu.device.createTexture({
+      this.texture = device.createTexture({
         label,
         size: [side, side],
         format: color ? 'rgba8unorm-srgb' : 'r8unorm',
         usage: TEXTURE_BINDING | COPY_SRC | COPY_DST,
       });
       this.view = this.texture.createView();
-      fill();
+      if (!from) return;
+      const encoder = device.createCommandEncoder({ label });
+      const [read, written] = [{ texture: from.texture }, { texture: this.texture }];
+      encoder.copyTextureToTexture(read, written, [side, side]);
+      device.queue.submit([encoder.finish()]);
     };
     gpu.watch(label, 'other', make, (refusal) => {
       // The first is the cause: what is copied from a texture refused is refused too.
-      this.refusal ??= refusal;
+      gpu.heard.page ??= refusal;
     });
   }
 
@@ -373,22 +380,9 @@ export class Page {
     gpu.device.queue.writeTexture({ texture, origin: [x, y] }, texels, layout, [width, height]);
   }
 
-  /**
-   * Goes on with another texture that holds the same, for what was recorded and is not submitted
-   * reads this one: what is written from now on would show there. Gives back a page that holds this
-   * one.
-   */
-  renew() {
-    const { gpu, side } = this;
-    const { device } = gpu;
-    const before = Object.assign(Object.create(Page.prototype), this);
-    this.make(() => {
-      const encoder = device.createCommandEncoder({ label: "glyphs' atlas" });
-      const copied = { texture: before.texture };
-      encoder.copyTextureToTexture(copied, { texture: this.texture }, [side, side]);
-      device.queue.submit([encoder.finish()]);
-    });
-    return before;
+  /** Another page that holds the same. */
+  copy() {
+    return new Page(this.gpu, this.side, this.color, this);
   }
 
   /** Gives its memory back, once what was recorded that reads it is submitted. */
