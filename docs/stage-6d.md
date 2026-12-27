@@ -5643,7 +5643,8 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     text; a person's own removal of a row must be said; a layer closed by the person stays closed until its
     program gives it no more.
   - For E1c, to put to the owner beside its cases: a text given while a person types, with the gesture that
-    gives up; a type of uwui's for secrets.
+    gives up; a type of uwui's for secrets; as whom a host's plain build acts, and how long a value stays
+    an agent's ([the draft](element-contract.md#2-what-an-agent-may-do), "Left open").
   - For [M6d.10a2](#m6d10a--what-the-move-needs): no crate more nor less, and
     [what the facade must give](element-contract.md#what-the-contract-asks-of-the-crates).
 

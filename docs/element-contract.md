@@ -153,10 +153,11 @@ tree enforces each rule before a widget is called, and nothing is written before
    person and an agent. **What runs takes the least trusted cause of all that was written since anything
    last ran,** whether or not it read that before: a binding that runs for the first time reads an
    agent's write too. **And a value keeps who last wrote it**: what the program does of itself on an
-   agent's value, however long after, is the agent's. What the person does on it is theirs.
+   agent's value, however long after, is the agent's. What the person does on it is theirs, but for a task
+   that they started and that reads what an agent wrote since.
    A widget called for an agent carries it to the signals that it writes and to the time at which it asks
-   to be woken. A key claimed in a layer where an agent wrote is the agent's, so that a widget's author has nothing
-   to remember. An action passed on never claims more than the cause of what it answers.
+   to be woken. A key claimed in a layer where an agent wrote is the agent's, so that a widget's author has
+   nothing to remember. An action passed on never claims more than the cause of what it answers.
 2. **An action is the person's unless its declaration says that agents may run it.** The refusal says
    why. A screen reader acts for the person. A plain press stays open to agents, as today, unless it is
    guarded or runs an action of the person's.
@@ -185,20 +186,39 @@ What a prompt greys for its first half second is then any element that takes a p
 buttons alone. An agent has no focus of its own, which the attack on this draft proposed: it names the
 element on which it acts, and that is enough.
 
-**Left open.** What the program does in its own name is restricted by nothing: a program that hands an
-agent's wish to a thread of its own, and writes the answer itself, launders it. A task or a channel of
-uwui's keeps the cause.
+**Left open: who it lets through.** What the program does in its own name is restricted by nothing: a
+program that hands an agent's wish to a thread of its own, and writes the answer itself, launders it. A task
+or a channel of uwui's keeps the cause. Two ways are open inside uwui too:
+
+- *A host's plain `Ui::build` acts as the person*, as in `main`. A dialog that it declares because an agent
+  set a signal takes the focus, and a sync's text that it gives replaces what the person is typing. The rule
+  holds where an effect builds, or where the host says that the build is the program's. Making the program
+  the default breaks four of `main`'s tests.
+- *A view that the person opens on what an agent wrote before* is the person's, whatever it then opens.
+
+**Left open: what it costs the honest.** In doubt the cause falls to the agent, and stays there:
+
+- a task of the program's that once read an agent's value stays the agent's, though the person wrote that
+  value since;
+- what a binding copies, in a frame where an agent wrote *something else*, is the agent's;
+- a list that the program refreshes with an agent's old entry in it is the agent's: in a palette open on
+  it, the person's Enter no longer runs what is theirs alone.
+
+E1c weighs how long the mark must last. A test whose name begins by `limit_` holds each of these five
+(`ways.rs`).
 
 **What the prototype taught.** A rule holds only where each way in asks it. One test for each rule was not
 enough: widgets still escaped rules 1, 3 and 4 by a signal written in an action, by a wake, by a key in a
-guard's half second, by an input method. Each of these ways is closed, with its test (`escapes.rs`,
-`guarded.rs`); others may be left. uwui's first stage lists the ways in, call by call, and its kit of tests
-goes through each.
+guard's half second, by an input method. A trial of each call then found ten more ways around rule 1, a
+row dropped, a message sent, a queue changed in place, and two where the person's or the program's own act
+passed for the agent's. Each is closed, with its test (`escapes.rs`, `guarded.rs`, `ways.rs`); others may be left. uwui's
+first stage lists the ways in, call by call, and its kit of tests goes through each, *by the agent and by
+the person*: a rule too wide breaks the interface as one too narrow does.
 
-*Q3*: does each rule hold in a widget written in good faith outside uwui? **The first four, yes; the fifth
-asks a type of uwui's; the sixth, that the protocol carry its mark.** *Q4*: how is the cause carried
-through signals, and at what cost? **Beside each write that waits, and with each value; nothing that a
-measure sees.**
+*Q3*: does each rule hold in a widget written in good faith outside uwui? **The first four, yes, in
+each way tried, but for what is left open above; the fifth asks a type of uwui's; the sixth, that the
+protocol carry its mark.** *Q4*: how is the cause carried through signals, and at what cost? **Beside each
+write that waits, and with each value; nothing that a measure sees.**
 
 ## 3. Kinds, parts and styles declared outside uwui
 
@@ -262,8 +282,8 @@ composition, focus. The key is that of the *entry*: a song twice in a playlist i
   chosen is lost. *Not told*, the old row stays held beside the new one until the person is done:
   nothing typed is lost, and the fault shows.
 - **Two equal keys do not panic**, as they do today. The second is shown under its key and its rank,
-  and a message says so in every build, naming the key; it must name the list too. The rank of a row that a person is
-  busy in never changes, though its equals before it leave.
+  and a message says so in every build, naming the key (no test holds it); it must name the list too. The rank
+  of a row that a person is busy in never changes, though its equals before it leave.
 - **No element moves with its state from one parent to another.** A debt.
 
 **A field given another text while a person types in it.** Today the program's text wins, and what was
@@ -272,7 +292,8 @@ typed is lost. *Proposed*, by the cause of [part 2](#2-what-an-agent-may-do):
 - a text that answers the person's own act applies at once: a message sent by Ctrl+Enter leaves its
   field empty;
 - a text that comes from elsewhere, a sync or an agent, waits until the person commits or gives up,
-  and the program is told that one waits.
+  and the program is told that one waits. A sync is known as such only if its build is the program's
+  ([part 2](#2-what-an-agent-may-do)).
 
 What the prototype adds: *gives up* needs a gesture and an action, `revert`, which no field of uwui's has;
 and a program that empties its field by giving it the same empty text again is not heard today, since
@@ -421,9 +442,9 @@ The tests are in `crates/uwui-e1-widgets/tests` on the prototype's branch. The f
 | Step | Questions | Held if | Answer, and its proof |
 |---|---|---|---|
 | 1. The trait compiles, with a field, a list and a knob written on it | Q1 | Each call that they make of the contexts is written. No private door | Holds, with three methods more than E1a's sketch: `unmount`, `cursor`, and `given` at each build |
-| 2. A text field in another crate | Q1 | It passes the tests that `main` has of its own field | Holds. `main`'s tests of its field, of a host's questions and of the clipboard pass on it (`field.rs`, `questions.rs`, `clipboard.rs`; the one that `main` ignores is ignored). So do 39 of the 40 of `guard_tests.rs` (`guard.rs`): the last reads a notification's button, which no public call finds. Of `guarded_control_tests.rs`, those that a field or a knob can meet (`guarded.rs`). *Not carried over*: `guarded_layer_tests.rs`, on uwui's own choice and color well. Beside uwui's own, the same input gives the same picture and meaning (`twin.rs`), the pointer's shape, *gives up* and an area that grows apart |
-| 3. The cause carried through signals | Q3, Q4 | A dialog opened by an agent's press, through a signal, a task and a timer, puts nothing under the person's next key; one test for each rule; 1,000 labels changed by signals, at most 5 % more a frame | Holds (`causes.rs`, `escapes.rs`). No cost shows |
-| 4. Rows that a person edits, reordered while others load | Q7, Q8 | While the person types, then composes, a row is moved by one, sent across the list's edge, removed by a sync and by the person, doubled, filtered out by its new name, numbered by a server: text, caret, undo and composition stay with the entry. A text given by the person's own act applies; by a sync, it waits | Holds in each (`rows.rs`) |
+| 2. A text field in another crate | Q1 | It passes the tests that `main` has of its own field | Holds. `main`'s tests of its field, of a host's questions and of the clipboard pass on it (`field.rs`, `questions.rs`, `clipboard.rs`; the one that `main` ignores is ignored). So do 39 of the 40 of `guard_tests.rs` (`guard.rs`): the last reads a notification's button, which no public call finds. Of `guarded_control_tests.rs`, those that a field or a knob can meet (`guarded.rs`). *Not carried over*: `guarded_layer_tests.rs`, on uwui's own layers, choice and color well. Beside uwui's own, the same input gives the same picture and meaning (`twin.rs`), the pointer's shape, *gives up* and an area that grows apart |
+| 3. The cause carried through signals | Q3, Q4 | A dialog opened by an agent's press, through a signal, a task and a timer, puts nothing under the person's next key; one test for each rule; 1,000 labels changed by signals, at most 5 % more a frame | Holds where an effect builds the dialog (`causes.rs`, `escapes.rs`, `ways.rs`); not where a host's plain build does. No cost shows |
+| 4. Rows that a person edits, reordered while others load | Q7, Q8 | While the person types, then composes, a row is moved by one, sent across the list's edge, removed by a sync and by the person, doubled, filtered out by its new name, numbered by a server: text, caret, undo and composition stay with the entry. A text given by the person's own act applies; by a sync, it waits | Holds in each (`rows.rs`), the sync's build named the program's |
 | 5. A canvas from another crate: a timeline whose clips are elements, and a knob | Q3, Q5, Q6 | A screen reader's tree and an agent's request reach a clip's action; a sheet sets the knob's own property and replaces its part; the frame with 100 to 5,000 clips in view | Holds (`canvas.rs`); its frame, [part 3](#3-kinds-parts-and-styles-declared-outside-uwui) |
 | 6. A palette of commands from another crate | Q10 | One test for each rule of part 6; the arrows move the list while the field has the focus | Holds, composed of public parts alone (`palette.rs`) |
 | 7. One indicator that moves on the editor's tree | Q9 | One element drawn a frame; what is sent bounded by what shows; the time that each part takes; the GPU's time and power | Holds: one element drawn of 12,488, and 3,234 items sent to the GPU, what shows and no more, a glyph each |
