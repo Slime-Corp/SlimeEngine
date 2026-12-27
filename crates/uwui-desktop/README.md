@@ -142,10 +142,11 @@ MIT OR Apache-2.0.
     WARP, draws; it never takes the place of a GPU that was lost. Two frames, waits and
     `UWUI_POWER_PREFERENCE` are as on Linux. Each window has a swap chain of DXGI's flip model, whose
     images Windows shows without copying them, given a new size in place; while the window is larger
-    than its last image, the window's color fills the rest, and nothing is stretched. No window is
-    translucent: a swap chain made on a window refuses it. In a debug build, Direct3D's debug layer and
-    DXGI's check every call where Windows has them, by its optional feature "Graphics Tools": what they
-    say goes to the program's log.
+    than its last image, the window's color fills the rest, black on an older Windows
+    (`docs/debt.md`), and nothing is stretched. No window is translucent: a swap chain made on a
+    window refuses it. In a debug build, Direct3D's debug layer and DXGI's check every call where
+    Windows has them, by its optional feature "Graphics Tools": what they say goes to the program's
+    log.
   - `gpu/on_wgpu`, on macOS until Metal takes its place: wgpu, with its hint `MemoryHints::MemoryUsage`
     and no optional feature (`instance`).
 - Writes a trace of its windows' frames, of when each image showed, of the frames that missed
