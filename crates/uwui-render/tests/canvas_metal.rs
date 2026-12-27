@@ -1,11 +1,12 @@
 //! The canvas drawn with Metal itself: the tests of `canvas/mod.rs`, which run on every graphics
 //! interface, and what the contract of `uwui_render::metal` says beside them: frames recorded
-//! before the GPU has read the one before each keep their own content; a steady frame allocates
-//! nothing; the draws in flight are bounded; a frame never committed gives back what it held; each
-//! call that Metal can refuse, refused in turn, comes out as an error, leaks nothing, and leaves a
-//! renderer that draws; a GPU with a memory of its own is given the same items; the textures of a
-//! window's layer are drawn into. Runs on the machine's own device (`common/on_metal.rs`), under
-//! Metal's validation layer.
+//! before the GPU has read the one before each keep their own content; a target that holds nothing to
+//! keep is cleared by the pass that draws; a steady frame allocates nothing; the draws in flight are
+//! bounded; a frame is said to be ended only once the GPU has ended it; one never committed gives back
+//! what it held; each call that Metal can refuse, refused in turn, comes out as an error, leaks
+//! nothing, and leaves a renderer that draws; a GPU with a memory of its own is given the same items;
+//! the textures of a window's layer are drawn into. Runs on the machine's own device
+//! (`common/on_metal.rs`), under Metal's validation layer.
 #![cfg(target_os = "macos")]
 
 mod canvas;
@@ -20,6 +21,7 @@ mod refusals;
 mod scene;
 
 use std::process::Command;
+use std::task::Poll;
 
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
 use interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
@@ -129,6 +131,45 @@ fn a_frame_holds_several_draws_into_one_target() {
     let image = gpu.read_floats(&target);
     assert_eq!(pixel(&image, (16, 32))[..3], [0.0, 0.0, 1.0]);
     assert_eq!(pixel(&image, (48, 32))[..3], [1.0, 0.0, 0.0]);
+}
+
+/// What a target holds goes where its host says that it holds nothing to keep, under a canvas that
+/// fills a half of it, and under one that draws nothing; a window's color stands in for the black.
+#[test]
+fn a_fresh_target_is_cleared_by_the_pass_that_draws() {
+    let Setup { gpu, mut renderer } = Setup::new();
+    let mut half = Canvas::new();
+    half.draw_box(&CanvasBox {
+        fill: BLUE,
+        ..shape(PixelRect::new(0.0, 0.0, 32.0, 64.0))
+    });
+    let mut window = Canvas::new();
+    window.draw_window(&CanvasWindow {
+        rect: WHOLE,
+        radii: [0.0; 4],
+        background: GREY,
+        shadows: &[],
+        bounds: WHOLE,
+    });
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let grey = [GREY.r, GREY.g, GREY.b, 1.0];
+    for (canvas, left, right) in [
+        (&half, [BLUE.r, BLUE.g, BLUE.b, 1.0], black),
+        (&Canvas::new(), black, black),
+        (&window, grey, grey),
+    ] {
+        let target = gpu.target("fresh", SIZE, SIZE, FORMAT);
+        gpu.record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
+            .expect("drawn");
+        target.renew();
+        let stats = gpu
+            .record(|frame| renderer.draw(frame, canvas, &[], &target))
+            .expect("drawn");
+        assert_eq!(stats.passes, 1);
+        let image = gpu.read_floats(&target);
+        assert_eq!(pixel(&image, (16, 32)), left);
+        assert_eq!(pixel(&image, (48, 32)), right);
+    }
 }
 
 #[test]
@@ -288,6 +329,21 @@ fn the_draws_in_flight_are_bounded_and_go_on_once_a_frame_is_finished() {
         .expect("drawn again");
     let image = gpu.read_floats(&target);
     assert_eq!(pixel(&image, (32, 32))[..3], [0.0, 0.0, 1.0]);
+}
+
+/// An answer that came too soon would pass for drawn a frame that may still fail.
+#[test]
+fn a_frame_is_said_to_be_ended_only_once_the_gpu_has_ended_it() {
+    let Setup { gpu, mut renderer } = Setup::new();
+    let target = gpu.target("ended", SIZE, SIZE, FORMAT);
+    let mut frame = gpu.begin();
+    renderer
+        .draw(&mut frame, &filled(RED), &[], &target)
+        .expect("drawn");
+    assert_eq!(frame.ended(), Poll::Pending, "it is not committed");
+    gpu.submit(frame);
+    // It fails the test if the frame is not said to be ended then.
+    gpu.wait_idle();
 }
 
 /// The first frame of a renderer never committed: the next one takes the memory that it held.

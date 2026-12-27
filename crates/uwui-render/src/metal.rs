@@ -18,19 +18,22 @@
 //! gives must be as this says, or the behaviour is undefined. That is why making a renderer,
 //! drawing and abandoning a frame are `unsafe`.
 //!
-//! **Who submits.** The host. It numbers its frames, each number above the last, as the values of
-//! an `MTLSharedEvent` go. It gives [`CanvasRenderer::draw`] a command buffer and the number of its
-//! frame, then commits the command buffer. It commits to one queue, in the order in which the draws
-//! were recorded, those of one frame among them: a frame may hold several draws of one renderer, in
-//! one command buffer or several. The renderer never commits, and takes no queue.
+//! **Who submits.** The host. It numbers its frames, each number above the last. It gives
+//! [`CanvasRenderer::draw`] a command buffer and the number of its frame, then commits the command
+//! buffer. It commits to one queue, in the order in which the draws were recorded, those of one frame
+//! among them: a frame may hold several draws of one renderer, in one command buffer or several. The
+//! renderer never commits, and takes no queue.
 //!
 //! **Who encodes.** The renderer makes encoders of its own in the host's command buffer, one after
 //! the other: for the copies of new glyphs, where there are any, then for its one pass. It ends them
 //! before it returns. The host has none open meanwhile.
 //!
 //! **Who waits.** The host, if anyone must. It says at each draw, in [`DrawContext::finished`], the
-//! last frame that the GPU has finished, by a completed handler, a shared event or any other means.
-//! The renderer never waits: while frames are in flight, a draw takes other memory.
+//! last frame that the GPU has finished: each of its command buffers has ended, and none failed. A
+//! command buffer says so itself, in its completed handler (`addCompletedHandler:`), after
+//! `waitUntilCompleted`, or when [`ended`] asks it. An `MTLSharedEvent` does not: the GPU signals it
+//! once the commands before are done, maybe before Metal says that the frame failed. The renderer never
+//! waits: while frames are in flight, a draw takes other memory.
 //!
 //! **When memory is used again.** Each draw writes what it reads, its items and the glyphs that it
 //! copies, in a slot of its own, a buffer, which is used again once its frame is finished. There are
@@ -72,7 +75,7 @@
 //!
 //! Metal has no answer that says that a device is lost, and a draw cannot tell one: it records as
 //! before. What fails is a frame, once the GPU has ended it, and its command buffer says why. The
-//! host reads it by [`ended`], which gives:
+//! host asks [`ended`], before it says that the frame is finished. The errors are:
 //!
 //! - [`Error::DeviceLost`] for the two causes that no later frame of this device's gets over: the
 //!   GPU was unplugged (`MTLCommandBufferErrorDeviceRemoved`), or macOS closed it to the program,
@@ -95,13 +98,13 @@
 //!   which naga writes from the WGSL. `tests/shader_metal.rs` says whether they still match it, and
 //!   writes them again.
 //! - **A target says itself what it is.** The renderer asks a texture its format, its size and its
-//!   samples: the host gives a pointer alone. None is empty, nor larger than the device draws into:
-//!   Metal makes no such texture.
-//! - **Metal orders the passes and the copies** that use one texture, in the order in which they are
-//!   committed, for it tracks the textures that a device makes: there is no layout to put them in,
-//!   nor barrier to write. A texture that Metal does not track (`MTLHazardTrackingModeUntracked`),
-//!   as a heap's are by default, the host orders itself, by events between command buffers: before
-//!   the draw, what wrote the images and drew into the target; after it, what uses the target.
+//!   samples. None is empty, nor larger than the device draws into: Metal makes no such texture.
+//! - **Metal orders the passes and the copies** of one queue that use one texture, in the order in
+//!   which they are committed, for it tracks the textures that a device makes: there is no layout to
+//!   put them in, nor barrier to write. It orders nothing between two queues, nor for a texture that it
+//!   does not track (`MTLHazardTrackingModeUntracked`), as a heap's are by default. The host orders
+//!   those itself, by events (`MTLEvent`): before the draw, what wrote the images and drew into the
+//!   target; after it, what uses the target.
 //! - **Where the items lie.** On Apple's GPUs, and on Intel's, the processor and the GPU share one
 //!   memory, and the GPU reads the items where they were written. A GPU with a memory of its own,
 //!   as AMD's in some Macs with Intel's processors, would read them across the bus at every pixel:
@@ -129,6 +132,7 @@ mod slots;
 use std::ffi::c_void;
 use std::iter;
 use std::ptr::{self, NonNull};
+use std::task::Poll;
 
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
@@ -140,9 +144,7 @@ use objc2_metal::{
 };
 
 use crate::canvas::slots::Slots;
-use crate::canvas::{
-    Canvas, CanvasStats, Drawn, ITEM_VERTICES, ImageId, MAX_CANVAS_ITEMS, check_target,
-};
+use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, ImageId, check_target};
 use crate::error::Error;
 use atlas::Uploads;
 use device::{Device, failure, no_encoder, refused};
@@ -160,8 +162,7 @@ pub struct LentDevice {
     pub device: NonNull<c_void>,
 }
 
-/// What a canvas is drawn into: an `id<MTLTexture>` of the device's, of two dimensions, its first
-/// level.
+/// What a canvas is drawn into: the first level of a texture of the device's, of two dimensions.
 ///
 /// It is made to be drawn into (`MTLTextureUsageRenderTarget`). One of an sRGB format is drawn into
 /// through a view of it without that encoding, and is made for that too
@@ -175,8 +176,16 @@ pub struct LentDevice {
 /// So for a window: the host makes its `CAMetalLayer` of `MTLPixelFormatBGRA8Unorm`, the layer's
 /// default. A layer of the sRGB format gives textures for drawing alone, which a draw refuses, unless
 /// the host sets its `framebufferOnly` to false: they then have every usage, that one too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Target(pub NonNull<c_void>);
+#[derive(Clone, Copy, Debug)]
+pub struct Target {
+    /// The `id<MTLTexture>`, which says its format, its size and its samples by itself.
+    pub texture: NonNull<c_void>,
+    /// Whether it holds nothing to keep, as a texture that a host has just taken from its window: the
+    /// draw's pass clears it first, to opaque black, or to its window's color for a canvas that draws a
+    /// window. Otherwise the canvas is drawn over what it holds. One pass that clears and draws spares
+    /// Apple's GPUs, which draw by tiles, from reading the whole target back.
+    pub fresh: bool,
+}
 
 /// An `id<MTLTexture>` that a canvas reads as an image: of two dimensions, of a format of floats
 /// that the device filters, made to be read by shaders (`MTLTextureUsageShaderRead`).
@@ -193,7 +202,7 @@ pub struct DrawContext {
     /// frame finished.
     pub frame: u64,
     /// The last frame that the GPU has finished, with all those before it but the ones abandoned; 0
-    /// before the first.
+    /// before the first. The [module](self) says how a host knows it.
     pub finished: u64,
 }
 
@@ -243,7 +252,6 @@ pub struct CanvasRenderer {
     /// shader may read it. No item reads its texel, which is never written.
     blank: Texture,
     format: TargetFormat,
-    warned_of_items: bool,
     device: Device,
 }
 
@@ -275,20 +283,19 @@ impl CanvasRenderer {
                 sampler: sampler(device.own())?,
                 blank: Texture::new(device.own(), "canvas blank", 1, blank)?,
                 format,
-                warned_of_items: false,
                 device,
             })
         })
     }
 
     /// Records `canvas`, drawn over what `target` holds, into `context`'s command buffer, in a pass
-    /// of its own; a canvas that draws a window clears the target first. `images` are the images
-    /// that its quads name by their index ([`ImageId`]): of one channel, how much of each texel a
-    /// shape covers, drawn in a color ([`ImageKind::Coverage`]); of colors, drawn as they are
-    /// ([`ImageKind::Color`]), not multiplied by their alpha, decoded first if the texture is sRGB.
-    /// Texels are filtered before they are multiplied by their alpha: a transparent texel beside an
-    /// opaque one should hold its color, or the edge between them darkens. [`TargetFormat`] says
-    /// how colors mix in each format.
+    /// of its own; a canvas that draws a window clears the target first, as every canvas does a target
+    /// that holds nothing to keep ([`Target::fresh`]). `images` are the images that its quads name by
+    /// their index ([`ImageId`]): of one channel, how much of each texel a shape covers, drawn in a
+    /// color ([`ImageKind::Coverage`]); of colors, drawn as they are ([`ImageKind::Color`]), not
+    /// multiplied by their alpha, decoded first if the texture is sRGB. Texels are filtered before
+    /// they are multiplied by their alpha: a transparent texel beside an opaque one should hold its
+    /// color, or the edge between them darkens. [`TargetFormat`] says how colors mix in each format.
     ///
     /// Returns what it drew.
     ///
@@ -311,7 +318,8 @@ impl CanvasRenderer {
     ///
     /// `context`, `images` and `target` are as their types say, live objects of the device lent.
     /// The images share no memory with the target: they are neither it, nor views of it, nor laid over
-    /// it in a heap. Metal tracks them, or the host orders their uses, as the [module](self) says.
+    /// it in a heap. The host orders the uses of theirs that Metal does not, on another queue or of a
+    /// texture that it does not track, as the [module](self) says.
     ///
     /// The images live until `context.frame` is finished. The GPU has finished every frame up to
     /// `context.finished`. The command buffer is committed in the frame `context.frame`, after
@@ -353,45 +361,34 @@ impl CanvasRenderer {
     ) -> Result<CanvasStats, Error> {
         // SAFETY: the caller's word: the command buffer and the target are live, as their types say,
         // and outlive this call.
-        let (commands, target) = unsafe {
+        let (commands, texture) = unsafe {
             (
                 object::<dyn MTLCommandBuffer>(context.commands),
-                object::<dyn MTLTexture>(target.0),
+                object::<dyn MTLTexture>(target.texture),
             )
         };
         check_target(
             own_format(self.format),
-            target.pixelFormat(),
-            target.sampleCount() as u32,
+            texture.pixelFormat(),
+            texture.sampleCount() as u32,
         );
         let format = drawn_format(self.format);
         // What Metal does otherwise is undefined, and depends on the GPU.
         assert!(
             format == own_format(self.format)
-                || target.usage().contains(MTLTextureUsage::PixelFormatView),
+                || texture.usage().contains(MTLTextureUsage::PixelFormatView),
             "a target of an sRGB format is drawn into through a view without that encoding: it is to \
              be made with MTLTextureUsagePixelFormatView, as a layer makes its textures once its \
              framebufferOnly is false, or of the format without sRGB, which holds the same bytes"
         );
-        assert!(
-            context.frame > context.finished,
-            "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
-            context.frame,
-            context.finished
-        );
-        let drawn = canvas.drawn(MAX_CANVAS_ITEMS, images.len());
-        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
-        self.slots.finish(context.finished)?;
-        let stats = CanvasStats {
-            left_out: drawn.left_out,
-            gpu_time: self.slots.latest(),
-            ..CanvasStats::default()
-        };
-        let encode = self.format.encodes();
-        let clear = drawn.clear(encode);
-        if drawn.count() == 0 && clear.is_none() {
+        let (frame, finished) = (context.frame, context.finished);
+        let (drawn, stats) =
+            self.slots
+                .begin(canvas, images.len(), target.fresh, frame, finished)?;
+        if stats.passes == 0 {
             return Ok(stats);
         }
+        let encode = self.format.encodes();
         if drawn.replaces() && self.replacing.is_none() {
             let made = self.shader.pipeline(self.device.own(), format, true)?;
             self.replacing = Some(made);
@@ -407,12 +404,12 @@ impl CanvasRenderer {
         let parts = iter::once((0, store.as_slice())).chain(uploads.texels(texels));
         // SAFETY: the slot was found free, for this store and these uploads.
         unsafe { slot.held.fill(parts) };
-        let size = [target.width() as u32, target.height() as u32];
-        let view = Texture::seen(target, format)?;
-        let pass = pass(&view, clear);
+        let size = [texture.width() as u32, texture.height() as u32];
+        let view = Texture::seen(texture, format)?;
+        let pass = pass(&view, drawn.clear(encode));
         // Taken before anything is encoded: copies whose pass is then refused read the slot, and
         // write their pages, as long as the frame is in flight.
-        slot.take(context.frame, view);
+        slot.take(frame, view);
         // SAFETY: the caller's word for the command buffer and the pages; the slot holds the texels
         // at that place, and stays as it is until the frame is finished.
         unsafe { uploads.record(commands, slot.held.buffer(), texels)? };
@@ -435,12 +432,7 @@ impl CanvasRenderer {
         // images, by the caller's word; the pipelines, the sampler and the blank image live as long
         // as the renderer, which outlives the frame.
         unsafe { record(&encoder, &drawn, &pipelines, &read) };
-        Ok(CanvasStats {
-            items: drawn.count(),
-            draws: drawn.batches.len(),
-            passes: 1,
-            ..stats
-        })
+        Ok(stats)
     }
 
     /// Takes back what the draws of the frame `frame` hold, which the GPU will never draw: a frame
@@ -456,9 +448,9 @@ impl CanvasRenderer {
     }
 }
 
-/// What became of a frame: whether the GPU has drawn what the command buffer `commands`, an
-/// `id<MTLCommandBuffer>`, holds. To be asked once the GPU has ended it: until then, it says
-/// nothing of what may still fail.
+/// What became of the command buffer `commands`, an `id<MTLCommandBuffer>`: [`Poll::Pending`] until
+/// the GPU has ended it, while it may still fail, or where it is not committed; then whether the GPU
+/// did all that it holds. It never waits, and wakes nobody: the host asks again.
 ///
 /// # Errors
 ///
@@ -468,17 +460,18 @@ impl CanvasRenderer {
 /// # Safety
 ///
 /// `commands` is a live command buffer.
-pub unsafe fn ended(commands: NonNull<c_void>) -> Result<(), Error> {
+pub unsafe fn ended(commands: NonNull<c_void>) -> Poll<Result<(), Error>> {
     autoreleasepool(|_| {
         // SAFETY: the caller's word; it outlives this call.
         let commands = unsafe { object::<dyn MTLCommandBuffer>(commands) };
-        if commands.status() != MTLCommandBufferStatus::Error {
-            return Ok(());
+        match commands.status() {
+            MTLCommandBufferStatus::Completed => Poll::Ready(Ok(())),
+            MTLCommandBufferStatus::Error => Poll::Ready(Err(match commands.error() {
+                Some(error) => failure(&error),
+                None => refused("frame", "the GPU gave no reason"),
+            })),
+            _ => Poll::Pending,
         }
-        Err(match commands.error() {
-            Some(error) => failure(&error),
-            None => refused("frame", "the GPU gave no reason"),
-        })
     })
 }
 

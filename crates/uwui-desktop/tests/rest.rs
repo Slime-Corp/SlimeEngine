@@ -14,10 +14,19 @@
 //! `lost: drawn again`. Two devices more lost are replaced, and the fourth within five minutes
 //! ends the run with status 1, the application stopped.
 //!
-//! A third test, run in a compositor at another scale, finds the window drawn at the scale that
+//! Another loses them while the window changes its size, one at a time, then both, in each order: it
+//! finds a new swap chain's image presented each time, then the example at rest.
+//!
+//! Where `VK_ADD_LAYER_PATH` names the folder of Vulkan's validation layer, the layer checks every
+//! call of the example, built in debug: one test finds that it listens, and any message of it, in the
+//! example's log, fails the test that ran it.
+//!
+//! Another, run in a compositor at another scale, finds the window drawn at the scale that
 //! the compositor prefers, its surface the window's geometry and its frame's margins, and the
 //! start's token of activation passed to the compositor through `xdg_activation_v1`, then
-//! ends it, and writes that scale, `scale: 1.5`, on its standard output.
+//! ends it, and writes that scale, `scale: 1.5`, on its standard output. In a Yuna whose outputs the
+//! test may change (`UWUI_TEST_SETS_SCALE=1`), one more moves the window to an output of scale 2, brings
+//! it back to scale 1, then gives its output 1.5, and finds the window drawn at each.
 //!
 //! Three more, each in a state directory of its own. The first makes the example panic in its
 //! step: the run ends with status 101, the application neither stopped nor dropped, its crash
@@ -712,11 +721,41 @@ impl Example {
 }
 
 impl Drop for Example {
-    /// Ends the example if the test fails before it does.
+    /// Ends the example if the test fails before it does; a test that passed fails if Vulkan's
+    /// validation layer, where it is installed, found something wrong in the run.
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        if std::thread::panicking() {
+            return;
+        }
+        let log = self.read_log();
+        let said: Vec<&str> = log
+            .lines()
+            .filter(|line| line.contains("validation layer says"))
+            .collect();
+        assert!(said.is_empty(), "{}", said.join("\n"));
     }
+}
+
+/// Where the environment names the folder of Vulkan's validation layer, it checks the example: a
+/// layer that nobody hears would pass for one that has nothing to say.
+#[test]
+fn the_validation_layer_checks_the_application_where_it_is_installed() {
+    if std::env::var_os("VK_ADD_LAYER_PATH").is_none() {
+        println!("validation: not run, no layer named");
+        return;
+    }
+    let example = Example::start_with("validation-application.log", "", true);
+    example.first_image_of(0);
+    let log = example.read_log();
+    assert!(
+        log.contains("validation layer checks every call"),
+        "no validation layer checks the example: {}",
+        example.log.display()
+    );
+    println!("validation: the layer checks every call");
+    let _ = example.end_on_sigterm();
 }
 
 #[test]
@@ -900,6 +939,60 @@ fn the_application_draws_again_after_its_device_and_its_surface_are_lost() {
         log.contains("the GPU's device was lost again after 3 new ones within 5 minutes"),
         "the host did not tell why it ended: {}",
         example.log.display()
+    );
+}
+
+/// The device and the surface lost while the window changes its size, one after the other and
+/// together: each time the application draws again, then settles, and rests in the end. Where the
+/// system resizes no window that asks, as an X server without a window manager, they are lost all the
+/// same.
+#[test]
+fn the_application_draws_again_after_losses_during_a_resize() {
+    let mut example = Example::start_with("lost-resized-application.log", "", true);
+    if let Err(error) = settled(&example) {
+        panic!("the example never settled: {error}");
+    }
+    let device = ("lose device", "losing the device");
+    let surface = ("lose surface", "losing the surface");
+    for (resize, losses) in [
+        (("fill", "filling"), &[device][..]),
+        (("unfill", "unfilling"), &[surface]),
+        (("maximize", "maximizing"), &[device, surface]),
+        (("restore", "restoring"), &[surface, device]),
+    ] {
+        let (presented, made) = example.presented();
+        let asked = || std::iter::once(&resize).chain(losses);
+        // Sent together, without waiting for the resize, nor for a loss to be recovered from.
+        for (command, _) in asked() {
+            example.send(command);
+        }
+        for (command, taken) in asked() {
+            assert_eq!(example.next_line(command), *taken);
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let (now_presented, now_made) = example.presented();
+            if now_presented > presented && now_made > made {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "after {resize:?} and {losses:?}, no new swap chain's image was presented: {}",
+                example.log.display()
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        if let Err(error) = settled(&example) {
+            panic!("the example never settled after {resize:?} and {losses:?}: {error}");
+        }
+    }
+    if let Err(error) = at_rest(&example) {
+        panic!("the example is not at rest after its losses during a resize: {error}");
+    }
+    println!("lost during a resize: drawn again");
+    assert_eq!(
+        example.end_on_sigterm(),
+        ["closing asked", "stopped", "dropped"]
     );
 }
 
@@ -1660,6 +1753,139 @@ fn the_window_draws_at_the_scale_that_the_compositor_prefers() {
         example.end_on_sigterm(),
         ["closing asked", "stopped", "dropped"]
     );
+}
+
+/// The window goes to another output, of scale 2, and comes back, then its output's scale becomes 1.5:
+/// each time it is drawn at the scale of where it is, then rests. Only in a Yuna that the test may
+/// change, `UWUI_TEST_SETS_SCALE=1`, whose outputs it leaves as it found them.
+#[test]
+fn the_window_follows_a_scale_that_changes() {
+    if std::env::var_os("UWUI_TEST_SETS_SCALE").is_none_or(|value| value != "1") {
+        println!("scale: not changed, UWUI_TEST_SETS_SCALE is not set");
+        return;
+    }
+    let outputs = Outputs::with_a_second();
+    let example = Example::start_framed("rescaled-application.log", "");
+    if let Err(error) = settled(&example) {
+        panic!("the example never settled: {error}");
+    }
+    let pid = example.pid().to_string();
+    let window = yuna_msg(&["wait-window", "--pid", &pid, "--timeout", "10"]);
+    draws_at(&example, 1.0);
+    yuna_request(&format!(
+        r#"{{"kind":"move_window_to_output","window":{window},"output":{}}}"#,
+        outputs.second
+    ));
+    draws_at(&example, 2.0);
+    yuna_request(&format!(
+        r#"{{"kind":"move_window_to_output","window":{window},"output":{}}}"#,
+        outputs.first
+    ));
+    draws_at(&example, 1.0);
+    yuna_request(&format!(
+        r#"{{"kind":"configure_output","output":{},"scale":1.5}}"#,
+        outputs.first
+    ));
+    draws_at(&example, 1.5);
+    if let Err(error) = at_rest(&example) {
+        panic!("the example is not at rest after its scale changed: {error}");
+    }
+    println!("scale: followed from 1 to 2 and back, then to 1.5");
+    let _ = example.end_on_sigterm();
+}
+
+/// Waits until the example's window is drawn at `scale`, which the compositor then prefers for it,
+/// and has settled; fails after 10 s.
+fn draws_at(example: &Example, scale: f64) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let log = example.read_log();
+        let drawn = Drawn::read(&log).map(|drawn| drawn.scale());
+        let preferred = preferred_scale(&log);
+        if preferred == scale && drawn.is_some_and(|drawn| (drawn - scale).abs() < 0.01) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "where the scale is {scale}, the window drew at {drawn:?}, preferring {preferred}: {}",
+            example.log.display()
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    if let Err(error) = settled(example) {
+        panic!("the example never settled at a scale of {scale}: {error}");
+    }
+}
+
+/// Yuna's first output, at a scale of 1, and a second one beside it, at 2: their ids. Dropped, it
+/// gives the first its scale back, in which the series' input counts, and takes the second away.
+struct Outputs {
+    first: String,
+    second: String,
+}
+
+impl Outputs {
+    fn with_a_second() -> Self {
+        // A line for each output, `output <id> <name>: ...`.
+        let ids = || -> Vec<String> {
+            yuna_msg(&["outputs"])
+                .lines()
+                .filter_map(|line| line.split_whitespace().nth(1).map(str::to_owned))
+                .collect()
+        };
+        let before = ids();
+        yuna_request(r#"{"kind":"add_output","width":1920,"height":1080,"rate":60,"scale":2}"#);
+        let second = ids().into_iter().find(|id| !before.contains(id));
+        Self {
+            first: before.into_iter().next().expect("Yuna has an output"),
+            second: second.expect("Yuna lists the output added"),
+        }
+    }
+}
+
+impl Drop for Outputs {
+    fn drop(&mut self) {
+        // While the test fails already, a second panic would hide why.
+        for request in [
+            format!(
+                r#"{{"kind":"configure_output","output":{},"scale":1}}"#,
+                self.first
+            ),
+            format!(r#"{{"kind":"remove_output","output":{}}}"#, self.second),
+        ] {
+            let done = yuna(&["request", &request]);
+            assert!(std::thread::panicking() || done.is_ok(), "{done:?}");
+        }
+    }
+}
+
+/// Sends `request`, in JSON, to the Yuna that `WAYLAND_DISPLAY` names.
+fn yuna_request(request: &str) {
+    yuna_msg(&["request", request]);
+}
+
+/// What `yuna msg` prints with `arguments`; the test fails if Yuna refuses.
+fn yuna_msg(arguments: &[&str]) -> String {
+    yuna(arguments).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Runs `yuna msg` with `arguments`, its socket found beside `WAYLAND_DISPLAY`'s: what it printed, or
+/// why it failed.
+fn yuna(arguments: &[&str]) -> Result<String, String> {
+    let output = Command::new("yuna")
+        .arg("msg")
+        .args(arguments)
+        .env_remove("YUNA_SOCKET")
+        .output()
+        .map_err(|error| format!("`yuna msg` does not run, Yuna not on the PATH? {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "`yuna msg {}`: {}",
+            arguments.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
 #[test]

@@ -3,9 +3,9 @@
 //! frames, and what the contract of `uwui_render::metal` says beside them of the glyphs' atlas: a page
 //! let go lives as long as a frame reads it, no longer, though the host's command buffers retain
 //! nothing; the copies come before the pass that reads them, once in a frame; the glyphs of a frame
-//! that failed are copied again; a steady frame makes nothing and copies nothing; each call that Metal
-//! can refuse, refused in turn, comes out as an error, leaks nothing, and leaves a renderer that draws
-//! the same list whole.
+//! that failed are copied again; copies whose pass is refused keep the buffer that they read; a steady
+//! frame makes nothing and copies nothing; each call that Metal can refuse, refused in turn, comes out
+//! as an error, leaks nothing, and leaves a renderer that draws the same list whole.
 //! Runs on the machine's own device (`common/on_metal.rs`), under Metal's validation layer.
 #![cfg(target_os = "macos")]
 
@@ -198,6 +198,38 @@ fn the_glyphs_of_a_frame_that_failed_are_copied_by_the_next() {
     gpu.submit(frame);
     let expected = reference(&fonts, &layout, [0, 0]);
     holds(&gpu, &targets[1], &expected, "the next frame");
+}
+
+/// The copies are in the command buffer, which the host still commits: a draw that wrote its own glyphs
+/// in the buffer that they read would change what they copy.
+#[test]
+fn copies_whose_pass_is_refused_keep_the_buffer_that_they_read() {
+    let mut fonts = fonts();
+    let Setup { mut ui, gpu } = Setup::on(Bare::through(refusals::stand_in), GLYPH_ATLAS_BUDGET);
+    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
+    let list = text_list(&layout, [0.0, 0.0]);
+    let target = gpu.target("own", WIDTH, HEIGHT, FORMAT);
+    let mut frame = gpu.begin();
+    let calls = [
+        "newTextureWithDescriptor:",
+        "newBufferWithLength:options:",
+        "blitCommandEncoder",
+        "renderCommandEncoderWithDescriptor:",
+    ];
+    refusals::take_calls();
+    refusals::refuse_after(calls.len() - 1);
+    let refused = ui.draw(&mut frame, &fonts, &list, |_| None, &target);
+    refusals::refuse_none();
+    let error = refused.expect_err("the pass is refused");
+    assert!(refusals::says(&error, calls[3]), "{error:?}");
+    assert_eq!(refusals::take_calls(), calls);
+    // The page is there; the same glyphs take another buffer, of the same size.
+    ui.draw(&mut frame, &fonts, &list, |_| None, &target)
+        .expect("drawn");
+    assert_eq!(refusals::take_calls(), calls[1..]);
+    gpu.submit(frame);
+    let expected = reference(&fonts, &layout, [0, 0]);
+    holds(&gpu, &target, &expected, "the draw after");
 }
 
 /// Once each slot has grown and a frame that copied the glyphs is finished, a draw makes an encoder,

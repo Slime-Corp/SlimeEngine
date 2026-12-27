@@ -2,24 +2,36 @@
 // A public enumeration may gain cases without breaking a program; one closed by nature says why
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
-// `metal` turned on elsewhere than on macOS changes nothing: alone there, it draws nothing, and the
-// canvas, the display lists and the atlas are data that no renderer reads.
+// `d3d12` draws on Windows alone, and `metal` on macOS alone: elsewhere, they change nothing.
 #![cfg_attr(
     not(any(
         feature = "wgpu",
         feature = "vulkan",
+        all(feature = "d3d12", windows),
         all(feature = "metal", target_os = "macos")
     )),
-    allow(dead_code, reason = "no path is built on this system")
+    expect(
+        dead_code,
+        reason = "no path is built on this system: no renderer reads the canvas, the lists nor the \
+                  atlas here"
+    )
 )]
 
-#[cfg(not(any(feature = "wgpu", feature = "vulkan", feature = "metal")))]
+#[cfg(not(any(
+    feature = "wgpu",
+    feature = "vulkan",
+    feature = "d3d12",
+    feature = "metal"
+)))]
 compile_error!(
-    "uwui-render draws with wgpu, Vulkan or Metal: turn on its feature `wgpu`, `vulkan` or `metal`"
+    "uwui-render draws with wgpu, Vulkan, Direct3D 12 or Metal: turn on its feature `wgpu`, \
+     `vulkan`, `d3d12` or `metal`"
 );
 
 mod atlas;
 pub mod canvas;
+#[cfg(all(feature = "d3d12", windows))]
+pub mod d3d12;
 mod display_list;
 mod error;
 #[cfg(feature = "wgpu")]
@@ -60,6 +72,11 @@ mod threads {
         {
             send_and_sync::<vulkan::CanvasRenderer>();
             send_and_sync::<vulkan::UiRenderer>();
+        }
+        #[cfg(all(feature = "d3d12", windows))]
+        {
+            send_and_sync::<d3d12::CanvasRenderer>();
+            send_and_sync::<d3d12::UiRenderer>();
         }
         #[cfg(all(feature = "metal", target_os = "macos"))]
         {

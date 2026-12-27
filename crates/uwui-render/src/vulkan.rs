@@ -90,7 +90,7 @@ use std::sync::Arc;
 use ash::vk::{self, Handle};
 
 use crate::canvas::slots::Slots;
-use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, MAX_CANVAS_ITEMS, check_target};
+use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, check_target};
 use crate::error::Error;
 use atlas::Uploads;
 use device::{Device, Owned};
@@ -153,6 +153,11 @@ pub struct Target {
     pub height: u32,
     /// Its samples a pixel: the canvas draws into one alone.
     pub samples: u32,
+    /// Whether it holds nothing to keep, as an image that a host has just taken from its window: the
+    /// draw's pass clears it first, to opaque black, or to its window's color for a canvas that draws a
+    /// window. Otherwise the canvas is drawn over what it holds. One pass that clears and draws spares
+    /// a GPU that draws by tiles from writing the whole target, then reading it back.
+    pub fresh: bool,
 }
 
 /// A `VkImageView` that a canvas reads as an image: of two dimensions, of a format of floats that the
@@ -188,7 +193,6 @@ pub struct CanvasRenderer {
     layouts: Layouts,
     blank: Blank,
     format: TargetFormat,
-    warned_of_items: bool,
     device: Arc<Device>,
 }
 
@@ -227,13 +231,13 @@ impl CanvasRenderer {
             layouts,
             blank: Blank::new(&device)?,
             format,
-            warned_of_items: false,
             device,
         })
     }
 
     /// Records `canvas`, drawn over what `target` holds, into `context`'s command buffer, in a pass
-    /// of its own; a canvas that draws a window clears the target first. `images` are the images that
+    /// of its own; a canvas that draws a window clears the target first, as every canvas does a target
+    /// that holds nothing to keep ([`Target::fresh`]). `images` are the images that
     /// its quads name by their index ([`ImageId`]): of one channel, how much of each texel a shape
     /// covers, drawn in a color ([`ImageKind::Coverage`]); of colors, drawn as they are
     /// ([`ImageKind::Color`]), not multiplied by their alpha, decoded first if the view is sRGB.
@@ -317,25 +321,14 @@ impl CanvasRenderer {
                 ),
             });
         }
-        assert!(
-            context.frame > context.finished,
-            "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
-            context.frame,
-            context.finished
-        );
-        let drawn = canvas.drawn(MAX_CANVAS_ITEMS, images.len());
-        drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
-        self.slots.finish(context.finished)?;
-        let stats = CanvasStats {
-            left_out: drawn.left_out,
-            gpu_time: self.slots.latest(),
-            ..CanvasStats::default()
-        };
-        let encode = self.format.encodes();
-        let clear = drawn.clear(encode);
-        if drawn.count() == 0 && clear.is_none() {
+        let (frame, finished) = (context.frame, context.finished);
+        let (drawn, stats) =
+            self.slots
+                .begin(canvas, images.len(), target.fresh, frame, finished)?;
+        if stats.passes == 0 {
             return Ok(stats);
         }
+        let encode = self.format.encodes();
         if drawn.replaces() && self.replacing.is_none() {
             let made = pipeline(&self.device, &self.layouts, &self.passes, true)?;
             self.replacing = Some(made);
@@ -365,7 +358,7 @@ impl CanvasRenderer {
         let pass = Pass {
             framebuffer: view.framebuffer(),
             size: [target.width, target.height],
-            clear,
+            clear: drawn.clear(encode),
             area: vk::Rect2D {
                 offset: vk::Offset2D::default(),
                 extent: vk::Extent2D {
@@ -408,12 +401,7 @@ impl CanvasRenderer {
                 &self.passes,
             )
         };
-        Ok(CanvasStats {
-            items: drawn.count(),
-            draws: drawn.batches.len(),
-            passes: 1,
-            ..stats
-        })
+        Ok(stats)
     }
 
     /// Takes back what the draws of the frame `frame` hold, whose command buffers the host will not

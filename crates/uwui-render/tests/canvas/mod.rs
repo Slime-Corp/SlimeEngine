@@ -8,9 +8,10 @@
 //! follows kept within it.
 //!
 //! These tests run once on each graphics interface that the crate draws with, with the same expected
-//! values: `canvas_wgpu.rs` and `canvas_vulkan.rs` each hold this module, beside the tests of theirs
-//! alone, and name `interface` the host that opens a bare device of whatever the machine offers, as a
-//! host that is not the engine does: `common/mod.rs`, or `common/on_vulkan.rs`.
+//! values: `canvas_wgpu.rs`, `canvas_vulkan.rs`, `canvas_d3d12.rs` and `canvas_metal.rs` each hold this
+//! module, beside the tests of theirs alone, and name `interface` the host that opens a bare device of
+//! whatever the machine offers, as a host that is not the engine does: `common/mod.rs` for wgpu, and
+//! `common/on_vulkan.rs`, `common/on_d3d12.rs` and `common/on_metal.rs` for the others.
 
 use crate::images::FloatImage;
 use crate::interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};

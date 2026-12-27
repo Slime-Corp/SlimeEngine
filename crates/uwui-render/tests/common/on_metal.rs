@@ -12,21 +12,21 @@
 
 #![expect(unsafe_code, reason = "a host calls Metal, through objc2-metal")]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ptr::{self, NonNull};
 use std::rc::Rc;
+use std::task::Poll;
 
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2_foundation::{NSFastEnumeration, NSFastEnumerationState, NSSize, NSString, ns_string};
 use objc2_metal::{
-    MTLBlitCommandEncoder, MTLBuffer, MTLClearColor, MTLCommandBuffer, MTLCommandBufferStatus,
-    MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder, MTLCreateSystemDefaultDevice,
-    MTLDevice, MTLGPUFamily, MTLLibrary, MTLLoadAction, MTLOrigin, MTLPixelFormat,
-    MTLRenderCommandEncoder, MTLRenderPassDescriptor, MTLResource, MTLResourceOptions, MTLSize,
-    MTLStorageMode, MTLStoreAction, MTLTexture, MTLTextureDescriptor, MTLTextureType,
-    MTLTextureUsage,
+    MTLBlitCommandEncoder, MTLBuffer, MTLClearColor, MTLCommandBuffer, MTLCommandEncoder,
+    MTLCommandQueue, MTLComputeCommandEncoder, MTLCreateSystemDefaultDevice, MTLDevice,
+    MTLGPUFamily, MTLLibrary, MTLLoadAction, MTLOrigin, MTLPixelFormat, MTLRenderCommandEncoder,
+    MTLRenderPassDescriptor, MTLResource, MTLResourceOptions, MTLSize, MTLStorageMode,
+    MTLStoreAction, MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage,
 };
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
 use uwui_render::Error;
@@ -150,23 +150,20 @@ impl Open {
 
     fn look_within_a_pool(&self, wait: bool) {
         let mut frames = self.frames.borrow_mut();
-        while let Some(Flight { commands, .. }) = frames.in_flight.front() {
+        while let Some(Flight { frame, commands }) = frames.in_flight.front() {
             if wait {
                 commands.waitUntilCompleted();
             }
-            let status = commands.status();
-            if ![
-                MTLCommandBufferStatus::Completed,
-                MTLCommandBufferStatus::Error,
-            ]
-            .contains(&status)
-            {
+            // SAFETY: a live command buffer.
+            let Poll::Ready(result) = (unsafe { ended(NonNull::from(&**commands).cast()) }) else {
+                assert!(
+                    !wait || std::thread::panicking(),
+                    "the GPU has ended the frame {frame}, and `ended` does not say so"
+                );
                 return;
-            }
+            };
             let Flight { frame, commands } = frames.in_flight.pop_front().expect("looked at");
             frames.finished = frame;
-            // SAFETY: a live command buffer.
-            let result = unsafe { ended(NonNull::from(&*commands).cast()) };
             if let Err(error) = result
                 && !std::thread::panicking()
             {
@@ -241,6 +238,14 @@ pub struct Recording {
     own: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
     /// What `context` points to.
     _lent: Retained<AnyObject>,
+}
+
+impl Recording {
+    /// What the renderer's module says became of its command buffer.
+    pub fn ended(&self) -> Poll<Result<(), Error>> {
+        // SAFETY: a live command buffer.
+        unsafe { ended(NonNull::from(&*self.own).cast()) }
+    }
 }
 
 /// What a renderer is given of an object, and the object.
@@ -524,6 +529,7 @@ impl Bare {
             open: Rc::clone(&self.open),
             texture,
             size,
+            fresh: Cell::new(false),
             format,
         }))
     }
@@ -723,9 +729,17 @@ impl Texture {
             own
         };
         Lent {
-            handle: Target(NonNull::from(&*object).cast()),
+            handle: Target {
+                texture: NonNull::from(&*object).cast(),
+                fresh: self.0.fresh.get(),
+            },
             _object: object,
         }
+    }
+
+    /// Has renderers told that the texture holds nothing to keep.
+    pub fn renew(&self) {
+        self.0.fresh.set(true);
     }
 }
 
@@ -733,6 +747,8 @@ struct Allocated {
     open: Rc<Open>,
     texture: Retained<ProtocolObject<dyn MTLTexture>>,
     size: [u32; 2],
+    /// Whether a renderer is told that it holds nothing to keep.
+    fresh: Cell<bool>,
     format: TextureFormat,
 }
 

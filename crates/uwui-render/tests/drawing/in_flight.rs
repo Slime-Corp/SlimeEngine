@@ -2,9 +2,9 @@
 //! in flight each read their own glyphs, while others come, take their room or their page; a frame
 //! that the GPU never draws leaves the atlas true; a steady frame rasterizes nothing.
 //!
-//! `drawing_vulkan.rs` and `drawing_metal.rs` each hold this module beside `drawing/mod.rs`, and name
-//! `interface` their host. The functions that are no test are the frames of one: each file looks, once
-//! each is recorded, at what its interface was asked.
+//! `drawing_vulkan.rs`, `drawing_d3d12.rs` and `drawing_metal.rs` each hold this module beside
+//! `drawing/mod.rs`, and name `interface` their host. The functions that are no test are the frames of
+//! one: each file looks, once each is recorded, at what its interface was asked.
 
 use std::sync::Arc;
 
