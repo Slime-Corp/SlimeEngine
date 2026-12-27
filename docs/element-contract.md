@@ -198,13 +198,13 @@ element on which it acts, and that is enough.
 
 **Left open: who it lets through.** What the program does in its own name is restricted by nothing: a
 program that hands an agent's wish to a thread of its own, and writes the answer itself, launders it. A task
-or a channel of uwui's keeps the cause. Two ways are open inside uwui too:
+or a channel of uwui's keeps the cause. One way is open inside uwui too: *a view that the person opens on what an
+agent wrote before* is the person's, whatever it then opens.
 
-- *A host's plain `Ui::build` acts as the person*, as in `main`. A dialog that it declares because an agent
-  set a signal takes the focus, and a sync's text that it gives replaces what the person is typing. The rule
-  holds where an effect builds, or where the host says that the build is the program's. Making the program
-  the default breaks four of `main`'s tests.
-- *A view that the person opens on what an agent wrote before* is the person's, whatever it then opens.
+**A host's plain `Ui::build` acts as who was heard**, the least trusted of the actions that the program took and of
+the signals written since the last frame; as the program itself when there was none. In `main` it acts as the person: a dialog
+that it declares because an agent set a signal takes the focus, and a sync's text replaces what the person is typing.
+E1c tried it: both are closed, and `main`'s tests of uwui pass. Making the program the default broke four of them.
 
 **Left open: what it costs the honest.** In doubt the cause falls to the agent, and stays there:
 
@@ -214,7 +214,7 @@ or a channel of uwui's keeps the cause. Two ways are open inside uwui too:
 - a list that the program refreshes with an agent's old entry in it is the agent's: in a palette open on
   it, the person's Enter no longer runs what is theirs alone.
 
-E1c weighs how long the mark must last. A test whose name begins by `limit_` holds each of these five
+E1c weighs how long the mark must last. A test whose name begins by `limit_` holds each of these four
 (`ways.rs`).
 
 **What the prototype taught.** A rule holds only where each way in asks it. One test for each rule was not
@@ -302,8 +302,8 @@ typed is lost. *Proposed*, by the cause of [part 2](#2-what-an-agent-may-do):
 - a text that answers the person's own act applies at once: a message sent by Ctrl+Enter leaves its
   field empty;
 - a text that comes from elsewhere, a sync or an agent, waits until the person commits or gives up,
-  and the program is told that one waits. A sync is known as such only if its build is the program's
-  ([part 2](#2-what-an-agent-may-do)).
+  and the program is told that one waits. A sync is known as such
+  when nothing was heard from the person in the same frame ([part 2](#2-what-an-agent-may-do)).
 
 What the prototype adds: *gives up* needs a gesture and an action, `revert`, which no field of uwui's has;
 and a program that empties its field by giving it the same empty text again is not heard today, since
@@ -506,8 +506,8 @@ The tests are in `crates/uwui-e1-widgets/tests` on the prototype's branch. The f
 |---|---|---|---|
 | 1. The trait compiles, with a field, a list and a knob written on it | Q1 | Each call that they make of the contexts is written. No private door | Holds, with three methods more than E1a's sketch: `unmount`, `cursor`, and `given` at each build |
 | 2. A text field in another crate | Q1 | It passes the tests that `main` has of its own field | Holds. `main`'s tests of its field, of a host's questions and of the clipboard pass on it (`field.rs`, `questions.rs`, `clipboard.rs`; the one that `main` ignores is ignored). So do 39 of the 40 of `guard_tests.rs` (`guard.rs`): the last reads a notification's button, which no public call finds. Of `guarded_control_tests.rs`, those that a field or a knob can meet (`guarded.rs`). *Not carried over*: `guarded_layer_tests.rs`, on uwui's own layers, choice and color well. Beside uwui's own, the same input gives the same picture and meaning (`twin.rs`), the pointer's shape, *gives up* and an area that grows apart |
-| 3. The cause carried through signals | Q3, Q4 | A dialog opened by an agent's press, through a signal, a task and a timer, puts nothing under the person's next key; one test for each rule; 1,000 labels changed by signals, at most 5 % more a frame | Holds where an effect builds the dialog (`causes.rs`, `escapes.rs`, `ways.rs`); not where a host's plain build does. No cost shows |
-| 4. Rows that a person edits, reordered while others load | Q7, Q8 | While the person types, then composes, a row is moved by one, sent across the list's edge, removed by a sync and by the person, doubled, filtered out by its new name, numbered by a server: text, caret, undo and composition stay with the entry. A text given by the person's own act applies; by a sync, it waits | Holds in each (`rows.rs`), the sync's build named the program's |
+| 3. The cause carried through signals | Q3, Q4 | A dialog opened by an agent's press, through a signal, a task and a timer, puts nothing under the person's next key; one test for each rule; 1,000 labels changed by signals, at most 5 % more a frame | Holds (`causes.rs`, `escapes.rs`, `ways.rs`), where a host's plain build makes the dialog too since E1c. No cost shows |
+| 4. Rows that a person edits, reordered while others load | Q7, Q8 | While the person types, then composes, a row is moved by one, sent across the list's edge, removed by a sync and by the person, doubled, filtered out by its new name, numbered by a server: text, caret, undo and composition stay with the entry. A text given by the person's own act applies; by a sync, it waits | Holds in each (`rows.rs`) |
 | 5. A canvas from another crate: a timeline whose clips are elements, and a knob | Q3, Q5, Q6 | A screen reader's tree and an agent's request reach a clip's action; a sheet sets the knob's own property and replaces its part; the frame with 100 to 5,000 clips in view | Holds (`canvas.rs`); its frame, [part 3](#3-kinds-parts-and-styles-declared-outside-uwui) |
 | 6. A palette of commands from another crate | Q10 | One test for each rule of part 6; the arrows move the list while the field has the focus | Holds, composed of public parts alone (`palette.rs`) |
 | 7. One indicator that moves on the editor's tree | Q9 | One element drawn a frame; what is sent bounded by what shows; the time that each part takes; the GPU's time and power | Holds: one element drawn of 12,488, and 3,234 items sent to the GPU, what shows and no more, a glyph each |
