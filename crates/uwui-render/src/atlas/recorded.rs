@@ -60,7 +60,8 @@ impl Recorded {
     }
 
     /// Says that the frame `frame` is never submitted. What it recorded first is recorded again, and
-    /// so is all that came after, in the pages that it was to start.
+    /// so is all that came after, in the pages that it was to start. Its number is never a later
+    /// frame's, as the contract of the draws asks: that frame would pass for one that recorded.
     pub(crate) fn abandon(&mut self, frame: u64) {
         for (first, _) in &mut self.changes {
             first.take_if(|first| *first >= frame);

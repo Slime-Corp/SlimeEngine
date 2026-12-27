@@ -12,7 +12,7 @@ use super::device::{Device, Owned, refused};
 use super::image::whole_image;
 use super::pipeline::{Layouts, Passes};
 use super::{ImageView, Target};
-use crate::canvas::slots::Hold;
+use crate::canvas::slots::{Hold, fits};
 use crate::canvas::{FRAME_SIZE, ImageId, grown_size};
 use crate::error::Error;
 
@@ -21,8 +21,8 @@ use crate::error::Error;
 pub(super) const STORE_OFFSET: u64 = 256;
 const _: () = assert!(FRAME_SIZE <= STORE_OFFSET);
 
-/// The name of a draw's store, in an error.
-pub(super) const LABEL: &str = "canvas items";
+/// The name of what a draw reads, in an error.
+pub(super) const LABEL: &str = "canvas items and the glyphs uploaded with them";
 
 /// What one draw reads: a buffer of its own, which holds the store and the glyphs that it uploads, the
 /// sets that name what its shader reads, and its two timestamps.
@@ -95,7 +95,8 @@ impl Held {
         })
     }
 
-    /// Grows it, if it must, to `length` bytes and `images` images. No draw in flight reads it.
+    /// Makes its store again if it is not of a [size](fits) for `length` bytes, and its sets if they do
+    /// not name `images` images. No draw in flight reads it.
     ///
     /// # Errors
     ///
@@ -106,7 +107,7 @@ impl Held {
         length: u64,
         images: usize,
     ) -> Result<(), Error> {
-        if self.store.size < length {
+        if !fits(self.store.size, length) {
             self.store = Store::new(&self.device, LABEL, length)?;
         }
         if self.sets.images.len() <= images {

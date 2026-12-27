@@ -9,7 +9,8 @@
   [0225](0225-layouts-written-in-kdl-reached-from-code-by-their-names.md) (the parts written in
   KDL, in a file of their own) and [0226](0226-an-application-started-in-one-call-each-root-given-its-look.md) (a look given to each root and replaced while it runs; how parts and rules stack over it), then by [0229](0229-styles-typed-as-declarations.md) (rules typed for each component at M6d.2, for each of its parts at uwui's first stage); superseded in part by
   [0356](0356-one-base-look-in-uwui-every-other-look-its-programs.md) (the official themes, crates of data),
-  [0357](0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md) (a component's parts written as data)
+  [0357](0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md) (a component's parts written as data);
+  superseded in part by [0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) (who places a part along a share)
 - Date: 2026-11-09
 
 ## Context

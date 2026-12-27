@@ -1304,7 +1304,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   `Kind` lists 29 kinds, their behaviour is private (`tree/control.rs`), and uwui's public traits are sealed.
   A surface declares its role and name, but not its actions: a screen reader or an agent cannot use what a program draws in it (`tree/meaning.rs`).
   An application forks uwui to add a widget; each widget built before the public path has to move onto it.
-  The path is designed by [E1](stage-6d.md#e1--the-elements-contract), with the rest of the element's contract, before M6d.10a2; M6d.10b places the surface's actions ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md)).
+  The path is decided ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)) and built at uwui's first stage; M6d.10b places the surface's actions.
 - **The interface's text has no identity for translation** ([ADR-0284](adr/0284-uwuis-text-a-message-or-a-literal-from-its-authoring-api-fluent-later.md)).
   A label is a `String`; uwui has no catalogue of messages, no plurals and no formatting by locale ([`uwui-needs.md`](uwui-needs.md) asks for Fluent).
   Every label written before them is to be found and keyed again.
@@ -1389,14 +1389,11 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
 - **A kept field given another text drops what the person typed.**
   A kept field that the program gives another text drops its composition and its undo (`crates/uwui/src/tree/field.rs`, `Field::give`).
   A list's rows are keyed by their number: a row that reorders moves the typing onto another item.
-  A field removed, or made another kind, commits what the person typed, and the editor's hierarchy keeps a rename on its entity, since [M6d.9a3a1](stage-6d.md#m6d9a3a1--secrets-and-what-a-person-types) ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)); items keyed by what they show are [E1](stage-6d.md#e1--the-elements-contract)'s.
+  A field removed, or made another kind, commits what the person typed, and the editor's hierarchy keeps a rename on its entity, since [M6d.9a3a1](stage-6d.md#m6d9a3a1--secrets-and-what-a-person-types) ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)); items keyed by what they show, and a text that waits while a person types, are [ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)'s, for uwui's first stage.
 - **The editor's rename shows the entity's name for a frame as its row moves.**
   When rows added above a rename move its field to the next row, the field built there holds the entity's name for one frame, until the commit of the field that went gives back what the person typed (`crates/slime-editor/src/hierarchy.rs`).
   The text comes back before any key reaches the new field; only the frame shows.
-  Followed at [E1](stage-6d.md#e1--the-elements-contract), whose items keyed by what they show keep the field itself.
-- **A guard does not follow a layer opened over a person's root.**
-  A person's root (`RootSettings::person`) keeps agents out by its root alone (`crates/uwui/src/tree/person.rs`, `person_root_of`): the list of a choice, or a menu, opened from it would be a root of its own, which agents reach.
-  No person's root opens a layer today. To be settled before one does.
+  Followed at uwui's first stage, whose items keyed by what they show keep the field itself ([ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)).
 - **An agent can keep a guarded element waiting.**
   What covered it makes it wait for half a second once it goes, whoever covered it (`crates/uwui/src/tree/person.rs`, `guards_wait_under`): an agent that opens and closes a list of its own over it, again and again, leaves the person no time to answer.
   It never answers in their place, and the person can detach it. To be settled with a limit on what an agent covers, if one ever does it.
@@ -1406,13 +1403,13 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
 - **An agent that scrolls a list commits what a person is typing in one of its rows.**
   While a person types, an agent may still scroll (`crates/uwui/src/agents.rs`); the list then drops the row that left, whose field commits the half-typed text (`crates/uwui/src/tree.rs`, `free_subtree`).
   Read, not run, by E1a's reviews. The person's own scroll does the same.
-  Followed at [E1](stage-6d.md#e1--the-elements-contract), whose contract holds the row in which a person is busy.
+  Followed at uwui's first stage, which holds the row in which a person is busy ([ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)).
 - **A secret field's text stays in memory, and the engine's host does not tell input methods it is secret** ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)).
   `Element::secret_field` keeps its text in a `String`, as every field does: its copies are freed without being cleared, and may land in a core dump.
   In the engine's host, winit's, the input method is not told, so it may compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland, and gives it no such field on Windows. winit's `set_ime_purpose` would tell it there.
   The program receives the text in its actions, which a `Debug` print would show.
   Screen readers cannot follow its caret nor tell each character typed: it gives them no runs, as ADR-0319 chose, where AccessKit's adapters read the runs of a text, here of its mask, for both.
-  Followed at uwui's first stage ([`uwui-needs.md`](uwui-needs.md)).
+  Followed at uwui's stages ([`uwui-needs.md`](uwui-needs.md)): a type that holds a secret, wipes it and prints a mask ([ADR-0403](adr/0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md), rule 8).
 - **`slime-mcp`'s `edit` test fails now and then on a loaded machine.**
   It asks a read while 600 steps run, and checks that the read is answered first: where the server is late to send it, the steps have all run (`crates/slime-mcp/tests/edit.rs`).
   On 2026-12-24, at a load of about 30 on 16 threads, 1 run of 11 failed so on `809dd453`, and 1 of 18 on the milestone after it.

@@ -200,6 +200,69 @@ fn a_frame_abandoned_after_it_copied_glyphs_leaves_them_to_the_next() {
     holds(&gpu, &targets[1], &expected, "the next frame");
 }
 
+/// As above, but the next frame that the GPU finishes draws no list: the glyphs are in no page yet.
+#[test]
+fn a_frame_abandoned_leaves_its_glyphs_to_copy_whatever_is_finished_since() {
+    let mut fonts = fonts();
+    let Setup { mut ui, gpu } = Setup::new(GLYPH_ATLAS_BUDGET);
+    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
+    let targets = [(); 2].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
+    let (frame, _) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[0]);
+    ui.abandon(frame);
+    gpu.submit(gpu.begin());
+    gpu.wait_idle();
+    let (frame, _) = recorded(&mut ui, &gpu, &fonts, &layout, &targets[1]);
+    gpu.submit(frame);
+    let expected = reference(&fonts, &layout, [0, 0]);
+    holds(&gpu, &targets[1], &expected, "the next list");
+}
+
+/// Frames that are all dropped, each over the page of the one before: a page that no frame in flight
+/// reads is not kept until a frame is finished.
+#[test]
+fn frames_abandoned_in_a_row_keep_no_page_of_one_another() {
+    let mut fonts = fonts();
+    let Setup { mut ui, gpu } = Setup::on(Bare::through(refusals::stand_in), COLORS_PAGE);
+    let layouts = [
+        Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0)),
+        emoji(&mut fonts),
+    ];
+    let target = gpu.target("own", WIDTH, HEIGHT, FORMAT);
+    let live = [(); 12].map(|()| {
+        for layout in &layouts {
+            let (frame, _) = recorded(&mut ui, &gpu, &fonts, layout, &target);
+            ui.abandon(frame);
+        }
+        refusals::live()
+    });
+    assert_eq!(live, [live[0]; 12]);
+}
+
+/// A frame of several draws, each letting go of the page that the one before reads, once every frame
+/// before is finished.
+#[test]
+fn a_page_let_go_by_a_draw_lives_as_long_as_the_frame_that_reads_it() {
+    let mut fonts = fonts();
+    let Setup { mut ui, gpu } = Setup::new(COLORS_PAGE);
+    let layouts = [
+        Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0)),
+        emoji(&mut fonts),
+    ];
+    let targets = [(); 4].map(|()| gpu.target("own", WIDTH, HEIGHT, FORMAT));
+    gpu.wait_idle();
+    let mut frame = gpu.begin();
+    for (index, target) in targets.iter().enumerate() {
+        let list = text_list(&layouts[index % 2], [0.0, 0.0]);
+        ui.draw(&mut frame, &fonts, &list, |_| None, target)
+            .expect("drawn");
+    }
+    gpu.submit(frame);
+    for (index, target) in targets.iter().enumerate() {
+        let expected = reference(&fonts, &layouts[index % 2], [0, 0]);
+        holds(&gpu, target, &expected, "a draw of the frame");
+    }
+}
+
 /// Three frames, each of the eight choices of those that are abandoned, once all are recorded or
 /// before the next one is, then the same three texts again: where the frames add glyphs to a page,
 /// take the room of one another's, or let go of one another's page.

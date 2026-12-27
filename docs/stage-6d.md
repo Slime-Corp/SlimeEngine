@@ -5555,7 +5555,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   [E1b](#e1b--the-prototypes-four-first-cases) and
   [E1c](#e1c--the-five-other-cases-yuna-the-decisions), which ends E1. Speed is only measured.
 - **Crates.** None kept. The prototype on a branch of its own, from `main`, the signals of
-  `m6d1c-bench` brought onto it, thrown away once E1 ends.
+  `m6d1c-bench` brought onto it, never merged.
 - **Delivers.**
   - A profile of the editor's frame after one value of the inspector changed, on the high tier,
     the machine quiet: where its time goes.
@@ -5594,7 +5594,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
 
 - **Goal.** Know whether the contract is worth its prototype, and what the prototype must answer.
 - **Delivers.** The profile and the survey of [E1](#e1--the-elements-contract)'s card; a draft of the
-  contract, [`element-contract.md`](element-contract.md), attacked by a reviewer, its questions each
+  contract, [`element-contract.md`](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md), attacked by a reviewer, its questions each
   with what counts as an answer.
 - **Done** on 2026-12-26.
   - The profile, in [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#one-value-of-the-inspector-changed-2026-12-26):
@@ -5641,7 +5641,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
 ### E1b — The prototype's four first cases
 
 - **Goal.** The contract holds or falls on what the rest depends on.
-- **Delivers.** The seven steps of [the draft](element-contract.md#e1b-the-four-first-cases-in-this-order),
+- **Delivers.** The seven steps of [the draft](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md#e1b-the-four-first-cases-in-this-order),
   in their order, on a branch of its own; the draft corrected by what they show; the figures, in uwui's
   measurements. If the steps do not fit, the last ones go to E1c, said here.
 - **First.** The signals of `m6d1c-bench` (`benches/src/prototypes/signals`, `Ui::change`) brought onto
@@ -5653,7 +5653,7 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
   - The prototype, on the branch `e1b-prototype`, from which E1c starts: a button, a field, a list, a
     timeline, a knob and a palette of commands written outside uwui.
   - What each step showed, its tests and what was not checked are in
-    [the draft](element-contract.md#what-the-prototype-answered); the figures, in
+    [the draft](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md#what-the-prototype-answered); the figures, in
     [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-elements-contract-on-its-prototype-2026-12-27).
   - What the attack on the draft had not seen: a cause must be the least trusted of *all* that was
     written, not of what woke a binding; one test for each rule leaves ways around it, so that uwui's kit of
@@ -5662,17 +5662,39 @@ goes on ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-o
     program gives it no more.
   - For E1c, to put to the owner beside its cases: a text given while a person types, with the gesture that
     gives up; a type of uwui's for secrets; as whom a host's plain build acts, and how long a value stays
-    an agent's ([the draft](element-contract.md#2-what-an-agent-may-do), "Left open").
+    an agent's ([the draft](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md#2-what-an-agent-may-do), "Left open").
   - For [M6d.10a2](#m6d10a--what-the-move-needs): no crate more nor less, and
-    [what the facade must give](element-contract.md#what-the-contract-asks-of-the-crates).
+    [what the facade must give](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md#what-the-contract-asks-of-the-crates).
 
 ### E1c — The five other cases, Yuna, the decisions
 
 - **Goal.** The owner has decided the contract, on figures; E1 ends.
-- **Delivers.** The cases of [the draft](element-contract.md#e1c-the-five-others-then-yuna-then-the-decisions);
+- **Delivers.** The cases of [the draft](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md#e1c-the-five-others-then-yuna-then-the-decisions);
   the contract's ADRs, put to the owner one at a time; the cost of moving uwui's kinds, for M6d.10b.
-  [`element-contract.md`](element-contract.md) is then deleted, and the prototype with it.
 - **Done when.** [E1](#e1--the-elements-contract)'s own "Done when" is met.
+- **Done** on 2026-12-27.
+  - The contract holds in the seven cases. The owner decided seven points, each as recommended after a
+    `challenger`'s attack. The ADRs are [ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md), the widgets; [ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md), what keeps an element itself;
+    [ADR-0403](adr/0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md), who acts; [ADR-0404](adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md), a frame, layers and shapes; [ADR-0405](adr/0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md), failures.
+  - ADR-0283's cost, for M6d.10b: 1.6 to 1.8 µs more for each widget that changes in a frame, 0.2 to 0.3 for each
+    given again unchanged, as many lines
+    ([figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#two-of-uwuis-kinds-written-outside-it)).
+    The first writing cost up to 3.4 times uwui's own: a scope made at each call, a style copied for each text laid out,
+    a text kept for one width alone.
+  - For [M6d.10a2](#m6d10a--what-the-move-needs): none of the crates that leave is added nor removed; the facade gives `slime-input`'s types and
+    the colour, so that a widget's crate names `uwui` alone; the kit of tests for agents' rules reads through
+    `uwui-accesskit` and `uwui-agent`, so it lives in one of theirs, or in a crate of its own that uwui's first stage would add. Nothing is asked of
+    the platforms, nothing of M6d.10a1's decisions is contradicted, and no rule is added to those that [ADR-0396](adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) lists.
+  - Not measured, which E1's card asked: the frame of a view shown twice, of two seats, of a group turned and of an element in
+    a text. Their tests pass; nothing timed them.
+  - One debt leaves [`debt.md`](debt.md): a guard follows a layer opened over a person's root, tried on the prototype and
+    read on `main`.
+  - Not checked: a window, a gamepad, an input method, a screen reader, a person: tests drove all. The modest laptop
+    [waits for the owner](PLAN.md#checks-by-hand-waiting-for-the-owner).
+  - The draft is deleted. [Its last version](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md), before the decisions, holds each case's
+    test by name; where it differs from an ADR, the ADR holds. The prototype is the branch `e1c-prototype`, at
+    [`60ae46a0`](https://github.com/Slime-Corp/SlimeEngine/commit/60ae46a043a010fdec858f2ae243d12b1d21404f), whose tests and
+    [trait](https://github.com/Slime-Corp/SlimeEngine/blob/60ae46a043a010fdec858f2ae243d12b1d21404f/crates/uwui/src/behaviour.rs) uwui's first stage reads.
 
 ### M6d.10 — uwui designed as a project
 
@@ -5744,7 +5766,8 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   of the five effects that Pluto takes from Stage 2 into Stages 4 and 5, estimated at 6 milestones.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
-  components ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md));
+  components ([ADR-0294](adr/0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md),
+  [ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) to [0405](adr/0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md)), `Ui::build` closed as it ends;
   among them hover, press and capture kept for each pointer, gestures and inertia, with touch
   ([ADR-0285](adr/0285-every-pointer-named-in-the-hosts-events-the-tree-following-each-with-touch.md));
   a text as a message or a literal, a locale and a fake language of test
@@ -5757,7 +5780,9 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   removal of the path of WebGL2 and OpenGL ES. The figures of compiling for an application on uwui.
   uwui's rule for its errors: derived with `thiserror` or written by hand ([`debt.md`](debt.md));
   whether its public structures are `#[non_exhaustive]`, which forbids a program to build one by its
-  fields. MyGo read for its contracts with the platforms and its delivery. Each item of
+  fields. Of [E1](#e1c--the-five-other-cases-yuna-the-decisions)'s contract, what was not tried, in each ADR's last part; the list of the ways by which an agent's act
+  reaches a widget, call by call, which the kit of tests goes through; the types to settle before the 1.0
+  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. MyGo read for its contracts with the platforms and its delivery. Each item of
   [`debt.md`](debt.md) that says "uwui's first stage" given its stage. uwui's plan updated.
 - **Done when.** The owner has validated Stage 1's milestones; each decision is recorded in an ADR of
   uwui's repository.
