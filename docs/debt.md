@@ -1184,6 +1184,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Its queue to AT-SPI has no bound; its thread ends with the bus, and nothing is read again until the program restarts; the text of a field is compared whole at each change.
   Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): uwui's layer catches it, and the change is not announced, the panic's backtrace captured each time at a cost not measured; the engine's windows, through winit, do not.
   A client of UI Automation that asks an element's box as its window is destroyed can end the program.
+  Once a window was read there, a worker of Windows' own thread pool runs for some 30 µs now and then, though the program rests: the test lets it.
   On uwui's desktop host, the end of a motion longer than some 200 ms, in a hidden window, is told at the next ask; while a window's surface is given up, what changes waits.
   A press that a screen reader makes within the first half second of a guarded element, the agents' question or mark, is left out without a word, as a person's click is, though the mark's buttons are told enabled.
   The agents' question and mark are read by a check on Windows alone; no test holds that a reader's answer is taken before what an agent asks at the same turn.

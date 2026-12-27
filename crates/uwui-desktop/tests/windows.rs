@@ -254,6 +254,10 @@ const REST: Duration = Duration::from_secs(10);
 /// How many times a watch at rest is made again where Windows' thread pool released idle workers
 /// and nothing else ran: the pool keeps a worker idle for a while after its work, then ends it.
 const POOL_RELEASES: usize = 3;
+
+/// The most that a worker of Windows' thread pool runs in a watch without being told as a wake, in
+/// cycles, some 0.3 ms: COM's own, once a window was read, takes 0.05 to 0.13 million.
+const POOL_WAKE: u64 = 1_000_000;
 /// How long it must stay still before it is watched.
 const STILL: Duration = Duration::from_secs(1);
 /// How long it may take to come to rest: its first frames, on WARP, a GPU of the CPU.
@@ -1000,6 +1004,8 @@ enum Watched {
     PoolReleased(Threads),
     /// Something ran: what, and what lay around.
     Woke(String),
+    /// Workers of Windows' thread pool alone ran, each briefly, and the program drew nothing: which.
+    PoolRan(String),
 }
 
 /// An example running, its output's lines as they come.
@@ -1149,10 +1155,25 @@ impl Example {
                         POOL_RELEASES + 1
                     ));
                 }
-                Watched::Woke(error) => return Err(error),
+                Watched::Woke(error) | Watched::PoolRan(error) => return Err(error),
             }
         }
         unreachable!("the last watch returns")
+    }
+
+    /// Waits until it settles, then watches it for `REST`: what of the program's own woke, if anything
+    /// did. Workers of Windows' thread pool may run briefly: once a client of UI Automation read the
+    /// window, COM keeps its house there, at times of its own.
+    fn at_rest_once_read(&self) -> Result<(), String> {
+        let before = self.settled()?;
+        match self.watched(&before) {
+            Watched::Still | Watched::PoolReleased(_) => Ok(()),
+            Watched::PoolRan(which) => {
+                println!("at rest once read, but for Windows' pool: {which}");
+                Ok(())
+            }
+            Watched::Woke(error) => Err(error),
+        }
     }
 
     /// Watches it for `REST` from `before`, its threads as they were: what woke, if anything did.
@@ -1233,11 +1254,27 @@ impl Example {
             .filter(|tid| !after.contains_key(tid))
             .map(|tid| &names[tid])
             .collect();
-        Watched::Woke(format!(
+        let told = format!(
             "it woke in {REST:?}: {woke:?}, threads ended {gone:?}, traced meanwhile {traced:?}, \
              modules loaded {loaded:?} and unloaded {unloaded:?}, the foreground \
              {foreground_before} then {foreground_after}"
-        ))
+        );
+        let pool_alone = after
+            .iter()
+            .filter(|(tid, cycles)| before.get(tid) != Some(cycles))
+            .all(|(tid, cycles)| {
+                let was = before.get(tid).copied().unwrap_or_default();
+                (pool.contains(tid) || pool_worker(*tid)) && cycles.saturating_sub(was) < POOL_WAKE
+            })
+            && before
+                .keys()
+                .filter(|tid| !after.contains_key(tid))
+                .all(|tid| pool.contains(tid));
+        if pool_alone && traced.is_empty() {
+            Watched::PoolRan(told)
+        } else {
+            Watched::Woke(told)
+        }
     }
 
     /// Waits until its trace holds more frames than `before`, for at most 10 s: how long it took.
