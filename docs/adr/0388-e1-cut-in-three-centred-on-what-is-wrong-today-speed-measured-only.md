@@ -38,7 +38,7 @@ The owner's decisions of 2026-12-26.
 **E1 is cut in three sessions**, each ending on something that can be judged:
 
 - **E1a:** the profile, the survey, a draft of the contract attacked,
-  [`element-contract.md`](../element-contract.md), with the questions that the prototype answers.
+  [`element-contract.md`](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md), with the questions that the prototype answers.
 - **E1b:** the prototype on four cases: rows that a person edits, reordered while others load; a canvas
   from another crate, used by a screen reader and an agent; a palette of commands, which owns a layer;
   one indicator moving on the editor's tree. Two trials come before them, the riskiest: a text field

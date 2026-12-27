@@ -6,7 +6,8 @@
   [0142](0142-input-and-focus.md) (`slime-app`, not each program, gives the window's events to a
   presentation's interface, which takes a press on what it draws, and every press and key while a
   modal root is open; fields hold the focus too); superseded in part by
-  [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) (a composition that the focus leaves)
+  [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) (a composition that the focus leaves);
+  superseded in part by [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) (a text given while a person types)
 - Date: 2026-10-26
 
 ## Context
