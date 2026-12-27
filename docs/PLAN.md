@@ -22,8 +22,8 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 - As many tracks as can advance at once (the owner, 2026-12-24), each milestone in its session:
   - Track A, uwui's core: M6d.9a, cut in five
     ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)):
-    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a and
-    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) done, M6d.10a1 beside them; next, E1b, then E1c.
+    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a,
+    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) and E1b done, M6d.10a1 beside them; next, E1c.
   - Track B, Windows, on hosted machines:
     done to M6d.7c3b and M6d.8c, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
     [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines); next,
@@ -60,7 +60,7 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 | [V1, S1a to S1c, R1 — Documents versioned, saves migrated, Rust 1.100](stage-6d.md#v1--uwuis-documents-versioned) | Done |
 | [F1 — Images that never queue up](stage-6d.md#f1--images-that-never-queue-up) | Done |
 | [H1 — Windows' checks by hand, on hosted machines](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) | Done |
-| [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | E1a and U1 done; E1b and E1c planned |
+| [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | E1a, U1 and E1b done; E1c planned |
 | [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 planned |
 | [D1 — The decisions consolidated](stage-6d.md#d1--the-decisions-consolidated) | Planned |
 | [M6d.11 — The move](stage-6d.md#m6d11--the-move) | Planned |
@@ -123,10 +123,10 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 
 - **An agent's proposal in the editor** (M6d.9a3b3): how *Keep*'s half second feels, whether the bar
   reads well at 4K on the graphics card, and what a screen reader says as a step is proposed.
-- **The very modest laptop** (M6d.0c): its inventory, given on 2026-11-06 from `lshw -short` and
-  `inxi -CGmSz`, lacks its display's size and rate, its storage and its Vulkan driver, which
+- **The very modest laptop** (M6d.0c): its inventory lacks its display's size and rate, its storage and its Vulkan driver, which
   `nix-shell -p inxi pciutils vulkan-tools --run "inxi -GDz; vulkaninfo --summary"` and
-  `niri msg outputs` give; then its measures.
+  `niri msg outputs` give; then its measures, [E1b's](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#on-the-lowest-machine)
+  before E1c ends.
 - **The music player's Android prototype** (M6d.0c): written in Compose and measured on the Pixel.
 - **The system's dialog, the cursor held and the raw motion** (M6c.1b): on the owner's Linux
   desktop; the cursor and the motion also on X11 through XWayland.
