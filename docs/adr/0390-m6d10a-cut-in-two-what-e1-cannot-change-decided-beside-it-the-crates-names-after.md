@@ -60,6 +60,6 @@ or readiness is tied to M6d.10a2's.
 
 ## Validation and reconsideration
 
-Read: M6d.10a's deliverables, E1b's and E1c's steps in [`element-contract.md`](../element-contract.md),
+Read: M6d.10a's deliverables, E1b's and E1c's steps in [`element-contract.md`](https://github.com/Slime-Corp/SlimeEngine/blob/4f387c50d1d7e67ead5bc395082697c7dd124ea7/docs/element-contract.md),
 Stage 7's order. Assumed: that E1 changes neither uwui's platforms nor its colour. Proposing another
 decision is justified if E1b shows that the contract asks something of either.

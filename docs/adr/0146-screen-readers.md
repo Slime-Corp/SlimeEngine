@@ -8,7 +8,9 @@
   value, an agent's action that sets it, and the changes of the meaning, which the marks give);
   amended by [0147](0147-the-screen-readers-check-in-ci.md) (a check of CI reads and uses an
   example through AT-SPI)
-  and [0181](0181-uwuis-scope.md) (the translation into AccessKit moves into uwui)
+  and [0181](0181-uwuis-scope.md) (the translation into AccessKit moves into uwui), then by
+  [0397](0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md) (uwui's own host
+  holds the adapters, without a feature)
 - Date: 2026-10-26
 
 ## Context

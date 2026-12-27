@@ -6,12 +6,12 @@ the checks by hand that wait for the owner; [`glossary.md`](glossary.md) defines
 
 - The stages in progress, whole: [`stage-6d.md`](stage-6d.md), and [`stage-7.md`](stage-7.md) beside it.
 - The known debt still open: [`debt.md`](debt.md).
-- The finished stages and their releases: [`history.md`](history.md).
+- The finished stages: [`history.md`](history.md).
 - Direction beyond this stage: [`ROADMAP.md`](ROADMAP.md).
 - Decisions: [`adr/`](adr/README.md).
 
-Every milestone ends with the definition of done in [`AGENTS.md`](../AGENTS.md#definition-of-done),
-and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
+Every milestone meets [`AGENTS.md`](../AGENTS.md#definition-of-done)'s definition of done,
+Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 
 ## Current
 
@@ -19,15 +19,14 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 - Stage 7, the runtime's systems, opened beside it on 2026-12-24 ([ADR-0345](adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)): Track D.
 - The radar ([ADR-0323](adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md)):
   read on [2026-12-13](radar/2026-12-13.md); next, before 2027-02-13.
-- As many tracks as can advance at once (the owner, 2026-12-24), each milestone in its session:
+- As many tracks as can advance at once (the owner, 2026-12-24), one session each:
   - Track A, uwui's core: M6d.9a, cut in five
     ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)):
-    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) cut in three, E1a,
-    [U1](stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype) and E1b done, M6d.10a1 beside them; next, E1c.
+    done whole; [M6d.9b1](stage-6d.md#m6d9b1--the-declaration-and-the-editor-its-first-client) and [M6d.9b2](stage-6d.md#m6d9b2--agents-run-the-declared-actions) done; [E1](stage-6d.md#e1--the-elements-contract) and M6d.10a1 done; next,
+    [M6d.10a2](stage-6d.md#m6d10a--what-the-move-needs).
   - Track B, Windows, on hosted machines:
-    done to M6d.7c3b and M6d.8c, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
-    [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines); next,
-    [M6d.8d](stage-6d.md#m6d8d--screen-readers-on-linux-and-windows).
+    done to M6d.7c3b and M6d.8, with [F1](stage-6d.md#f1--images-that-never-queue-up) and
+    [H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines).
   - Track C, macOS, likewise: done to [M6d.7d2b](stage-6d.md#m6d7d2b--macoss-sizes-several-windows-and-an-application-without-one);
     the rest waits for uwui's 1.0. [What wakes a program at rest](measurements.md#what-wakes-a-program-at-rest-on-macos) found.
   - Track D, the runtime: [`stage-7.md`](stage-7.md), its order and rules; its
@@ -35,12 +34,13 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
     [M7.2b2](stage-7.md#m72b2--the-same-bits-on-every-system).
   - Track E, levels of several files, beside Track D: M6c.6a1 and M6c.6a2a done; next,
     [M6c.6a2b](stage-6c.md#m6c6--levels-of-several-files-and-links).
-  - M6d.10a2, D1, M6d.11, M6d.10b and M6d.12 run alone, in this order
+  - Track G, uwui off wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): G1 in progress, in [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md).
+  - M6d.10a2, D1, M6d.11, M6d.10b and M6d.12 run alone, in order, Track G merging nothing
     ([ADR-0390](adr/0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md)).
   - After M6d.11, beside the others: [T1](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts), the owner's request.
   - Timed measures and shared files: one session at a time.
 - Waiting for the owner: deleting the branches `m6d1b-bench`, `m6d4a-prototype` and
-  `m6d5a-prototype`, the last two linked by measurements; the
+  `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype` and `e1c-prototype`, linked by measurements, the first run by the laptop; the
   [checks by hand](#checks-by-hand-waiting-for-the-owner).
 - Then, beside uwui's stages: Stage 6e's first milestone, Stage 7's systems, and the rest of
   Stage 6c ([`stage-6c.md`](stage-6c.md)), each part that draws an interface after the stage of
@@ -54,13 +54,13 @@ and is checked on Windows ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-win
 | [M6d.4, M6d.5, M6d.6 — The canvas, the host's API, the compositors](stage-6d.md#m6d4--the-canvas-in-uwui-on-wgpu) | Done |
 | [M6d.7a1 to M6d.7e2c2 — The host: core, Wayland, X11, Windows, several windows, uwui's frame](stage-6d.md#m6d7a1--the-hosts-core-and-its-wayland-window) | Done |
 | [M6d.7d — The rest of M6d.7](stage-6d.md#m6d7d--macos) | M6d.7d1 and M6d.7d2 done; M6d.7d3 and M6d.7d4 after uwui's 1.0 |
-| [M6d.8 — The desktop host: clipboard, input methods, accessibility](stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility) | M6d.8a1 to M6d.8c done; M6d.8d planned |
+| [M6d.8 — The desktop host: clipboard, input methods, accessibility](stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility) | Done |
 | [M6d.9a — One core for agents, and its MCP server, to previews in the editor](stage-6d.md#m6d9a1a--the-new-wire-under-todays-meaning) | Done |
 | [M6d.9b — Actions declared once](stage-6d.md#m6d9b--actions-declared-once) | Done |
 | [V1, S1a to S1c, R1 — Documents versioned, saves migrated, Rust 1.100](stage-6d.md#v1--uwuis-documents-versioned) | Done |
 | [F1 — Images that never queue up](stage-6d.md#f1--images-that-never-queue-up) | Done |
 | [H1 — Windows' checks by hand, on hosted machines](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) | Done |
-| [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | E1a, U1 and E1b done; E1c planned |
+| [E1 — The element's contract](stage-6d.md#e1--the-elements-contract) | Done |
 | [M6d.10a — What the move needs](stage-6d.md#m6d10a--what-the-move-needs) | M6d.10a1 done; M6d.10a2 planned |
 | [D1 — The decisions consolidated](stage-6d.md#d1--the-decisions-consolidated) | Planned |
 | [M6d.11 — The move](stage-6d.md#m6d11--the-move) | Planned |
@@ -120,13 +120,14 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 - **Input methods on Windows 11** (M6d.8c), in uwui's `application` example: dictation; the touch
   keyboard's corrections; Bopomofo, left mid-word for another program and back; its window on a
   second screen of another scale.
+- **Orca, Narrator** (M6d.8d), in that example.
 
 - **An agent's proposal in the editor** (M6d.9a3b3): how *Keep*'s half second feels, whether the bar
   reads well at 4K on the graphics card, and what a screen reader says as a step is proposed.
 - **The very modest laptop** (M6d.0c): its inventory lacks its display's size and rate, its storage and its Vulkan driver, which
   `nix-shell -p inxi pciutils vulkan-tools --run "inxi -GDz; vulkaninfo --summary"` and
   `niri msg outputs` give; then its measures, [E1b's](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#on-the-lowest-machine)
-  before E1c ends.
+  before M6d.10b.
 - **The music player's Android prototype** (M6d.0c): written in Compose and measured on the Pixel.
 - **The system's dialog, the cursor held and the raw motion** (M6c.1b): on the owner's Linux
   desktop; the cursor and the motion also on X11 through XWayland.
@@ -192,4 +193,4 @@ names that virtual machine. The owner keeps what those machines cannot tell.
 
 ## Known debt
 
-The open known debt, 284 items, is in [`debt.md`](debt.md).
+The open known debt is in [`debt.md`](debt.md).

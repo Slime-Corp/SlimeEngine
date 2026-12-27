@@ -21,7 +21,7 @@ use crate::time::Instant;
 use slime_input::{ButtonState, CursorShape, MouseButton, Pointer};
 
 use super::field::DRAG_THRESHOLD;
-use super::{Element, ElementId, Key, Kind, LayoutDirection, RootSettings, Ui};
+use super::{Element, ElementId, Key, Kind, LayoutDirection, Role, RootSettings, Ui};
 use crate::Rect;
 use crate::display::{ShadowPrimitive, WindowPrimitive};
 use crate::host::{
@@ -386,8 +386,10 @@ impl Ui {
                         .justify(Justify::Center)
                 });
                 bar.add("caption", caption, |caption| {
+                    // The window and its bar say it: a label more would repeat it.
                     let title = Element::label(told.title.as_str())
                         .class("window-title")
+                        .role(Role::GenericContainer)
                         .style(|s| s.min_width(Dimension::Pixels(0.0)).shrink(1.0));
                     caption.add("title", title, |_| {});
                 });

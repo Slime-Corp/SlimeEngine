@@ -1,7 +1,9 @@
 # 0319. M6d.9a3a cut in two; a secret field drawn masked and read by no one, typing kept as the interface changes
 
 - Status: Accepted; decided by an agent in the owner's absence, on the owner's delegation of
-  2026-12-12; approved by the owner on 2026-12-12
+  2026-12-12; approved by the owner on 2026-12-12;
+  superseded in part by [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) (what a person types as the interface changes),
+  [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) (what holds a secret, and how it is shown)
 - Date: 2026-12-12
 
 ## Context

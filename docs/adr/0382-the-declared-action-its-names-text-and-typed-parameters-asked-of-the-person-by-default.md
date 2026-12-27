@@ -4,7 +4,8 @@
   [0293](0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md) (each operation
   runnable without a window); superseded in part by
   [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md)
-  (an agent's command until M6d.9b2, and which of the editor's operations are the person's)
+  (an agent's command until M6d.9b2, and which of the editor's operations are the person's);
+  superseded in part by [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) (the person's Enter in a palette that an agent opened or searched)
 - Date: 2026-12-25
 
 ## Context

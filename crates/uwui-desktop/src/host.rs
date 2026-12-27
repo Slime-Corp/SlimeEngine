@@ -12,13 +12,15 @@
 //! termination signal once for every window, and so does an application opened again without a
 //! window; the platform's signal paces each window's frames;
 //! each window's size and scale reach its surface; the person's input reaches the interface on its
-//! window's target, each window's pointers' moves gathered; the application steps once; the
+//! window's target, each window's pointers' moves gathered, then what they did through a screen reader, then what
+//! agents did; the application steps once; the
 //! windows that it opened are asked of the layer, those that close told to it and their targets
 //! removed, the last ending the run unless the application stays open; each window's requests are made; a device lost is replaced and
 //! a surface given up made again, within their budget (`recovery`); uwui's frame of each window is
 //! told its title and whether it is solid, where they changed; each window whose pacing says so
 //! draws a frame, its shape given to the layer before its image is taken, the signal asked just
-//! before its present. Where a trace is asked
+//! before its present; the screen readers that read a window are told what changed in it
+//! (`readers`). Where a trace is asked
 //! (`crate::trace`), each frame and each input to the present of its window's image after it are
 //! written.
 //!
@@ -39,15 +41,17 @@ use uwui::host::{
 };
 use uwui::time::{EventTime, Instant};
 use uwui::tree::Ui;
+use uwui_accesskit::accesskit::Rect;
 use uwui_windowing::{
     BarButton, ClipboardRead, Configured, Control, Drawn, Handler, Happened, Layer, Opening,
-    Region, Shape, Stopped, WindowHappened, WindowId,
+    ReaderAsked, Reads, Region, Shape, Stopped, WindowHappened, WindowId,
 };
 
 use crate::app::{App, Asked, Look, Window, WindowSettings, Windows};
 use crate::crash::{self, Crashes};
 use crate::gpu::{Acquired, Device, Loss, Surface};
 use crate::pacing::{Judge, Missed, Next, Pacing};
+use crate::readers::{Readers, WindowNode};
 use crate::recovery::{Budget, MAX_RECOVERIES, Remake, WINDOW};
 use crate::session::{Session, StartError, Unwound};
 use crate::text_input::{self, Fields, Method};
@@ -306,6 +310,8 @@ struct Shown {
     held_moves: Vec<(EventTime, uwui_windowing::Input)>,
     /// The frame that uwui draws, where the platform draws no bar, as the interface was last told.
     frame: Option<WindowFrame>,
+    /// What screen readers read of it.
+    readers: Readers,
 }
 
 impl Shown {
@@ -322,6 +328,7 @@ impl Shown {
             remake: Remake::default(),
             held_moves: Vec::new(),
             frame: None,
+            readers: Readers::new(target),
         }
     }
 
@@ -616,6 +623,9 @@ impl<A: App> Host<A> {
                     presentation.refresh,
                 );
             }
+            if let Some(reads) = part.reader.as_ref().and_then(|asked| asked.reads) {
+                shown.pacing.read(reads == Reads::Tree);
+            }
             if asks_from_outside(part) {
                 shown.pacing.asked_from_outside();
             }
@@ -647,12 +657,21 @@ impl<A: App> Host<A> {
             return Ok(Control::Exit);
         };
         let now = layer.now();
+        // What the application does counts from now, though a rest left the last frame long ago; what
+        // the person did, from when they did it: a press that waited behind a long frame is judged
+        // at its own time.
+        let first_input = inputs.iter().map(|(time, ..)| time.at).min();
+        session
+            .ui
+            .set_now(first_input.map_or(now, |first| first.min(now)));
+        let mut acts = Vec::new();
         for (window, part) in told {
             let WindowHappened {
                 configured,
                 drawn,
                 close_asked,
                 exposed,
+                reader,
                 // Read above.
                 signal: _,
                 presentations: _,
@@ -660,6 +679,12 @@ impl<A: App> Host<A> {
             let Some(shown) = self.windows.iter_mut().find(|shown| shown.window == window) else {
                 continue;
             };
+            if let Some(ReaderAsked { reads, actions }) = reader {
+                if let Some(reads) = reads {
+                    shown.readers.told(&mut session.ui, reads);
+                }
+                acts.push((window, actions));
+            }
             // The platform lost the window's image: the next frame draws it again.
             if exposed {
                 shown.pacing.host_changed();
@@ -766,6 +791,22 @@ impl<A: App> Host<A> {
             }
             let served = &mut self.served;
             give(session, layer, served, now, (window, target), (time, input));
+        }
+        session.ui.set_now(now);
+        // What the person did through a screen reader, as their other input: before the agents',
+        // so that what they answered or stopped holds for what an agent asks at the same turn.
+        for (window, actions) in acts {
+            let Some(shown) = self.windows.iter().find(|shown| shown.window == window) else {
+                continue;
+            };
+            let ui = &mut session.ui;
+            for request in &actions {
+                shown.readers.act(ui, request, now);
+            }
+            let window = (window, shown.target);
+            if !actions.is_empty() && serve_outputs(ui, layer, &mut self.served, window, now) {
+                session.close_requested(Asked::Window(shown.target));
+            }
         }
         // What agents did reaches the step as the person's input does.
         #[cfg(feature = "agents")]
@@ -907,6 +948,7 @@ impl<A: App> Host<A> {
                 Next::Frame => earlier(layer.now()),
             }
         }
+        self.tell_readers(layer);
         // The application reads at its next step the reads refused since this one: no other event
         // may come.
         if std::mem::take(&mut self.served.refused) {
@@ -936,6 +978,36 @@ impl<A: App> Host<A> {
         }
     }
 
+    /// Tells the screen readers of each window what changed in it, once this turn's frames laid it
+    /// out: nothing where none reads.
+    fn tell_readers(&mut self, layer: &mut Layer<'_>) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        for shown in &mut self.windows {
+            // Closed in this turn, it is read no more.
+            if !shown.readers.ready() || layer.raw_handles(shown.window).is_none() {
+                continue;
+            }
+            let Some(window) = session.windows.get(shown.target) else {
+                continue;
+            };
+            let margins = session
+                .ui
+                .window_shape(shown.target)
+                .unwrap_or_default()
+                .margins;
+            let node = WindowNode {
+                title: window.title().to_owned(),
+                bounds: window_box(shown.drawn, margins),
+                space: layer.reader_space(shown.window),
+            };
+            if let Some(update) = shown.readers.update(&mut session.ui, node) {
+                layer.update_reader(shown.window, update);
+            }
+        }
+    }
+
     /// Closes the windows that close while another stays, each told to the application and its
     /// outputs served before its target goes, then asks the layer for the windows that the
     /// application opened, those that `App::window_closed` opened among them; a window closed
@@ -947,7 +1019,7 @@ impl<A: App> Host<A> {
             let Some(session) = &mut self.session else {
                 return;
             };
-            let windows = &self.windows;
+            let windows = &mut self.windows;
             let served = &mut self.served;
             #[cfg(feature = "agents")]
             let agents = &mut self.agents;
@@ -957,7 +1029,8 @@ impl<A: App> Host<A> {
                     agents.window_closed(ui, target);
                 }
                 // The window closes: a close that its frame asks changes nothing.
-                if let Some(shown) = windows.iter().find(|shown| shown.target == target) {
+                if let Some(shown) = windows.iter_mut().find(|shown| shown.target == target) {
+                    shown.readers.closes(ui);
                     let _ = serve_outputs(ui, layer, served, (shown.window, target), now);
                 }
             });
@@ -1226,6 +1299,7 @@ impl<A: App> Host<A> {
         }
         ui.set_frame_shown(target, shown.pacing.shown(now));
         let (list, _) = ui.frame(target);
+        shown.readers.framed();
         #[cfg(feature = "agents")]
         if let Some(agents) = &mut self.agents {
             agents.check(ui, target);
@@ -1281,11 +1355,16 @@ fn asks_from_outside(happened: &WindowHappened) -> bool {
         drawn,
         close_asked,
         exposed,
+        reader,
         // The platform's own pace, which asks nothing.
         signal: _,
         presentations: _,
     } = happened;
-    *close_asked || configured.is_some() || drawn.is_some() || *exposed
+    // A screen reader that goes asks nothing.
+    let read = reader
+        .as_ref()
+        .is_some_and(|asked| asked.reads == Some(Reads::Tree) || !asked.actions.is_empty());
+    *close_asked || configured.is_some() || drawn.is_some() || *exposed || read
 }
 
 /// Makes the requests of `window` that the application made, on the layer's window of `shown`:
@@ -1564,6 +1643,19 @@ fn layer_shape(shape: WindowShape) -> Shape {
     }
 }
 
+/// The box of a window whose images are drawn at `drawn`, in their pixels: the `margins` of its
+/// frame, in logical pixels, left out.
+fn window_box(drawn: Drawn, margins: Margins) -> Rect {
+    let [width, height] = drawn.pixels.map(f64::from);
+    let pixels = |margin: u32| f64::from(margin) * drawn.scale;
+    Rect {
+        x0: pixels(margins.left),
+        y0: pixels(margins.top),
+        x1: width - pixels(margins.right),
+        y1: height - pixels(margins.bottom),
+    }
+}
+
 /// The size of a window's content as the platform `configured` it, which the application reads:
 /// the window's, less the bar that uwui draws there, but while it fills the screen, without one.
 fn content_size(configured: &Configured) -> [u32; 2] {
@@ -1637,6 +1729,27 @@ mod tests {
         assert!(!left.title && !left.min_size && left.fullscreen.is_none());
         assert_eq!(left.maximized, Some(true));
         assert!(left.minimize && left.activation.is_some());
+    }
+
+    /// What screen readers are told lies in the window that the person sees: neither the shadow
+    /// around it, which its image holds, nor a pixel of another scale.
+    #[test]
+    fn a_windows_box_leaves_its_frames_margins_out_at_its_scale() {
+        let drawn = Drawn {
+            pixels: [1260, 945],
+            scale: 1.5,
+        };
+        let margins = Margins {
+            top: 20,
+            bottom: 40,
+            left: 30,
+            right: 30,
+        };
+        let shown = window_box(drawn, margins);
+        assert_eq!(
+            (shown.x0, shown.y0, shown.x1, shown.y1),
+            (45.0, 30.0, 1215.0, 885.0)
+        );
     }
 
     /// An application that writes down its calls and its drop.

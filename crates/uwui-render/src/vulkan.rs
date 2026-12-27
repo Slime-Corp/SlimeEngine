@@ -1,7 +1,9 @@
-//! The canvas drawn with Vulkan itself, on a device that a host lends
+//! Canvases and display lists drawn with Vulkan itself, on a device that a host lends
 //! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`): with the feature
-//! `vulkan`, beside wgpu's path or without wgpu in the build at all. It draws the same
+//! `vulkan`, beside wgpu's path or without wgpu in the build at all. [`CanvasRenderer`] draws the same
 //! [`Canvas`] with the same shader, whose WGSL is turned into SPIR-V as the crate is built.
+//! [`UiRenderer`] draws the display lists of `uwui` through one, the glyphs of their texts from an
+//! atlas of its own. A host makes the one that it needs: what follows holds for both.
 //!
 //! The host opens Vulkan, the device and its windows; the renderer opens nothing. What passes
 //! between them are Vulkan's raw handles, as numbers, so that a host may use any bindings of
@@ -14,25 +16,44 @@
 //!
 //! **Who submits.** The host. It numbers its frames, each number above the last, as the values of a
 //! timeline semaphore go. It gives [`CanvasRenderer::draw`] a command buffer and the number of its
-//! frame, then submits the command buffer. It submits its frames to one queue, in the order in which
-//! they were drawn. A frame may hold several draws of one renderer, in one command buffer or several.
+//! frame, then submits the command buffer, once. It submits to one queue, in the order in which the
+//! draws were recorded, those of one frame among them: a frame may hold several draws of one renderer,
+//! in one command buffer or several.
 //! The renderer never submits, and takes no queue.
 //!
 //! **Who waits.** The host, if anyone must. It says at each draw, in [`DrawContext::finished`], the
 //! last frame that the GPU has finished, by a fence, a semaphore or any other means. The renderer
 //! never waits: while frames are in flight, a draw takes other memory.
 //!
-//! **When memory is used again.** Each draw writes what it reads, its items, its images' names and
-//! its timestamps, in a slot of its own, and keeps the view of its target in it. The slot is used
-//! again once its frame is finished. There are thus as many slots as draws in flight, whatever the
-//! length of the run: a steady frame allocates no memory of the GPU's. A slot grows as canvases do,
-//! and never shrinks. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
+//! **When memory is used again.** Each draw writes what it reads, its items, the glyphs that it
+//! uploads, its images' names and its timestamps, in a slot of its own, and keeps the view of its
+//! target in it. The slot is used again once its frame is finished. There are thus as many slots as
+//! draws in flight, whatever the length of the run: a steady frame allocates no memory of the GPU's. A
+//! slot grows as canvases do, and shrinks once it is many times what a draw asks. Past [`MAX_DRAWS_IN_FLIGHT`], a draw is refused.
 //!
-//! **What the host keeps.** The images and the target of a draw live, and hold still, until its frame
-//! is finished: the renderer keeps none of them.
+//! **The glyphs' atlas.** Its pages are images of the renderer's own, made as glyphs need them. A
+//! glyph's texels are copied into its page by the commands of the draw that asks for it first, before
+//! its pass, though a frame in flight may still read what lay there: the copies wait for the draws
+//! before, and the draws after for the copies, by barriers that count on the order of submission
+//! above. Until a frame that copied them is finished, each frame copies them again, since the first
+//! may never be submitted. A page let go for another is destroyed at a later draw, once the frame that
+//! let go of it is finished or abandoned: until then, its memory adds to the budget's.
 //!
-//! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], before it
-//! says that a later frame is finished.
+//! **What the host keeps.** The images and the target of a draw live until its frame is finished, and
+//! nothing writes the images meanwhile: the renderer keeps none of them.
+//!
+//! **What follows a draw.** What the host then does with the target, reads it, copies it or gives it
+//! to a presentation engine, waits for the draw: for the writes of the color attachment
+//! (`VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT`) at the stage
+//! `VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT`.
+//!
+//! **A panic.** A draw panics where its caller is at fault, and says when. A host that lets the panic
+//! unwind drops its renderer as below: it waits for the GPU first.
+//!
+//! **A frame that is not submitted.** The host says so with [`CanvasRenderer::abandon`], or
+//! [`UiRenderer::abandon`], before it says that a later frame is finished. The frames recorded after
+//! it draw whole without it, and the glyphs that it was to copy are copied again, not rasterized
+//! again.
 //!
 //! **A renderer dropped.** The GPU has finished every frame that it drew in, and the device is still
 //! open. `vkDeviceWaitIdle` makes sure of it, on a lost device too: it ends there in a finite time,
@@ -51,12 +72,15 @@
 //! # What it does not do yet
 //!
 //! A shader replaced while the program runs, which `canvas::CanvasRenderer::set_shader` does with
-//! wgpu alone: the crate holds no compiler of WGSL here. Display lists, and the glyphs' atlas. Names
-//! on its objects for the tools that capture a frame.
+//! wgpu alone: the crate holds no compiler of WGSL here. Names on its objects for the tools that
+//! capture a frame.
 
 #![expect(unsafe_code, reason = "Vulkan's calls, through ash")]
 
+mod atlas;
 mod device;
+mod display_list;
+mod image;
 mod pipeline;
 mod slots;
 
@@ -68,12 +92,15 @@ use ash::vk::{self, Handle};
 use crate::canvas::slots::Slots;
 use crate::canvas::{Canvas, CanvasStats, Drawn, ITEM_VERTICES, MAX_CANVAS_ITEMS, check_target};
 use crate::error::Error;
-use device::{Device, Owned, refused};
+use atlas::Uploads;
+use device::{Device, Owned};
+use image::Image;
 use pipeline::{Layouts, Passes, pipeline};
-use slots::{Held, LABEL, TargetView};
+use slots::{Held, LABEL, STORE_OFFSET, TargetView};
 
 pub use crate::canvas::TargetFormat;
 pub use crate::canvas::slots::MAX_DRAWS_IN_FLIGHT;
+pub use display_list::UiRenderer;
 
 /// `vkGetInstanceProcAddr`, by which every other function of Vulkan's is found.
 pub type GetInstanceProcAddr = unsafe extern "system" fn(
@@ -220,14 +247,15 @@ impl CanvasRenderer {
     ///
     /// [`Error::OutOfMemory`] if the GPU cannot hold what the draw reads, or once
     /// [`MAX_DRAWS_IN_FLIGHT`] draws are in flight; [`Error::DeviceLost`] if the driver says so;
+    /// [`Error::Refused`] if the target is larger than the device draws into;
     /// [`Error::Pipeline`] if it refuses the pipeline whose items replace what the target holds, made
     /// at the first canvas that draws a window; [`Error::Refused`] if it refuses an object for
     /// another reason. Nothing is recorded then, and the renderer draws again once the cause is gone.
     ///
     /// # Panics
     ///
-    /// If `target` does not have the renderer's format, holds several samples per pixel, or is empty
-    /// or larger than the device draws into. If an item drawn reads an image that is not below
+    /// If `target` does not have the renderer's format, holds several samples per pixel, or is empty.
+    /// If an item drawn reads an image that is not below
     /// `images.len()`. If `context.frame` is not above `context.finished`.
     ///
     /// # Safety
@@ -252,14 +280,43 @@ impl CanvasRenderer {
         images: &[ImageView],
         target: &Target,
     ) -> Result<CanvasStats, Error> {
+        // SAFETY: the caller's word, which is the same; nothing is uploaded.
+        unsafe { self.draw_after(&Uploads::default(), context, canvas, images, target) }
+    }
+
+    /// Records `uploads`, then `canvas`, as [`CanvasRenderer::draw`], once nothing can fail anymore: with
+    /// an error, or for a canvas that draws nothing, whose [`CanvasStats::passes`] is 0, the uploads
+    /// are not recorded either.
+    ///
+    /// # Safety
+    ///
+    /// As [`CanvasRenderer::draw`]. The pages that `uploads` writes are in the layout that they say, in
+    /// this order of the draws, and live until `context.frame` is finished.
+    unsafe fn draw_after(
+        &mut self,
+        uploads: &Uploads<'_>,
+        context: &DrawContext,
+        canvas: &Canvas,
+        images: &[ImageView],
+        target: &Target,
+    ) -> Result<CanvasStats, Error> {
         check_target(self.format, target.format, target.samples);
         let sides = 1..=self.device.largest_target;
         assert!(
-            sides.contains(&target.width) && sides.contains(&target.height),
-            "the device draws into targets of {sides:?} pixels a side, not of {} × {}",
+            target.width > 0 && target.height > 0,
+            "a canvas is drawn into a target that holds no pixel, of {} × {}",
             target.width,
             target.height
         );
+        if !(sides.contains(&target.width) && sides.contains(&target.height)) {
+            return Err(Error::Refused {
+                label: "canvas target".to_owned(),
+                message: format!(
+                    "the device draws into targets of {sides:?} pixels a side, not of {} × {}",
+                    target.width, target.height
+                ),
+            });
+        }
         assert!(
             context.frame > context.finished,
             "a canvas is drawn in the frame {}, which the GPU has finished: the last one is {}",
@@ -284,12 +341,12 @@ impl CanvasRenderer {
             self.replacing = Some(made);
         }
         let store = drawn.store(encode);
-        let (length, layouts) = (store.len() as u64, &self.layouts);
-        if length > self.device.largest_store {
+        if store.len() as u64 > self.device.largest_store {
             return Err(Error::OutOfMemory {
                 label: LABEL.to_owned(),
             });
         }
+        let (length, layouts) = (store.len() as u64 + uploads.size(), &self.layouts);
         let slot = self.slots.free(
             length,
             |held| held.fit(layouts, length, images.len()),
@@ -299,11 +356,11 @@ impl CanvasRenderer {
         let view = unsafe { TargetView::new(&self.device, &self.passes, target)? };
         // Nothing fails from here on: what is recorded is recorded whole.
         let values = drawn.frame([target.width, target.height], encode);
-        // SAFETY: the slot was found for this store and these images, which are live by the caller's
-        // word, as the blank one is by the renderer's.
+        // SAFETY: the slot was found for this store, these uploads and these images, which are live by
+        // the caller's word, as the blank one is by the renderer's.
         unsafe {
             slot.held
-                .fill(&values, &store, images, self.blank.view.get())
+                .fill(&values, &store, uploads, images, self.blank.image.view())
         };
         let pass = Pass {
             framebuffer: view.framebuffer(),
@@ -321,11 +378,16 @@ impl CanvasRenderer {
         slot.take(context.frame, view);
         let held = &slot.held;
         let commands = vk::CommandBuffer::from_raw(context.commands);
+        let functions = self.device.functions();
         // SAFETY: the caller's word: the command buffer is live and being recorded, outside a pass,
-        // of a queue that draws graphics.
+        // of a queue that draws graphics, and submitted after those of the draws before. The slot
+        // holds the texels of the uploads right after the store, which is of whole vectors of 16
+        // bytes, and stays as it is until the frame is finished, until when the pages live, by the
+        // caller's word.
         unsafe {
-            self.blank
-                .prepare(self.device.functions(), commands, context);
+            self.blank.prepare(functions, commands, context);
+            let start = STORE_OFFSET + store.len() as u64;
+            uploads.record(functions, commands, held.buffer(), start);
         }
         let pipelines = Pipelines {
             over: self.over.get(),
@@ -480,65 +542,16 @@ unsafe fn record(
 /// The image named to the shader for the items that read none: Vulkan asks for one in its layout
 /// wherever a pipeline may read it. No item reads its texel, which is never written.
 struct Blank {
-    view: Owned<vk::ImageView>,
-    image: Owned<vk::Image>,
-    _memory: Owned<vk::DeviceMemory>,
-    /// The last frame whose command buffer puts it in its layout; none before.
+    image: Image,
+    /// The first frame, not abandoned, whose command buffer puts it in its layout; none before.
     prepared: Option<u64>,
 }
 
 impl Blank {
     fn new(device: &Arc<Device>) -> Result<Self, Error> {
-        let label = "canvas blank";
-        let format = vk::Format::R8G8B8A8_UNORM;
-        let info = vk::ImageCreateInfo::default()
-            .image_type(vk::ImageType::TYPE_2D)
-            .format(format)
-            .extent(vk::Extent3D {
-                width: 1,
-                height: 1,
-                depth: 1,
-            })
-            .mip_levels(1)
-            .array_layers(1)
-            .samples(vk::SampleCountFlags::TYPE_1)
-            .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(vk::ImageUsageFlags::SAMPLED)
-            .sharing_mode(vk::SharingMode::EXCLUSIVE)
-            .initial_layout(vk::ImageLayout::UNDEFINED);
-        // SAFETY: the device is live, every one samples that format, and the image goes to its owner
-        // alone.
-        let (image, needs) = unsafe {
-            let made = device.functions().create_image(&info, None);
-            let image = device.own(label, made, ash::Device::destroy_image)?;
-            let needs = device
-                .functions()
-                .get_image_memory_requirements(image.get());
-            (image, needs)
-        };
-        let memory = device.allocate(label, needs, vk::MemoryPropertyFlags::empty())?;
-        // SAFETY: the memory is of a type and a size that the image asks for, bound to nothing yet.
-        unsafe {
-            device
-                .functions()
-                .bind_image_memory(image.get(), memory.get(), 0)
-        }
-        .map_err(|result| refused(label, result))?;
-        let info = vk::ImageViewCreateInfo::default()
-            .image(image.get())
-            .view_type(vk::ImageViewType::TYPE_2D)
-            .format(format)
-            .subresource_range(whole_image());
-        // SAFETY: the device and the image, bound to its memory, are live, and the view goes to its
-        // owner alone.
-        let view = unsafe {
-            let made = device.functions().create_image_view(&info, None);
-            device.own(label, made, ash::Device::destroy_image_view)?
-        };
+        let (format, usage) = (vk::Format::R8G8B8A8_UNORM, vk::ImageUsageFlags::empty());
         Ok(Self {
-            view,
-            image,
-            _memory: memory,
+            image: Image::new(device, "canvas blank", 1, format, usage)?,
             prepared: None,
         })
     }
@@ -559,14 +572,11 @@ impl Blank {
         if self.prepared.is_some_and(done) {
             return;
         }
-        let barrier = [vk::ImageMemoryBarrier::default()
-            .dst_access_mask(vk::AccessFlags::SHADER_READ)
-            .old_layout(vk::ImageLayout::UNDEFINED)
-            .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .image(self.image.get())
-            .subresource_range(whole_image())];
+        let barrier = [image::barrier(
+            self.image.get(),
+            image::NOTHING,
+            image::READ,
+        )];
         // SAFETY: the caller's word for the command buffer; the image is live, it holds nothing to
         // keep, and the barrier waits for what may read it in the frames before.
         unsafe {
@@ -580,22 +590,13 @@ impl Blank {
                 &barrier,
             );
         }
-        self.prepared = Some(context.frame);
+        // The first frame that does it, not the last: with several in flight, the last one is never
+        // finished yet.
+        self.prepared.get_or_insert(context.frame);
     }
 
     /// Forgets the layout that a command buffer of the frame `frame`, never submitted, was to give.
     fn abandon(&mut self, frame: u64) {
         self.prepared.take_if(|prepared| *prepared == frame);
-    }
-}
-
-/// The first level and layer of an image of colors.
-fn whole_image() -> vk::ImageSubresourceRange {
-    vk::ImageSubresourceRange {
-        aspect_mask: vk::ImageAspectFlags::COLOR,
-        base_mip_level: 0,
-        level_count: 1,
-        base_array_layer: 0,
-        layer_count: 1,
     }
 }

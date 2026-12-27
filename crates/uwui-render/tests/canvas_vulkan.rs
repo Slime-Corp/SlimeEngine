@@ -24,7 +24,9 @@ use interface::{Bare, Renderer, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
 use slime_color::LinearColor;
 use uwui_render::Error;
-use uwui_render::canvas::{Canvas, CanvasBox, CanvasWindow, ImageId, PixelRect};
+use uwui_render::canvas::{
+    Canvas, CanvasBox, CanvasWindow, ImageId, ImageKind, ImagePart, ImageQuad, PixelRect,
+};
 use uwui_render::vulkan::MAX_DRAWS_IN_FLIGHT;
 
 const WHOLE: PixelRect = PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32);
@@ -48,6 +50,10 @@ fn the_validation_layer_hears_two_writes_that_nothing_orders() {
     gpu.race(&target);
     gpu.wait_idle();
     let Some(messages) = gpu.heard() else {
+        assert!(
+            std::env::var_os("VK_ADD_LAYER_PATH").is_none(),
+            "VK_ADD_LAYER_PATH names a folder that holds no validation layer"
+        );
         eprintln!("skipped: no validation layer is installed, and none checks this file's tests");
         return;
     };
@@ -98,6 +104,66 @@ fn a_frame_holds_several_draws_into_one_target() {
     let image = gpu.read_floats(&target);
     assert_eq!(pixel(&image, (16, 32))[..3], [0.0, 0.0, 1.0]);
     assert_eq!(pixel(&image, (48, 32))[..3], [1.0, 0.0, 0.0]);
+}
+
+/// Neither the validation layer nor an image drawn on the processor hears that this is missing: a
+/// pass that would not wait for the colors that the one before wrote into the same target.
+#[test]
+fn a_pass_waits_for_the_colors_written_before_it() {
+    let gpu = Bare::through(refusals::stand_in);
+    let _renderer = gpu.renderer(FORMAT).expect("made");
+    let output = vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT;
+    let written = vk::AccessFlags::COLOR_ATTACHMENT_WRITE;
+    let dependencies = refusals::take_dependencies();
+    assert_eq!(dependencies.len(), 2, "one for each pass");
+    for dependency in dependencies {
+        assert_eq!(dependency.src_subpass, vk::SUBPASS_EXTERNAL);
+        assert!(dependency.src_stage_mask == output);
+        assert!(dependency.src_access_mask == written);
+        assert!(dependency.dst_stage_mask == output);
+        let both = written | vk::AccessFlags::COLOR_ATTACHMENT_READ;
+        assert!(dependency.dst_access_mask == both);
+    }
+}
+
+/// As many images as the first sets of a slot name, the blank one counted, then one more.
+#[test]
+fn a_canvas_reads_the_last_of_its_images_whatever_their_number() {
+    let gpu = Bare::new();
+    let scene = Scene::new(&gpu);
+    let mut renderer = gpu.renderer(TextureFormat::Rgba8Unorm).expect("made");
+    let last = |count: u32| {
+        let mut canvas = Canvas::new();
+        canvas.draw_image(&ImageQuad {
+            rect: WHOLE,
+            image: ImageId(count - 1),
+            part: ImagePart::WHOLE,
+            kind: ImageKind::Color,
+            color: LinearColor::WHITE,
+            clip: None,
+        });
+        canvas
+    };
+    // The images go by twos: an even count ends with the one of colors.
+    let two = scene.draw(&mut renderer, &last(2), 2).expect("drawn");
+    assert_ne!(two[..4], [0, 0, 0, 255], "the image shows");
+    for count in [4, 8] {
+        let drawn = scene
+            .draw(&mut renderer, &last(count), count as usize)
+            .expect("drawn");
+        assert!(drawn == two, "{count} images");
+    }
+}
+
+#[test]
+fn a_target_larger_than_the_device_draws_into_is_refused() {
+    let Setup { gpu, mut renderer } = Setup::new();
+    let target = gpu.target("small", SIZE, SIZE, FORMAT);
+    target.claim([1 << 30, SIZE]);
+    let error = gpu
+        .record(|frame| renderer.draw(frame, &filled(RED), &[], &target))
+        .expect_err("too large");
+    assert!(matches!(error, Error::Refused { .. }), "{error:?}");
 }
 
 /// The images that canvases read, and the device that draws them over targets of their own.
@@ -165,7 +231,7 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
     let images = [&scene.images[0], &scene.images[1]];
     let target = gpu.target("steady", SIZE, SIZE, FORMAT);
     let mut earlier = None;
-    let mut calls = Vec::new();
+    let (mut calls, mut barriers) = (Vec::new(), 0);
     for frame in 0..24 {
         // Frames of 300 to 700 items, in no order, as an interface's are.
         let canvas = every_kind(300 + frame * 170 % 400, [ImageId(0), ImageId(1)]);
@@ -178,10 +244,10 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
             gpu.submit(earlier);
         }
         gpu.wait_idle();
-        if frame < 12 {
-            refusals::take_calls();
-        } else {
-            calls.extend(refusals::take_calls());
+        let (called, recorded) = (refusals::take_calls(), refusals::take_barriers());
+        if frame >= 12 {
+            calls.extend(called);
+            barriers += recorded;
         }
     }
     gpu.submit(earlier.expect("the last frame"));
@@ -192,6 +258,8 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
             .count(),
         12
     );
+    // The blank image is put in its layout by the first frames alone, before one is seen finished.
+    assert_eq!(barriers, 0, "recorded by a steady frame");
     calls.retain(|call| {
         ![
             "vkCreateImageView",
@@ -201,6 +269,29 @@ fn a_steady_frame_allocates_no_memory_of_the_gpu_s() {
         .contains(call)
     });
     assert_eq!(calls, [""; 0], "called by a steady frame");
+}
+
+/// A store grown for one large canvas is made again, once, for the small ones that follow.
+#[test]
+fn what_one_large_canvas_took_is_given_back_by_the_next_small_one() {
+    let gpu = Bare::through(refusals::stand_in);
+    let mut renderer = gpu.renderer(FORMAT).expect("made");
+    let scene = Scene::new(&gpu);
+    let images = [&scene.images[0], &scene.images[1]];
+    let target = gpu.target("burst", SIZE, SIZE, FORMAT);
+    let made = [20_000, 200, 100].map(|count| {
+        let canvas = every_kind(count, [ImageId(0), ImageId(1)]);
+        gpu.record(|now| renderer.draw(now, &canvas, &images, &target))
+            .expect("drawn");
+        gpu.wait_idle();
+        let calls = refusals::take_calls();
+        calls
+            .iter()
+            .filter(|call| **call == "vkAllocateMemory")
+            .count()
+    });
+    // The first one's allocations are the renderer's too, and the slot's.
+    assert_eq!(made[1..], [1, 0]);
 }
 
 #[test]
@@ -282,27 +373,6 @@ fn a_frame_recorded_after_one_never_submitted_draws_without_it() {
     }
 }
 
-/// Whether `error` is what the crate says of `result`, answered to the call `name`.
-fn says(error: &Error, name: &str, result: vk::Result) -> bool {
-    match result {
-        vk::Result::ERROR_DEVICE_LOST => matches!(error, Error::DeviceLost),
-        vk::Result::ERROR_UNKNOWN => match name {
-            "vkCreateShaderModule" | "vkCreateGraphicsPipelines" => {
-                matches!(error, Error::Pipeline { .. })
-            }
-            _ => matches!(error, Error::Refused { .. }),
-        },
-        _ => matches!(error, Error::OutOfMemory { .. }),
-    }
-}
-
-const RESULTS: [vk::Result; 4] = [
-    vk::Result::ERROR_OUT_OF_HOST_MEMORY,
-    vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
-    vk::Result::ERROR_DEVICE_LOST,
-    vk::Result::ERROR_UNKNOWN,
-];
-
 #[test]
 fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothing() {
     let gpu = Bare::through(refusals::stand_in);
@@ -310,7 +380,7 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
     assert_eq!(refusals::live(), 0, "all is destroyed with the renderer");
     let calls = refusals::take_calls();
     assert!(calls.contains(&"vkAllocateMemory"), "{calls:?}");
-    for result in RESULTS {
+    for result in refusals::RESULTS {
         for (through, name) in calls.iter().enumerate() {
             refusals::refuse_after(through, result);
             let made = gpu.renderer(FORMAT);
@@ -318,7 +388,10 @@ fn each_call_refused_as_a_renderer_is_made_comes_out_as_an_error_and_leaks_nothi
             let Err(error) = made else {
                 panic!("{name}, call {through}, refused with {result}, and a renderer made");
             };
-            assert!(says(&error, name, result), "{name}, {result}: {error:?}");
+            assert!(
+                refusals::says(&error, name, result),
+                "{name}, {result}: {error:?}"
+            );
             assert_eq!(refusals::live(), 0, "{name}, {result}: left behind");
         }
     }
@@ -346,7 +419,7 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
         assert!(calls.contains(&"vkAllocateMemory"), "{calls:?}");
         assert!(calls.contains(&"vkAllocateDescriptorSets"), "{calls:?}");
     }
-    for result in RESULTS {
+    for result in refusals::RESULTS {
         for (draw, (_, calls)) in reference.iter().enumerate() {
             for through in 0..calls.len() {
                 let mut renderer = gpu.renderer(TextureFormat::Rgba8Unorm).expect("made");
@@ -367,7 +440,10 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
                     "vkGetQueryPoolResults" => calls[through + 1],
                     name => name,
                 };
-                assert!(says(&error, name, result), "{name}, {result}: {error:?}");
+                assert!(
+                    refusals::says(&error, name, result),
+                    "{name}, {result}: {error:?}"
+                );
                 let again = scene.draw(&mut renderer, canvas, images).expect("drawn");
                 assert!(
                     again == reference[draw].0,
@@ -383,12 +459,20 @@ fn each_call_refused_as_a_canvas_is_drawn_comes_out_as_an_error_and_the_next_dra
 #[test]
 fn a_target_whose_bytes_go_from_blue_to_red_holds_the_same_colors() {
     let gpu = Bare::new();
-    let (_, mut blue_first, _) = now(drawn_bytes(&gpu, TextureFormat::Bgra8UnormSrgb, &[600]));
-    for pixel in blue_first.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
+    for (blue, red) in [
+        (TextureFormat::Bgra8UnormSrgb, TextureFormat::Rgba8UnormSrgb),
+        (TextureFormat::Bgra8Unorm, TextureFormat::Rgba8Unorm),
+    ] {
+        let (_, mut blue_first, _) = now(drawn_bytes(&gpu, blue, &[600]));
+        for pixel in blue_first.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        let (_, red_first, _) = now(drawn_bytes(&gpu, red, &[600]));
+        assert!(
+            blue_first == red_first,
+            "the images of {blue:?} and {red:?} differ"
+        );
     }
-    let (_, red_first, _) = now(drawn_bytes(&gpu, TextureFormat::Rgba8UnormSrgb, &[600]));
-    assert!(blue_first == red_first, "the images differ");
 }
 
 #[test]

@@ -99,7 +99,7 @@ the ADR linking to it.
 | [0013](0013-windowed-smoke-test-in-weston.md) | Windowed smoke test in a headless Weston compositor | Accepted; superseded in part by 0321; amended by 0020 and 0024 |
 | [0014](0014-amend-roadmap-for-stage-2-and-windows.md) | Amend the roadmap for Stage 2 and for Windows | Accepted; amends 0002 and 0004 |
 | [0015](0015-platforms-and-ci.md) | Platforms and CI on Linux and Windows | Accepted; superseded in part by 0363; amends 0007; amended by 0173 |
-| [0016](0016-gpu-layer-with-wgpu.md) | The GPU layer: wgpu behind `slime-gfx` | Accepted; superseded in part by 0338; amended by 0022, 0025, 0031, 0036, 0044, 0098, 0114, 0244 and 0247 |
+| [0016](0016-gpu-layer-with-wgpu.md) | The GPU layer: wgpu behind `slime-gfx` | Accepted; superseded in part by 0338 and 0400; amended by 0022, 0025, 0031, 0036, 0044, 0098, 0114, 0244 and 0247 |
 | [0017](0017-gpu-resource-types.md) | GPU resource types | Accepted; amended by 0026, 0033 and 0044 |
 | [0018](0018-reference-image-tests.md) | Reference image tests | Accepted; amended by 0028 and 0030 |
 | [0019](0019-default-log-filter.md) | Default log filter | Superseded by 0282; amends 0008 |
@@ -223,17 +223,17 @@ the ADR linking to it.
 | [0137](0137-the-canvas.md) | The canvas | Accepted; superseded in part by 0328; amends 0131 and 0132; amended by 0152, 0175, 0234, 0243 and 0245 |
 | [0138](0138-the-high-tier-at-3840-2160.md) | The high tier at 3840 × 2160 | Accepted; amends 0114 and 0117; amended by 0175 |
 | [0139](0139-text-drawn-and-the-display-list.md) | Text drawn, and the display list | Accepted; amends 0133 |
-| [0140](0140-the-tree-of-elements.md) | The tree of elements | Accepted; amends 0131 and 0132; amended by 0141, 0143, 0146, 0175 and 0268 |
+| [0140](0140-the-tree-of-elements.md) | The tree of elements | Accepted; superseded in part by 0401 and 0402; amends 0131 and 0132; amended by 0141, 0143, 0146, 0175 and 0268 |
 | [0141](0141-style-sheets-and-themes.md) | Style sheets and themes | Accepted; amends 0140; amended by 0149, 0181, 0222, 0223, 0225, 0229, 0230, 0231 and 0241 |
-| [0142](0142-input-and-focus.md) | Input and focus | Accepted; amends 0131; amended by 0145, 0150, 0152, 0153, 0154, 0160, 0241 and 0268 |
+| [0142](0142-input-and-focus.md) | Input and focus | Accepted; superseded in part by 0404; amends 0131; amended by 0145, 0150, 0152, 0153, 0154, 0160, 0241 and 0268 |
 | [0143](0143-what-agents-see-of-the-interface.md) | What agents see of the interface | Accepted; amends 0122, 0132 and 0140; amended by 0146, 0156, 0259 and 0260 |
 | [0144](0144-the-cooked-zones-key-in-ci.md) | The cooked zone's key in CI | Accepted; amends 0104 |
-| [0145](0145-text-edited.md) | Text edited | Accepted; superseded in part by 0387; amends 0131, 0132 and 0142 |
-| [0146](0146-screen-readers.md) | Screen readers | Accepted; amends 0122, 0132, 0140 and 0143; amended by 0147 and 0181 |
+| [0145](0145-text-edited.md) | Text edited | Accepted; superseded in part by 0387 and 0402; amends 0131, 0132 and 0142 |
+| [0146](0146-screen-readers.md) | Screen readers | Accepted; amends 0122, 0132, 0140 and 0143; amended by 0147, 0181 and 0397 |
 | [0147](0147-the-screen-readers-check-in-ci.md) | The screen readers' check in CI | Accepted; amends 0146 |
-| [0148](0148-widgets.md) | Widgets | Accepted; amends 0131 and 0132; amended by 0149 |
+| [0148](0148-widgets.md) | Widgets | Accepted; superseded in part by 0401; amends 0131 and 0132; amended by 0149 |
 | [0149](0149-the-looks-foundations.md) | The look's foundations | Accepted; amends 0131, 0132, 0141 and 0148; amended by 0151, 0170, 0223, 0226, 0227 and 0237 |
-| [0150](0150-layers.md) | Layers | Accepted; amends 0142; amended by 0154, 0157 and 0174 |
+| [0150](0150-layers.md) | Layers | Accepted; superseded in part by 0404; amends 0142; amended by 0154, 0157 and 0174 |
 | [0151](0151-rich-widgets.md) | Rich widgets | Accepted; amends 0149 |
 | [0152](0152-the-dev-overlay-on-the-engines-interface.md) | The dev overlay on the engine's interface | Accepted; supersedes 0031 and 0105; amends 0131, 0137 and 0142; amended by 0153 |
 | [0153](0153-tab-and-f6-in-a-games-interface.md) | Tab and F6 in a game's interface | Accepted; amends 0142 and 0152; amended by 0172 |
@@ -270,7 +270,7 @@ the ADR linking to it.
 | [0184](0184-the-engines-logo.md) | The engine's logo | Accepted |
 | [0185](0185-rest-checked-in-ci.md) | Rest, checked in CI | Accepted; superseded in part by 0321 and 0329; amends 0021, 0156 and 0175; amended by 0195 |
 | [0186](0186-counters-and-ratios-in-ci.md) | Counters and ratios in CI | Accepted; amends 0005, 0104 and 0175; amended by 0189 |
-| [0187](0187-a-hidden-window-at-rest.md) | A hidden window at rest | Accepted; superseded in part by 0321 and 0344; amends 0021; amended by 0227, 0264 and 0271 |
+| [0187](0187-a-hidden-window-at-rest.md) | A hidden window at rest | Accepted; superseded in part by 0321 and 0344; amends 0021; amended by 0227, 0264, 0271 and 0397 |
 | [0188](0188-a-light-check-for-documentation.md) | A light check for documentation | Accepted; amends 0007 |
 | [0189](0189-first-measures-of-time.md) | First measures of time | Accepted; superseded in part by 0309 and 0337; amends 0104, 0175 and 0186; amended by 0191 and 0215 |
 | [0190](0190-uwuis-requirements.md) | uwui's requirements | Accepted; superseded in part by 0345, 0353, 0354, 0355, 0356 and 0357; amends 0170, 0171, 0173, 0175 and 0181; amended by 0194, 0197, 0199, 0202, 0203, 0205, 0209, 0211, 0212, 0213, 0218, 0220, 0222, 0225, 0226, 0227, 0234 and 0235 |
@@ -299,18 +299,18 @@ the ADR linking to it.
 | [0213](0213-uwuis-reach-its-lead-its-themes-and-agents.md) | uwui's reach, its lead, its themes and agents | Accepted; superseded in part by 0353 and 0356; amends 0173, 0181, 0190, 0196, 0198 and 0199; amended by 0214, 0215, 0218, 0222, 0226, 0233 and 0236 |
 | [0214](0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md) | The engine under a licence of its own, with a royalty | Accepted; supersedes 0182; superseded in part by 0321 and 0353; amends 0006, 0207, 0209 and 0213; amended by 0219 |
 | [0215](0215-the-engine-measured-against-the-market.md) | The engine measured against the market | Accepted; superseded in part by 0356; amends 0098, 0114, 0175, 0176, 0189, 0207, 0208, 0209 and 0213; amended by 0226 |
-| [0216](0216-light-geometry-and-the-gpus-floor.md) | Light, geometry and the GPU's floor | Accepted; amends 0034, 0035, 0098, 0114, 0115 and 0208 |
+| [0216](0216-light-geometry-and-the-gpus-floor.md) | Light, geometry and the GPU's floor | Accepted; superseded in part by 0400; amends 0034, 0035, 0098, 0114, 0115 and 0208 |
 | [0217](0217-worlds-by-density-generated-and-destroyed.md) | Worlds by density, generated and destroyed | Accepted; superseded in part by 0364; amends 0098, 0107, 0109, 0112 and 0208; amended by 0239 |
 | [0218](0218-one-core-for-agents-in-uwui.md) | One core for agents, in uwui | Accepted; superseded in part by 0293; amends 0099, 0122, 0190, 0209 and 0213; amended by 0246 and 0377 |
 | [0219](0219-test-games-in-place-of-hunna-wood.md) | Test games in place of Hunna Wood | Accepted; superseded in part by 0346; amends 0006, 0067, 0207 and 0214 |
 | [0220](0220-the-roadmap-reshaped-by-the-market.md) | The roadmap reshaped by the market | Accepted; superseded in part by 0345 and 0356; amends 0098, 0190, 0194 and 0207; amended by 0221, 0222, 0225, 0226, 0229, 0241 and 0242 |
 | [0221](0221-compiling-within-its-budgets.md) | Compiling within its budgets | Accepted; amends 0104 and 0220 |
-| [0222](0222-what-a-theme-is.md) | What a theme is: values, rules and parts written as data | Accepted; superseded in part by 0356 and 0357; amends 0141, 0190, 0213 and 0220; amended by 0225, 0226 and 0229 |
+| [0222](0222-what-a-theme-is.md) | What a theme is: values, rules and parts written as data | Accepted; superseded in part by 0356, 0357 and 0401; amends 0141, 0190, 0213 and 0220; amended by 0225, 0226 and 0229 |
 | [0223](0223-styles-written-in-code-through-tokens.md) | Styles written in code, through tokens, under the user's layer | Accepted; amends 0141, 0149 and 0181; amended by 0226, 0230, 0231, 0237 and 0238 |
 | [0224](0224-a-files-change-reaches-the-application-through-the-development-tool.md) | A file's change reaches the application through the development tool | Accepted; amends 0212 |
 | [0225](0225-layouts-written-in-kdl-reached-from-code-by-their-names.md) | Layouts written in KDL, reached from code by their names | Accepted; superseded in part by 0357; amends 0080, 0132, 0141, 0181, 0190, 0210, 0220 and 0222; amended by 0226 and 0241 |
 | [0226](0226-an-application-started-in-one-call-each-root-given-its-look.md) | An application started in one call, each root given its look | Accepted; superseded in part by 0356; amends 0149, 0181, 0190, 0213, 0215, 0220, 0222, 0223 and 0225; amended by 0231, 0237 and 0248 |
-| [0227](0227-the-time-that-motion-reads.md) | The time that motion reads | Accepted; amends 0009, 0107, 0149, 0171, 0181, 0187, 0190, 0205 and 0211; amended by 0248, 0251, 0270 and 0271 |
+| [0227](0227-the-time-that-motion-reads.md) | The time that motion reads | Accepted; amends 0009, 0107, 0149, 0171, 0181, 0187, 0190, 0205 and 0211; amended by 0248, 0251, 0270, 0271 and 0397 |
 | [0228](0228-ci-split-again-each-job-within-20-minutes.md) | CI split again, each job within 20 minutes | Accepted; amends 0104, 0123 and 0155; amended by 0327 |
 | [0229](0229-styles-typed-as-declarations.md) | Styles typed as declarations, a rule's kind checked | Accepted; amends 0141, 0220 and 0222; amended by 0230, 0231, 0232, 0238 and 0241 |
 | [0230](0230-the-cores-roles-and-each-kinds-defaults.md) | The core's roles, and each kind's defaults from its look | Accepted; amends 0141, 0223 and 0229; amended by 0238 |
@@ -327,7 +327,7 @@ the ADR linking to it.
 | [0241](0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md) | Every document of uwui in KDL, read by a reader of its own | Accepted; superseded in part by 0357; amends 0080, 0085, 0141, 0142, 0174, 0181, 0220, 0225, 0229 and 0238 |
 | [0242](0242-the-canvas-moved-in-three-steps-tokens-read-when-drawn-later.md) | The canvas moved in three steps, its prototype on wgpu's GL backend; tokens read when drawn at uwui's first stage | Accepted; amends 0220 and 0238; amended by 0244 |
 | [0243](0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md) | The canvas reads its items by their index, from a storage buffer or a texture, and draws in passes | Accepted; superseded in part by 0328 and 0353; amends 0137 and 0181; amended by 0245 and 0247 |
-| [0244](0244-the-engine-lends-its-device-through-a-guarded-door.md) | The engine lends its device to uwui through a guarded door, and draws uwui from `slime-app` | Accepted; amends 0016, 0031, 0181 and 0242 |
+| [0244](0244-the-engine-lends-its-device-through-a-guarded-door.md) | The engine lends its device to uwui through a guarded door, and draws uwui from `slime-app` | Accepted; superseded in part by 0400; amends 0016, 0031, 0181 and 0242 |
 | [0245](0245-the-interfaces-gpu-budget-counts-what-it-adds-to-the-frame.md) | The interface's GPU budget counts what it adds to the frame | Accepted; amends 0114, 0137 and 0243 |
 | [0246](0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md) | One core for agents cut in five: a session without input or output, in JSON-RPC, versioned by family | Accepted; amends 0110, 0122 and 0218; amended by 0248, 0269, 0275 and 0278 |
 | [0247](0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md) | The canvas tested on OpenGL ES through a feature of `uwui-render` alone | Accepted; superseded in part by 0353; amends 0016 and 0243 |
@@ -359,7 +359,7 @@ the ADR linking to it.
 | [0273](0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md) | M6d.7a2 cut in three; Wayland's keyboard, cursor, scale and activation in the host | Accepted; amends 0270 |
 | [0274](0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md) | The engine's families typed on the core's way; a family not served refused as it is sent; a tool's name taken twice an error; M6d.9a2b cut in two | Accepted; amends 0269 and 0272 |
 | [0275](0275-a-familys-refusal-gives-the-version-that-the-program-serves.md) | A family's refusal gives the version that the program serves | Accepted; amends 0246; amended by 0278 |
-| [0276](0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md) | The engine follows uwui by one exact commit until its 1.0 | Accepted; superseded in part by 0296 and 0353; amends 0194; amended by 0277 |
+| [0276](0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md) | The engine follows uwui by one exact commit until its 1.0 | Accepted; superseded in part by 0296, 0353 and 0400; amends 0194; amended by 0277 |
 | [0277](0277-the-engine-ported-to-uwui-at-the-end-of-each-of-uwuis-stages.md) | The engine ported to uwui at the end of each of uwui's stages | Superseded by 0301; amends 0276 |
 | [0278](0278-families-versioned-by-major-and-minor-tools-speaking-several-majors.md) | Families versioned by major and minor, tools speaking several majors | Accepted; superseded in part by 0295; amends 0246 and 0275 |
 | [0279](0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md) | One windowing layer: a seam in uwui's host now, the engine moved onto it at a port | Accepted; superseded in part by 0353; amends 0181 and 0270 |
@@ -400,9 +400,9 @@ the ADR linking to it.
 | [0314](0314-m6d9a2c4-cut-in-two-an-interfaces-wait-gives-the-elements-seen-as-after.md) | M6d.9a2c4 cut in two; an interface's wait gives the elements seen as `after` | Accepted; supersedes in part 0269 and 0308; superseded in part by 0316; amends 0312 |
 | [0315](0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md) | A resume told by the kernel's own notice, and given to the program as an action | Accepted; supersedes in part 0249 and 0270; superseded in part by 0320 |
 | [0316](0316-the-engine-holds-the-interfaces-waits-checked-where-its-presentation-frames-it.md) | The engine holds the interface's waits, checked where its presentation frames it | Accepted; supersedes in part 0314 |
-| [0317](0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md) | M6d.7c cut in three; Windows on windows-sys, its frames on the display's vertical blank, Direct3D 12 by default | Accepted; supersedes in part 0271; superseded in part by 0320, 0325 and 0341 |
+| [0317](0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md) | M6d.7c cut in three; Windows on windows-sys, its frames on the display's vertical blank, Direct3D 12 by default | Accepted; supersedes in part 0271; superseded in part by 0320, 0325, 0341 and 0400 |
 | [0318](0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md) | Windows' keys from their messages, AltGr neither Control nor Alt, touch and the pen through pointer messages | Accepted; superseded in part by 0325 and 0339 |
-| [0319](0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md) | M6d.9a3a cut in two; a secret field drawn masked and read by no one, typing kept as the interface changes | Accepted |
+| [0319](0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md) | M6d.9a3a cut in two; a secret field drawn masked and read by no one, typing kept as the interface changes | Accepted; superseded in part by 0402 and 0403 |
 | [0320](0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md) | M6d.7c3 cut in three; a Windows window held while hidden, its resume told at once, its session's end never held back | Accepted; supersedes in part 0315 and 0317; superseded in part by 0325 and 0341 |
 | [0321](0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md) | M6d.9a3a2 cut in five; agents attach through sockets and pipes, asked each time or granted, marked and named; the windowed checks in Yuna | Accepted; supersedes in part 0013, 0024, 0122, 0123, 0185, 0187 and 0214; superseded in part by 0337 and 0360; amended by 0333 |
 | [0322](0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md) | A Windows window covered by others: Chromium's rule, borderless displays, a net while held | Accepted; superseded in part by 0325 |
@@ -436,13 +436,13 @@ the ADR linking to it.
 | [0350](0350-what-the-genres-ask-written-into-the-roadmap.md) | What the genres ask, written into the roadmap | Accepted |
 | [0351](0351-an-asset-kind-by-its-name-declared-by-its-importer.md) | An asset kind by its name, declared by its importer | Accepted; supersedes in part 0071 |
 | [0352](0352-the-needs-that-no-stage-served-found-by-the-minutes-of-play.md) | The needs that no stage served, found by the minutes of play | Accepted |
-| [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) | uwui's 1.0 for the owner's projects, on Linux, Windows and Android phones; what waits, what is withdrawn | Accepted; supersedes in part 0181, 0190, 0197, 0199, 0213, 0214, 0233, 0243, 0247, 0276, 0279, 0289, 0292 and 0338; superseded in part by 0399 and 0400 |
+| [0353](0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md) | uwui's 1.0 for the owner's projects, on Linux, Windows and Android phones; what waits, what is withdrawn | Accepted; supersedes in part 0181, 0190, 0197, 0199, 0213, 0214, 0233, 0243, 0247, 0276, 0279, 0289, 0292 and 0338; superseded in part by 0399 |
 | [0354](0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md) | uwui's stages to its 1.0, each ended by a program; the core alone frozen | Accepted; supersedes in part 0190, 0206, 0209, 0234, 0235, 0236, 0300 and 0345; superseded in part by 0399 |
 | [0355](0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md) | A heavy component built by the program that asks it, on uwui's public contract | Accepted; supersedes in part 0190 |
 | [0356](0356-one-base-look-in-uwui-every-other-look-its-programs.md) | One base look in uwui; every other look its program's | Accepted; supersedes in part 0190, 0213, 0215, 0220, 0222 and 0226 |
 | [0357](0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md) | Screens written in Rust; in files for games' interfaces, from uwui's second stage | Accepted; supersedes in part 0190, 0222, 0225 and 0241 |
 | [0358](0358-a-calibration-at-profile-peak-each-benchmark-at-the-commit-that-recorded-it.md) | A calibration at `profile_peak`, each benchmark at the commit that recorded it | Accepted; supersedes in part 0335 |
-| [0359](0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md) | The contract between uwui and Yuna: the GPU lent, the images and the failures | Accepted; superseded in part by 0400 |
+| [0359](0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md) | The contract between uwui and Yuna: the GPU lent, the images and the failures | Accepted; superseded in part by 0400 and 0405 |
 | [0360](0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md) | The person chooses *Look* or *Act*; a lowering kept with the grant, a detach for the run; the played game follows the editor | Accepted; supersedes in part 0321, 0333, 0336 and 0343; superseded in part by 0376 |
 | [0361](0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md) | An application may stay open without a window on macOS alone; there, the usual menus and the system's own full screen | Accepted; supersedes in part 0324 |
 | [0362](0362-levels-of-several-files.md) | Levels of several files, each entity in a block of its own | Accepted; supersedes in part 0091, 0092, 0112 and 0155 |
@@ -465,21 +465,27 @@ the ADR linking to it.
 | [0379](0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md) | The clipboard always read through the system, its text carried within the loop | Accepted; supersedes in part 0255 |
 | [0380](0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md) | M6d.8 cut by subject in five; the middle button's paste with the desktop's settings | Accepted; supersedes in part 0270 |
 | [0381](0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md) | An input a named value placed in its step, a game's own commands, and the frame after a change | Accepted; supersedes in part 0378 |
-| [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md) | The declared action: a name, typed parameters, the person's by default, checked against three systems | Accepted; supersedes in part 0293; superseded in part by 0386 |
+| [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md) | The declared action: a name, typed parameters, the person's by default, checked against three systems | Accepted; supersedes in part 0293; superseded in part by 0386 and 0403 |
 | [0383](0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md) | A level of several files saved whole, through a record beside it | Accepted |
 | [0384](0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md) | X11's clipboard: a copy at the person's time, a read at the server's | Accepted |
 | [0385](0385-debug-builds-with-line-tables-only-a-profile-for-the-debugger.md) | Debug builds with line tables only, a profile for the debugger | Accepted; supersedes in part 0104 |
-| [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382 |
-| [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145 |
+| [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md) | Agents list and run the declared actions by a family of their own | Accepted; supersedes in part 0156, 0343 and 0382; superseded in part by 0403 |
+| [0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) | Text input: one contract for every platform, a composition kept as its field is left | Accepted; supersedes in part 0145; superseded in part by 0402 |
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |
 | [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) | Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes | Accepted; supersedes in part 0255 |
 | [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) | M6d.10a cut in two: what E1 cannot change decided beside it, the crates' names after | Accepted; supersedes in part 0294 and 0300 |
 | [0391](0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md) | An ADR that moves to uwui keeps its number; uwui's own start at 5001 | Accepted |
 | [0392](0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md) | uwui's own colour: closed, each number named as the screen's or as light's | Accepted; supersedes in part 0238 |
 | [0393](0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md) | uwui's platforms on a page of its own, where "available" names its test | Accepted; supersedes in part 0199 |
-| [0394](0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md) | Each budget of the interface in the repository of the code that it judges | Accepted |
+| [0394](0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md) | Each budget of the interface in the repository of the code that it judges | Accepted; superseded in part by 0400 |
 | [0395](0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md) | The engine keeps its series of compositors, on its own copy of the tools | Accepted |
 | [0396](0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md) | uwui's rules for agents its own and short, written as its code arrives | Accepted |
+| [0397](0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md) | Screen readers in uwui's desktop host: AccessKit's adapters in the layer, always there | Accepted; amends 0146, 0187 and 0227 |
 | [0398](0398-pluto-first-on-uwui-on-the-desktop-on-android-and-on-the-web-before-its-1-0.md) | Pluto first on uwui: on the desktop, on Android and on the web, before its 1.0 | Superseded by 0399 |
 | [0399](0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md) | Pluto on its three platforms before the engine's editor and Yuna move onto uwui | Accepted; supersedes 0398; supersedes in part 0345, 0353 and 0354; superseded in part by 0400 |
-| [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) | The GPU reached directly: uwui, then the engine, leave wgpu | Accepted; supersedes in part 0098, 0173, 0181, 0353, 0359 and 0399 |
+| [0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) | The GPU reached directly: uwui, then the engine, leave wgpu | Accepted; supersedes in part 0016, 0098, 0173, 0181, 0216, 0244, 0276, 0317, 0359, 0394 and 0399 |
+| [0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) | uwui's widgets composed, or one public trait; its own kinds on it; `Ui::build` closed at its first stage | Accepted; supersedes in part 0140, 0148 and 0222 |
+| [0402](0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md) | An element kept by the key of what it shows; a person's text never lost | Accepted; supersedes in part 0140, 0145, 0319 and 0387 |
+| [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) | Every change to an interface carries who caused it; what an agent may do | Accepted; supersedes in part 0319, 0382 and 0386 |
+| [0404](0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md) | What a frame of uwui does again; its layers, seats, groups and elements in a text | Accepted; supersedes in part 0142 and 0150 |
+| [0405](0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md) | What fails in uwui: a signal gone, a widget that panics, a `Ui` dropped whole | Accepted; supersedes in part 0359 |

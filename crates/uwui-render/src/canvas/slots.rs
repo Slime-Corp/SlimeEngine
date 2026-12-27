@@ -38,6 +38,14 @@ pub(crate) trait Hold {
     fn time(&self) -> Result<Option<Duration>, Error>;
 }
 
+/// Whether a store of `held` bytes is of a size for a draw that asks for `length`: it holds them, and
+/// is not many times as large, so that what one draw alone asked for, a burst of glyphs, is not kept
+/// for ever. Small ones are kept, whose making again costs more than their memory.
+pub(crate) fn fits(held: u64, length: u64) -> bool {
+    const SMALL: u64 = 1 << 20;
+    held >= length && (held <= SMALL || held / 8 <= length)
+}
+
 /// The place of one draw.
 pub(crate) struct Slot<Held: Hold> {
     /// The frame that the GPU has not finished and that reads it, with what the draw keeps until
@@ -89,6 +97,16 @@ impl<Held: Hold> Slots<Held> {
         }
     }
 
+    /// Whether a draw of a frame up to `frame`, after `finished`, the last that the GPU has finished,
+    /// is in flight: whether what those draws read is still read.
+    pub(crate) fn read_up_to(&self, frame: u64, finished: u64) -> bool {
+        self.slots.iter().any(|slot| {
+            slot.flight
+                .as_ref()
+                .is_some_and(|(of, _)| (finished + 1..=frame).contains(of))
+        })
+    }
+
     /// The time of the latest draw whose time came back.
     pub(crate) fn latest(&self) -> Option<Duration> {
         self.latest.map(|(_, time)| time)
@@ -96,8 +114,8 @@ impl<Held: Hold> Slots<Held> {
 
     /// A free slot for a store of `length` bytes: the smallest that holds it, else the largest one,
     /// which `fit` grows, else a new one, which `make` makes. `fit` is given every slot found, so that
-    /// it looks at the rest of what the draw asks. In a steady frame, each draw finds one as it is,
-    /// and nothing is allocated.
+    /// it makes smaller a store that is no longer of a [size](fits) for its draws, and looks at the rest
+    /// of what the draw asks. In a steady frame, each draw finds one as it is, and nothing is allocated.
     ///
     /// # Errors
     ///
@@ -133,6 +151,10 @@ impl<Held: Hold> Slots<Held> {
                 self.slots.len() - 1
             }
             None => {
+                tracing::warn!(
+                    "{MAX_DRAWS_IN_FLIGHT} draws of a canvas are in flight, and none more is taken: \
+                     the host does not say which frames the GPU has finished"
+                );
                 return Err(Error::OutOfMemory {
                     label: "canvas items".to_owned(),
                 });
@@ -208,6 +230,29 @@ mod tests {
         assert_eq!(take(&mut slots, 5, 40), Ok(40));
         assert_eq!(slots.latest(), Some(Duration::from_nanos(3)));
         assert_eq!(slots.slots.len(), 3);
+    }
+
+    #[test]
+    fn a_store_many_times_what_its_draw_asks_is_not_kept_but_for_a_small_one() {
+        const MIB: u64 = 1 << 20;
+        assert!(!fits(100, 101), "too small");
+        assert!(fits(MIB, 1), "small");
+        assert!(fits(16 * MIB, 2 * MIB));
+        assert!(!fits(16 * MIB, 2 * MIB - 1));
+    }
+
+    #[test]
+    fn what_a_frame_reads_is_read_until_it_is_finished_or_abandoned() {
+        let mut slots = Slots::new();
+        for frame in [2, 4, 4] {
+            take(&mut slots, frame, 10).expect("a slot");
+        }
+        assert!(!slots.read_up_to(1, 0));
+        assert!(slots.read_up_to(3, 1));
+        assert!(!slots.read_up_to(3, 2), "the frame 2 is finished");
+        assert!(slots.read_up_to(4, 2));
+        slots.abandon(4);
+        assert!(!slots.read_up_to(4, 2), "the frame 4 is dropped");
     }
 
     #[test]

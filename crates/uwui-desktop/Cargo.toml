@@ -27,6 +27,9 @@ slime-input.workspace = true
 # Warnings of what the host leaves aside: a frame not drawn.
 tracing.workspace = true
 uwui.workspace = true
+# What the interface means, as the tree that the layer's adapters give screen readers, and what they
+# ask of it (ADR-0146, ADR-0261).
+uwui-accesskit.workspace = true
 # The interface's family and the consent's types, with the feature `agents` (ADR-0259).
 uwui-agent = { workspace = true, optional = true }
 # The listener that agents attach to, with the feature `agents` (ADR-0321).
@@ -49,9 +52,11 @@ uwui = { workspace = true, features = ["editor-look"] }
 # (ADR-0329); the example's cloak of its own window; the clipboard as another program holds it
 # (ADR-0379).
 [target.'cfg(windows)'.dev-dependencies]
-# The session's input method, which the Windows test changes through COM's interfaces.
+# The session's input method, which the Windows test changes through COM's interfaces, and UI
+# Automation, through which it reads the example as a screen reader does (ADR-0397).
 windows = { workspace = true, features = [
     "Win32_System_Com",
+    "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_TextServices",
 ] }

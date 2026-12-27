@@ -3914,6 +3914,7 @@ dependencies = [
  "slime-input",
  "tracing",
  "uwui",
+ "uwui-accesskit",
  "uwui-agent",
  "uwui-channel",
  "uwui-render",
@@ -3975,6 +3976,9 @@ version = "0.6.0"
 name = "uwui-windowing"
 version = "0.6.0"
 dependencies = [
+ "accesskit",
+ "accesskit_unix",
+ "accesskit_windows",
  "ctrlc",
  "libc",
  "objc2 0.6.5",

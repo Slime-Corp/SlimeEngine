@@ -7,23 +7,25 @@ use std::time::Duration;
 
 use ash::vk::{self, Handle};
 
+use super::atlas::Uploads;
 use super::device::{Device, Owned, refused};
+use super::image::whole_image;
 use super::pipeline::{Layouts, Passes};
 use super::{ImageView, Target};
-use crate::canvas::slots::Hold;
+use crate::canvas::slots::{Hold, fits};
 use crate::canvas::{FRAME_SIZE, ImageId, grown_size};
 use crate::error::Error;
 
 /// Where the store starts in a slot's buffer, after the frame's values: the largest alignment that
-/// Vulkan lets a device ask of either.
-const STORE_OFFSET: u64 = 256;
+/// Vulkan lets a device ask of either. The glyphs that the draw uploads come right after the store.
+pub(super) const STORE_OFFSET: u64 = 256;
 const _: () = assert!(FRAME_SIZE <= STORE_OFFSET);
 
-/// The name of a draw's store, in an error.
-pub(super) const LABEL: &str = "canvas items";
+/// The name of what a draw reads, in an error.
+pub(super) const LABEL: &str = "canvas items and the glyphs uploaded with them";
 
-/// What one draw reads: a buffer of its own, the sets that name what its shader reads, and its two
-/// timestamps.
+/// What one draw reads: a buffer of its own, which holds the store and the glyphs that it uploads, the
+/// sets that name what its shader reads, and its two timestamps.
 pub(super) struct Held {
     device: Arc<Device>,
     store: Store,
@@ -71,7 +73,7 @@ impl Hold for Held {
 }
 
 impl Held {
-    /// What a draw whose store holds `length` bytes and which names `images` images reads.
+    /// What a draw whose store and uploads hold `length` bytes and which names `images` images reads.
     ///
     /// # Errors
     ///
@@ -93,7 +95,8 @@ impl Held {
         })
     }
 
-    /// Grows it, if it must, to `length` bytes and `images` images. No draw in flight reads it.
+    /// Makes its store again if it is not of a [size](fits) for `length` bytes, and its sets if they do
+    /// not name `images` images. No draw in flight reads it.
     ///
     /// # Errors
     ///
@@ -104,7 +107,7 @@ impl Held {
         length: u64,
         images: usize,
     ) -> Result<(), Error> {
-        if self.store.size < length {
+        if !fits(self.store.size, length) {
             self.store = Store::new(&self.device, LABEL, length)?;
         }
         if self.sets.images.len() <= images {
@@ -113,22 +116,28 @@ impl Held {
         Ok(())
     }
 
-    /// Writes what its draw reads: the frame's `values`, the `store`, and the sets that name them,
-    /// `images`, and `blank`, the image of the items that read none.
+    /// Writes what its draw reads: the frame's `values`, the `store`, the texels of `uploads` right
+    /// after it, and the sets that name the first two, `images`, and `blank`, the image of the items
+    /// that read none.
     ///
     /// # Safety
     ///
-    /// Its slot is free, and fits that store and those images; the images and `blank` are live views
-    /// of the device's.
+    /// Its slot is free, and fits that store, those uploads and those images; the images and `blank`
+    /// are live views of the device's.
     pub(super) unsafe fn fill(
         &mut self,
         values: &[u8],
         store: &[u8],
+        uploads: &Uploads<'_>,
         images: &[ImageView],
         blank: vk::ImageView,
     ) {
-        // SAFETY: the slot is free: the GPU reads nothing of its buffer.
-        unsafe { self.store.write(values, store) };
+        let texels = uploads.texels(STORE_OFFSET + store.len() as u64);
+        let parts = [(0, values), (STORE_OFFSET, store)];
+        for (offset, bytes) in parts.into_iter().chain(texels) {
+            // SAFETY: the slot is free: the GPU reads nothing of its buffer.
+            unsafe { self.store.write(offset, bytes) };
+        }
         let buffer = |offset, bytes: &[u8]| {
             [vk::DescriptorBufferInfo {
                 buffer: self.store.buffer.get(),
@@ -169,6 +178,11 @@ impl Held {
         unsafe { self.device.functions().update_descriptor_sets(&writes, &[]) };
     }
 
+    /// The buffer that holds the frame's values, the store and the texels of the uploads.
+    pub(super) fn buffer(&self) -> vk::Buffer {
+        self.store.buffer.get()
+    }
+
     /// The set of the frame's values and of the store.
     pub(super) fn frame_set(&self) -> vk::DescriptorSet {
         self.sets.frame
@@ -182,7 +196,7 @@ impl Held {
 
 /// The buffer of a slot, which the processor writes and the GPU reads where it is: in the GPU's own
 /// memory where the processor reaches it, else in the machine's. The frame's values lie at its
-/// start, the store at [`STORE_OFFSET`].
+/// start, the store at [`STORE_OFFSET`], and the texels of the draw's uploads after it.
 ///
 /// Its memory is an allocation of its own, not a part of a block shared with others: a renderer makes
 /// one for each draw in flight, `MAX_DRAWS_IN_FLIGHT` at most, where any device allows 4096, and
@@ -190,7 +204,7 @@ impl Held {
 struct Store {
     /// Where the buffer's memory is mapped, as long as it lives.
     mapped: NonNull<u8>,
-    /// The bytes that the store holds, after the frame's values.
+    /// The bytes that it holds after the frame's values: the store and the uploads.
     size: u64,
     buffer: Owned<vk::Buffer>,
     _memory: Owned<vk::DeviceMemory>,
@@ -203,12 +217,16 @@ unsafe impl Send for Store {}
 unsafe impl Sync for Store {}
 
 impl Store {
-    /// A buffer whose store holds `length` bytes at least.
+    /// A buffer that holds `length` bytes at least after the frame's values.
     fn new(device: &Arc<Device>, label: &str, length: u64) -> Result<Self, Error> {
         let size = grown_size(length);
         let info = vk::BufferCreateInfo::default()
             .size(STORE_OFFSET + size)
-            .usage(vk::BufferUsageFlags::UNIFORM_BUFFER | vk::BufferUsageFlags::STORAGE_BUFFER)
+            .usage(
+                vk::BufferUsageFlags::UNIFORM_BUFFER
+                    | vk::BufferUsageFlags::STORAGE_BUFFER
+                    | vk::BufferUsageFlags::TRANSFER_SRC,
+            )
             .sharing_mode(vk::SharingMode::EXCLUSIVE);
         // SAFETY: the device is live, and the buffer goes to its owner alone.
         let (buffer, needs) = unsafe {
@@ -248,26 +266,25 @@ impl Store {
         })
     }
 
-    /// Writes the frame's `values` and the `store` in their places. The GPU sees them at the next
-    /// submission: the memory is coherent.
+    /// Writes `bytes` from its byte `offset`. The GPU sees them at the next submission: the memory is
+    /// coherent.
     ///
     /// # Safety
     ///
     /// The GPU reads nothing of the buffer.
-    unsafe fn write(&mut self, values: &[u8], store: &[u8]) {
+    unsafe fn write(&mut self, offset: u64, bytes: &[u8]) {
         assert!(
-            values.len() as u64 <= STORE_OFFSET && store.len() as u64 <= self.size,
+            offset + bytes.len() as u64 <= STORE_OFFSET + self.size,
             "a slot holds what it was asked for"
         );
-        // SAFETY: the mapping holds `STORE_OFFSET + size` bytes, and both parts lie within it, as
-        // checked above; it is this value's alone, no memory of the program's lies in it, and the
+        // SAFETY: the mapping holds `STORE_OFFSET + size` bytes, and what is written lies within it,
+        // as checked above; it is this value's alone, no memory of the program's lies in it, and the
         // caller's word: the GPU does not read it now.
         unsafe {
-            let mapped = self.mapped.as_ptr();
-            mapped.copy_from_nonoverlapping(values.as_ptr(), values.len());
-            mapped
-                .add(STORE_OFFSET as usize)
-                .copy_from_nonoverlapping(store.as_ptr(), store.len());
+            self.mapped
+                .as_ptr()
+                .add(offset as usize)
+                .copy_from_nonoverlapping(bytes.as_ptr(), bytes.len());
         }
     }
 }
@@ -359,7 +376,7 @@ impl TargetView {
             .image(vk::Image::from_raw(target.image))
             .view_type(vk::ImageViewType::TYPE_2D)
             .format(super::drawn_format(target.format))
-            .subresource_range(super::whole_image());
+            .subresource_range(whole_image());
         // SAFETY: the device is live, and the caller's word: so is the image, of a format that the
         // view may read so. The view goes to its owner alone.
         let view = unsafe {

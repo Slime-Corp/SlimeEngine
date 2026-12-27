@@ -1,22 +1,17 @@
 //! Display lists drawn through the canvas, read back from a target of floats and compared with the
 //! same glyphs rasterized and laid over black by the CPU: the text of each writing system of
 //! uwui's tests, at scales 1 and 2; an atlas within its budget, its glyphs that no draw asked
-//! for the longest leaving first; images as the program gives them; a lost device, on which a list
-//! draws nothing without a panic, after which a new renderer draws the text again; a tree of
-//! elements drawn where its layout places it; and a window's frame drawn with its shadow outside
-//! it, its corners rounded, the program's content within it, none of it once maximized. Runs on a bare wgpu device of whatever adapter the
-//! machine offers (`common/mod.rs`), as a host that is not the engine opens one.
+//! for the longest leaving first; images as the program gives them; a tree of elements drawn where its
+//! layout places it; and a window's frame drawn with its shadow outside it, its corners rounded, the
+//! program's content within it, none of it once maximized.
+//!
+//! These tests run once on each graphics interface that the crate draws display lists with, with the
+//! same expected values: `drawing_wgpu.rs` and `drawing_vulkan.rs` each hold this module, beside the
+//! tests of theirs alone, and name `interface` the host that opens a bare device of whatever the
+//! machine offers, as a host that is not the engine does.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-#[expect(
-    dead_code,
-    reason = "this file reads targets of floats alone, and times nothing"
-)]
-mod common;
-
-use common::{Bare, FloatImage, view};
 use slime_color::LinearColor;
 use uwui::Rect;
 use uwui::display::{
@@ -28,94 +23,54 @@ use uwui::host::TargetSize;
 use uwui::style::{Align, Dimension};
 use uwui::text::{Fonts, GlyphPixels, GlyphRasterizer, TextBounds, TextLayout, TextStyle};
 use uwui::tree::{Element, LayoutDirection, RootSettings, Ui};
-use uwui_render::{ATLAS_PAGE_SIZE, UiRenderer};
+use uwui_render::canvas::{Canvas, ImageId, ImagePart, ImageQuad, PixelRect};
+use uwui_render::{ATLAS_PAGE_SIZE, UiStats};
 
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-const WIDTH: u32 = 640;
-const HEIGHT: u32 = 160;
+use crate::images::FloatImage;
+use crate::interface::{Bare, Texture, TextureFormat, TextureView, UiRenderer, ui_renderer, view};
+use crate::texts::{SCRIPTS, fonts, sentence, tests, text_list};
 
-/// Each writing system of uwui's tests: its text's file, its stack, its language.
-const SCRIPTS: &[(&str, [&str; 2], &str)] = &[
-    ("english", ["Noto Sans", "Noto Sans"], "en"),
-    ("arabic", ["Noto Sans Arabic", "Noto Sans"], "ar"),
-    ("hebrew", ["Noto Sans Hebrew", "Noto Sans"], "he"),
-    ("hindi", ["Noto Sans Devanagari", "Noto Sans"], "hi"),
-    ("thai", ["Noto Sans Thai", "Noto Sans"], "th"),
-    ("japanese", ["Noto Sans CJK JP", "Noto Sans"], "ja"),
-    ("chinese", ["Noto Sans CJK SC", "Noto Sans"], "zh-CN"),
-    ("emoji", ["Noto Sans", "Noto Color Emoji"], "en"),
-];
+pub const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
+pub const WIDTH: u32 = 640;
+pub const HEIGHT: u32 = 160;
 
-fn tests() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../uwui/tests")
-}
-
-/// The fonts of uwui's tests.
-fn fonts() -> Fonts {
-    let mut fonts = Fonts::new();
-    for entry in std::fs::read_dir(tests().join("fonts")).expect("the fonts are there") {
-        let path = entry.expect("a file").path();
-        if matches!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("ttf" | "otf")
-        ) {
-            fonts
-                .register(std::fs::read(&path).expect("readable"))
-                .expect("a font");
-        }
-    }
-    fonts
-}
-
-/// The first sentence of a writing system's text, laid out 600 logical pixels wide at `scale`.
-fn sentence(
-    fonts: &mut Fonts,
-    (name, stack, locale): (&str, [&str; 2], &str),
-    scale: f32,
-) -> TextLayout {
-    let text = std::fs::read_to_string(tests().join(format!("texts/{name}.txt"))).expect("a text");
-    let style = TextStyle {
-        fonts: stack.iter().map(|&family| family.to_owned()).collect(),
-        size: 16.0,
-        locale: Some(locale.to_owned()),
-        ..TextStyle::default()
-    };
-    let sentence = text.lines().next().expect("a sentence");
-    fonts.lay_out(sentence, &style, scale, TextBounds::width(600.0 / scale))
-}
-
-struct Setup {
-    gpu: Bare,
-    ui: UiRenderer,
+pub struct Setup {
+    // Before the device that it was made on.
+    pub ui: UiRenderer,
+    pub gpu: Bare,
 }
 
 impl Setup {
-    fn new(budget: u64) -> Self {
-        let gpu = Bare::new();
-        let ui = UiRenderer::with_budget(&gpu.device, &gpu.queue, FORMAT, budget)
-            .expect("the renderer is created");
-        Self { gpu, ui }
+    pub fn new(budget: u64) -> Self {
+        Self::on(Bare::new(), budget)
     }
 
-    fn target(&self) -> wgpu::Texture {
+    /// A renderer whose atlas takes at most `budget` bytes, on `gpu`.
+    pub fn on(gpu: Bare, budget: u64) -> Self {
+        let ui = ui_renderer(&gpu, FORMAT, budget).expect("the renderer is created");
+        Self { ui, gpu }
+    }
+
+    /// A target cleared to black.
+    pub fn target(&self) -> Texture {
         self.gpu.target("ui", WIDTH, HEIGHT, FORMAT)
     }
 
     /// `list` drawn over `target`, its images as `images` gives them, its encoder submitted.
-    fn draw_into<'i>(
+    pub fn draw_into<'i>(
         &mut self,
         fonts: &Fonts,
         list: &DisplayList,
-        images: impl FnMut(ImageKey) -> Option<&'i wgpu::TextureView>,
-        target: &wgpu::Texture,
-    ) -> Result<uwui_render::UiStats, uwui_render::Error> {
+        images: impl FnMut(ImageKey) -> Option<&'i TextureView>,
+        target: &Texture,
+    ) -> Result<UiStats, uwui_render::Error> {
         let ui = &mut self.ui;
         self.gpu
             .record(|context| ui.draw(context, fonts, list, images, target))
     }
 
     /// `list` drawn over black, read back, and what drawing it reported.
-    fn draw(&mut self, fonts: &Fonts, list: &DisplayList) -> (FloatImage, uwui_render::UiStats) {
+    pub fn draw(&mut self, fonts: &Fonts, list: &DisplayList) -> (FloatImage, UiStats) {
         let target = self.target();
         let stats = self
             .draw_into(fonts, list, |_| None, &target)
@@ -124,23 +79,9 @@ impl Setup {
     }
 }
 
-/// A list of one white text at `origin`.
-fn text_list(layout: &Arc<TextLayout>, origin: [f32; 2]) -> DisplayList {
-    let mut list = DisplayList::new();
-    list.push(
-        TextPrimitive {
-            origin,
-            layout: Arc::clone(layout),
-            color: LinearColor::WHITE,
-        },
-        None,
-    );
-    list
-}
-
 /// The red of white glyphs laid over black, as the GPU lays them over a target of floats, each
 /// glyph's image rasterized by the CPU and placed where the layout puts it, from `origin`.
-fn reference(fonts: &Fonts, layout: &TextLayout, origin: [i32; 2]) -> Vec<f32> {
+pub fn reference(fonts: &Fonts, layout: &TextLayout, origin: [i32; 2]) -> Vec<f32> {
     let mut red = vec![0.0f32; (WIDTH * HEIGHT) as usize];
     let mut rasterizer = GlyphRasterizer::new();
     for run in layout.runs() {
@@ -180,7 +121,7 @@ fn reference(fonts: &Fonts, layout: &TextLayout, origin: [i32; 2]) -> Vec<f32> {
 }
 
 /// The largest difference between the red of `image` and `expected`, and where it is.
-fn worst(image: &FloatImage, expected: &[f32]) -> (f32, (u32, u32)) {
+pub fn worst(image: &FloatImage, expected: &[f32]) -> (f32, (u32, u32)) {
     let mut worst = (0.0, (0, 0));
     for (index, &value) in expected.iter().enumerate() {
         let drawn = image.pixels[index * 4];
@@ -232,14 +173,11 @@ fn a_glyph_drawn_again_is_read_from_the_atlas_not_rasterized_again() {
     assert!(difference < 0.01, "{difference} at {at:?}");
 }
 
-#[test]
-fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_longest() {
-    let mut fonts = fonts();
-    // One page of coverage, and the English text at a size whose glyphs would fill some 40 % of it,
-    // then at a size larger by one pixel, whose glyphs are others of the same footprint: one fits,
-    // the two do not.
+/// Two layouts of the English text, of which the glyphs of one fill a page of coverage by some 40 %,
+/// and those of the other, larger by one pixel, are others of the same footprint: one fits a page, the
+/// two do not.
+pub fn crowding(fonts: &mut Fonts) -> [Arc<TextLayout>; 2] {
     let page = u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE);
-    let mut setup = Setup::new(page);
     let text = std::fs::read_to_string(tests().join("texts/english.txt")).expect("a text");
     let sentence = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let lay_out = |fonts: &mut Fonts, size: f32| {
@@ -266,11 +204,19 @@ fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_lo
     let size = (8..200)
         .map(|size| size as f32 * 4.0)
         .find(|&size| {
-            let layout = lay_out(&mut fonts, size);
-            footprint(&fonts, &layout) > page * 4 / 10
+            let layout = lay_out(fonts, size);
+            footprint(fonts, &layout) > page * 4 / 10
         })
         .expect("a size fills 40 % of a page");
-    let (first, second) = (lay_out(&mut fonts, size), lay_out(&mut fonts, size + 1.0));
+    [lay_out(fonts, size), lay_out(fonts, size + 1.0)]
+}
+
+#[test]
+fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_the_longest() {
+    let mut fonts = fonts();
+    let page = u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE);
+    let mut setup = Setup::new(page);
+    let [first, second] = crowding(&mut fonts);
     let (_, drawn) = setup.draw(&fonts, &text_list(&first, [0.0, 0.0]));
     assert_eq!(drawn.left_out_glyphs, 0);
     // The second's glyphs take the place of the first's, which no draw asks for any more.
@@ -304,7 +250,7 @@ fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_ou
         "red",
         1,
         1,
-        wgpu::TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Rgba8UnormSrgb,
         &[255, 0, 0, 255],
     ));
     let mut list = DisplayList::new();
@@ -352,38 +298,76 @@ fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_left_ou
     assert_eq!(pixel(112, 16), [0.0; 3]);
 }
 
-/// A bare device gives no word of its loss. A renderer that drew before it records on, a new page
-/// of its atlas made and its glyphs written on the lost device; one made after it draws nothing.
-/// Neither panics, nor raises an error of wgpu.
+/// An atlas whose budget holds no page has room for no glyph: the text is left out, and what else the
+/// list draws is there.
 #[test]
-fn on_a_lost_device_a_list_draws_nothing_without_a_panic_and_a_new_renderer_draws_it_again() {
+fn an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out() {
+    let mut fonts = fonts();
+    let mut setup = Setup::new(u64::from(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE) - 1);
+    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
+    let mut list = text_list(&layout, [0.0, 0.0]);
+    let rect = Rect::new(0.0, 120.0, 40.0, 40.0);
+    list.push(
+        BoxPrimitive {
+            rect,
+            radii: [0.0; 4],
+            fill: LinearColor::WHITE,
+            border_width: 0.0,
+            border: LinearColor::BLACK,
+        },
+        None,
+    );
+    let (image, stats) = setup.draw(&fonts, &list);
+    assert_eq!((stats.glyphs, stats.atlas_bytes), (0, 0));
+    assert!(stats.left_out_glyphs > 0);
+    let inside = |x: u32, y: u32| x < 40 && y >= 120;
+    let expected: Vec<_> = (0..WIDTH * HEIGHT)
+        .map(|index| f32::from(u8::from(inside(index % WIDTH, index / WIDTH))))
+        .collect();
+    let (difference, at) = worst(&image, &expected);
+    assert!(difference < 0.01, "{difference} at {at:?}");
+}
+
+/// A canvas that the program fills itself, drawn with the renderer of its lists, over one of them.
+#[test]
+fn a_canvas_is_drawn_with_the_renderer_of_lists() {
     let mut fonts = fonts();
     let mut setup = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
-    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[1], 1.0));
+    let layout = Arc::new(sentence(&mut fonts, SCRIPTS[0], 1.0));
     let list = text_list(&layout, [0.0, 0.0]);
-    // Emoji, whose glyphs go into a page of colors, which the first list did not make.
-    let emoji = text_list(&Arc::new(sentence(&mut fonts, SCRIPTS[7], 1.0)), [0.0, 0.0]);
+    let texels = [255, 0, 0, 255];
+    let red = setup
+        .gpu
+        .texture("red", 1, 1, TextureFormat::Rgba8UnormSrgb, &texels);
+    let red = view(&red);
+    let mut canvas = Canvas::new();
+    canvas.draw_image(&ImageQuad {
+        rect: PixelRect::new(0.0, 100.0, 40.0, 40.0),
+        image: ImageId(0),
+        part: ImagePart::WHOLE,
+        kind: ImageKind::Color,
+        color: LinearColor::WHITE,
+        clip: None,
+    });
     let target = setup.target();
     setup
         .draw_into(&fonts, &list, |_| None, &target)
-        .expect("drawn before the loss");
-    setup.gpu.lose();
-    let stats = setup
-        .draw_into(&fonts, &emoji, |_| None, &target)
-        .expect("nothing is known of the loss");
-    assert!(stats.rasterized > 0 && stats.canvas.items > 0, "{stats:?}");
-    let mut made_after =
-        UiRenderer::new(&setup.gpu.device, &setup.gpu.queue, FORMAT).expect("made");
+        .expect("drawn");
+    let ui = &mut setup.ui;
     let stats = setup
         .gpu
-        .record(|context| made_after.draw(context, &fonts, &list, |_| None, &target))
-        .expect("nothing is known of the loss");
-    assert_eq!(stats.canvas.items, 0, "its buffer refused, nothing drawn");
-    assert_eq!(setup.gpu.errors_after_loss(), 0);
-    let mut again = Setup::new(uwui_render::GLYPH_ATLAS_BUDGET);
-    let (image, stats) = again.draw(&fonts, &list);
-    assert!(stats.rasterized > 0);
-    let (difference, at) = worst(&image, &reference(&fonts, &layout, [0, 0]));
+        .record(|context| ui.draw_canvas(context, &canvas, &[&red], &target))
+        .expect("drawn");
+    assert_eq!(stats.items, 1);
+    let image = setup.gpu.read_floats(&target);
+    let mut expected = reference(&fonts, &layout, [0, 0]);
+    for (index, value) in expected.iter_mut().enumerate() {
+        let (x, y) = (index as u32 % WIDTH, index as u32 / WIDTH);
+        if x < 40 && (100..140).contains(&y) {
+            *value = 1.0;
+        }
+    }
+    let (difference, at) = worst(&image, &expected);
     assert!(difference < 0.01, "{difference} at {at:?}");
 }
 
@@ -475,13 +459,11 @@ fn what_a_clip_is_said_to_hide_draws_nothing() {
             color: LinearColor::WHITE,
         })
     }));
-    let white = view(&setup.gpu.texture(
-        "white",
-        1,
-        1,
-        wgpu::TextureFormat::Rgba8UnormSrgb,
-        &[255; 4],
-    ));
+    let white = view(
+        &setup
+            .gpu
+            .texture("white", 1, 1, TextureFormat::Rgba8UnormSrgb, &[255; 4]),
+    );
     for primitive in primitives {
         let mut hidden = DisplayList::new();
         let mut shown = 0;
@@ -525,7 +507,7 @@ fn each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_left_ou
         "red",
         1,
         1,
-        wgpu::TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Rgba8UnormSrgb,
         &[255, 0, 0, 255],
     ));
     let mut list = DisplayList::new();
