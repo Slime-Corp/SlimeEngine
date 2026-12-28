@@ -87,7 +87,7 @@ impl Level {
     ) -> Result<Self, EditError> {
         let text = read(file)?;
         of_this_layout(file, &text)?;
-        let id = id_of(file)?;
+        let id = id_of(directory_of(file), file)?;
         let mut files = vec![LevelFile::new(id, file.to_owned(), text)];
         for (scene, part) in parts_of(file, &files[0].text)? {
             let text = read(&part)?;
@@ -380,6 +380,10 @@ impl Level {
                     let id = slime_cook::metadata::write(draft.scene);
                     for (file, after) in [(metadata, id), (draft.file.clone(), draft.text.clone())]
                     {
+                        // A link put there may lead to a pipe, whose reading never ends.
+                        if !holds(directory_of(&self.file), &file) {
+                            return Err(EditError::Taken(file));
+                        }
                         match text_of(&file)? {
                             Some(now) if now == after => {}
                             Some(_) => return Err(EditError::Taken(file)),
@@ -549,15 +553,21 @@ fn hold(scenes: &mut SceneLibrary, files: &[LevelFile]) {
     }
 }
 
-/// The asset ID of the scene file `file`, which its metadata file gives.
-pub(crate) fn id_of(file: &Path) -> Result<AssetId, EditError> {
+/// The level's own file that the path `file`, which a person gives, leads to: the level is where its
+/// file is, in the directory that holds its parts, whatever link the person opened it by.
+pub(crate) fn led_to(file: &Path) -> PathBuf {
+    if file.is_symlink() {
+        return whole(file);
+    }
+    file.to_owned()
+}
+
+/// The asset ID of the scene file `file` of the level of the directory `level_s`, which its metadata
+/// file gives.
+pub(crate) fn id_of(level_s: &Path, file: &Path) -> Result<AssetId, EditError> {
     let metadata = slime_cook::scan::metadata_path(file);
-    if !holds(directory_of(file), &metadata) {
-        let error = io::Error::other("it is a link that leads out of its directory");
-        return Err(EditError::Io {
-            path: metadata,
-            error,
-        });
+    if !holds(level_s, &metadata) {
+        return Err(EditError::LinkOutside(metadata));
     }
     slime_cook::metadata::read(&read(&metadata)?).map_err(|error| EditError::Metadata {
         path: metadata,
@@ -593,14 +603,20 @@ fn part_file(
     let beside = level.parent().unwrap_or(Path::new(""));
     let mut assets = outline.assets.iter();
     let path = assets.find_map(|asset| asset.path.as_ref().filter(|_| asset.id == scene));
-    let is_it = |file: &PathBuf| id_of(file).is_ok_and(|id| id == scene);
+    let directory = directory_of(level);
     // A level comes with a folder, which anyone may have made: outside it, nothing is even read.
-    let outside = path.is_some_and(|path| !within(directory_of(level), path));
+    let outside = path.is_some_and(|path| !within(directory, path));
     let there = path.filter(|_| !outside).map(|path| beside.join(path));
-    if let Some(there) = there.filter(is_it) {
+    let id = there.as_ref().map(|there| id_of(directory, there));
+    if let (Some(there), Some(Ok(id))) = (there, &id)
+        && *id == scene
+    {
         return Ok(there);
     }
     found_within(level, scene).ok_or_else(|| {
+        if let Some(Err(link @ EditError::LinkOutside(_))) = id {
+            return link;
+        }
         let (level, part) = (level.to_owned(), part.to_owned());
         match path.cloned() {
             Some(path) if outside => EditError::PartOutside { level, part, path },
@@ -612,8 +628,9 @@ fn part_file(
 /// The scene file of the directory of the level `level`, or of one inside it, whose metadata file
 /// gives the ID `scene`.
 pub(crate) fn found_within(level: &Path, scene: AssetId) -> Option<PathBuf> {
-    let mut files = scenes_within(directory_of(level)).into_iter();
-    let found = files.find(|file| id_of(file).is_ok_and(|id| id == scene))?;
+    let directory = directory_of(level);
+    let mut files = scenes_within(directory).into_iter();
+    let found = files.find(|file| id_of(directory, file).is_ok_and(|id| id == scene))?;
     Some(match found.strip_prefix(".") {
         // The level's path names no directory: nor do its parts'.
         Ok(within)
@@ -631,9 +648,9 @@ pub(crate) fn found_within(level: &Path, scene: AssetId) -> Option<PathBuf> {
 /// inside it: `path` neither starts elsewhere nor goes up, and no link on its way, the file itself
 /// included, leads out. The file, and directories on its way, may not be there yet; a link that
 /// leads nowhere may lead out later, and is refused.
-pub(crate) fn within(directory: &Path, path: &str) -> bool {
+pub(crate) fn within(directory: &Path, path: impl AsRef<Path>) -> bool {
     let mut file = directory.to_owned();
-    for part in Path::new(path).components() {
+    for part in path.as_ref().components() {
         match part {
             Component::CurDir => continue,
             // Reading a device may never end.
@@ -659,11 +676,10 @@ pub(crate) fn within(directory: &Path, path: &str) -> bool {
     true
 }
 
-/// Whether `file`, right in the directory `directory`, is no link that leads out of it.
+/// Whether `file`, whose path starts with that of the directory `directory`, but where that is `.`,
+/// is in it, as [`within`] says.
 pub(crate) fn holds(directory: &Path, file: &Path) -> bool {
-    let name = file.file_name().and_then(|name| name.to_str());
-    // A name that is not Unicode is of a file that the system gave.
-    name.map_or_else(|| !file.is_symlink(), |name| within(directory, name))
+    within(directory, file.strip_prefix(directory).unwrap_or(file))
 }
 
 /// The scene files of the directory `directory` and of those inside it, but what cannot be read.
@@ -703,7 +719,7 @@ fn is_a_device(name: &str) -> bool {
 /// `sources` and of the directories inside it, of `file`'s own directory and of those inside it, and
 /// of each directory above, without the others inside that one.
 pub(crate) fn level_of_part(sources: Option<&Path>, file: &Path) -> Option<PathBuf> {
-    let id = id_of(file).ok()?;
+    let id = id_of(directory_of(file), file).ok()?;
     let written = id.to_string();
     let names_it = |level: &PathBuf| {
         // A file that does not hold the ID, which most do not, is not read further.

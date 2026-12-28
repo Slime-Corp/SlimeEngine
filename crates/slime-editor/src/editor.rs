@@ -135,7 +135,8 @@ impl Editor {
     /// a level of several files (`docs/adr/0362-levels-of-several-files.md`) are opened with it,
     /// from their sources: each where the level's table of assets says, or, if it moved, where the
     /// level's directory holds the file of its ID, and never out of that directory, where a folder
-    /// made by someone else could have the editor write. A save that a crash cut is ended first
+    /// made by someone else could have the editor write. That directory is the one of the level's own
+    /// file, which `file` may be a link to. A save that a crash cut is ended first
     /// ([`Editor::finish_saving`]).
     ///
     /// The caller opens a level, not one of its parts, whose references to the others the editor
@@ -144,7 +145,8 @@ impl Editor {
     /// # Errors
     ///
     /// [`EditError::NoPartFile`] for a part whose file is not found, and [`EditError::PartOutside`]
-    /// for one out of the level's directory; the errors of [`Editor::finish_saving`];
+    /// for one out of the level's directory, [`EditError::LinkOutside`] for a metadata file that is a
+    /// link out of it; the errors of [`Editor::finish_saving`];
     /// [`EditError::Io`] if the file or its metadata file cannot be read; [`EditError::Metadata`]
     /// if the metadata file is not one; [`EditError::Scene`] if the scene cannot be resolved, as
     /// [`SceneLibrary::resolve`] says; [`EditError::Spawn`] if it cannot be spawned under `key`, as
@@ -155,6 +157,7 @@ impl Editor {
         file: &Path,
         key: &str,
     ) -> Result<Self, EditError> {
+        let file = &level::led_to(file);
         Self::finish_saving(file)?;
         let level = Level::open(world, &mut scenes, file, key)?;
         Ok(Self::of(level, scenes))
@@ -171,6 +174,7 @@ impl Editor {
     /// level's directory among the reasons, nothing touched; [`EditError::Io`] for a file that
     /// cannot be read, or still not be written.
     pub fn finish_saving(file: &Path) -> Result<(), EditError> {
+        let file = &level::led_to(file);
         let finished = saving::finish(file, &mut saving::free)?;
         none_waits(finished.waiting)?;
         if !finished.changed.is_empty() {
@@ -197,6 +201,7 @@ impl Editor {
     /// touched; [`EditError::Io`] for a file that cannot be read, or not be written, which another
     /// call does once it can.
     pub fn give_up_saving(file: &Path) -> Result<Option<String>, EditError> {
+        let file = &level::led_to(file);
         match Self::finish_saving(file) {
             Err(EditError::Record { .. }) => {}
             // Ended, or what waits may still be written: nothing is given up.
@@ -306,7 +311,9 @@ impl Editor {
         let taken = self.level.takes_file(world, path).and_then(|()| {
             let directory = level::directory_of(&self.level.file);
             level::within(directory, path).then_some(()).ok_or_else(|| {
-                format!("`{path}` goes through a link that leads out of the level's directory")
+                format!(
+                    "`{path}` goes through a link that leads out of the level's directory, or nowhere"
+                )
             })
         });
         taken.map_err(|reason| refused_part(index, part, reason))
@@ -1287,6 +1294,7 @@ impl Editor {
         journal: &str,
         keep: Option<HeldFile>,
     ) -> Result<Self, EditError> {
+        let file = &level::led_to(file);
         Self::finish_saving(file)?;
         let mut entries = journal::entries(world, journal)?.into_iter();
         let Some((
@@ -1318,7 +1326,14 @@ impl Editor {
         level::of_this_layout(file, &on_disk)?;
         let directory = file.parent().unwrap_or(Path::new(""));
         let mut opened = Vec::with_capacity(files.len());
-        for JournalFile { scene, path, text } in files {
+        // Where each file is now, by the path that the journal gives it.
+        let mut places = Vec::with_capacity(files.len());
+        for JournalFile {
+            scene,
+            path: kept_at,
+            text,
+        } in files
+        {
             // The level was converted since the journal started: what the journal says of it is
             // converted the same way, and its steps, which name entities, are played on it.
             let text = upgrade_scene(key, &text)
@@ -1326,21 +1341,25 @@ impl Editor {
                 .unwrap_or(text);
             let (scene, path) = match scene {
                 Some(scene) if !opened.is_empty() => {
-                    let there = level::within(level::directory_of(file), &path);
-                    let there = there.then(|| directory.join(&path));
+                    let there = level::within(level::directory_of(file), &kept_at);
+                    let there = there.then(|| directory.join(&kept_at));
                     // Moved in since, as the editor asks, it is found there.
                     let there = there.or_else(|| level::found_within(file, scene));
                     let there = there.ok_or_else(|| {
                         EditError::Journal(format!(
-                            "it holds a file of the level at {path}, out of the level's directory, \
+                            "it holds a file of the level at {kept_at}, out of the level's directory, \
                              where the editor writes nothing: move that file, with its metadata \
                              file, into the directory"
                         ))
                     })?;
                     (scene, there)
                 }
-                _ => (level::id_of(file)?, file.to_owned()),
+                _ => (
+                    level::id_of(level::directory_of(file), file)?,
+                    file.to_owned(),
+                ),
             };
+            places.push((kept_at, path.clone()));
             opened.push(LevelFile::new(scene, path, text));
         }
         if opened.is_empty() {
@@ -1354,7 +1373,7 @@ impl Editor {
         // The last writing whose files the disk still holds: their own texts are taken there,
         // whatever this version of the engine would write.
         let last = entries.iter().rposition(|(_, entry)| {
-            matches!(entry, Entry::Written(files) if !files.is_empty() && as_marked(file, files))
+            matches!(entry, Entry::Written(files) if !files.is_empty() && as_marked(file, &places, files))
         });
         for (index, (line, entry)) in entries.into_iter().enumerate() {
             let read_there = match (&entry, last) {
@@ -1469,13 +1488,17 @@ fn refused_part(index: usize, part: &str, reason: String) -> EditError {
 }
 
 /// Whether the files of a mark `# written`, their paths from the directory of the level `level`,
-/// hold still what it says; one out of that directory is not read.
-fn as_marked(level: &Path, files: &[(String, String)]) -> bool {
+/// hold still what it says: each where `places` says that its path leads now, else in that
+/// directory, out of which none is read.
+fn as_marked(level: &Path, places: &[(String, PathBuf)], files: &[(String, String)]) -> bool {
     let directory = level::directory_of(level);
     files.iter().all(|(path, fingerprint)| {
-        level::within(directory, path)
-            && std::fs::read(directory.join(path))
-                .is_ok_and(|bytes| slime_cook::ids::fingerprint(&bytes) == *fingerprint)
+        let place = places.iter().find(|(kept_at, _)| kept_at == path);
+        let place = place.map(|(_, place)| place.clone());
+        let place = place.or_else(|| level::within(directory, path).then(|| directory.join(path)));
+        place
+            .and_then(|place| std::fs::read(place).ok())
+            .is_some_and(|bytes| slime_cook::ids::fingerprint(&bytes) == *fingerprint)
     })
 }
 
@@ -1608,6 +1631,14 @@ pub enum EditError {
         /// Its path from the level's directory, as the level's table of assets says it.
         path: String,
     },
+    /// A file beside one of the level's, its metadata file, is a link that leads out of the level's
+    /// directory, or nowhere: it is not read.
+    #[error(
+        "{} is a link that leads out of the level's directory, or nowhere, where the editor reads \
+         nothing: put the file itself there",
+        .0.display()
+    )]
+    LinkOutside(PathBuf),
     /// A file is where the editor would make one of the level's.
     #[error("{} is there already: the editor makes no file over another", .0.display())]
     Taken(PathBuf),

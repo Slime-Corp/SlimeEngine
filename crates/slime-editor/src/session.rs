@@ -177,7 +177,7 @@ impl Session {
         if let Some(journal) = journal {
             return Ok(journal.to_owned());
         }
-        let id = level::id_of(level)?;
+        let id = level::id_of(level::directory_of(level), level)?;
         let directory = self.journals.as_deref().ok_or(NO_DATA_DIRECTORY)?;
         Ok(journal_in(directory, &id.to_string(), whole, |file| {
             // Read up to a byte that is not UTF-8, which a crash of the system may leave past the
@@ -234,6 +234,7 @@ impl Session {
         journal: Option<&Path>,
         discard: bool,
     ) -> Result<(Editor, PathBuf), AppError> {
+        let level = &level::led_to(level);
         let whole = level::whole(level);
         // A part alone would lose what it names of the other files.
         if let Some(of) = Editor::level_of_part(self.program.sources.as_deref(), level) {
