@@ -458,7 +458,8 @@ After uwui's move, M6d.11 and M6d.12, in this order
 ([ADR-0373](adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md)). Each brings its format,
 its preview, its tools for agents and its check
 ([ADR-0349](adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md));
-a preview waits for the editor's port onto uwui without holding its system back. One marked ★ may run
+a preview waits for the editor's port onto uwui without holding its system back. Each brings too an example that
+runs and a short page, both checked, for the agents that use it (the owner, 2026-12-28). One marked ★ may run
 beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may run beside them.
 
 ### K1 — A presentation given by the engine
@@ -488,6 +489,12 @@ beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may
 - **Done when.** `games/open-world` holds every check, benchmark and measure that *Hunna Wood* held, and
   they pass; no path of the engine names *Hunna Wood* but its history; *Hunna Wood* builds from its own
   repository on the engine's commit, its saves loaded.
+- **For the agents that make games,** the owner's choice of 2026-12-28. The *agent bench* of [`ROADMAP.md`](ROADMAP.md) comes at 0.14, too late to change how the engine is written.
+  - *A game played by a test*: its inputs written step by step, from a seed, without a window, and the world asked at any step, not at the end alone: a game that runs may
+    still break its rules. The same bits each time.
+  - *A small bench of agents*, 10 to 20 tasks on `games/open-world`: an enemy added, a rule corrected, a room built. Hidden tests judge it, themselves tried on wrong answers;
+    no network; the same agents as [uwui's](stage-6d.md#m6d10b--stage-1-designed-with-pluto), three runs each. Run here, then after each large system. It shows large differences alone.
+  - How a game feels has no pass or fail: the agent gives images and curves, a person judges.
 - **How to test.** `scripts/check.sh`; `cargo test -p open-world`; the private repository's own checks.
 - **Measured.** Every figure of the zone, taken again at the move: none changes.
 - **From the owner.** The go for the new repository, and for what leaves this one.
@@ -503,6 +510,8 @@ beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may
    the library that holds it put to the owner first; one memory budget for every load and renderer; the
    cooked files that no source makes any more, removed.
 3. Systems declared, loops on every core, deferred changes, hooks, messages; the world's hour.
+   What is forgotten is told, with the file, the line and the fix, and fails a test: a system written and never declared, a query that never matches, a component type
+   that a file names and nobody registers, an asset asked for that no source makes (the owner, 2026-12-28).
 4. The save's file, in parts
    ([ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md)): written in the
    background, several saves, checkpoints, what is unknown kept, by the means that M6c.6a3 gives; a game
