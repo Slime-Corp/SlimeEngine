@@ -181,7 +181,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   A layout switched, and XKB's `NewKeyboardNotify` of a new keymap, reach no test against a server: the core protocol's keymap that the tests change gives one layout, and loading a keymap of two through XKB's `GetKbdByName` was not tried; XKB's state is translated by tests without a server.
   The scale is the X resources' `Xft.dpi`, one for the whole screen: a window moved to a display of another density keeps its scale.
   Where the server's focus follows the pointer, another client's grab of the pointer through XInput2 that ends over another window tells the window nothing: it stays told focused, and a modifier typed into the other window is told to it, until the pointer crosses its border again; no key reaches it meanwhile. Recorded rather than followed by asking the server where the pointer is, the owner's choice of 2026-11-20.
-  Followed by the owner's check by hand under Xwayland ([`PLAN.md`](checks-by-hand.md)); a scale per display with uwui's first stage, if a person asks for it.
+  Followed by the owner's check by hand under Xwayland ([`checks-by-hand.md`](checks-by-hand.md)); a scale per display with uwui's first stage, if a person asks for it.
 - **uwui's desktop host on Windows draws on the signal rather than just in time, unmeasured on a graphics card, may hold a covered window wrongly or late, reads its keys and pointers through calls not seen in CI, and runs in CI on one display without a GPU** ([ADR-0317](adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md), [ADR-0320](adr/0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md), [ADR-0322](adr/0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md)).
   The keys and the focus come from Windows' messages, touch and the pen from its pointer messages, since M6d.7c2 ([ADR-0318](adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md)): their translation is unit-tested, on every platform for the keys; Windows' order of a press's character messages, the time that AltGr's Control shares with the right Alt, `GetKeyState` at `WM_SETFOCUS` and after a modal loop, and that answering the pointer messages stops Windows' mouse messages of them are read in Microsoft's documents, not seen. CI types plain keys into the example and presses its F11; French's and the international layout's dead keys, AltGr, both Shift keys, Alt+Space, Alt+F4, F10 and the media keys were seen once on hosted machines ([H1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)), and no test keeps them; a touch screen, a pen, and Win+V, which Windows Server lacks, are checked by hand.
   Of two Shift keys held, the first let go is told released at the second's release, which Windows tells alone, or sooner at a turn where `GetKeyState` already finds it up.
@@ -212,18 +212,18 @@ names again first, since one of them may have settled it. Once answered, it goes
   A suspend to idle whose timekeeping keeps running, as without a driver of the processor's idle states, is not told: the kernel measures no sleep.
   A step of a runner's wall clock while `uwui-desktop`'s rest test watches wakes the loop once and fails that test, which has no retry; its message names the step.
   The host's call of `Session::resumed` in its turn, before the turn's inputs, is checked by review alone: no test drives the host on a fake platform (the item on `Handler::closing` below).
-  Followed by the owner's check by hand of a real suspend, deep and to idle, on Wayland and under Xwayland ([`PLAN.md`](checks-by-hand.md)).
+  Followed by the owner's check by hand of a real suspend, deep and to idle, on Wayland and under Xwayland ([`checks-by-hand.md`](checks-by-hand.md)).
 - **uwui's desktop host's X11 layer runs under Xvfb alone, with a software driver** ([ADR-0311](adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md)).
   Xvfb has no window manager and no display: the window's requests to a window manager, RandR's period and a GPU's driver presenting through Present run nowhere in CI.
   The images shown are matched to the images asked by their order, which holds only if the driver presents each image asked once, through Present (`crates/uwui-windowing/src/x11/frames.rs`); lavapipe copies its images without Present, and tells none.
   A present that never reaches the server, as one the driver refuses or drops as it makes its swap chain again, a resize being the likeliest moment, would shift every later image's time onto the image before its own, a refresh late, for the rest of the run; the host cannot tell such a present, since wgpu's present returns nothing. Forgetting the images asked at a resize was tried and dropped: a present still waiting in the server at a resize is told after it.
   Where a window manager names itself, the layer's own hint of filling the screen, written before the map, is told as the window's state until the manager writes its own; one that never does leaves it for good.
   The loop's read of libxcb's queue before it waits is checked by review alone: no test makes events arrive while a reply is awaited.
-  Followed by the owner's check by hand under Xwayland ([`PLAN.md`](checks-by-hand.md)).
+  Followed by the owner's check by hand under Xwayland ([`checks-by-hand.md`](checks-by-hand.md)).
 - **uwui's desktop host's frames drawn just in time are measured in a headless sway alone** ([ADR-0309](adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md)).
   Its margin, its prediction and the frames that miss are measured where wlroots' headless output composes on a timer, and composes a late image when it comes rather than at the next refresh as a display does.
   How a real compositor shows images composed while frames run and from idle, the lags that the host learns apart, is reasoned, not observed.
-  A real display, under a variable refresh too, is checked by hand on the owner's machine, the frames that missed counted in a trace ([`PLAN.md`](checks-by-hand.md)).
+  A real display, under a variable refresh too, is checked by hand on the owner's machine, the frames that missed counted in a trace ([`checks-by-hand.md`](checks-by-hand.md)).
 - **uwui's desktop host measures the display's period where the compositor tells none** ([ADR-0227](adr/0227-the-time-that-motion-reads.md)).
   Where `wp_presentation` tells a period of zero, the Wayland layer gives the current mode's period of the output that the image was in step with, since M6d.7e1a; where that output gives none either, as a virtual one may, the period is the median of the frame callbacks' gaps while frames follow each other, as before M6d.7a2c2 ([`compositors.md`](compositors.md)).
   Which headless compositor's output tells a mode is not recorded: the series' row tells the presentation's period alone.
@@ -236,17 +236,17 @@ names again first, since one of them may have settled it. Once answered, it goes
   What uwui draws is tested without a compositor (`uwui-render`'s `drawing` test). Followed by Yuna, asked for an option of tests that leaves the frame to the program.
   A tiled side has no margin, so no edge: a tiled window is resized from its shared side by the compositor's own means alone, where libadwaita keeps a transparent margin there.
   A floating panel's place is kept in the target's pixels, its margins included: it moves by the margins against the content as the window is maximized or restored.
-  The minimal tier's machine keeps the shadow, unmeasured; what the compositor pays to blend the margins, and the power, are unmeasured: they need a compositor on a real display, the owner's machine, out of service since 2026-12-12, then GNOME's by hand ([`PLAN.md`](checks-by-hand.md)).
+  The minimal tier's machine keeps the shadow, unmeasured; what the compositor pays to blend the margins, and the power, are unmeasured: they need a compositor on a real display, the owner's machine, out of service since 2026-12-12, then GNOME's by hand ([`checks-by-hand.md`](checks-by-hand.md)).
   The opaque region spares the compositor the window's inside.
   On Windows, uwui's bar lies within Windows' own frame ([ADR-0334](adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md)). A finger held on the button of maximizing is told to uwui alone: whether Windows would show Snap Layouts to it is not looked into, and the pen's and a finger's contact there are checked through injected ones alone. Snap Layouts are seen on CI's Windows Server 2025 alone, whose shell is Windows 11's: Windows 11 itself is unchecked. macOS's bar comes in uwui's layout at M6d.7d4.
   Windows 10's top, without DWM's visible border, is unchecked: CI's runner is Windows Server 2025, whose shell is Windows 11's.
   A maximized window's buttons stop short of the display's corner, by the bar's padding: a press in the corner itself falls on the caption, where Windows' own buttons reach it.
-  CI does not check an auto-hidden taskbar under a maximized window, a scale changed while maximized, the pen on the bar's caption, a menu closed by a press on the caption through the layer, or Narrator reading one bar: by hand ([`PLAN.md`](checks-by-hand.md)).
+  CI does not check an auto-hidden taskbar under a maximized window, a scale changed while maximized, the pen on the bar's caption, a menu closed by a press on the caption through the layer, or Narrator reading one bar: by hand ([`checks-by-hand.md`](checks-by-hand.md)).
   The buttons are fixed, minimize, maximize and close: the desktop's own layout, GNOME's `button-layout` read through the portal, waits for the desktop's settings, at uwui's first stage ([ADR-0380](adr/0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md)).
   Weston gives no window's menu, which a secondary click on the bar then does not show, and no cursor's shape over the edges.
   The bar's height is a constant of uwui's, `BAR_HEIGHT`, not a token of its themes: the host adds it to a window's size before the interface is styled.
   The bar's direction is the window's root's as the frame is first given; a root that changes its direction later leaves the buttons where they were.
-  A finger that moves a window is tested on the layer's records alone, not in the series, which gives no touch: by hand on the Deck ([`PLAN.md`](checks-by-hand.md)).
+  A finger that moves a window is tested on the layer's records alone, not in the series, which gives no touch: by hand on the Deck ([`checks-by-hand.md`](checks-by-hand.md)).
 - **uwui's desktop host gives Windows' input methods one place to compose and one box, and some of them were not tried** ([ADR-0389](adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)).
   A method that moves the caret alone, without an edit, moves nothing: no edit says it, and TSF is told the caret's place back.
   Whatever part of the text a method asks the place of, it is given the caret's box, or that of the clause being converted; it is told no character under a point of the screen, so that a method cannot be pointed at a word.
@@ -254,7 +254,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   TSF reads the text that the host tells, 4,000 bytes on each side of the selection: a method that would read further finds the text's end.
   What the program writes in a field while a method composes reaches the method once it ends: a completion that it offers meanwhile rests on the text before.
   A secret takes neither the emoji panel nor dictation, as in Windows' own fields.
-  Dictation, which needs a microphone, Microsoft's Bopomofo, which composes nothing on the hosted machine, in its Notepad either, a second screen and scales above 100 % were not tried: by hand ([`PLAN.md`](checks-by-hand.md)). Windows Terminal's contributors saw Bopomofo stop composing once another program had taken the keyboard in the middle of a composition: tried first.
+  Dictation, which needs a microphone, Microsoft's Bopomofo, which composes nothing on the hosted machine, in its Notepad either, a second screen and scales above 100 % were not tried: by hand ([`checks-by-hand.md`](checks-by-hand.md)). Windows Terminal's contributors saw Bopomofo stop composing once another program had taken the keyboard in the middle of a composition: tried first.
   Until TSF hears that the keyboard is the program's, a moment after the first field that takes text, no method has the keys: a word typed in another field within that time stays in Latin letters.
   Where a program put its thread in COM's apartment of several threads, no method writes, and the log alone says it.
   No test reads a clause that a method marks by its look, which TSF refuses to a method that a test plays: seen with Microsoft's Japanese one, by the log and by the thicker line.
@@ -1107,7 +1107,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   The engine holds the pointer's last move until another event or the frame: what the editor's viewport measures along the path, a drag's threshold and an orbit's length, sees one move for each frame, so a move out and back within a frame counts for nothing.
   A host that gives every move pays a hit test for each.
   The outputs tell the window only what changed since the run last read them: a presentation must give the same interface at every call once it gave one (`Presentation::ui`), or the window keeps the cursor and the input method that the interface asked before; no presentation gives another, and the contract stays until one does ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md)).
-  The cost of a move on the lowest machine that the quality bar names is not measured: that machine is not set up yet ([`PLAN.md`](checks-by-hand.md)).
+  The cost of a move on the lowest machine that the quality bar names is not measured: that machine is not set up yet ([`checks-by-hand.md`](checks-by-hand.md)).
   The moves between two frames, the wheel's phase, a field's purpose but a secret's, the pointer's entering and whether the cursor shows are not built: no code reads them.
   The kinds of a point came at M6d.7e2a ([ADR-0326](adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md)).
   A question over a field of 4,000 bytes whose long word follows text of two directions costs about 0.2 ms, ten times as much as over one direction, the character at a point included; the cause, found neither in uwui nor yet in parley, is not known ([`measurements.md`](measurements.md#m6d5c2-the-clipboard-and-the-hosts-questions)).
@@ -1206,7 +1206,7 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Shortcuts on macOS are written in part by Apple's rules, and checked by no machine** ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   A chord's modifiers, and Escape, Tab, Delete, Return and the arrows, show as Apple's symbols; Apple's pages give none for Forward Delete, Page Up and Down, Home, End, Space and the function keys, which show by their names, `⌘PageUp`.
   A text field reads macOS's keys of ⌘ and Option, not those of Control, as Control and A to a line's start.
-  CI's Mac runs their tests, which press no key of a window; followed by the owner's check on macOS ([`PLAN.md`](checks-by-hand.md)).
+  CI's Mac runs their tests, which press no key of a window; followed by the owner's check on macOS ([`checks-by-hand.md`](checks-by-hand.md)).
 - **A build for the web holds the paths of the machine that built it.**
   The probe's module holds some 160 absolute paths, of `cargo`'s registry under the home folder and of the repository, where a panic's place is written: a package for the web built on a person's machine would publish their user name.
   Nothing remaps them (`--remap-path-prefix`); followed at uwui's packaging for the web, before a package is published.
@@ -1278,7 +1278,7 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
 - **Masked foliage loses its coverage in its smaller mip levels** (G30, medium; Stage 9a).
   The cooker averages alpha from one level to the next: the share of texels above the cutoff falls in the levels drawn far away, down to none, and trees fade in the distance.
   Preserving coverage per level for textures that a masked material reads is to do before large exteriors.
-- **Between two fixed steps, the children of a turning parent cut the arc's chord while their siblings stay on it** (G38, low; [M7.8](plan/m7.6.md), part 2).
+- **Between two fixed steps, the children of a turning parent cut the arc's chord while their siblings stay on it** (G38, low; [M7.8](plan/m7.8.md), part 2).
   A child moved by its parent is drawn in a straight line between its two positions.
   Interpolating through the hierarchy is to decide before skeletal animation turns many hierarchies.
 - **A camera target farther than about 2 × 10¹⁹ m draws nothing, without a message** (G44, low; later): `view_from_eye` squares the direction in `f32`.
@@ -1480,7 +1480,7 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
   Decided, not built: followed at [M6c.L](plan/m6c.l.md), and at the owner's trial, [Checkpoint B](plan/checkpoint-b.md).
 - **A level's file written by another program leaves the editor with no way on.**
   Writing the level is refused from then on (`Level::write`, `crates/slime-editor/src/level.rs`), so that nothing is lost, but neither version can be chosen in the editor; after a restart, `--discard` alone opens the level, the steps not written set aside.
-  An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.12.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md), [Stage 7](plan/m7.12.md)).
+  An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.17.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)).
 - **`uwui-channel` does not warn of a closed public enumeration,** as the [rule on uwui's errors](rules/uwui/errors.md) asks and its other crates do: `#![warn(clippy::exhaustive_enums)]` is missing from `crates/uwui-channel/src/lib.rs`.
   `Notice`, which `Client::connect_with` hands out, is closed there without saying why.
   Followed by [M6d.11a](plan/m6d.11a.md).

@@ -61,10 +61,10 @@ mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's d
   0.31 on Wayland, where the editor imports through its dialogs until then.
   ([ADR-0132](../../adr/0132-the-engines-ui-framework.md))
 - **A dialog to save a file under another name** opens the same way, at
-  [M6c.6](../../plan/m6c.6a2b.md).
+  [M6c.6b](../../plan/m6c.6b.md).
   ([ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 - **Gamepads** come from a library apart, since winit gives none: put to the owner at
-  [M7.7](../../plan/m7.6.md).
+  [M7.7](../../plan/m7.7.md).
   ([ADR-0011](../../adr/0011-windowing-with-winit.md),
   [ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
 

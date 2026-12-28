@@ -36,9 +36,11 @@ PATH_LIKE = re.compile(r"^(?![~$/])[\w.@-]+(?:/[\w.@*-]+)+/?$")
 def tracked(root):
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=root, capture_output=True, check=True, text=True,
-    ).stdout
-    return [name for name in listed.split("\0") if name and (root / name).is_file()]
+        cwd=root, capture_output=True, text=True,
+    )
+    if listed.returncode:
+        sys.exit(f"the repository's files are asked to Git, which says: {listed.stderr.strip()}")
+    return [name for name in listed.stdout.split("\0") if name and (root / name).is_file()]
 
 
 def words_of(root, files):

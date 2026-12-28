@@ -87,7 +87,7 @@ design, an ADR or a change of direction. What each system must reach is on [anot
   under the engine's licence, its assets still under CC0, and resumes when the engine is ready, as a client from outside.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 - **The realistic open world is played in the first and the third person,** changed at any moment, from
-  [M7.9](../../plan/m7.6.md). Both are one body and one simulation: aim comes from the input, never
+  [M7.9](../../plan/m7.9.md). Both are one body and one simulation: aim comes from the input, never
   from the view, which changes the camera and what is drawn. A game may offer one view alone.
   ([ADR-0346](../../adr/0346-three-games-lead-realistic-in-two-views-stylised-action-2d-a-minute-of-play-for-the-others.md))
 - **The first game sold is the 2D test game,** around Stage 9b, after [its free demo](stages.md). Its code is public, under MIT-0;

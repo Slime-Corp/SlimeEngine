@@ -81,7 +81,7 @@ The crates concerned are `slime-cook`, `slime-assets`, `slime-render` and `slime
   queue overflows, and poll where its notifications fail. Until then, `slime-cook watch` polls.
   ([ADR-0155](../../adr/0155-the-editors-design.md))
 - **The editor follows the prefabs that change on disk,** at
-  [M6c.6a3](../../plan/m6c.6a2b.md). Until then, it keeps them as it opened them.
+  [M6c.6a3](../../plan/m6c.6a3.md). Until then, it keeps them as it opened them.
 - **A reload ends a recording** of the run, at [M7.2b3](../../plan/m7.2b3.md).
   ([ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md))
 - **The world updated in place,** its handles kept, at Stage 8, with the reload of scripts. It must give the world that a

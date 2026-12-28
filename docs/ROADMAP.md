@@ -431,6 +431,26 @@ Direction only. None of this is planned work until Stage 11 is reached.
 - **Visual scripting** of every logic. Node graph → IR → VM or native code, once reflection, scripting and undo/redo are mature. The graphs of each domain, dialogue, animation, materials, sound, characters' AI, come with their stages (ADR-0209).
 - **Research track.** Paper → prototype → benchmark → production evaluation → merge.
 
+## What each system to come needs
+
+What the stages' order rests on, for the systems that are not built. [`ARCHITECTURE.md`](ARCHITECTURE.md#who-may-depend-on-whom) says who depends on whom today.
+
+| System | Needs |
+|---|---|
+| Physics, sound, animation, navigation | The world |
+| Riding | Physics, animation, input actions |
+| Performances of characters | Animation, sound |
+| AI of characters | The world, navigation |
+| Interfaces of games | The renderer, input actions, uwui |
+| Destruction | Physics, the world, navigation |
+| Dialogue and quests | The world, serialization |
+| Plugins, the C ABI, scripting | Reflection, boundaries of modules that stay stable |
+| Visual scripting | Scripting, reflection, undo and redo |
+| Material graph | The renderer, reflection, uwui |
+| Procedural generation | The world, assets, the task pool |
+| Streaming | The world, assets, the task pool, the profiler |
+| Networking | Reflection, serialization, the world, running without a window |
+
 ## Release map
 
 | Version | Stage | Content |

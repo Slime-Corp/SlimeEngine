@@ -493,7 +493,7 @@ scripts/measure.sh "<milestone>, <GPU>" >> docs/measurements.md
 ```
 
 [`scripts/compile-times.sh`](scripts/compile-times.sh) times the steps of compiling that the
-quality bar's budgets name ([`docs/ROADMAP.md`](docs/quality-bar.md#budgets)), at each milestone: the
+quality bar's budgets name ([`docs/quality-bar.md`](docs/quality-bar.md#budgets)), at each milestone: the
 workspace from nothing, a function's body changed in a game or an engine crate and built for an
 editor and the game that its Play builds, a public function added, a game built for shipping. It
 builds a copy of the working tree, prints a table of medians and ranges with the crates that each

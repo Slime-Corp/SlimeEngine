@@ -91,7 +91,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
   the game's materials, interfaces in the world, 3D in an interface, the game's time, its pause and its slowing. Until then, no
   part of an interface follows a game's clock. The end of uwui's Stage 2 confirms the choice on a HUD and a pause menu,
   [measured](../../uwui-needs.md#the-measure-of-games-interfaces). If they fail, and uwui cannot take the fix as a general need,
-  games' interfaces get a framework of their own. The layer comes at [M7.13](../../plan/m7.12.md). At Stage 11, a visual editor of the engine's own makes them, over uwui's format
+  games' interfaces get a framework of their own. The layer comes at [M7.13](../../plan/m7.13.md). At Stage 11, a visual editor of the engine's own makes them, over uwui's format
   of layouts, which agents write too.
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md),
   [ADR-0251](../../adr/0251-the-engines-host-clock-and-its-times.md),

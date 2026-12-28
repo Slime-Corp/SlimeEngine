@@ -57,7 +57,7 @@ its style sheets, its fonts with their icons.
 - **uwui takes in one look, its own; every other belongs to its program:** the editor's to the engine, Material 3
   Expressive to Opium, in a crate of its own. Glass is a [material](motion.md) of uwui's, which any program lays on its
   panels; no theme is named so. ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
-- **Until [M6d.11](../../plan/m6d.11b.md), [the editor's](../engine/editor-look.md) is still in uwui,**
+- **Until [M6d.11a](../../plan/m6d.11a.md), [the editor's](../engine/editor-look.md) is still in uwui,**
   `uwui::look`, behind the feature `editor-look`.
   ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
 

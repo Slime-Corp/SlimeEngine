@@ -4,7 +4,7 @@ Concerns: `crates/uwui`, `scripts/check.sh`, `.github/workflows`
 
 Which rules a change of uwui's code follows, how it is checked on macOS, and what the rules, the documents and the decisions of
 [uwui's own repository](public.md) are to be once its code moves there from the engine's, at
-[M6d.11](../../plan/m6d.11b.md).
+[M6d.11b](../../plan/m6d.11b.md).
 
 ## Its rules
 

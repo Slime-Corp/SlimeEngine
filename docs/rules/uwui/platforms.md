@@ -105,7 +105,7 @@ concerns every crate of uwui's and every application on it. The engine and its g
   draws it. The report of iOS's trial says first, on paper, how.
   ([ADR-0233](../../adr/0233-uwuis-platforms-apples-chips-ios-and-the-tvs.md))
 
-### At the move, [M6d.11](../../plan/m6d.11b.md)
+### At the move, [M6d.11b](../../plan/m6d.11b.md)
 
 - **`scripts/check.sh` holds the page of platforms:** it refuses a fifth word, and an available cell whose test no longer
   exists. The rows of [the compositors' table](../../compositors.md) on uwui's host join the page, compared by a script as

@@ -64,7 +64,7 @@ decided and drawn, not built.
 
 ## Not built yet
 
-[M6d.11](../../plan/m6d.11b.md) moves today's look out of uwui, into a crate of the engine's
+[M6d.11a](../../plan/m6d.11a.md) moves today's look out of uwui, into a crate of the engine's
 ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md)). Then
 [M6c.L](../../plan/m6c.l.md), with [the editor's port](following.md) onto uwui, builds what follows, unless a rule
 says otherwise.

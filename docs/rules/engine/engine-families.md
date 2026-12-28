@@ -82,7 +82,7 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
 
 ## Not built yet
 
-- **More ways to play, at Stage 7** ([M7.15](../../plan/m7.12.md)): an agent sends the mouse, a gamepad and text,
+- **More ways to play, at Stage 7** ([M7.15](../../plan/m7.15.md)): an agent sends the mouse, a gamepad and text,
   records images in sequence and sound, and reads a trace. Until then, it sends keys, and uses an interface by its elements.
   ([ADR-0349](../../adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md))
 - **The same run played again:** a game played without a window, from a seed, then again exactly the same.

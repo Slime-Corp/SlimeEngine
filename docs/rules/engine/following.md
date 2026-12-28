@@ -18,7 +18,7 @@ made; and when the engine moves onto a newer uwui. For whoever changes the engin
 
 ### From the move on
 
-All of it comes at [M6d.11](../../plan/m6d.11b.md), when uwui's code leaves this repository. Until then its crates are
+All of it comes at [M6d.11b](../../plan/m6d.11b.md), when uwui's code leaves this repository. Until then its crates are
 members of this workspace.
 
 - **Every ADR stays here, as history** (owner). uwui leaves with its pages of rules, which name an ADR by an absolute link. Split between the two

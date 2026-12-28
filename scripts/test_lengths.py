@@ -51,6 +51,10 @@ class Lengths(unittest.TestCase):
                 (root / name).write_text("fn f() {\n" + "\n" * 1000 + "}\n")
             self.assertEqual(lengths.too_long(root), {("src/long.rs", ""): [1002], ("src/long.rs", "f"): [1002]})
 
+    def test_outside_a_repository_what_git_says_is_told(self):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(SystemExit, "Git"):
+            lengths.too_long(Path(folder))
+
     def test_a_length_listed_may_only_fall(self):
         listed = lengths.read("# why\n1200 a.rs\n120 a.rs f\n150 a.rs f\n")
         self.assertEqual(lengths.read(lengths.written(listed)), listed)

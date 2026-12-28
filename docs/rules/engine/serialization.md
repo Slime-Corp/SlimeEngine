@@ -94,7 +94,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
 
 - **What a program does not know,** a component or a field, will be kept whole and written back, by the same means in
   two places: in the levels that the editor opens, at
-  [M6c.6a3](../../plan/m6c.6a2b.md), while a game goes on refusing the scene; and in
+  [M6c.6a3](../../plan/m6c.6a3.md), while a game goes on refusing the scene; and in
   saves, at [M7.6](../../plan/m7.6.md). Until then, the editor refuses such a level, and a
   save written again loses it. ([ADR-0155](../../adr/0155-the-editors-design.md),
   [ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))

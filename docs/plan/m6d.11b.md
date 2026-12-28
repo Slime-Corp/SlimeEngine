@@ -3,6 +3,7 @@
 Second half of the move, after [M6d.11a](m6d.11a.md).
 
 - **Goal.** uwui's code lives in its repository, and the engine depends on it.
+- **Its size** is judged on the list below as it starts: it is cut again, with the owner, if one session cannot hold it.
 - **Delivers.**
   - The history of uwui's files filtered from a clone by `git filter-repo`, following their former paths, merged into uwui's repository: checked for personal data,
     authored by the owner's identity alone, under MIT OR Apache-2.0 ([ADR-0214](../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)).

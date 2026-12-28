@@ -44,7 +44,7 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
   ([ADR-0089](../../adr/0089-scenes-and-prefabs.md))
 - **It says its layout,** `layout = 2`; a later one is refused. A file that says none is of layout 1, still read by
   games and the cooker, but refused if it holds a key of layout 2: a merge lost the line. The layout may still change
-  until [M6c.6a3](../../plan/m6c.6a2b.md) ends.
+  until [M6c.6a3](../../plan/m6c.6a3.md) ends.
   ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 - **Nothing converts a file unasked.** `slime-cook upgrade <directory>` does, comments kept, the new text compared
   with the old, each old file kept beside it. The editor refuses a level of layout 1 and names the command, until it
@@ -88,13 +88,13 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
 - **The editor refuses every move of a prefab's entity out of its place, and says why.** Today its operations refuse,
   most without a reason, and an agent's command passes. ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 - **What the program does not know, in a level,** at
-  [M6c.6a3](../../plan/m6c.6a2b.md): the editor opens the level, shows it as
+  [M6c.6a3](../../plan/m6c.6a3.md): the editor opens the level, shows it as
   unknown, and writes its text back byte for byte, by the means that
   [saves will use](serialization.md#not-built-yet). A reference or a parent into what is missing is kept as text
   too: today, writing back loses it. ([ADR-0155](../../adr/0155-the-editors-design.md))
 - **A prefab opened in place,** from a level, at M6c.6a3, is written to its own file.
   ([ADR-0155](../../adr/0155-the-editors-design.md))
-- **A merge tool,** at [M6c.M](../../plan/m6c.6a2b.md): called by Git, it merges
+- **A merge tool,** at [M6c.M](../../plan/m6c.m.md): called by Git, it merges
   two edits of a level by entity and component. Until then, a merge can go wrong where two branches add at one place.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md),
   [ADR-0362](../../adr/0362-levels-of-several-files.md))

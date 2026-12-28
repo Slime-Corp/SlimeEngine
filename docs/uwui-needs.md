@@ -10,7 +10,7 @@ the engine builds on them.
 It comes from two sources:
 
 - what the editor and the game draw with uwui today, in this repository, and the plan of the
-  editor's last milestones ([`stage-6c.md`](PLAN.md));
+  editor's last milestones ([`PLAN.md`](PLAN.md));
 - the owner's interview of 2026-11-07 on what the engine is to become
   ([ADR-0207](adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0208](adr/0208-the-engines-promises-and-systems.md),

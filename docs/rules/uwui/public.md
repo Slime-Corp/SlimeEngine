@@ -12,7 +12,7 @@ lives, on which terms, what its crates are called, and what waits for its *publi
 - **uwui has a repository of its own,** [`Slime-Corp/uwui`](https://github.com/Slime-Corp/uwui), public but not announced. It holds
   what is uwui's alone: its licences, its rules for agents, its roadmap with its quality bar, its open decisions.
   ([ADR-0197](../../adr/0197-uwuis-repository-public-from-now.md))
-- **Its code and its decisions are here until the move,** [M6d.11](../../plan/m6d.11b.md). A fact is in one repository, and
+- **Its code and its decisions are here until the move,** [M6d.11b](../../plan/m6d.11b.md). A fact is in one repository, and
   the other links to it: uwui's direction and quality bar there, the milestones that change both sides here.
   ([ADR-0197](../../adr/0197-uwuis-repository-public-from-now.md))
 

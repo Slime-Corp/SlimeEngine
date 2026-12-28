@@ -42,6 +42,8 @@ class Pages(unittest.TestCase):
     def test_a_page_too_long_or_without_a_rule_is_refused(self):
         self.assertTrue(self.problems(PAGE + "word " * 1200))
         self.assertTrue(self.problems(PAGE.replace("- **", "")))
+        # A topic all of whose rules are still to build has its page too.
+        self.assertEqual(self.problems(PAGE.replace("- **A hidden", "**A hidden")), [])
 
     def test_the_pages_of_a_file_are_found(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -71,6 +73,10 @@ class Pages(unittest.TestCase):
             (root / "AGENTS.md").write_text("line\n" * 121)
             (root / "docs/PLAN.md").write_text("word " * 1501)
             self.assertEqual(len(rules.too_long(root)), 2)
+
+    def test_outside_a_repository_what_git_says_is_told(self):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(SystemExit, "Git"):
+            rules.tracked(Path(folder))
 
     def test_files_not_added_yet_count_and_ignored_ones_do_not(self):
         with tempfile.TemporaryDirectory() as folder:

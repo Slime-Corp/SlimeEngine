@@ -101,9 +101,11 @@ def lengths(text):
 def too_long(root):
     """What is too long in the repository `root`: `{(path, function or ""): lines}`, a list for the functions of one name, the longest first."""
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.rs"],
-                            cwd=root, capture_output=True, check=True, text=True).stdout
+                            cwd=root, capture_output=True, text=True)
+    if listed.returncode:
+        sys.exit(f"the repository's files are asked to Git, which says: {listed.stderr.strip()}")
     found = {}
-    for path in filter(None, listed.split("\0")):
+    for path in filter(None, listed.stdout.split("\0")):
         if TESTS.search(path) or not (root / path).is_file():
             continue
         lines, functions = lengths((root / path).read_text(encoding="utf-8"))

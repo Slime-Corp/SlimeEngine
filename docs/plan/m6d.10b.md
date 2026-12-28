@@ -3,6 +3,8 @@
 In uwui's repository, after M6d.11 and before M6d.12, its decisions written on uwui's pages of rules.
 
 - **Goal.** uwui's Stage 1 is cut into milestones on E1's figures, Stage 6d's exit. Builds nothing.
+- **It does not change alone what left:** which crates, their names, uwui's CI. A decision that would goes back to the owner before M6d.10b goes on, and is made as a
+  change of uwui's repository.
 - **Decided before it,** by uwui's design session of 2026-12-24, with the owner: uwui's stages, their
   order, their exits and what the 1.0 freezes
   ([ADR-0354](../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)); its platforms, what waits and what is
@@ -82,7 +84,8 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
     reference. It shows large differences alone. The bench against the rivals stays at the launch.
   - Refused: the first four without the bench, a guess left unchecked; the plan as it was; a language or a markup of its own for agents, a whole manual given at once, and a skill as
     the only carrier, which agents often do not open.
-- **To settle with it.** A channel's capacity, and its messages told apart, last value, kept events, large changes in parts
+- **To settle with it.** What the web changes to the rules on [uwui's tasks and threads](../rules/uwui/state.md)
+  ([ADR-0220](../adr/0220-the-roadmap-reshaped-by-the-market.md)). A channel's capacity, and its messages told apart, last value, kept events, large changes in parts
   ([ADR-0211](../adr/0211-the-executor-and-other-threads-through-channels.md)). Whether a view's durable state is keyed apart from its path; the themes' parts tried on hard components;
   few concepts to start with; early trials of mobile and web life cycles. The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on

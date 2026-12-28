@@ -48,7 +48,7 @@ characters' bodies have [pages of their own](#see-also).
 
 ### Sound, fights, characters
 
-- **Sound is the engine's own, and complete.** Music follows the action, from [M7.11](../../plan/m7.6.md);
+- **Sound is the engine's own, and complete.** Music follows the action, from [M7.11](../../plan/m7.11.md);
   a graph makes sounds by procedure, which no milestone holds yet. Bridges to FMOD and Wwise are optional crates.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
 - **Each animation has a track of combat,** at Stage 9b: a blow's start, its active frames and its recovery, the zones that hit, when it

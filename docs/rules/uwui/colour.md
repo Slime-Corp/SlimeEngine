@@ -28,7 +28,7 @@ A colour's numbers have two meanings: *encoded* by sRGB's curve, as design tools
 
 ### uwui's own colour
 
-It is built at [M6d.11](../../plan/m6d.11b.md), before uwui's code leaves for its own repository, so that it leaves free
+It is built at [M6d.11a](../../plan/m6d.11a.md), before uwui's code leaves for its own repository, so that it leaves free
 of the engine's crates.
 
 - **One type, `Color`, its fields private.** It is made from and read as numbers that each function names, encoded or linear,

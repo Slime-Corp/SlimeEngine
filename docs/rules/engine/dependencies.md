@@ -85,7 +85,7 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 
 ## Not built yet
 
-- **`deny.toml` allows one source from git, uwui's repository,** from [M6d.11](../../plan/m6d.11b.md) on, when uwui's code
+- **`deny.toml` allows one source from git, uwui's repository,** from [M6d.11b](../../plan/m6d.11b.md) on, when uwui's code
   leaves this one: [the engine names it by one exact commit](following.md).
   ([ADR-0276](../../adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md))
 

@@ -59,7 +59,7 @@ Each step is [signed by its author](editor-journal.md#who-made-each-step): the p
 
 ## Not built yet
 
-All at [M7.17](../../plan/m7.12.md), after 0.7, but the last rule.
+All at [M7.17](../../plan/m7.17.md), after 0.7, but the last rule.
 
 - **A file of the open level that another program writes** is told as soon as it happens, and asked about: *Take the file's*, or
   *Keep mine*. What is not taken is set aside beside the file, and the message says where. Until then, the editor refuses to write

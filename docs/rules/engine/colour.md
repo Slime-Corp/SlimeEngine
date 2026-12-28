@@ -27,7 +27,7 @@ user-interface library, gets for itself. The type is `slime_color::LinearColor`.
 
 ## Not built yet
 
-All of it comes at [M6d.11](../../plan/m6d.11b.md), when uwui moves to its own repository. Until then, uwui's
+All of it comes at [M6d.11a](../../plan/m6d.11a.md), before uwui moves to its own repository. Until then, uwui's
 crates use `LinearColor` too.
 
 - **`slime-color` stays in the engine,** and uwui gets [a colour of its own](../uwui/colour.md): after the move, the crates that

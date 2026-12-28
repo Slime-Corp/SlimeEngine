@@ -41,7 +41,7 @@ may panic is written. What is an error and what is a panic is on [the page of er
   performance target that a measurement shows safe code cannot meet; in a measuring tool that neither the engine nor its games
   ship. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md), [ADR-0186](../../adr/0186-counters-and-ratios-in-ci.md))
 - **The first `unsafe` of a crate that has none** is an architecture decision: ask the owner first.
-  `grep -rl unsafe_code crates/*/src` lists those that hold some.
+  `grep -rl unsafe_code --include=*.rs crates benches` lists those that hold some.
   ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
 - **It is denied by default, and opened on the smallest possible item,** with `#[expect(unsafe_code, reason = "…")]`, never for a
   whole crate. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))

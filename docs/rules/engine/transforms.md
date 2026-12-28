@@ -59,7 +59,7 @@ What is drawn between two steps is on [the page of time](time.md).
 
 ## Not built yet
 
-- **A skeleton is not made of entities,** at [M7.10](../../plan/m7.6.md). Its pose is one
+- **A skeleton is not made of entities,** at [M7.10](../../plan/m7.10.md). Its pose is one
   component of flat arrays, [never saved](saves.md#not-built-yet), and the importer keeps the skeleton with the entity
   of its mesh: an entity for each bone would cost a crowd hundreds of megabytes of memory. Until then, the importer warns
   that it leaves a file's skins out, and each node stays an entity.

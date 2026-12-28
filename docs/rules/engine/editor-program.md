@@ -89,7 +89,7 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
 - **Texts through tables of translation,** so that a translation stays possible, from Stage 6c's next panels on, which wait for
   [the editor's port](following.md). The editor speaks English alone; until then, its texts are plain strings.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
-- **A level saved under another name,** at [M6c.6](../../plan/m6c.6a2b.md), gets an asset ID
+- **A level saved under another name,** at [M6c.6b](../../plan/m6c.6b.md), gets an asset ID
   and identities of its own. ([ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))
 - **A game's own editing tools,** an inspector or a handle in the view, come with
   [Stage 8](../../ROADMAP.md#stage-8--extensibility--09)'s plugins. A game's types exported as data wait for their first user:

@@ -93,7 +93,7 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
   before [Stage 7](../../PLAN.md)'s criteria are judged (M7.16).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
-- **When uwui's code leaves,** at [M6d.11](../../plan/m6d.11b.md), the benchmarks that need its crates alone
+- **When uwui's code leaves,** at [M6d.11b](../../plan/m6d.11b.md), the benchmarks that need its crates alone
   leave with their counters; one that mixes both sides is split; those that draw through the engine stay, and judge the
   engine's own interface. The [scenarios of architecture and stability](../../quality-bar.md#architecture-and-stability)
   follow the code that they judge. From then on, the engine measures its own budgets again each time it takes a new

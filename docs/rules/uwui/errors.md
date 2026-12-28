@@ -80,7 +80,7 @@ repository with uwui, follow the same rules.
 - **How uwui's errors are written,** derived with `thiserror` or by hand, is set at
   [M6d.10b](../../plan/m6d.10b.md). Until then they are derived, but in `uwui-kdl`, which
   depends on nothing; some others are written by hand: [known debt](../../debt.md). `uwui-types`, the crate of shared types
-  that [M6d.11](../../plan/m6d.11b.md) makes, writes its own by hand.
+  that [M6d.11a](../../plan/m6d.11a.md) makes, writes its own by hand.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md),
   [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 - **A panic in a widget is caught by the host, never by uwui,** with uwui's first stage. The interface, a `Ui`, is then only

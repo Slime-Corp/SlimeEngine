@@ -72,7 +72,7 @@ How files, saves and tools name an entity of `slime-world`, and what happens whe
 
 ## Not built yet
 
-The first three come with [M6c.6b](../../plan/m6c.6a2b.md).
+The first three come with [M6c.6b](../../plan/m6c.6b.md).
 
 - **`EntityRef`,** a reference to an entity of any scene, holds its target's identity and finds its handle when the
   target is loaded. A missing target never clears it: it waits, and a game asks whether the target is there. `Entity`
