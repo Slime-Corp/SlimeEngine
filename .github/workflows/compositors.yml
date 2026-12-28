@@ -16,7 +16,7 @@ concurrency:
 on:
   push:
     branches: [main]
-    paths: &paths
+    paths:
       - "crates/slime-platform/**"
       - "crates/slime-app/**"
       - "crates/uwui-desktop/**"
@@ -38,8 +38,8 @@ on:
       - "docs/compositors.md"
       - ".github/workflows/compositors.yml"
       - ".github/actions/nix-shell/**"
-  pull_request:
-    paths: *paths
+  # On a pull request, ci.yml calls it, where one of these paths changes.
+  workflow_call:
   # Every Wednesday at 06:41 UTC, apart from CI's weekly run: a regression of one compositor in a
   # change that these paths do not watch waits a week at most. Off the hour, when GitHub delays
   # scheduled runs.

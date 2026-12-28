@@ -1,8 +1,9 @@
 # Runs the automated checks on each push to main, on each pull request,
 # and once a week on main, on Linux and on Windows (docs/adr/0015-platforms-and-ci.md), and uwui's
 # tests on macOS (docs/adr/0173-the-platforms-of-applications.md), but for a change of documentation
-# alone, which docs.yml checks. Actions are pinned to commit SHAs, with the release they correspond
-# to in a comment.
+# alone, which docs.yml checks. On a pull request, it calls docs.yml and compositors.yml where they are
+# needed, so that its last job, `all checks`, speaks for every check: GitHub merges nothing into main
+# without it. Actions are pinned to commit SHAs, with the release they correspond to in a comment.
 name: CI
 
 # A new push to the same branch supersedes the run in progress, the weekly run included.
@@ -10,15 +11,16 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# A change of Markdown files outside the crates alone runs none of it: the `docs` workflow checks
-# their links (docs/adr/0188-a-light-check-for-documentation.md). The crates' READMEs are their
-# rustdoc, whose code runs as tests: a change of them runs every check.
+# A change of Markdown files outside the crates alone runs none of the jobs that build: the `docs`
+# workflow checks their links (docs/adr/0188-a-light-check-for-documentation.md). The crates' READMEs
+# are their rustdoc, whose code runs as tests: a change of them runs every check. A pull request has no
+# filter here, since GitHub would wait without end for a check that a filter kept from starting: the
+# job `changes` filters.
 on:
   push:
     branches: [main]
     paths: ["**", "!**.md", "crates/**"]
   pull_request:
-    paths: ["**", "!**.md", "crates/**"]
   # Every Monday at 06:17 UTC, without a push: a project at rest still learns of new advisories
   # against its dependencies (cargo deny) and of changes to CI's environment. Off the hour, when
   # GitHub delays scheduled runs.
@@ -29,6 +31,49 @@ permissions:
   contents: read
 
 jobs:
+  # What a pull request changes, by the filters that a push to main follows: `code`, anything but
+  # documents, and `compositors`, what compositors.yml watches, read there. Its commit is GitHub's
+  # merge of the pull request, whose first parent is main.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+      compositors: ${{ steps.changes.outputs.compositors }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: changes
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            printf 'code=true\ncompositors=false\n' | tee -a "$GITHUB_OUTPUT"
+            exit
+          fi
+          # Whether files of these paths changed; a Git that fails stops the job, and is not a "no".
+          changed() {
+            local files
+            files=$(git diff --name-only HEAD^1 HEAD -- "$@") || exit 1
+            if [ -n "$files" ]; then echo true; else echo false; fi
+          }
+          mapfile -t watched < <(yq '.on.push.paths[] | ":(glob)" + .' .github/workflows/compositors.yml)
+          [ "${#watched[@]}" -gt 0 ]
+          code=$(changed . ':(exclude,glob)**/*.md')
+          [ "$code" = true ] || code=$(changed crates)
+          compositors=$(changed "${watched[@]}")
+          printf 'code=%s\ncompositors=%s\n' "$code" "$compositors" | tee -a "$GITHUB_OUTPUT"
+
+  # The documents of a change that holds nothing else; the `lint` job checks those of every other.
+  documents:
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    uses: ./.github/workflows/docs.yml
+
+  compositors:
+    needs: changes
+    if: needs.changes.outputs.compositors == 'true'
+    uses: ./.github/workflows/compositors.yml
+
   # Every check, in the same Nix shell that contributors use: a local run of scripts/check.sh does
   # what these seven jobs do together (docs/adr/0007-documentation-tooling-and-ci.md), but the
   # headless job's clock set
@@ -45,6 +90,8 @@ jobs:
   # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md), and `uwui`, uwui's
   # crates built and tested without a file of the engine's, as they leave for their repository.
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -111,6 +158,8 @@ jobs:
   # without a graphics card (docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md);
   # `windows-release` runs clippy and builds the programs that CI publishes.
   windows:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -294,6 +343,8 @@ jobs:
   # uwui-render's tests are `macos-metal`'s, below, so that each job keeps within the owner's 20 minutes.
   # Clippy for macOS runs in the Linux `lint` job.
   macos:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 30
     steps:
@@ -325,6 +376,8 @@ jobs:
   # What uwui draws with Metal (ADR-0400), checked by Metal's validation, on the same machines as
   # `macos`: all the tests of uwui-render, then what its desktop host asks of Metal.
   macos-metal:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 30
     steps:
@@ -387,6 +440,8 @@ jobs:
   # after others are let go of, from one thread too (https://github.com/athei/mtld3d/issues/477): one
   # test at a time makes fewer of them in the same time.
   macos-intel:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
@@ -407,6 +462,8 @@ jobs:
 
   # Clippy on Windows, and the programs that CI publishes, built in release and run.
   windows-release:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-2025
     timeout-minutes: 45
     defaults:
@@ -486,3 +543,21 @@ jobs:
           path: target/windows/
           if-no-files-found: error
           retention-days: 14
+
+  # The one check that GitHub requires before a merge: it runs whatever the others did, and passes when
+  # none failed nor was cancelled. A job is skipped only where `changes` says so. A job that it does not
+  # wait for would be required by nobody: it refuses that too.
+  all:
+    name: all checks
+    needs: [changes, documents, compositors, check, windows, macos, macos-metal, macos-intel, windows-release]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          diff <(yq '.jobs | keys | .[]' .github/workflows/ci.yml | grep -vx all | sort) <(jq -r 'keys[]' <<< "$RESULTS" | sort)
+          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
