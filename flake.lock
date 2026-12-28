@@ -126,17 +126,17 @@
         "uwui": "uwui"
       },
       "locked": {
-        "lastModified": 1798480448,
-        "narHash": "sha256-8mneT6f7YC548PwWQte5Tn84b/LQn6pRckUKF2td/Rs=",
+        "lastModified": 1798482109,
+        "narHash": "sha256-Icw8ChjeXmcsW/gRe2pturpnOB9F3oDwiB0aSNTBDBQ=",
         "owner": "Slime-Corp",
         "repo": "Yuna",
-        "rev": "b75c4f90c850966b3dda5f34fca3a1cb5bc8e225",
+        "rev": "0b0d52ee21455174be6e9ddec513cff44ad4184b",
         "type": "github"
       },
       "original": {
         "owner": "Slime-Corp",
         "repo": "Yuna",
-        "rev": "b75c4f90c850966b3dda5f34fca3a1cb5bc8e225",
+        "rev": "0b0d52ee21455174be6e9ddec513cff44ad4184b",
         "type": "github"
       }
     }
