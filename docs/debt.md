@@ -176,7 +176,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   No program changes `AppConfig::max_frame_rate`, 60 by default: on a display at 240 Hz, an input during motion waits for the next frame of that schedule.
   Its input to present in motion passes its budget of one frame ([`measurements.md`](measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)).
   The editor and applications are to draw at the display's rate: uwui's desktop host from Stage 6d, the editor at M6c.Q2f.
-- **An application on uwui rests on Wayland alone** ([measured at M6d.0b](measurements.md#m6d0b-a-program-on-uwuis-start-and-rest-measured-from-outside)).
+- **The rest of an application on uwui is measured on Wayland alone** ([measured at M6d.0b](measurements.md#m6d0b-a-program-on-uwuis-start-and-rest-measured-from-outside)).
   The `widgets` example, which [ADR-0180](adr/0180-one-canvas-and-the-frameworks-foundations.md) names, moves two progress bars without end and draws 60 frames a second.
   Since M6d.7a1, `uwui-desktop`'s `application` example is checked at rest in Yuna, sway, KWin and Mutter, none of its threads waking in 10 s ([`compositors.md`](compositors.md)).
   Its rest is measured on Wayland since M6d.7a2c1: no frame, no wake-up, no time on the processor ([`measurements.md`](measurements.md#m6d7a2c1-uwuis-desktop-host-measured)); on X11, it is checked under Xvfb since M6d.7b1, not measured, and Xwayland is checked by hand alone; on Windows, it is checked on CI's runner since M6d.7c1, each thread's cycles unchanged in 10 s, not measured.
@@ -632,7 +632,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   The script checks the names of its objects, not of their meshes.
   The cooker derives a mesh's ID from its name: a later change of the script that numbers a mesh otherwise changes the mesh's ID.
   Naming the meshes changes the export, and waits for the next release of the mirror.
-- **Blender's exports differ from one run to the next** (G55, low): the hero's, the lantern's on a machine with another number of threads, the four textures that Blender renders, and the sample scene's sphere.
+- **Blender's exports differ from one run to the next** (G55, low): the hero's, the four textures that Blender renders, and the sample scene's sphere.
   Blender computes the tangents of a mesh of more than 10 000 faces in parallel, in an order that changes.
   Its renders write their date and duration in the PNG files' text.
   Its UV sphere orders its faces otherwise in each process.
@@ -888,7 +888,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   The arrows move the selection only while a row holds the focus.
   A press of a row reads Ctrl and Shift as the frame finds them held, not as the press found them: a button's press carries no modifiers.
   No double click renames; F2 does.
-  No agent's session through the MCP server uses it; the window's tests read and use its elements as agents do.
+  An agent's session through the MCP server drops one of its rows and picks one, no more; the window's tests read and use its elements as agents do.
 - **Rearranging the hierarchy** ([ADR-0168](adr/0168-rearranging-the-hierarchy.md)).
   A drag shows where it drops, not what it carries.
   It drops on a row only, not below the last.
@@ -927,7 +927,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Each change of the world's structure copies the set of what is hidden four times, for the hierarchy, the level, its frame builder and its picker: a large subtree hidden, a terrain's, makes that a cost of each step.
   A drop onto what is hidden or locked is tested through its casts alone, not end to end; it waits for a [check by hand](checks-by-hand.md).
 - **Play** ([ADR-0164](adr/0164-play.md)).
-  A game that makes its library of scenes before `slime_app::run` starts its log, as *Hunna Wood* and the `world` example do, logs neither the scenes that Play gave nor a file of Play's directory that it left out.
+  A game that makes its library of scenes before `slime_app::run` starts its log, as the `world` example does, logs neither the scenes that Play gave nor a file of Play's directory that it left out.
   The console builds a label for each line that it keeps, 500 at most, again as lines come.
   It scrolls to the last line whenever lines come, even while the user reads older ones.
   *Hunna Wood* has no run without a window: an agent's editor without one plays it in a window all the same.
@@ -1040,7 +1040,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   A face whose colors are only of `COLR`'s second version, as some emoji fonts of systems, draws no color: swash draws the first version alone.
   A word wider than its box, on a line before the last one shown, overflows the box rather than being cut.
   The cache's memory is an estimate fitted once to a measurement, of texts not cut.
-  A hit copies its key, and fonts registered are never let go.
+  Fonts registered are never let go.
 - **The editor's window reads the system's list of fonts as it starts** (`Fonts::with_system_fonts`, [ADR-0133](adr/0133-font-files-under-the-open-font-license.md)).
   It falls back on them for the writing systems that the editor's look does not ship.
   fontconfig's list took some 55 to 75 ms on a Ryzen 7 5800X, measured once in a release build; the first text in a writing system found that way, some 4 ms more.
@@ -1094,7 +1094,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   The hover follows what a layout moved under a still pointer a frame late; the focus leaves an element disabled or hidden at the next frame.
   A layout of another script than the Latin one matches a chord of a letter by the key's place, and a chord of a digit or a sign by its meaning alone.
   The example `interface` scrolls its list with time, which the wheel does not move.
-  Touch comes later.
 - **Text edited** ([ADR-0145](adr/0145-text-edited.md)).
   A double or triple click selects no word or line, and the caret does not blink.
   A field of one line leaves the up and down arrows to the focus, and shows no bar of its own as its text scrolls.
@@ -1151,12 +1150,12 @@ names again first, since one of them may have settled it. Once answered, it goes
   The engine gives no root a clock of its own: no game's root runs on uwui yet, and the dev overlay and the editor follow the host's clock.
   A motion asks for every frame while it moves.
   Followed for uwui's desktop host at [M6d.7](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7--the-desktop-host-its-window-and-its-frames)'s parts, which read each platform's times and events' times (Wayland's pointer since M6d.7a1, its keyboard at M6d.7a2a and its frames since M6d.7a2c2, X11's pointer and frames since M6d.7b1, its keyboard at M6d.7b2, Windows at M6d.7c, macOS's mouse and frames since M6d.7d2a, its keyboard at M6d.7d3), the system's notice that it resumed with the time suspended (Linux since M6d.7b3, Windows at M6d.7c, macOS at M6d.7d3), and macOS's clock since M6d.7d2a ([ADR-0270](adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md)); for the engine, its frame's time at M6c.Q2f ([ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)); the layer of games' interfaces, which feeds a game's clock to its roots ([`uwui-needs.md`](uwui-needs.md#slimeengines-own)); uwui's first stage builds the caps of motion.
-- **Of the window's lifecycle, uwui hears the focus, and a resume from its desktop host on Linux alone** ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md), [ADR-0315](adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md)).
+- **Of the window's lifecycle, uwui hears the focus, and a resume from its desktop host alone** ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md), [ADR-0315](adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md)).
   The engine gives no resume, nor any host a suspend or low memory: winit 0.30 gives them on phones and the web alone, nowhere the engine runs; uwui's desktop host gives a resume through `Ui::resumed` since M6d.7b3.
   A target lost or made again is not given: nothing in uwui reads them yet. A target removed is, by `Ui::remove_target`, from uwui's desktop host since M6d.7e1a; the engine's target goes only as the run ends.
   Whether a target is covered is not given: nothing in uwui draws it otherwise; the engine holds a covered window's frames itself.
   The focus's loss ends a drag and Alt alone; a press of a button held as the focus left still presses it at the release that the platform makes.
-  Followed at M6d.7's parts: the system's notice of a resume on Windows and macOS (M6d.7c, M6d.7d3); for the engine, when it moves onto uwui's desktop host; a host on a phone for the rest.
+  Followed for the engine when it moves onto uwui's desktop host; by a host on a phone for the rest.
 - **A modal root reaches its own target alone, and the engine gives the pointer's moves of a frame as one** ([ADR-0253](adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md), [ADR-0256](adr/0256-each-root-on-its-target-each-target-its-input-the-active-target-m6d5c3-cut-in-two.md), [ADR-0258](adr/0258-each-target-its-frame-and-its-time-a-change-asks-for-its-targets-frame.md)).
   A modal root blocks its own target alone: a dialog in a window of its own, or panels torn off into windows, would need one that blocks a parent window or every window, which nothing reads yet.
   A target's record of its frames, its time and whether it holds a change, is kept until the target is removed (`Ui::remove_target`), which forgets it, its number refused from then on ([ADR-0324](adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md)).
@@ -1543,8 +1542,8 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **The same inputs do not give the same world on every machine.**
   *Hunna Wood*'s rules work in `f32` on the world's `f64` translations, and transforms compose their rotations in `f32` (`crates/slime-world/src/transform.rs`).
   Followed at [M7.2b2](plan/m7.2b2.md).
-- **Six public functions return their errors as text.**
-  Three of `slime-assets` and three of the editor's window return `Result<_, String>`, against [ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md); a caller cannot tell their cases apart.
+- **Four public functions return their errors as text.**
+  `SceneLight::check` in `slime-assets` and three of the editor's window return `Result<_, String>`, against [ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md); a caller cannot tell their cases apart.
   Followed by each milestone that touches one of them; a check once none is left.
 - **The cooker never removes what no source makes any more.**
   The directory of cooked data grows with every change of a source (`crates/slime-cook/src/cook.rs`).
@@ -1556,3 +1555,6 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **A level's file written by another program leaves the editor with no way on.**
   Writing the level is refused from then on (`Level::write`, `crates/slime-editor/src/level.rs`), so that nothing is lost, but neither version can be chosen in the editor; after a restart, `--discard` alone opens the level, the steps not written set aside.
   An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.12.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md), [Stage 7](plan/m7.12.md)).
+- **`uwui-channel` does not warn of a closed public enumeration,** as the [rule on uwui's errors](rules/uwui/errors.md) asks and its other crates do: `#![warn(clippy::exhaustive_enums)]` is missing from `crates/uwui-channel/src/lib.rs`.
+  `Notice`, which `Client::connect_with` hands out, is closed there without saying why.
+  Followed before uwui's crates move to their own repository.
