@@ -494,6 +494,9 @@ beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may
    slows one.
 7. The renderer's thread, decided by measure
    ([ADR-0111](adr/0111-the-frame-contract.md)).
+8. `Renderer` cut once, by data and not by pass, since one list of instances serves most passes: the list of what is drawn, the shadows, what a client draws, the
+   effects after the image, the pipelines. With it, on the world of a hundred thousand things, a frame that keeps what did not change: today each makes the whole again
+   on one thread, some 25 ms where 60 images a second leave 16.7. Before M7.10, which adds skinning (the owner, 2026-12-28).
 
 **M7.7 — Actions and gamepads.** `games/metroidvania` begins: a hero who is a box, a room, a lift, the
 engine's casts on boxes, in `slime-physics`.

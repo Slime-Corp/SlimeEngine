@@ -5817,6 +5817,8 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
     first put on pages; no ADR after 0410, the old ones kept as history, ADR-0410, `docs/rules/README.md` and `docs/adr/README.md` made to say so; the method's
     `scripts/rules.py` in the place of the check that asks an ADR of each rule; [`debt.md`](debt.md) sorted into what is paid, kept or dropped, the list of what
     is dropped shown to the owner before it goes; [`glossary.md`](glossary.md) and [`history.md`](history.md) removed, Git keeping them; `scripts/check.sh`, the closing review.
+  - Here too, a check of lengths: a file, its tests left out, or a function that is too long fails, but for those of today, listed, whose lengths may only fall. It
+    bounds a size, not the quality of a cut, which reviews judge.
   - After D1: a milestone that touches a topic checks its page first, ADRs in hand, and takes it off [the list](rules/README.md#pages-not-checked-yet). A rule that a test
     or the compiler holds leaves the page. No number of pages is aimed at.
   - [`measurements.md`](measurements.md) stays for now: it holds the calibration of the budgets, and the trial of physics that M7.5a's acceptance reads.
@@ -5904,6 +5906,26 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
 - **Done when.** Both repositories' CI are green; the editor draws as before, in its image tests;
   the budgets of both repositories are unchanged.
 - **Measured.** Both CIs' times; the engine's build time.
+
+### O1 — The editor's state, each part with one owner
+
+- **When.** After M6d.11, the owner's choice of 2026-12-28. The renderer waits for [M7.6](stage-7.md#what-follows-cut-when-it-begins), and what builds the elements of
+  `window.rs` for the editor's port onto uwui, which rewrites it.
+- **Goal.** A change to one part of the editor reads and touches that part alone.
+- **Why.** The rule "split when a milestone works in it" held nothing back: without tests, from 16 November to 28 December, `session.rs` went from 1,496 lines to
+  2,410, and `crates/slime-app/src/channel.rs` from 1,091 to 1,911. The session and the window share one `State` of 34 fields that either may change
+  (`crates/slime-editor/src/shared.rs`): methods moved to other files would leave that as it is.
+- **Delivers.** `State` cut by subject, such as the history, Play, the proposals, the user's files, the clipboard, each a type with private fields and one side that changes
+  it; then `Session` cut along the same lines. No behaviour changes.
+- **Done when.** The editor's tests, its image tests and its counters pass unchanged; no field of the shared state is written by both sides, or the exception is
+  written with its reason.
+
+### O2 — The development channel, a file for each family of requests
+
+- **When.** After M6d.11, beside O1 or after it.
+- **Delivers.** `DevChannel::reply` and `answer` made one line a request, each family answered in a file of its own; the matches stay exhaustive, so that the compiler
+  refuses a request forgotten. No registry: it would move that refusal to run time. No behaviour changes.
+- **Done when.** The channel's tests and `slime-mcp`'s pass unchanged; the budget of an answer holds.
 
 ### T1 — The tools, ready for agents that write scripts
 
