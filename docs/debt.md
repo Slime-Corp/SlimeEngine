@@ -1478,6 +1478,9 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
   A field is told from its panel by a shade alone, about 1.1 to 1, where 1.4.11 asks 3 to 1: the owner's choice; the theme of high contrast draws the edge.
   In the compact density, rows are 22 px high and fields 20, under the 24 px of 2.5.8; the balanced one, the default, meets it.
   Decided, not built: followed at [M6c.L](plan/m6c.l.md), and at the owner's trial, [Checkpoint B](plan/checkpoint-b.md).
+- **A level whose own file is a link inside its directory loses that link at the first save** (low).
+  The save puts a new file in the link's place (`crates/slime-editor/src/saving.rs`), and the steps made after it are not recovered at the next start. A link out of the directory is refused.
+  Followed by nothing: the editor makes no such link; if a person asks for it.
 - **A level's file written by another program leaves the editor with no way on.**
   Writing the level is refused from then on (`Level::write`, `crates/slime-editor/src/level.rs`), so that nothing is lost, but neither version can be chosen in the editor; after a restart, `--discard` alone opens the level, the steps not written set aside.
   An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.17.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)).
