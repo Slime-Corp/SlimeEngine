@@ -1294,3 +1294,27 @@ fn a_journal_finds_a_part_moved_into_the_directory_since() {
     editor.write(&mut world).expect("saved");
     assert!(yard.read("south.scene").contains("deep pond"));
 }
+
+/// A journal's mark of a save is asked of the level's own files: one elsewhere is not read, so that
+/// a mark which guesses its content right counts no more than one which guesses it wrong.
+#[test]
+fn a_journal_s_mark_of_a_file_out_of_the_level_s_directory_is_not_read() {
+    let yard = Yard::new("mark-outside");
+    let (mut world, mut editor) = yard.journaled();
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    drop(editor);
+    let journal = yard.read("journal");
+    let outside = yard.directory.with_extension("theirs");
+    fs::write(&outside, "theirs").expect("written");
+    let name = outside.file_name().expect("a name").to_string_lossy();
+    let apart = |fingerprint: &str| {
+        let mark =
+            format!("# written\nfiles = [\"../{name}\"]\nfingerprints = [\"{fingerprint}\"]\n");
+        fs::write(yard.at("journal"), format!("{journal}{mark}")).expect("written");
+        let (mut world, mut editor) = yard.recover().expect("recovered");
+        editor.write(&mut world).expect("saved").apart
+    };
+    let (wrong, right) = (apart("00"), apart(&slime_cook::ids::fingerprint(b"theirs")));
+    let _ = fs::remove_file(&outside);
+    assert_eq!(wrong, right);
+}
