@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use slime_color::LinearColor;
 use uwui::Rect;
+use uwui::color::Color;
 use uwui::display::{
     BoxPrimitive, DisplayList, GradientPrimitive, ImageKey, ImageKind, ImagePrimitive, Primitive,
     ShadowPrimitive, TextPrimitive, WindowPrimitive,
@@ -33,10 +33,10 @@ pub fn every_text(fonts: &mut Fonts) -> DisplayList {
             rect: Rect::new(552.0, 0.0, 44.0, 30.0),
             radii: [0.0; 4],
             corners: [
-                LinearColor::rgb(0.1, 0.1, 0.3),
-                LinearColor::rgb(0.3, 0.1, 0.1),
-                LinearColor::rgb(0.05, 0.2, 0.1),
-                LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+                Color::linear(0.1, 0.1, 0.3),
+                Color::linear(0.3, 0.1, 0.1),
+                Color::linear(0.05, 0.2, 0.1),
+                Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
             ],
         }),
         None,
@@ -48,7 +48,7 @@ pub fn every_text(fonts: &mut Fonts) -> DisplayList {
             ShadowPrimitive {
                 rect,
                 radii: [6.0; 4],
-                color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+                color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
                 offset: [0.0, 2.0],
                 blur: 5.0,
                 spread: 0.0,
@@ -60,9 +60,9 @@ pub fn every_text(fonts: &mut Fonts) -> DisplayList {
             BoxPrimitive {
                 rect,
                 radii: [6.0; 4],
-                fill: LinearColor::rgba(0.2, 0.2 + share / 4.0, 0.25, 0.8),
+                fill: Color::linear(0.2, 0.2 + share / 4.0, 0.25).with_alpha(0.8),
                 border_width: 1.0,
-                border: LinearColor::rgb(0.5, 0.5, 0.6),
+                border: Color::linear(0.5, 0.5, 0.6),
             },
             None,
         );
@@ -70,7 +70,7 @@ pub fn every_text(fonts: &mut Fonts) -> DisplayList {
             TextPrimitive {
                 origin: [16.4, row + 5.6],
                 layout: Arc::new(sentence(fonts, script, 1.0)),
-                color: LinearColor::rgba(1.0, 1.0 - share, 0.4 + share / 2.0, 0.95),
+                color: Color::linear(1.0, 1.0 - share, 0.4 + share / 2.0).with_alpha(0.95),
             },
             (index == 2).then(|| Rect::new(0.0, row, 500.5, 40.25)),
         );
@@ -86,7 +86,7 @@ pub fn every_text(fonts: &mut Fonts) -> DisplayList {
                 image: ImageKey(key),
                 part: Rect::new(0.25, 0.0, 0.75, 1.0),
                 kind,
-                color: LinearColor::rgba(1.0, 0.9, 0.8, 0.9),
+                color: Color::linear(1.0, 0.9, 0.8).with_alpha(0.9),
             },
             Some(Rect::new(0.0, 0.0, 640.0, 156.75)),
         );
@@ -101,7 +101,7 @@ pub fn in_a_window(list: &DisplayList) -> DisplayList {
     let shadow = |offset, blur, spread, alpha| ShadowPrimitive {
         rect,
         radii: [12.0; 4],
-        color: LinearColor::rgba(0.0, 0.0, 0.0, alpha),
+        color: Color::linear(0.0, 0.0, 0.0).with_alpha(alpha),
         offset: [0.0, offset],
         blur,
         spread,
@@ -110,7 +110,7 @@ pub fn in_a_window(list: &DisplayList) -> DisplayList {
     list.set_window(Some(WindowPrimitive {
         rect,
         radii: [12.0; 4],
-        background: LinearColor::rgba(0.02, 0.02, 0.03, 0.9),
+        background: Color::linear(0.02, 0.02, 0.03).with_alpha(0.9),
         shadow: shadow(6.0, 14.0, 0.0, 0.5),
         outline: shadow(0.0, 0.0, 1.0, 0.7),
         bounds: Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32),

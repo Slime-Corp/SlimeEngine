@@ -31,4 +31,4 @@ pub use document::{DocumentError, DocumentErrors};
 pub use rect::Rect;
 /// The input and the times that a host gives, held by the crate `uwui-types`, below uwui and its
 /// desktop host's platform layer.
-pub use uwui_types::{input, time};
+pub use uwui_types::{color, input, time};

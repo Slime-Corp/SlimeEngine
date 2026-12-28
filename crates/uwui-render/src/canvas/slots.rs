@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 
 use super::{Canvas, CanvasStats, Drawn, MAX_CANVAS_ITEMS};
 use crate::error::Error;
@@ -105,7 +105,7 @@ impl<Held: Hold> Slots<Held> {
         );
         let mut drawn = canvas.drawn(MAX_CANVAS_ITEMS, images);
         if fresh {
-            drawn.clear.get_or_insert(LinearColor::rgb(0.0, 0.0, 0.0));
+            drawn.clear.get_or_insert(Color::linear(0.0, 0.0, 0.0));
         }
         drawn.warn_of_items(MAX_CANVAS_ITEMS, &mut self.warned_of_items);
         self.finish(finished)?;

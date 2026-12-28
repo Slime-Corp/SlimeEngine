@@ -96,7 +96,7 @@ const COLOR_TOLERANCE: f64 = 1e-5;
 
 /// Checks that `verdict`, read again from the documents of the `number`th case of the fixture at
 /// `path`, gives the lines that it records, `want`: every line the same, but for the numbers of a
-/// color, `LinearColor { r: …, g: …, b: …, a: … }`, which may differ by [`COLOR_TOLERANCE`], a
+/// color, `Color { r: …, g: …, b: …, a: … }`, which may differ by [`COLOR_TOLERANCE`], a
 /// zero's sign not compared, as colors are computed through the platform's own mathematical
 /// functions, `powf`, `cbrt` and `atan2`, whose last bits differ between Linux and Windows; every
 /// other number is compared as it is written, bit for bit. Gives the largest difference that a
@@ -170,7 +170,7 @@ enum Piece<'a> {
 /// `line` cut into its colors, as `Debug` writes them, and the text between them. A color whose
 /// numbers do not read is kept as text, to be compared as it is.
 fn colors_apart(line: &str) -> Vec<Piece<'_>> {
-    const START: &str = "LinearColor { r: ";
+    const START: &str = "Color { r: ";
     let mut pieces = Vec::new();
     let mut rest = line;
     while let Some(at) = rest.find(START) {
@@ -221,42 +221,42 @@ fn same_line_is(got: &str, want: &str) -> bool {
 
 #[test]
 fn a_color_s_numbers_may_differ_by_a_little_and_nothing_else_may() {
-    let want = "Paint(Background(LinearColor { r: 0.5, g: 0.25, b: 1.0, a: 1.0 })) 12.5";
+    let want = "Paint(Background(Color { r: 0.5, g: 0.25, b: 1.0, a: 1.0 })) 12.5";
     assert!(same_line_is(
-        "Paint(Background(LinearColor { r: 0.50000006, g: 0.25, b: 1.0, a: 1.0 })) 12.5",
+        "Paint(Background(Color { r: 0.50000006, g: 0.25, b: 1.0, a: 1.0 })) 12.5",
         want
     ));
     // A length outside a color is compared as it is written.
     assert!(!same_line_is(
-        "Paint(Background(LinearColor { r: 0.5, g: 0.25, b: 1.0, a: 1.0 })) 12.500001",
+        "Paint(Background(Color { r: 0.5, g: 0.25, b: 1.0, a: 1.0 })) 12.500001",
         want
     ));
     assert!(!same_line_is(
-        "Paint(Background(LinearColor { r: 0.51, g: 0.25, b: 1.0, a: 1.0 })) 12.5",
+        "Paint(Background(Color { r: 0.51, g: 0.25, b: 1.0, a: 1.0 })) 12.5",
         want
     ));
     assert!(!same_line_is(
-        "Paint(Border(LinearColor { r: 0.5, g: 0.25, b: 1.0, a: 1.0 })) 12.5",
+        "Paint(Border(Color { r: 0.5, g: 0.25, b: 1.0, a: 1.0 })) 12.5",
         want
     ));
     // A value that is not a number is itself alone.
     assert!(same_line_is(
-        "LinearColor { r: NaN, g: 0.25, b: 1.0, a: 1.0 } 1",
-        "LinearColor { r: NaN, g: 0.25, b: 1.0, a: 1.00000001 } 1"
+        "Color { r: NaN, g: 0.25, b: 1.0, a: 1.0 } 1",
+        "Color { r: NaN, g: 0.25, b: 1.0, a: 1.00000001 } 1"
     ));
     assert!(!same_line_is(
-        "LinearColor { r: NaN, g: 0.25, b: 1.0, a: 1.0 }",
-        "LinearColor { r: 0.5, g: 0.25, b: 1.0, a: 1.0 }"
+        "Color { r: NaN, g: 0.25, b: 1.0, a: 1.0 }",
+        "Color { r: 0.5, g: 0.25, b: 1.0, a: 1.0 }"
     ));
     // 1e-5 below 1, 1e-5 of the number's size above.
     assert!(!same_line_is(
-        "LinearColor { r: 0.0, g: 2e-5, b: 1.0, a: 1.0 }",
-        "LinearColor { r: 0.0, g: 0.0, b: 1.0, a: 1.0 }"
+        "Color { r: 0.0, g: 2e-5, b: 1.0, a: 1.0 }",
+        "Color { r: 0.0, g: 0.0, b: 1.0, a: 1.0 }"
     ));
     assert_eq!(
         same_line(
-            "LinearColor { r: 10000.05, g: 0.25, b: 1.0, a: 1.0 }",
-            "LinearColor { r: 10000.0, g: 0.25, b: 1.0, a: 1.0 }"
+            "Color { r: 10000.05, g: 0.25, b: 1.0, a: 1.0 }",
+            "Color { r: 10000.0, g: 0.25, b: 1.0, a: 1.0 }"
         )
         .map(|difference| (difference * 100.0).round()),
         Some(5.0)

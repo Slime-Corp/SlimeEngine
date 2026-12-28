@@ -208,7 +208,7 @@ impl<T> Lists<T> {
 
 #[cfg(test)]
 mod tests {
-    use slime_color::LinearColor;
+    use uwui::color::Color;
 
     use super::*;
     use crate::canvas::{CanvasBox, PixelRect};
@@ -219,9 +219,9 @@ mod tests {
         canvas.draw_box(&CanvasBox {
             rect: PixelRect::new(0.0, 0.0, 8.0, 8.0),
             radii: [0.0; 4],
-            fill: LinearColor::WHITE,
+            fill: Color::WHITE,
             border_width: 0.0,
-            border: LinearColor::BLACK,
+            border: Color::BLACK,
             clip: None,
         });
         // The transforms take 32 bytes of the store, and an item 144.

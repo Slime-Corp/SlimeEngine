@@ -1,8 +1,8 @@
 //! The tree of elements built, laid out by flexbox and grid, built again and drawn into a display
 //! list, without a GPU, its texts in the Latin test font of `tests/fonts`.
 
-use slime_color::LinearColor;
 use uwui::Rect;
+use uwui::color::Color;
 use uwui::display::Primitive;
 use uwui::host::{TargetId, TargetSize, TargetSizeError};
 use uwui::style::{Align, Dimension, Display, FlexDirection, Shadow, StyleBuilder, Track};
@@ -44,7 +44,7 @@ fn sized(s: StyleBuilder, width: f32, height: f32) -> StyleBuilder {
 }
 
 /// Fills the box with `color`.
-fn filled(s: StyleBuilder, color: LinearColor) -> StyleBuilder {
+fn filled(s: StyleBuilder, color: Color) -> StyleBuilder {
     s.background(color)
 }
 
@@ -321,7 +321,7 @@ fn a_frame_where_nothing_changed_lays_out_and_draws_nothing() {
     let mut ui = ui();
     give_size(&mut ui, 400.0, 300.0, 1.0);
     let root = ui.add_root("main", root(LayoutDirection::LeftToRight), |s| s);
-    let build = |ui: &mut Ui, revision: u64, color: LinearColor, label: &str| {
+    let build = |ui: &mut Ui, revision: u64, color: Color, label: &str| {
         let mut ids = Vec::new();
         ui.build(root, revision, |children| {
             ids.push(children.add(
@@ -335,7 +335,7 @@ fn a_frame_where_nothing_changed_lays_out_and_draws_nothing() {
         });
         ids
     };
-    let red = LinearColor::rgba(1.0, 0.0, 0.0, 1.0);
+    let red = Color::linear(1.0, 0.0, 0.0);
     let ids = build(&mut ui, 1, red, "Text");
     let (_, stats) = ui.frame(TargetId::MAIN);
     assert_eq!(
@@ -357,7 +357,7 @@ fn a_frame_where_nothing_changed_lays_out_and_draws_nothing() {
     let (_, stats) = ui.frame(TargetId::MAIN);
     assert_eq!((stats.built, stats.layouts, stats.painted), (1, 0, 0));
     // A color: drawn again alone.
-    build(&mut ui, 3, LinearColor::WHITE, "Text");
+    build(&mut ui, 3, Color::WHITE, "Text");
     let (_, stats) = ui.frame(TargetId::MAIN);
     assert_eq!((stats.layouts, stats.painted), (0, 1));
     // A state: its style made again, the same without rules that select by states, so nothing
@@ -372,7 +372,7 @@ fn a_frame_where_nothing_changed_lays_out_and_draws_nothing() {
     let (_, stats) = ui.frame(TargetId::MAIN);
     assert_eq!((stats.styled, stats.layouts, stats.painted), (1, 0, 0));
     // A text: laid out again, and drawn again where it moved.
-    build(&mut ui, 4, LinearColor::WHITE, "A longer text");
+    build(&mut ui, 4, Color::WHITE, "A longer text");
     let (_, stats) = ui.frame(TargetId::MAIN);
     assert_eq!((stats.layouts, stats.painted), (1, 2));
 }
@@ -469,7 +469,7 @@ fn a_box_that_scrolls_moves_its_content_cut_to_its_edges_without_laying_it_out()
         scroll = Some(children.add("scroll", boxed, |children| {
             for index in 0..5_usize {
                 let item = Element::container().style(|s| {
-                    filled(s, LinearColor::WHITE)
+                    filled(s, Color::WHITE)
                         .height(Dimension::Pixels(40.0))
                         .shrink(0.0)
                 });
@@ -503,7 +503,7 @@ fn what_a_box_that_scrolls_hides_whole_is_not_in_the_display_list() {
     give_size(&mut ui, 200.0, 100.0, 1.0);
     let root = ui.add_root("main", root(LayoutDirection::LeftToRight), |s| s);
     let cast = Shadow {
-        color: LinearColor::BLACK,
+        color: Color::BLACK,
         offset: [0.0, 12.0],
         blur: 0.0,
         ..Shadow::default()
@@ -515,7 +515,7 @@ fn what_a_box_that_scrolls_hides_whole_is_not_in_the_display_list() {
         scroll = Some(children.add("area", area, |children| {
             for index in 0..50_usize {
                 let row = Element::container().style(|s| {
-                    let s = filled(sized(s, 180.0, 20.0), LinearColor::WHITE).shrink(0.0);
+                    let s = filled(sized(s, 180.0, 20.0), Color::WHITE).shrink(0.0);
                     if index == 4 { s.shadow(Some(cast)) } else { s }
                 });
                 children.add(index, row, |children| {
@@ -569,8 +569,8 @@ fn what_a_box_that_scrolls_hides_whole_is_not_in_the_display_list() {
 #[test]
 fn the_display_list_draws_each_element_before_its_children_as_its_state_and_direction_say() {
     let mut ui = ui();
-    let blue = LinearColor::rgba(0.0, 0.0, 1.0, 1.0);
-    let green = LinearColor::rgba(0.0, 1.0, 0.0, 1.0);
+    let blue = Color::linear(0.0, 0.0, 1.0);
+    let green = Color::linear(0.0, 1.0, 0.0);
     let corners = |s: StyleBuilder| {
         s.background(blue)
             .radius_top_start(1.0)
@@ -578,7 +578,7 @@ fn the_display_list_draws_each_element_before_its_children_as_its_state_and_dire
             .radius_bottom_end(3.0)
             .radius_bottom_start(4.0)
             .shadow(Some(Shadow {
-                color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+                color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
                 offset: [3.0, 5.0],
                 blur: 4.0,
                 spread: 1.0,
@@ -596,7 +596,7 @@ fn the_display_list_draws_each_element_before_its_children_as_its_state_and_dire
     for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
         give_size(&mut ui, 200.0, 100.0, 2.0);
         let root = ui.add_root("main", root(direction), |s| {
-            filled(s, LinearColor::WHITE).align_items(Align::Start)
+            filled(s, Color::WHITE).align_items(Align::Start)
         });
         let mut button = None;
         ui.build(root, 0, |children| {
@@ -769,8 +769,8 @@ fn a_list_in_the_rows_of_another_shows_its_rows_after_the_other_scrolls() {
                         rows.add(row, Element::container(), |children| {
                             children.add("inner", Element::list(10, 20.0).style(grows), |rows| {
                                 for row in rows.rows() {
-                                    let element = Element::container()
-                                        .style(|s| filled(s, LinearColor::WHITE));
+                                    let element =
+                                        Element::container().style(|s| filled(s, Color::WHITE));
                                     rows.add(row, element, |_| {});
                                 }
                             });
@@ -834,7 +834,7 @@ fn a_root_turned_to_the_other_direction_draws_every_element_again_mirrored() {
     let root = ui.add_root("main", settings, |s| s);
     ui.build(root, 0, |children| {
         let bar = Element::container().style(|s| {
-            filled(s, LinearColor::WHITE)
+            filled(s, Color::WHITE)
                 .width(Dimension::Share(1.0))
                 .height(Dimension::Pixels(50.0))
                 .radius_top_start(8.0)
@@ -897,12 +897,12 @@ fn a_box_that_scrolls_from_right_to_left_scrolls_from_its_start_and_cuts_inside_
         let boxed = Element::scroll().style(|s| {
             sized(s, 100.0, 50.0)
                 .border_width(2.0)
-                .border_color(LinearColor::WHITE)
+                .border_color(Color::WHITE)
         });
         scroll = Some(children.add("scroll", boxed, |children| {
             for index in 0..3_usize {
                 let item = Element::container()
-                    .style(|s| filled(sized(s, 60.0, 50.0), LinearColor::WHITE).shrink(0.0));
+                    .style(|s| filled(sized(s, 60.0, 50.0), Color::WHITE).shrink(0.0));
                 items.push(children.add(index, item, |_| {}));
             }
         }));

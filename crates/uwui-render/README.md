@@ -298,8 +298,7 @@ artifact, for who has no such machine.
 
 ## Dependencies
 
-`uwui`, whose display list and glyphs it draws; `slime-color`, the colors of the canvas's items,
-encoded into sRGB as an sRGB target mixes them; etagere, which places the glyphs in the atlas;
+`uwui`, whose display list and glyphs it draws, in its colors; etagere, which places the glyphs in the atlas;
 thiserror, which derives its errors; tracing. With its `vulkan` feature, ash, the names of Vulkan's
 functions, and, as the crate is built alone, naga, which turns the shader into SPIR-V. With its
 `d3d12` feature, on Windows, windows, the names of Direct3D 12's interfaces. With its `metal`
@@ -315,8 +314,8 @@ promises, and wasm-bindgen-test runs the tests.
 ## Must not
 
 - Lay text out, or hold an interface's tree: `uwui` does, without a GPU.
-- Depend on an engine crate besides `slime-color`, which leaves with it; `scripts/check.sh`
-  checks it ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
+- Depend on an engine crate; `scripts/check.sh` checks it
+  ([ADR-0244](../../docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
 - With Vulkan, Direct3D 12 or Metal, open the library, a device or a window, submit, wait for the GPU,
   or show a type of ash's, windows' or objc2's in its public interface: raw handles and pointers alone
   cross ([ADR-0359](../../docs/adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md)).

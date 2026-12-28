@@ -9,7 +9,7 @@ use std::panic::Location;
 use std::sync::Arc;
 use std::task::Waker;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use crate::DocumentErrors;
 use crate::Rect;
@@ -170,7 +170,7 @@ pub enum Kind {
         /// How its texels are drawn.
         kind: ImageKind,
         /// The color of a coverage, or, of an image of colors, its alpha alone.
-        color: LinearColor,
+        color: Color,
     },
     /// A button: its label, in the middle of its box from top to bottom, its lines aligned as its
     /// text's style says. Rules style its states ([`ElementState`]).
@@ -469,7 +469,7 @@ pub enum Kind {
     /// `Expanded`.
     ColorWell {
         /// Its color, as the program gives it.
-        color: LinearColor,
+        color: Color,
     },
     /// A part of a color well's picker, which the interface builds in it: the square of saturation
     /// and value, or the strip of hue or of alpha, drawn in the colors that it chooses among.
@@ -718,7 +718,7 @@ impl Element {
             image,
             part: Rect::new(0.0, 0.0, 1.0, 1.0),
             kind: ImageKind::Color,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         };
         Self::of(kind)
     }
@@ -949,7 +949,7 @@ impl Element {
     }
 
     /// A color well of `color` ([`Kind::ColorWell`]).
-    pub fn color_well(color: LinearColor) -> Self {
+    pub fn color_well(color: Color) -> Self {
         Self::of(Kind::ColorWell { color })
     }
 

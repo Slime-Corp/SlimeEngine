@@ -127,8 +127,8 @@ select
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: Some("tabs"), states: [FocusVisible], inside: None }
-  Control(Fill(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Fill(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Mark(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
 === case 4
 --- sheet
@@ -201,11 +201,11 @@ rule 2 Selector { kind: None, classes: [], key: Some("#2"), states: [], inside: 
   Layout(MaxSize(1, Share(1.0)))
   Layout(Basis(Auto))
   Layout(Row(Start(Some(2))))
-  Paint(Background(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Paint(Background(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Paint(BorderWidth(1000.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
   Paint(Opacity(1.0))
-  Text(Selection(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Text(Selection(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Transition(Duration(0.25))
 rule 3 Selector { kind: Some(Menu), classes: ["a-b"], key: None, states: [Hovered], inside: None }
 === case 6
@@ -251,8 +251,8 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [Hovered], inside:
   Layout(Column(Span(3)))
   Layout(Row(Span(1)))
   Control(Radius(-2.5))
-  Control(Track(LinearColor { r: 0.30946895, g: 0.6104956, b: 0.45641106, a: 0.9254902 }))
-  Control(Mark(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Track(Color { r: 0.30946895, g: 0.6104956, b: 0.45641106, a: 0.9254902 }))
+  Control(Mark(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
 === case 7
 --- sheet
 r0 {
@@ -293,7 +293,7 @@ rule 2 Selector { kind: None, classes: ["a-b"], key: None, states: [], inside: N
   Layout(Padding(Top(6.0)))
   Layout(Grow(1.0))
   Control(Radius(1000.0))
-  Control(Mark(LinearColor { r: 0.095307484, g: 0.22322798, b: 0.7529423, a: 1.0 }))
+  Control(Mark(Color { r: 0.095307484, g: 0.22322798, b: 0.7529423, a: 1.0 }))
   Icons(Font("tnum"))
   Icons(Left("Geist"))
 === case 8
@@ -354,16 +354,16 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Text(Style(LineHeight(0.75)))
   Text(Style(Direction(Auto)))
   Text(Style(Features(["Geist"])))
-  Control(Mark(LinearColor { r: 0.44520125, g: 0.15292616, b: 0.026241222, a: 1.0 }))
+  Control(Mark(Color { r: 0.44520125, g: 0.15292616, b: 0.026241222, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [Hovered], inside: None }
   Layout(AlignItems(Center))
   Layout(Grow(0.75))
   Layout(Shrink(1.0))
   Layout(Basis(Share(0.007)))
   Control(Radius(-2.5))
-  Control(Track(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Control(Fill(LinearColor { r: 0.26225072, g: 0.9646863, b: 0.084376216, a: 0.36078432 }))
-  Control(Mark(LinearColor { r: 0.4341537, g: 0.8631573, b: 0.21223073, a: 0.050980393 }))
+  Control(Track(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Fill(Color { r: 0.26225072, g: 0.9646863, b: 0.084376216, a: 0.36078432 }))
+  Control(Mark(Color { r: 0.4341537, g: 0.8631573, b: 0.21223073, a: 0.050980393 }))
   Icons(Tick("tnum"))
   Icons(Down("a b"))
   Icons(Right("tnum"))
@@ -383,8 +383,8 @@ rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [FocusVisi
   Layout(Rows([]))
   Layout(Row(Span(7)))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Text(Color(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Color(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Text(Selection(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Transition(Easing(Linear))
 === case 9
 --- sheet
@@ -398,7 +398,7 @@ transition duration=$sd0
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [Hovered, FocusVisible], inside: None }
-  Text(Selection(LinearColor { r: 0.90466136, g: 0.74540436, b: 0.5394796, a: 0.5137255 }))
+  Text(Selection(Color { r: 0.90466136, g: 0.74540436, b: 0.5394796, a: 0.5137255 }))
   Transition(Duration(0.15))
 === case 10
 --- sheet
@@ -474,8 +474,8 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(Shrink(0.5))
   Layout(Columns([]))
 rule 3 Selector { kind: None, classes: ["a-b", "x"], key: None, states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
-  Text(Color(LinearColor { r: 0.19461781, g: 0.001214108, b: 0.020288562, a: 1.0 }))
-  Control(Track(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Color(Color { r: 0.19461781, g: 0.001214108, b: 0.020288562, a: 1.0 }))
+  Control(Track(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [Pressed], inside: None }
   Layout(Display(None))
   Layout(Wrap(false))
@@ -527,19 +527,19 @@ lacking []
 rule 1 Selector { kind: Some(Menu), classes: ["panel"], key: Some("tabs"), states: [], inside: None }
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: Some(Label), class: None }) }
   Control(Radius(12.0))
-  Control(Track(LinearColor { r: 0.46207705, g: 0.09989874, b: 0.3467041, a: 1.0 }))
+  Control(Track(Color { r: 0.46207705, g: 0.09989874, b: 0.3467041, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [Hovered], inside: None }
-  Paint(Background(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(BorderWidth(1.0))
-  Paint(Border(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Border(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(Radii(0, 2.5))
   Paint(Radii(1, -2.5))
   Paint(Radii(2, 1.0))
   Paint(Radii(3, 12.0))
   Paint(Shadow(None))
-  Paint(Backdrop(LinearColor { r: 0.0021246888, g: 0.05951124, b: 0.9911022, a: 0.46666667 }))
+  Paint(Backdrop(Color { r: 0.0021246888, g: 0.05951124, b: 0.9911022, a: 0.46666667 }))
   Control(Size(0.0))
-  Control(Fill(LinearColor { r: 0.06662595, g: 0.76052463, b: 0.42326775, a: 1.0 }))
+  Control(Fill(Color { r: 0.06662595, g: 0.76052463, b: 0.42326775, a: 1.0 }))
   Icons(Font("a b"))
   Icons(Right("Geist"))
   Icons(Left(""))
@@ -570,7 +570,7 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Paint(BorderWidth(-3.0))
   Paint(Opacity(1.25))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Icons(Down("a b"))
   Icons(Search("a b"))
   Icons(Clear(""))
@@ -626,7 +626,7 @@ transition
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: ["x"], key: None, states: [Pressed], inside: None }
-  Text(Color(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Text(Color(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Transition(Easing(Linear))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
 rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: Some(Container), class: None }) }
@@ -674,10 +674,10 @@ transition duration=(s)1.5 easing=Linear
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: Some("#1"), states: [FocusVisible], inside: None }
-  Paint(Background(LinearColor { r: 0.084376216, g: 0.001214108, b: 0.5149178, a: 1.0 }))
+  Paint(Background(Color { r: 0.084376216, g: 0.001214108, b: 0.5149178, a: 1.0 }))
   Paint(BorderWidth(0.0))
 rule 2 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: Some(Label), class: Some("toolbar") }) }
-  Paint(Background(LinearColor { r: 0.051269468, g: 0.6104956, b: 0.5972019, a: 0.34117648 }))
+  Paint(Background(Color { r: 0.051269468, g: 0.6104956, b: 0.5972019, a: 0.34117648 }))
   Paint(Radii(0, 12.0))
   Paint(Radii(1, 1000.0))
   Paint(Radii(2, 6.0))
@@ -685,7 +685,7 @@ rule 2 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside
   Text(Style(Size(-2.5)))
   Text(Style(Weight(0.75)))
   Text(Style(Italic(true)))
-  Text(Selection(LinearColor { r: 0.20863685, g: 0.4341537, b: 0.1412633, a: 0.8745098 }))
+  Text(Selection(Color { r: 0.20863685, g: 0.4341537, b: 0.1412633, a: 0.8745098 }))
 rule 3 Selector { kind: None, classes: ["panel"], key: None, states: [], inside: None }
   Text(Style(Fonts([])))
   Text(Style(Weight(500.0)))
@@ -740,19 +740,19 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: Some(A
   Layout(Grow(0.5))
   Layout(Column(Start(Some(7))))
   Layout(Row(Span(3)))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
   Paint(Opacity(1.0))
-  Paint(Backdrop(LinearColor { r: 0.004024717, g: 0.45078585, b: 0.9473066, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.004024717, g: 0.45078585, b: 0.9473066, a: 1.0 }))
   Text(Style(Weight(500.0)))
-  Text(Color(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Color(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Text(Selection(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Icons(Down("a b"))
   Icons(Clear("a b"))
 rule 2 Selector { kind: None, classes: [], key: Some("#3"), states: [], inside: None }
   Text(Style(Fonts(["\u{e06c}", "\u{e06c}"])))
   Text(Style(Alignment(End)))
   Control(Size(2.5))
-  Control(Mark(LinearColor { r: 0.0074990317, g: 0.33245158, b: 0.7835379, a: 1.0 }))
+  Control(Mark(Color { r: 0.0074990317, g: 0.33245158, b: 0.7835379, a: 1.0 }))
   Transition(Duration(0.12))
   Transition(Easing(EaseOut))
 === case 18
@@ -775,10 +775,10 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: Some(A
   Layout(AlignItems(Stretch))
   Layout(Grow(-2.0))
   Layout(Columns([Pixels(-3.0)]))
-  Paint(Background(LinearColor { r: 0.9646863, g: 0.45641106, b: 0.05951124, a: 1.0 }))
-  Paint(Border(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.9646863, g: 0.45641106, b: 0.05951124, a: 1.0 }))
+  Paint(Border(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(Opacity(1.25))
-  Control(Mark(LinearColor { r: 0.07618539, g: 0.33245158, b: 0.07036011, a: 0.30588236 }))
+  Control(Mark(Color { r: 0.07618539, g: 0.33245158, b: 0.07036011, a: 0.30588236 }))
 === case 19
 --- sheet
 r0 {
@@ -840,7 +840,7 @@ rule 1 Selector { kind: None, classes: ["x"], key: None, states: [FocusVisible],
   Paint(Radii(2, 12.0))
   Paint(Radii(3, 12.0))
   Paint(Shadow(None))
-  Text(Selection(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Selection(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Icons(Tick("\u{e06c}"))
   Icons(Search(""))
   Icons(Clear("tnum"))
@@ -860,7 +860,7 @@ rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Text(Style(Alignment(Center)))
   Text(Style(Locale(Some("a b"))))
   Text(Style(Features(["Geist"])))
-  Text(Selection(LinearColor { r: 0.77582234, g: 0.22696589, b: 0.30946895, a: 0.67058825 }))
+  Text(Selection(Color { r: 0.77582234, g: 0.22696589, b: 0.30946895, a: 0.67058825 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [Hovered, FocusVisible], inside: None }
   Layout(AlignSelf(Some(End)))
   Layout(Size(0, Auto))
@@ -875,7 +875,7 @@ rule 4 Selector { kind: None, classes: [], key: None, states: [Hovered, FocusVis
   Text(Style(Italic(false)))
   Text(Style(Direction(LeftToRight)))
   Text(Style(Features([])))
-  Text(Selection(LinearColor { r: 0.80695236, g: 0.22696589, b: 0.057805434, a: 0.46666667 }))
+  Text(Selection(Color { r: 0.80695236, g: 0.22696589, b: 0.057805434, a: 0.46666667 }))
 === case 20
 --- sheet
 r0 {
@@ -901,8 +901,8 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(MaxSize(1, Pixels(1000.0)))
   Layout(Rows([Auto, Auto]))
   Paint(Opacity(1.25))
-  Paint(Backdrop(LinearColor { r: 0.5906189, g: 0.37123778, b: 0.06124607, a: 1.0 }))
-  Control(Track(LinearColor { r: 0.6514057, g: 0.8549927, b: 0.21952623, a: 0.05882353 }))
+  Paint(Backdrop(Color { r: 0.5906189, g: 0.37123778, b: 0.06124607, a: 1.0 }))
+  Control(Track(Color { r: 0.6514057, g: 0.8549927, b: 0.21952623, a: 0.05882353 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [FocusVisible, Hovered], inside: None }
 === case 21
 --- sheet
@@ -925,7 +925,7 @@ rule 1 Selector { kind: None, classes: [], key: Some("#0"), states: [FocusVisibl
   Transition(Easing(EaseOut))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Control(Radius(4.0))
-  Control(Fill(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Fill(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Transition(Easing(EaseInOut))
 === case 22
 --- sheet
@@ -986,8 +986,8 @@ icons down="a b"
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: ["panel"], key: Some("tabs"), states: [], inside: None }
-  Control(Track(LinearColor { r: 0.04231141, g: 0.19461781, b: 0.001821162, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.14412849, g: 0.2917707, b: 0.014443844, a: 0.69803923 }))
+  Control(Track(Color { r: 0.04231141, g: 0.19461781, b: 0.001821162, a: 1.0 }))
+  Control(Mark(Color { r: 0.14412849, g: 0.2917707, b: 0.014443844, a: 0.69803923 }))
   Transition(Easing(EaseOut))
 rule 2 Selector { kind: None, classes: ["panel", "a-b"], key: None, states: [FocusVisible, Pressed], inside: None }
   Layout(Display(Grid))
@@ -998,12 +998,12 @@ rule 2 Selector { kind: None, classes: ["panel", "a-b"], key: None, states: [Foc
   Icons(Left("a b"))
   Icons(Clear("tnum"))
 rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: Some(Container), class: Some("toolbar") }) }
-  Paint(Background(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Paint(Background(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Paint(Opacity(0.75))
   Control(Size(6.0))
   Control(Radius(12.0))
 rule 4 Selector { kind: None, classes: [], key: None, states: [FocusVisible, FocusVisible], inside: None }
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.4125427, g: 0.5394796, b: 1.0, a: 1.0 }, offset: [-2.5, 1.0], blur: 0.0, spread: 0.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.4125427, g: 0.5394796, b: 1.0, a: 1.0 }, offset: [-2.5, 1.0], blur: 0.0, spread: 0.0 })))
   Icons(Down("a b"))
 === case 24
 --- sheet
@@ -1107,7 +1107,7 @@ icons search=Geist
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Control(Size(2.5))
-  Control(Fill(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Control(Fill(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Transition(Duration(0.25))
   Transition(Easing(EaseOut))
   Icons(Search("Geist"))
@@ -1156,15 +1156,15 @@ rule 1 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside
   Layout(MaxSize(0, Auto))
   Layout(MaxSize(1, Pixels(-2.5)))
   Paint(BorderWidth(1000.0))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: Some("#0"), states: [Hovered, Pressed], inside: None }
   Icons(Down("a b"))
   Icons(Right("a b"))
   Icons(Clear(""))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Control(Size(1.0))
-  Control(Track(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Control(Fill(LinearColor { r: 0.31854683, g: 0.25415218, b: 0.12477184, a: 0.7921569 }))
+  Control(Track(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Fill(Color { r: 0.31854683, g: 0.25415218, b: 0.12477184, a: 0.7921569 }))
 === case 30
 --- sheet
 r0 {
@@ -1206,9 +1206,9 @@ lacking []
 rule 1 Selector { kind: None, classes: ["panel", "panel"], key: None, states: [], inside: None }
   Transition(Easing(EaseOut))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Border(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Border(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(Opacity(1.25))
-  Paint(Backdrop(LinearColor { r: 0.5271152, g: 0.033104762, b: 0.06847818, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.5271152, g: 0.033104762, b: 0.06847818, a: 1.0 }))
   Transition(Duration(0.15))
 rule 3 Selector { kind: None, classes: ["a-b", "x"], key: None, states: [], inside: None }
   Text(Style(Fonts(["Geist", "Geist"])))
@@ -1217,12 +1217,12 @@ rule 3 Selector { kind: None, classes: ["a-b", "x"], key: None, states: [], insi
   Text(Style(Locale(Some("a b"))))
   Transition(Easing(EaseOut))
 rule 4 Selector { kind: Some(Menu), classes: ["a-b"], key: None, states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
-  Paint(Border(LinearColor { r: 0.41788515, g: 0.0033465356, b: 0.1620294, a: 0.9137255 }))
+  Paint(Border(Color { r: 0.41788515, g: 0.0033465356, b: 0.1620294, a: 0.9137255 }))
   Paint(Radii(0, 12.0))
   Paint(Radii(1, -3.0))
   Paint(Radii(2, 1000.0))
   Paint(Radii(3, 6.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.26225072, g: 0.027320892, b: 0.1682694, a: 1.0 }, offset: [0.0, 0.0], blur: -2.5, spread: -3.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.26225072, g: 0.027320892, b: 0.1682694, a: 1.0 }, offset: [0.0, 0.0], blur: -2.5, spread: -3.0 })))
   Transition(Easing(EaseInOut))
 === case 31
 --- sheet
@@ -1424,8 +1424,8 @@ rule 1 Selector { kind: Some(Container), classes: [], key: None, states: [Hovere
   Paint(Radii(1, -2.5))
   Paint(Radii(2, 1000.0))
   Paint(Radii(3, 1000.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [4.0, 6.0], blur: 0.0, spread: 0.0 })))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [4.0, 6.0], blur: 0.0, spread: 0.0 })))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Transition(Duration(0.15))
 rule 2 Selector { kind: None, classes: ["x"], key: Some("#3"), states: [FocusVisible], inside: None }
   Layout(Display(Grid))
@@ -1440,17 +1440,17 @@ rule 2 Selector { kind: None, classes: ["x"], key: Some("#3"), states: [FocusVis
   Layout(Rows([Auto, Pixels(1000.0)]))
   Layout(Row(Start(Some(7))))
   Layout(Row(Span(1)))
-  Paint(Border(LinearColor { r: 0.46207705, g: 0.13286833, b: 0.002428216, a: 1.0 }))
+  Paint(Border(Color { r: 0.46207705, g: 0.13286833, b: 0.002428216, a: 1.0 }))
   Paint(Radii(0, 2.5))
   Paint(Radii(1, 12.0))
   Paint(Radii(2, 4.0))
   Paint(Radii(3, 1000.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Transition(Duration(0.2))
   Transition(Easing(Linear))
 rule 3 Selector { kind: None, classes: ["a-b", "x"], key: Some("#1"), states: [Pressed], inside: None }
-  Text(Selection(LinearColor { r: 0.23455065, g: 0.086500466, b: 0.5209957, a: 0.27450982 }))
+  Text(Selection(Color { r: 0.23455065, g: 0.086500466, b: 0.5209957, a: 0.27450982 }))
 === case 37
 --- sheet
 r0 {
@@ -1496,24 +1496,24 @@ rule 1 Selector { kind: None, classes: ["panel"], key: None, states: [Pressed, H
   Paint(Radii(2, 12.0))
   Paint(Radii(3, 0.0))
   Paint(Opacity(-2.0))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.07818743, g: 0.27467737, b: 0.0021246888, a: 0.4862745 }))
-  Control(Fill(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Selection(Color { r: 0.07818743, g: 0.27467737, b: 0.0021246888, a: 0.4862745 }))
+  Control(Fill(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: Some("#1"), states: [], inside: None }
   Text(Style(Weight(1.0)))
   Text(Style(Italic(false)))
   Control(Radius(-2.5))
-  Control(Fill(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.26225072, g: 0.8468733, b: 0.1499598, a: 0.38431373 }))
+  Control(Fill(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Mark(Color { r: 0.26225072, g: 0.8468733, b: 0.1499598, a: 0.38431373 }))
 rule 3 Selector { kind: None, classes: ["x"], key: None, states: [], inside: None }
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Paint(BorderWidth(0.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [-2.5, 2.5], blur: -2.5, spread: 0.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [-2.5, 2.5], blur: -2.5, spread: 0.0 })))
   Text(Style(Weight(0.75)))
   Text(Style(Italic(false)))
   Text(Style(Direction(RightToLeft)))
-  Text(Color(LinearColor { r: 0.56471163, g: 0.002731743, b: 0.8549927, a: 0.19607843 }))
-  Text(Selection(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Color(Color { r: 0.56471163, g: 0.002731743, b: 0.8549927, a: 0.19607843 }))
+  Text(Selection(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 === case 38
 --- sheet
 r0 {
@@ -1538,8 +1538,8 @@ text
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Border(LinearColor { r: 0.8387991, g: 0.0409152, b: 0.15592647, a: 1.0 }))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }, offset: [0.0, 0.0], blur: -3.0, spread: 2.5 })))
+  Paint(Border(Color { r: 0.8387991, g: 0.0409152, b: 0.15592647, a: 1.0 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }, offset: [0.0, 0.0], blur: -3.0, spread: 2.5 })))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: Some(Label), class: Some("toolbar") }) }
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
 === case 39
@@ -1581,9 +1581,9 @@ rule 1 Selector { kind: Some(Container), classes: [], key: None, states: [], ins
   Layout(Column(Span(2)))
 rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed], inside: None }
   Control(Radius(0.0))
-  Control(Track(LinearColor { r: 0.028426038, g: 0.21586053, b: 0.010960094, a: 1.0 }))
-  Control(Fill(LinearColor { r: 0.30498737, g: 0.4910209, b: 0.001821162, a: 0.8666667 }))
-  Control(Mark(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Track(Color { r: 0.028426038, g: 0.21586053, b: 0.010960094, a: 1.0 }))
+  Control(Fill(Color { r: 0.30498737, g: 0.4910209, b: 0.001821162, a: 0.8666667 }))
+  Control(Mark(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Transition(Easing(Linear))
   Icons(Font("a b"))
   Icons(Tick("Geist"))
@@ -1591,7 +1591,7 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed], inside:
   Icons(Left("tnum"))
   Icons(Clear("\u{e06c}"))
 rule 3 Selector { kind: None, classes: [], key: Some("#4"), states: [], inside: Some(Ancestor { kind: None, class: None }) }
-  Control(Fill(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Fill(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 === case 40
 --- sheet
 r0 {
@@ -1650,9 +1650,9 @@ rule 3 Selector { kind: Some(Menu), classes: [], key: None, states: [], inside: 
 rule 4 Selector { kind: None, classes: [], key: Some("tabs"), states: [FocusVisible, Hovered], inside: None }
   Text(Style(Alignment(Justify)))
   Text(Style(Direction(LeftToRight)))
-  Text(Color(LinearColor { r: 0.9130987, g: 0.25015837, b: 0.25415218, a: 0.6392157 }))
+  Text(Color(Color { r: 0.9130987, g: 0.25015837, b: 0.25415218, a: 0.6392157 }))
   Control(Size(4.0))
-  Control(Fill(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Fill(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 === case 41
 --- sheet
 r0 {
@@ -1720,19 +1720,19 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [Hovered], inside:
   Layout(Rows([Pixels(6.0)]))
   Layout(Column(Span(3)))
 rule 2 Selector { kind: None, classes: ["a-b"], key: Some("tabs"), states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(BorderWidth(12.0))
-  Paint(Border(LinearColor { r: 0.64447975, g: 0.018500218, b: 0.9301109, a: 0.9529412 }))
+  Paint(Border(Color { r: 0.64447975, g: 0.018500218, b: 0.9301109, a: 0.9529412 }))
   Paint(Radii(0, 1.0))
   Paint(Radii(1, 12.0))
   Paint(Radii(2, 0.0))
   Paint(Radii(3, -3.0))
-  Control(Track(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
-  Control(Fill(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Track(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Control(Fill(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 rule 3 Selector { kind: None, classes: ["panel"], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(BorderWidth(-3.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: -3.0, spread: 0.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: -3.0, spread: 0.0 })))
 === case 43
 --- sheet
 r0 {
@@ -1775,11 +1775,11 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Text(Style(Fonts(["a b", "a b"])))
   Text(Style(Italic(false)))
   Text(Style(Direction(Auto)))
-  Text(Selection(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Text(Selection(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Transition(Easing(EaseInOut))
 rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed], inside: None }
 rule 3 Selector { kind: None, classes: [], key: Some("#4"), states: [], inside: None }
-  Text(Color(LinearColor { r: 0.31854683, g: 0.33245158, b: 0.8713672, a: 0.21176471 }))
+  Text(Color(Color { r: 0.31854683, g: 0.33245158, b: 0.8713672, a: 0.21176471 }))
 rule 4 Selector { kind: None, classes: [], key: Some("#0"), states: [FocusVisible], inside: Some(Ancestor { kind: None, class: None }) }
   Layout(Wrap(false))
   Layout(Gap(0, 1000.0))
@@ -1793,8 +1793,8 @@ rule 4 Selector { kind: None, classes: [], key: Some("#0"), states: [FocusVisibl
   Layout(MinSize(1, Pixels(-3.0)))
   Layout(Column(Start(Some(7))))
   Layout(Column(Span(2)))
-  Paint(Background(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
-  Paint(Border(LinearColor { r: 0.62396044, g: 0.3662527, b: 0.034339808, a: 0.99215686 }))
+  Paint(Background(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Paint(Border(Color { r: 0.62396044, g: 0.3662527, b: 0.034339808, a: 0.99215686 }))
   Paint(Opacity(0.5))
   Icons(Font("a b"))
   Icons(Down("\u{e06c}"))
@@ -1850,7 +1850,7 @@ transition duration=(ms)250 easing=EaseOut
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: None }) }
   Control(Radius(4.0))
-  Control(Track(LinearColor { r: 0.012983031, g: 0.42326775, b: 0.0, a: 1.0 }))
+  Control(Track(Color { r: 0.012983031, g: 0.42326775, b: 0.0, a: 1.0 }))
   Transition(Duration(0.0))
   Transition(Easing(EaseOut))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: Some(Label), class: Some("toolbar") }) }
@@ -1927,7 +1927,7 @@ rule 1 Selector { kind: None, classes: ["panel"], key: None, states: [], inside:
   Layout(Grow(1.0))
   Layout(Rows([]))
   Paint(BorderWidth(6.0))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Control(Size(12.0))
   Icons(Down("\u{e06c}"))
   Icons(Left(""))
@@ -1943,8 +1943,8 @@ rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(Margin(Start(1000.0)))
   Layout(Basis(Pixels(1000.0)))
   Layout(Row(Start(Some(3))))
-  Text(Color(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.003676507, g: 0.000607054, b: 0.000910581, a: 0.22352941 }))
+  Text(Color(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Selection(Color { r: 0.003676507, g: 0.000607054, b: 0.000910581, a: 0.22352941 }))
 rule 4 Selector { kind: Some(Label), classes: [], key: None, states: [], inside: None }
   Layout(AlignSelf(Some(End)))
   Layout(Gap(0, -3.0))
@@ -2069,8 +2069,8 @@ rule 2 Selector { kind: None, classes: ["panel", "panel"], key: None, states: []
   Icons(Clear("a b"))
 rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: None }
   Paint(BorderWidth(4.0))
-  Paint(Border(LinearColor { r: 0.07227186, g: 0.015208514, b: 0.45078585, a: 1.0 }))
-  Paint(Backdrop(LinearColor { r: 0.02121901, g: 0.06124607, b: 0.80695236, a: 1.0 }))
+  Paint(Border(Color { r: 0.07227186, g: 0.015208514, b: 0.45078585, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.02121901, g: 0.06124607, b: 0.80695236, a: 1.0 }))
 === case 50
 --- sheet
 r0 {
@@ -2089,8 +2089,8 @@ paint border=$sc1 backdrop="lighten($sc0, 0.1)"
 lacking []
 rule 1 Selector { kind: None, classes: ["x", "a-b"], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: Some(Container), class: None }) }
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Border(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Border(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 === case 51
 --- sheet
 r0 {
@@ -2151,8 +2151,8 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [FocusVisible], in
   Layout(Grow(0.0))
   Layout(Rows([Pixels(2.5)]))
 rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: None, class: None }) }
-  Text(Color(LinearColor { r: 0.000607054, g: 0.76052463, b: 0.9301109, a: 0.2 }))
-  Control(Fill(LinearColor { r: 0.9301109, g: 0.04231141, b: 0.8713672, a: 0.54509807 }))
+  Text(Color(Color { r: 0.000607054, g: 0.76052463, b: 0.9301109, a: 0.2 }))
+  Control(Fill(Color { r: 0.9301109, g: 0.04231141, b: 0.8713672, a: 0.54509807 }))
   Transition(Duration(0.12))
   Transition(Easing(Linear))
 rule 4 Selector { kind: None, classes: ["x", "a-b"], key: Some("tabs"), states: [], inside: None }
@@ -2161,7 +2161,7 @@ rule 4 Selector { kind: None, classes: ["x", "a-b"], key: Some("tabs"), states: 
   Layout(AlignItems(Start))
   Layout(Margin(Top(-2.5)))
   Control(Size(0.0))
-  Control(Track(LinearColor { r: 0.028426038, g: 0.001517635, b: 0.8713672, a: 1.0 }))
+  Control(Track(Color { r: 0.028426038, g: 0.001517635, b: 0.8713672, a: 1.0 }))
 === case 53
 --- sheet
 r0 {
@@ -2205,9 +2205,9 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed, Hovered]
   Layout(MinSize(0, Share(0.33)))
   Layout(MinSize(1, Pixels(1000.0)))
   Layout(Grow(-2.0))
-  Paint(Background(LinearColor { r: 0.111932434, g: 0.21223073, b: 0.09084173, a: 0.27058825 }))
+  Paint(Background(Color { r: 0.111932434, g: 0.21223073, b: 0.09084173, a: 0.27058825 }))
   Paint(BorderWidth(0.0))
-  Paint(Backdrop(LinearColor { r: 0.6038274, g: 0.9734455, b: 0.9386859, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.6038274, g: 0.9734455, b: 0.9386859, a: 1.0 }))
 === case 55
 --- sheet
 r0 {
@@ -2231,15 +2231,15 @@ transition duration=(s)1.5
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: Some("#4"), states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(Opacity(0.75))
-  Paint(Backdrop(LinearColor { r: 0.015208514, g: 0.40197787, b: 0.6307572, a: 0.2509804 }))
+  Paint(Backdrop(Color { r: 0.015208514, g: 0.40197787, b: 0.6307572, a: 0.2509804 }))
   Text(Style(Fonts(["a b", ""])))
   Text(Style(Size(12.0)))
   Text(Style(Italic(true)))
   Text(Style(LineHeight(1.25)))
   Text(Style(Direction(Auto)))
-  Text(Selection(LinearColor { r: 0.1274377, g: 0.73791057, b: 0.033104762, a: 1.0 }))
+  Text(Selection(Color { r: 0.1274377, g: 0.73791057, b: 0.033104762, a: 1.0 }))
   Icons(Left("a b"))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(Display(Grid))
@@ -2321,7 +2321,7 @@ rule 1 Selector { kind: Some(Menu), classes: [], key: Some("#1"), states: [Press
   Layout(Basis(Pixels(-2.5)))
   Layout(Row(Start(Some(7))))
   Layout(Row(Span(7)))
-  Paint(Background(LinearColor { r: 0.18447499, g: 0.9646863, b: 0.73791057, a: 0.5686275 }))
+  Paint(Background(Color { r: 0.18447499, g: 0.9646863, b: 0.73791057, a: 0.5686275 }))
   Paint(BorderWidth(2.5))
   Paint(Opacity(1.0))
   Transition(Easing(EaseInOut))
@@ -2399,7 +2399,7 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Paint(Radii(1, 12.0))
   Paint(Radii(2, 2.5))
   Paint(Radii(3, 6.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.5209957, g: 0.27889434, b: 0.02121901, a: 0.5647059 }, offset: [1000.0, -2.5], blur: 0.0, spread: 0.0 })))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.5209957, g: 0.27889434, b: 0.02121901, a: 0.5647059 }, offset: [1000.0, -2.5], blur: 0.0, spread: 0.0 })))
 rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed], inside: None }
   Paint(Radii(0, 2.5))
   Paint(Radii(1, 2.5))
@@ -2410,7 +2410,7 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed], inside:
   Text(Style(Alignment(End)))
   Text(Style(Locale(Some("a b"))))
   Text(Style(Features(["tnum"])))
-  Text(Color(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Text(Color(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [FocusVisible, FocusVisible], inside: None }
   Layout(Display(Flex))
   Layout(AlignItems(Stretch))
@@ -2630,7 +2630,7 @@ rule 2 Selector { kind: None, classes: [], key: Some("#0"), states: [FocusVisibl
   Layout(MinSize(1, Pixels(12.0)))
   Layout(Columns([]))
   Layout(Column(Start(None)))
-  Text(Selection(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Selection(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 === case 65
 --- sheet
 r0 {
@@ -2846,8 +2846,8 @@ control size=$sl0
 lacking []
 rule 1 Selector { kind: None, classes: ["a-b"], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
   Paint(Opacity(0.0))
-  Control(Track(LinearColor { r: 0.45641106, g: 0.02121901, b: 0.2462014, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.5149178, g: 0.29613832, b: 0.034339808, a: 1.0 }))
+  Control(Track(Color { r: 0.45641106, g: 0.02121901, b: 0.2462014, a: 1.0 }))
+  Control(Mark(Color { r: 0.5149178, g: 0.29613832, b: 0.034339808, a: 1.0 }))
   Icons(Font("Geist"))
   Icons(Tick("\u{e06c}"))
   Icons(Clear("tnum"))
@@ -2864,7 +2864,7 @@ rule 2 Selector { kind: None, classes: ["a-b"], key: Some("tabs"), states: [Hove
   Layout(Shrink(1.25))
   Layout(Basis(Auto))
   Layout(Rows([Pixels(4.0), Pixels(12.0)]))
-  Text(Color(LinearColor { r: 0.6104956, g: 0.020288562, b: 0.42869055, a: 0.23137255 }))
+  Text(Color(Color { r: 0.6104956, g: 0.020288562, b: 0.42869055, a: 0.23137255 }))
   Control(Size(6.0))
 === case 71
 --- sheet
@@ -2903,7 +2903,7 @@ rule 1 Selector { kind: None, classes: ["x", "a-b"], key: None, states: [Pressed
   Layout(Columns([Auto]))
   Layout(Rows([Fraction(2.0), Auto]))
   Paint(BorderWidth(6.0))
-  Paint(Backdrop(LinearColor { r: 0.26225072, g: 0.5394796, b: 0.03189603, a: 0.03137255 }))
+  Paint(Backdrop(Color { r: 0.26225072, g: 0.5394796, b: 0.03189603, a: 0.03137255 }))
 rule 2 Selector { kind: Some(Container), classes: [], key: None, states: [], inside: None }
   Transition(Duration(1.5))
 === case 72
@@ -2941,7 +2941,7 @@ rule 1 Selector { kind: None, classes: ["x", "panel"], key: None, states: [], in
   Paint(Radii(1, 4.0))
   Paint(Radii(2, 4.0))
   Paint(Radii(3, -3.0))
-  Paint(Backdrop(LinearColor { r: 0.15292616, g: 0.000607054, b: 0.0056053917, a: 0.72156864 }))
+  Paint(Backdrop(Color { r: 0.15292616, g: 0.000607054, b: 0.0056053917, a: 0.72156864 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(Direction(RowReverse))
   Layout(Wrap(true))
@@ -2958,7 +2958,7 @@ rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Text(Style(LineHeight(0.75)))
   Text(Style(Direction(LeftToRight)))
   Text(Style(Locale(None)))
-  Control(Track(LinearColor { r: 0.33245158, g: 0.9473066, b: 0.05448028, a: 0.43137255 }))
+  Control(Track(Color { r: 0.33245158, g: 0.9473066, b: 0.05448028, a: 0.43137255 }))
 === case 73
 --- sheet
 r0 {
@@ -2989,8 +2989,8 @@ rule 3 Selector { kind: None, classes: [], key: None, states: [Hovered], inside:
   Paint(Radii(1, 2.5))
   Paint(Radii(2, 4.0))
   Paint(Radii(3, -2.5))
-  Text(Color(LinearColor { r: 0.046665084, g: 0.036889445, b: 0.46778384, a: 0.37254903 }))
-  Text(Selection(LinearColor { r: 0.30054384, g: 0.034339808, b: 0.25015837, a: 1.0 }))
+  Text(Color(Color { r: 0.046665084, g: 0.036889445, b: 0.46778384, a: 0.37254903 }))
+  Text(Selection(Color { r: 0.30054384, g: 0.034339808, b: 0.25015837, a: 1.0 }))
 === case 74
 --- sheet
 r0 {
@@ -3035,8 +3035,8 @@ transition duration=(s)0 easing=EaseInOut
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Border(LinearColor { r: 0.63759696, g: 0.83076996, b: 0.3813261, a: 1.0 }))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 12.0 })))
+  Paint(Border(Color { r: 0.63759696, g: 0.83076996, b: 0.3813261, a: 1.0 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 12.0 })))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: None }) }
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Paint(BorderWidth(12.0))
@@ -3059,7 +3059,7 @@ rule 4 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside
   Text(Style(Direction(RightToLeft)))
   Text(Style(Locale(Some("a b"))))
   Text(Style(Features(["Geist"])))
-  Text(Color(LinearColor { r: 0.012286487, g: 0.15592647, b: 0.76052463, a: 1.0 }))
+  Text(Color(Color { r: 0.012286487, g: 0.15592647, b: 0.76052463, a: 1.0 }))
   Transition(Duration(0.0))
   Transition(Easing(EaseInOut))
 === case 75
@@ -3100,11 +3100,11 @@ rule 2 Selector { kind: None, classes: ["panel"], key: None, states: [Hovered, F
   Paint(Shadow(None))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Control(Size(0.0))
-  Control(Fill(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Fill(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Mark(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
   Paint(BorderWidth(-3.0))
-  Paint(Backdrop(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
 === case 76
 --- sheet
 r0 {
@@ -3166,7 +3166,7 @@ icons tick="" right=""
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Paint(Background(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Paint(Opacity(500.0))
   Icons(Tick(""))
   Icons(Right(""))
@@ -3266,23 +3266,23 @@ control mark="#a9bf7b"
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: ["a-b", "x"], key: None, states: [Hovered, FocusVisible], inside: Some(Ancestor { kind: Some(Menu), class: None }) }
-  Paint(Background(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(BorderWidth(0.0))
-  Paint(Border(LinearColor { r: 0.06124607, g: 0.50888145, b: 0.66538733, a: 1.0 }))
+  Paint(Border(Color { r: 0.06124607, g: 0.50888145, b: 0.66538733, a: 1.0 }))
   Text(Style(Fonts(["tnum"])))
   Text(Style(Size(1.0)))
   Text(Style(Weight(0.5)))
   Text(Style(LineHeight(0.5)))
   Text(Style(Direction(RightToLeft)))
   Text(Style(Locale(Some("\u{e06c}"))))
-  Text(Color(LinearColor { r: 0.9822506, g: 0.039546236, b: 0.21223073, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.36130688, g: 0.119538434, b: 0.22696589, a: 1.0 }))
-  Control(Track(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Text(Color(Color { r: 0.9822506, g: 0.039546236, b: 0.21223073, a: 1.0 }))
+  Text(Selection(Color { r: 0.36130688, g: 0.119538434, b: 0.22696589, a: 1.0 }))
+  Control(Track(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
 rule 2 Selector { kind: None, classes: ["panel", "panel"], key: None, states: [], inside: Some(Ancestor { kind: Some(Menu), class: None }) }
-  Paint(Background(LinearColor { r: 0.6724432, g: 0.00699541, b: 0.9646863, a: 1.0 }))
-  Paint(Border(LinearColor { r: 0.008023192, g: 0.68668544, b: 0.26225072, a: 0.24705882 }))
-  Paint(Backdrop(LinearColor { r: 0.17788841, g: 0.16513222, b: 0.015208514, a: 0.16470589 }))
-  Control(Mark(LinearColor { r: 0.3967553, g: 0.5209957, b: 0.1980693, a: 1.0 }))
+  Paint(Background(Color { r: 0.6724432, g: 0.00699541, b: 0.9646863, a: 1.0 }))
+  Paint(Border(Color { r: 0.008023192, g: 0.68668544, b: 0.26225072, a: 0.24705882 }))
+  Paint(Backdrop(Color { r: 0.17788841, g: 0.16513222, b: 0.015208514, a: 0.16470589 }))
+  Control(Mark(Color { r: 0.3967553, g: 0.5209957, b: 0.1980693, a: 1.0 }))
 === case 82
 --- sheet
 r0 {
@@ -3462,12 +3462,12 @@ lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
 rule 2 Selector { kind: None, classes: ["panel", "x"], key: Some("#4"), states: [], inside: None }
   Control(Size(1000.0))
-  Control(Track(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Control(Track(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Transition(Duration(0.12))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: Some(Menu), class: Some("toolbar") }) }
   Control(Size(0.0))
   Control(Radius(12.0))
-  Control(Track(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Control(Track(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Icons(Left("Geist"))
 === case 87
 --- sheet
@@ -3507,12 +3507,12 @@ rule 1 Selector { kind: None, classes: ["a-b", "a-b"], key: None, states: [Hover
   Icons(Tick("Geist"))
   Icons(Right("a b"))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.15292616, g: 0.5583405, b: 0.002428216, a: 1.0 }))
+  Paint(Background(Color { r: 0.15292616, g: 0.5583405, b: 0.002428216, a: 1.0 }))
   Paint(BorderWidth(-2.5))
-  Paint(Border(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Paint(Border(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Control(Size(2.5))
-  Control(Track(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
-  Control(Fill(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Track(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Fill(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [Pressed], inside: None }
   Icons(Right("\u{e06c}"))
 rule 4 Selector { kind: None, classes: [], key: None, states: [Hovered, Pressed], inside: None }
@@ -3522,7 +3522,7 @@ rule 4 Selector { kind: None, classes: [], key: None, states: [Hovered, Pressed]
   Layout(Size(0, Auto))
   Layout(Size(1, Pixels(-2.5)))
   Layout(Rows([Auto]))
-  Control(Track(LinearColor { r: 0.47932023, g: 0.9646863, b: 0.23455065, a: 0.011764706 }))
+  Control(Track(Color { r: 0.47932023, g: 0.9646863, b: 0.23455065, a: 0.011764706 }))
 === case 88
 --- sheet
 r0 {
@@ -3566,15 +3566,15 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
   Control(Size(12.0))
 rule 3 Selector { kind: None, classes: [], key: Some("#0"), states: [Hovered], inside: Some(Ancestor { kind: None, class: None }) }
-  Paint(Background(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
-  Paint(Border(LinearColor { r: 0.44520125, g: 0.6038274, b: 0.64447975, a: 1.0 }))
+  Paint(Background(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Paint(Border(Color { r: 0.44520125, g: 0.6038274, b: 0.64447975, a: 1.0 }))
   Paint(Radii(0, 2.5))
   Paint(Radii(1, 4.0))
   Paint(Radii(2, 4.0))
   Paint(Radii(3, 1.0))
   Paint(Opacity(1.0))
-  Paint(Backdrop(LinearColor { r: 0.73791057, g: 0.002428216, b: 0.72305524, a: 1.0 }))
-  Text(Color(LinearColor { r: 0.56471163, g: 0.27467737, b: 0.6307572, a: 0.07058824 }))
+  Paint(Backdrop(Color { r: 0.73791057, g: 0.002428216, b: 0.72305524, a: 1.0 }))
+  Text(Color(Color { r: 0.56471163, g: 0.27467737, b: 0.6307572, a: 0.07058824 }))
 === case 89
 --- sheet
 r0 {
@@ -3606,18 +3606,18 @@ text color=$sc0 selection="#e901a9d2"
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: ["a-b"], key: None, states: [], inside: Some(Ancestor { kind: Some(Container), class: None }) }
-  Paint(Background(LinearColor { r: 0.87962234, g: 0.27049786, b: 0.15592647, a: 0.5568628 }))
-  Paint(Border(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.87962234, g: 0.27049786, b: 0.15592647, a: 0.5568628 }))
+  Paint(Border(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
   Paint(Opacity(0.75))
 rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed, Hovered], inside: Some(Ancestor { kind: None, class: None }) }
-  Paint(Background(LinearColor { r: 0.000607054, g: 0.77582234, b: 0.9911022, a: 1.0 }))
-  Paint(Backdrop(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Background(Color { r: 0.000607054, g: 0.77582234, b: 0.9911022, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Selection(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 rule 3 Selector { kind: None, classes: ["x"], key: Some("#0"), states: [], inside: Some(Ancestor { kind: None, class: None }) }
   Paint(BorderWidth(6.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 1.0, spread: 0.0 })))
-  Text(Color(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.8148467, g: 0.000303527, b: 0.3967553, a: 0.8235294 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 1.0, spread: 0.0 })))
+  Text(Color(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Text(Selection(Color { r: 0.8148467, g: 0.000303527, b: 0.3967553, a: 0.8235294 }))
 === case 90
 --- sheet
 r0 {
@@ -3673,8 +3673,8 @@ rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(Size(0, Share(0.125)))
   Layout(Size(1, Auto))
   Layout(Shrink(500.0))
-  Text(Color(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Text(Selection(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Text(Color(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Text(Selection(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Icons(Search("tnum"))
 === case 91
 --- sheet
@@ -3752,7 +3752,7 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Text(Style(Italic(false)))
   Text(Style(Direction(RightToLeft)))
   Control(Size(1000.0))
-  Control(Track(LinearColor { r: 0.71569365, g: 0.4072403, b: 0.4341537, a: 1.0 }))
+  Control(Track(Color { r: 0.71569365, g: 0.4072403, b: 0.4341537, a: 1.0 }))
 === case 93
 --- sheet
 r0 {
@@ -3788,17 +3788,17 @@ transition duration=(ms)250 easing=EaseInOut
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Control(Mark(LinearColor { r: 0.16513222, g: 0.00303527, b: 0.19461781, a: 1.0 }))
+  Control(Mark(Color { r: 0.16513222, g: 0.00303527, b: 0.19461781, a: 1.0 }))
 rule 2 Selector { kind: Some(Button), classes: ["a-b", "x"], key: Some("#1"), states: [], inside: None }
   Transition(Easing(Linear))
 rule 3 Selector { kind: None, classes: [], key: None, states: [Pressed], inside: None }
   Text(Style(Fonts([])))
-  Text(Color(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Text(Color(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Control(Size(2.5))
-  Control(Mark(LinearColor { r: 0.19461781, g: 0.48514998, b: 0.46778384, a: 0.043137256 }))
+  Control(Mark(Color { r: 0.19461781, g: 0.48514998, b: 0.46778384, a: 0.043137256 }))
 rule 4 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: None }
-  Control(Track(LinearColor { r: 0.045186203, g: 0.0074990317, b: 0.18116423, a: 0.44313726 }))
-  Control(Mark(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Track(Color { r: 0.045186203, g: 0.0074990317, b: 0.18116423, a: 0.44313726 }))
+  Control(Mark(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Transition(Duration(0.25))
   Transition(Easing(EaseInOut))
 === case 94
@@ -3903,11 +3903,11 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(MaxSize(1, Auto))
   Layout(Column(Start(Some(1))))
   Layout(Column(Span(1)))
-  Text(Color(LinearColor { r: 0.5332765, g: 0.79910284, b: 0.26635566, a: 0.5921569 }))
+  Text(Color(Color { r: 0.5332765, g: 0.79910284, b: 0.26635566, a: 0.5921569 }))
 rule 2 Selector { kind: None, classes: [], key: Some("#3"), states: [], inside: None }
   Control(Size(2.5))
-  Control(Track(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.49693304, g: 0.048171822, b: 0.5711249, a: 1.0 }))
+  Control(Track(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Control(Mark(Color { r: 0.49693304, g: 0.048171822, b: 0.5711249, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [Pressed, FocusVisible], inside: None }
   Control(Size(12.0))
   Control(Radius(1.0))
@@ -3929,9 +3929,9 @@ rule 4 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside
   Paint(Radii(2, 12.0))
   Paint(Radii(3, 1.0))
   Paint(Shadow(None))
-  Paint(Backdrop(LinearColor { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
+  Paint(Backdrop(Color { r: 0.112130076, g: 0.1788038, b: 0.26998198, a: 1.0 }))
   Control(Size(6.0))
-  Control(Track(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Track(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 === case 97
 --- sheet
 r0 {
@@ -4021,7 +4021,7 @@ rule 1 Selector { kind: None, classes: ["panel"], key: Some("#3"), states: [Pres
   Layout(Rows([Pixels(2.5), Pixels(12.0)]))
   Layout(Row(Span(7)))
   Control(Radius(12.0))
-  Control(Fill(LinearColor { r: 0.07421358, g: 0.03189603, b: 0.48514998, a: 0.94509804 }))
+  Control(Fill(Color { r: 0.07421358, g: 0.03189603, b: 0.48514998, a: 0.94509804 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: None }) }
 === case 100
 --- sheet
@@ -4165,7 +4165,7 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(MaxSize(0, Auto))
   Layout(MaxSize(1, Pixels(12.0)))
   Layout(Grow(1.25))
-  Control(Track(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Track(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
 rule 3 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: None }
   Paint(Radii(0, 12.0))
@@ -4240,9 +4240,9 @@ states Hovered FocusVisible
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: None, class: Some("toolbar") }) }
-  Paint(Background(LinearColor { r: 0.30946895, g: 0.9646863, b: 0.39157256, a: 1.0 }))
+  Paint(Background(Color { r: 0.30946895, g: 0.9646863, b: 0.39157256, a: 1.0 }))
   Paint(BorderWidth(0.0))
-  Paint(Border(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Paint(Border(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Icons(Font(""))
   Icons(Tick(""))
   Icons(Down("a b"))
@@ -4348,8 +4348,8 @@ control mark="#4dfa6e"
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: ["x"], key: Some("tabs"), states: [], inside: Some(Ancestor { kind: Some(Label), class: None }) }
-  Control(Fill(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.17788841, g: 0.50888145, b: 0.0060488326, a: 0.4117647 }))
+  Control(Fill(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Mark(Color { r: 0.17788841, g: 0.50888145, b: 0.0060488326, a: 0.4117647 }))
   Icons(Font("a b"))
   Icons(Left("\u{e06c}"))
 rule 2 Selector { kind: None, classes: ["x"], key: None, states: [], inside: None }
@@ -4362,14 +4362,14 @@ rule 2 Selector { kind: None, classes: ["x"], key: None, states: [], inside: Non
   Layout(Rows([Auto]))
   Layout(Row(Span(1)))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: Some(Container), class: Some("toolbar") }) }
-  Paint(Background(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Paint(Border(LinearColor { r: 0.9646863, g: 0.046665084, b: 0.7529423, a: 1.0 }))
+  Paint(Background(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Paint(Border(Color { r: 0.9646863, g: 0.046665084, b: 0.7529423, a: 1.0 }))
   Paint(Radii(0, 1.0))
   Paint(Radii(1, 12.0))
   Paint(Radii(2, 4.0))
   Paint(Radii(3, 12.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [6.0, 1.0], blur: 2.5, spread: 0.0 })))
-  Control(Mark(LinearColor { r: 0.07421358, g: 0.9559735, b: 0.15592647, a: 1.0 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [6.0, 1.0], blur: 2.5, spread: 0.0 })))
+  Control(Mark(Color { r: 0.07421358, g: 0.9559735, b: 0.15592647, a: 1.0 }))
 === case 110
 --- sheet
 r0 {
@@ -4390,7 +4390,7 @@ transition
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: Some(Ancestor { kind: Some(Menu), class: None }) }
-  Paint(Border(LinearColor { r: 0.005181517, g: 0.1714411, b: 0.07421358, a: 1.0 }))
+  Paint(Border(Color { r: 0.005181517, g: 0.1714411, b: 0.07421358, a: 1.0 }))
   Paint(Opacity(0.5))
 rule 2 Selector { kind: None, classes: [], key: Some("tabs"), states: [], inside: None }
   Layout(Display(Flex))
@@ -4484,7 +4484,7 @@ row start=$sn1
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Paint(Background(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Paint(Shadow(None))
   Icons(Tick("Geist"))
   Icons(Clear(""))
@@ -4551,8 +4551,8 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [Pressed, Pressed]
   Layout(MaxSize(1, Share(0.0)))
   Layout(Grow(0.0))
   Layout(Shrink(0.75))
-  Control(Track(LinearColor { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.002731743, g: 0.46207705, b: 0.08021983, a: 0.078431375 }))
+  Control(Track(Color { r: 0.043517604, g: 0.10608946, b: 0.20647857, a: 1.0 }))
+  Control(Mark(Color { r: 0.002731743, g: 0.46207705, b: 0.08021983, a: 0.078431375 }))
 === case 116
 --- sheet
 r0 {
@@ -4623,16 +4623,16 @@ rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Icons(Down(""))
   Icons(Search("tnum"))
 rule 3 Selector { kind: None, classes: [], key: None, states: [Pressed], inside: None }
-  Paint(Background(LinearColor { r: 0.6514057, g: 0.30054384, b: 0.1499598, a: 0.72156864 }))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
+  Paint(Background(Color { r: 0.6514057, g: 0.30054384, b: 0.1499598, a: 0.72156864 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: 0.0, spread: 0.0 })))
 rule 4 Selector { kind: None, classes: ["panel"], key: Some("tabs"), states: [], inside: None }
   Paint(BorderWidth(-3.0))
   Paint(Radii(0, 2.5))
   Paint(Radii(1, 12.0))
   Paint(Radii(2, 1.0))
   Paint(Radii(3, 4.0))
-  Paint(Shadow(Some(Shadow { color: LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: -3.0, spread: 0.0 })))
-  Paint(Backdrop(LinearColor { r: 0.87962234, g: 0.7681513, b: 0.87962234, a: 0.7764706 }))
+  Paint(Shadow(Some(Shadow { color: Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }, offset: [0.0, 0.0], blur: -3.0, spread: 0.0 })))
+  Paint(Backdrop(Color { r: 0.87962234, g: 0.7681513, b: 0.87962234, a: 0.7764706 }))
   Control(Radius(4.0))
 === case 118
 --- sheet
@@ -4651,13 +4651,13 @@ icons font=Geist down="" right="tnum" clear=""
 +++ read
 lacking []
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Border(LinearColor { r: 0.020288562, g: 0.7681513, b: 0.000303527, a: 1.0 }))
+  Paint(Border(Color { r: 0.020288562, g: 0.7681513, b: 0.000303527, a: 1.0 }))
   Text(Style(Size(12.0)))
   Text(Style(Locale(None)))
   Text(Style(Features(["\u{e06c}", "tnum"])))
   Control(Size(4.0))
   Control(Radius(1000.0))
-  Control(Mark(LinearColor { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
+  Control(Mark(Color { r: 0.014443844, g: 0.051269468, b: 0.11697067, a: 1.0 }))
   Icons(Font("Geist"))
   Icons(Down(""))
   Icons(Right("tnum"))
@@ -4684,6 +4684,6 @@ rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Layout(Size(1, Auto))
   Layout(Column(Span(3)))
   Control(Size(-3.0))
-  Control(Fill(LinearColor { r: 0.6307572, g: 0.038204364, b: 0.32777813, a: 1.0 }))
-  Control(Mark(LinearColor { r: 0.45078585, g: 0.019382361, b: 0.30054384, a: 1.0 }))
+  Control(Fill(Color { r: 0.6307572, g: 0.038204364, b: 0.32777813, a: 1.0 }))
+  Control(Mark(Color { r: 0.45078585, g: 0.019382361, b: 0.30054384, a: 1.0 }))
   Icons(Right("tnum"))

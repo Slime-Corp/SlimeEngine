@@ -13,7 +13,8 @@
 //! fallback. The core's roles are tokens that every interface declares ([`crate::theme`]).
 //!
 //! ```
-//! use uwui::theme::{self, Color, Fallback, Length, Token, Tokens};
+//! use uwui::color::Color;
+//! use uwui::theme::{self, Fallback, Length, Token, Tokens};
 //! use uwui::tree::Element;
 //!
 //! pub const MAGNOLIA_KNOB_FACE: Token<Color> =
@@ -49,7 +50,7 @@
 
 use std::fmt;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 /// The kind of a token: what its value is, and how a theme writes it. Implemented by [`Color`],
 /// [`Length`], [`Duration`] and [`Number`] alone.
@@ -57,11 +58,6 @@ pub trait TokenKind: sealed::Sealed + Copy + fmt::Debug + Send + Sync + 'static 
     /// The value of a token of this kind.
     type Value: Copy + fmt::Debug + PartialEq + Send + Sync + 'static;
 }
-
-/// A color, a `LinearColor`, which a theme writes as a color: `"#rrggbb"`, a value's name or a
-/// color function.
-#[derive(Clone, Copy, Debug)]
-pub struct Color;
 
 /// A length in logical pixels, an `f32`, which a theme writes as a number: a padding, a radius, a
 /// size of text, or a size, which it gives as [`Dimension::Pixels`](crate::style::Dimension).
@@ -77,8 +73,9 @@ pub struct Duration;
 #[derive(Clone, Copy, Debug)]
 pub struct Number;
 
+/// A color, which a theme writes as `"#rrggbb"`, a value's name or a color function.
 impl TokenKind for Color {
-    type Value = LinearColor;
+    type Value = Color;
 }
 
 impl TokenKind for Length {
@@ -96,11 +93,11 @@ impl TokenKind for Number {
 impl sealed::Sealed for Color {
     const KIND: sealed::KindId = sealed::KindId::Color;
 
-    fn wrap(value: LinearColor) -> sealed::Resolved {
+    fn wrap(value: Color) -> sealed::Resolved {
         sealed::Resolved::Color(value)
     }
 
-    fn unwrap(resolved: sealed::Resolved) -> Option<LinearColor> {
+    fn unwrap(resolved: sealed::Resolved) -> Option<Color> {
         match resolved {
             sealed::Resolved::Color(value) => Some(value),
             _ => None,
@@ -322,7 +319,7 @@ macro_rules! literals {
 }
 
 literals!(
-    LinearColor => Color,
+    Color => Color,
     f32 => Length,
     crate::style::Dimension => Length,
     crate::style::Sides => Length,
@@ -418,13 +415,13 @@ impl Erased {
 const FALLBACK_CHAIN: usize = 64;
 
 /// The color of sRGB's `0xRRGGBB`, opaque, decoded as a theme's `"#RRGGBB"` is.
-pub(crate) fn srgb(hex: u32) -> LinearColor {
+pub(crate) fn srgb(hex: u32) -> Color {
     let [_, r, g, b] = hex.to_be_bytes();
-    LinearColor::from_srgb8(r, g, b)
+    Color::srgb8(r, g, b)
 }
 
 mod sealed {
-    use slime_color::LinearColor;
+    use crate::color::Color;
 
     use crate::style::Same;
 
@@ -474,7 +471,7 @@ mod sealed {
         /// of a token's until the token is read: its leaf, which the mask order reads, is the same.
         pub fn placeholder(self) -> Resolved {
             match self {
-                Self::Color => Resolved::Color(LinearColor::rgba(0.0, 0.0, 0.0, 0.0)),
+                Self::Color => Resolved::Color(Color::TRANSPARENT),
                 Self::Length => Resolved::Length(0.0),
                 Self::Duration => Resolved::Duration(std::time::Duration::ZERO),
                 Self::Number => Resolved::Number(0.0),
@@ -485,7 +482,7 @@ mod sealed {
     /// A token's value, any kind alike.
     #[derive(Clone, Copy, Debug, PartialEq)]
     pub enum Resolved {
-        Color(LinearColor),
+        Color(Color),
         Length(f32),
         Duration(std::time::Duration),
         Number(f32),

@@ -56,9 +56,9 @@ use crate::input::{
 };
 
 use crate::Rect;
-use crate::theme::{Color, Fallback, Length, Token, Tokens};
+use crate::color::Color;
+use crate::theme::{Fallback, Length, Token, Tokens};
 use crate::time::EventTime;
-use slime_color::LinearColor;
 
 /// A target of roots, named by the host: a window, a region of its image, a texture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -622,14 +622,14 @@ impl WindowShape {
 /// lack it.
 pub const WINDOW_BACKGROUND: Token<Color> = Token::new(
     "window_background",
-    Fallback::Value(LinearColor::rgba(0.008, 0.008, 0.01, 1.0)),
+    Fallback::Value(Color::linear(0.008, 0.008, 0.01)),
 );
 
 /// The shadow that a window casts into its frame's margins, while it holds the focus; half as dark
 /// while it does not. A token of the frame's, black at a third when the themes lack it.
 pub const WINDOW_SHADOW: Token<Color> = Token::new(
     "window_shadow",
-    Fallback::Value(LinearColor::rgba(0.0, 0.0, 0.0, 0.33)),
+    Fallback::Value(Color::linear(0.0, 0.0, 0.0).with_alpha(0.33)),
 );
 
 /// How far the window's shadow fades, in logical pixels, as a [`Shadow`](crate::style::Shadow)'s
@@ -646,7 +646,7 @@ pub const WINDOW_SHADOW_Y: Token<Length> = Token::new("window_shadow_y", Fallbac
 /// black at a fifth when the themes lack it.
 pub const WINDOW_OUTLINE: Token<Color> = Token::new(
     "window_outline",
-    Fallback::Value(LinearColor::rgba(0.0, 0.0, 0.0, 0.2)),
+    Fallback::Value(Color::linear(0.0, 0.0, 0.0).with_alpha(0.2)),
 );
 
 /// The radius of a window's rounded corners, in logical pixels. A token of the frame's, 12 when the

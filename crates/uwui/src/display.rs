@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use crate::Rect;
 use crate::text::TextLayout;
@@ -19,7 +19,7 @@ use crate::text::TextLayout;
 /// `uwui-render` draws it through its canvas.
 ///
 /// ```
-/// use slime_color::LinearColor;
+/// use uwui::color::Color;
 /// use uwui::Rect;
 /// use uwui::display::{BoxPrimitive, DisplayList};
 ///
@@ -28,9 +28,9 @@ use crate::text::TextLayout;
 ///     BoxPrimitive {
 ///         rect: Rect::new(8.0, 8.0, 200.0, 40.0),
 ///         radii: [6.0; 4],
-///         fill: LinearColor::rgb(0.1, 0.1, 0.12),
+///         fill: Color::linear(0.1, 0.1, 0.12),
 ///         border_width: 1.0,
-///         border: LinearColor::rgb(0.3, 0.3, 0.35),
+///         border: Color::linear(0.3, 0.3, 0.35),
 ///     },
 ///     None,
 /// );
@@ -204,23 +204,22 @@ impl Primitive {
         if opacity >= 1.0 {
             return self;
         }
+        let fade = |color: &mut Color| *color = color.with_alpha(color.alpha() * opacity);
         match &mut self {
             Self::Box(primitive) => {
-                primitive.fill.a *= opacity;
-                primitive.border.a *= opacity;
+                fade(&mut primitive.fill);
+                fade(&mut primitive.border);
             }
             Self::Shadow(primitive) => {
-                primitive.color.a *= opacity;
+                fade(&mut primitive.color);
                 // Its box, faded as much, no longer hides what lies under it.
                 primitive.covered = false;
             }
             Self::Gradient(primitive) => {
-                for corner in &mut primitive.corners {
-                    corner.a *= opacity;
-                }
+                primitive.corners.iter_mut().for_each(fade);
             }
-            Self::Text(primitive) => primitive.color.a *= opacity,
-            Self::Image(primitive) => primitive.color.a *= opacity,
+            Self::Text(primitive) => fade(&mut primitive.color),
+            Self::Image(primitive) => fade(&mut primitive.color),
         }
         self
     }
@@ -261,11 +260,11 @@ pub struct BoxPrimitive {
     /// The radii of its corners, in pixels: top left, top right, bottom right, bottom left.
     pub radii: [f32; 4],
     /// Its fill, inside its border.
-    pub fill: LinearColor,
+    pub fill: Color,
     /// Its border's width, in pixels, inside its edges: none at 0.
     pub border_width: f32,
     /// Its border's color.
-    pub border: LinearColor,
+    pub border: Color,
 }
 
 /// A box filled with a gradient: a rectangle with rounded corners, its corners' colors mixed across
@@ -278,7 +277,7 @@ pub struct GradientPrimitive {
     /// The radii of its corners, in pixels: top left, top right, bottom right, bottom left.
     pub radii: [f32; 4],
     /// Its corners' colors: top left, top right, bottom right, bottom left.
-    pub corners: [LinearColor; 4],
+    pub corners: [Color; 4],
 }
 
 /// The shadow that a box casts, drawn under it: the box, moved, grown and blurred.
@@ -289,7 +288,7 @@ pub struct ShadowPrimitive {
     /// The radii of the box's corners, in pixels.
     pub radii: [f32; 4],
     /// The shadow's color, its alpha its darkness where it is whole.
-    pub color: LinearColor,
+    pub color: Color,
     /// How far the shadow lies from the box, in pixels, right and down.
     pub offset: [f32; 2],
     /// How far its edge fades, in pixels: twice the standard deviation of the Gaussian that blurs
@@ -314,7 +313,7 @@ pub struct WindowPrimitive {
     /// The radii of its corners, in pixels: top left, top right, bottom right, bottom left.
     pub radii: [f32; 4],
     /// Its color, opaque, which the image is cleared with.
-    pub background: LinearColor,
+    pub background: Color,
     /// The shadow that it casts into the margins; its box and radii are the window's own.
     pub shadow: ShadowPrimitive,
     /// Its outline, a shadow drawn over the first, sharp where its blur is 0.
@@ -332,7 +331,7 @@ pub struct TextPrimitive {
     pub layout: Arc<TextLayout>,
     /// The color of its glyphs; of a glyph drawn in color, an emoji, its alpha alone, which fades
     /// it.
-    pub color: LinearColor,
+    pub color: Color,
 }
 
 /// A part of an image drawn into a rectangle.
@@ -347,7 +346,7 @@ pub struct ImagePrimitive {
     /// How its texels are drawn.
     pub kind: ImageKind,
     /// The color of a coverage, or, of an image of colors, its alpha alone, which fades it.
-    pub color: LinearColor,
+    pub color: Color,
 }
 
 /// An image, as the program that builds a display list names it: the program that draws the list

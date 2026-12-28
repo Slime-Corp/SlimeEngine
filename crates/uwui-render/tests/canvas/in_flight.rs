@@ -11,7 +11,7 @@
 //! The browser's WebGPU is not among them: its queue writes what a draw reads at once
 //! (`canvas_webgpu.rs`). So nothing here has a promise to await, and these tests are plain functions.
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui_render::Error;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasWindow, ImageId, ImageKind, ImagePart, ImageQuad, PixelRect,
@@ -26,7 +26,7 @@ use crate::scene::{BLUE, GREY, RED, SIZE, every_kind};
 pub const WHOLE: PixelRect = PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32);
 
 /// A canvas that fills the targets with `color`.
-pub fn filled(color: LinearColor) -> Canvas {
+pub fn filled(color: Color) -> Canvas {
     let mut canvas = Canvas::new();
     canvas.draw_box(&CanvasBox {
         fill: color,
@@ -43,7 +43,7 @@ pub fn showing(image: ImageId) -> Canvas {
         image,
         part: ImagePart::WHOLE,
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     canvas
@@ -73,7 +73,7 @@ pub fn frames_keep_their_own_content(gpu: Bare) {
     }
     for (color, target) in colors.iter().zip(&targets) {
         let image = gpu.read_floats(target);
-        assert_eq!(pixel(&image, (32, 32))[..3], [color.r, color.g, color.b]);
+        assert_eq!(pixel(&image, (32, 32))[..3], color.to_linear()[..3]);
     }
 }
 
@@ -114,9 +114,9 @@ pub fn a_fresh_target_is_cleared(gpu: Bare) {
         bounds: WHOLE,
     });
     let black = [0.0, 0.0, 0.0, 1.0];
-    let grey = [GREY.r, GREY.g, GREY.b, 1.0];
+    let grey = GREY.to_linear();
     for (canvas, left, right) in [
-        (&half, [BLUE.r, BLUE.g, BLUE.b, 1.0], black),
+        (&half, BLUE.to_linear(), black),
         (&Canvas::new(), black, black),
         (&window, grey, grey),
     ] {
@@ -322,7 +322,7 @@ fn a_frame_recorded_after_one_never_submitted_draws_without_it() {
     gpu.submit(third);
     for (target, color) in targets[1..].iter().zip([BLUE, GREY]) {
         let image = gpu.read_floats(target);
-        assert_eq!(pixel(&image, (32, 32))[..3], [color.r, color.g, color.b]);
+        assert_eq!(pixel(&image, (32, 32))[..3], color.to_linear()[..3]);
     }
 }
 

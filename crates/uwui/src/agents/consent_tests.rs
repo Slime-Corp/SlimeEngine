@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
+use crate::color::Color;
 use crate::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
-use slime_color::LinearColor;
 use uwui_agent::interface::{Action as AgentAction, Reply, Request};
 use uwui_agent::page::Page;
 use uwui_agent::{Agent, Attached, Decision, Fault, Level, Named};
@@ -55,7 +55,7 @@ fn interface() -> (Ui, ElementId) {
         };
         app = Some(children.add("app", Element::button("app").style(sized), |_| {}));
         children.add("note", Element::text_field("").style(sized), |_| {});
-        let well = Element::color_well(LinearColor::rgba(0.2, 0.4, 0.6, 1.0)).style(sized);
+        let well = Element::color_well(Color::linear(0.2, 0.4, 0.6)).style(sized);
         children.add("well", well, |_| {});
     });
     ui.frame(TargetId::MAIN);
@@ -1356,12 +1356,13 @@ fn the_prompt_s_fonts_are_the_program_s() {
 }
 
 /// The relative luminance of `color`, as WCAG 2 defines it.
-fn luminance(color: LinearColor) -> f32 {
-    0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+fn luminance(color: Color) -> f32 {
+    let [r, g, b, _] = color.to_linear();
+    0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
 /// The contrast of two opaque colors, from 1 to 21, as WCAG 2 defines it.
-fn contrast(a: LinearColor, b: LinearColor) -> f32 {
+fn contrast(a: Color, b: Color) -> f32 {
     let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
@@ -1394,7 +1395,10 @@ fn the_words_of_the_prompt_stand_out_in_every_theme() {
             (style.paint.background, style.text.color)
         };
         let ground = paint(&ui, panel).0;
-        assert!((ground.a - 1.0).abs() < 1e-6, "{name}: an opaque panel");
+        assert!(
+            (ground.alpha() - 1.0).abs() < 1e-6,
+            "{name}: an opaque panel"
+        );
         let words = contrast(ground, paint(&ui, title).1);
         assert!(words >= 4.5, "{name}: the texts, {words}");
         let button = |ui: &Ui, state: &str, least: f32| {
@@ -1406,14 +1410,11 @@ fn the_words_of_the_prompt_stand_out_in_every_theme() {
         // The chosen segment, faded over the panel while it takes no action.
         let chosen = level_segment(&ui, "look");
         let faded = ui.style(chosen).expect("a style").paint.opacity;
-        let over = |above: LinearColor, below: LinearColor| {
+        let over = |above: Color, below: Color| {
             let mix = |a: f32, b: f32| a * faded + b * (1.0 - faded);
-            LinearColor::rgba(
-                mix(above.r, below.r),
-                mix(above.g, below.g),
-                mix(above.b, below.b),
-                1.0,
-            )
+            let ([r, g, b, _], [r_below, g_below, b_below, _]) =
+                (above.to_linear(), below.to_linear());
+            Color::linear(mix(r, r_below), mix(g, g_below), mix(b, b_below))
         };
         let (fill, text) = paint(&ui, chosen);
         let fill = over(fill, paint(&ui, panel).0);
@@ -1572,7 +1573,7 @@ fn the_prompt_dims_what_lies_below_it() {
     let first = |ui: &Ui| {
         let list = ui.person_frame(TargetId::MAIN).expect("the person's");
         match &list.items()[0].primitive {
-            Primitive::Box(first) => (first.rect.width, first.rect.height, first.fill.a),
+            Primitive::Box(first) => (first.rect.width, first.rect.height, first.fill.alpha()),
             other => panic!("a box first, not {other:?}"),
         }
     };

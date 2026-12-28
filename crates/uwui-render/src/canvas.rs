@@ -36,7 +36,7 @@ use std::fmt::Debug;
 use std::ops::Range;
 use std::time::Duration;
 
-use slime_color::{LinearColor, linear_to_srgb};
+use uwui::color::Color;
 
 /// The bytes of a word of the store, four 32-bit values: a texel of the store's texture.
 pub(crate) const WORD_SIZE: u64 = 16;
@@ -116,12 +116,12 @@ pub struct CanvasBox {
     /// The radii of its corners.
     pub radii: Radii,
     /// Its fill, inside its border.
-    pub fill: LinearColor,
+    pub fill: Color,
     /// Its border's width, in pixels, inside its edges: none at 0. Its inner corners are rounded by
     /// the outer radii less the width.
     pub border_width: f32,
     /// Its border's color.
-    pub border: LinearColor,
+    pub border: Color,
     /// The rectangle outside which it is not drawn; none for the whole target.
     pub clip: Option<PixelRect>,
 }
@@ -137,7 +137,7 @@ pub struct CanvasGradient {
     /// The radii of its corners.
     pub radii: Radii,
     /// Its corners' colors: top left, top right, bottom right, bottom left.
-    pub corners: [LinearColor; 4],
+    pub corners: [Color; 4],
     /// The rectangle outside which it is not drawn; none for the whole target.
     pub clip: Option<PixelRect>,
 }
@@ -150,7 +150,7 @@ pub struct CanvasShadow {
     /// The radii of the box's corners.
     pub radii: Radii,
     /// The shadow's color, its alpha its darkness where it is whole.
-    pub color: LinearColor,
+    pub color: Color,
     /// How far the shadow lies from the box, in pixels, right and down.
     pub offset: [f32; 2],
     /// How far its edge fades, in pixels: twice the standard deviation of the Gaussian that
@@ -177,7 +177,7 @@ pub struct CanvasWindow<'a> {
     /// The radii of its corners.
     pub radii: Radii,
     /// Its color, opaque, which fills it.
-    pub background: LinearColor,
+    pub background: Color,
     /// The shadows that it casts, drawn in order, each over the one before: their boxes, radii and
     /// clips are the window's own and are not read.
     pub shadows: &'a [CanvasShadow],
@@ -232,7 +232,7 @@ pub struct ImageQuad {
     /// How its texels are drawn.
     pub kind: ImageKind,
     /// The color of a coverage, or, of an image of colors, its alpha alone, which fades it.
-    pub color: LinearColor,
+    pub color: Color,
     /// The rectangle outside which it is not drawn; none for the whole target.
     pub clip: Option<PixelRect>,
 }
@@ -249,7 +249,7 @@ pub struct Canvas {
     item_images: Vec<Option<ImageId>>,
     /// The color that the target is cleared with before the items, straight; none where they are
     /// drawn over what it holds.
-    clear: Option<LinearColor>,
+    clear: Option<Color>,
     /// How many of the first items replace what lies under them rather than lie over it: the
     /// margins of a window drawn first ([`Canvas::draw_window`]).
     replacing: usize,
@@ -286,9 +286,6 @@ const IMAGE: u32 = 3;
 const GRADIENT: u32 = 4;
 /// The flag of an item kept within the canvas's window and its rounded corners (`canvas.wgsl`).
 const MASKED: u32 = 1;
-
-/// No color.
-const TRANSPARENT: LinearColor = LinearColor::rgba(0.0, 0.0, 0.0, 0.0);
 
 /// A clip that holds every pixel.
 const NO_CLIP: [f32; 4] = [-f32::MAX, -f32::MAX, f32::MAX, f32::MAX];
@@ -417,7 +414,7 @@ impl Canvas {
             let transparent = CanvasShadow {
                 rect,
                 radii: corners,
-                color: TRANSPARENT,
+                color: Color::TRANSPARENT,
                 offset: [0.0; 2],
                 blur: 0.0,
                 spread: 0.0,
@@ -470,7 +467,7 @@ impl Canvas {
             radii: corners,
             fill: window.background,
             border_width: 0.0,
-            border: TRANSPARENT,
+            border: Color::TRANSPARENT,
             clip: None,
         };
         if first {
@@ -640,7 +637,7 @@ pub(crate) struct Drawn<'c> {
     pub(crate) left_out: usize,
     /// The draws.
     pub(crate) batches: Vec<Batch>,
-    clear: Option<LinearColor>,
+    clear: Option<Color>,
     window: Option<([f32; 4], [f32; 4])>,
 }
 
@@ -748,27 +745,21 @@ pub(crate) fn grown_size(length: u64) -> u64 {
 }
 
 /// `color`, its components made no less than 0 and its alpha no more than 1.
-fn straight(color: LinearColor) -> [f32; 4] {
-    [
-        color.r.max(0.0),
-        color.g.max(0.0),
-        color.b.max(0.0),
-        color.a.clamp(0.0, 1.0),
-    ]
+fn straight(color: Color) -> [f32; 4] {
+    let [r, g, b, alpha] = color.to_linear();
+    [r.max(0.0), g.max(0.0), b.max(0.0), alpha.clamp(0.0, 1.0)]
 }
 
 /// `color`, straight, as the shader lays it over the target: multiplied by its alpha, and
 /// sRGB-encoded first, each component no more than 1, if `encode`.
 fn mixed(color: [f32; 4], encode: bool) -> [f32; 4] {
     let [r, g, b, alpha] = color;
-    let value = |component: f32| {
-        if encode {
-            linear_to_srgb(component.min(1.0))
-        } else {
-            component
-        }
+    let [r, g, b, _] = if encode {
+        Color::linear(r.min(1.0), g.min(1.0), b.min(1.0)).to_srgb()
+    } else {
+        color
     };
-    [value(r) * alpha, value(g) * alpha, value(b) * alpha, alpha]
+    [r * alpha, g * alpha, b * alpha, alpha]
 }
 
 /// `radii`, each made no larger than half the shorter side of `rect`, and not negative: 0 where it
@@ -1073,7 +1064,7 @@ mod tests {
         let shadow = CanvasShadow {
             rect,
             radii: [6.0; 4],
-            color: LinearColor::BLACK,
+            color: Color::BLACK,
             offset: [0.0, 2.0],
             blur: 8.0,
             spread: 1.0,
@@ -1083,7 +1074,7 @@ mod tests {
         canvas.draw_window(&CanvasWindow {
             rect,
             radii: [6.0; 4],
-            background: LinearColor::WHITE,
+            background: Color::WHITE,
             shadows: &[shadow],
             bounds: PixelRect::new(0.0, 0.0, 64.0, 64.0),
         });
@@ -1091,15 +1082,15 @@ mod tests {
         canvas.draw_box(&CanvasBox {
             rect,
             radii: [0.0; 4],
-            fill: LinearColor::WHITE,
+            fill: Color::WHITE,
             border_width: 1.0,
-            border: LinearColor::BLACK,
+            border: Color::BLACK,
             clip: None,
         });
         canvas.draw_gradient(&CanvasGradient {
             rect,
             radii: [0.0; 4],
-            corners: [LinearColor::WHITE; 4],
+            corners: [Color::WHITE; 4],
             clip: None,
         });
         for (index, kind) in [(0, ImageKind::Coverage), (1, ImageKind::Color)] {
@@ -1108,7 +1099,7 @@ mod tests {
                 image: ImageId(index),
                 part: ImagePart::WHOLE,
                 kind,
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
                 clip: None,
             });
         }

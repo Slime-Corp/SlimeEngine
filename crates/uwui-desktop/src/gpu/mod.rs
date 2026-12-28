@@ -661,6 +661,7 @@ impl Surface {
 #[cfg(test)]
 mod tests {
     use uwui::Rect;
+    use uwui::color::Color;
     use uwui::display::{BoxPrimitive, Primitive};
     use uwui::host::{TargetId, TargetSize};
     use uwui::tree::{Element, RootSettings, Ui};
@@ -700,15 +701,8 @@ mod tests {
     /// once the second is drawn over the first, red, green and blue: a program's, red all over, and what
     /// the person's roots draw, green in the right half alone.
     pub(super) fn one_over_the_other(size: [u32; 2]) -> ([DisplayList; 2], [[u8; 3]; 2]) {
-        // A color of the interface's own, whose crate this one does not name.
-        let (_, words) = words(size);
-        let any = words.items().iter().find_map(|item| match &item.primitive {
-            Primitive::Text(text) => Some(text.color),
-            _ => None,
-        });
         let filled = |left: f32, [r, g, b]: [f32; 3]| {
-            let mut fill = any.expect("a text");
-            (fill.r, fill.g, fill.b, fill.a) = (r, g, b, 1.0);
+            let fill = Color::linear(r, g, b);
             let [width, height] = size.map(|side| side as f32);
             let mut list = DisplayList::new();
             list.push(

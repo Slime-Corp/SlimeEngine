@@ -3,5 +3,6 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 
+pub mod color;
 pub mod input;
 pub mod time;

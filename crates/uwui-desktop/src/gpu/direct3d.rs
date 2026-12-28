@@ -202,10 +202,9 @@ impl Device {
         open.messages.tell();
         image.whole = drawn.is_ok();
         // What the canvas clears the image with, black without a window.
-        image.around = list.window().map_or([0.0; 3], |window| {
-            let color = window.background;
-            [color.r, color.g, color.b].map(choice::encoded)
-        });
+        image.around = list
+            .window()
+            .map_or([0.0; 3], |window| choice::encoded(window.background));
         drawn.map_err(|cause| error("the frame cannot be drawn whole", cause))
     }
 

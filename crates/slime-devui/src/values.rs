@@ -10,6 +10,7 @@ use slime_reflect::{FieldInfo, Kind, Path, Range, Reflect, Registry, Value, Vari
 use slime_world::glam::{DVec3, Quat, Vec3};
 use slime_world::{Entity, World};
 use uwui::action::{Action, ActionKind, FieldValue};
+use uwui::color::Color;
 use uwui::style::{Align, Dimension, FlexDirection, StyleBuilder};
 use uwui::tree::{Children, ChoiceOption, Element, ElementId, Key, Tooltip, Ui, Units};
 
@@ -261,7 +262,9 @@ impl ValueEditor {
             (Target::Text, ActionKind::Committed(FieldValue::Text(text))) => {
                 Value::Text(text.clone())
             }
-            (Target::Color, ActionKind::Committed(FieldValue::Color(color))) => color.to_value(),
+            (Target::Color, ActionKind::Committed(FieldValue::Color(color))) => {
+                engine_color(color).to_value()
+            }
             (Target::Variant(values), ActionKind::Committed(FieldValue::Chosen(place))) => {
                 values.get(*place)?.clone()?
             }
@@ -675,7 +678,7 @@ impl<'a> Builder<'a> {
                 let Ok(color) = LinearColor::from_value(value) else {
                     return false;
                 };
-                let element = Element::color_well(color)
+                let element = Element::color_well(interface_color(color))
                     .style(|s| s.width(Dimension::Pixels(48.0)).shrink(0.0))
                     .named(name);
                 let id = children.add("value", element, |_| {});
@@ -851,6 +854,17 @@ fn column(s: StyleBuilder, gap: f32) -> StyleBuilder {
 /// Writes a row of children, `gap` logical pixels apart, taking the room left in its own row.
 fn row(s: StyleBuilder, gap: f32) -> StyleBuilder {
     growing(s).column_gap(gap).align_items(Align::Center)
+}
+
+/// A color of the engine's as the interface takes it, its linear numbers kept to the bit.
+fn interface_color(color: LinearColor) -> Color {
+    Color::linear(color.r, color.g, color.b).with_alpha(color.a)
+}
+
+/// A color of the interface's as the engine takes it, its linear numbers kept to the bit.
+fn engine_color(color: &Color) -> LinearColor {
+    let [r, g, b, a] = color.to_linear();
+    LinearColor::rgba(r, g, b, a)
 }
 
 /// A text in the quieter color.

@@ -407,7 +407,7 @@ fn a_window_is_shown_with_its_color_around_its_images() {
         .expect("drawn");
     chain.present(&device, image);
     let color = desk.framed.window().expect("drawn").background;
-    let expected = [color.r, color.g, color.b].map(choice::encoded);
+    let expected = choice::encoded(color);
     assert_ne!(expected, [0.0; 3]);
     assert_eq!(around(&chain), expected);
 }
@@ -475,7 +475,7 @@ fn a_window_that_grew_shows_its_image_as_it_was() {
         .expect("drawn");
     chain.present(&device, image);
     let color = desk.framed.window().expect("drawn").background;
-    let color = [color.r, color.g, color.b].map(|linear| choice::encoded(linear) * 255.0);
+    let color = choice::encoded(color).map(|channel| channel * 255.0);
     let plain = |pixel: &[u8; 3]| {
         std::iter::zip(pixel, color).all(|(&is, was)| (f32::from(is) - was).abs() < 1.5)
     };

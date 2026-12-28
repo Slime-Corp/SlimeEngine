@@ -26,13 +26,13 @@ use icu_properties::CodePointSetData;
 use icu_properties::props::DefaultIgnorableCodePoint;
 use uwui_agent::{Agent, Attached, Decision, Level, Named};
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use crate::action::{Action, ActionKind, FieldValue, Origin};
 use crate::host::TargetId;
 use crate::style::{Align, Dimension, FlexDirection, Justify, Sides, StyleBuilder};
 use crate::text::Alignment;
-use crate::theme::{Color, Fallback, Token, Tokens};
+use crate::theme::{Fallback, Token, Tokens};
 use crate::tree::{Children, Element, ElementId, Role, Ui};
 
 /// The most characters of a name that the prompt and the mark show; a longer one is cut, and
@@ -76,7 +76,7 @@ pub const AGENTS_ASKED: Token<Color> = Token::new("agents_asked", Fallback::Srgb
 /// when the themes lack it.
 pub const AGENTS_BACKDROP: Token<Color> = Token::new(
     "agents_backdrop",
-    Fallback::Value(LinearColor::rgba(0.0, 0.0, 0.0, 0.6)),
+    Fallback::Value(Color::linear(0.0, 0.0, 0.0).with_alpha(0.6)),
 );
 
 /// The tokens of the prompt and the mark, which every interface declares with the feature

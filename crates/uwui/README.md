@@ -430,8 +430,8 @@ Its logo is not under the code's licenses: its author keeps its rights, and
 
 parley, fontique and swash, the text; taffy, the tree's flexbox and grid, run through its traits on
 the tree's arena; their types stay inside the crate (`docs/adr/0132-the-engines-ui-framework.md`).
-icu_properties, for the writing system of a character; `slime-color`, the colors of the styles and
-the display list; `uwui-kdl`, the reader of its documents in KDL, its themes, style sheets,
+icu_properties, for the writing system of a character; `uwui-types`, the colors, the input
+and the times; `uwui-kdl`, the reader of its documents in KDL, its themes, style sheets,
 tables of shortcuts and docks' layouts, and the writer of their values; `uwui-macros`, the
 derives of the styles' declarations and of their readers
 (`docs/adr/0229-styles-typed-as-declarations.md`); `uwui-types`, the input

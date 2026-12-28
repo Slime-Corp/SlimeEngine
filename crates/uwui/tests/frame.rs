@@ -14,9 +14,9 @@
 //! no margins, the top's edges alone, presses on the caption and edges asking nothing, a menu
 //! closed by one still.
 
-use slime_color::LinearColor;
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, Origin};
+use uwui::color::Color;
 use uwui::display::Primitive;
 use uwui::host::{
     BAR_HEIGHT, Edge, Event, Input, Margins, Outputs, PointKind, TargetId, TargetSize, Tiled,
@@ -797,7 +797,7 @@ fn the_programs_roots_layers_and_notifications_lie_within_the_window() {
     let menu = ui.open_layer("menu", layer, |s| {
         s.width(Dimension::Pixels(200.0))
             .height(Dimension::Pixels(100.0))
-            .backdrop(LinearColor::rgba(0.0, 0.0, 0.0, 0.5))
+            .backdrop(Color::linear(0.0, 0.0, 0.0).with_alpha(0.5))
     });
     ui.notify(Notification {
         kind: NotificationKind::Information,
@@ -827,7 +827,7 @@ fn the_programs_roots_layers_and_notifications_lie_within_the_window() {
         .items()
         .iter()
         .filter_map(|item| match &item.primitive {
-            Primitive::Box(shape) if shape.fill == LinearColor::rgba(0.0, 0.0, 0.0, 0.5) => {
+            Primitive::Box(shape) if shape.fill == Color::linear(0.0, 0.0, 0.0).with_alpha(0.5) => {
                 Some(shape.rect)
             }
             _ => None,
@@ -981,13 +981,13 @@ fn the_window_is_drawn_first_its_shadow_lighter_while_inactive() {
     assert_eq!(drawn.radii, [12.0; 4]);
     assert_eq!(drawn.shadow.blur, 16.0);
     assert_eq!(drawn.shadow.offset, [0.0, 2.0]);
-    assert_eq!(drawn.background.a, 1.0);
+    assert_eq!(drawn.background.alpha(), 1.0);
     let mut inactive = WindowFrame::new("t");
     inactive.active = false;
     ui.set_window_frame(MAIN, Some(inactive));
     let (list, _) = ui.frame(MAIN);
     let dimmed = list.window().expect("drawn").shadow.color;
-    assert_eq!(dimmed.a, drawn.shadow.color.a * 0.5);
+    assert_eq!(dimmed.alpha(), drawn.shadow.color.alpha() * 0.5);
     // Its margins stay: the window never moves as the focus comes and goes.
     assert_eq!(ui.window_shape(MAIN).expect("a frame").margins, FALLBACK);
     // A solid frame's window fills the image, cleared with its color, without a shadow's room.
@@ -997,5 +997,5 @@ fn the_window_is_drawn_first_its_shadow_lighter_while_inactive() {
     assert_eq!(drawn.rect, Rect::new(0.0, 0.0, WIDTH, HEIGHT));
     assert_eq!(drawn.radii, [0.0; 4]);
     // The frame's color at its token's fallback, opaque.
-    assert_eq!(drawn.background, LinearColor::rgba(0.008, 0.008, 0.01, 1.0));
+    assert_eq!(drawn.background, Color::linear(0.008, 0.008, 0.01));
 }

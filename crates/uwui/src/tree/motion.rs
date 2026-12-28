@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use super::clock::{Clock, Moment};
 use super::{ElementId, Kind, Ui};
@@ -25,14 +25,14 @@ const COLORS: usize = <Style as Colors>::COUNT;
 /// opacity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Shown {
-    colors: [LinearColor; COLORS],
+    colors: [Color; COLORS],
     opacity: f32,
 }
 
 impl Shown {
     /// What `style` shows of what a transition moves.
     fn of(style: &Style) -> Self {
-        let mut colors = [LinearColor::rgba(0.0, 0.0, 0.0, 0.0); COLORS];
+        let mut colors = [Color::TRANSPARENT; COLORS];
         let mut place = 0;
         style.read(&mut |color| {
             colors[place] = color;
@@ -71,7 +71,7 @@ impl Shown {
     fn bits(self) -> [u32; COLORS * 4 + 1] {
         let mut bits = [0; COLORS * 4 + 1];
         for (place, color) in self.colors.iter().enumerate() {
-            for (channel, value) in [color.r, color.g, color.b, color.a].into_iter().enumerate() {
+            for (channel, value) in color.to_linear().into_iter().enumerate() {
                 bits[place * 4 + channel] = value.to_bits();
             }
         }
@@ -127,18 +127,14 @@ impl ShownStyles {
 
 /// The color `share` of the way from `from` to `to`, premultiplied by alpha, so that a color that
 /// fades from transparent shows its own hue all the way, not the hue of the transparent black.
-fn between(from: LinearColor, to: LinearColor, share: f32) -> LinearColor {
-    let alpha = from.a + (to.a - from.a) * share;
+fn between(from: Color, to: Color, share: f32) -> Color {
+    let ([r, g, b, from], [to_r, to_g, to_b, to]) = (from.to_linear(), to.to_linear());
+    let alpha = from + (to - from) * share;
     if alpha <= 0.0 {
-        return LinearColor::rgba(0.0, 0.0, 0.0, 0.0);
+        return Color::TRANSPARENT;
     }
-    let channel = |a: f32, b: f32| (a * from.a + (b * to.a - a * from.a) * share) / alpha;
-    LinearColor::rgba(
-        channel(from.r, to.r),
-        channel(from.g, to.g),
-        channel(from.b, to.b),
-        alpha,
-    )
+    let channel = |a: f32, b: f32| (a * from + (b * to - a * from) * share) / alpha;
+    Color::linear(channel(r, to_r), channel(g, to_g), channel(b, to_b)).with_alpha(alpha)
 }
 
 /// A transition of an element's colors and opacity under way.

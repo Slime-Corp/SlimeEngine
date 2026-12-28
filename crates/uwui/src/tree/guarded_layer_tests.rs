@@ -1,8 +1,8 @@
 //! The layers opened from what is guarded ([`Element::guarded`]): kept from agents as it is, and at
 //! hand for the person who works in them.
 
+use crate::color::Color;
 use crate::input::{ButtonState, MouseButton, NamedKey, ScrollDelta};
-use slime_color::LinearColor;
 use uwui_agent::interface::Action as AgentAction;
 
 use super::guarded_control_tests::{AGENT, Shown, sized};
@@ -430,7 +430,7 @@ fn no_agent_acts_in_a_layer_whose_opener_is_gone() {
         ),
         (choice, "choices/options/#0", AgentAction::Press),
         (
-            Element::color_well(LinearColor::BLACK),
+            Element::color_well(Color::BLACK),
             "colors/picker/code",
             code,
         ),
@@ -508,7 +508,7 @@ fn no_agent_closes_the_submenu_of_a_guarded_item() {
 #[test]
 fn an_agent_is_told_that_a_guarded_picker_stays_open() {
     let mut shown = Shown::building(600, |children| {
-        let well = || sized(Element::color_well(LinearColor::BLACK));
+        let well = || sized(Element::color_well(Color::BLACK));
         children.add("it", well().guarded(1), |_| {});
         children.add("other", well(), |_| {});
     });
@@ -823,7 +823,7 @@ fn a_popover_that_closes_tells_what_was_typed_in_its_picker() {
     let layer = beside(shown.it(), Side::Below);
     let root = open(&mut shown, "popover", layer, &[]);
     shown.ui.build(root, 2, |children| {
-        let well = Element::color_well(LinearColor::rgb(1.0, 0.0, 0.0));
+        let well = Element::color_well(Color::linear(1.0, 0.0, 0.0));
         children.add("well", sized(well), |_| {});
     });
     shown.frame();
@@ -836,7 +836,7 @@ fn a_popover_that_closes_tells_what_was_typed_in_its_picker() {
     assert!(shown.ui.restore_typed(code, "#00ff00"));
     shown.values();
     shown.ui.close_layer(root, true);
-    let green = FieldValue::Color(LinearColor::rgb(0.0, 1.0, 0.0));
+    let green = FieldValue::Color(Color::linear(0.0, 1.0, 0.0));
     let told = shown.values();
     assert!(told.contains(&ActionKind::Committed(green)), "{told:?}");
 }

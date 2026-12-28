@@ -46,7 +46,7 @@
 
 use std::collections::BTreeSet;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use super::{
     Children, Element, ElementId, ElementState, ItemMark, Kind, Layer, LayoutDirection, Place,
@@ -64,8 +64,8 @@ pub(super) const DIRECTIONS: [LayoutDirection; 2] =
     [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft];
 
 /// A color given as sRGB's 0xRRGGBB, opaque.
-fn srgb(hex: u32) -> LinearColor {
-    LinearColor::from_srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+fn srgb(hex: u32) -> Color {
+    Color::srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
 /// The Lucide glyph named `name`, as a text of one character.
@@ -956,7 +956,7 @@ pub(super) fn configurations(kind: KindName) -> Vec<Configuration> {
         ],
         KindName::ColorWell => vec![
             configuration("a color well of an opaque color", |ui, root, leaves| {
-                let color = LinearColor::rgba(0.8, 0.3, 0.1, 1.0);
+                let color = Color::linear(0.8, 0.3, 0.1);
                 alone(
                     ui,
                     root,
@@ -964,7 +964,7 @@ pub(super) fn configurations(kind: KindName) -> Vec<Configuration> {
                 )
             }),
             configuration("a color well of a translucent color", |ui, root, leaves| {
-                let color = LinearColor::rgba(0.8, 0.3, 0.1, 0.5);
+                let color = Color::linear(0.8, 0.3, 0.1).with_alpha(0.5);
                 alone(
                     ui,
                     root,
@@ -972,7 +972,7 @@ pub(super) fn configurations(kind: KindName) -> Vec<Configuration> {
                 )
             }),
             configuration("a color well with its picker open", |ui, root, leaves| {
-                let color = LinearColor::rgba(0.8, 0.3, 0.1, 1.0);
+                let color = Color::linear(0.8, 0.3, 0.1);
                 let id = alone(
                     ui,
                     root,
@@ -1223,7 +1223,7 @@ fn color_part(
     let well = alone(
         ui,
         root,
-        Element::color_well(LinearColor::rgba(0.8, 0.3, 0.1, 0.7))
+        Element::color_well(Color::linear(0.8, 0.3, 0.1).with_alpha(0.7))
             .style(|s| s.with_style(&plain_sized(60.0, 24.0))),
     );
     ui.frame(TargetId::MAIN);

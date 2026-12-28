@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::display::{DisplayList, TextPrimitive};
 use uwui::text::{Fonts, TextBounds, TextLayout, TextStyle};
 
@@ -79,7 +79,7 @@ pub fn text_list(layout: &Arc<TextLayout>, origin: [f32; 2]) -> DisplayList {
         TextPrimitive {
             origin,
             layout: Arc::clone(layout),
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         },
         None,
     );

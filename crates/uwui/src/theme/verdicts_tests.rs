@@ -12,7 +12,7 @@
 
 use std::fmt::Write as _;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use super::{Erased, StyleSheet, Styling, Theme, TokenValues};
 use crate::verdicts_tests;
@@ -40,14 +40,11 @@ pub(super) const DECLARED: &str = "declared";
 
 /// A token of each name in `names`, of its kind, falling back on nothing.
 pub(super) fn tokens_of(names: &[&'static str]) -> Vec<Erased> {
-    use super::{Color, Duration, Fallback, Length, Number, Token};
+    use super::{Duration, Fallback, Length, Number, Token};
     names
         .iter()
         .filter_map(|&name| match &name[..1] {
-            "c" => Some(
-                Token::<Color>::new(name, Fallback::Value(LinearColor::rgba(0.0, 0.0, 0.0, 0.0)))
-                    .erased(),
-            ),
+            "c" => Some(Token::<Color>::new(name, Fallback::Value(Color::TRANSPARENT)).erased()),
             "l" => Some(Token::<Length>::new(name, Fallback::Value(0.0)).erased()),
             "n" => Some(Token::<Number>::new(name, Fallback::Value(0.0)).erased()),
             "d" => Some(

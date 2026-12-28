@@ -90,7 +90,6 @@ use slime_app::{
     SimulationContext,
 };
 use slime_assets::{AssetId, CookedAssets, ManifestWatch};
-use slime_color::LinearColor;
 use slime_gfx::{Gpu, RenderTarget, Texture, TextureFormat};
 use slime_platform::WindowConfig;
 use slime_reflect::{Reflect, Value};
@@ -98,6 +97,7 @@ use slime_render::RenderError;
 use slime_world::{Command, Component, PersistentId, World};
 use uwui::Rect;
 use uwui::action::{ActionKind, FieldValue, Intent};
+use uwui::color::Color;
 use uwui::declaration::{Actions, Declaration};
 use uwui::display::{ImageKey, ImageKind};
 use uwui::host::{TargetId, TargetSize};
@@ -827,13 +827,13 @@ fn icon(icon: usize, side: f32) -> Element {
         image: ICONS,
         part: Rect::new((icon % 4) as f32 / 4.0, (icon / 4) as f32 / 4.0, 0.25, 0.25),
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
     };
     Element::of(kind).style(|s| sized(s, side, side))
 }
 
 /// The ring and the tick, drawn in `color`, `side` logical pixels a side.
-fn tick(color: LinearColor, side: f32) -> Element {
+fn tick(color: Color, side: f32) -> Element {
     let kind = Kind::Image {
         image: TICK,
         part: Rect::new(0.0, 0.0, 1.0, 1.0),
@@ -861,8 +861,8 @@ fn placed(s: StyleBuilder) -> StyleBuilder {
 }
 
 /// A color given as sRGB's 0xRRGGBB.
-fn srgb(hex: u32) -> LinearColor {
-    LinearColor::from_srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+fn srgb(hex: u32) -> Color {
+    Color::srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
 /// The key of the entity of the example's world that counts the presses of the bar's buttons.

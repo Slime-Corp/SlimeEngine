@@ -4,8 +4,8 @@
 //! reads as the well's; the program's color, which replaces the user's only when it changes; their
 //! meaning.
 
-use slime_color::LinearColor;
 use uwui::action::{ActionKind, FieldValue, Origin};
+use uwui::color::Color;
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
 use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
@@ -22,7 +22,7 @@ struct Well {
 }
 
 impl Well {
-    fn new(color: LinearColor) -> Self {
+    fn new(color: Color) -> Self {
         let path = format!("{}/tests/fonts/NotoSans.ttf", env!("CARGO_MANIFEST_DIR"));
         let mut fonts = Fonts::new();
         fonts
@@ -54,7 +54,7 @@ impl Well {
     }
 
     /// Builds the well again, the program giving `color`.
-    fn build(&mut self, color: LinearColor) {
+    fn build(&mut self, color: Color) {
         let mut id = None;
         self.builds += 1;
         self.ui.build(self.root, self.builds, |children| {
@@ -110,7 +110,7 @@ impl Well {
     }
 
     /// The colors that the program read, each changed or committed.
-    fn colors(&mut self) -> Vec<(&'static str, LinearColor)> {
+    fn colors(&mut self) -> Vec<(&'static str, Color)> {
         self.ui
             .take_actions()
             .into_iter()
@@ -126,16 +126,14 @@ impl Well {
     }
 }
 
-fn close(a: LinearColor, b: LinearColor) -> bool {
-    [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)]
-        .iter()
-        .all(|(a, b)| (a - b).abs() < 2e-3)
+fn close(a: Color, b: Color) -> bool {
+    let channels = a.to_linear().into_iter().zip(b.to_linear());
+    channels.into_iter().all(|(a, b)| (a - b).abs() < 2e-3)
 }
 
 /// The linear color of an sRGB hexadecimal code.
-fn srgb(red: u8, green: u8, blue: u8) -> LinearColor {
-    let channel = |byte: u8| slime_color::srgb8_to_linear(byte);
-    LinearColor::rgb(channel(red), channel(green), channel(blue))
+fn srgb(red: u8, green: u8, blue: u8) -> Color {
+    Color::srgb8(red, green, blue)
 }
 
 #[test]
@@ -186,14 +184,11 @@ fn the_square_and_the_strips_drag_the_color_committed_as_the_pointer_lets_go() {
     assert_eq!(colors.len(), 3, "{colors:?}");
     assert!(close(colors[0].1, srgb(255, 128, 128)), "{colors:?}");
     assert_eq!(colors[1].0, "changed");
-    assert_eq!(colors[2], ("committed", LinearColor::rgb(0.0, 0.0, 0.0)));
+    assert_eq!(colors[2], ("committed", Color::linear(0.0, 0.0, 0.0)));
     // Black has no hue: the strip of hue turns the square's, the color stays black.
     let hue = well.find(Role::Slider, "hue").bounds.expect("drawn");
     well.drag((hue.x + hue.width / 3.0, hue.y + 4.0), &[]);
-    assert_eq!(
-        well.colors(),
-        [("committed", LinearColor::rgb(0.0, 0.0, 0.0))]
-    );
+    assert_eq!(well.colors(), [("committed", Color::linear(0.0, 0.0, 0.0))]);
     assert_eq!(
         well.find(Role::Slider, "hue").value.as_deref(),
         Some("120°")
@@ -215,21 +210,24 @@ fn the_square_and_the_strips_drag_the_color_committed_as_the_pointer_lets_go() {
     let alpha = well.find(Role::Slider, "alpha").bounds.expect("drawn");
     well.drag((alpha.x, alpha.y + 4.0), &[]);
     let colors = well.colors();
-    assert_eq!(colors.last().map(|(_, color)| color.a), Some(0.0));
-    assert_eq!(well.ui.color(well.well).map(|color| color.a), Some(0.0));
+    assert_eq!(colors.last().map(|(_, color)| color.alpha()), Some(0.0));
+    assert_eq!(
+        well.ui.color(well.well).map(|color| color.alpha()),
+        Some(0.0)
+    );
 }
 
 #[test]
 fn channels_and_a_code_typed_set_the_color_and_never_reach_the_program_as_fields() {
-    let mut well = Well::new(LinearColor::WHITE);
+    let mut well = Well::new(Color::WHITE);
     well.click_well();
     let green = well.find(Role::SpinButton, "green").id;
     assert!(well.ui.set_value(green, "0.25"));
     assert_eq!(
         well.colors(),
         [
-            ("changed", LinearColor::rgb(1.0, 0.25, 1.0)),
-            ("committed", LinearColor::rgb(1.0, 0.25, 1.0)),
+            ("changed", Color::linear(1.0, 0.25, 1.0)),
+            ("committed", Color::linear(1.0, 0.25, 1.0)),
         ]
     );
     // The picker shows it: its code, its channel as typed.
@@ -240,7 +238,10 @@ fn channels_and_a_code_typed_set_the_color_and_never_reach_the_program_as_fields
     assert!(well.ui.set_value(code, "#00ff0080"));
     let colors = well.colors();
     assert!(
-        close(colors[1].1, LinearColor::rgba(0.0, 1.0, 0.0, 128.0 / 255.0)),
+        close(
+            colors[1].1,
+            Color::linear(0.0, 1.0, 0.0).with_alpha(128.0 / 255.0)
+        ),
         "{colors:?}"
     );
     // A code that names no color is given back.
@@ -252,24 +253,18 @@ fn channels_and_a_code_typed_set_the_color_and_never_reach_the_program_as_fields
 
 #[test]
 fn an_agent_gives_a_code_and_the_program_s_color_replaces_the_user_s_when_it_changes() {
-    let mut well = Well::new(LinearColor::BLACK);
+    let mut well = Well::new(Color::BLACK);
     assert!(well.ui.set_value(well.well, "#ffffff"));
     assert_eq!(
         well.colors(),
-        [
-            ("changed", LinearColor::WHITE),
-            ("committed", LinearColor::WHITE),
-        ]
+        [("changed", Color::WHITE), ("committed", Color::WHITE),]
     );
     assert!(!well.ui.set_value(well.well, "white"));
     // The program gives black again, as before: the user's white stays; then red.
-    well.build(LinearColor::BLACK);
-    assert_eq!(well.ui.color(well.well), Some(LinearColor::WHITE));
-    well.build(LinearColor::rgb(1.0, 0.0, 0.0));
-    assert_eq!(
-        well.ui.color(well.well),
-        Some(LinearColor::rgb(1.0, 0.0, 0.0))
-    );
+    well.build(Color::BLACK);
+    assert_eq!(well.ui.color(well.well), Some(Color::WHITE));
+    well.build(Color::linear(1.0, 0.0, 0.0));
+    assert_eq!(well.ui.color(well.well), Some(Color::linear(1.0, 0.0, 0.0)));
     let meaning = well.ui.meaning_of(well.well).expect("drawn");
     assert_eq!(meaning.value.as_deref(), Some("#ff0000"));
 }
@@ -293,7 +288,7 @@ fn the_keyboard_opens_the_picker_on_its_square_and_moves_through_it() {
 
 #[test]
 fn what_is_typed_in_a_field_is_committed_as_the_picker_closes() {
-    let mut well = Well::new(LinearColor::WHITE);
+    let mut well = Well::new(Color::WHITE);
     well.click_well();
     let red = well.find(Role::SpinButton, "red").id;
     well.ui.set_focus(Some(red));
@@ -330,7 +325,10 @@ fn what_is_typed_in_a_field_is_committed_as_the_picker_closes() {
     assert!(!well.ui.state(well.well).expect("there").expanded);
     let colors = well.colors();
     assert_eq!(colors.last().map(|(what, _)| *what), Some("committed"));
-    assert_eq!(well.ui.color(well.well).map(|color| color.r), Some(typed));
+    assert_eq!(
+        well.ui.color(well.well).map(|color| color.to_linear()[0]),
+        Some(typed)
+    );
     // A press on the well while a field holds an edit, press and release in one frame.
     well.click_well();
     let green = well.find(Role::SpinButton, "green").id;
@@ -359,7 +357,7 @@ fn what_is_typed_in_a_field_is_committed_as_the_picker_closes() {
 #[test]
 fn a_drag_cut_by_escape_is_committed_and_the_alpha_strip_keeps_the_channels() {
     // Channels past 1, as a light's color may hold.
-    let bright = LinearColor::rgba(4.0, 2.0, 1.0, 1.0);
+    let bright = Color::linear(4.0, 2.0, 1.0);
     let mut well = Well::new(bright);
     well.click_well();
     let alpha = well.find(Role::Slider, "alpha").bounds.expect("drawn");
@@ -376,13 +374,13 @@ fn a_drag_cut_by_escape_is_committed_and_the_alpha_strip_keeps_the_channels() {
     let colors = well.colors();
     let (what, color) = *colors.last().expect("a commit");
     assert_eq!(what, "committed");
-    assert_eq!((color.r, color.g, color.b), (4.0, 2.0, 1.0));
-    assert!((color.a - 0.25).abs() < 0.02, "{color:?}");
+    assert_eq!(color.to_linear()[..3], [4.0, 2.0, 1.0]);
+    assert!((color.alpha() - 0.25).abs() < 0.02, "{color:?}");
 }
 
 #[test]
 fn a_channel_out_of_its_range_is_given_back() {
-    let mut well = Well::new(LinearColor::rgb(0.5, 0.5, 0.5));
+    let mut well = Well::new(Color::linear(0.5, 0.5, 0.5));
     well.click_well();
     let green = well.find(Role::SpinButton, "green").id;
     for wrong in ["-3", "1e300"] {
@@ -398,7 +396,7 @@ fn a_channel_out_of_its_range_is_given_back() {
     assert!(well.ui.set_value(green, "3"));
     assert_eq!(
         well.colors().last(),
-        Some(&("committed", LinearColor::rgb(0.5, 3.0, 0.5)))
+        Some(&("committed", Color::linear(0.5, 3.0, 0.5)))
     );
 }
 

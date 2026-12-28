@@ -3837,7 +3837,6 @@ dependencies = [
  "icu_properties",
  "parley",
  "serde_json",
- "slime-color",
  "swash",
  "taffy",
  "thiserror 2.0.21",
@@ -3855,7 +3854,6 @@ version = "0.6.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
- "slime-color",
  "tracing",
  "uwui",
 ]
@@ -3951,7 +3949,6 @@ dependencies = [
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
  "png",
- "slime-color",
  "thiserror 2.0.21",
  "tracing",
  "uwui",

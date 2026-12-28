@@ -15,8 +15,6 @@ workspace = true
 ash = { workspace = true, optional = true }
 # Places the glyphs' images in the atlas's pages, and frees them one by one (ADR-0132, ADR-0139).
 etagere.workspace = true
-# The canvas's colors, encoded into sRGB as an sRGB target mixes them (ADR-0137).
-slime-color.workspace = true
 # Its errors' `Display` and `Error`, derived (ADR-0282).
 thiserror.workspace = true
 uwui.workspace = true

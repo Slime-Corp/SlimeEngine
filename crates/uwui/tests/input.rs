@@ -974,9 +974,8 @@ fn a_press_on_what_the_interface_draws_is_its_own_and_a_modal_root_takes_every_p
     let mut ui = interface();
     let root = ui.add_root("main", settings(false), |s| s);
     // A panel with a fill, at the left, and a box without one, at the right: the game's.
-    let panel = Element::container().style(|s| {
-        sized(s, 200.0, 300.0).background(slime_color::LinearColor::rgba(0.1, 0.1, 0.1, 1.0))
-    });
+    let panel = Element::container()
+        .style(|s| sized(s, 200.0, 300.0).background(uwui::color::Color::linear(0.1, 0.1, 0.1)));
     ui.build(root, 0, |children| {
         children.add("panel", panel, |_| {});
         children.add(
@@ -1141,9 +1140,8 @@ fn a_game_s_interface_takes_tab_once_it_holds_the_focus_and_f6_moves_between_its
 fn a_release_of_a_press_the_interface_did_not_take_is_not_taken_and_an_empty_label_takes_none() {
     let mut ui = interface();
     let root = ui.add_root("main", settings(false), |s| s);
-    let panel = Element::container().style(|s| {
-        sized(s, 200.0, 300.0).background(slime_color::LinearColor::rgba(0.1, 0.1, 0.1, 1.0))
-    });
+    let panel = Element::container()
+        .style(|s| sized(s, 200.0, 300.0).background(uwui::color::Color::linear(0.1, 0.1, 0.1)));
     // A label of no text, stretched across the right half: it draws nothing.
     ui.build(root, 0, |children| {
         children.add("panel", panel, |_| {});

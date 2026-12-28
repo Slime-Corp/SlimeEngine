@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 use uwui_kdl::{Entry, Node, Value as Kdl};
 
 pub(crate) use super::values::Refusal;
@@ -491,7 +491,7 @@ impl Field for String {
     }
 }
 
-impl Field for LinearColor {
+impl Field for Color {
     fn from_entry(
         entry: &Entry<'_, '_>,
         _: Measure,

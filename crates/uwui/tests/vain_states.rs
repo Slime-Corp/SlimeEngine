@@ -7,9 +7,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use slime_color::LinearColor;
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
+use uwui::color::Color;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
 use uwui::text::Fonts;
@@ -49,7 +49,7 @@ fn a_hover_written_for_a_kind_that_the_pointer_never_reaches_is_warned_of_once()
         return;
     }
     let warnings = Arc::new(Warnings(AtomicUsize::new(0)));
-    let blue = LinearColor::rgba(0.0, 0.0, 1.0, 1.0);
+    let blue = Color::linear(0.0, 0.0, 1.0);
     tracing::subscriber::with_default(Arc::clone(&warnings), || {
         let mut ui = Ui::new(Fonts::new());
         ui.set_target_size(

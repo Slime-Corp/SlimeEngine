@@ -5,7 +5,7 @@
 use std::hint::black_box;
 use std::time::Duration;
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::display::DisplayList;
 use uwui::display::ImageKey;
 use uwui::host::{TargetId, TargetSize};
@@ -392,22 +392,22 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
                 TextPrimitive {
                     origin: [left + x * scale, top + y * scale],
                     layout,
-                    color: LinearColor::rgb(0.9, 0.88, 0.8),
+                    color: Color::linear(0.9, 0.88, 0.8),
                 },
                 clip,
             );
         };
-        let plain = |rect: Rect, fill: LinearColor| BoxPrimitive {
+        let plain = |rect: Rect, fill: Color| BoxPrimitive {
             rect,
             radii: [6.0 * scale; 4],
             fill,
             border_width: 0.0,
-            border: LinearColor::BLACK,
+            border: Color::BLACK,
         };
         list.push(
             plain(
                 Rect::new(0.0, 0.0, w, h),
-                LinearColor::rgba(0.0, 0.0, 0.0, 0.6),
+                Color::linear(0.0, 0.0, 0.0).with_alpha(0.6),
             ),
             None,
         );
@@ -423,7 +423,7 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
                 ShadowPrimitive {
                     rect: rect(x, y, width, height),
                     radii: [12.0 * scale; 4],
-                    color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+                    color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
                     offset: [0.0, 8.0 * scale],
                     blur: 24.0 * scale,
                     spread: 0.0,
@@ -434,10 +434,10 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
             list.push(
                 BoxPrimitive {
                     border_width: 2.0 * scale,
-                    border: LinearColor::rgb(0.5, 0.42, 0.3),
+                    border: Color::linear(0.5, 0.42, 0.3),
                     ..plain(
                         rect(x, y, width, height),
-                        LinearColor::rgba(0.08, 0.08, 0.1, 0.92),
+                        Color::linear(0.08, 0.08, 0.1).with_alpha(0.92),
                     )
                 },
                 None,
@@ -450,7 +450,7 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
                 120.0 + (index / 10) as f32 * 76.0,
             );
             list.push(
-                plain(rect(x, y, 68.0, 68.0), LinearColor::rgb(0.05, 0.05, 0.06)),
+                plain(rect(x, y, 68.0, 68.0), Color::linear(0.05, 0.05, 0.06)),
                 None,
             );
             let count = lay_out(&format!("{}", 10 + index % 90), 12.0, TextBounds::default());
@@ -461,10 +461,7 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
         for row in 0..34 {
             let y = 130.0 + row as f32 * 23.0;
             list.push(
-                plain(
-                    rect(1480.0, y, 360.0, 21.0),
-                    LinearColor::rgb(0.1, 0.1, 0.1),
-                ),
+                plain(rect(1480.0, y, 360.0, 21.0), Color::linear(0.1, 0.1, 0.1)),
                 stats,
             );
             let line = format!(
@@ -487,7 +484,7 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
                 656.0 + (index / 3) as f32 * 28.0,
             );
             list.push(
-                plain(rect(x, y, 156.0, 24.0), LinearColor::rgb(0.18, 0.15, 0.12)),
+                plain(rect(x, y, 156.0, 24.0), Color::linear(0.18, 0.15, 0.12)),
                 None,
             );
             let name = lay_out(
@@ -519,9 +516,9 @@ pub fn menu(context: &mut Context) -> Result<Vec<Row>, String> {
             boxes.draw_box(&CanvasBox {
                 rect: PixelRect::new(0.0, 0.0, 1.0, 1.0),
                 radii: [0.0; 4],
-                fill: LinearColor::BLACK,
+                fill: Color::BLACK,
                 border_width: 0.0,
-                border: LinearColor::BLACK,
+                border: Color::BLACK,
                 clip: None,
             });
         }

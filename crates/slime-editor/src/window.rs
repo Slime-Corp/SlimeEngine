@@ -20,7 +20,6 @@ use slime_app::{
     Presentation, Reflected, ShownView,
 };
 use slime_channel::Author;
-use slime_color::LinearColor;
 use slime_devui::WorldPanel;
 use slime_gfx::{Gpu, Image, RenderPassDescriptor, RenderTarget, TextureFormat};
 use slime_platform::{ColorScheme, DialogId, Event, FileChoice};
@@ -29,6 +28,7 @@ use slime_render::{DebugMode, Pick, RenderError, Renderer};
 use slime_world::{Entity, Tick, World};
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, FieldValue, Origin, SurfaceInput};
+use uwui::color::Color;
 use uwui::declaration::{Call, Value};
 use uwui::display::{BoxPrimitive, DisplayList, ImageKey};
 use uwui::dock::{Dock, Target};
@@ -169,8 +169,8 @@ const BLENDER: &str = "blender";
 const DEFAULT_KEYS: &str = "default";
 
 /// The marquee's fill and border over the viewport (`docs/adr/0159-picking-and-the-selection.md`).
-const MARQUEE_FILL: LinearColor = LinearColor::rgba(1.0, 1.0, 1.0, 0.08);
-const MARQUEE_BORDER: LinearColor = LinearColor::rgba(1.0, 1.0, 1.0, 0.7);
+const MARQUEE_FILL: Color = Color::WHITE.with_alpha(0.08);
+const MARQUEE_BORDER: Color = Color::WHITE.with_alpha(0.7);
 
 /// The mode of the viewport's shading that the operation `name` shows, if it is one of the View
 /// menu's (`view.shade_lit`, `view.shade_base_color`, `view.shade_light`, `view.shade_normals`,
@@ -2535,7 +2535,7 @@ impl Offscreen {
             self.gpu.render(
                 &RenderPassDescriptor {
                     target: &self.target,
-                    clear: Some(LinearColor::BLACK),
+                    clear: Some(slime_color::LinearColor::BLACK),
                     depth: None,
                     timer: None,
                     resolve: None,

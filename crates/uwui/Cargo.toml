@@ -33,8 +33,6 @@ parley.workspace = true
 serde_json = { workspace = true, optional = true }
 # The writing system of each character, by which the system's font found for it is named.
 icu_properties.workspace = true
-# The colors of what a display list draws, as every crate that holds a color names them (ADR-0045).
-slime-color.workspace = true
 # Glyphs rasterized into coverage or color (ADR-0136).
 swash.workspace = true
 # The layout of the tree of elements: flexbox and grid (ADR-0132).

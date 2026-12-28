@@ -17,8 +17,8 @@ mod images;
 mod on_vulkan;
 
 use on_vulkan::{Bare, TextureFormat, view};
-use slime_color::LinearColor;
 use std::time::{Duration, Instant};
+use uwui::color::Color;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasStats, ImageId, ImageKind, ImagePart, ImageQuad, PixelRect,
 };
@@ -40,16 +40,16 @@ const QUEUED: usize = 8;
 /// The screen at `frame`: rows of panels, each with a line of glyphs, that move as one scrolls.
 fn screen(frame: usize) -> Canvas {
     let mut canvas = Canvas::new();
-    let ink = LinearColor::rgba(0.9, 0.9, 0.95, 1.0);
+    let ink = Color::linear(0.9, 0.9, 0.95);
     for run in 0..RUNS {
         let y = (run * 54 + frame % 54) as f32;
         for column in 0..4 {
             canvas.draw_box(&CanvasBox {
                 rect: PixelRect::new(20.0 + column as f32 * 950.0, y, 930.0, 46.0),
                 radii: [10.0; 4],
-                fill: LinearColor::rgba(0.05, 0.06, 0.08, 0.9),
+                fill: Color::linear(0.05, 0.06, 0.08).with_alpha(0.9),
                 border_width: 1.0,
-                border: LinearColor::rgba(0.2, 0.2, 0.25, 1.0),
+                border: Color::linear(0.2, 0.2, 0.25),
                 clip: None,
             });
         }

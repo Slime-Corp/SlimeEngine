@@ -8,9 +8,9 @@
 use std::time::Instant;
 
 use slime_app::InterfaceRenderer;
-use slime_color::LinearColor;
 use slime_gfx::{Gpu, TextureFormat};
 use slime_render::Renderer;
+use uwui::color::Color;
 use uwui_render::canvas::{Canvas, CanvasBox, CanvasGradient, CanvasShadow, PixelRect};
 
 const FORMAT: TextureFormat = TextureFormat::Rgba8UnormSrgb;
@@ -75,7 +75,7 @@ fn first_canvas() -> Canvas {
     canvas.draw_shadow(&CanvasShadow {
         rect,
         radii: [12.0; 4],
-        color: LinearColor::BLACK,
+        color: Color::BLACK,
         offset: [0.0, 6.0],
         blur: 18.0,
         spread: 0.0,
@@ -85,15 +85,15 @@ fn first_canvas() -> Canvas {
     canvas.draw_gradient(&CanvasGradient {
         rect,
         radii: [12.0; 4],
-        corners: [LinearColor::rgb(0.2, 0.3, 0.8); 4],
+        corners: [Color::linear(0.2, 0.3, 0.8); 4],
         clip: None,
     });
     canvas.draw_box(&CanvasBox {
         rect: PixelRect::new(60.0, 60.0, 120.0, 32.0),
         radii: [6.0; 4],
-        fill: LinearColor::rgb(0.9, 0.9, 0.9),
+        fill: Color::linear(0.9, 0.9, 0.9),
         border_width: 1.0,
-        border: LinearColor::BLACK,
+        border: Color::BLACK,
         clip: None,
     });
     canvas

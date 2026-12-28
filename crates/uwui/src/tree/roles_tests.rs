@@ -9,7 +9,7 @@
 //! test of what each kind reads, which shows that each leaf that the table lists changes the
 //! drawing, the test of the bases shows that each such color is its role's.
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use super::reads_tests::{Configuration, DIRECTIONS, base_style, configurations};
 use super::{ElementId, RootSettings, Ui};
@@ -19,11 +19,9 @@ use crate::host::TargetSize;
 use crate::look;
 use crate::style::{Colors, Style};
 use crate::text::Fonts;
-use crate::theme::{
-    self, Color, KindName, SELECTION_OPACITY, StyleSheet, Theme, Token, TokenValues,
-};
+use crate::theme::{self, KindName, SELECTION_OPACITY, StyleSheet, Theme, Token, TokenValues};
 
-const TRANSPARENT: LinearColor = LinearColor::rgba(0.0, 0.0, 0.0, 0.0);
+const TRANSPARENT: Color = Color::TRANSPARENT;
 
 /// Each role, the name that a theme gives it under, written out, and a color of its own in sRGB,
 /// which nothing else draws.
@@ -38,12 +36,12 @@ const SENTINELS: [(Token<Color>, &str, u32); 7] = [
 ];
 
 /// The color that `hex` gives in sRGB, opaque.
-fn srgb(hex: u32) -> LinearColor {
-    LinearColor::from_srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+fn srgb(hex: u32) -> Color {
+    Color::srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
 /// The color that [`SENTINELS`] gives `role`.
-fn sentinel(role: Token<Color>) -> LinearColor {
+fn sentinel(role: Token<Color>) -> Color {
     let (_, _, hex) = SENTINELS
         .iter()
         .find(|(given, _, _)| given.name() == role.name())
@@ -91,10 +89,10 @@ fn styled_by_sentinels(fonts: Fonts) -> Ui {
 
 /// Every color of `style`, by its path, as the derive of its declarations lists them, so that a
 /// color added to a style is found too, in a field that the derive requires marked
-/// `#[declare(color)]`, its type naming `LinearColor`: a shadow's, transparent where it casts none,
+/// `#[declare(color)]`, its type naming `Color`: a shadow's, transparent where it casts none,
 /// by the shadow's path. A color held inside a struct of another type, as a shadow holds one, is
 /// found only where that type is marked.
-fn style_colors(style: &Style) -> Vec<(String, LinearColor)> {
+fn style_colors(style: &Style) -> Vec<(String, Color)> {
     let mut paths = Vec::new();
     Style::paths("", &mut |path| paths.push(path));
     let mut colors = Vec::new();
@@ -104,12 +102,9 @@ fn style_colors(style: &Style) -> Vec<(String, LinearColor)> {
 }
 
 /// The value that `role` gives the leaf `leaf` of a kind's base.
-fn as_drawn(leaf: &str, color: LinearColor) -> LinearColor {
+fn as_drawn(leaf: &str, color: Color) -> Color {
     if leaf == "text.selection" {
-        LinearColor {
-            a: color.a * SELECTION_OPACITY,
-            ..color
-        }
+        color.with_alpha(color.alpha() * SELECTION_OPACITY)
     } else {
         color
     }
@@ -169,16 +164,16 @@ fn each_kind_s_base_takes_each_color_that_it_reads_from_its_role_and_no_other() 
 /// names: the test's own background behind its subjects, and, around a color well and its picker,
 /// the color edited, the checkerboard behind its alpha and the rings of black and white seen on
 /// any color.
-fn named_literal(kind: KindName, color: LinearColor, well: Option<LinearColor>) -> bool {
+fn named_literal(kind: KindName, color: Color, well: Option<Color>) -> bool {
     if color == srgb(0x20_24_28) {
         return true;
     }
     let picker = matches!(kind, KindName::ColorWell | KindName::ColorPart);
-    let edited = well.is_some_and(|well| [well.r, well.g, well.b] == [color.r, color.g, color.b]);
+    let edited = well.is_some_and(|well| well.with_alpha(1.0) == color.with_alpha(1.0));
     picker
         && (edited
             || super::color::CHECKS.contains(&color)
-            || [LinearColor::BLACK, LinearColor::WHITE].contains(&color))
+            || [Color::BLACK, Color::WHITE].contains(&color))
 }
 
 /// The colors that `configuration` of `kind` draws in `direction`, under the sentinels' theme and
@@ -188,7 +183,7 @@ fn drawn(
     kind: KindName,
     configuration: &Configuration,
     direction: super::LayoutDirection,
-) -> (Vec<(LinearColor, String)>, Option<LinearColor>) {
+) -> (Vec<(Color, String)>, Option<Color>) {
     let mut fonts = Fonts::new();
     look::register_fonts(&mut fonts);
     let mut ui = styled_by_sentinels(fonts);
@@ -251,7 +246,7 @@ fn drawn(
             ),
             Primitive::Image(primitive) => assert!(
                 matches!(kind, KindName::Image | KindName::Surface)
-                    && primitive.color == LinearColor::WHITE,
+                    && primitive.color == Color::WHITE,
                 "{kind:?}, {}: an image tinted {:?}",
                 configuration.name,
                 primitive.color
@@ -264,7 +259,7 @@ fn drawn(
 #[test]
 fn every_kind_draws_only_its_roles_colors_under_a_theme_that_gives_each_one_its_own() {
     // Each role's sentinel, and the highlight's as a field's selection draws it.
-    let mut sentinels: Vec<LinearColor> = SENTINELS
+    let mut sentinels: Vec<Color> = SENTINELS
         .iter()
         .map(|(role, _, _)| sentinel(*role))
         .collect();
@@ -276,7 +271,7 @@ fn every_kind_draws_only_its_roles_colors_under_a_theme_that_gives_each_one_its_
                 let (colors, well) = drawn(kind, &configuration, direction);
                 for (color, what) in colors {
                     assert!(
-                        color.a == 0.0
+                        color.alpha() == 0.0
                             || sentinels.contains(&color)
                             || named_literal(kind, color, well),
                         "{kind:?}, {}, {direction:?}: {color:?} is no role's, drawn by {what}",
@@ -306,15 +301,15 @@ fn an_interface_given_no_theme_takes_the_fallbacks_and_is_warned_of_nothing() {
     let roles = ui.tokens.clone();
     assert_eq!(roles, TokenValues::fallbacks(&theme::core_tokens()));
     // The colors that the components drew before they took them from roles.
-    let grey = LinearColor::rgba(0.3, 0.3, 0.3, 1.0);
-    let blue = LinearColor::rgba(0.2, 0.4, 0.9, 1.0);
+    let grey = Color::linear(0.3, 0.3, 0.3);
+    let blue = Color::linear(0.2, 0.4, 0.9);
     let want = [
-        (theme::CANVAS_TEXT, LinearColor::WHITE),
+        (theme::CANVAS_TEXT, Color::WHITE),
         (theme::GRAY_TEXT, grey),
         (theme::BUTTON_FACE, grey),
         (theme::ACCENT, blue),
         (theme::HIGHLIGHT, blue),
-        (theme::HIGHLIGHT_TEXT, LinearColor::WHITE),
+        (theme::HIGHLIGHT_TEXT, Color::WHITE),
         (theme::FOCUS, blue),
     ];
     for (role, color) in want {
@@ -322,9 +317,12 @@ fn an_interface_given_no_theme_takes_the_fallbacks_and_is_warned_of_nothing() {
     }
     let check_box = theme::base(KindName::CheckBox, &roles);
     assert_eq!(check_box.control.fill, blue);
-    assert_eq!(check_box.control.mark, LinearColor::WHITE);
+    assert_eq!(check_box.control.mark, Color::WHITE);
     let field = theme::base(KindName::TextField, &roles);
-    assert_eq!(field.text.selection, LinearColor::rgba(0.2, 0.4, 0.9, 0.4));
+    assert_eq!(
+        field.text.selection,
+        Color::linear(0.2, 0.4, 0.9).with_alpha(0.4)
+    );
     assert!(ui.warned.is_empty(), "no theme given, no warning");
 }
 
@@ -334,12 +332,12 @@ fn a_role_that_the_themes_lack_takes_its_fallback_and_is_warned_of_once() {
     let accent = Theme::from_text("accent.theme", "color {\n    accent \"#2BB673\"\n}\n");
     ui.set_style(&[], std::slice::from_ref(&accent))
         .expect("a theme of one color");
-    let green = LinearColor::from_srgb8(0x2B, 0xB6, 0x73);
+    let green = Color::srgb8(0x2B, 0xB6, 0x73);
     assert_eq!(ui.tokens.color(&theme::ACCENT), green);
     // A role's fallback that names another role follows the value that the theme gives it.
     assert_eq!(ui.tokens.color(&theme::HIGHLIGHT), green);
     assert_eq!(ui.tokens.color(&theme::FOCUS), green);
-    assert_eq!(ui.tokens.color(&theme::CANVAS_TEXT), LinearColor::WHITE);
+    assert_eq!(ui.tokens.color(&theme::CANVAS_TEXT), Color::WHITE);
     let lacking: Vec<&str> = SENTINELS
         .iter()
         .map(|(role, _, _)| role.name())

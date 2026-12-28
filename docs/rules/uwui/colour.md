@@ -1,6 +1,6 @@
 # uwui's colour, blending and HDR
 
-Concerns: `crates/uwui`, `crates/uwui-render`
+Concerns: `crates/uwui`, `crates/uwui-render`, `crates/uwui-types/src/color.rs`
 
 How uwui names a colour, how colours mix on the screen, and what is decided for displays and images that show more than sRGB,
 the usual range: *wide gamuts*, colours more saturated, and *HDR*, light brighter than white. The crates are `uwui` and
@@ -9,7 +9,19 @@ the usual range: *wide gamuts*, colours more saturated, and *HDR*, light brighte
 A colour's numbers have two meanings: *encoded* by sRGB's curve, as design tools and the web write them (`#4C8DFF`), or
 *linear*, in proportion to light. Half grey is 0.5 in one, 0.21 in the other.
 
-- **uwui's API names the engine's colour,** `slime_color::LinearColor`, linear, until [its own](#uwuis-own-colour) exists.
+- **uwui has one colour, `Color`, its fields private.** It is made from and read as numbers that each function names, encoded or
+  linear, in 8 bits or in floats; nothing converts without being asked. Its opacity is straight, not multiplied into the rest.
+  It is also the kind of a [theme's token](themes.md) of colour, and holds OKLCH, the space in which themes compute. The
+  crate `uwui-types` has it, and `uwui` gives it again in `uwui::color`.
+  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md),
+  [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
+- **Its numbers have no bounds,** and mean sRGB's primaries and white. 1.0 is *SDR white*, the white of an ordinary interface;
+  above it is brighter; a number below 0 or above 1 may lie outside sRGB's gamut, where the encoding goes on, mirrored below
+  0, as CSS defines it.
+  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
+- **What it promises for good:** linear numbers given are read back the same to the bit, and so are encoded numbers of 8 bits,
+  which the tests of `crates/uwui-types/src/color.rs` hold. What it stores is no promise: its documentation gives neither its
+  layout nor its size, so that a later version stores more, for a wide gamut, without breaking a program.
   ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
 - **The interface blends encoded colours** into a target of 8 bits a channel, as design tools and browsers do: text has the
   same weight on a light and on a dark background, and an opacity looks as it does in the designer's tool. The canvas,
@@ -25,32 +37,6 @@ A colour's numbers have two meanings: *encoded* by sRGB's curve, as design tools
   [ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
 
 ## Not built yet
-
-### uwui's own colour
-
-It is built at [M6d.11a](../../plan/m6d.11a.md), before uwui's code leaves for its own repository, so that it leaves free
-of the engine's crates.
-
-- **One type, `Color`, its fields private.** It is made from and read as numbers that each function names, encoded or linear,
-  in 8 bits or in floats; nothing converts without being asked. Its opacity is straight, not multiplied into the rest. The
-  crate `uwui-types` holds it, and `uwui` gives it again in `uwui::color`.
-  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md),
-  [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
-- **What its numbers mean at first:** sRGB's primaries and white, without bounds. 1.0 is *SDR white*, the white of an ordinary
-  interface; above it is brighter; a number below 0 or above 1 may lie outside sRGB's gamut. Beyond 0 to 1, the encoding is
-  sRGB's curve, mirrored below 0, as CSS defines it.
-  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
-- **What it promises for good:** linear numbers given are read back the same to the bit, and so are encoded numbers of 8 bits.
-  A test holds both. ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
-- **What it stores is no promise:** its documentation gives neither its layout nor its size. It stores four linear `f32` at
-  first; a later version may store more, for a wide gamut, without breaking a program.
-  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
-- **uwui has one `Color`.** It takes the place of `LinearColor`, and of the empty type `theme::Color`, the kind of a
-  [theme's token](themes.md) of colour; if the compiler refuses one type for the kind and its value, the kind takes another
-  name. OKLCH, the space in which themes compute, moves into it.
-  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
-- **No image changes with it.** The canvas still cuts the numbers named above, and the type's documentation says so.
-  ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
 
 ### At uwui's Stage 1
 

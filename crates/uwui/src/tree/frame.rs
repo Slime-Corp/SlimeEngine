@@ -298,7 +298,7 @@ impl Ui {
         let tokens = &self.tokens;
         let mut shadow = tokens.color(&WINDOW_SHADOW);
         if !frame.told.active {
-            shadow.a *= INACTIVE_SHADOW;
+            shadow = shadow.with_alpha(shadow.alpha() * INACTIVE_SHADOW);
         }
         let radii = frame.shape.radii.map(|radius| radius * scale);
         let cast = |color, offset, blur, spread| ShadowPrimitive {
@@ -311,8 +311,7 @@ impl Ui {
             covered: true,
         };
         // Opaque whatever the themes give: the window's color fills what its margins do not.
-        let mut background = tokens.color(&WINDOW_BACKGROUND);
-        background.a = 1.0;
+        let background = tokens.color(&WINDOW_BACKGROUND).with_alpha(1.0);
         Some(WindowPrimitive {
             rect,
             radii,

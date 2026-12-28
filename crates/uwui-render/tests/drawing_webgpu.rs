@@ -40,10 +40,10 @@ use std::sync::Arc;
 use drawing::{FORMAT, HEIGHT, Setup, WIDTH, crowding, emoji, reference, worst};
 use interface::{Bare, Texture, UiRenderer, ui_renderer};
 use on_webgpu::Recording;
-use slime_color::LinearColor;
 use stand_in::StandIn;
 use texts::{SCRIPTS, fonts, sentence, text_list};
 use uwui::Rect;
+use uwui::color::Color;
 use uwui::display::{DisplayList, TextPrimitive};
 use uwui::text::{Fonts, TextLayout};
 use uwui_render::webgpu::MAX_DRAWS_IN_FLIGHT;
@@ -220,7 +220,7 @@ async fn draws_that_record_nothing_copy_a_page_once_whatever_their_number() {
             let text = TextPrimitive {
                 origin: [0.0, 0.0],
                 layout: Arc::clone(layout),
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
             };
             list.push(text, clip);
             list
@@ -338,7 +338,7 @@ async fn a_list_that_draws_nothing_leaves_its_glyphs_to_the_next() {
         TextPrimitive {
             origin: [0.0, 0.0],
             layout: Arc::clone(&layout),
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         },
         Some(Rect::new(0.0, 0.0, 0.0, 0.0)),
     );
@@ -377,7 +377,7 @@ async fn a_steady_frame_makes_nothing_writes_no_glyph_and_rasterizes_none() {
             let text = TextPrimitive {
                 origin: [0.0, (frame * 7 % 40 + row * 30) as f32],
                 layout: Arc::clone(layout),
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
             };
             list.push(text, None);
         }

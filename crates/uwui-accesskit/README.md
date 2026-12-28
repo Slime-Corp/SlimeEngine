@@ -49,13 +49,11 @@ does, in `scripts/check.sh windowed`.
 ## Dependencies
 
 `uwui`, whose meaning it reads; `accesskit`, re-exported; tracing, a warning when the interface
-refuses a reader, each request at the debug level. Its tests: `accesskit_consumer`, and
-`slime-color` for a color well's color, which uwui names without re-exporting.
+refuses a reader, each request at the debug level. Its tests: `accesskit_consumer`.
 
 ## Must not
 
 - Hold the platform's adapter, or know the window: its host does, and makes the window's node.
-- Depend on an engine crate; its tests on none but `slime-color`, which leaves with uwui.
-  `scripts/check.sh lint` checks it.
+- Depend on an engine crate, its tests included. `scripts/check.sh lint` checks it.
 - Be built into a game: games leave screen readers out until Stage 7, which `scripts/check.sh
   headless` checks.

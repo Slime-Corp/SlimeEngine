@@ -6,7 +6,7 @@
 //! its text. Sides and corners are named by the start and the end
 //! of a line, not left and right, so that a root laid out from right to left mirrors them.
 
-use slime_color::LinearColor;
+use crate::color::Color;
 use uwui_macros::{Declare, Identifiers};
 
 use crate::text::{TextStyle, TextStyleDeclaration};
@@ -352,13 +352,13 @@ impl Default for GridPlace {
 pub struct PaintStyle {
     /// The box's fill; nothing is drawn where it is transparent and there is no border.
     #[declare(color)]
-    pub background: LinearColor,
+    pub background: Color,
     /// The border's width, in logical pixels, inside the box's edges.
     #[declare(lays_out, length)]
     pub border_width: f32,
     /// The border's color.
     #[declare(color)]
-    pub border: LinearColor,
+    pub border: Color,
     /// The radii of its corners, in logical pixels: top start, top end, bottom end, bottom start.
     #[declare(length)]
     pub radii: [f32; 4],
@@ -376,19 +376,19 @@ pub struct PaintStyle {
     /// ([`RootSettings::person`](crate::tree::RootSettings::person)), as the prompt, draws it, under
     /// its opacity; transparent, the default, for none.
     #[declare(color)]
-    pub backdrop: LinearColor,
+    pub backdrop: Color,
 }
 
 impl Default for PaintStyle {
     fn default() -> Self {
         Self {
-            background: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            background: Color::TRANSPARENT,
             border_width: 0.0,
-            border: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            border: Color::TRANSPARENT,
             radii: [0.0; 4],
             shadow: None,
             opacity: 1.0,
-            backdrop: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            backdrop: Color::TRANSPARENT,
         }
     }
 }
@@ -397,7 +397,7 @@ impl Default for PaintStyle {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shadow {
     /// Its color, its alpha its darkness where it is whole.
-    pub color: LinearColor,
+    pub color: Color,
     /// How far it lies from the box, in logical pixels, towards the end and down.
     pub offset: [f32; 2],
     /// How far its edge fades, in logical pixels, as CSS's `box-shadow` measures it.
@@ -410,7 +410,7 @@ impl Default for Shadow {
     /// No shadow to see: transparent, under the box, sharp.
     fn default() -> Self {
         Self {
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            color: Color::TRANSPARENT,
             offset: [0.0; 2],
             blur: 0.0,
             spread: 0.0,
@@ -434,15 +434,15 @@ pub struct ControlStyle {
     /// A check box's box unchecked, a slider's track and a bar of progress's, an item of a menu's
     /// shortcut, a field's placeholder, the box of a tab's count.
     #[declare(color)]
-    pub track: LinearColor,
+    pub track: Color,
     /// A check box's box checked, the part of a slider's track up to its value, of a bar of
     /// progress's up to its share.
     #[declare(color)]
-    pub fill: LinearColor,
+    pub fill: Color,
     /// A check box's mark, a slider's thumb, an item of a menu's mark and chevron, a list to choose
     /// from's chevron, a field's prefix and a field of search's marks, the digits of a tab's count.
     #[declare(color)]
-    pub mark: LinearColor,
+    pub mark: Color,
 }
 
 impl Default for ControlStyle {
@@ -452,9 +452,9 @@ impl Default for ControlStyle {
         Self {
             size: 16.0,
             radius: 3.0,
-            track: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
-            fill: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
-            mark: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            track: Color::TRANSPARENT,
+            fill: Color::TRANSPARENT,
+            mark: Color::TRANSPARENT,
         }
     }
 }
@@ -468,10 +468,10 @@ pub struct TextLook {
     /// Its color, which a field's caret and the line under what an input method composes take
     /// too.
     #[declare(color)]
-    pub color: LinearColor,
+    pub color: Color,
     /// The fill behind the text that a field holds selected.
     #[declare(color)]
-    pub selection: LinearColor,
+    pub selection: Color,
 }
 
 impl Default for TextLook {
@@ -480,8 +480,8 @@ impl Default for TextLook {
     fn default() -> Self {
         Self {
             style: TextStyle::default(),
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
-            selection: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            color: Color::TRANSPARENT,
+            selection: Color::TRANSPARENT,
         }
     }
 }
@@ -494,10 +494,10 @@ pub(crate) trait Colors {
     const COUNT: usize;
 
     /// Gives `out` each of its colors, in order.
-    fn read(&self, out: &mut dyn FnMut(LinearColor));
+    fn read(&self, out: &mut dyn FnMut(Color));
 
     /// Sets each of its colors, in order, to what `next` gives.
-    fn write(&mut self, next: &mut dyn FnMut() -> LinearColor);
+    fn write(&mut self, next: &mut dyn FnMut() -> Color);
 
     /// Gives `out` the path of each of its colors, in order, as a declaration names its leaf,
     /// `paint.background`, the part's own path being `path`: uwui's tests find every color of a
@@ -506,14 +506,14 @@ pub(crate) trait Colors {
     fn paths(path: &str, out: &mut dyn FnMut(String));
 }
 
-impl Colors for LinearColor {
+impl Colors for Color {
     const COUNT: usize = 1;
 
-    fn read(&self, out: &mut dyn FnMut(LinearColor)) {
+    fn read(&self, out: &mut dyn FnMut(Color)) {
         out(*self);
     }
 
-    fn write(&mut self, next: &mut dyn FnMut() -> LinearColor) {
+    fn write(&mut self, next: &mut dyn FnMut() -> Color) {
         *self = next();
     }
 
@@ -529,11 +529,11 @@ impl Colors for LinearColor {
 impl Colors for Option<Shadow> {
     const COUNT: usize = 1;
 
-    fn read(&self, out: &mut dyn FnMut(LinearColor)) {
-        out(self.map_or(LinearColor::rgba(0.0, 0.0, 0.0, 0.0), |shadow| shadow.color));
+    fn read(&self, out: &mut dyn FnMut(Color)) {
+        out(self.map_or(Color::TRANSPARENT, |shadow| shadow.color));
     }
 
-    fn write(&mut self, next: &mut dyn FnMut() -> LinearColor) {
+    fn write(&mut self, next: &mut dyn FnMut() -> Color) {
         let color = next();
         if let Some(shadow) = self {
             shadow.color = color;
@@ -561,12 +561,10 @@ impl Same for f32 {
     }
 }
 
-impl Same for LinearColor {
+impl Same for Color {
     fn same(&self, other: &Self) -> bool {
-        [self.r, self.g, self.b, self.a]
-            .iter()
-            .zip([other.r, other.g, other.b, other.a].iter())
-            .all(|(a, b)| a.same(b))
+        let channels = self.to_linear().into_iter().zip(other.to_linear());
+        channels.into_iter().all(|(a, b)| a.same(&b))
     }
 }
 

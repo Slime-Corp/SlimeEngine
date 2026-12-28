@@ -19,14 +19,14 @@ It leaves with uwui at M6d.11, under the same name
 - `#[derive(Declare)]` on a struct of named fields; `#[declare(nested)]` on a field whose type is
   a struct that derives it too; `#[declare(lays_out)]` on a field, nested or not, that lays out
   what it styles; `#[declare(color)]` on a field, not nested, that holds a color, which a field
-  whose type names `LinearColor` may not lack. The rustdoc of `derive_declare` lists what it
+  whose type names `Color` may not lack. The rustdoc of `derive_declare` lists what it
   generates and what it refuses.
 - `#[declare(length)]`, `#[declare(duration)]` or `#[declare(number)]` on a field whose type names
   `f32`, which it may not lack: what its numbers measure, as a style sheet writes them.
 - `#[derive(Identifiers)]` on an enum of unit variants, which a style sheet names by an
   identifier, `direction=Column`.
 - The generated code names `crate::style::Same`, `crate::style::Colors`, `crate::theme::sheet`,
-  `uwui_kdl` and `slime_color::LinearColor`: it serves uwui's own styles alone, and its items are
+  `uwui_kdl` and `crate::color::Color`: it serves uwui's own styles alone, and its items are
   `pub(crate)`. It reads style sheets in KDL
   ([ADR-0241](../../docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
 

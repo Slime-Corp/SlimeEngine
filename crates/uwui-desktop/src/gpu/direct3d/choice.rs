@@ -1,6 +1,8 @@
 //! What Direct3D's half chooses: the GPU, and the color around an image smaller than its window. Plain
 //! values in, plain values out: nothing here calls Direct3D nor DXGI.
 
+use uwui::color::Color;
+
 /// What DXGI tells of a GPU.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Gpu {
@@ -48,18 +50,11 @@ impl Gpu {
     }
 }
 
-/// The sRGB encoding of `linear`, from 0 to 1: how the canvas writes a color into the window's images,
-/// and how DXGI takes the one around them.
-///
-/// The formula of `slime_color::linear_to_srgb`, a crate that this one does not name, its second part
-/// written from white down, for `1.055 - 0.055` falls short of 1 in `f32`: white is exactly 1.
-pub(super) fn encoded(linear: f32) -> f32 {
-    let linear = linear.clamp(0.0, 1.0);
-    if linear <= 0.003_130_8 {
-        linear * 12.92
-    } else {
-        1.0 - 1.055 * (1.0 - linear.powf(1.0 / 2.4))
-    }
+/// `color` without its opacity, encoded as sRGB: how the canvas writes it into the window's images,
+/// and how DXGI takes the one around them. DXGI refuses what is not from 0 to 1.
+pub(super) fn encoded(color: Color) -> [f32; 3] {
+    let [r, g, b, _] = color.to_srgb();
+    [r, g, b].map(|channel| channel.clamp(0.0, 1.0))
 }
 
 #[cfg(test)]
@@ -111,10 +106,12 @@ mod tests {
 
     #[test]
     fn a_color_is_encoded_as_srgb() {
-        assert_eq!([0.0, 1.0].map(encoded), [0.0, 1.0]);
         // Half the light is sRGB's 188 of 255.
-        assert!((encoded(0.5) * 255.0 - 187.5).abs() < 0.1);
-        // DXGI refuses what is not from 0 to 1, as a color out of the display's may be.
-        assert_eq!([-0.2, 1.7].map(encoded), [0.0, 1.0]);
+        let [black, half, _] = encoded(Color::linear(0.0, 0.5, 1.0));
+        assert_eq!(black, 0.0);
+        assert!((half * 255.0 - 187.5).abs() < 0.1);
+        // A color out of the display's may lie outside 0 to 1.
+        let [below, above, _] = encoded(Color::linear(-0.2, 1.7, 0.0));
+        assert_eq!([below, above], [0.0, 1.0]);
     }
 }

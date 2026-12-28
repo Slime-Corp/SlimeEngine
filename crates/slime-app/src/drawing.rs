@@ -182,6 +182,7 @@ impl InterfaceRenderer {
 #[cfg(test)]
 mod tests {
     use uwui::Rect;
+    use uwui::color::Color;
     use uwui::display::BoxPrimitive;
     use uwui_render::parts::SHADER;
 
@@ -201,9 +202,9 @@ mod tests {
             BoxPrimitive {
                 rect: Rect::new(0.0, 0.0, 8.0, 8.0),
                 radii: [0.0; 4],
-                fill: slime_color::LinearColor::rgb(1.0, 0.0, 0.0),
+                fill: Color::linear(1.0, 0.0, 0.0),
                 border_width: 0.0,
-                border: slime_color::LinearColor::BLACK,
+                border: Color::BLACK,
             },
             None,
         );

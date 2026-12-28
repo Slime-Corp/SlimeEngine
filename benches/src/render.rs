@@ -12,6 +12,7 @@ use slime_render::{
     Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData, MeshData,
     RenderStats, Renderer, Scene, ShaderSources, Sky, ViewDraw,
 };
+use uwui::color::Color;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasShadow, CanvasStats, CanvasWindow, ImageId, ImageKind, ImagePart,
     ImageQuad, PixelRect,
@@ -404,7 +405,7 @@ pub fn frame(context: &mut Context) -> Result<Vec<Row>, String> {
         let shadow = CanvasShadow {
             rect: window,
             radii: [12.0 * scale; 4],
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.25),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.25),
             offset: [0.0, 2.0 * scale],
             blur: 16.0 * scale,
             spread: 0.0,
@@ -412,13 +413,13 @@ pub fn frame(context: &mut Context) -> Result<Vec<Row>, String> {
             clip: None,
         };
         let outline = CanvasShadow {
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.35),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.35),
             offset: [0.0; 2],
             blur: 0.0,
             spread: scale,
             ..shadow
         };
-        let background = LinearColor::rgb(0.008, 0.008, 0.01);
+        let background = Color::linear(0.008, 0.008, 0.01);
         let ring = framed_window(
             &mut |canvas| {
                 canvas.draw_window(&CanvasWindow {
@@ -447,7 +448,7 @@ pub fn frame(context: &mut Context) -> Result<Vec<Row>, String> {
                     radii: shadow.radii,
                     fill: background,
                     border_width: 0.0,
-                    border: LinearColor::BLACK,
+                    border: Color::BLACK,
                     clip: None,
                 });
             },
@@ -510,16 +511,16 @@ fn framed_window(frame: &mut dyn FnMut(&mut Canvas), window: PixelRect, scale: f
         radii: [0.0; 4],
         fill,
         border_width: 0.0,
-        border: LinearColor::BLACK,
+        border: Color::BLACK,
         clip: None,
     };
     canvas.draw_box(&fill(
         PixelRect::new(window.x, window.y, window.width, bar),
-        LinearColor::rgb(0.012, 0.012, 0.015),
+        Color::linear(0.012, 0.012, 0.015),
     ));
     canvas.draw_box(&fill(
         PixelRect::new(window.x, window.y + bar, window.width, window.height - bar),
-        LinearColor::rgb(0.007, 0.007, 0.009),
+        Color::linear(0.007, 0.007, 0.009),
     ));
     canvas
 }
@@ -740,9 +741,9 @@ fn editor_screen<'a>(
     canvas.draw_box(&CanvasBox {
         rect: PixelRect::new(0.0, 0.0, w, h),
         radii: [0.0; 4],
-        fill: LinearColor::rgb(0.05, 0.05, 0.06),
+        fill: Color::linear(0.05, 0.05, 0.06),
         border_width: 0.0,
-        border: LinearColor::BLACK,
+        border: Color::BLACK,
         clip: None,
     });
     for index in 0..100 {
@@ -753,7 +754,7 @@ fn editor_screen<'a>(
         canvas.draw_shadow(&CanvasShadow {
             rect: PixelRect::new(x + 8.0, y + 8.0, w / 10.0 - 16.0, h / 10.0 - 16.0),
             radii: [6.0 * scale; 4],
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
             offset: [0.0, 4.0 * scale],
             blur: 16.0 * scale,
             spread: 0.0,
@@ -776,9 +777,9 @@ fn editor_screen<'a>(
                 h / 250.0 - 1.0,
             ),
             radii: [3.0 * scale; 4],
-            fill: LinearColor::rgb(0.12, 0.12, 0.14),
+            fill: Color::linear(0.12, 0.12, 0.14),
             border_width: if index % 4 == 0 { scale } else { 0.0 },
-            border: LinearColor::rgb(0.3, 0.3, 0.35),
+            border: Color::linear(0.3, 0.3, 0.35),
             clip: clip(index),
         });
     }
@@ -802,7 +803,7 @@ fn editor_screen<'a>(
                 height: 1.0 / 64.0,
             },
             kind: ImageKind::Coverage,
-            color: LinearColor::rgb(0.9, 0.9, 0.9),
+            color: Color::linear(0.9, 0.9, 0.9),
             clip: clip(index),
         });
     }
@@ -817,7 +818,7 @@ fn editor_screen<'a>(
             image,
             part: ImagePart::WHOLE,
             kind: ImageKind::Color,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
             clip: None,
         });
     }
@@ -853,12 +854,12 @@ fn game_screen<'a>(
         InterfaceImage::Texture(icons),
     ];
     let (glyphs, icons) = (ImageId(0), ImageId(1));
-    let plain = |rect: PixelRect, radius: f32, fill: LinearColor| CanvasBox {
+    let plain = |rect: PixelRect, radius: f32, fill: Color| CanvasBox {
         rect,
         radii: [radius * scale; 4],
         fill,
         border_width: 0.0,
-        border: LinearColor::BLACK,
+        border: Color::BLACK,
         clip: None,
     };
     // `count` glyphs of 8 × 14, `per_line` to a line, the lines 16 apart, from (`x`, `y`).
@@ -886,7 +887,7 @@ fn game_screen<'a>(
                     height: 1.0 / 64.0,
                 },
                 kind: ImageKind::Coverage,
-                color: LinearColor::rgb(0.9, 0.88, 0.8),
+                color: Color::linear(0.9, 0.88, 0.8),
                 clip,
             });
         }
@@ -895,7 +896,7 @@ fn game_screen<'a>(
     canvas.draw_box(&plain(
         PixelRect::new(0.0, 0.0, w, h),
         0.0,
-        LinearColor::rgba(0.0, 0.0, 0.0, 0.6),
+        Color::linear(0.0, 0.0, 0.0).with_alpha(0.6),
     ));
     let panels = [
         (60.0, 80.0, 820.0, 860.0),
@@ -908,7 +909,7 @@ fn game_screen<'a>(
         canvas.draw_shadow(&CanvasShadow {
             rect: rect(x, y, width, height),
             radii: [12.0 * scale; 4],
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
             offset: [0.0, 8.0 * scale],
             blur: 24.0 * scale,
             spread: 0.0,
@@ -917,11 +918,11 @@ fn game_screen<'a>(
         });
         canvas.draw_box(&CanvasBox {
             border_width: 2.0 * scale,
-            border: LinearColor::rgb(0.5, 0.42, 0.3),
+            border: Color::linear(0.5, 0.42, 0.3),
             ..plain(
                 rect(x, y, width, height),
                 12.0,
-                LinearColor::rgba(0.08, 0.08, 0.1, 0.92),
+                Color::linear(0.08, 0.08, 0.1).with_alpha(0.92),
             )
         });
         if height == 100.0 {
@@ -941,17 +942,13 @@ fn game_screen<'a>(
         let (x, y) = slot(index);
         canvas.draw_box(&CanvasBox {
             border_width: scale,
-            border: LinearColor::rgb(0.35, 0.3, 0.22),
-            ..plain(
-                rect(x, y, 68.0, 68.0),
-                6.0,
-                LinearColor::rgb(0.05, 0.05, 0.06),
-            )
+            border: Color::linear(0.35, 0.3, 0.22),
+            ..plain(rect(x, y, 68.0, 68.0), 6.0, Color::linear(0.05, 0.05, 0.06))
         });
         canvas.draw_box(&plain(
             rect(x + 4.0, y + 4.0, 60.0, 60.0),
             4.0,
-            LinearColor::rgba(0.2, 0.12, 0.3, 0.35),
+            Color::linear(0.2, 0.12, 0.3).with_alpha(0.35),
         ));
         if index < 50 {
             let (u, v) = ((index % 8) as f32 / 8.0, (index / 8 % 8) as f32 / 8.0);
@@ -965,7 +962,7 @@ fn game_screen<'a>(
                     height: 1.0 / 8.0,
                 },
                 kind: ImageKind::Color,
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
                 clip: None,
             });
         }
@@ -986,7 +983,7 @@ fn game_screen<'a>(
             ..plain(
                 rect(1480.0, y, 360.0, 21.0),
                 3.0,
-                LinearColor::rgb(shade, shade, shade),
+                Color::linear(shade, shade, shade),
             )
         });
         text(canvas, (1484.0, y + 4.0), 44, 44, list);
@@ -1001,7 +998,7 @@ fn game_screen<'a>(
         canvas.draw_box(&plain(
             rect(x, y, 156.0, 24.0),
             4.0,
-            LinearColor::rgb(0.18, 0.15, 0.12),
+            Color::linear(0.18, 0.15, 0.12),
         ));
         text(canvas, (x + 38.0, y + 5.0), 10, 10, None);
     }
