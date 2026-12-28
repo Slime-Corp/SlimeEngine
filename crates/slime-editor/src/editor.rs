@@ -1628,7 +1628,7 @@ pub enum EditError {
         /// Its path from the level's directory, as the level's table of assets says it.
         path: String,
     },
-    /// The level's own file is a link that leads out of its directory, or nowhere.
+    /// The level's own file is a link that leads out of its directory.
     #[error(
         "{} is a link to {}, out of its directory: open the level there",
         level.display(),
@@ -1640,8 +1640,8 @@ pub enum EditError {
         /// Where the link leads.
         to: PathBuf,
     },
-    /// A file beside one of the level's, its metadata file, is a link that leads out of the level's
-    /// directory, or nowhere: it is not read.
+    /// A metadata file of the level, or one of its files once it is open, is a link that leads out of
+    /// the level's directory, or nowhere: it is not read.
     #[error(
         "{} is a link that leads out of the level's directory, or nowhere, where the editor reads \
          nothing: put the file itself there",

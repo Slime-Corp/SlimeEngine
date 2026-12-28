@@ -392,7 +392,11 @@ fn changes_of(record: &Path, text: &str) -> Result<Vec<Change>, String> {
             let (File { path }, _) =
                 slime_serialize::read_as(body, Mode::Strict).map_err(|error| unread(&error))?;
             changes.push(Change {
-                file: file_of_level(record, &path)?,
+                file: file_of_level(record, &path).map_err(|reason| {
+                    format!(
+                        "{reason}. The level opens as its files are once the record is moved away"
+                    )
+                })?,
                 before: None,
                 after: None,
             });
@@ -426,8 +430,7 @@ fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
         return Ok(record.parent().unwrap_or(Path::new("")).join(path));
     }
     Err(format!(
-        "`{path}` is not a file of a level, within its directory. The level opens as its files are \
-         once the record is moved away"
+        "`{path}` is not a file of a level, within its directory"
     ))
 }
 

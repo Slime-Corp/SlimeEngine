@@ -1340,6 +1340,10 @@ fn a_level_that_is_a_link_is_refused_and_opened_where_it_leads() {
         opened.map(|editor| (world, editor))
     };
     let refused = open(desk.join("yard.scene")).map(drop);
+    // One that leads nowhere is not said to open anywhere.
+    std::os::unix::fs::symlink("gone", desk.join("lost.scene")).expect("linked");
+    let lost = open(desk.join("lost.scene")).map(drop);
+    assert!(matches!(lost, Err(EditError::Io { .. })));
     Editor::give_up_saving(&desk.join("yard.scene")).expect_err("nor given up");
     let opened = open(desk.join("folder/yard.scene"));
     let saved = opened.and_then(|(mut world, mut editor)| {
@@ -1469,6 +1473,17 @@ fn a_link_put_there_since_the_level_opened_leads_no_save_out() {
     let error = editor.write(&mut world).expect_err("refused");
     assert!(matches!(error, EditError::Record { .. }), "{error}");
     assert_eq!(fs::read_dir(&outside).expect("listed").count(), 0);
+    assert!(yard.untouched("yard.scene") && yard.untouched("south.scene"));
+    fs::remove_file(&record).expect("removed");
+    // One of its files, which leads to what the editor left there.
+    let south = yard.at("south.scene");
+    fs::rename(&south, outside.join("south")).expect("moved out");
+    std::os::unix::fs::symlink(outside.join("south"), &south).expect("linked");
+    let error = editor.write(&mut world).expect_err("refused");
+    assert!(
+        matches!(&error, EditError::LinkOutside(link) if *link == south),
+        "{error}"
+    );
     assert!(yard.untouched("yard.scene") && yard.untouched("south.scene"));
     let _ = fs::remove_dir_all(&outside);
 }
