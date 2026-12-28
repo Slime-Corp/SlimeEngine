@@ -953,6 +953,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Two windows of uwui's on macOS drew too few frames once** (`each_window_opens_below_and_right_of_the_one_in_use_and_goes_alone`, `crates/uwui-desktop/tests/macos.rs`).
   On GitHub's machine, on 2026-12-28, 74 frames in the one second watched, where four other runs drew 117 to 128; one window alone kept its 61. The same code had passed twenty minutes before.
   Not explained: a pause of the machine during that second, or a window that waited. If it comes back: the time of each frame of each window, printed when the test fails, tells which.
+- **uwui's desktop host woke once on Windows while it should rest** (`the_application_draws_again_after_its_device_and_its_surface_are_lost`, `crates/uwui-desktop/tests/windows.rs`).
+  On GitHub's machine, on 2026-12-28, the main thread ran for 2.6 million cycles, about a millisecond, in the 10 s watched after the start, and drew nothing; the five other runs read, the same code among them, rested.
+  Not explained: the trace names no input nor frame. If it comes back: the messages that the window took meanwhile, traced, tell which.
 - **No blank window is free of uwui** since `uwui-blank-winit` left with wgpu ([ADR-0406](adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md)).
   uwui's lead is judged on what each program costs above a window that only clears and presents ([ADR-0213](adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md)); `uwui-desktop`'s example `blank` holds uwui's device and renderer, whose cost would not count.
   To write, by the system's own calls, in uwui's repository, before its programs are next measured beside their rivals.
