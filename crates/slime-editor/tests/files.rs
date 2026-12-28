@@ -1261,6 +1261,7 @@ fn a_record_or_a_metadata_file_that_is_a_link_out_is_not_read() {
     std::os::unix::fs::symlink(&theirs, &record).expect("linked");
     let error = yard.try_open().map(drop).expect_err("refused");
     assert!(matches!(error, EditError::Record { .. }), "{error}");
+    Editor::give_up_saving(&yard.at("yard.scene")).expect_err("nor given up");
     assert!(record.is_symlink() && theirs.exists());
     fs::remove_file(&record).expect("removed");
     let metadata = yard.at("yard.scene.meta");
@@ -1430,4 +1431,36 @@ fn a_journal_s_mark_finds_a_part_moved_into_the_directory_since() {
     let (mut world, mut editor) = yard.recover().expect("recovered");
     editor.write(&mut world).expect("saved");
     assert!(yard.read("south.scene").contains("deeper pond"));
+}
+
+/// Links put in the folder once the level is open: no save goes out through one.
+#[cfg(unix)]
+#[test]
+fn a_link_put_there_since_the_level_opened_leads_no_save_out() {
+    let yard = Yard::new("links-since");
+    let outside = yard.directory.with_extension("outside");
+    let _ = fs::remove_dir_all(&outside);
+    fs::create_dir_all(&outside).expect("a directory beside the level's");
+    let (mut world, mut editor) = yard.open();
+    std::os::unix::fs::symlink(&outside, yard.at("door")).expect("linked");
+    let command = Command::AddPart {
+        level: id("yard"),
+        part: "west".to_owned(),
+        scene: AssetId::from_u128(9),
+        path: "door/west.scene".to_owned(),
+    };
+    let signature = Signature::person();
+    let error = editor.apply(&mut world, signature, "A file", vec![command], None);
+    let error = error.expect_err("refused").to_string();
+    assert!(error.contains("door/west.scene"), "{error}");
+    // The record of a save of two files, where nothing is yet.
+    let record = yard.at("yard.scene.writing");
+    std::os::unix::fs::symlink(outside.join("record"), &record).expect("linked");
+    rename(&mut world, &mut editor, "yard/well", "old well");
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    let error = editor.write(&mut world).expect_err("refused");
+    assert!(matches!(error, EditError::Record { .. }), "{error}");
+    assert_eq!(fs::read_dir(&outside).expect("listed").count(), 0);
+    assert!(yard.untouched("yard.scene") && yard.untouched("south.scene"));
+    let _ = fs::remove_dir_all(&outside);
 }

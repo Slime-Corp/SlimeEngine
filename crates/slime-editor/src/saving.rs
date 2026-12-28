@@ -162,8 +162,6 @@ pub(crate) fn save(
         error,
     };
     let text = record_of(&record, changes).map_err(failed)?;
-    // Not through a link put there since the level opened.
-    text_of_record(&record)?;
     guard(Operation::Record(&record))
         .and_then(|()| write_over(&record, None, &text))
         .map_err(failed)?;
