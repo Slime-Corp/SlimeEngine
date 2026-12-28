@@ -10,8 +10,8 @@
 104 crates/slime-cook/src/gltf_import.rs material
 157 crates/slime-cook/src/gltf_import.rs primitive
 124 crates/slime-cook/src/importer/gltf.rs cook_file
-1703 crates/slime-editor/src/editor.rs
-112 crates/slime-editor/src/editor.rs recover
+1780 crates/slime-editor/src/editor.rs
+136 crates/slime-editor/src/editor.rs recover
 1046 crates/slime-editor/src/hierarchy.rs
 126 crates/slime-editor/src/hierarchy.rs act
 164 crates/slime-editor/src/hierarchy.rs build
@@ -21,10 +21,10 @@
 359 crates/slime-editor/src/play.rs drive
 1061 crates/slime-editor/src/proposal.rs
 110 crates/slime-editor/src/proposal_bar.rs build
-2400 crates/slime-editor/src/session.rs
+2397 crates/slime-editor/src/session.rs
 186 crates/slime-editor/src/session.rs answer
 141 crates/slime-editor/src/session.rs follow_play
-150 crates/slime-editor/src/session.rs open
+151 crates/slime-editor/src/session.rs open
 158 crates/slime-editor/src/session.rs run_operation
 3264 crates/slime-editor/src/window.rs
 153 crates/slime-editor/src/window.rs open_menu

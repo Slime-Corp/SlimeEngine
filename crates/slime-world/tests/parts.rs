@@ -396,6 +396,22 @@ fn a_file_is_added_to_a_level_filled_emptied_and_taken_out() {
     assert!(!after[0].contains("south"), "{}", after[0]);
 }
 
+/// What reads the world again once its tick moves, as an editor's look at a proposed step, sees the
+/// files of a level change.
+#[test]
+fn a_file_added_or_taken_out_moves_the_world_s_tick() {
+    let (mut world, ..) = zone();
+    let read = world.tick();
+    let undo = world.apply(&add_part("west", WEST)).expect("applied");
+    assert_ne!(world.tick(), read, "added");
+    let read = world.tick();
+    world.apply(&undo).expect("applied");
+    assert_ne!(world.tick(), read, "taken out");
+    let read = world.tick();
+    world.apply(&add_part("west", WEST)).expect("applied");
+    assert_ne!(world.tick(), read, "back");
+}
+
 #[test]
 fn a_level_of_one_file_is_cut_in_two_by_commands() {
     let text = "layout = 2\n\n[entities.wall]\n\n[entities.gate]\n";

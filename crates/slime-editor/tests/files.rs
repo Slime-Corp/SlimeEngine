@@ -1086,3 +1086,389 @@ fn what_a_level_of_many_files_costs() {
         );
     }
 }
+
+/// A folder made by someone else holds a level, and the record of a save that reaches out of it.
+#[test]
+fn a_record_that_reaches_out_of_the_level_s_directory_is_refused_and_touches_nothing() {
+    let yard = Yard::new("reached-out");
+    let outside = yard.directory.with_extension("outside");
+    let _ = fs::remove_dir_all(&outside);
+    fs::create_dir_all(&outside).expect("a directory beside the level's");
+    let theirs = outside.join("theirs.scene");
+    let folder = outside.file_name().expect("a name").to_string_lossy();
+    let up = format!("../{folder}");
+    // Up from inside the level's directory too.
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "Windows links with a privilege alone")
+    )]
+    let mut ways = vec![up.clone(), format!("parts/../../{folder}")];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, yard.at("linked")).expect("linked");
+        ways.push("linked".to_owned());
+    }
+    for way in ways {
+        for (now, before, after) in [
+            (None, None, Some("made")),
+            (Some("theirs"), Some("theirs"), Some("written over")),
+            (Some("theirs"), Some("theirs"), None),
+        ] {
+            let _ = fs::remove_file(&theirs);
+            if let Some(now) = now {
+                fs::write(&theirs, now).expect("written");
+            }
+            let text = |name: &str, text: Option<&str>| {
+                text.map_or_else(String::new, |text| format!("# {name}\ntext = {text:?}\n"))
+            };
+            let record = format!(
+                "version = 1\nfiles = 1\n# file\npath = \"{way}/theirs.scene\"\n{}{}",
+                text("before", before),
+                text("after", after)
+            );
+            fs::write(yard.at("yard.scene.writing"), &record).expect("written");
+            let opened = yard.try_open().map(drop);
+            assert_eq!(
+                fs::read_to_string(&theirs).ok().as_deref(),
+                now,
+                "{way}: {after:?}"
+            );
+            let error = opened.expect_err("refused").to_string();
+            assert!(error.contains("theirs.scene"), "{error}");
+            Editor::give_up_saving(&yard.at("yard.scene")).expect_err("nor given up");
+            assert_eq!(fs::read_to_string(&theirs).ok().as_deref(), now, "{way}");
+            assert_eq!(yard.read("yard.scene.writing"), record);
+        }
+    }
+    let _ = fs::remove_dir_all(&outside);
+}
+
+/// A part out of the level's directory is not opened, nor looked at: a folder made by someone else
+/// would have the editor write there. Moved in, it is found, whatever the level still says.
+#[test]
+fn a_part_out_of_the_level_s_directory_is_refused_and_opened_once_moved_in() {
+    let yard = Yard::new("part-outside");
+    let level = yard.at("level");
+    fs::create_dir_all(&level).expect("made");
+    for name in ["yard.scene", "south.scene"].map(|name| [name.to_owned(), format!("{name}.meta")])
+    {
+        for name in name {
+            fs::rename(yard.at(&name), level.join(&name)).expect("moved");
+        }
+    }
+    let file = level.join("yard.scene");
+    let own = fs::read_to_string(&file).expect("read");
+    let whole = yard.at("parts/north.scene").display().to_string();
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "Windows links with a privilege alone")
+    )]
+    let mut paths = vec!["../parts/north.scene".to_owned(), whole.replace('\\', "/")];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(yard.at("parts"), level.join("linked")).expect("linked");
+        paths.push("linked/north.scene".to_owned());
+        // The file itself.
+        let north = yard.at("parts/north.scene");
+        std::os::unix::fs::symlink(north, level.join("a-link.scene")).expect("linked");
+        let id = yard.at("parts/north.scene.meta");
+        fs::copy(id, level.join("a-link.scene.meta")).expect("copied");
+        paths.push("a-link.scene".to_owned());
+    }
+    let open = || {
+        let mut world = World::new();
+        let opened = Editor::open(&mut world, SceneLibrary::new(), &file, "yard");
+        opened.map(|editor| (world, editor))
+    };
+    for path in &paths {
+        fs::write(&file, own.replace("parts/north.scene", path)).expect("written");
+        let error = open().map(drop).expect_err("refused");
+        assert!(
+            matches!(&error, EditError::PartOutside { part, path: said, .. }
+                if part == "north" && said == path),
+            "{error}"
+        );
+        assert!(error.to_string().contains(path), "{error}");
+    }
+    for name in ["north.scene", "north.scene.meta"] {
+        fs::rename(yard.at("parts").join(name), level.join(name)).expect("moved in");
+    }
+    let (mut world, mut editor) = open().expect("opened");
+    assert_eq!(editor.files(&world)[1], level.join("north.scene"));
+    step(&mut world, &mut editor, vec![to_file("yard/lamp", "south")]);
+    assert_eq!(editor.write(&mut world).expect("saved").files.len(), 2);
+}
+
+/// A journal, which the editor can be told to take from anywhere, opens no file out of the level's
+/// directory either.
+#[test]
+fn a_journal_that_holds_a_file_out_of_the_level_s_directory_is_refused() {
+    let yard = Yard::new("journal-outside");
+    let (mut world, mut editor) = yard.journaled();
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    drop(editor);
+    let journal = yard.read("journal");
+    // Nor is the part in the directory, where it would be found.
+    let (metadata, away) = (yard.at("south.scene.meta"), yard.at("away"));
+    fs::rename(&metadata, &away).expect("moved away");
+    for path in ["../south.scene", "/south.scene"] {
+        let reaching = journal.replace("\"south.scene\"", &format!("{path:?}"));
+        assert_ne!(reaching, journal);
+        fs::write(yard.at("journal"), reaching).expect("written");
+        let error = yard.recover().map(drop).expect_err("refused");
+        assert!(
+            matches!(&error, EditError::Journal(why) if why.contains(path)),
+            "{error}"
+        );
+    }
+    fs::write(yard.at("journal"), journal).expect("put back");
+    fs::rename(&away, &metadata).expect("put back");
+    yard.recover().map(drop).expect("recovered");
+}
+
+/// A link that leads nowhere as the record is read, and out once its first file is made.
+#[cfg(unix)]
+#[test]
+fn a_record_whose_own_files_would_make_a_link_lead_out_is_refused() {
+    let yard = Yard::new("later-out");
+    let outside = yard.directory.with_extension("outside");
+    let _ = fs::remove_dir_all(&outside);
+    fs::create_dir_all(&outside).expect("a directory beside the level's");
+    let folder = outside.file_name().expect("a name").to_string_lossy();
+    std::os::unix::fs::symlink(format!("made/../../{folder}"), yard.at("door")).expect("linked");
+    let record = "version = 1\nfiles = 2\n\
+                  # file\npath = \"made/first.scene\"\n# after\ntext = \"first\"\n\
+                  # file\npath = \"door/planted.scene\"\n# after\ntext = \"planted\"\n";
+    fs::write(yard.at("yard.scene.writing"), record).expect("written");
+    yard.try_open().map(drop).expect_err("refused");
+    assert_eq!(fs::read_dir(&outside).expect("listed").count(), 0);
+    assert!(!yard.at("made").exists(), "nothing is written");
+    let _ = fs::remove_dir_all(&outside);
+}
+
+/// Nothing out of the level's directory is read through the files that come beside its scenes, whose
+/// links a folder made by someone else may point anywhere, at a pipe that never ends too.
+#[cfg(unix)]
+#[test]
+fn a_record_or_a_metadata_file_that_is_a_link_out_is_not_read() {
+    let yard = Yard::new("links-beside");
+    let outside = yard.directory.with_extension("outside");
+    let _ = fs::remove_dir_all(&outside);
+    fs::create_dir_all(&outside).expect("a directory beside the level's");
+    let theirs = outside.join("theirs");
+    fs::write(&theirs, "version = 1\nfiles = 0\n").expect("written");
+    let record = yard.at("yard.scene.writing");
+    std::os::unix::fs::symlink(&theirs, &record).expect("linked");
+    let error = yard.try_open().map(drop).expect_err("refused");
+    assert!(matches!(error, EditError::Record { .. }), "{error}");
+    Editor::give_up_saving(&yard.at("yard.scene")).expect_err("nor given up");
+    assert!(record.is_symlink() && theirs.exists());
+    fs::remove_file(&record).expect("removed");
+    let metadata = yard.at("yard.scene.meta");
+    fs::rename(&metadata, &theirs).expect("moved out");
+    std::os::unix::fs::symlink(&theirs, &metadata).expect("linked");
+    let error = yard.try_open().map(drop).expect_err("refused");
+    assert!(
+        matches!(&error, EditError::LinkOutside(link) if *link == metadata),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&outside);
+}
+
+/// A part moved into the level's directory as the editor asks is found by the journal that names
+/// where it was: its steps are not lost.
+#[test]
+fn a_journal_finds_a_part_moved_into_the_directory_since() {
+    let yard = Yard::new("journal-moved-in");
+    let (mut world, mut editor) = yard.journaled();
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    drop(editor);
+    let was = yard.read("journal");
+    // The path as an earlier editor kept it, in the level's own text and as the file's.
+    let journal = was.replace("south.scene", "../elsewhere/south.scene");
+    assert_ne!(journal, was);
+    fs::write(yard.at("journal"), journal).expect("written");
+    let own = yard.read("yard.scene");
+    let own = own.replace("south.scene", "../elsewhere/south.scene");
+    fs::write(yard.at("yard.scene"), own).expect("written");
+    let (mut world, mut editor) = yard.recover().expect("recovered");
+    editor.write(&mut world).expect("saved");
+    assert!(yard.read("south.scene").contains("deep pond"));
+}
+
+/// A journal's mark of a save is asked of the level's own files: one elsewhere is not read, so that
+/// a mark which guesses its content right counts no more than one which guesses it wrong.
+#[test]
+fn a_journal_s_mark_of_a_file_out_of_the_level_s_directory_is_not_read() {
+    let yard = Yard::new("mark-outside");
+    let (mut world, mut editor) = yard.journaled();
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    drop(editor);
+    let journal = yard.read("journal");
+    let outside = yard.directory.with_extension("theirs");
+    fs::write(&outside, "theirs").expect("written");
+    let name = outside.file_name().expect("a name").to_string_lossy();
+    let apart = |fingerprint: &str| {
+        let mark =
+            format!("# written\nfiles = [\"../{name}\"]\nfingerprints = [\"{fingerprint}\"]\n");
+        fs::write(yard.at("journal"), format!("{journal}{mark}")).expect("written");
+        let (mut world, mut editor) = yard.recover().expect("recovered");
+        editor.write(&mut world).expect("saved").apart
+    };
+    let (wrong, right) = (apart("00"), apart(&slime_cook::ids::fingerprint(b"theirs")));
+    let _ = fs::remove_file(&outside);
+    assert_eq!(wrong, right);
+}
+
+/// A level that is a link out of its directory is not opened, as a folder made by someone else could
+/// so have the person's own levels written: the person is told where it leads. The directory itself
+/// may be reached by any link.
+#[cfg(unix)]
+#[test]
+fn a_level_that_is_a_link_is_refused_and_opened_where_it_leads() {
+    let yard = Yard::new("own-link");
+    let desk = yard.directory.with_extension("desk");
+    let _ = fs::remove_dir_all(&desk);
+    fs::create_dir_all(&desk).expect("made");
+    for name in ["yard.scene", "yard.scene.meta"] {
+        std::os::unix::fs::symlink(yard.at(name), desk.join(name)).expect("linked");
+    }
+    std::os::unix::fs::symlink(&yard.directory, desk.join("folder")).expect("linked");
+    let open = |file: PathBuf| {
+        let mut world = World::new();
+        let opened = Editor::open(&mut world, SceneLibrary::new(), &file, "yard");
+        opened.map(|editor| (world, editor))
+    };
+    let refused = open(desk.join("yard.scene")).map(drop);
+    Editor::give_up_saving(&desk.join("yard.scene")).expect_err("nor given up");
+    let opened = open(desk.join("folder/yard.scene"));
+    let saved = opened.and_then(|(mut world, mut editor)| {
+        rename(&mut world, &mut editor, "yard/well", "old well");
+        rename(&mut world, &mut editor, "yard/pond", "deep pond");
+        editor.write(&mut world)
+    });
+    let _ = fs::remove_dir_all(&desk);
+    let error = refused.expect_err("refused");
+    let there = fs::canonicalize(yard.at("yard.scene")).expect("there");
+    assert!(
+        matches!(&error, EditError::LevelLinked { to, .. } if *to == there),
+        "{error}"
+    );
+    assert_eq!(saved.expect("saved").files.len(), 2);
+    assert!(yard.read("south.scene").contains("deep pond"));
+}
+
+/// The metadata file of a part may be a link to another directory of the level; one that leads out
+/// of it is refused by its name.
+#[cfg(unix)]
+#[test]
+fn a_part_s_metadata_file_is_a_link_within_the_level_s_directory_alone() {
+    let yard = Yard::new("metadata-link");
+    let metadata = yard.at("parts/north.scene.meta");
+    fs::rename(&metadata, yard.at("north.id")).expect("moved");
+    std::os::unix::fs::symlink("../north.id", &metadata).expect("linked");
+    yard.open();
+    let outside = yard.directory.with_extension("id");
+    fs::rename(yard.at("north.id"), &outside).expect("moved out");
+    fs::remove_file(&metadata).expect("removed");
+    std::os::unix::fs::symlink(&outside, &metadata).expect("linked");
+    let error = yard.try_open().map(drop).expect_err("refused");
+    let _ = fs::remove_file(&outside);
+    assert!(
+        matches!(&error, EditError::LinkOutside(link) if *link == metadata),
+        "{error}"
+    );
+}
+
+/// Where a file added would have its metadata file, a link that the folder came with is not read,
+/// though it leads to what the editor would write.
+#[cfg(unix)]
+#[test]
+fn a_file_is_not_made_beside_a_link_that_leads_out() {
+    let yard = Yard::new("metadata-place");
+    let (mut world, mut editor) = yard.open();
+    let part = slime_cook::metadata::write(AssetId::from_u128(9));
+    let outside = yard.directory.with_extension("west");
+    fs::write(&outside, part).expect("written");
+    let link = yard.at("west.scene.meta");
+    std::os::unix::fs::symlink(&outside, &link).expect("linked");
+    let command = Command::AddPart {
+        level: id("yard"),
+        part: "west".to_owned(),
+        scene: AssetId::from_u128(9),
+        path: "west.scene".to_owned(),
+    };
+    step(&mut world, &mut editor, vec![command]);
+    let saved = editor.write(&mut world);
+    let _ = fs::remove_file(&outside);
+    let error = saved.expect_err("refused");
+    assert!(
+        matches!(&error, EditError::Taken(file) if *file == link),
+        "{error}"
+    );
+    assert!(!yard.at("west.scene").exists() && yard.untouched("yard.scene"));
+}
+
+/// A part moved into the level's directory is where the journal's last mark now looks too, for a
+/// text that this engine would write otherwise.
+#[test]
+fn a_journal_s_mark_finds_a_part_moved_into_the_directory_since() {
+    let yard = Yard::new("mark-moved-in");
+    let (mut world, mut editor) = yard.journaled();
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    editor.write(&mut world).expect("written");
+    rename(&mut world, &mut editor, "yard/pond", "deeper pond");
+    drop(editor);
+    let mut journal = yard
+        .read("journal")
+        .replace("south.scene", "../elsewhere/south.scene");
+    let own = yard.read("yard.scene");
+    let elsewhere = own.replace("south.scene", "../elsewhere/south.scene");
+    let earlier = "layout = 2\n[entities]\npond = { components = { Name = \"deep pond\" } }\n";
+    for (file, was, now) in [
+        ("yard.scene", own, elsewhere.as_str()),
+        ("south.scene", yard.read("south.scene"), earlier),
+    ] {
+        fs::write(yard.at(file), now).expect("written");
+        journal = journal.replace(
+            &slime_cook::ids::fingerprint(was.as_bytes()),
+            &slime_cook::ids::fingerprint(now.as_bytes()),
+        );
+    }
+    fs::write(yard.at("journal"), journal).expect("written");
+    let (mut world, mut editor) = yard.recover().expect("recovered");
+    editor.write(&mut world).expect("saved");
+    assert!(yard.read("south.scene").contains("deeper pond"));
+}
+
+/// Links put in the folder once the level is open: no save goes out through one.
+#[cfg(unix)]
+#[test]
+fn a_link_put_there_since_the_level_opened_leads_no_save_out() {
+    let yard = Yard::new("links-since");
+    let outside = yard.directory.with_extension("outside");
+    let _ = fs::remove_dir_all(&outside);
+    fs::create_dir_all(&outside).expect("a directory beside the level's");
+    let (mut world, mut editor) = yard.open();
+    std::os::unix::fs::symlink(&outside, yard.at("door")).expect("linked");
+    let command = Command::AddPart {
+        level: id("yard"),
+        part: "west".to_owned(),
+        scene: AssetId::from_u128(9),
+        path: "door/west.scene".to_owned(),
+    };
+    let signature = Signature::person();
+    let error = editor.apply(&mut world, signature, "A file", vec![command], None);
+    let error = error.expect_err("refused").to_string();
+    assert!(error.contains("door/west.scene"), "{error}");
+    // The record of a save of two files, where nothing is yet.
+    let record = yard.at("yard.scene.writing");
+    std::os::unix::fs::symlink(outside.join("record"), &record).expect("linked");
+    rename(&mut world, &mut editor, "yard/well", "old well");
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    let error = editor.write(&mut world).expect_err("refused");
+    assert!(matches!(error, EditError::Record { .. }), "{error}");
+    assert_eq!(fs::read_dir(&outside).expect("listed").count(), 0);
+    assert!(yard.untouched("yard.scene") && yard.untouched("south.scene"));
+    let _ = fs::remove_dir_all(&outside);
+}
