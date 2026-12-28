@@ -5812,9 +5812,15 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   0410, the old ones kept as history. 119 pages of 122 exist; [their README](rules/README.md#pages-not-checked-yet) says which are not checked.
 - **Beside it, a design session on the whole engine,** opened by the owner on 2026-12-28 and not finished: the foundations are kept, the documents, the largest
   types, what is added through a central list and the border with uwui are taken up. Its other decisions are put one at a time; D1's end follows them.
-- **What is left.** ADR-0410 and the README made to say that one layer; the pages of the list, a few at a time, first those that uwui's move needs; what no
-  page took, found by joining the ledgers (`.delegation/d1/`, kept beside the branch, with the list of stale documents and of code that breaks a rule);
-  `AGENTS.md` and `docs/adr/README.md` made to follow; `scripts/check.sh`.
+- **What is left,** decided by the owner on 2026-12-28: the frame now, the pages as the work goes.
+  - Here, in D1: `AGENTS.md` under 120 lines; `docs/ARCHITECTURE.md` cut to what is essential, what it alone says (threads, invariants and ownership, limits and recovery)
+    first put on pages; no ADR after 0410, the old ones kept as history, ADR-0410, `docs/rules/README.md` and `docs/adr/README.md` made to say so; the method's
+    `scripts/rules.py` in the place of the check that asks an ADR of each rule; [`debt.md`](debt.md) sorted into what is paid, kept or dropped, the list of what
+    is dropped shown to the owner before it goes; [`glossary.md`](glossary.md) and [`history.md`](history.md) removed, Git keeping them; `scripts/check.sh`, the closing review.
+  - After D1: a milestone that touches a topic checks its page first, ADRs in hand, and takes it off [the list](rules/README.md#pages-not-checked-yet). A rule that a test
+    or the compiler holds leaves the page. No number of pages is aimed at.
+  - [`measurements.md`](measurements.md) stays for now: it holds the calibration of the budgets, and the trial of physics that M7.5a's acceptance reads.
+  - Every page finished and checked at once was refused: some 34 million tokens (estimated from the first pages), and pages that age before they serve.
 - **Questions for the owner,** each found between two ADRs, to look at again before asking: a save that holds a newer version of a known type (0080, 0368), or one
   part refused (0096, 0368); Escape and a press outside for floating panels (0404); the engine's frames just in time, on winit or on uwui's layer (0271, 0309);
   screen readers in *Hunna Wood*'s editor (0146); the power budget on the new graphics card (0193, 0335);
