@@ -351,10 +351,14 @@ impl Level {
         } in &drafts.files
         {
             let after = Some(draft.text.clone());
-            let now = text_of(&draft.file)?;
             let known = self.files.iter().find(|known| known.scene == draft.scene);
+            // A link put there since may lead to a pipe, whose reading never ends.
+            if known.is_some() && !holds(directory_of(&self.file), &draft.file) {
+                return Err(EditError::LinkOutside(draft.file.clone()));
+            }
             match known {
                 Some(known) => {
+                    let now = text_of(&draft.file)?;
                     let as_left = now.as_ref() == Some(&known.text);
                     match (changed, as_left) {
                         (true, false) => return Err(EditError::Changed(draft.file.clone())),
@@ -557,15 +561,15 @@ fn hold(scenes: &mut SceneLibrary, files: &[LevelFile]) {
 /// by someone else could so have a level elsewhere written. A person's own link is told where it
 /// leads, and the level opens there.
 pub(crate) fn not_led_out(file: &Path) -> Result<(), EditError> {
-    if holds(directory_of(file), file) {
+    if !file.is_symlink() || holds(directory_of(file), file) {
         return Ok(());
     }
-    Err(EditError::LevelLinked {
-        level: file.to_owned(),
-        to: fs::canonicalize(file)
-            .or_else(|_| fs::read_link(file))
-            .unwrap_or_default(),
-    })
+    let (path, level) = (file.to_owned(), file.to_owned());
+    match fs::canonicalize(file) {
+        Ok(to) => Err(EditError::LevelLinked { level, to }),
+        // It leads nowhere, among others.
+        Err(error) => Err(EditError::Io { path, error }),
+    }
 }
 
 /// The asset ID of the scene file `file` of the level of the directory `level_s`, which its metadata
