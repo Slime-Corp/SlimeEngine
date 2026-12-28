@@ -3,8 +3,8 @@
 //! value, its strips of hue and alpha, its fields of the channels and of the hexadecimal code; the
 //! color, which the program reads as actions.
 
+use crate::input::{Key, KeyEvent, NamedKey};
 use slime_color::{LinearColor, linear_to_srgb, srgb_to_linear};
-use slime_input::{Key, KeyEvent, NamedKey};
 
 use super::control::Control;
 use super::{Along, ColorPart, Element, ElementId, Kind, Layer, Place, Side, Ui};

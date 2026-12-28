@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use uwui_agent::interface::{Action, Reply, Request};
 use uwui_agent::{Fault, Named};
-use uwui_channel::{ChannelError, Client, Token, Uwui, UwuiReply};
+use uwui_agent_channel::{ChannelError, Client, Token, Uwui, UwuiReply};
 
 /// Where the example's elements lie in its interface: its button *Agents*, the segment of the
 /// prompt that lets an agent act, its button that allows the agent this time, and the mark's button
@@ -56,7 +56,7 @@ pub fn enabled(what: &str, mut place: impl FnMut() -> Option<([f64; 2], bool)>) 
 pub fn attaching(pid: u32) -> JoinHandle<Attached> {
     let deadline = Instant::now() + PATIENCE;
     let found = loop {
-        let listening = uwui_channel::find().expect("the programs that listen");
+        let listening = uwui_agent_channel::find().expect("the programs that listen");
         if let Some(found) = listening.into_iter().find(|found| found.process == pid) {
             break found;
         }

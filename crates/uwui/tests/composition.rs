@@ -4,7 +4,6 @@
 //! text that the method did not compose, the kind of input, who changed the text around the
 //! caret, and the clause being converted, marked and followed.
 
-use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui::Rect;
 use uwui::action::ActionKind;
 use uwui::display::Primitive;
@@ -12,6 +11,7 @@ use uwui::host::{
     Event, Input, InputMethod, Outputs, Person, TargetId, TargetSize, TextCause, TextInput,
     TextQuery, TextUnit,
 };
+use uwui::input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui::shortcuts::Platform;
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;

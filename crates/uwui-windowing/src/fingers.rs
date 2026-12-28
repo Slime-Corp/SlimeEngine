@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
-use slime_input::{ButtonState, MouseButton, Pointer, PointerId};
+use uwui_types::input::{ButtonState, MouseButton, Pointer, PointerId};
 
 use crate::Input;
 

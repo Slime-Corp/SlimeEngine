@@ -1,18 +1,18 @@
 //! The translation of winit's keyboard and mouse input into the engine's vocabulary of input,
-//! `slime-input`.
+//! `uwui-types`.
 
 use winit::event::{ElementState, MouseScrollDelta};
 use winit::keyboard::{
     Key as WinitKey, KeyCode as WinitKeyCode, NamedKey as WinitNamedKey, PhysicalKey,
 };
 
-use slime_input::{
+use uwui_types::input::{
     ButtonState, CursorShape, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey,
     ScrollDelta,
 };
 
 /// Declares `translate_key_code`, which translates winit's key code into the engine's, by the
-/// names that `slime-input` lists once (`None` for a code the engine does not list).
+/// names that `uwui-types` lists once (`None` for a code the engine does not list).
 macro_rules! translate_key_code {
     ($($variant:ident)*) => {
         fn translate_key_code(value: WinitKeyCode) -> Option<KeyCode> {
@@ -24,7 +24,7 @@ macro_rules! translate_key_code {
     };
 }
 
-slime_input::for_each_key_code!(translate_key_code);
+uwui_types::for_each_key_code!(translate_key_code);
 
 /// Declares `translate_named_key`, as `translate_key_code` for the named keys.
 macro_rules! translate_named_key {
@@ -38,7 +38,7 @@ macro_rules! translate_named_key {
     };
 }
 
-slime_input::for_each_named_key!(translate_named_key);
+uwui_types::for_each_named_key!(translate_named_key);
 
 pub(crate) fn key_event(event: winit::event::KeyEvent) -> KeyEvent {
     KeyEvent {
@@ -131,7 +131,7 @@ pub(crate) fn cursor_icon(shape: CursorShape) -> winit::window::CursorIcon {
         CursorShape::Text => winit::window::CursorIcon::Text,
         CursorShape::ResizeHorizontal => winit::window::CursorIcon::EwResize,
         CursorShape::ResizeVertical => winit::window::CursorIcon::NsResize,
-        // A shape added to `slime-input` that this layer does not map yet shows the default.
+        // A shape added to `uwui-types` that this layer does not map yet shows the default.
         _ => winit::window::CursorIcon::Default,
     }
 }

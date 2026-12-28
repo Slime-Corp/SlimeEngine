@@ -732,14 +732,14 @@ fn start(
     let editor = Named::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
     let posted = sender.clone();
     let notify = move |notice| {
-        let at = Instant::now();
         let _ = posted.send(match notice {
             Notice::Event(slime_channel::Event::Time(time)) => Input::Time {
                 start: starts,
                 time,
-                at,
+                at: Instant::now(),
             },
             Notice::Closed(_) => Input::Closed { start: starts },
+            _ => return, // A notice that the channel gained later changes nothing here.
         });
     };
     // A game that crashed as it started, or one that does not answer.

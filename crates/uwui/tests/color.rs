@@ -5,10 +5,10 @@
 //! meaning.
 
 use slime_color::LinearColor;
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::{ActionKind, FieldValue, Origin};
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::style::{Align, Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::tree::{Element, ElementId, LayoutDirection, Meaning, Role, RootSettings, Ui};
@@ -201,7 +201,7 @@ fn the_square_and_the_strips_drag_the_color_committed_as_the_pointer_lets_go() {
     // Value raised again by the keys: the green that the hue kept.
     let square_id = well.find(Role::Slider, "saturation and value").id;
     well.ui.set_focus(Some(square_id));
-    let mut shift = slime_input::Modifiers::default();
+    let mut shift = uwui::input::Modifiers::default();
     shift.shift = true;
     well.ui.modifiers(shift);
     for _ in 0..10 {

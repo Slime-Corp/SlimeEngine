@@ -1769,7 +1769,7 @@ mod tests {
     use std::rc::Rc;
     use std::task::Waker;
 
-    use slime_input::Pointer;
+    use uwui::input::Pointer;
     use uwui::text::Fonts;
     use uwui_windowing::Input as Given;
 
@@ -2139,7 +2139,7 @@ mod tests {
                 EventTime::received(Instant::from_nanos(at)),
                 FIRST,
                 Given::PointerMoved {
-                    pointer: Pointer::finger(slime_input::PointerId(id)),
+                    pointer: Pointer::finger(uwui::input::PointerId(id)),
                     x,
                     y: 0.0,
                 },
@@ -2193,8 +2193,8 @@ mod tests {
             second,
             Given::PointerButton {
                 pointer: Pointer::MOUSE,
-                button: slime_input::MouseButton::Left,
-                state: slime_input::ButtonState::Pressed,
+                button: uwui::input::MouseButton::Left,
+                state: uwui::input::ButtonState::Pressed,
             },
         );
         let given = gather(

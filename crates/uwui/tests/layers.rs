@@ -3,10 +3,10 @@
 //! them and outside what opened them, or by Escape, the program told and the focus given back; the
 //! layers that stand over what a layer holds closed with it; following their anchor as it moves.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::ActionKind;
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::style::{Dimension, FlexDirection, Sides, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::tree::{
@@ -310,7 +310,7 @@ fn the_second_button_or_shift_f10_asks_for_a_context_menu() {
     assert!(!ui.pointer_button(MouseButton::Right, ButtonState::Pressed));
     // Shift+F10 with the button focused: at its bottom start corner.
     ui.set_focus(Some(button));
-    let mut modifiers = slime_input::Modifiers::default();
+    let mut modifiers = uwui::input::Modifiers::default();
     modifiers.shift = true;
     ui.modifiers(modifiers);
     let f10 = KeyEvent {

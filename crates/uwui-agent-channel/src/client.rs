@@ -40,6 +40,7 @@ pub type Outcome = Result<(Result<Value, Fault>, Vec<u8>), ChannelError>;
 /// What a client tells its owner, on the thread that reads the connection
 /// ([`Client::connect_with`]).
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Notice<E> {
     /// An event that the program sent, of a subscription ([`Client::subscribe`]).
     Event(E),

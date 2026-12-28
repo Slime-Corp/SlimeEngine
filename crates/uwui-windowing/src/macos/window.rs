@@ -36,8 +36,8 @@ use objc2_foundation::{
     NSString,
 };
 use objc2_quartz_core::{CADisplayLink, CALayer, CAMetalLayer};
-use slime_input::CursorShape;
-use uwui_time::Instant;
+use uwui_types::input::CursorShape;
+use uwui_types::time::Instant;
 
 use super::Run;
 use super::run_loop::{RunLoop, ZOOM_MODE};
@@ -505,7 +505,7 @@ fn cursor(shape: CursorShape) -> Retained<NSCursor> {
         CursorShape::ResizeVertical => NSCursor::rowResizeCursor(),
         CursorShape::ResizeDiagonalDown => corner(NSCursorFrameResizePosition::TopLeft),
         CursorShape::ResizeDiagonalUp => corner(NSCursorFrameResizePosition::TopRight),
-        // The arrow, for a shape that `slime-input` gained too.
+        // The arrow, for a shape that `uwui-types` gained too.
         _ => NSCursor::arrowCursor(),
     }
 }

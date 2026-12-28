@@ -1,8 +1,8 @@
 //! The layers opened from what is guarded ([`Element::guarded`]): kept from agents as it is, and at
 //! hand for the person who works in them.
 
+use crate::input::{ButtonState, MouseButton, NamedKey, ScrollDelta};
 use slime_color::LinearColor;
-use slime_input::{ButtonState, MouseButton, NamedKey, ScrollDelta};
 use uwui_agent::interface::Action as AgentAction;
 
 use super::guarded_control_tests::{AGENT, Shown, sized};

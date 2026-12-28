@@ -8,7 +8,7 @@ engine's MCP server, tests, and later the editor
 
 The engine's families on the session of uwui's core for agents (`uwui-agent`,
 `docs/adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md`), carried by
-uwui's channel for agents (`uwui-channel`) since M6d.9a3a2b: `play`,
+uwui's channel for agents (`uwui-agent-channel`) since M6d.9a3a2b: `play`,
 `world`, `editing`, `interface` and `actions`, each at its version (`FAMILIES`). They hold the host's
 controls (pause, resume, speed, steps, stop), the game's window minimized
 (`docs/adr/0187-a-hidden-window-at-rest.md`), commands that set
@@ -41,10 +41,10 @@ tells how game time stands to a connection that subscribed to it. Only programs 
 
 ## Role
 
-- The transport is uwui's: `uwui-channel`, under MIT OR Apache-2.0, holds both ends, where a game
+- The transport is uwui's: `uwui-agent-channel`, under MIT OR Apache-2.0, holds both ends, where a game
   listens, who may connect, the token, the session's requests in flight, their bounds, the events'
   subscriptions and the threads
-  ([`crates/uwui-channel/README.md`](../uwui-channel/README.md),
+  ([`crates/uwui-agent-channel/README.md`](../uwui-agent-channel/README.md),
   [ADR-0321](../../docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
   This crate holds the engine's families, `Engine`, which it serves through it: `Listener`,
   `Incoming`, `Client`, `Pending` and `Notice` are uwui's types for them, and the transport's
@@ -131,7 +131,7 @@ assert_eq!(reply, Reply::Done);
 game.join().expect("the game answered");
 ```
 
-- `Engine`: the engine's families, `FAMILIES`, for `uwui_channel::Families`.
+- `Engine`: the engine's families, `FAMILIES`, for `uwui_agent_channel::Families`.
 - `Listener::open(token, door, grants, program, wake)`: the game's end, which `slime-app`'s `run`
   opens when the environment gives a token or the person turned listening on, its door asking the
   person then (`Listener::asked`, `attached`, `decide`), and which calls `wake` as each request
@@ -165,7 +165,7 @@ The rustdoc holds the contracts: each request and its reply, the limits, the err
 
 ## Dependencies
 
-- `uwui-channel`: the transport, which carries the engine's families.
+- `uwui-agent-channel`: the transport, which carries the engine's families.
 - `uwui-agent`: the session's messages, and the interface's family.
 - `serde`: the families' messages, which `uwui-agent` writes as JSON.
 - `schemars`, for the tests alone: the JSON Schema of the messages, which the families' test
@@ -173,7 +173,7 @@ The rustdoc holds the contracts: each request and its reply, the limits, the err
 
 ## Must not
 
-- Hold transport of its own: what carries the messages is `uwui-channel`'s.
+- Hold transport of its own: what carries the messages is `uwui-agent-channel`'s.
 - Depend on the windowing system, the GPU or a game's types: the MCP server links it, and needs
   none of them.
 - Write a token into a log, a message other than the hello, or a command line: the families'

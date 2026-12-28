@@ -7,13 +7,13 @@
 
 mod declared;
 
-use slime_input::{
-    ButtonState, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey, ScrollDelta,
-};
 use uwui::action::{ActionKind, SurfaceInput};
 use uwui::display::{ImageKey, Primitive};
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{
+    ButtonState, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey, ScrollDelta,
+};
 use uwui::shortcuts::{Platform, Shortcuts};
 use uwui::style::{Dimension, FlexDirection};
 use uwui::text::Fonts;

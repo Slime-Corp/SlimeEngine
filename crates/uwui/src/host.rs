@@ -51,7 +51,7 @@
 
 use std::ops::Range;
 
-use slime_input::{
+use crate::input::{
     ButtonState, CursorShape, Ime, KeyEvent, Modifiers, MouseButton, Pointer, ScrollDelta,
 };
 

@@ -336,7 +336,7 @@ jobs:
   # (docs/adr/0173-the-platforms-of-applications.md,
   # docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md):
   # the tests of its crates, its desktop host with its channel for agents among them, and of the
-  # two of the engine's that leave with it; then the host's example, opened as an application on
+  # engine's one that they use; then the host's example, opened as an application on
   # the machine's display. It draws with Metal, on the machine's paravirtual device. On
   # macOS 26, and each week on the oldest that uwui supports, macOS 15
   # (docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
@@ -354,11 +354,11 @@ jobs:
       # `uwui-[!r]*`: every crate of uwui's but uwui-render, whose tests of Metal, which the host turns on,
       # refuse to run without Metal's validation: it would slow the host that the next step measures.
       - name: Tests
-        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --no-fail-fast
+        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-color --features uwui-desktop/agents --locked --no-fail-fast
       # On the example that the step above built, the same packages and features, so that nothing is
       # built twice; one test at a time, for they share the machine's mouse.
       - name: The application in a window
-        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-input -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
+        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
       # What the display showed as a test of the windows last captured it, when the example drew, and what
       # it wrote: some of these tests fail once in many runs, and the machine is discarded.
       - name: Publish what the windows' tests left

@@ -37,7 +37,7 @@
 //!
 //! It knows no clock: the layer times the inputs that it gives.
 
-use slime_input::{ButtonState, Modifiers};
+use uwui_types::input::{ButtonState, Modifiers};
 use x11rb::connection::RequestConnection;
 use x11rb::protocol::xkb::{self, ConnectionExt as _};
 use x11rb::protocol::xproto::ModMask;
@@ -496,7 +496,7 @@ fn layout(group: i16) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use slime_input::{Key, KeyCode};
+    use uwui_types::input::{Key, KeyCode};
 
     use super::*;
 

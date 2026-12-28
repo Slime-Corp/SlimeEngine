@@ -1,7 +1,7 @@
 //! Menus and their items (`docs/adr/0150-layers.md`): the keys that move among a menu's items and
 //! open and close its submenus, and what a press on an item closes.
 
-use slime_input::{Key, KeyEvent, NamedKey};
+use crate::input::{Key, KeyEvent, NamedKey};
 
 use super::{ElementId, ItemMark, Kind, LayoutDirection, Place, Ui};
 use crate::action::{Action, ActionKind};

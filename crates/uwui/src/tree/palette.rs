@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use slime_input::{Key, KeyEvent, NamedKey};
+use crate::input::{Key, KeyEvent, NamedKey};
 
 use super::{ElementId, ItemMark, Kind, Layer, Place, Role, Ui};
 use crate::action::{ActionKind, Origin};

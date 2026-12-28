@@ -6,10 +6,10 @@
 //! agent's choice by an option's text or place; options that are disabled, passed over, and their
 //! help; their meaning.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui::action::{Action, ActionKind, FieldValue, Origin};
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui::style::{Align, Dimension, FlexDirection};
 use uwui::text::Fonts;
 use uwui::tree::{

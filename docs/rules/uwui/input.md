@@ -1,19 +1,20 @@
 # Input and focus
 
-Concerns: `crates/uwui`, `crates/slime-input`
+Concerns: `crates/uwui`, `crates/uwui-types/src/input.rs`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
 Which events an interface takes from the program around it, as a game; where the *focus* goes, the element that the keys reach first; how
-a *shortcut* names an action. The crates are `uwui` and `slime-input`.
+a *shortcut* names an action. The crates are `uwui` and `uwui-types`.
 
 An interface stacks one tree of elements or several over a window, each with its *root*. A *modal* root, as a dialog's,
 [keeps the input](layers.md) while it is open.
 
 ## What the interface takes
 
-- **One vocabulary of input,** the crate `slime-input`, without a windowing library: the crates that open windows translate the system's
-  events into it. ([ADR-0142](../../adr/0142-input-and-focus.md))
+- **One vocabulary of input,** `uwui::input`, held by `uwui-types`, without a windowing library: the crates that open windows translate the system's
+  events into it. ([ADR-0142](../../adr/0142-input-and-focus.md),
+  [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 - **Input becomes actions:** a press, a value set, or an *intent*, next, previous, a direction, accept, cancel. An agent, a screen
   reader and the program send the same ones, within the same limits: a button disabled, hidden or under a modal root is not pressed.
   [An agent may do less](../../adr/README.md#topics-without-a-page).

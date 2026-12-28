@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
 };
-use slime_input::CursorShape;
+use uwui_types::input::CursorShape;
 use winit::dpi::PhysicalPosition;
 
 use crate::Waker;

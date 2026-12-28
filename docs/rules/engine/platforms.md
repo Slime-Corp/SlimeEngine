@@ -39,8 +39,8 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 
 ## macOS
 
-- **macOS is not supported, and the documentation says so plainly.** Of the engine's crates, CI builds and tests there only the two
-  that uwui uses, `slime-input` and `slime-color`, with [uwui's own](../uwui/repository.md), so that what breaks them shows at
+- **macOS is not supported, and the documentation says so plainly.** Of the engine's crates, CI builds and tests there only the one
+  that uwui uses, `slime-color`, with [uwui's own](../uwui/repository.md), so that what breaks them shows at
   once. ([ADR-0173](../../adr/0173-the-platforms-of-applications.md),
   [ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 

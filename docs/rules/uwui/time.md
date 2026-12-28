@@ -1,11 +1,11 @@
 # The time that motion reads
 
-Concerns: `crates/uwui-time`
+Concerns: `crates/uwui-types/src/time.rs`
 
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
 Which clock uwui's motion, its waits and its events read, and what a paused game holds. The types are `uwui::time`'s, from the
-crate `uwui-time`. The *host* is what runs the interface: [uwui's desktop host](desktop.md), or
+crate `uwui-types`. The *host* is what runs the interface: [uwui's desktop host](desktop.md), or
 [the engine](../engine/engine-host.md).
 
 ## The host's clock

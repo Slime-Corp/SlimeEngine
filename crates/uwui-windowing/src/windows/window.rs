@@ -12,8 +12,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use slime_input::{ButtonState, MouseButton, Pointer};
-use uwui_time::{EventTime, Instant};
+use uwui_types::input::{ButtonState, MouseButton, Pointer};
+use uwui_types::time::{EventTime, Instant};
 use windows_sys::Win32::Foundation::{
     E_NOINTERFACE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
 };

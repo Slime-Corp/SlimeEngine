@@ -7,10 +7,10 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, NamedKey, Pointer};
 use uwui::Rect;
 use uwui::host::{Answer, Event, Input, RangeBox, TargetId, TextAround, TextQuery, TextUnit};
 use uwui::host::{PointKind, TargetSize};
+use uwui::input::{ButtonState, Ime, Key, KeyCode, KeyEvent, NamedKey, Pointer};
 use uwui::shortcuts::Platform;
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
@@ -491,7 +491,7 @@ fn a_deletion_around_keeps_the_selection_and_the_composition() {
         state: ButtonState::Pressed,
         repeat: false,
     };
-    let mut held = slime_input::Modifiers::default();
+    let mut held = uwui::input::Modifiers::default();
     held.control = true;
     let _ = give(&mut ui, Input::Modifiers(held));
     let _ = give(&mut ui, Input::Key(&undo));
@@ -636,7 +636,7 @@ fn a_press_in_a_field_while_an_input_method_composes_keeps_what_it_composed() {
     };
     let button = |state| Input::PointerButton {
         pointer: Pointer::MOUSE,
-        button: slime_input::MouseButton::Left,
+        button: uwui::input::MouseButton::Left,
         state,
     };
     let _ = give(&mut ui, at(field.x + 1.0));

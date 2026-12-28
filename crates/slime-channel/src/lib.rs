@@ -5,7 +5,7 @@ mod described_tests;
 mod message;
 
 use uwui_agent::{AgentError, Value};
-pub use uwui_channel::{
+pub use uwui_agent_channel::{
     AGENTS_ENV_VAR, AGENTS_LISTEN, ANNOUNCEMENT, Address, Canceller, ChannelError, Families, Found,
     Grants, Keys, Launched, MAX_WAITS, Outcome, TOKEN_ENV_VAR, Token, busy, find, in_rounds,
     launch, launch_unless, not_allowed, why, within,
@@ -39,15 +39,15 @@ pub use uwui_agent::{Family, Refusal};
 pub struct Engine;
 
 /// A game's end of its development channel: uwui's listener, serving the engine's families.
-pub type Listener = uwui_channel::Listener<Engine>;
+pub type Listener = uwui_agent_channel::Listener<Engine>;
 /// A request that a connection made, which the game answers once.
-pub type Incoming = uwui_channel::Incoming<Engine>;
+pub type Incoming = uwui_agent_channel::Incoming<Engine>;
 /// A tool's connection to a game, speaking the engine's families.
-pub type Client = uwui_channel::Client<Engine>;
+pub type Client = uwui_agent_channel::Client<Engine>;
 /// A request in flight, whose answer comes later.
-pub type Pending = uwui_channel::Pending<Engine>;
+pub type Pending = uwui_agent_channel::Pending<Engine>;
 /// What a client tells its owner: an event of the engine's families, or the connection's end.
-pub type Notice = uwui_channel::Notice<Event>;
+pub type Notice = uwui_agent_channel::Notice<Event>;
 
 impl Families for Engine {
     type Request = Request;

@@ -1,10 +1,9 @@
 # Errors, open enumerations, panics and crash reports
 
-Concerns: `crates/uwui-*/src/error.rs`, `crates/uwui-desktop/src/crash.rs`, `crates/slime-input`
+Concerns: `crates/uwui-*/src/error.rs`, `crates/uwui-desktop/src/crash.rs`, `crates/uwui-types`
 
 How uwui's crates tell what went wrong, how their public enumerations stay open, and what `uwui-desktop`, the *host* that
-runs an application in windows of its own, does when a run fails. The enumerations of `slime-input`, which leaves this
-repository with uwui, follow the same rules.
+runs an application in windows of its own, does when a run fails.
 
 ## Errors, assertions and the log
 
@@ -79,8 +78,8 @@ repository with uwui, follow the same rules.
 
 - **How uwui's errors are written,** derived with `thiserror` or by hand, is set at
   [M6d.10b](../../plan/m6d.10b.md). Until then they are derived, but in `uwui-kdl`, which
-  depends on nothing; some others are written by hand: [known debt](../../debt.md). `uwui-types`, the crate of shared types
-  that [M6d.11a](../../plan/m6d.11a.md) makes, writes its own by hand.
+  depends on nothing; some others are written by hand: [known debt](../../debt.md). `uwui-types`, which depends on nothing
+  either, will write its own by hand.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md),
   [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 - **A panic in a widget is caught by the host, never by uwui,** with uwui's first stage. The interface, a `Ui`, is then only

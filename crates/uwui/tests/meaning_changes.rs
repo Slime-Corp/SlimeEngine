@@ -5,10 +5,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use slime_input::{ButtonState, MouseButton};
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::agents::{Answer, Condition, Presence, State, Waited, Waits, answer};
 use uwui::host::{Person, TargetId, TargetSize};
+use uwui::input::{ButtonState, MouseButton};
 use uwui::style::{Dimension, Display, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::tree::{
@@ -328,9 +328,9 @@ fn the_changes_hold_what_changed_and_applied_give_the_whole_tree() {
     ui.set_focus(Some(field));
     ui.frame(TargetId::MAIN);
     step(&mut ui, &mut held);
-    let typed = slime_input::KeyEvent {
-        physical: slime_input::KeyCode::KeyA,
-        logical: slime_input::Key::Character("a".to_owned()),
+    let typed = uwui::input::KeyEvent {
+        physical: uwui::input::KeyCode::KeyA,
+        logical: uwui::input::Key::Character("a".to_owned()),
         text: Some("a".to_owned()),
         state: ButtonState::Pressed,
         repeat: false,

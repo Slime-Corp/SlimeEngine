@@ -10,8 +10,8 @@
 //! The interface handles some itself, the intents that move the focus; the others wait in its
 //! queue until the program takes them ([`Ui::take_actions`](crate::tree::Ui::take_actions)).
 
+use crate::input::{Modifiers, MouseButton, ScrollDelta};
 use slime_color::LinearColor;
-use slime_input::{Modifiers, MouseButton, ScrollDelta};
 
 use crate::declaration::Call;
 use crate::tree::ElementId;

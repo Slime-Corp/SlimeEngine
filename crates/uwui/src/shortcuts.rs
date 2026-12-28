@@ -70,7 +70,7 @@
 
 use std::collections::HashMap;
 
-use slime_input::{Key, KeyEvent, Modifiers, MouseButton, NamedKey};
+use crate::input::{Key, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui_kdl::{Node, Value};
 
 use crate::document::{DocumentError, DocumentErrors, Format};

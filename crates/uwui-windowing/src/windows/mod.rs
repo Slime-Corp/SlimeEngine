@@ -112,8 +112,8 @@ use accesskit::TreeUpdate;
 use raw_window_handle::{
     RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle,
 };
-use slime_input::{CursorShape, Pointer};
-use uwui_time::{EventTime, Instant};
+use uwui_types::input::{CursorShape, Pointer};
+use uwui_types::time::{EventTime, Instant};
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
@@ -1711,7 +1711,7 @@ impl Drop for Platform {
 mod tests {
     use std::time::Duration;
 
-    use slime_input::{ButtonState, MouseButton, Pointer};
+    use uwui_types::input::{ButtonState, MouseButton, Pointer};
     use windows_sys::Win32::System::Power::POWERBROADCAST_SETTING;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         HTCAPTION, HTMAXBUTTON, HTMINBUTTON, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND,

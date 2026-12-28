@@ -81,7 +81,7 @@ It leaves with uwui at M6d.11, under the same name and MIT OR Apache-2.0
     that each run holds by a file's lock and removes at its end, which the next start finds when
     the run did not end and tells; the hours of use, the runs and the crashes counted.
   - `agents`, with the feature `agents` alone: the program's channel for agents, the listener that
-    `uwui-channel` gives, on uwui's families, the interface's and the declared actions'. It listens once the person turned it on,
+    `uwui-agent-channel` gives, on uwui's families, the interface's and the declared actions'. It listens once the person turned it on,
     `UWUI_AGENTS=listen` as the program starts or `Windows::listen_for_agents`; takes the agents'
     requests within a budget of each turn; refuses their acts while the *prompt* asks the person
     whether an agent may drive the program, and their captures always; holds their waits until a
@@ -306,7 +306,7 @@ clipboard's in Yuna, sway, KWin and Mutter, the third on an output at 1.5; the b
 which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the losses'
 during a resize, the two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
 ([`compositors.md`](../../docs/compositors.md)). `scripts/check.sh lint` checks that its tree
-holds no engine crate but `slime-color` and `slime-input`, that no other crate of the workspace depends
+holds no engine crate but `slime-color`, that no other crate of the workspace depends
 on it, that `uwui` pulls no windowing library nor the GPU's, and that its platform layer pulls neither
 `uwui`, `uwui-render` nor the GPU's, and serves no other crate.
 
@@ -414,8 +414,8 @@ Linux, `ash`, Vulkan's functions, whose library it opens as it runs; on Windows,
 12's interfaces and DXGI's; on macOS, `objc2`'s bindings to Metal, to the layer that holds a window's
 images, and to AppKit's view, asked for that layer; `raw-window-handle`, the window's pointers from which
 its surface is made;
-`slime-input`, what an input method composes; `tracing`; with the feature
-`agents`, `uwui-agent`, the messages of uwui's core for agents, and `uwui-channel`, which carries
+`tracing`; with the feature
+`agents`, `uwui-agent`, the messages of uwui's core for agents, and `uwui-agent-channel`, which carries
 them; for its tests, on Windows,
 `windows-sys`, through which its Windows test reads the example's threads, finds its window,
 moves the mouse, sends keys, injects touch and the pen and sends the session's notices, and the `application`
@@ -428,7 +428,7 @@ mouse, the keys and the trackpad posted, the cursor and the display read, the qu
 These rules bind its library. Its Windows test calls Win32, through `windows-sys`, and its macOS
 test Apple's frameworks, through `objc2`'s bindings.
 
-- Depend on an engine crate besides `slime-color` and `slime-input`, which leave with uwui, nor be
+- Depend on an engine crate besides `slime-color`, until uwui has its own colour, nor be
   depended on by one; `scripts/check.sh` checks both.
 - Speak a platform itself: its layer does, below it. `scripts/check.sh` checks that it names none
   of the platforms' libraries but `windows`, and none of its features but the GPU's, and the bindings that

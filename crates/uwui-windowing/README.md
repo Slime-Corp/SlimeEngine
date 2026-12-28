@@ -45,7 +45,7 @@ onto it.
   the mouse's pointer until uwui's first stage, on Windows from its own messages, on Linux where
   the system gives it as a mouse; the wheel; the keys, modifiers and focus. Each event's time is
   the platform's, anchored on the host's clock, or Windows' performance counter's, the host's own,
-  or its reception's (`uwui-time`).
+  or its reception's (`uwui-types`).
 - Holds a *core* that knows no platform, tested without a window on every platform: `running`,
   the run that every layer shares, which tells the host each window opened before its turn and
   each window closed after it, drops the host before the windows, so that what it made on a
@@ -204,7 +204,7 @@ onto it.
   left seen of the window, what Windows' events mean for it, and when it is held.
 - Holds the translation of Windows' keyboard (`win32_keys`), which knows Win32 by its numbers
   alone, so that every platform compiles and tests it: Win32's messages of the keys, Windows'
-  state of the modifier keys at each and the layout's table in, `slime-input`'s keys, modifiers
+  state of the modifier keys at each and the layout's table in, `uwui-types`' keys, modifiers
   and focus out.
 - Gives the clipboard's text, on Wayland, X11 and Windows (`Layer::write_clipboard`,
   `Layer::read_clipboard`, answered in `Happened::clipboard`;
@@ -236,7 +236,7 @@ onto it.
   one reads. It catches AccessKit's panics, in any call on Linux, as an event is announced on Windows.
 - Holds the keyboard's code of libxkbcommon, Linux's (`xkb`): the platform's keymap, as a text on
   Wayland or read from the X server, its state, the compose tables of the person's locale, each
-  key turned into `slime-input`'s `KeyEvent`.
+  key turned into `uwui-types`' `KeyEvent`.
 
 What waits for its milestone: on macOS, the keyboard, the focus, the wake that the system tells
 and the clipboard (M6d.7d3); screen readers.
@@ -357,7 +357,7 @@ The test `x11_clipboard`, run the same way on such a server, plays the other pro
 
 ## Depends on
 
-`slime-input`, the input's vocabulary; `uwui-time`, the times; `raw-window-handle`, the window's
+`uwui-types`, the input's vocabulary and the times; `raw-window-handle`, the window's
 pointers given to the host; `ctrlc`, the termination signals; `tracing`. On Linux,
 `wayland-client` on libwayland's display, loaded at run time, `wayland-protocols`' xdg-shell,
 xdg-decoration, the cursor's shapes, the fractional scale, the viewporter and activation;
@@ -377,7 +377,7 @@ the clocks.
 
 ## Must not
 
-- Depend on `uwui`, `uwui-render` or the GPU's libraries, nor on an engine crate but `slime-input`,
+- Depend on `uwui`, `uwui-render` or the GPU's libraries, nor on an engine crate,
   nor be depended on by a crate but `uwui-desktop`: `scripts/check.sh` checks all three.
 - Show a type of a platform's library in its API.
 - Run, poll or wake while nothing happens.

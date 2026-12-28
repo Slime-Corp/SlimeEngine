@@ -1,4 +1,4 @@
-//! Windows' keyboard: Win32's messages of the keys turned into `slime-input`'s keys, modifiers and
+//! Windows' keyboard: Win32's messages of the keys turned into `uwui-types`'s keys, modifiers and
 //! focus
 //! (`docs/adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md`).
 //!
@@ -42,7 +42,7 @@
 //!   layer keeps no dead key of its own: the press that ends one reads what Windows types, wherever
 //!   Windows keeps it.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, NamedKey};
+use uwui_types::input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, NamedKey};
 
 use crate::Input;
 

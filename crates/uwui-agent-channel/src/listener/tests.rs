@@ -26,7 +26,7 @@ fn agent() -> Named {
 }
 
 fn client() -> Named {
-    Named::new("uwui-channel's tests", "")
+    Named::new("uwui-agent-channel's tests", "")
 }
 
 /// A hello with `token`, of this version of the core, speaking every family.
@@ -2043,7 +2043,7 @@ fn an_event_reaches_its_tool_in_well_under_the_delay_of_an_acknowledgement() {
 
 /// The time from a publication to its event behind a 4K capture's answer, 3840 × 2160 pixels
 /// of four bytes, which the writer writes first: a measure, timed only at rest, in a release
-/// build (`cargo test --release -p uwui-channel --lib an_event_behind -- --ignored
+/// build (`cargo test --release -p uwui-agent-channel --lib an_event_behind -- --ignored
 /// --nocapture`).
 #[test]
 #[ignore = "a measure, run by hand at rest"]
@@ -2997,7 +2997,7 @@ struct Folder(std::path::PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let name = format!("uwui-channel-listener-{name}-{}", std::process::id());
+        let name = format!("uwui-agent-channel-listener-{name}-{}", std::process::id());
         let path = std::env::temp_dir().join(name);
         let _ = std::fs::remove_dir_all(&path);
         Self(path)

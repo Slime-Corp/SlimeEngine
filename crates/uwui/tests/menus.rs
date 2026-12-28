@@ -3,10 +3,10 @@
 //! a press on an item that closes the menus that led to it, telling the program, and gives the
 //! focus back; the pointer that gives an item the focus; the columns of an item; their meaning.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::style::{FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::tree::{

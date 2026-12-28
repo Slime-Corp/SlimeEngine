@@ -215,9 +215,9 @@ if runs lint; then
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib --target x86_64-pc-windows-msvc -- -D warnings
 
     step "Clippy for macOS (compiles uwui's code for macOS without a Mac)"
-    # uwui's crates and the two of the engine's that leave with it, which CI's macOS job tests
+    # uwui's crates and the engine's one that they use, which CI's macOS job tests
     # (ADR-0338).
-    CARGO_BUILD_WARNINGS=deny cargo clippy -p 'uwui*' -p slime-input -p slime-color --all-targets \
+    CARGO_BUILD_WARNINGS=deny cargo clippy -p 'uwui*' -p slime-color --all-targets \
         --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
     # Left out of `--all-targets` by its `test = false`.
     cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
@@ -326,11 +326,11 @@ if runs lint || [ "$part" = --fast ]; then
     # uwui's channel for agents depends on none of the engine's crates, and of uwui's on its core
     # for agents and its reader of KDL alone, so that a tool links it without uwui's text and layout
     # (ADR-0321, ADR-0333).
-    uwui_channel_dependencies=$(cargo tree --locked -p uwui-channel -e normal --target all \
+    uwui_agent_channel_dependencies=$(cargo tree --locked -p uwui-agent-channel -e normal --target all \
         --prefix none)
-    if grep -E '^(uwui|slime)-' <<< "$uwui_channel_dependencies" |
-        grep -v -E '^uwui-(channel|agent|kdl) '; then
-        echo "uwui-channel depends on the crates above"
+    if grep -E '^(uwui|slime)-' <<< "$uwui_agent_channel_dependencies" |
+        grep -v -E '^uwui-(agent-channel|agent|kdl) '; then
+        echo "uwui-agent-channel depends on the crates above"
         exit 1
     fi
     # uwui's MCP library depends on no crate of the engine's: the engine's families are added by
@@ -437,11 +437,11 @@ if runs lint || [ "$part" = --fast ]; then
     data_dependencies=$(cargo tree --locked -p slime-files -p slime-color -p slime-reflect \
         -p slime-serialize -p slime-assets -p slime-world -e normal,build \
         --target all --all-features --prefix none)
-    # The simulation's host names no key: slime-input leaves with uwui (ADR-0296), and an input is
+    # The simulation's host names no key, whose types are uwui's (ADR-0407): an input is
     # the value of a named action (ADR-0364).
     simulation_dependencies=$(cargo tree --locked -p slime-sim -e normal,build \
         --target all --all-features --prefix none)
-    if grep -E "^($window_and_gpu|uwui[a-z-]*|slime-(gfx|platform|render|app|input)) " \
+    if grep -E "^($window_and_gpu|uwui[a-z-]*|slime-(gfx|platform|render|app)) " \
         <<< "$data_dependencies"$'\n'"$simulation_dependencies"; then
         echo "the engine's data layer or the simulation's host depends on the crates above: they build without the GPU, the window or uwui"
         exit 1
@@ -452,7 +452,7 @@ if runs lint || [ "$part" = --fast ]; then
     # so that a failure of cargo stops the check rather than passing it.
     host_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build,dev --target all \
         --all-features --prefix none)
-    if grep -E '^slime-' <<< "$host_dependencies" | grep -v -E '^slime-(color|input) '; then
+    if grep -E '^slime-' <<< "$host_dependencies" | grep -v '^slime-color '; then
         echo "uwui-desktop depends on the engine crates above: an application on uwui builds none"
         exit 1
     fi
@@ -480,15 +480,15 @@ if runs lint || [ "$part" = --fast ]; then
         echo "uwui-windowing depends on uwui's interface or the GPU above: only the host above it may"
         exit 1
     fi
-    if grep -E '^slime-' <<< "$layer_dependencies" | grep -v '^slime-input '; then
+    if grep -E '^slime-' <<< "$layer_dependencies"; then
         echo "uwui-windowing depends on the engine crates above"
         exit 1
     fi
-    # uwui's times depend on nothing, its tests' included.
-    time_dependencies=$(cargo tree --locked -p uwui-time -e normal,build,dev --target all \
+    # The types that uwui's core shares depend on nothing, their tests' included (ADR-0407).
+    types_dependencies=$(cargo tree --locked -p uwui-types -e normal,build,dev --target all \
         --all-features --prefix none)
-    if grep -v '^uwui-time ' <<< "$time_dependencies" | grep -E '^[a-z]'; then
-        echo "uwui-time depends on the crates above"
+    if grep -v '^uwui-types ' <<< "$types_dependencies" | grep -E '^[a-z]'; then
+        echo "uwui-types depends on the crates above"
         exit 1
     fi
     # The host speaks no platform itself: its layer does. It calls the GPU's interfaces alone, each within
@@ -900,7 +900,7 @@ if runs headless; then
     # otherwise leave a check that always passes. Each tree is read into a variable first, so that a
     # failure of cargo stops the check rather than passing it. The MCP server is a program that no
     # game links, so it has no such control.
-    shipped_crates=(slime-channel slime-devui uwui-agent uwui-channel)
+    shipped_crates=(slime-channel slime-devui uwui-agent uwui-agent-channel)
     # uwui's features are read in its inverted tree, the one that shows a feature that another
     # feature turns on, as `slime-app`'s `development` turns on `agents`. The editor's look and its
     # fonts are the overlay's; the interface itself is slime-app's, in every build, and so is
@@ -908,8 +908,9 @@ if runs headless; then
     shipped_features=(editor-look agents)
     # The channel's variable and announcement, a method of the interface's family, and a refusal
     # that uwui's answers write. A text of code that no call reaches, which the linker drops, is not
-    # found: the trees find its crate and its feature then.
-    shipped_strings=(UWUI_AGENT_TOKEN uwui-agent-channel interface/elements "is no offset: finite numbers are")
+    # found: the trees find its crate and its feature then. The announcement ends with a space, which
+    # tells it from its crate's own paths.
+    shipped_strings=(UWUI_AGENT_TOKEN "uwui-agent-channel " interface/elements "is no offset: finite numbers are")
     game_binary="${CARGO_TARGET_DIR:-target}/debug/hunnawood"
     # This part's build of the workspace above built the game with its default features, and more
     # that other crates turn on; the trees read the game's own.

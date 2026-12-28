@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::input::{ButtonState, Key, KeyCode, KeyEvent, NamedKey};
 use serde_json::{Value as Json, json};
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, NamedKey};
 use uwui_agent::Fault;
 use uwui_agent::actions::{ActionSummary, GIVEN, Reply, Request as ActionsRequest};
 use uwui_agent::interface::{Action as AgentAction, Request};

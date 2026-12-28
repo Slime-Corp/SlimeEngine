@@ -1,6 +1,6 @@
 # Who lets an agent in
 
-Concerns: `crates/uwui-agent/src/consent.rs`, `crates/uwui-channel`, `crates/uwui/src/agents`
+Concerns: `crates/uwui-agent/src/consent.rs`, `crates/uwui-agent-channel`, `crates/uwui/src/agents`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
@@ -23,7 +23,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
   ([ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 - **One transport for both ways in:** Unix sockets, or Windows' named pipes, in
-  [a place of the user's own](../../../crates/uwui-channel/README.md#role). The system names the process at the other end; another
+  [a place of the user's own](../../../crates/uwui-agent-channel/README.md#role). The system names the process at the other end; another
   user's is refused unheard. The core judges the others (`Door`), the same whatever carries them.
   ([ADR-0321](../../adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md),
   [ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))

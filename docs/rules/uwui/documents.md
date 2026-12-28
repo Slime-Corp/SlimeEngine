@@ -1,12 +1,12 @@
 # uwui's documents in KDL, and their versions
 
-Concerns: `crates/uwui-kdl`, `crates/uwui/src/document.rs`, `crates/uwui-channel/src/grants.rs`
+Concerns: `crates/uwui-kdl`, `crates/uwui/src/document.rs`, `crates/uwui-agent-channel/src/grants.rs`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
 The files of an interface that are not code: how they are written, what reads them, and what a change of their format must respect.
 Today they are themes, style sheets, tables of shortcuts, docks' layouts, and the *grants* by which a person lets an agent in. The
-crates are `uwui`, `uwui-kdl`, `uwui-macros` and `uwui-channel`.
+crates are `uwui`, `uwui-kdl`, `uwui-macros` and `uwui-agent-channel`.
 
 KDL is a language for documents made of nodes. Each node has a name, arguments, properties and a block of children:
 
@@ -50,7 +50,7 @@ menu {
 
 ## How a document is written
 
-Agents' grants, which `uwui-channel` reads apart, do not follow all of these.
+Agents' grants, which `uwui-agent-channel` reads apart, do not follow all of these.
 
 - **Types map onto KDL by one set of rules:**
   - a value is a property, `border_width=1`;
