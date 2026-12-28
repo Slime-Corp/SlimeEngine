@@ -559,9 +559,9 @@ pub(crate) fn id_of(file: &Path) -> Result<AssetId, EditError> {
 }
 
 /// The files of the parts that the level `file` names, `text` its own, in their order, each with
-/// its scene: at the path that the level's table of assets gives, where the metadata file there has
-/// the part's ID, else the scene file of the level's directory that has it, as one moved since
-/// does.
+/// its scene: at the path that the level's table of assets gives, within the level's directory,
+/// where the metadata file there has the part's ID, else the scene file of the level's directory
+/// that has it, as one moved since does.
 fn parts_of(file: &Path, text: &str) -> Result<Vec<(AssetId, PathBuf)>, EditError> {
     // Read a second time for its parts, which few levels have.
     if !text.contains("parts") {
@@ -587,20 +587,48 @@ fn part_file(
     let mut assets = outline.assets.iter();
     let path = assets.find_map(|asset| asset.path.as_ref().filter(|_| asset.id == scene));
     let is_it = |file: &PathBuf| id_of(file).is_ok_and(|id| id == scene);
-    if let Some(there) = path.map(|path| beside.join(path)).filter(is_it) {
+    // A level comes with a folder, which anyone may have made: outside it, nothing is even read.
+    let outside = path.is_some_and(|path| !within(directory_of(level), path));
+    let there = path.filter(|_| !outside).map(|path| beside.join(path));
+    if let Some(there) = there.filter(is_it) {
         return Ok(there);
     }
     let mut found = scenes_within(directory_of(level)).into_iter();
-    let found = found.find(is_it).ok_or_else(|| EditError::NoPartFile {
-        level: level.to_owned(),
-        part: part.to_owned(),
-        path: path.cloned(),
+    let found = found.find(is_it).ok_or_else(|| {
+        let (level, part) = (level.to_owned(), part.to_owned());
+        match path.cloned() {
+            Some(path) if outside => EditError::PartOutside { level, part, path },
+            path => EditError::NoPartFile { level, part, path },
+        }
     })?;
     Ok(match found.strip_prefix(".") {
         // The level's path names no directory: nor do its parts'.
         Ok(within) if beside.as_os_str().is_empty() => within.to_owned(),
         _ => found,
     })
+}
+
+/// Whether the file at `path`, written with `/`, from the directory `directory`, is in it or in one
+/// inside it: `path` neither starts elsewhere nor goes up, and no link on its way leads out. The
+/// file, and directories on its way, may not be there yet; a link that is the file itself is
+/// replaced as the file is written, not followed.
+pub(crate) fn within(directory: &Path, path: &str) -> bool {
+    let path = Path::new(path);
+    let mut parts = path.components();
+    if !parts.all(|part| matches!(part, Component::Normal(_) | Component::CurDir)) {
+        return false;
+    }
+    let Ok(whole) = fs::canonicalize(directory) else {
+        return false;
+    };
+    for above in directory.join(path).ancestors().skip(1) {
+        match fs::canonicalize(above) {
+            Ok(above) => return above.starts_with(&whole),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 /// The scene files of the directory `directory` and of those inside it, but what cannot be read.
@@ -734,6 +762,66 @@ pub(crate) fn read(path: &Path) -> Result<String, EditError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_is_within_a_directory_that_it_does_not_leave() {
+        let directory =
+            std::env::temp_dir().join(format!("slime-editor-within-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        let (level, outside) = (directory.join("level"), directory.join("outside"));
+        for made in [&level.join("parts"), &outside] {
+            fs::create_dir_all(made).expect("a directory of the test's own");
+        }
+        let mut paths = vec![
+            ("yard.scene", true),
+            ("./yard.scene", true),
+            ("parts/north.scene", true),
+            // Not there yet.
+            ("more/of/them/north.scene", true),
+            ("..yard.scene", true),
+            ("../yard.scene", false),
+            ("../level/yard.scene", false),
+            ("parts/../../outside/yard.scene", false),
+            ("/yard.scene", false),
+        ];
+        #[cfg(windows)]
+        paths.extend([
+            (r"parts\north.scene", true),
+            (r"..\yard.scene", false),
+            (r"parts\..\..\outside\yard.scene", false),
+            (r"C:\yard.scene", false),
+            // From the directory that the drive is at.
+            ("C:yard.scene", false),
+            (r"\yard.scene", false),
+            (r"\\server\share\yard.scene", false),
+            (r"\\?\C:\yard.scene", false),
+        ]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            symlink(&outside, level.join("out")).expect("linked");
+            symlink("parts", level.join("in")).expect("linked");
+            symlink(outside.join("none"), level.join("parts/none")).expect("linked");
+            paths.extend([
+                ("in/north.scene", true),
+                ("out/north.scene", false),
+                ("out/more/north.scene", false),
+            ]);
+        }
+        for (path, is_within) in paths {
+            assert_eq!(within(&level, path), is_within, "{path}");
+        }
+        // A link to a directory that is not there: no directory is made through it.
+        #[cfg(unix)]
+        {
+            write_whole(&level.join("parts/none/north.scene"), b"").expect_err("not followed");
+            assert!(!outside.join("none").exists());
+        }
+        assert!(!within(&directory.join("gone"), "yard.scene"));
+        // A level opened by its name alone.
+        assert!(within(Path::new("."), "yard.scene") && !within(Path::new("."), "../yard.scene"));
+        let _ = fs::remove_dir_all(&directory);
+    }
 
     /// The journal is forced to the disk before anything is written, in a level of one file and in
     /// one of several of which one file changes: refused there, the save leaves everything.

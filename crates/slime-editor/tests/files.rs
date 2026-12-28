@@ -1086,3 +1086,132 @@ fn what_a_level_of_many_files_costs() {
         );
     }
 }
+
+/// A folder made by someone else holds a level, and the record of a save that reaches out of it.
+#[test]
+fn a_record_that_reaches_out_of_the_level_s_directory_is_refused_and_touches_nothing() {
+    let yard = Yard::new("reached-out");
+    let outside = yard.directory.with_extension("outside");
+    let _ = fs::remove_dir_all(&outside);
+    fs::create_dir_all(&outside).expect("a directory beside the level's");
+    let theirs = outside.join("theirs.scene");
+    let folder = outside.file_name().expect("a name").to_string_lossy();
+    let up = format!("../{folder}");
+    // Up from inside the level's directory too.
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "Windows links with a privilege alone")
+    )]
+    let mut ways = vec![up.clone(), format!("parts/../../{folder}")];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, yard.at("linked")).expect("linked");
+        ways.push("linked".to_owned());
+    }
+    for way in ways {
+        for (now, before, after) in [
+            (None, None, Some("made")),
+            (Some("theirs"), Some("theirs"), Some("written over")),
+            (Some("theirs"), Some("theirs"), None),
+        ] {
+            let _ = fs::remove_file(&theirs);
+            if let Some(now) = now {
+                fs::write(&theirs, now).expect("written");
+            }
+            let text = |name: &str, text: Option<&str>| {
+                text.map_or_else(String::new, |text| format!("# {name}\ntext = {text:?}\n"))
+            };
+            let record = format!(
+                "version = 1\nfiles = 1\n# file\npath = \"{way}/theirs.scene\"\n{}{}",
+                text("before", before),
+                text("after", after)
+            );
+            fs::write(yard.at("yard.scene.writing"), &record).expect("written");
+            let opened = yard.try_open().map(drop);
+            assert_eq!(
+                fs::read_to_string(&theirs).ok().as_deref(),
+                now,
+                "{way}: {after:?}"
+            );
+            let error = opened.expect_err("refused").to_string();
+            assert!(error.contains("theirs.scene"), "{error}");
+            Editor::give_up_saving(&yard.at("yard.scene")).expect_err("nor given up");
+            assert_eq!(fs::read_to_string(&theirs).ok().as_deref(), now, "{way}");
+            assert_eq!(yard.read("yard.scene.writing"), record);
+        }
+    }
+    let _ = fs::remove_dir_all(&outside);
+}
+
+/// A part out of the level's directory is not opened, nor looked at: a folder made by someone else
+/// would have the editor write there. Moved in, it is found, whatever the level still says.
+#[test]
+fn a_part_out_of_the_level_s_directory_is_refused_and_opened_once_moved_in() {
+    let yard = Yard::new("part-outside");
+    let level = yard.at("level");
+    fs::create_dir_all(&level).expect("made");
+    for name in ["yard.scene", "south.scene"].map(|name| [name.to_owned(), format!("{name}.meta")])
+    {
+        for name in name {
+            fs::rename(yard.at(&name), level.join(&name)).expect("moved");
+        }
+    }
+    let file = level.join("yard.scene");
+    let own = fs::read_to_string(&file).expect("read");
+    let whole = yard.at("parts/north.scene").display().to_string();
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "Windows links with a privilege alone")
+    )]
+    let mut paths = vec!["../parts/north.scene".to_owned(), whole.replace('\\', "/")];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(yard.at("parts"), level.join("linked")).expect("linked");
+        paths.push("linked/north.scene".to_owned());
+    }
+    let open = || {
+        let mut world = World::new();
+        let opened = Editor::open(&mut world, SceneLibrary::new(), &file, "yard");
+        opened.map(|editor| (world, editor))
+    };
+    for path in &paths {
+        fs::write(&file, own.replace("parts/north.scene", path)).expect("written");
+        let error = open().map(drop).expect_err("refused");
+        assert!(
+            matches!(&error, EditError::PartOutside { part, path: said, .. }
+                if part == "north" && said == path),
+            "{error}"
+        );
+        assert!(error.to_string().contains(path), "{error}");
+    }
+    for name in ["north.scene", "north.scene.meta"] {
+        fs::rename(yard.at("parts").join(name), level.join(name)).expect("moved in");
+    }
+    let (mut world, mut editor) = open().expect("opened");
+    assert_eq!(editor.files(&world)[1], level.join("north.scene"));
+    step(&mut world, &mut editor, vec![to_file("yard/lamp", "south")]);
+    assert_eq!(editor.write(&mut world).expect("saved").files.len(), 2);
+}
+
+/// A journal, which the editor can be told to take from anywhere, opens no file out of the level's
+/// directory either.
+#[test]
+fn a_journal_that_holds_a_file_out_of_the_level_s_directory_is_refused() {
+    let yard = Yard::new("journal-outside");
+    let (mut world, mut editor) = yard.journaled();
+    rename(&mut world, &mut editor, "yard/pond", "deep pond");
+    drop(editor);
+    let journal = yard.read("journal");
+    for path in ["../south.scene", "/south.scene"] {
+        let reaching = journal.replace("\"south.scene\"", &format!("{path:?}"));
+        assert_ne!(reaching, journal);
+        fs::write(yard.at("journal"), reaching).expect("written");
+        let error = yard.recover().map(drop).expect_err("refused");
+        assert!(
+            matches!(&error, EditError::Journal(why) if why.contains(path)),
+            "{error}"
+        );
+    }
+    fs::write(yard.at("journal"), journal).expect("put back");
+    yard.recover().map(drop).expect("recovered");
+}

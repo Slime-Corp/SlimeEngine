@@ -134,7 +134,8 @@ impl Editor {
     /// and the prefabs that the level places are resolved through `scenes`, as cooked. The parts of
     /// a level of several files (`docs/adr/0362-levels-of-several-files.md`) are opened with it,
     /// from their sources: each where the level's table of assets says, or, if it moved, where the
-    /// level's directory holds the file of its ID. A save that a crash cut is ended first
+    /// level's directory holds the file of its ID, and never out of that directory, where a folder
+    /// made by someone else could have the editor write. A save that a crash cut is ended first
     /// ([`Editor::finish_saving`]).
     ///
     /// The caller opens a level, not one of its parts, whose references to the others the editor
@@ -142,11 +143,12 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// [`EditError::NoPartFile`] for a part whose file is not found; the errors of
-    /// [`Editor::finish_saving`]; [`EditError::Io`] if the file or its metadata file cannot be
-    /// read; [`EditError::Metadata`] if the metadata file is not one; [`EditError::Scene`] if the
-    /// scene cannot be resolved, as [`SceneLibrary::resolve`] says; [`EditError::Spawn`] if it
-    /// cannot be spawned under `key`, as [`World::spawn_scene`] says.
+    /// [`EditError::NoPartFile`] for a part whose file is not found, and [`EditError::PartOutside`]
+    /// for one out of the level's directory; the errors of [`Editor::finish_saving`];
+    /// [`EditError::Io`] if the file or its metadata file cannot be read; [`EditError::Metadata`]
+    /// if the metadata file is not one; [`EditError::Scene`] if the scene cannot be resolved, as
+    /// [`SceneLibrary::resolve`] says; [`EditError::Spawn`] if it cannot be spawned under `key`, as
+    /// [`World::spawn_scene`] says.
     pub fn open(
         world: &mut World,
         mut scenes: SceneLibrary,
@@ -165,9 +167,9 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// [`EditError::Record`] for a record that cannot be followed, a file changed since among the
-    /// reasons, nothing touched; [`EditError::Io`] for a file that cannot be read, or still not be
-    /// written.
+    /// [`EditError::Record`] for a record that cannot be followed, a file changed since or out of the
+    /// level's directory among the reasons, nothing touched; [`EditError::Io`] for a file that
+    /// cannot be read, or still not be written.
     pub fn finish_saving(file: &Path) -> Result<(), EditError> {
         let finished = saving::finish(file, &mut saving::free)?;
         none_waits(finished.waiting)?;
@@ -1319,7 +1321,15 @@ impl Editor {
                 .map_err(EditError::Scene)?
                 .unwrap_or(text);
             let (scene, path) = match scene {
-                Some(scene) if !opened.is_empty() => (scene, directory.join(path)),
+                Some(scene) if !opened.is_empty() => {
+                    if !level::within(level::directory_of(file), &path) {
+                        return Err(EditError::Journal(format!(
+                            "it holds a file of the level at {path}, out of the level's directory, \
+                             where the editor writes nothing"
+                        )));
+                    }
+                    (scene, directory.join(path))
+                }
                 _ => (level::id_of(file)?, file.to_owned()),
             };
             opened.push(LevelFile::new(scene, path, text));
@@ -1570,6 +1580,21 @@ pub enum EditError {
         part: String,
         /// Its path from the level's directory, if the level's table of assets says it.
         path: Option<String>,
+    },
+    /// The file of a part of the level is out of the level's directory.
+    #[error(
+        "{} has the part `{part}`, whose file it says is at {path}: a level's files are in its \
+         directory, or in one inside it, and the editor writes nowhere else. Move the file there \
+         with its metadata file",
+        level.display()
+    )]
+    PartOutside {
+        /// The level's own file.
+        level: PathBuf,
+        /// The part's ID.
+        part: String,
+        /// Its path from the level's directory, as the level's table of assets says it.
+        path: String,
     },
     /// A file is where the editor would make one of the level's.
     #[error("{} is there already: the editor makes no file over another", .0.display())]

@@ -18,7 +18,10 @@ editor's other panels come with Stage 6c's next milestones.
   through a library of the cooked scenes; a level of several files, whole, with each of its parts
   (`docs/adr/0362-levels-of-several-files.md`). A level of an earlier layout
   (`EditError::EarlierLayout`) and a part alone (`EditError::PartAlone`, which names its level) are
-  refused, and left as they are.
+  refused, and left as they are. So is one that names a part out of its directory, by `..`, a whole
+  path or a link (`EditError::PartOutside`), as is the record of a save that reaches out of it
+  (`EditError::Record`): a level comes with a folder that anyone may have made, and the editor writes
+  in that folder alone. The cooker, which finds a part by its ID and writes none, takes it.
 - `Editor::new_part` gives the command that adds a file to the level, `Editor::files` lists them; a
   command's `file` says which holds an entity put under the level's root. Nothing touches the disk
   before the next `Editor::write`
