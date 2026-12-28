@@ -1,6 +1,6 @@
 # M6d.11b — The move
 
-Second half of the move, after [M6d.11a](m6d.11a.md).
+The move itself: uwui's crates already build and pass their tests without a file of the engine's, which `scripts/check.sh uwui` checks.
 
 - **Goal.** uwui's code lives in its repository, and the engine depends on it.
 - **Its size** is judged on the list below as it starts: it is cut again, with the owner, if one session cannot hold it.

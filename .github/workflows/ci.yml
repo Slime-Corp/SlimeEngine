@@ -463,7 +463,7 @@ jobs:
           cp target/release/examples/application.exe scripts/windows-host-times.ps1 target/windows/
           # The licenses of the parts of Noto fonts that interface.exe embeds, and of Geist, Geist
           # Mono and Lucide, which widgets.exe embeds, and scene.exe, world.exe and hunnawood.exe in
-          # their dev overlay (ADR-0133, ADR-0150, ADR-0152).
+          # their dev overlay; application.exe embeds Geist and Geist Mono (ADR-0133, ADR-0150, ADR-0152).
           cp crates/uwui/tests/fonts/*.OFL.txt crates/slime-look/look/Geist.OFL.txt crates/slime-look/look/Lucide.LICENSE.txt target/windows/
           cp target/release/hunnawood.exe target/windows/
           scripts/fetch-dxc.sh target/windows

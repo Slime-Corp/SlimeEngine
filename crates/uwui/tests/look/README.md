@@ -6,7 +6,7 @@ uwui holds no look for a program to take: each program has its own
 
 | File | What |
 |---|---|
-| [`tests.style.kdl`](tests.style.kdl) | The style sheet: the parts that the example shows, and a rule of each kind that a sheet can hold |
+| [`tests.style.kdl`](tests.style.kdl) | The style sheet: the parts that the example shows, and rules of each shape of selector |
 | [`base.theme.kdl`](base.theme.kdl) | The scales, and the core's roles, named after a theme of colors |
 | [`dark.theme.kdl`](dark.theme.kdl), [`light.theme.kdl`](light.theme.kdl) | A theme of colors, stacked on the base |
 | `Geist.ttf`, `GeistMono.ttf` | Geist and Geist Mono 1.7.0, the variable fonts of their upright faces, unchanged but for their names |

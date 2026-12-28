@@ -38,8 +38,8 @@ back. It concerns every crate that reads a file from outside the program, and wh
   time, linear in that size. A limit on the file's size or on its count of entities is not enough: a small file can ask for
   gigabytes. Two readers still take more time than that ([known debt](../../debt.md)).
   ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
-- **It comes with its tests of damaged input,** through the helper that all crates share,
-  `crates/slime-assets/tests/common/damage.rs`: a valid file cut at every byte, each byte changed, copies changed at random
+- **It comes with its tests of damaged input,** through the helper that the engine's crates share,
+  `crates/slime-assets/tests/common/damage.rs`, of which uwui's have a copy, `crates/uwui-kdl/tests/common/damage.rs`: a valid file cut at every byte, each byte changed, copies changed at random
   from a fixed seed. No read may panic or take too long.
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 - **Its rustdoc says** what it bounds and what it refuses. ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))

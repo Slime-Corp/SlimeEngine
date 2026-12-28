@@ -1,6 +1,6 @@
-// The style sheet of uwui's tests and of its desktop example: the parts of a program's own look that
-// they draw and read, a rule of each kind that a sheet can hold among them, every shape of selector
-// and every way to give a value (docs/adr/0141-style-sheets-and-themes.md). It is no look for a
+// The style sheet of uwui's tests and of its desktop example: the parts that the example shows, and
+// rules of each shape of selector, by kind, class, key, state and what holds the element, for the
+// test that reads it whole (docs/adr/0141-style-sheets-and-themes.md). It is no look for a
 // program to take (docs/adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md). Its
 // values come from `base.theme.kdl` and a theme of colors stacked on it.
 

@@ -1,7 +1,8 @@
-//! Damaged copies of a valid file, which the tests of the engine's readers give them
+//! Damaged copies of a valid file, which the tests of uwui's readers give them
 //! (`docs/adr/0096-the-files-the-engine-reads.md`): the file cut at every byte, each of its bytes
 //! changed, and copies of it mutated at random, from a fixed seed, so that a failure comes back at
-//! each run. Shared by the tests of every crate that reads files, which include it with `#[path]`.
+//! each run. Shared by the tests of uwui's crates that read files, which include it with `#[path]`; the engine
+//! has a copy for its own.
 
 use std::panic::{self, AssertUnwindSafe};
 use std::time::{Duration, Instant};

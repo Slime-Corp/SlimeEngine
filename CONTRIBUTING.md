@@ -234,8 +234,9 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   ([ADR-0229](docs/adr/0229-styles-typed-as-declarations.md)).
 
   uwui's own images, `crates/uwui-render/tests/reference/`, hold each graphics interface that draws
-  uwui, and the engine's drawing of it, to lavapipe's drawing with Vulkan. They are written again,
-  and looked at, in the same way:
+  uwui to lavapipe's drawing with Vulkan. The engine's drawing of uwui is held to a copy of them, of
+  one commit of uwui's, in `crates/slime-app/tests/`, whose README says when it changes. uwui's are
+  written again, and looked at, in the same way:
 
   ```sh
   SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test -p uwui-render \
@@ -683,7 +684,8 @@ owner's go.
    file, a source asset or its metadata file, follows
    [ADR-0096](docs/adr/0096-the-files-the-engine-reads.md): a damaged or edited file gives an
    error, never a panic, a hang or memory exhausted, and the reader's tests damage its input,
-   through the helper that every crate's tests share, `crates/slime-assets/tests/common/damage.rs`
+   through a helper, `crates/slime-assets/tests/common/damage.rs` for the engine's crates and
+   `crates/uwui-kdl/tests/common/damage.rs` for uwui's
    ([ADR-0102](docs/adr/0102-a-damaged-file-gives-an-error.md)).
 7. Code reads plainly to someone who has never seen it: names that say what things are, the obvious solution over the clever one, comments that say why. Search the workspace for a helper
    before writing one.

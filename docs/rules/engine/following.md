@@ -95,7 +95,7 @@ Today the engine opens its window [with winit](windows.md), and uwui's desktop h
 
 ## See also
 
-- [M6d.11a](../../plan/m6d.11a.md) and [M6d.11b](../../plan/m6d.11b.md): the move, and what it needs first
+- [M6d.11b](../../plan/m6d.11b.md): the move
 - [The engine's colours, and their bridge to uwui's](colour.md): what the move changes there
 - [The quality bar](quality-bar.md): the budgets measured again as the engine takes a new commit of uwui
 - [What the engine asks of uwui](../../uwui-needs.md)

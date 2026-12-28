@@ -146,6 +146,9 @@ fn the_focus_shows_on_the_prompts_buttons_in_every_theme() {
         let ring = ui.style(focused).expect("a style").paint.border;
         let seen = contrast(painted(&ui, "agents-prompt/panel").1, ring);
         assert!(seen >= 3.0, "{colors:?}: the focus's border, {seen}");
+        let style = ui.style(focused).expect("a style");
+        let words = contrast(style.paint.background, style.text.color);
+        assert!(words >= 4.5, "{colors:?}: a button focused, {words}");
     }
 }
 
