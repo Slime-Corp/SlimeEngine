@@ -3150,7 +3150,7 @@ dependencies = [
  "schemars",
  "serde",
  "uwui-agent",
- "uwui-channel",
+ "uwui-agent-channel",
 ]
 
 [[package]]
@@ -3188,7 +3188,6 @@ dependencies = [
  "slime-assets",
  "slime-color",
  "slime-gfx",
- "slime-input",
  "slime-reflect",
  "slime-render",
  "slime-world",
@@ -3259,10 +3258,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slime-input"
-version = "0.6.0"
-
-[[package]]
 name = "slime-mcp"
 version = "0.6.0"
 dependencies = [
@@ -3286,9 +3281,9 @@ dependencies = [
  "arboard",
  "raw-window-handle",
  "rfd",
- "slime-input",
  "thiserror 2.0.21",
  "tracing",
+ "uwui-types",
  "winit",
 ]
 
@@ -3843,7 +3838,6 @@ dependencies = [
  "parley",
  "serde_json",
  "slime-color",
- "slime-input",
  "swash",
  "taffy",
  "thiserror 2.0.21",
@@ -3852,7 +3846,7 @@ dependencies = [
  "uwui-agent",
  "uwui-kdl",
  "uwui-macros",
- "uwui-time",
+ "uwui-types",
 ]
 
 [[package]]
@@ -3877,7 +3871,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "uwui-channel"
+name = "uwui-agent-channel"
 version = "0.6.0"
 dependencies = [
  "blake3",
@@ -3906,12 +3900,11 @@ dependencies = [
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
  "raw-window-handle",
- "slime-input",
  "tracing",
  "uwui",
  "uwui-accesskit",
  "uwui-agent",
- "uwui-channel",
+ "uwui-agent-channel",
  "uwui-render",
  "uwui-windowing",
  "windows",
@@ -3968,7 +3961,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "uwui-time"
+name = "uwui-types"
 version = "0.6.0"
 
 [[package]]
@@ -3987,9 +3980,8 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "raw-window-handle",
  "rustix 1.1.6",
- "slime-input",
  "tracing",
- "uwui-time",
+ "uwui-types",
  "wayland-client",
  "wayland-protocols",
  "windows",

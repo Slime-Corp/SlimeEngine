@@ -16,7 +16,7 @@ serde.workspace = true
 # The session of uwui's core for agents, whose messages the families are (ADR-0246).
 uwui-agent.workspace = true
 # The channel's transport, uwui's, which carries the engine's families (ADR-0321).
-uwui-channel.workspace = true
+uwui-agent-channel.workspace = true
 
 [dev-dependencies]
 # The JSON Schema of the engine's families' messages, which their test describes (ADR-0308).

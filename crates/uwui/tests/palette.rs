@@ -6,11 +6,11 @@
 
 use std::time::Duration;
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::ActionKind;
 use uwui::declaration::{Actions, Call, Declaration, Parameter, Value};
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::shortcuts::{Platform, Shortcuts};
 use uwui::text::Fonts;
 use uwui::theme::StyleSheet;
@@ -529,11 +529,11 @@ fn a_shortcut_works_while_the_palette_is_open_and_enter_finds_what_was_just_type
     let found = commands(&ui);
     ui.open_palette_of("Type a command", found);
     ui.frame(TargetId::MAIN);
-    let mut control = slime_input::Modifiers::default();
+    let mut control = uwui::input::Modifiers::default();
     control.control = true;
     ui.modifiers(control);
     key(&mut ui, Key::Character("s".to_owned()), Some("s"));
-    ui.modifiers(slime_input::Modifiers::default());
+    ui.modifiers(uwui::input::Modifiers::default());
     assert_eq!(runs(&mut ui), ["save"]);
     // Typed and Enter in one batch, before a frame finds the commands again.
     for character in "quit".chars() {
@@ -561,8 +561,8 @@ fn enter_in_a_composition_is_the_input_methods_and_a_chord_given_again_is_the_la
     let found = commands(&ui);
     ui.open_palette_of("Type a command", found);
     ui.frame(TargetId::MAIN);
-    ui.ime(&slime_input::Ime::Enabled);
-    ui.ime(&slime_input::Ime::Preedit {
+    ui.ime(&uwui::input::Ime::Enabled);
+    ui.ime(&uwui::input::Ime::Preedit {
         text: "sa".to_owned(),
         cursor: None,
     });

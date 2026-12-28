@@ -9,13 +9,13 @@
 
 mod declared;
 
-use slime_input::{
-    ButtonState, CursorShape, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey,
-};
 use uwui::action::{ActionKind, FieldValue};
 use uwui::display::Primitive;
 use uwui::host::TargetSize;
 use uwui::host::{InputMethod, Person, TargetId, TextInput};
+use uwui::input::{
+    ButtonState, CursorShape, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey,
+};
 use uwui::shortcuts::{Platform, Shortcuts};
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;

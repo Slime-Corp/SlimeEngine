@@ -19,7 +19,7 @@ use std::os::fd::AsFd;
 use std::sync::Arc;
 
 use rustix::pipe::{PipeFlags, pipe_with};
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 use wayland_client::protocol::{
     wl_callback, wl_data_device, wl_data_device_manager, wl_data_offer, wl_data_source, wl_seat,
 };

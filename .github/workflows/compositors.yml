@@ -21,7 +21,7 @@ on:
       - "crates/slime-app/**"
       - "crates/uwui-desktop/**"
       - "crates/uwui-windowing/**"
-      - "crates/uwui-time/**"
+      - "crates/uwui-types/**"
       - "crates/slime-mcp/Cargo.toml"
       - "crates/slime-mcp/src/**"
       - "crates/slime-mcp/tests/common/**"

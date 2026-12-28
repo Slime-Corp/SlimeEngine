@@ -390,9 +390,9 @@ pub fn render_figures(stats: &RenderStats) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use slime_gfx::{RenderPassDescriptor, TextureFormat};
-    use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
     use uwui::action::Origin;
     use uwui::host::{Person, TargetSize};
+    use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
     use uwui::tree::Role;
 
     use super::*;

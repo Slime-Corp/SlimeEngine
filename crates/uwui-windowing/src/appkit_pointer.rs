@@ -12,8 +12,8 @@
 
 use std::time::Duration;
 
-use slime_input::{ButtonState, MouseButton, Pointer, ScrollDelta};
-use uwui_time::Instant;
+use uwui_types::input::{ButtonState, MouseButton, Pointer, ScrollDelta};
+use uwui_types::time::Instant;
 
 use crate::Input;
 

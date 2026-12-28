@@ -18,7 +18,7 @@
 
 use std::time::Duration;
 
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 
 /// The shortest time suspended that tells a resume: what parts the two clocks while the machine is
 /// awake, the nanoseconds between two readings, is far below it.

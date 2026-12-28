@@ -1,12 +1,12 @@
 # The agents' protocol: messages, versions, requests, events, long lists
 
-Concerns: `crates/uwui-agent`, `crates/uwui-channel`
+Concerns: `crates/uwui-agent`, `crates/uwui-agent-channel`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
 How an AI agent, or any other *tool*, asks a running *program*. The program's *host*, `uwui-desktop` or the engine,
 answers. The *carrier* owns the connection. Both ends of the session are in `uwui-agent`, today's carrier in
-`uwui-channel`.
+`uwui-agent-channel`.
 
 ## One core
 
@@ -79,7 +79,7 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
   and of all. It bounds the connections too: the next is refused, told why.
   ([ADR-0250](../../adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md))
 - **A busy agent holds up no frame.** At each turn, the host takes one request of each connection, then more while its
-  budget of time lasts (`uwui_channel::in_rounds`); the rest wait for the next, which it asks for. `uwui-desktop` takes
+  budget of time lasts (`uwui_agent_channel::in_rounds`); the rest wait for the next, which it asks for. `uwui-desktop` takes
   the person's input first.
   ([ADR-0250](../../adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md),
   [ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md))

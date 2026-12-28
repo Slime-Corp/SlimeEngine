@@ -24,8 +24,9 @@ arboard.workspace = true
 raw-window-handle.workspace = true
 # The system's dialogs to choose a file, run on threads of their own (ADR-0157).
 rfd.workspace = true
-# The engine's vocabulary of input, which the platform translates winit's events into (ADR-0142).
-slime-input.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+# uwui's vocabulary of input, which the platform translates winit's events into, without the
+# interface (ADR-0142, ADR-0407).
+uwui-types.workspace = true
 winit.workspace = true

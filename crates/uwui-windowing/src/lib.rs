@@ -145,10 +145,10 @@ use std::time::Duration;
 
 use accesskit::{Affine, TreeUpdate};
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
-use slime_input::{
+use uwui_types::input::{
     ButtonState, CursorShape, KeyEvent, Modifiers, MouseButton, NamedKey, Pointer, ScrollDelta,
 };
-use uwui_time::{EventTime, Instant};
+use uwui_types::time::{EventTime, Instant};
 
 /// The text of a named key's press, the same on every platform ([`KeyEvent::text`]): Space's own,
 /// which `space` gives, as a dead key before it changes it; Enter's, Tab's, Backspace's and

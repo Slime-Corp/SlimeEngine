@@ -17,7 +17,7 @@ pub use dialog::{DialogId, FileChoice};
 pub use error::PlatformError;
 pub use event::Event;
 pub use event_loop::{EventHandler, LoopControl, Waker, run_event_loop};
-pub use slime_input::{
+pub use uwui_types::input::{
     ButtonState, CursorShape, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey,
     Pointer, ScrollDelta,
 };

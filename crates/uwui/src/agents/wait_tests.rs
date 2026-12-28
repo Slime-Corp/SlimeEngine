@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::host::{Person, TargetSize};
+use crate::input::{ButtonState, MouseButton};
 use crate::style::{Dimension, FlexDirection, StyleBuilder};
 use crate::text::Fonts;
 use crate::tree::{Element, Layer, MEANING_READERS, Place, Role, RootSettings};
-use slime_input::{ButtonState, MouseButton};
 
 /// The number of the agent's session that the tests answer, as its carrier would give it.
 const AGENT: u64 = 7;

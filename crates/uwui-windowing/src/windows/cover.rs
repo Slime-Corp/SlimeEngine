@@ -34,7 +34,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WAIT_FAILED};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_SYSTEMBACKDROP_TYPE};
 use windows_sys::Win32::Graphics::Gdi::{

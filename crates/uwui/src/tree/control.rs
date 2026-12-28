@@ -1,8 +1,8 @@
 //! Check boxes, sliders and sections that fold: the value that the user gives, or whether a section
 //! is open, kept by the element as a field keeps its text (`docs/adr/0148-widgets.md`).
 
+use crate::input::{Key, KeyEvent, NamedKey};
 use slime_color::LinearColor;
-use slime_input::{Key, KeyEvent, NamedKey};
 
 use super::{ElementId, ElementState, ItemMark, Kind, LayoutDirection, Ui};
 use crate::Rect;

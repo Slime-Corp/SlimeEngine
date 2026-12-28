@@ -1,4 +1,4 @@
-- The development channel is uwui's, `uwui-channel`, under MIT OR Apache-2.0: a game listens at a
+- The development channel is uwui's, `uwui-agent-channel`, under MIT OR Apache-2.0: a game listens at a
   Unix socket in `$XDG_RUNTIME_DIR/uwui-agents`, or at a named pipe on Windows, the user's alone,
   rather than on `127.0.0.1`; a connection of another user's process is closed before its hello. Its
   token is given in `UWUI_AGENT_TOKEN`, no longer `SLIME_DEV_TOKEN`, and the game announces

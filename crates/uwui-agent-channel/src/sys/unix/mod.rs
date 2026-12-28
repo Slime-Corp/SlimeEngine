@@ -412,7 +412,10 @@ mod tests {
 
     impl Runtime {
         fn new(name: &str) -> Self {
-            let path = PathBuf::from(format!("/tmp/uwui-channel-{name}-{}", std::process::id()));
+            let path = PathBuf::from(format!(
+                "/tmp/uwui-agent-channel-{name}-{}",
+                std::process::id()
+            ));
             let _ = fs::remove_dir_all(&path);
             DirBuilder::new()
                 .mode(0o700)

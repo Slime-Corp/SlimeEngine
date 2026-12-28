@@ -4,11 +4,11 @@
 //! from either direction; folded to its bar by its mark, its layer as tall as the bar; raised above
 //! another by a press; its meaning.
 
-use slime_input::{ButtonState, MouseButton};
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::host::Person;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
+use uwui::input::{ButtonState, MouseButton};
 use uwui::style::{Dimension, Style};
 use uwui::text::Fonts;
 use uwui::tree::{Element, ElementId, Layer, LayoutDirection, Place, Role, RootSettings, Ui};

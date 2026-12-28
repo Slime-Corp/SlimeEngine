@@ -57,11 +57,9 @@ lives, on which terms, what its crates are called, and what waits for its *publi
   ([ADR-0181](../../adr/0181-uwuis-scope.md), [ADR-0197](../../adr/0197-uwuis-repository-public-from-now.md))
 - **The canvas's shadows are checked against vello's,** the renderer whose computation they follow: if their code derives from it, it
   keeps vello's notice. ([ADR-0181](../../adr/0181-uwuis-scope.md))
-- **The crates that leave** are those named `uwui…`, and `slime-input`; every other `slime-*` crate stays. `slime-input`, `uwui-time`
-  and [uwui's own colour](colour.md) become one crate, `uwui-types`, and `uwui-channel` becomes `uwui-agent-channel`. The others keep
-  their names. Until then, the code keeps today's. ([ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
-- **`uwui-types` holds the types that the core, `uwui`, shares with what stands beside or below it,** and nothing else; its README will
-  say so. It depends on the standard library alone. `uwui` gives its modules again, `uwui::input`, `uwui::time` and `uwui::color`, so
+- **The crates that leave** are those named `uwui…`; every `slime-*` crate stays. ([ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
+- **`uwui-types` holds the types that the core, `uwui`, shares with what stands beside or below it,** and nothing else, as its README
+  says. It depends on the standard library alone. `uwui` gives its modules again, `uwui::input` and `uwui::time`, so
   that a component's crate names `uwui` alone. The windowing layer and the engine's `slime-platform` name `uwui-types`, without
   building the interface. Two modules join it in uwui's first stage: `window`, whose words are written twice today, in `uwui` and
   `uwui-windowing`, and `preferences`.

@@ -59,7 +59,7 @@ pub(super) fn touch(
 
 #[cfg(test)]
 mod tests {
-    use slime_input::{ButtonState, MouseButton, Pointer, PointerId};
+    use uwui_types::input::{ButtonState, MouseButton, Pointer, PointerId};
 
     use super::*;
 

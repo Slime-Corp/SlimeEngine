@@ -23,7 +23,7 @@ use rustix::time::{
     Itimerspec, TimerfdClockId, TimerfdFlags, TimerfdTimerFlags, Timespec, timerfd_create,
     timerfd_settime,
 };
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 
 /// The eventfd that wakes the loop, its timer, and the kernel's notice of a resume.
 pub(crate) struct Waits {

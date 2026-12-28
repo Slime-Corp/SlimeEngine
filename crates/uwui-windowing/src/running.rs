@@ -23,8 +23,8 @@ use std::task::Waker;
 
 use accesskit::{Affine, TreeUpdate};
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
-use slime_input::{CursorShape, Pointer};
-use uwui_time::Instant;
+use uwui_types::input::{CursorShape, Pointer};
+use uwui_types::time::Instant;
 
 use crate::{
     Activation, ClipboardRead, Control, Drawn, Edge, Error, Handler, Happened, Layer, Opening,

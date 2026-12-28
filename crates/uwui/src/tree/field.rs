@@ -10,8 +10,8 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::input::{CursorShape, Ime, Key, KeyEvent, NamedKey};
 use parley::{Affinity as ParleyAffinity, Cursor, Layout, Selection};
-use slime_input::{CursorShape, Ime, Key, KeyEvent, NamedKey};
 
 use super::meaning::{FieldText, RUN_CHARACTERS, RunCharacter, TextRun};
 use super::{ElementId, Kind, Ui};
@@ -775,7 +775,7 @@ impl Ui {
             }
             Ime::Commit(text) => field.insert(&taken(text), true),
             Ime::Enabled => false,
-            // An event of input methods that `slime-input` gained changes no field yet.
+            // An event of input methods that `uwui-types` gained changes no field yet.
             _ => false,
         });
         true

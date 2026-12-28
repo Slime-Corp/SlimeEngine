@@ -6,7 +6,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-- **M6d.11a, [what the move of uwui needs](plan/m6d.11a.md),** is next to begin. Nobody has taken it.
+- **M6d.11a, [what the move of uwui needs](plan/m6d.11a.md),** taken on 2026-12-28, branch `m6d11a`, in three merges: `uwui-types` with input and times, and the
+  agents' channel renamed; uwui's own colour; the editor's look out of uwui, the copies for the tests, and the check that builds uwui's crates alone.
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 

@@ -1,7 +1,8 @@
-#![doc = include_str!("../README.md")]
-// A public enumeration may gain cases without breaking a program; one closed by nature says why
-// it is not marked (ADR-0282).
-#![warn(clippy::exhaustive_enums)]
+//! A person's input as a host gives it: the keys of a keyboard, by their position and by what they
+//! mean with the current layout, the mouse's buttons, the modifier keys, the wheel and the pointers
+//! (`docs/adr/0142-input-and-focus.md`), what an input method does and the pointer's shapes
+//! (`docs/adr/0145-text-edited.md`). No windowing library: a platform's layer translates its own
+//! events into these types.
 
 /// Whether a key or a mouse button went down or up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -66,7 +67,7 @@ pub enum Key {
     /// A dead key, which modifies the next key pressed (for example `^` before `e`). It holds the
     /// character the dead key would add on its own, when the platform knows it.
     Dead(Option<char>),
-    /// A key that the engine does not name. Use [`KeyEvent::physical`] to identify it. On Wayland
+    /// A key that these types do not name. Use [`KeyEvent::physical`] to identify it. On Wayland
     /// and X11, the press of a character key after a dead key that it does not combine with is
     /// reported so too (see [`KeyEvent::logical`]).
     Unidentified,
@@ -176,7 +177,7 @@ macro_rules! key_code_enum {
             enum KeyCode, variant doc "The key named ";
             variants { $($variant)* }
             extra {
-                /// A key that the platform reports without a code the engine knows.
+                /// A key that the platform reports without a code listed here.
                 Unidentified
             }
         }

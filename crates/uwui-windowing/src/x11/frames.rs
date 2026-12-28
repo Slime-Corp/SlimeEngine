@@ -22,7 +22,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 
 use crate::Presentation;
 

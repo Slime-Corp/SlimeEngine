@@ -4,11 +4,11 @@
 //! and committed; the program's value, which replaces the user's only when it changes; their
 //! meaning and their state.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::{Action, ActionKind, FieldValue, Origin};
 use uwui::display::Primitive;
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::style::{Align, Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::tree::{Element, ElementAction, ElementId, LayoutDirection, Role, RootSettings, Ui};
@@ -552,7 +552,7 @@ fn a_split_shares_its_length_and_its_handle_is_dragged_and_moved_by_the_keys() {
     ui.pointer_moved(104.0, 100.0);
     assert_eq!(
         ui.outputs(TargetId::MAIN).cursor,
-        Some(slime_input::CursorShape::ResizeHorizontal)
+        Some(uwui::input::CursorShape::ResizeHorizontal)
     );
     ui.pointer_button(MouseButton::Left, ButtonState::Pressed);
     ui.pointer_moved(204.0, 100.0);

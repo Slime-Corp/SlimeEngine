@@ -51,8 +51,8 @@ use accesskit::{Affine, TreeUpdate, Vec2};
 use raw_window_handle::{
     RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle,
 };
-use slime_input::{CursorShape, Pointer};
-use uwui_time::Instant;
+use uwui_types::input::{CursorShape, Pointer};
+use uwui_types::time::Instant;
 use wayland_client::globals::{GlobalList, registry_queue_init};
 use wayland_client::protocol::{wl_compositor, wl_seat, wl_surface};
 use wayland_client::{Connection, EventQueue, Proxy, QueueHandle};

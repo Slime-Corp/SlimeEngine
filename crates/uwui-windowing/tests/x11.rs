@@ -15,8 +15,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use raw_window_handle::RawWindowHandle;
-use slime_input::{ButtonState, CursorShape, Key, KeyEvent};
-use uwui_time::Instant as HostInstant;
+use uwui_types::input::{ButtonState, CursorShape, Key, KeyEvent};
+use uwui_types::time::Instant as HostInstant;
 use uwui_windowing::{
     Configured, Control, Drawn, Handler, Happened, Input, Layer, Presentation, Stopped,
     WindowHappened, WindowId,
@@ -1063,7 +1063,7 @@ fn keys_typed_reach_the_window_with_the_servers_keymap_and_repeat() {
     );
     assert_eq!(
         inputs[left + 1..],
-        [Input::Modifiers(slime_input::Modifiers::default())],
+        [Input::Modifiers(uwui_types::input::Modifiers::default())],
         "the modifiers told released as the focus left, then nothing"
     );
     let typed = typed(inputs);
@@ -2511,7 +2511,7 @@ fn a_key_bound_with_alt_by_another_client_tells_the_focus_lost_before_alts_relea
         .filter_map(|input| match input {
             Input::Focus(given) => Some(format!("focus {given}")),
             Input::Key(KeyEvent {
-                logical: Key::Named(slime_input::NamedKey::Alt),
+                logical: Key::Named(uwui_types::input::NamedKey::Alt),
                 state,
                 ..
             }) => Some(format!("alt {state:?}")),
@@ -2893,7 +2893,7 @@ fn a_key_bound_with_alt_tells_the_focus_lost_the_pointer_over_the_window() {
         .filter_map(|input| match input {
             Input::Focus(given) => Some(format!("focus {given}")),
             Input::Key(KeyEvent {
-                logical: Key::Named(slime_input::NamedKey::Alt),
+                logical: Key::Named(uwui_types::input::NamedKey::Alt),
                 state,
                 ..
             }) => Some(format!("alt {state:?}")),

@@ -5,12 +5,12 @@
 
 mod declared;
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers};
 use uwui::DocumentErrors;
 use uwui::action::ActionKind;
 use uwui::declaration::{Actions, Declaration, Parameter};
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers};
 use uwui::shortcuts::{Platform, Shortcuts};
 use uwui::text::Fonts;
 use uwui::tree::{LayoutDirection, RootSettings, Ui};

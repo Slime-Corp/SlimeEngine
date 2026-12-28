@@ -24,7 +24,7 @@ use uwui::host::TargetId;
 use uwui::tree::Ui;
 use uwui_agent::interface::{Reply, Request};
 use uwui_agent::{Door, Fault, Level};
-use uwui_channel::{
+use uwui_agent_channel::{
     AGENTS_ENV_VAR, AGENTS_LISTEN, Families, Grants, Incoming, Listener, MAX_WAITS, Uwui,
     UwuiReply, UwuiRequest, busy, in_rounds, within,
 };
@@ -400,17 +400,17 @@ mod tests {
     use std::thread::{self, JoinHandle};
     use std::time::Instant;
 
-    use slime_input::{ButtonState, MouseButton, Pointer};
     use uwui::action::{ActionKind, Origin};
     use uwui::declaration::{Actions, Declaration};
     use uwui::host::{Event, Input, TargetSize};
+    use uwui::input::{ButtonState, MouseButton, Pointer};
     use uwui::text::Fonts;
     use uwui::time::{EventTime, FrameShown, Instant as UiInstant};
     use uwui::tree::{Element, RootSettings};
     use uwui_agent::actions;
     use uwui_agent::interface::Action;
     use uwui_agent::{Level, Named};
-    use uwui_channel::{ChannelError, Client, Pending, Token};
+    use uwui_agent_channel::{ChannelError, Client, Pending, Token};
     use uwui_windowing::Activation;
 
     use super::*;

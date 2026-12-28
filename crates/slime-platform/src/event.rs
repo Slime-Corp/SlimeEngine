@@ -3,7 +3,7 @@
 use winit::event::WindowEvent;
 use winit::keyboard::{KeyCode as WinitKeyCode, PhysicalKey};
 
-use slime_input::{ButtonState, Ime, KeyEvent, Modifiers, MouseButton, ScrollDelta};
+use uwui_types::input::{ButtonState, Ime, KeyEvent, Modifiers, MouseButton, ScrollDelta};
 
 use crate::input;
 use crate::window::{ColorScheme, PhysicalSize};
@@ -363,7 +363,7 @@ mod tests {
     use winit::keyboard::{KeyCode as WinitKeyCode, ModifiersState, NativeKeyCode};
 
     use super::*;
-    use slime_input::{Key, KeyCode, NamedKey};
+    use uwui_types::input::{Key, KeyCode, NamedKey};
 
     /// Translates `event` with a translator that has seen nothing before, which gives at most one
     /// event.

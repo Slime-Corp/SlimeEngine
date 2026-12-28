@@ -12,7 +12,7 @@
   the host's (`Ui::take_person_actions`), never in `Ui::take_actions`; a prompt's buttons are
   disabled during its half second without actions, and `Ui::next_frame_due` asks for the frame
   that enables them (ADR-0333).
-- `uwui-channel`: `Listener::open` takes an optional token, a door (`uwui_agent::Door`) and the
+- `uwui-agent-channel`: `Listener::open` takes an optional token, a door (`uwui_agent::Door`) and the
   person's grants (`Grants`); `Listener::asked`, `allow`, `refuse`, `attached`, `detach`, `forget`
   and `set_asks` carry the person's consent; `Client::attach` attaches with a grant or none, and
   `Keys` keeps a tool's grants; `launch` removes `UWUI_AGENTS` from the program's environment.

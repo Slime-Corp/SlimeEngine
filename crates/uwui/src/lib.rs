@@ -21,9 +21,6 @@ pub mod shortcuts;
 pub mod style;
 pub mod text;
 pub mod theme;
-/// The times that a host gives uwui, which the crate `uwui-time` holds, below uwui and its desktop
-/// host's platform layer.
-pub use uwui_time as time;
 pub mod tree;
 #[cfg(test)]
 mod verdicts_tests;
@@ -32,3 +29,6 @@ mod versions_tests;
 
 pub use document::{DocumentError, DocumentErrors};
 pub use rect::Rect;
+/// The input and the times that a host gives, held by the crate `uwui-types`, below uwui and its
+/// desktop host's platform layer.
+pub use uwui_types::{input, time};

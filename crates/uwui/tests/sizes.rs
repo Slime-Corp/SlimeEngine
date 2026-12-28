@@ -3,10 +3,10 @@
 //! (`docs/adr/0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md`).
 
 use slime_color::LinearColor;
-use slime_input::{ButtonState, MouseButton, ScrollDelta};
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::host::{Person, PointKind, TargetId, TargetSize};
+use uwui::input::{ButtonState, MouseButton, ScrollDelta};
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::tree::{Along, Element, ElementId, Layer, Place, RootSettings, Side, Ui};

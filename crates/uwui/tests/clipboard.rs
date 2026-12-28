@@ -4,10 +4,10 @@
 //! answer comes as an event; the platform's own copy, cut and paste as events, as the web gives
 //! them; a read dropped when the focus moves, a second paste, no answer, a huge text.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, NamedKey};
 use uwui::action::ActionKind;
 use uwui::host::TargetSize;
 use uwui::host::{Answer, Event, Input, Outputs, ReadId, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, NamedKey};
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, Instant};
@@ -274,7 +274,7 @@ fn on_the_web_the_keys_of_the_clipboard_are_taken_and_left_to_the_platforms_even
 #[test]
 fn a_paste_while_an_input_method_composes_keeps_what_it_composed_and_ends_its_input() {
     let (mut ui, ids) = fields(&["ab"]);
-    let preedit = slime_input::Ime::Preedit {
+    let preedit = uwui::input::Ime::Preedit {
         text: "に".to_owned(),
         cursor: Some((3, 3)),
     };

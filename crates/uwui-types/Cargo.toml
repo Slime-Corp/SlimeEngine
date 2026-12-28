@@ -1,6 +1,6 @@
 [package]
-name = "uwui-time"
-description = "uwui's times: the host's clock, each event's and frame's time, each root's clock; below uwui and its desktop host's platform layer."
+name = "uwui-types"
+description = "The types that uwui shares with what stands beside or below it: a person's input and the host's times."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

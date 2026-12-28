@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use slime_input::{ButtonState, MouseButton, Pointer, ScrollDelta};
+use uwui_types::input::{ButtonState, MouseButton, Pointer, ScrollDelta};
 use x11rb::protocol::xinput::{DeviceClass, DeviceClassData, Fp3232, ScrollType};
 
 use crate::Input;

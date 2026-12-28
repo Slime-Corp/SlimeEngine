@@ -4,9 +4,9 @@
 //! host shows of the interface, the cursor and the input method, and what it asks of the
 //! clipboard, as it changed; [`Ui::resumed`] tells the program that the system resumed.
 
-use slime_input::CursorShape;
+use crate::input::CursorShape;
 #[cfg(feature = "test-input")]
-use slime_input::{ButtonState, Ime, KeyEvent, Modifiers, MouseButton, Pointer, ScrollDelta};
+use crate::input::{ButtonState, Ime, KeyEvent, Modifiers, MouseButton, Pointer, ScrollDelta};
 
 use super::interact::Follows;
 use super::{ElementId, Ui};

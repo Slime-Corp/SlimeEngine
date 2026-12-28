@@ -5,7 +5,7 @@
 //!
 //! A [`Keyboard`] holds the platform's keymap, the state of its modifiers and layout, and the
 //! compose tables of the person's locale. It turns each key, by its Linux code, into
-//! `slime-input`'s [`KeyEvent`], as that type's contract says:
+//! `uwui-types`'s [`KeyEvent`], as that type's contract says:
 //!
 //! - the physical key from the Linux code, named as the W3C's `code` values name it;
 //! - the logical key from the keysym that the keymap gives with the modifiers held, a named key
@@ -34,7 +34,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::ptr::NonNull;
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, NamedKey};
+use uwui_types::input::{ButtonState, Key, KeyCode, KeyEvent, Modifiers, NamedKey};
 use x11rb::xcb_ffi::XCBConnection;
 use xkbcommon_dl::x11::{XkbCommonX11, xkb_x11_setup_xkb_extension_flags};
 use xkbcommon_dl::{
