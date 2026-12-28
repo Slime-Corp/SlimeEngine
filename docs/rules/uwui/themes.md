@@ -1,6 +1,6 @@
 # Themes, tokens and looks
 
-Concerns: `crates/uwui/src/theme.rs`, `crates/uwui/src/theme`, `crates/uwui/src/look.rs`
+Concerns: `crates/uwui/src/theme.rs`, `crates/uwui/src/theme`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
@@ -57,8 +57,8 @@ its style sheets, its fonts with their icons.
 - **uwui takes in one look, its own; every other belongs to its program:** the editor's to the engine, Material 3
   Expressive to Opium, in a crate of its own. Glass is a [material](motion.md) of uwui's, which any program lays on its
   panels; no theme is named so. ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
-- **Until [M6d.11a](../../plan/m6d.11a.md), [the editor's](../engine/editor-look.md) is still in uwui,**
-  `uwui::look`, behind the feature `editor-look`.
+- **Until [Stage 1](stages.md) brings that look, uwui has none.** Its tests and its desktop host's example draw in a small
+  one of their own, `crates/uwui/tests/look`, which no program takes.
   ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
 
 ## Not built yet

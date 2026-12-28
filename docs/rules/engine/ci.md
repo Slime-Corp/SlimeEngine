@@ -20,7 +20,8 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   - `windowed`: what needs a compositor, [a headless one](compositors.md);
   - `game`: everything that reads that zone, in a compositor or not;
   - `gles`: wgpu's OpenGL, which [nothing else builds](gpu-layer.md);
-  - `web`: uwui's drawing in a browser.
+  - `web`: uwui's drawing in a browser;
+  - `uwui`: uwui's crates copied out of the repository, built and tested without a file of the engine's, until they leave.
 
   ([ADR-0123](../../adr/0123-the-linux-checks-in-two-jobs.md),
   [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md),

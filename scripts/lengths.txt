@@ -79,7 +79,6 @@
 1153 crates/uwui-agent/src/session.rs
 102 crates/uwui-agent/src/session.rs hello
 117 crates/uwui-agent/src/session.rs receive
-1004 crates/uwui-desktop/examples/application.rs
 252 crates/uwui-desktop/examples/application.rs step
 104 crates/uwui-desktop/src/gpu/vulkan/instance.rs with
 1765 crates/uwui-desktop/src/host.rs

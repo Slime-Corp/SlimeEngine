@@ -1,5 +1,5 @@
 //! uwui's display lists drawn by the engine's bridge with wgpu (`src/drawing/lists.rs`): the tests that
-//! `uwui-render` runs on every graphics interface (its `tests/drawing/mod.rs`), and what wgpu alone
+//! `uwui-render` runs on every graphics interface (a copy of its `tests/drawing/mod.rs`), and what wgpu alone
 //! asks: on a device lost without a word, a list draws nothing without a panic, after which a new
 //! renderer draws the text again.
 //! Runs on a bare wgpu device of whatever adapter the machine offers (`common/bare_wgpu.rs`).
@@ -12,12 +12,12 @@ use std::sync::Arc;
 )]
 #[path = "common/bare_wgpu.rs"]
 mod bare;
-#[path = "../../uwui-render/tests/drawing/mod.rs"]
+#[path = "uwui-fb76b552/drawing/mod.rs"]
 mod drawing;
 #[expect(dead_code, reason = "this file reads no target of 4 bytes a pixel")]
-#[path = "../../uwui-render/tests/common/images.rs"]
+#[path = "uwui-fb76b552/common/images.rs"]
 mod images;
-#[path = "../../uwui-render/tests/common/texts.rs"]
+#[path = "uwui-fb76b552/common/texts.rs"]
 mod texts;
 
 /// The bridge's drawing, which `slime-app` keeps to itself.

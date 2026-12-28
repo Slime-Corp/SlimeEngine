@@ -223,6 +223,7 @@ slime-devui = { path = "crates/slime-devui" }
 slime-editor = { path = "crates/slime-editor" }
 slime-files = { path = "crates/slime-files" }
 slime-gfx = { path = "crates/slime-gfx" }
+slime-look = { path = "crates/slime-look" }
 slime-platform = { path = "crates/slime-platform" }
 slime-reflect = { path = "crates/slime-reflect" }
 slime-reflect-derive = { path = "crates/slime-reflect-derive" }

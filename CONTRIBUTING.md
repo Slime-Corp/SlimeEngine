@@ -234,8 +234,9 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   ([ADR-0229](docs/adr/0229-styles-typed-as-declarations.md)).
 
   uwui's own images, `crates/uwui-render/tests/reference/`, hold each graphics interface that draws
-  uwui, and the engine's drawing of it, to lavapipe's drawing with Vulkan. They are written again,
-  and looked at, in the same way:
+  uwui to lavapipe's drawing with Vulkan. The engine's drawing of uwui is held to a copy of them, of
+  one commit of uwui's, in `crates/slime-app/tests/`, whose README says when it changes. uwui's are
+  written again, and looked at, in the same way:
 
   ```sh
   SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test -p uwui-render \
@@ -609,7 +610,7 @@ nix develop -c scripts/check.sh          # everything, before a merge
 **`--fast`** checks the format, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
 within two minutes once the workspace is built. It ends by naming what it left out: a change is ready to merge only once the whole script passed.
 
-Without an argument, [`scripts/check.sh`](scripts/check.sh) runs six parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
+Without an argument, [`scripts/check.sh`](scripts/check.sh) runs seven parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
 script's comments say what each step checks, and why.
 
 | Part | What it runs |
@@ -620,13 +621,14 @@ script's comments say what each step checks, and why.
 | `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
 | `gles` | the engine's drawing of uwui on wgpu's OpenGL ES backend |
 | `web` | uwui's drawing with the browser's WebGPU, in a Chromium without a screen; it enters the shell `.#web` by itself |
+| `uwui` | uwui's crates copied out of the repository, then built and tested without a file of the engine's (`scripts/uwui-alone.sh`) |
 
 `scripts/check.sh docs` runs the documents' checks alone: [what they check](docs/rules/engine/documentation.md#what-is-checked). [Commands](#commands) lists the commands to run one by one.
 
 ### What CI runs
 
 - **[`ci.yml`](.github/workflows/ci.yml)** runs on every push to `main`, on every pull request, and every Monday at 06:17 UTC on `main`, for a project at rest to learn of new advisories and of
-  changes to CI's machines. Its comments say what each job runs: the six parts on Linux; on Windows, the tests in five jobs, and `windows-release`, whose artifact `slime-examples-windows`
+  changes to CI's machines. Its comments say what each job runs: the seven parts on Linux; on Windows, the tests in five jobs, and `windows-release`, whose artifact `slime-examples-windows`
   is to run by hand; uwui's crates on hosted Macs.
 - **[`docs.yml`](.github/workflows/docs.yml)** runs `scripts/check.sh docs` alone, in a minute or so, for a change of Markdown files outside `crates/`. The crates' READMEs are their rustdoc, whose
   code runs as tests: a change of them runs CI whole.
@@ -657,9 +659,9 @@ owner's go.
    `slime-examples-windows` artifact of that commit's CI run attached as
    `slime-examples-windows-<version>.zip`: CI keeps its artifacts 14 days, a release keeps them.
    Beside the programs, CI puts DXC's library and its licence, and the licenses of the fonts and
-   icons that they embed: parts of Noto in `interface.exe`; Geist, Geist Mono and Lucide in
-   `widgets.exe`, and in the dev overlay of `scene.exe`, `world.exe` and `hunnawood.exe`. Add
-   `LICENSE.md` and a `NOTICE.txt`.
+   icons that they embed: parts of Noto in `interface.exe`; Geist and Geist Mono in
+   `application.exe`, and with Lucide in `widgets.exe` and in the dev overlay of `scene.exe`,
+   `world.exe` and `hunnawood.exe`. Add `LICENSE.md` and a `NOTICE.txt`.
 
 ## Making a change
 
@@ -684,7 +686,8 @@ owner's go.
    file, a source asset or its metadata file, follows
    [ADR-0096](docs/adr/0096-the-files-the-engine-reads.md): a damaged or edited file gives an
    error, never a panic, a hang or memory exhausted, and the reader's tests damage its input,
-   through the helper that every crate's tests share, `crates/slime-assets/tests/common/damage.rs`
+   through a helper, `crates/slime-assets/tests/common/damage.rs` for the engine's crates and
+   `crates/uwui-kdl/tests/common/damage.rs` for uwui's
    ([ADR-0102](docs/adr/0102-a-damaged-file-gives-an-error.md)).
 7. Code reads plainly to someone who has never seen it: names that say what things are, the obvious solution over the clever one, comments that say why. Search the workspace for a helper
    before writing one.

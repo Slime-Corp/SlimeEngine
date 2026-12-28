@@ -14,8 +14,8 @@ them (`docs/adr/0141-style-sheets-and-themes.md`), the input and the focus
 (`docs/adr/0142-input-and-focus.md`), what the tree means to agents
 (`docs/adr/0143-what-agents-see-of-the-interface.md`), fields of text and of numbers
 (`docs/adr/0145-text-edited.md`), what changed in the tree's meaning, which screen readers read
-(`docs/adr/0146-screen-readers.md`), the widgets of a panel and the editor's look
-(`docs/adr/0148-widgets.md`), and themes that compute their colors, transitions and the look's other
+(`docs/adr/0146-screen-readers.md`), the widgets of a panel
+(`docs/adr/0148-widgets.md`), and themes that compute their colors, transitions and a look's other
 foundations (`docs/adr/0149-the-looks-foundations.md`).
 
 Its logo is not under the code's licenses: its author keeps its rights, and
@@ -306,13 +306,6 @@ Its logo is not under the code's licenses: its author keeps its rights, and
   the channels and the hexadecimal code, the program reading the color as a value
   (`action::FieldValue::Color`, `Ui::color`); boxes filled with a gradient in the display list
   (`display::GradientPrimitive`).
-- `look`, built only with the feature `editor-look`, is the editor's look, made for the editor and
-  the dev overlay, and drawn by the dev overlay (`slime-devui`) and the `widgets` example: its
-  fonts, Geist and Geist Mono, and Lucide's icons (`look::register_fonts`, `look::icon`), its style
-  sheet (`look::style_sheet`), and its themes, stacked: a base of scales, a theme of colors, dark,
-  light or high contrast, and a compact one (`look::themes`, `look::Colors`, `look::Density`). Its
-  files are in [`look/`](look/README.md), with the fonts' licenses, which a program that builds them
-  in ships beside it.
 - `Ui::meaning` says what the tree means, made when asked: each element drawn that means something,
   its `tree::Role`, named as AccessKit names roles, its name, its value, a field's, a slider's, two
   panels' or a splitter's share, a list to choose from's option, a color well's code or a bar of

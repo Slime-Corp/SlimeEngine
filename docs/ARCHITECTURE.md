@@ -22,7 +22,7 @@ own), the engine's tools, and a game, examples and benchmarks that use the engin
   readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents), `uwui-kdl` and `uwui-macros` (documents and styles), `uwui-types`
   (colour, and the input and the times that a host gives, below the core), and `uwui-desktop`, its own host, on `uwui-windowing`, its layer over each system's windows.
 - **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-editor` edits levels; `slime-devui` is the
-  overlay of a running program; `slime-mcp` lets an AI agent drive one.
+  overlay of a running program, and `slime-look` the look that both draw in; `slime-mcp` lets an AI agent drive one.
 - **Clients:** `games/`, `examples/`, `benches/`, through the public API only.
 
 ## Who may depend on whom

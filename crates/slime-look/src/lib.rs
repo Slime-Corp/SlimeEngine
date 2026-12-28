@@ -1,8 +1,6 @@
-//! The editor's look: the fonts and the style made for the interfaces of the engine's editor and
-//! of its dev overlay (`docs/adr/0148-widgets.md`), which the editor's window, the `widgets`
-//! example and the dev overlay (`slime-devui`) draw in.
-//! It is built only with the feature `editor-look`, so that a game that draws neither carries none
-//! of it.
+#![doc = include_str!("../README.md")]
+//!
+//! # The fonts and the icons
 //!
 //! Its fonts are Geist, for text, and Geist Mono, for text of fixed width, numbers and code, both
 //! variable in their weight, under the SIL Open Font License 1.1, whose file a program that embeds
@@ -13,6 +11,8 @@
 //! icons that it took from Feather, the MIT license, whose file a program ships beside it too
 //! (`docs/adr/0150-layers.md`): the controls draw their ticks and chevrons from it, and a program
 //! draws any of its icons by name ([`icon`]).
+//!
+//! # The style sheet and the themes
 //!
 //! Its style sheet styles labels, buttons, fields and widgets by their kind and their states, boxes
 //! by the classes `panel`, `bar` and `window`, labels of the class `muted` in a quieter color, and
@@ -30,12 +30,12 @@
 //! contrast ([`Colors`]), a palette and the colors that the sheet names, computed from it; and, for a
 //! denser layout, a compact theme ([`Density`]). A program stacks a theme of its own after them: one
 //! that gives `accent` changes every color that follows the accent. All are documents of the
-//! repository, in `crates/uwui/look/`, built into the program as text; a program puts a sheet of
+//! repository, in `crates/slime-look/look/`, built into the program as text; a program puts a sheet of
 //! its own after the look's, whose rules then win, and which names the themes' values
 //! (`docs/adr/0141-style-sheets-and-themes.md`, `docs/adr/0149-the-looks-foundations.md`).
 //!
 //! ```
-//! use uwui::look::{self, Colors, Density};
+//! use slime_look::{self as look, Colors, Density};
 //! use uwui::text::Fonts;
 //! use uwui::theme::Theme;
 //! use uwui::tree::Ui;
@@ -53,11 +53,15 @@
 //!     .expect("the look's documents are valid");
 //! ```
 
+// A public enumeration may gain cases without breaking a program; one closed by nature says why
+// it is not marked (ADR-0282).
+#![warn(clippy::exhaustive_enums)]
+
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use crate::text::Fonts;
-use crate::theme::{StyleSheet, Theme};
+use uwui::text::Fonts;
+use uwui::theme::{StyleSheet, Theme};
 
 /// The family of the look's text, by which a stack names it.
 pub const TEXT_FAMILY: &str = "Geist";
@@ -67,7 +71,7 @@ pub const FIXED_FAMILY: &str = "Geist Mono";
 pub const ICON_FAMILY: &str = "lucide";
 
 /// Geist 1.7.0 and Geist Mono 1.7.0, their variable fonts of upright faces, and Lucide 1.61.0's
-/// font of icons, as their releases give them (`crates/uwui/look/README.md`).
+/// font of icons, as their releases give them (`crates/slime-look/look/README.md`).
 const FONTS: [&[u8]; 3] = [
     include_bytes!("../look/Geist.ttf"),
     include_bytes!("../look/GeistMono.ttf"),
@@ -79,9 +83,9 @@ const FONTS: [&[u8]; 3] = [
 /// those of Lucide 1.61.0; the first call reads their names, which the next ones keep.
 ///
 /// ```
-/// let check = uwui::look::icon("check").expect("Lucide draws a check");
+/// let check = slime_look::icon("check").expect("Lucide draws a check");
 /// assert_eq!(check, '\u{E06C}');
-/// assert_eq!(uwui::look::icon("no-such-icon"), None);
+/// assert_eq!(slime_look::icon("no-such-icon"), None);
 /// ```
 pub fn icon(name: &str) -> Option<char> {
     static ICONS: OnceLock<HashMap<&'static str, char>> = OnceLock::new();
@@ -119,7 +123,7 @@ pub fn register_fonts(fonts: &mut Fonts) {
 /// The look's style sheet, named in errors by its file.
 pub fn style_sheet() -> StyleSheet {
     StyleSheet::from_text(
-        "crates/uwui/look/editor.style.kdl",
+        "crates/slime-look/look/editor.style.kdl",
         include_str!("../look/editor.style.kdl"),
     )
 }
@@ -151,7 +155,8 @@ pub enum Density {
 /// The look's themes in the order that they stack: its base, its theme of `colors`, and its compact
 /// theme for [`Density::Compact`], each named in errors by its file.
 pub fn themes(colors: Colors, density: Density) -> Vec<Theme> {
-    let theme = |name: &str, text: &str| Theme::from_text(format!("crates/uwui/look/{name}"), text);
+    let theme =
+        |name: &str, text: &str| Theme::from_text(format!("crates/slime-look/look/{name}"), text);
     let mut themes = vec![
         theme("base.theme.kdl", include_str!("../look/base.theme.kdl")),
         match colors {

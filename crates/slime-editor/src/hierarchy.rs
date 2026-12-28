@@ -6,10 +6,10 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use slime_devui::entity_name;
+use slime_look as look;
 use slime_reflect::{Reflect, Value};
 use slime_world::{Command, Entity, Name, PersistentId, Tick, World};
 use uwui::action::{Action, ActionKind, FieldValue, Intent, Origin};
-use uwui::look;
 use uwui::style::{Align, Dimension, FlexDirection, StyleBuilder};
 use uwui::tree::{Element, ElementId, Role, Ui};
 

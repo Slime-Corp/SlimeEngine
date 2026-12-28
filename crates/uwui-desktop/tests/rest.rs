@@ -2348,7 +2348,7 @@ fn click_at(at: [f64; 2]) {
 
 /// Where the middle of the bar's button `place`, counted from its end, 0 the close button, lies
 /// in a window `width` logical pixels wide whose top left lies at `origin`: the bar's end padding,
-/// then buttons of 28 pixels with 2 between them, in the editor's look.
+/// then buttons of 28 pixels with 2 between them, in the look of uwui's tests.
 fn bar_button(origin: [f64; 2], width: f64, place: f64) -> [f64; 2] {
     let bar = f64::from(uwui::host::BAR_HEIGHT);
     [

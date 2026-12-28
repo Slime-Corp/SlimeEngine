@@ -17,7 +17,7 @@
 //!    placeholder, or a selection. Each is drawn in a root laid out from left to right and one
 //!    from right to left.
 //! 2. The element's own style, and no style sheet, sets every leaf the table talks about to a
-//!    visible value, the icons in Lucide's font and glyphs, the text in Geist
+//!    visible value, the icons as characters of Geist Mono, the text in Geist
 //!    ([`base_style`]).
 //! 3. For each configuration and each leaf, the configuration is drawn with the base style and
 //!    with only that leaf changed to another visible value ([`LEAVES`]). The two display lists
@@ -41,8 +41,7 @@
 //! Adding a kind to [`KindName`] makes this file fail to compile, as [`configurations`] matches
 //! every kind, and the test fail until the kind is added to [`KindName::ALL`], as it counts the
 //! enum's variants by the names that its derive lists. A failure names the kind, the leaf and the
-//! configuration, with the first primitive that differs. The fonts of the look come with the
-//! feature `editor-look`, which the test needs.
+//! configuration, with the first primitive that differs.
 
 use std::collections::BTreeSet;
 
@@ -55,7 +54,6 @@ use super::{
 use crate::display::{DisplayList, ImageKey, Primitive};
 use crate::host::TargetSize;
 use crate::host::{TargetId, WindowButton};
-use crate::look::{self, FIXED_FAMILY, ICON_FAMILY, TEXT_FAMILY};
 use crate::style::{Dimension, FlexDirection, Sides, Style, StyleDeclaration};
 use crate::text::Fonts;
 use crate::theme::{self, KindName};
@@ -68,11 +66,20 @@ fn srgb(hex: u32) -> Color {
     Color::srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-/// The Lucide glyph named `name`, as a text of one character.
-fn glyph(name: &str) -> String {
-    look::icon(name)
-        .unwrap_or_else(|| panic!("Lucide draws `{name}`"))
-        .to_string()
+/// The family of the elements' text, and another, which their icons take.
+const TEXT_FAMILY: &str = "Geist";
+const FIXED_FAMILY: &str = "Geist Mono";
+
+/// Fonts that hold both families.
+pub(super) fn fonts() -> Fonts {
+    let mut fonts = Fonts::new();
+    for font in [
+        include_bytes!("../../tests/look/Geist.ttf").as_slice(),
+        include_bytes!("../../tests/look/GeistMono.ttf"),
+    ] {
+        fonts.register(font).expect("a font that reads");
+    }
+    fonts
 }
 
 /// A leaf of a style that the table talks about, and how to change it to another visible value.
@@ -142,57 +149,57 @@ const LEAVES: [Leaf; 21] = [
     Leaf {
         path: "icons.font",
         group: "icons.font",
-        change: |style| style.icons.font = FIXED_FAMILY.to_owned(),
+        change: |style| style.icons.font = TEXT_FAMILY.to_owned(),
     },
     Leaf {
         path: "icons.tick",
         group: "icons.tick",
-        change: |style| style.icons.tick = glyph("plus"),
+        change: |style| style.icons.tick = "+".to_owned(),
     },
     Leaf {
         path: "icons.down",
         group: "icons.down",
-        change: |style| style.icons.down = glyph("arrow-down"),
+        change: |style| style.icons.down = "1".to_owned(),
     },
     Leaf {
         path: "icons.right",
         group: "icons.right",
-        change: |style| style.icons.right = glyph("arrow-right"),
+        change: |style| style.icons.right = "2".to_owned(),
     },
     Leaf {
         path: "icons.left",
         group: "icons.left",
-        change: |style| style.icons.left = glyph("arrow-left"),
+        change: |style| style.icons.left = "3".to_owned(),
     },
     Leaf {
         path: "icons.search",
         group: "icons.search",
-        change: |style| style.icons.search = glyph("star"),
+        change: |style| style.icons.search = "4".to_owned(),
     },
     Leaf {
         path: "icons.clear",
         group: "icons.clear",
-        change: |style| style.icons.clear = glyph("trash"),
+        change: |style| style.icons.clear = "5".to_owned(),
     },
     Leaf {
         path: "icons.minimize",
         group: "icons.minimize",
-        change: |style| style.icons.minimize = glyph("arrow-down"),
+        change: |style| style.icons.minimize = "6".to_owned(),
     },
     Leaf {
         path: "icons.maximize",
         group: "icons.maximize",
-        change: |style| style.icons.maximize = glyph("arrow-up"),
+        change: |style| style.icons.maximize = "7".to_owned(),
     },
     Leaf {
         path: "icons.restore",
         group: "icons.restore",
-        change: |style| style.icons.restore = glyph("star"),
+        change: |style| style.icons.restore = "8".to_owned(),
     },
     Leaf {
         path: "icons.close",
         group: "icons.close",
-        change: |style| style.icons.close = glyph("trash"),
+        change: |style| style.icons.close = "9".to_owned(),
     },
 ];
 
@@ -237,17 +244,17 @@ pub(super) fn base_style() -> Style {
     style.control.track = srgb(0x4D4D66);
     style.control.fill = srgb(0x2E8B57);
     style.control.mark = srgb(0xF0C040);
-    style.icons.font = ICON_FAMILY.to_owned();
-    style.icons.tick = glyph("check");
-    style.icons.down = glyph("chevron-down");
-    style.icons.right = glyph("chevron-right");
-    style.icons.left = glyph("chevron-left");
-    style.icons.search = glyph("search");
-    style.icons.clear = glyph("x");
-    style.icons.minimize = glyph("minus");
-    style.icons.maximize = glyph("square");
-    style.icons.restore = glyph("copy");
-    style.icons.close = glyph("x");
+    style.icons.font = FIXED_FAMILY.to_owned();
+    style.icons.tick = "v".to_owned();
+    style.icons.down = "d".to_owned();
+    style.icons.right = "r".to_owned();
+    style.icons.left = "l".to_owned();
+    style.icons.search = "s".to_owned();
+    style.icons.clear = "x".to_owned();
+    style.icons.minimize = "m".to_owned();
+    style.icons.maximize = "M".to_owned();
+    style.icons.restore = "R".to_owned();
+    style.icons.close = "X".to_owned();
     style.paint.backdrop = srgb(0x102030);
     style
 }
@@ -1301,9 +1308,7 @@ fn draw(
     direction: LayoutDirection,
     leaves: &Style,
 ) -> Drawing {
-    let mut fonts = Fonts::new();
-    look::register_fonts(&mut fonts);
-    let mut ui = Ui::new(fonts);
+    let mut ui = Ui::new(fonts());
     ui.set_target_size(
         crate::host::TargetId::MAIN,
         TargetSize::new([400, 300], 1.0).expect("a size"),

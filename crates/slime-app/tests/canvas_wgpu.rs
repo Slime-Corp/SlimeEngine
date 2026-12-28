@@ -1,5 +1,5 @@
 //! uwui's canvas drawn by the engine's bridge with wgpu (`src/drawing/canvas.rs`): the tests that
-//! `uwui-render` runs on every graphics interface (its `tests/canvas/mod.rs`), and what wgpu alone
+//! `uwui-render` runs on every graphics interface (a copy of its `tests/canvas/mod.rs`), and what wgpu alone
 //! has: a broken shader is refused, since the program holds wgpu's compiler of WGSL; on a device lost
 //! without a word it draws nothing without a panic, and a new renderer draws it again; its items are
 //! read from a texture where the device gives no storage buffer, which Vulkan always does; and it
@@ -8,11 +8,11 @@
 
 #[path = "common/bare_wgpu.rs"]
 mod bare;
-#[path = "../../uwui-render/tests/canvas/mod.rs"]
+#[path = "uwui-fb76b552/canvas/mod.rs"]
 mod canvas;
-#[path = "../../uwui-render/tests/common/images.rs"]
+#[path = "uwui-fb76b552/common/images.rs"]
 mod images;
-#[path = "../../uwui-render/tests/common/scene.rs"]
+#[path = "uwui-fb76b552/common/scene.rs"]
 mod scene;
 
 /// The bridge's drawing, which `slime-app` keeps to itself.

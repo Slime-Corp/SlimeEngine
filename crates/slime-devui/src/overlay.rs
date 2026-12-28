@@ -4,11 +4,11 @@
 
 use slime_app::InterfaceRenderer;
 use slime_gfx::{GfxError, Gpu, RenderTarget};
+use slime_look::{self as look, Colors, Density};
 use slime_render::RenderStats;
 use uwui::action::{Action, ActionKind, Intent};
 use uwui::declaration::{Actions, Declaration};
 use uwui::host::TargetId;
-use uwui::look::{self, Colors, Density};
 use uwui::shortcuts::Shortcuts;
 use uwui::style::{Dimension, FlexDirection};
 use uwui::text::Fonts;
@@ -18,7 +18,7 @@ use uwui::tree::{Element, ElementId, Layer, Place, RootSettings, Ui};
 const MARGIN: f32 = 12.0;
 
 /// The dev overlay over a program's view: an interface in the editor's look
-/// (`uwui::look`), whose panels float over the window, each opened and closed by the program,
+/// (`slime_look`), whose panels float over the window, each opened and closed by the program,
 /// moved, sized and folded by the user, and drawn over the view's image through the engine's bridge
 /// to uwui, [`InterfaceRenderer`] ([`Overlay::draw`]).
 ///

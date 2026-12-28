@@ -4,14 +4,13 @@
 //! digits of one width; its style sheet and stacked themes, which style each kind of element, its
 //! states and its classes, and dim what lies below a modal layer, in each theme of colors and
 //! density, a project's accent followed by what the look computes from it; Lucide's icons, by name,
-//! and the controls' ticks and chevrons drawn from them. Built with the feature `editor-look`
-//! alone.
+//! and the controls' ticks and chevrons drawn from them.
 
+use slime_look::{self as look, Colors, Density, FIXED_FAMILY, TEXT_FAMILY};
 use uwui::color::{Color, Oklch};
 use uwui::display::Primitive;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
-use uwui::look::{self, Colors, Density, FIXED_FAMILY, TEXT_FAMILY};
 use uwui::preferences::Preferences;
 use uwui::text::{Fonts, TextBounds, TextStyle};
 use uwui::theme::{Fallback, Length, Theme, Token, Tokens};

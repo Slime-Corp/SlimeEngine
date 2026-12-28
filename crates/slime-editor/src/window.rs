@@ -22,6 +22,7 @@ use slime_app::{
 use slime_channel::Author;
 use slime_devui::WorldPanel;
 use slime_gfx::{Gpu, Image, RenderPassDescriptor, RenderTarget, TextureFormat};
+use slime_look::{self as look, Colors, Density};
 use slime_platform::{ColorScheme, DialogId, Event, FileChoice};
 use slime_render::glam::{DVec3, Vec2};
 use slime_render::{DebugMode, Pick, RenderError, Renderer};
@@ -33,7 +34,6 @@ use uwui::declaration::{Call, Value};
 use uwui::display::{BoxPrimitive, DisplayList, ImageKey};
 use uwui::dock::{Dock, Target};
 use uwui::host::{ReadId, TargetId, TargetSize};
-use uwui::look::{self, Colors, Density};
 use uwui::preferences::Preferences;
 use uwui::shortcuts::Shortcuts;
 use uwui::style::{Align, Dimension, Display, FlexDirection, Justify, StyleBuilder, Track};

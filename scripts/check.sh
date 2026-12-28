@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
-# what they are. CI runs it unchanged, inside the Nix development shell, in six jobs side by side
+# what they are. CI runs it unchanged, inside the Nix development shell, in seven jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
@@ -11,23 +11,23 @@
 # `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
 # nothing else builds (ADR-0247), and `... scripts/check.sh web`, uwui's canvas and its display
 # lists drawn with the browser's WebGPU, in a Chromium without a screen (ADR-0400), for which it
-# enters the shell
-# `.#web`. Without an argument, it runs the six parts, one after the other. `docs` checks the links
+# enters the shell `.#web`, and `... scripts/check.sh uwui`, uwui's crates built and tested without a
+# file of the engine's (`scripts/uwui-alone.sh`). Without an argument, it runs the seven parts, one after the other. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 #
 # `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
 # the workspace is built. It ends by naming what it left out, and never says that a change is ready to
-# merge: that takes the six parts.
+# merge: that takes the seven parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | web | docs | --fast) ;;
+    all | lint | headless | windowed | game | gles | web | uwui | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|web|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|web|uwui|docs]" >&2
         exit 2
         ;;
 esac
@@ -228,9 +228,6 @@ if runs lint; then
     step "Rustdoc"
     # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --features uwui-desktop/agents --no-deps --locked
-    # The editor's look, which only the examples' dev-dependency turns on, and so the workspace's
-    # documentation leaves out (ADR-0148).
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
     # Interfaces drawn with Vulkan (ADR-0400), without what the engine alone is given.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
     # And with Direct3D 12, which Windows' build alone holds, and Metal, which macOS's alone does.
@@ -875,12 +872,12 @@ if runs headless; then
     # otherwise leave a check that always passes. Each tree is read into a variable first, so that a
     # failure of cargo stops the check rather than passing it. The MCP server is a program that no
     # game links, so it has no such control.
-    shipped_crates=(slime-channel slime-devui uwui-agent uwui-agent-channel)
+    shipped_crates=(slime-channel slime-devui slime-look uwui-agent uwui-agent-channel)
     # uwui's features are read in its inverted tree, the one that shows a feature that another
     # feature turns on, as `slime-app`'s `development` turns on `agents`. The editor's look and its
-    # fonts are the overlay's; the interface itself is slime-app's, in every build, and so is
+    # fonts, `slime-look`, are the overlay's; the interface itself is slime-app's, in every build, and so is
     # uwui-render, which its bridge draws the interface with (ADR-0244).
-    shipped_features=(editor-look agents)
+    shipped_features=(agents)
     # The channel's variable and announcement, a method of the interface's family, and a refusal
     # that uwui's answers write. A text of code that no call reaches, which the linker drops, is not
     # found: the trees find its crate and its feature then. The announcement ends with a space, which
@@ -1012,6 +1009,11 @@ if runs web; then
         --target wasm32-unknown-unknown --test canvas_webgpu --test drawing_webgpu
 fi
 
+if runs uwui; then
+    step "uwui's crates alone, copied out of the repository, built and tested"
+    scripts/uwui-alone.sh
+fi
+
 if runs lint || [ "$part" = docs ] || [ "$part" = --fast ]; then
     step "Documentation links"
     # Tracked and new, non-ignored Markdown files. External links are not checked: they fail for
@@ -1038,7 +1040,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles and web run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles, web and uwui run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac

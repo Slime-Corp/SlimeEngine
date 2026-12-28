@@ -10,7 +10,7 @@
 //! placed where their stacks stood or in the middle of the window, kept where the pointer lets them
 //! go, closed and opened again.
 
-#[path = "../../slime-assets/tests/common/damage.rs"]
+#[path = "../../uwui-kdl/tests/common/damage.rs"]
 mod damage;
 
 use uwui::action::{Action, ActionKind, Origin};

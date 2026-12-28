@@ -17,8 +17,6 @@ use crate::action::{Action, ActionKind, FieldValue, Intent, Origin};
 use crate::declaration::{Actions, Declaration};
 use crate::display::{DisplayList, Primitive};
 use crate::host::{Event, Input, Person, TargetId, TargetSize, WindowFrame};
-#[cfg(feature = "editor-look")]
-use crate::look::{self, Colors, Density};
 use crate::shortcuts::Shortcuts;
 use crate::style::Dimension;
 use crate::text::Fonts;
@@ -32,9 +30,22 @@ const AGENT: u64 = 7;
 /// When the tests open the prompt or the mark: past the clock's zero.
 const OPENED: Instant = Instant::from_nanos(1_000_000_000);
 
-/// Fonts that the tests register, the look's own files.
-const GEIST: &[u8] = include_bytes!("../../look/Geist.ttf");
-const GEIST_MONO: &[u8] = include_bytes!("../../look/GeistMono.ttf");
+/// Fonts that the tests register.
+const GEIST: &[u8] = include_bytes!("../../tests/look/Geist.ttf");
+const GEIST_MONO: &[u8] = include_bytes!("../../tests/look/GeistMono.ttf");
+
+/// The themes of colors of the tests' look, and the base that they stack on.
+const DARK: &str = include_str!("../../tests/look/dark.theme.kdl");
+const LIGHT: &str = include_str!("../../tests/look/light.theme.kdl");
+const BASE: &str = include_str!("../../tests/look/base.theme.kdl");
+
+/// The tests' look in `colors`, one of its themes of colors.
+fn look_themes(colors: &str) -> [Theme; 2] {
+    [
+        Theme::from_text("base.theme", BASE),
+        Theme::from_text("colors.theme", colors),
+    ]
+}
 
 /// An interface of one root on the main target, 800 × 600 at scale 1, of a button, `app`, a field,
 /// `note`, and a color well, `well`, drawn at time [`OPENED`]; and the button.
@@ -1377,10 +1388,8 @@ fn the_words_of_the_prompt_stand_out_in_every_theme() {
         "color {\n agents_panel \"#FFFFFF\"\n agents_text \"#EEEEEE\"\n}",
     );
     let mut themes = vec![("none", Vec::new()), ("some colors", vec![one])];
-    #[cfg(feature = "editor-look")]
-    for colors in [Colors::Dark, Colors::Light, Colors::HighContrast] {
-        themes.push(("a look's", look::themes(colors, Density::Comfortable)));
-    }
+    themes.push(("a dark look's", look_themes(DARK).to_vec()));
+    themes.push(("a light look's", look_themes(LIGHT).to_vec()));
     for (name, themes) in themes {
         let (mut ui, _) = interface();
         ui.set_style(&[], &themes).expect("themes");
@@ -1582,14 +1591,10 @@ fn the_prompt_dims_what_lies_below_it() {
     let (width, height, alpha) = first(&ui);
     assert_eq!((width, height), (800.0, 600.0));
     assert!((alpha - 0.6).abs() < 0.01, "{alpha}");
-    #[cfg(feature = "editor-look")]
-    {
-        ui.set_style(&[], &look::themes(Colors::Light, Density::Comfortable))
-            .expect("a look");
-        ui.frame(TargetId::MAIN);
-        let (.., alpha) = first(&ui);
-        assert!((alpha - 0.4).abs() < 0.01, "the look's scrim, {alpha}");
-    }
+    ui.set_style(&[], &look_themes(LIGHT)).expect("a look");
+    ui.frame(TargetId::MAIN);
+    let (.., alpha) = first(&ui);
+    assert!((alpha - 0.4).abs() < 0.01, "the look's scrim, {alpha}");
     prompt.close(&mut ui);
     let attached = [Attached {
         agent: agent("other", 3),

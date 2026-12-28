@@ -2,8 +2,7 @@
 
 The fonts, the style sheet and the themes made for the interfaces of the engine's editor and of its
 dev overlay, which the `widgets` example and the dev overlay (`slime-devui`) draw in.
-`uwui::look` builds them into a program, with the feature `editor-look`; its rustdoc says how a
-program takes them and stacks them, and [ADR-0148](../../../docs/adr/0148-widgets.md) and
+`slime-look` builds them into a program; its rustdoc says how a program takes them and stacks them, and [ADR-0148](../../../docs/adr/0148-widgets.md) and
 [ADR-0149](../../../docs/adr/0149-the-looks-foundations.md) why they are what they are.
 
 | File | What |
@@ -12,7 +11,7 @@ program takes them and stacks them, and [ADR-0148](../../../docs/adr/0148-widget
 | `GeistMono.ttf` | Geist Mono, its font of fixed width, for numbers and code: `GeistMono[wght].ttf` of the same release |
 | [`Geist.OFL.txt`](Geist.OFL.txt) | The license of both, the SIL Open Font License 1.1 with the fonts' copyright, as `OFL.txt` of Geist's repository at its tag `1.7.0` gives it |
 | `Lucide.ttf` | Lucide's font of icons, whole, its 2191 icons: `lucide.ttf` of `lucide-font-1.61.0.zip`, Lucide's release 1.61.0 |
-| [`Lucide.codepoints.json`](Lucide.codepoints.json) | The name of each of its icons and its codepoint, from 57400 up, `codepoints.json` of the same archive, which `uwui::look::icon` reads |
+| [`Lucide.codepoints.json`](Lucide.codepoints.json) | The name of each of its icons and its codepoint, from 57400 up, `codepoints.json` of the same archive, which `slime_look::icon` reads |
 | [`Lucide.LICENSE.txt`](Lucide.LICENSE.txt) | Lucide's license, ISC, and the MIT license of the icons that it took from Feather, which it lists, as `LICENSE` of Lucide's repository at its tag `1.61.0` gives them |
 | [`editor.style.kdl`](editor.style.kdl) | The look's style sheet: labels, buttons, fields, widgets, menus and their bar, lists to choose from and floating panels styled by their kind and their states, and the classes `window`, `bar`, `panel`, `muted`, `fixed`, `tooltip`, `separator` in a menu, `axis-x`, `axis-y` and `axis-z` on fields of numbers, and, on what the interface builds for itself, `palette`, `sheet`, `sheet-title` and `sheet-scope`, `tooltip-title`, `notification`, its kinds and its `close` mark, `picker` on a color well's picker, and, on the dev overlay's panels, `row` on a list's buttons, `link` on the button of a reference to an entity, `heading` and `error` on a label, and, on the editor's, `mark` on the buttons of a tree's row drawn as icons, `hidden` on the name of a row that is hidden, `icon` on a label that shows an icon, `drop-line` and `drop-into` on where a drag of rows would drop, `stack` and `tab-panel` on a dock's stacks of tabs and their panels, and `undone` on the history's steps undone, naming the themes' colors, scales and icons alone |
 | [`base.theme.kdl`](base.theme.kdl) | The scales that every theme shares: spacings on a grid of 4 pixels, radii, sizes of text, the controls' sizes, paddings and durations; the core's roles, which uwui's components read by default, named after the colors that a theme of colors gives ([ADR-0230](../../../docs/adr/0230-the-cores-roles-and-each-kinds-defaults.md)); the colors of the prompt and the mark of agents ([ADR-0336](../../../docs/adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md)); and Lucide's icons that controls draw, by their codepoints |

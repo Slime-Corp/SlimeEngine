@@ -5,11 +5,11 @@
 use std::hint::black_box;
 use std::time::Duration;
 
+use slime_look::{self as look, Colors, Density};
 use uwui::color::Color;
 use uwui::display::DisplayList;
 use uwui::display::ImageKey;
 use uwui::host::{TargetId, TargetSize};
-use uwui::look::{self, Colors, Density};
 use uwui::preferences::{Preferences, TextSize};
 use uwui::shortcuts::Shortcuts;
 use uwui::style::{Dimension, Display, FlexDirection, Justify, StyleBuilder, Track};

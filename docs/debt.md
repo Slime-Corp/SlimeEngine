@@ -997,7 +997,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   M6c.Q2d measures the editor's start against its budget, and follows it.
 - **CI's jobs and their limit of 20 minutes** ([ADR-0123](adr/0123-the-linux-checks-in-two-jobs.md), [ADR-0144](adr/0144-the-cooked-zones-key-in-ci.md), [ADR-0155](adr/0155-the-editors-design.md), [ADR-0175](adr/0175-the-quality-bar.md), [ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   Each job of CI must end within 20 minutes, and every milestone adds to the checks.
-  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, six since ADR-0400, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
+  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, seven since M6d.11a, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
   `check (headless)` has the least room: the runners' speed varies by about 40 % from one day to the next, the same code included, which would take it near its limit on the slowest day seen ([ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   The cooked zone is cached, keyed on the packages that the cooker is built from: a change of the cooker's sources or packages cooks it again, which adds about 3 minutes to `check (game)`, `windows (game)` and `windows-release`.
   `check (game)` also runs the benchmarks' counters, about 2 minutes ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)).
@@ -1088,7 +1088,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   At 200 %, a test finds no text of the `widgets` example cut, with the statistics, the sheet of shortcuts and a notification open; it reads labels, buttons, toggles, segments, tabs without a count and check boxes, not a field's text, a menu item's, a section's or a floating panel's title, a tab's count nor a list to choose from: menus, the palette of commands and the colour picker are not checked.
   The editor at 200 % is not checked: its boxes of fixed size that hold a text may cut it.
   The look's high contrast is dark alone: a user who asks for light and more contrast gets dark.
-  Light or dark and more contrast choose the look's themes by hand (`look::themes`), not from `Preferences`.
+  Light or dark and more contrast choose the look's themes by hand (`slime_look::themes`), not from `Preferences`.
   Followed at uwui's first stage, where the look becomes a value whose sets the interface chooses from `Preferences`, and the themes' test kit renders every look at 200 %; the editor, once ported to it.
 - **The engine gives uwui the frame's start and each event's reception, and nothing tells it of a resume** ([ADR-0227](adr/0227-the-time-that-motion-reads.md), [ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)).
   `slime-app`'s windowed loop gives uwui each frame's start (`FrameSource::Started`), not when the frame shows, and stamps each event as winit hands it over (`EventSource::Received`): winit gives neither time.
@@ -1167,7 +1167,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Its panels keep the size that they open at, their content scrolling, where egui's fitted theirs.
   It holds its interface's tables of shortcuts, which a game's interface would share.
   A game loses F6 while its interface shows a root that holds an element that can take the focus, and F6 gives a panel's bar the focus first.
-  Its look, the editor's, is built into the program: its themes are files of `uwui`, read as the program starts, not from the disk while it runs.
+  Its look, the editor's, is built into the program: its themes are files of `slime-look`, read as the program starts, not from the disk while it runs.
   No check of CI runs a screen reader on it.
 - **Screen readers** ([ADR-0146](adr/0146-screen-readers.md), [ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
   No check of CI runs a screen reader itself.
@@ -1204,7 +1204,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   Random inputs test it in `cargo test`, from a seed; no fuzzer guided by coverage runs on it: `cargo-fuzz` needs a nightly compiler, and `bolero` cannot join the workspace; followed at uwui's first stage, in its CI.
   `Document::normal_form` converts a number in binary, octal or hexadecimal in time quadratic in its length, and its output grows with the square of a node's depth (its rustdoc has the figures): a program that writes a document from outside in its normal form may hang for hours on one number; the documents that uwui writes, from typed values, hold neither.
   In a multi-line string, an unknown escape is named before a line indented wrongly above it: its indentation is known only at its end.
-  Its tests include the engine's helper of damaged files by its path; at the move, M6d.11, the helper is copied into uwui under uwui's licence, with the owner's go.
 - **uwui's package for the web exceeds its budget before it reads a document** ([ADR-0181](adr/0181-uwuis-scope.md), [ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   A probe that lays out and draws a label and a button, built for `wasm32-unknown-unknown` in release, its size optimised, weighs 2.35 MB compressed by brotli, against the provisional budget of 1 MB ([measurements](measurements.md#m6d3b2-style-sheets-in-kdl)).
   1.93 MB of it are the dictionaries of words of Chinese and Japanese, Burmese, Khmer, Lao and Thai that `parley`'s feature `complex-scripts` brings; without them, the core weighs 0.42 MB.
@@ -1408,6 +1407,10 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   It asks a read while 600 steps run, and checks that the read is answered first: where the server is late to send it, the steps have all run (`crates/slime-mcp/tests/edit.rs`).
   On 2026-12-24, at a load of about 30 on 16 threads, 1 run of 11 failed so on `809dd453`, and 1 of 18 on the milestone after it.
   Followed at M6d.12: the read sent once the game says that its steps started.
+- **`slime-app`'s test of a second signal fails now and then on a loaded machine.**
+  `a_second_signal_ends_a_stuck_process_at_once` (`crates/slime-app/tests/signals.rs`) sends its first signal once the program says that it is ready, in `start`, before the first frame that blocks: one that comes between the two ends the run cleanly.
+  On 2026-12-28 it failed so once in `scripts/check.sh headless`, then 1 run of 240, 40 at a time.
+  Followed at M6d.12: the program tells that its first frame began, and the signal waits for it.
 - **An agent's levels have limits** ([ADR-0343](adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md), [ADR-0360](adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)).
   A lowering and a detach hold by the names that an agent gives, as a refusal does: the token's holder comes back under another name at the token's level.
   Two sessions of one name are one agent to the game that an editor plays: what the person takes away from one in the editor's mark is taken from both there.

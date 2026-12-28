@@ -29,10 +29,11 @@ slime-editor.workspace = true
 # The editor's program on Hunna Wood's zone, whose interface `editor.window.zone` measures
 # (ADR-0186).
 hunnawood-editor.workspace = true
-# The interface's text (ADR-0136), and the editor's look, which the world panel is measured in; a
-# person's input, which a pointer's move is measured by (ADR-0253); the waits on elements, whose
-# reads `editor.hierarchy.100k` counts (ADR-0312).
-uwui = { workspace = true, features = ["editor-look", "test-input", "agents"] }
+# The editor's look, which the world panel is measured in.
+slime-look.workspace = true
+# The interface's text (ADR-0136); a person's input, which a pointer's move is measured by
+# (ADR-0253); the waits on elements, whose reads `editor.hierarchy.100k` counts (ADR-0312).
+uwui = { workspace = true, features = ["test-input", "agents"] }
 # The agent that the mark names, as `editor.hierarchy.100k` shows it over the waits (ADR-0321).
 uwui-agent.workspace = true
 # uwui's reader of KDL, the notation of its documents (ADR-0241).

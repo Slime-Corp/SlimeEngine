@@ -122,8 +122,8 @@ the system's notice of files changed.
 **Goal.** uwui, the owner's UI framework, leaves this repository for its own, decoupled from the engine and designed as a project of its own, the editor and the game working as
 before (ADR-0194).
 
-How an application is written, uwui's documents, canvas and host, its desktop host on Linux and Windows, and its core for agents are built. Left: the move, in
-[two](plan/m6d.11a.md) [milestones](plan/m6d.11b.md), [uwui's Stage 1 planned](plan/m6d.10b.md), and [the audit](plan/m6d.12.md). The rest of macOS waits for uwui's 1.0
+How an application is written, uwui's documents, canvas and host, its desktop host on Linux and Windows, and its core for agents are built. uwui builds and passes its tests without a file
+of the engine's. Left: [the move](plan/m6d.11b.md), [uwui's Stage 1 planned](plan/m6d.10b.md), and [the audit](plan/m6d.12.md). The rest of macOS waits for uwui's 1.0
 (ADR-0353). The stage has no release of its own: it is released with 0.7.
 
 **Exit.** uwui's code is in its repository, its CI green on Linux, Windows and macOS and its builds for the web and Android; the engine depends on it, the editor's and the game's
