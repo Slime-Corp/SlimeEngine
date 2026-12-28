@@ -21,7 +21,7 @@ them.
   uses (booleans, integers, floats, `String`, `Option`, `Vec`, arrays, pairs, `Duration`, in
   seconds), glam's `Vec3`, `DVec3` and `Quat`, and `slime-color`'s `LinearColor` are described
   here, by hand, with the helpers of `support`: the orphan rule allows it nowhere else, and
-  `slime-color` depends on nothing, so that it leaves with uwui
+  `slime-color` depends on nothing
   ([ADR-0241](../../docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   `tests/reference/linear_color.txt` keeps `LinearColor`'s description and values as its derive
   gave them, which scenes and the dev overlay read.

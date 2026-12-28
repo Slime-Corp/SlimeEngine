@@ -10,8 +10,7 @@ The color type of the engine's API, and the sRGB transfer function
   colors of materials, lights and skies in `slime-render`, and those of a world's lights in
   `slime-world`.
 - `srgb8_to_linear` and `linear_to_srgb8`: the sRGB transfer function between bytes and linear
-  values, which `LinearColor::from_srgb8`, the mipmaps of `slime-gfx` and the cooker's mipmaps use;
-  `linear_to_srgb` and `srgb_to_linear`, the same not rounded to a byte.
+  values, which `LinearColor::from_srgb8`, the mipmaps of `slime-gfx` and the cooker's mipmaps use.
 
 It lives below every crate that holds a color, so that one that has no GPU, such as the world,
 holds colors without the GPU layer.

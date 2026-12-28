@@ -48,7 +48,6 @@ publish = false
 
 [dependencies]
 slime-app = { path = "$root/crates/slime-app", features = [$features_list] }
-slime-color = { path = "$root/crates/slime-color" }
 slime-gfx = { path = "$root/crates/slime-gfx" }
 slime-platform = { path = "$root/crates/slime-platform" }
 slime-world = { path = "$root/crates/slime-world" }

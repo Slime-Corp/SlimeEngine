@@ -15,6 +15,6 @@ workspace = true
 # it nowhere else (ADR-0080).
 glam.workspace = true
 # The engine's color is described here, as glam's types are, so that slime-color depends on
-# nothing and leaves with uwui (ADR-0241).
+# nothing (ADR-0241).
 slime-color.workspace = true
 slime-reflect-derive.workspace = true

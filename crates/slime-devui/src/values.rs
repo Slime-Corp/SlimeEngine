@@ -873,3 +873,16 @@ fn muted(children: &mut Children<'_>, text: impl Into<String>) {
     let key = format!("muted {text}");
     children.add(key, Element::label(text).class("muted"), |_| {});
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_color_crosses_to_the_interface_and_back_with_each_number_in_its_place() {
+        let color = LinearColor::rgba(0.25, 0.5, 1.75, 0.125);
+        let crossed = interface_color(color);
+        assert_eq!(crossed.to_linear(), [0.25, 0.5, 1.75, 0.125]);
+        assert_eq!(engine_color(&crossed), color);
+    }
+}

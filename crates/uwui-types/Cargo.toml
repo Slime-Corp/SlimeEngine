@@ -1,6 +1,6 @@
 [package]
 name = "uwui-types"
-description = "The types that uwui shares with what stands beside or below it: a person's input and the host's times."
+description = "The types that uwui shares with what stands beside or below it: a color, a person's input and the host's times."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -269,20 +269,6 @@ if runs lint || [ "$part" = --fast ]; then
         echo "the lines above turn on uwui-render's feature \`parts\`: slime-app alone may"
         exit 1
     fi
-    # uwui-render names no engine crate. The tree is read first, so that a failure of cargo stops the
-    # check rather than passing it.
-    uwui_render_dependencies=$(cargo tree --locked -p uwui-render -e normal --depth 1 --prefix none)
-    if grep -E '^slime-' <<< "$uwui_render_dependencies"; then
-        echo "uwui-render depends on the engine crates above"
-        exit 1
-    fi
-    # uwui-accesskit names no engine crate either, its tests included (ADR-0262).
-    uwui_accesskit_dependencies=$(cargo tree --locked -p uwui-accesskit -e normal,dev --target all \
-        --depth 1 --prefix none)
-    if grep -E '^slime-' <<< "$uwui_accesskit_dependencies"; then
-        echo "uwui-accesskit depends on the engine crates above"
-        exit 1
-    fi
     # Each crate under MIT OR Apache-2.0 holds both licences' texts, and LICENSE.md names it among
     # those that the engine's notice does not cover, or LICENSE.md would leave it under that notice.
     licensed_crates=0
@@ -303,14 +289,6 @@ if runs lint || [ "$part" = --fast ]; then
         echo "no crate's manifest reads as MIT OR Apache-2.0: the check above would pass on any"
         exit 1
     fi
-    # uwui names no engine crate: none is in its tree, its tests' included, on any platform and with
-    # any feature (ADR-0181, ADR-0241).
-    uwui_dependencies=$(cargo tree --locked -p uwui -e normal,build,dev --target all --all-features \
-        --prefix none)
-    if grep -E '^slime-' <<< "$uwui_dependencies"; then
-        echo "uwui depends on the engine crates above"
-        exit 1
-    fi
     # uwui's core for agents depends on no other crate of uwui's nor of the engine's, so that a tool
     # speaks the protocol without building uwui's text and layout (ADR-0246).
     uwui_agent_dependencies=$(cargo tree --locked -p uwui-agent -e normal --target all \
@@ -327,13 +305,6 @@ if runs lint || [ "$part" = --fast ]; then
     if grep -E '^(uwui|slime)-' <<< "$uwui_agent_channel_dependencies" |
         grep -v -E '^uwui-(agent-channel|agent|kdl) '; then
         echo "uwui-agent-channel depends on the crates above"
-        exit 1
-    fi
-    # uwui's MCP library depends on no crate of the engine's: the engine's families are added by
-    # slime-mcp (ADR-0269).
-    uwui_mcp_dependencies=$(cargo tree --locked -p uwui-mcp -e normal --target all --prefix none)
-    if grep -E '^slime-' <<< "$uwui_mcp_dependencies"; then
-        echo "uwui-mcp depends on the engine crates above"
         exit 1
     fi
 
@@ -371,7 +342,7 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
 
-    step "uwui holds neither wgpu nor, in its programs, a compiler of shaders; in the engine and its games, slime-gfx alone holds wgpu (ADR-0400, ADR-0406)"
+    step "uwui names no crate of the engine's, and holds neither wgpu nor, in its programs, a compiler of shaders; in the engine and its games, slime-gfx alone holds wgpu (ADR-0400, ADR-0406)"
     # uwui draws with the graphics interface of each system. Its crates are read with every feature and
     # their tests, on every system at once: Linux, Windows, macOS and the web among them. The trees are
     # read first, so that a failure of cargo stops the check rather than passing it.
@@ -383,6 +354,12 @@ if runs lint || [ "$part" = --fast ]; then
         --all-features --prefix none)
     if grep -E '^wgpu[a-z-]* ' <<< "$uwui_tree"; then
         echo "uwui depends on the crates above: it draws with each system's own graphics interface"
+        exit 1
+    fi
+    # Nor does any of them name a crate of the engine's, their tests included: they leave for a
+    # repository of their own.
+    if grep -E '^(slime-|hunnawood)' <<< "$uwui_tree"; then
+        echo "uwui depends on the engine crates above"
         exit 1
     fi
     # In the whole workspace, slime-gfx alone depends on wgpu, or on one of the crates that wgpu is made

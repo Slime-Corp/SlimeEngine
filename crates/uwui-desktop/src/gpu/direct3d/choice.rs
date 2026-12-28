@@ -107,8 +107,10 @@ mod tests {
     #[test]
     fn a_color_is_encoded_as_srgb() {
         // Half the light is sRGB's 188 of 255.
-        let [black, half, _] = encoded(Color::linear(0.0, 0.5, 1.0));
+        let [black, half, white] = encoded(Color::linear(0.0, 0.5, 1.0));
         assert_eq!(black, 0.0);
+        // White is a last bit below 1, which no image of 8, 10 or 16 bits tells from it.
+        assert!((1.0 - white).abs() < 1e-6, "{white}");
         assert!((half * 255.0 - 187.5).abs() < 0.1);
         // A color out of the display's may lie outside 0 to 1.
         let [below, above, _] = encoded(Color::linear(-0.2, 1.7, 0.0));

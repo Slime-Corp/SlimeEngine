@@ -77,13 +77,7 @@ static SRGB_TO_LINEAR: LazyLock<[f32; 256]> =
 /// The linear value of an sRGB-encoded value from 0 to 1, not rounded, decoded with the sRGB
 /// transfer function (IEC 61966-2-1): a straight segment up to 0.04045, then
 /// `((c + 0.055) / 1.055)^2.4`; the inverse of [`linear_to_srgb`].
-///
-/// ```
-/// // sRGB's 188 of 255 is about half the light.
-/// assert!((slime_color::srgb_to_linear(188.0 / 255.0) - 0.5).abs() < 0.005);
-/// ```
-#[must_use]
-pub fn srgb_to_linear(encoded: f32) -> f32 {
+fn srgb_to_linear(encoded: f32) -> f32 {
     if encoded <= 0.04045 {
         encoded / 12.92
     } else {
@@ -108,13 +102,7 @@ pub fn linear_to_srgb8(linear: f32) -> u8 {
 
 /// The sRGB encoding of a linear value from 0 to 1, not rounded: a straight segment up to
 /// 0.0031308, then `1.055 c^(1/2.4) − 0.055`.
-///
-/// ```
-/// // Half the light is sRGB's 188 of 255.
-/// assert!((slime_color::linear_to_srgb(0.5) * 255.0 - 187.5).abs() < 0.1);
-/// ```
-#[must_use]
-pub fn linear_to_srgb(linear: f32) -> f32 {
+fn linear_to_srgb(linear: f32) -> f32 {
     if linear <= 0.003_130_8 {
         linear * 12.92
     } else {
