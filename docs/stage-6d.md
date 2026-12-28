@@ -5808,6 +5808,21 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
 - **How its milestones are held.** Each starts from its share of the prototype's 293 tests of the contract, failing first, and lists the old tests that a decision changes. The guard's
   tests are ported before the guard changes. Three programs of test stay alone: `role_warnings.rs`, `token_warnings.rs` and `vain_states.rs`. The core of uwui's desktop host,
   which knows no platform, takes a crate of its own when Android's host begins.
+- **uwui is made for the agents that write with it, from Stage 1,** the owner's choice of 2026-12-28. The goal of [ADR-0213](adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md) was measured at
+  the public launch alone, once the API is frozen, while agents write Pluto right after Stage 1.
+  - *What compiles and stays silent is closed before the contract settles*: refused by the compiler, else told with the file, the line and the fix, and a headless test fails on it.
+    First: a signal read outside a closure, in a view that runs once; a value that a later builder of `Children::live` captured, never seen; a behaviour that ignores each new
+    description, since `given` does nothing by default; a `rekey` or a `refuse` forgotten; a duplicate key; a token or a class that names nothing; an action that no agent may
+    ask for, listed by the tests.
+  - *A program is tested without a window*: act by role and name, read the tree as text, assert. One command gives the errors, the tree and an image.
+  - *The errors have one form*, the same in the tests and to agents. The obvious way to silence one is the fix. Tests hold the text of the likeliest ones.
+  - *The short reference* that Stage 1 already had becomes an index shipped with the crate, for its exact version: examples that compile, and a page of traps for who comes from
+    React, Flutter or Dioxus.
+  - *A small bench of agents*, 20 tasks: screens from a brief, widgets, a feature added to a program, silent bugs to find. Hidden headless tests judge it, themselves tried on wrong
+    answers; no network. Claude Code, Codex and a cheaper model, three runs each; success, tokens, traps met. Run at Stage 1's start, then after a large change of the API or the
+    reference. It shows large differences alone. The bench against the rivals stays at the launch.
+  - Refused: the first four without the bench, a guess left unchecked; the plan as it was; a language or a markup of its own for agents, a whole manual given at once, and a skill as
+    the only carrier, which agents often do not open.
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
