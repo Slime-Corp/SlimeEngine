@@ -230,6 +230,9 @@ if runs lint; then
 fi
 
 if runs lint || [ "$part" = --fast ]; then
+    step "No file nor function too long, but those listed, which may only shrink"
+    python3 -I scripts/lengths.py
+
     step "Only slime-app's bridge and the engine's tests open slime-gfx's door to wgpu, and uwui-render's to the engine (ADR-0244, ADR-0406)"
     # Both features, `wgpu` and `parts`, are on wherever slime-app is, in every game: this check, not
     # the features, keeps the doors to the crate of each, to the bridge (crates/slime-app/src/drawing.rs

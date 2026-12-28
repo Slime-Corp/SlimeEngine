@@ -1,6 +1,6 @@
 # Lints, `unsafe` and panics
 
-Concerns: `Cargo.toml`, `crates`
+Concerns: `Cargo.toml`, `crates`, `scripts/lengths.py`, `scripts/lengths.txt`
 
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
@@ -25,6 +25,14 @@ may panic is written. What is an error and what is a panic is on [the page of er
 - **Six lints go only on the owner's decision:** `missing_docs`, `unsafe_code`, `missing_errors_doc`, `missing_panics_doc`,
   `undocumented_unsafe_blocks`, `allow_attributes_without_reason`.
   ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
+
+## Lengths
+
+- **A file holds at most 1,000 lines, and a function 100, tests left out** (owner): past that, nobody reads it whole before changing it. `scripts/lengths.py`
+  checks it on Rust code. Those longer when the check came are in `scripts/lengths.txt`, and may only shrink: what is new goes elsewhere.
+  [O1](../../plan/o1.md) cuts the editor's, [M7.6](../../plan/m7.6.md) the renderer's.
+- **It bounds a size, not the quality of a cut.** A file is cut by responsibility, never in two halves that must be read together. Refused: a lower bound on
+  the size of a file, or a count of fields, which push code around without making it clearer.
 
 ## `unsafe`
 
