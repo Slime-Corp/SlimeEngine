@@ -13,8 +13,7 @@ After the editor's port onto uwui, since it draws panels. After [M6c.6b](m6c.6b.
     frame and only for the tiles that show, encoded as PNG with `Compression::Fast`, cached in the
     user's cache directory under the cooked file's name.
   - Assets dragged into a viewport; stamp mode, which may be cut; New level.
-  - Cooking in the editor's process, at the background priority, with its progress, once two cooks
-    in one process no longer share their temporary files (G49).
+  - Cooking in the editor's process, at the background priority, with its progress.
   - The tools' watch told of changes by notify 8.2.1, once polling's cost is measured on Windows;
     a scan again when its queue overflows; polling as its fallback.
   - Files dropped on Windows and X11 imported; the interface's images asked of the asset cache.
@@ -34,5 +33,5 @@ After the editor's port onto uwui, since it draws panels. After [M6c.6b](m6c.6b.
   them.
 - **By hand.** The browser, its thumbnails and stamping, on Linux; G20, in
   [the list](../checks-by-hand.md).
-- **Debt settled.** G16, G20 with the owner's check, G23, G49 to G53 and G56; the interface's images
+- **Debt settled.** G16, G20 with the owner's check, G23, G50 to G52 and G56; the interface's images
   given by the program.

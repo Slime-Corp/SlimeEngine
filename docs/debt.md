@@ -95,10 +95,6 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **`slime-mcp` writes a capture's answer on its one thread**.
   `uwui_mcp::image` encodes a capture as PNG, and in base64, on a thread that may block; rmcp then writes the answer, the base64 text with it, on the server's runtime, which has one thread: some tens of MB for an image of 4K, which hold the agent's other calls meanwhile. Not measured.
   Followed at [M6d.12](plan/m6d.12.md), the stage's audit, which measures it before weighing a fix.
-- **`deny.toml` ignores the advisory that chrono is unmaintained** (RUSTSEC-2026-0543, [ADR-0006](adr/0006-dependency-policy.md)).
-  rmcp 3.9.0, on which `slime-mcp` and `uwui-mcp` stand, depends on chrono with no feature to leave it out, and so does the schemars that it turns on; no release of chrono replaces it.
-  The MCP servers alone link them, never a game; the advisory names no vulnerability.
-  Followed at each update of rmcp: the ignore goes once a release no longer depends on chrono; [M6d.12](plan/m6d.12.md), the stage's audit, checks it.
 - **The budget of a frame for the tools' requests is not measured from input to present** ([ADR-0252](adr/0252-the-channels-bounds-of-memory-kept-by-its-carrier-until-a-second-one.md)).
   It is measured by a headless run's frames with agents at the channel's bounds; `scripts/input-to-present.sh` starts its programs without a channel, and gives no agent.
   A frame takes one request of each connection whatever the budget; a page of a list takes its share of it past a floor of visits, so that seven agents listing make frames of about 1.7 ms, 1 ms of it the measure's rest ([`measurements.md`](measurements.md#m6d9a1b3b1-lists)), where they made frames of about 4 ms before; a request of another kind that costs much, as a capture, still takes what it costs.
@@ -180,9 +176,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   The `widgets` example, which [ADR-0180](adr/0180-one-canvas-and-the-frameworks-foundations.md) names, moves two progress bars without end and draws 60 frames a second.
   Since M6d.7a1, `uwui-desktop`'s `application` example is checked at rest in Yuna, sway, KWin and Mutter, none of its threads waking in 10 s ([`compositors.md`](compositors.md)).
   Its rest is measured on Wayland since M6d.7a2c1: no frame, no wake-up, no time on the processor ([`measurements.md`](measurements.md#m6d7a2c1-uwuis-desktop-host-measured)); on X11, it is checked under Xvfb since M6d.7b1, not measured, and Xwayland is checked by hand alone; on Windows, it is checked on CI's runner since M6d.7c1, each thread's cycles unchanged in 10 s, not measured.
-- **uwui's desktop host shows the compositor's cursor where `wp_cursor_shape_v1` is missing** ([ADR-0273](adr/0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md)).
-  The interface's shapes, the I-beam over a field and the arrows over a splitter, show only through that protocol, which every compositor of the series on Wayland gives; elsewhere the cursor is whatever the compositor last showed.
-  Drawing a theme's images needs `wayland-cursor`, a dependency put to the owner once a compositor of the field lacks the protocol.
 - **On X11, uwui's desktop host's touch and layouts reach no test against a server, its scale is one for the screen, and a pointer grabbed elsewhere can leave it told focused** ([ADR-0313](adr/0313-x11s-keyboard-through-xinput2-and-libxkbcommon-x11-its-cursor-themed-its-scale-from-xft-dpi.md)).
   Xvfb has no touch device and XTest makes none: XInput 2.2's touches are translated by tests without a server (`crates/uwui-windowing/src/x11/touch.rs`), and reach a window nowhere in CI.
   A layout switched, and XKB's `NewKeyboardNotify` of a new keymap, reach no test against a server: the core protocol's keymap that the tests change gives one layout, and loading a keymap of two through XKB's `GetKbdByName` was not tried; XKB's state is translated by tests without a server.
@@ -423,9 +416,6 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Two watches repeat the same polling** (ADR-0077).
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
-- **Every offscreen render target and depth target can be sampled** (ADR-0033): they all carry the usage that allows it, which may cost some compression on some GPUs.
-  Measured at M3b.5 on an RX 6900 XT (RADV), two builds differing only by it: no cost, the scene pass taking 43.9 µs with it and 44.0 µs without at 1920 × 1080 (ADR-0033's correction).
-  Other GPUs are not measured.
 - **A pipeline that does not fit its pass, or a target sampled by the pass that draws into it, panics only when the commands of its submission are finished** inside `Gpu::submit` (or `Gpu::render`, `Gpu::render_depth`).
   wgpu's message names the pass, not the faulty call (ADR-0033, ADR-0041).
   For the renderer's frame, the render graph refuses a pass that samples what it draws into before wgpu sees it.
@@ -465,14 +455,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   Only SIGKILL, or closing the console on Windows, ends the process.
   The engine logs a warning that says so, with the system's error.
   Restoring the default dispositions would need a direct dependency on libc or nix.
-- **Any `trace` directive in `SLIME_LOG` makes wgpu build its per-command trace records.**
-  tracing-subscriber sets the `log` crate's maximum level from the most verbose directive.
-  With `slime_app=trace`, wgpu-core then formats and filters out about five records per draw while it encodes a pass, counted in the caller's span (`render` in a windowed run).
-  `RenderStats::cpu_time` measured 0.38 ms more per frame, 35 %, for a scene of 1000 instances, than with `SLIME_LOG` unset.
-  In `perf record -g`, it shows as `tracing_log::LogTracer::log`, `EnvFilter::enabled` and `wgpu_core::resource::Labeled::error_ident`.
-  Capping the `log` level needs `log` or `tracing-log` as a direct dependency (ADR-0006).
-  Span close lines are written while the enclosing span is entered, so `frame`, `render` and, with `slime_gfx=trace`, `RenderStats::cpu_time` include them.
-  Take timing baselines with `SLIME_LOG` unset.
 - **On Windows with Vulkan (`WGPU_BACKEND=vulkan`), an acquire that waits more than one second loses the device.**
   wgpu-hal 30.0.1, on Windows only, waits on a fence after `vkAcquireNextImageKHR` hands out an image, and maps that wait's timeout to `DeviceError::Unexpected`, which wgpu-core treats as a lost device.
   A GPU frame over about one second, or a compositor holding the window's images that long (a covered window, a locked session), then stops the run with `GfxError::DeviceLost`, with a reason that blames the driver.
@@ -490,17 +472,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   Windows sends a single key-up for both Shift keys, so the engine releases the first one only when the second goes up.
   Windows 11 marks the second Shift's press as a repeat, so neither its press nor its release is reported (seen in the owner's virtual machine on 2026-10-13).
   Polling `GetKeyState`, as GLFW and SDL do, would remove the delay and report both keys, but needs `windows-sys` as a direct dependency.
-- **After a dead key, a press and its release report different logical keys.**
-  On Wayland and X11, a character key that does not combine with a pending dead key is reported as `Key::Unidentified` with no text.
-  When the keys combine, the press is the composed character and the release the plain one.
-  winit exposes no better value; rebuilding one would need libxkbcommon called directly.
-  Documented in `KeyEvent::logical`.
-- **A key pressed just after the window gains the focus can be swallowed on X11 and Windows.**
-  winit reads which keys are down when it handles the focus event, not when the focus changed.
-  A key pressed in between counts as held before the focus, and is not reported until it is pressed again.
-  On X11 the gap covers the `start` methods when the window manager focuses the window while they run.
-  The translator cannot tell such a press from X11's unmarked first auto-repeat.
-  On Windows, trusting `KeyEvent::repeat` would close the gap, at the cost of a rule that differs between platforms; left as documented.
 - **No test covers the empty submission of frames without a window image.**
   When `Surface::acquire` gives no image, it submits an empty batch, so that wgpu releases the writes a game makes outside `Presentation::render`.
   Without it, 2000 frames of a surface resized to zero, each writing 64 KiB to a uniform buffer, grew the process by about 120 MiB (lavapipe in a headless Weston, 2026-10-13), measured by a program kept out of the repository.
@@ -510,15 +481,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   `GpuTimer::latest` then gives 0 for that pass until the next time replaces it.
   wgpu does not tell how many bits are valid, so the wrapped difference cannot be recovered.
   Dropping such a sample (`end.checked_sub(start)` in `crates/slime-gfx/src/timer.rs`) is a one-line change if it ever matters.
-- **Exposed light beyond 64 × 65 504 is clamped** (ADR-0035, ADR-0037, ADR-0039, ADR-0040).
-  The scene and sky shaders write exposed light divided by 64 into the `Rgba16Float` target.
-  They write light above 64 × 65 504 as 65 504, the largest half, rather than leave it to the driver, which may store an infinity that the tone curve turns into NaN.
-  lavapipe and RADV clamp it themselves, so no test can show either clamp.
-  The sun's disc, 1.47 × 10⁹ nits for the sample's sun, is clamped from an exposure of 2.85 × 10⁻³, six and a half stops above the sample's.
-  Emission above 64 × 65 504 / exposure, and any light once the exposure is about 13.5 stops above the sample's, are clamped too; the bloom spreads them with the energy they keep.
-  A sky's radiance is at most 65 504 nits before the exposure: a brighter zenith, horizon or ground is refused, and a brighter glow kept within it.
-  Divided by 64, exposed light below 64 × 2⁻¹⁴, about 0.004, is stored in half precision's subnormals, in steps of 64 × 2⁻²⁴.
-  That is black on an 8-bit display, whose darkest step is about 0.007 exposed; an output of higher precision would show its steps.
 - **Every fragment evaluates every light of the scene** (ADR-0037).
   The scene pass has no light culling: its cost grows with the number of lights, and a light's range saves no work.
   About 20 µs per light for 1920 × 1080 fragments on an RX 6900 XT (2026-10-13), 338 µs for 16, the most a scene holds, and 10 to 20 times more on an integrated GPU.
@@ -682,9 +644,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   `removed.components` names it; loading reports that the entity holds no such component, where a value of an unknown type is a warning.
   Writing the save back loses the removal, which a later version that knows the type would have applied.
   *Hunna Wood* sets aside the saves of later versions by the version that they say, which covers it for the game.
-- **Children and queries in another order after loading** (ADR-0087).
-  A world loaded from a save holds its entities in other slots, and an entity's children in the order the save set them.
-  What must go the same way after loading cannot depend on either order.
 - **Spawning a large scene makes each component from its value** (ADR-0091 holds the figures).
   On the game's zone, at M5b.6, reading and resolving its scenes took 1.24 to 1.75 ms in a release build, twice what 0.3's one scene took.
   A scene resolves and spawns far slower than as many entities spawned with `World::spawn` (ADR-0083): each component is made from its value, and each entity's identity is a list of texts, held twice.
@@ -729,33 +688,17 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Two costs grow as the square of what one file holds** ([ADR-0362](adr/0362-levels-of-several-files.md)).
   Loading a save of 8 000 adopted placements takes 16 s in a release build; writing back 20 000 overrides that a file gives one placement, 0.6 s.
   Both are older than scene layout 2, and far past what a level or a run holds today.
-- **`World::write_scene` drops a scene file's comments** (ADR-0089): it writes the canonical form.
-  The editor puts them back (`slime_serialize::keep_comments`, [ADR-0134](adr/0134-the-editors-core.md)), within the limit of "A comment within a value written on several lines is lost", below.
-- **The cooked glTF scene is a format apart from the binary encoding** (ADR-0089, ADR-0095).
-  A glTF file's scenes are cooked into a format of their own, `slime_assets::CookedScene`, and only the typed properties of their nodes into the binary encoding: cooked scenes have two formats, and two readers.
-  The renderer's scene loader, the `scene` example and the image tests read the format.
-  Moving it onto the binary encoding would make `slime-render` depend on serialization, and waits for a reason.
 - **After a lost device, what is hidden loads only once shown** (ADR-0084): the cache loads what is drawn.
   In *Hunna Wood*, a key taken or a door opened before the loss shows a few frames after R shows them again.
-- **Any change of *Hunna Wood*'s cooked data makes a new game of its scenes.**
-  With `--watch`, the game does so before it knows whether a scene changed, even for a texture saved in an image editor (`take_assets` in `games/hunnawood/src/main.rs`).
-  It costs about 2 ms, in a development tool.
 - **A zone loaded again with `--watch` changes in parts.**
   Its entities change at once; the meshes, materials and textures that the cache holds, when its reload ends; new meshes, once their batch is loaded.
 - **The tests that edit every leaf of every component are written twice** (ADR-0085): once in `slime-world` for its components, once in *Hunna Wood* for the game's.
   They are about fifty lines that choose another value for a leaf.
   One copy would need a test-support crate, or a feature of `slime-world` that only tests enable; neither is worth it yet.
-- **An edit through reflection reads the whole component again** (ADR-0085).
-  A field that its type skips takes its `Default` value.
-  A rotation is edited whole, as `Transform`'s check refuses a coordinate edited alone.
-  The dev overlay's editors edit a rotation, a vector and a color whole.
 - **Rough metals reflect the sky with multiple scattering compensated, the lights without** (ADR-0039, as the Khronos glTF Sample Viewer).
   A white metal of roughness 1 reflects all of a uniform sky.
   Its lights keep glTF's single-scattering BRDF, under which it would reflect 31 % of that sky.
   Rough metals are darker in the sun than in the shade, relatively.
-- **A roughness between two prefiltered levels reads a blend of their lobes** (ADR-0039).
-  The four levels are 0.25 apart; a lobe in between is approximated by mixing the nearest two, the split sum's usual approximation.
-  Each level is within 2.2 % of its own lobe's average.
 - **The image tests use up to 75 of the 131 pixels that RADV may have off by more than 8** (ADR-0030, ADR-0054).
   The glTF scene's front view uses 75, on the wall's mortar joints seen at a grazing angle.
   `shapes` uses 28, on edges and the metal spheres' reflections of the sky.
@@ -1304,8 +1247,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   The program stops; `--discard` sets the journal aside with every step that it holds, those before the tear included, which only a journal mended by hand plays again.
   It misses [ADR-0215](adr/0215-the-engine-measured-against-the-market.md)'s rule that no work is lost after a crash.
   [M6c.Q4](plan/m6c.q4.md) keeps a journal that a torn write does not stop, and a test in CI kills the editor at random ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
-- **Two editors of one level, each with a journal of its own, do not see each other's changes** ([ADR-0135](adr/0135-the-editors-program.md)).
-  The second to write the level is refused, the file changed apart from it, and its changes stay in its journal alone.
 - **Two lookups read Cargo's build directory, whose layout Cargo keeps internal** ([R1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#r1--rust-1100), [ADR-0304](adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md)).
   ADR-0304 asks that a test or script find its programs through Cargo; Windows CI does (`scripts/test-directories.sh`), these two do not.
   Play's `profile` in `slime-editor` reads a test program's profile from `<profile>/build/<package>/<hash>/out/`: Cargo tells no program its own profile; a test fails if the layout moves.
@@ -1342,12 +1283,9 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
   Interpolating through the hierarchy is to decide before skeletal animation turns many hierarchies.
 - **A camera target farther than about 2 × 10¹⁹ m draws nothing, without a message** (G44, low; later): `view_from_eye` squares the direction in `f32`.
 - **`Registry::register_dynamic` accepts version 0, which the derive refuses** (G48, low; Stage 8): the values are written, then never read back, with a wrong message.
-- **Two cooks in one process share their temporary files** (G49, low; M6c.7, before the editor cooks).
-  Named after the process, they separate processes, not threads: one cook fails at random, naming a file that exists.
 - **An output directory inside the sources breaks the next cook** (G50, low; M6c.7): cooked glTF scenes take the `.scene` extension of scene files, which the next scan reads as sources.
 - **After a glTF file is moved with its `.meta`, the cooker's cache keeps the old path** (G51, low; M6c.7): the manifest names it, and warnings blame tables that are right.
 - **Two `.meta` with one ID, one of them without a source, make the cook stop without saying which is the orphan** (G52, low; M6c.7).
-- **`Manifest::from_bytes` refuses a valid manifest whose names are short** (G53, low; M6c.7): it assumes 45 bytes per entry where the least is 37.
 - **With `--watch`, after the cooked data is cleaned, a reload that the game refuses leaves it unable to save** (G56, low; M6c.7, with cooking from the editor).
   `SceneLibrary::reload` forgets the changed scenes before the game accepts them, and the files of the old manifest are gone.
 
@@ -1396,10 +1334,6 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   `slime_cook::ids::sub_asset_ids` derives those of what a glTF file holds, for the four kinds of `SubAssetKind`; an ID derived once can never change, so the rule for other kinds waits for the first importer that needs it.
   Until then such an importer writes the IDs in its source, or derives them; a cook refuses two assets under one ID, and does not see an ID that changes from one cook to the next.
   Followed with the item above.
-- **Four files hold more than 3,000 lines, 47 more than 1,000.**
-  The editor's `window.rs` (5,674), the renderer's `renderer.rs` (5,213, `Renderer::prepare` 635 of them), uwui's `tree.rs` (3,167) and the world's `document.rs` (3,110).
-  A change and its review cost more there, and two changes at once meet.
-  Each is split by feature when a milestone works in it.
 - **Restoring a device does not check that the program let the old one go.**
   Direct3D 12 opens no device while a removed one lives in the process ([`ARCHITECTURE.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ARCHITECTURE.md#losing-the-gpu)); `slime-gfx`'s restore trusts that no clone of the old `Gpu` remains.
   No check of CI loses a device on Direct3D 12 with a window.
@@ -1428,10 +1362,6 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   Its crash reports and tallies are in `~/.local/state`, as on Linux, not in `~/Library/Application Support`, where macOS's own applications keep theirs (`crates/uwui-desktop/src/crash.rs`): a decision for uwui's packaging for macOS.
 - **The test of the system menu on uwui's bar may find it still open after Escape on Windows** ([ADR-0334](adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md)).
   `uwuis_bar_moves_maximizes_restores_minimizes_and_closes_the_window` (`crates/uwui-desktop/tests/windows.rs`) taps Escape as soon as Windows says that the thread is in a menu. It failed so once, in CI's `windows (host)` on 2026-12-24, on `459f4ecb`; the same code of the program had passed on the commit before, and passed when run again. The key may come before the menu reads any: not verified. Followed by whoever changes the bar on Windows next.
-- **CI's macOS jobs may fail without having run** ([ADR-0338](adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md)).
-  GitHub gives up a job that found no Mac in 15 minutes: of eight asked of `macos-15` on 2026-12-24, five.
-  It is run again by hand (`CONTRIBUTING.md`, "Checks"), and a red that is expected may hide a real one.
-  Asked again the same day for M6d.7d2a, the machines came after 1 to 20 minutes, or not at all; on 2026-12-25, for M6d.7d2b, after 1 to 15 minutes, or not at all for some four in ten: no exception. Followed by whoever next changes those jobs.
 - **The whole check needs Nix** ([ADR-0292](adr/0292-a-quick-check-without-nix-when-contributions-open.md)).
   `scripts/check.sh` stops without `SLIME_LAVAPIPE_ICD`; images of reference are strict for any adapter named llvmpipe (`examples/common/reference_image.rs`), so another Mesa's lavapipe may fail them (not tried); on macOS, the engine's examples draw only with `WGPU_BACKEND=metal`.
   A contributor without Nix runs cargo's commands by hand, as `CONTRIBUTING.md` says.
@@ -1441,10 +1371,6 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   Contributions' terms are decided ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)), without the agreement's text or anything that checks it; source files carry no SPDX line.
   uwui's crates' names are kept on crates.io by versions without code ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); the names' policy that ADR-0207 promises before 0.14 is not written.
   Decisions for the owner; the agreement waits for the lawyer.
-- **The documentation is long, and older rules spread across amendments.**
-  About 645,000 words of Markdown; `ARCHITECTURE.md` near 28,000.
-  From [ADR-0281](adr/0281-decisions-written-whole-consolidated-before-the-move-the-changelog-in-fragments.md) on, a changed decision supersedes the old one whole, and the changelog is written in fragments; the ADRs amended before stay chains until D1 consolidates them, before the move.
-  `docs/PLAN.md` still changes at nearly every commit, so two changes made at once conflict there.
 
 A review of uwui's architecture of 2026-11-17, read-only too, added these:
 
@@ -1498,7 +1424,7 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   Followed by M6d.7c and M6d.7d2a, which catch the panics of Win32's and AppKit's callbacks in uwui's layer, onto which the engine moves.
 - **A panic's message is read from its payload in two places** (`crates/slime-reflect/src/support.rs`, `crates/slime-app/src/error.rs`), and uwui's desktop host makes a third.
   The three crates share no dependency where one helper could live; the standard library gives none for a payload that `catch_unwind` caught.
-  Followed by D1, which consolidates the rule on errors.
+  Followed by whoever changes how a panic is told.
 - **uwui's crash reports hold no lines of the log.**
   uwui's desktop host keeps no log: it emits `tracing`'s events, which the application sends where it chooses (`crates/uwui-desktop/src/crash.rs`), so a report cannot say what came before the panic.
   The owner's choice ([ADR-0306](adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md)); followed when uwui keeps a log ([`uwui-needs.md`](uwui-needs.md)).
