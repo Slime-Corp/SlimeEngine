@@ -6,7 +6,7 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-Nothing.
+- [M6d.11b](plan/m6d.11b.md), on the branch `m6d11b`, since 2026-12-28.
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 
@@ -14,7 +14,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 One after the other, the owner's order of 2026-12-28:
 
-1. [M6d.11b](plan/m6d.11b.md), at once, in a fresh session: the engine on [uwui's repository](https://github.com/Slime-Corp/uwui), which holds its code since 2026-12-28, and its own copy removed. The
+1. [M6d.11b](plan/m6d.11b.md), in progress: the engine on [uwui's repository](https://github.com/Slime-Corp/uwui), which holds its code since 2026-12-28, and its own copy removed. The
    owner gave the go on that day.
 2. [M6d.10b](plan/m6d.10b.md): uwui's first stage cut into milestones, in its repository.
 3. [M6d.12](plan/m6d.12.md): the audit that closes Stage 6d.
