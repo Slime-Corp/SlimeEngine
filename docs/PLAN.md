@@ -1,8 +1,6 @@
 # Plan
 
-This file holds the current stage's status, the milestone in progress, and
-the checks by hand that wait for the owner; [`glossary.md`](glossary.md) defines a *stage* and a
-*milestone*.
+The current stage's status, the milestone in progress, and the checks by hand that wait for the owner.
 
 - The stages in progress, whole: [`stage-6d.md`](stage-6d.md), and [`stage-7.md`](stage-7.md) beside it.
 - The known debt still open: [`debt.md`](debt.md).
