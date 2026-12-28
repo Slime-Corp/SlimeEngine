@@ -51,7 +51,7 @@ change of this repository, uwui's crates included until they leave it at
   [ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
 - **A precision decided while a milestone runs** goes on the topic's page, or in a new ADR when a newcomer would question
   it; never into an older ADR's status. ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **One numbering** serves the engine's decisions and uwui's until M6d.11, in this repository.
+- **One numbering** serves the engine's decisions and uwui's, in this repository.
   ([ADR-0391](../../adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md))
 
 ### The pages of rules
@@ -93,11 +93,7 @@ change of this repository, uwui's crates included until they leave it at
   which then changes only when a crate's role or dependencies do. Until then the column stays, so that a file which several
   sessions share is not rewritten meanwhile.
   ([ADR-0299](../../adr/0299-what-an-agent-reads-before-a-crate-the-crates-status-in-its-readme-alone.md))
-- **uwui's ADRs leave,** at M6d.11, [with their numbers](../uwui/repository.md#the-decisions). Here, the code and the
-  documents go on naming them, by absolute links; `scripts/adr-index.py` takes such a link for what it is; and the README of
-  the ADRs says where the missing numbers are.
-  ([ADR-0391](../../adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md),
-  [ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
+- **uwui's ADRs stay here,** at M6d.11, [with all the others](following.md#from-the-move-on) (owner): its pages of rules alone leave.
 
 ## See also
 

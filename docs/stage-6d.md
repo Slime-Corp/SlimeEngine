@@ -5817,7 +5817,7 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   `AGENTS.md` and `docs/adr/README.md` made to follow; `scripts/check.sh`.
 - **Questions for the owner,** each found between two ADRs, to look at again before asking: a save that holds a newer version of a known type (0080, 0368), or one
   part refused (0096, 0368); Escape and a press outside for floating panels (0404); the engine's frames just in time, on winit or on uwui's layer (0271, 0309);
-  screen readers in *Hunna Wood*'s editor (0146); the power budget on the new graphics card (0193, 0335); where an ADR with rules of both sides goes at the move (0391);
+  screen readers in *Hunna Wood*'s editor (0146); the power budget on the new graphics card (0193, 0335);
   whether the engine's own backends ship their shaders compiled (0066, 0400); a stylus acting as a mouse (0318, 0353); an application's warm start, 100 or 150 ms (0190, 0192);
   a component without a look (0230, 0356); an application that refuses power saving (0190); one seat and several windows (0256, 0404); the editor's texts through translation tables
   (0207, 0284); the royalty on a game that uses the services (0214); engine code given to uwui at the port (0279, 0321); contributions to `slime-color` (0214);
@@ -5825,6 +5825,15 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
 
 ### M6d.11 — The move
 
+- **Changed by the owner on 2026-12-28,** and right over the text below where the two differ.
+  - **In two milestones.** M6d.11a, here: `uwui-types`, uwui's own colour, the editor's look out of uwui, the files that uwui's tests take from the
+    engine by their paths, and a check that uwui builds and passes its tests copied alone. M6d.11b: the extraction with its history, the exact commit,
+    the script for a change of both sides, each repository's CI.
+  - **Every ADR stays in the engine's repository,** as history: none moves, and uwui's number none. uwui leaves with its pages of rules, whose links to an ADR
+    are made absolute; a page not checked says so there too.
+  - One repository for both was looked at again and refused: uwui breaks its API for Pluto before the engine is ported
+    ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)), and of the 37 commits that touched both
+    sides from 1 to 27 December, some 32 were work of the decoupling or of the channel for agents, now done.
 - **Goal.** uwui's code lives in its repository, and the engine depends on it.
 - **When.** After [M7.2b1](stage-7.md#m72b1--steps-and-commands-alone-change-the-world), which frees
   `slime-sim` from `slime-input`, the owner's choice

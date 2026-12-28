@@ -60,19 +60,16 @@ All of it comes with M6d.11.
 
 ### The decisions
 
-- **An ADR that moves keeps its number,** for good. The first that uwui writes after the move is 5001, and the engine goes on from
-  its own next number: a number never means two decisions. uwui's index says in one sentence why its numbers jump.
-  ([ADR-0391](../../adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md))
-- **An ADR lives in one repository.** A topic moves whole, the ADRs that it supersedes with it, so that uwui's history is read
-  there alone. An old ADR whose successors fall on both sides goes to uwui. Elsewhere, an absolute link names it.
-  ([ADR-0391](../../adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md))
+- **No ADR moves** (owner). The engine's repository keeps them all, as history; uwui's pages of rules leave, and name an ADR by an absolute link. Split
+  in two, the ADRs would need two numberings and links both ways, for texts that no longer change.
+- **A page that nobody checked says so there too:** for its topic, the ADRs rule.
 - **A decision that binds both** is written in the repository whose check enforces it; the other links to it.
   ([ADR-0391](../../adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md))
 
 ## See also
 
 - [uwui's repository, licence, launch and names](public.md): what moves, and the crates' names
-- [Where a fact is written; how decisions are kept](../engine/documentation.md): the ADRs' one numbering until the move
+- [Where a fact is written; how decisions are kept](../engine/documentation.md): what becomes of the ADRs
 - [The quality bar](../engine/quality-bar.md): in which repository a budget and its benchmark live
 - [The headless compositors](../engine/compositors.md): the series that each repository keeps
 - [How the engine follows uwui](../engine/following.md), and [uwui's platforms](platforms.md)

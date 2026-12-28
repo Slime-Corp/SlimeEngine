@@ -19,6 +19,8 @@ made; and when the engine moves onto a newer uwui. For whoever changes the engin
 All of it comes at [M6d.11](../../stage-6d.md#m6d11--the-move), when uwui's code leaves this repository. Until then its crates are
 members of this workspace.
 
+- **Every ADR stays here, as history** (owner). uwui leaves with its pages of rules, which name an ADR by an absolute link. Split between the two
+  repositories, the ADRs would need two numberings and links both ways, for texts that no longer change.
 - **The engine names one exact commit of uwui,** by cargo's `rev`, written once, in the workspace's manifest. By a branch, a new game
   would be built with a uwui that the engine never tried. `scripts/check.sh` checks that every crate of uwui's takes this commit, and
   that it is on uwui's `main`, whose history is never rewritten, so that the commit can always be fetched.
