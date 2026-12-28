@@ -4,8 +4,8 @@ After the editor's port onto uwui, since it draws panels. After [M6c.6b](m6c.6b.
 
 - **Goal.** The user builds a level from a kit of prefabs found in an asset browser, cooked by the
   editor as its sources change, and `games/open-world`'s zone is made so.
-- **Crates.** `slime-editor`, `slime-cook`, `slime-assets`, `slime-render`, `uwui-render`,
-  `slime-platform`; `games/open-world`, its zone's Blender script, its tests and its save fixture.
+- **Crates.** `slime-editor`, `slime-cook`, `slime-assets`, `slime-render`,
+  `slime-platform`; `uwui-render`, in uwui's repository; `games/open-world`, its zone's Blender script, its tests and its save fixture.
 - **Delivers.**
   - The asset browser: an index of the cooker's manifest and a scan of the sources, by folder and
     kind, with a search.

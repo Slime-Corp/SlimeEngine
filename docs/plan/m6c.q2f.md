@@ -7,7 +7,7 @@ Its start says whether it waits for the editor's port onto uwui; uwui's desktop 
   at 240 Hz, and no image is drawn that the display does not show.
 - **Crates.** Those that run the editor's frames when the milestone starts, the editor moved onto uwui
   ([ADR-0190](../adr/0190-uwuis-requirements.md)).
-- **Delivers.** The rule of [uwui's desktop host](../rules/uwui/frames.md), in the place of [today's pacing](../rules/engine/frames.md),
+- **Delivers.** The rule of [uwui's desktop host](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/frames.md), in the place of [today's pacing](../rules/engine/frames.md),
   applied to the editor: its frames at the display's rate, on
   Wayland by the compositor's signal, on Windows and X11 by the refresh rate of the display that
   holds the window.
