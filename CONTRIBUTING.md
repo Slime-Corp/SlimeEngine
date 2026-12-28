@@ -630,6 +630,7 @@ script's comments say what each step checks, and why.
   is to run by hand; uwui's crates on hosted Macs.
 - **[`docs.yml`](.github/workflows/docs.yml)** runs `scripts/check.sh docs` alone, in a minute or so, for a change of Markdown files outside `crates/`. The crates' READMEs are their rustdoc, whose
   code runs as tests: a change of them runs CI whole.
+- **`all checks`**, the last job of a pull request, is the one that GitHub requires before a merge. One that failed by chance is run again: `gh run rerun <id> --failed`.
 - **A failed image test** publishes what it drew, as an artifact named `image-test-failures-…`.
 - **A Mac job "not acquired by Runner"** has not run: GitHub had no Mac free for 15 minutes. `gh run rerun <id> --failed` asks again.
 - **GitHub turns the weekly run off** after 60 days without activity; a click in the repository's Actions tab turns it on again.
