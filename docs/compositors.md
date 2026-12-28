@@ -35,9 +35,9 @@ A cell that starts with "—" is not observed: what it says comes from elsewhere
 | Fractional scale's protocol | used | used | used | used | — none |
 | Window's scale | 1.5 | 1.5 | 1.5 | 1.5 | — X11 gives no scale for an output |
 | Cursor | by shape | by shape | by shape | by shape | — X11's own cursors |
-| Clipboard | none | opened | opened | none | opened |
-| Clipboard's protocol | none | ext | ext | none | — X11's selections |
-| Clipboard round trip | nothing pasted | round trip | round trip | nothing pasted | round trip |
+| Clipboard | opened | opened | opened | none | opened |
+| Clipboard's protocol | ext | ext | ext | none | — X11's selections |
+| Clipboard round trip | round trip | round trip | round trip | nothing pasted | round trip |
 | Game minimized | at rest | draws its frames | at rest | at rest | draws its frames |
 | Agents' sessions and rest | pass | pass | pass | pass | pass |
 | uwui's host at rest | pass | pass | pass | pass | pass |
@@ -159,12 +159,11 @@ The rows:
 - **Decorations.** Mutter draws none: winit's are drawn, without a title; uwui draws its host's
   own bar there. Yuna takes the server's side of xdg-decoration and draws no bar, as a tiling
   compositor may: a window there has none.
-- **Clipboard.** Mutter gives no protocol of the clipboard's managers, nor does Yuna on an agent's
-  seat, the one that takes the series' input: the engine opens no clipboard there, and its fields
-  copy and paste nothing ([`debt.md`](debt.md)). sway and KWin give `ext_data_control_v1`, X11 its
-  selections, which uwui's desktop host uses too. On Wayland, the host reads and writes through the
-  core protocol instead, which all four give to the program that holds the keyboard
-  ([ADR-0379](adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md)).
+- **Clipboard.** Mutter gives no protocol of the clipboard's managers: the engine opens no clipboard
+  there, and its fields copy and paste nothing ([`debt.md`](debt.md)). Yuna, sway and KWin give
+  `ext_data_control_v1`, X11 its selections, which uwui's desktop host uses too. On Wayland, the
+  host reads and writes through the core protocol instead, which all four give to the program that
+  holds the keyboard ([ADR-0379](adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md)).
   Mutter alone keeps a copy once its program ended; it refuses, without a word, a second copy that
   names the same press while the first lives, which the host lets go of before.
 - **Input methods.** sway takes any program that speaks `zwp_input_method_v2`, KWin the one that its
