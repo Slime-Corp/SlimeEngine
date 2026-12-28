@@ -287,9 +287,8 @@ jobs:
   # uwui on macOS, which it is built for and not yet supported on
   # (docs/adr/0173-the-platforms-of-applications.md,
   # docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md):
-  # the tests of its crates, its desktop host with its channel for agents among them, and of the
-  # engine's one that they use; then the host's example, opened as an application on
-  # the machine's display. It draws with Metal, on the machine's paravirtual device. On
+  # the tests of its crates, its desktop host with its channel for agents among them; then the host's
+  # example, opened as an application on the machine's display. It draws with Metal, on the machine's paravirtual device. On
   # macOS 26, and each week on the oldest that uwui supports, macOS 15
   # (docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
   # uwui-render's tests are `macos-metal`'s, below, so that each job keeps within the owner's 20 minutes.

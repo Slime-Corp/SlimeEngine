@@ -8,7 +8,8 @@ The move itself: uwui's crates already build and pass their tests without a file
   - The history of uwui's files filtered from a clone by `git filter-repo`, following their former paths, merged into uwui's repository: checked for personal data,
     authored by the owner's identity alone, under MIT OR Apache-2.0 ([ADR-0214](../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)).
     The prototype's branch, `e1c-prototype`, goes with it: Stage 1 takes from it.
-  - uwui's pages of rules, `docs/rules/uwui/`, whose links to an ADR are made absolute; a page not checked says so there too. The three
+  - uwui's pages of rules, `docs/rules/uwui/`, whose links to an ADR are made absolute, as those to the engine's pages, to its debt and to its plan, a hundred or so,
+    and those of the crates' READMEs, 156 to `docs/`, which their rustdoc shows; a page not checked says so there too. The three
     [topics of uwui without a page](../adr/README.md#topics-without-a-page) are written first, from their ADRs and the code. **Every ADR stays in the engine's
     repository,** as history. What is uwui's in `docs/plan/` too: [M6d.10b](m6d.10b.md), [M6d.7d3](m6d.7d3.md), [M6d.7d4](m6d.7d4.md).
   - uwui's CI on Linux, Windows and macOS on Apple's chips, and its builds for the web and Android
@@ -34,7 +35,8 @@ The move itself: uwui's crates already build and pass their tests without a file
   - What uwui's crates take from the root of this repository: their lines of `.gitattributes`, without which a checkout on Windows changes bytes that tests compare;
     from `flake.nix`, lavapipe, Vulkan's layers, the shell `.#web` and the `SLIME_*` variables that uwui's tests read; `clippy.toml`; `scripts/fetch-dxc.sh`.
   - What stays here and names uwui's files: `scripts/compile-times.sh`, which edits `crates/uwui-types/src/lib.rs`; in `ci.yml`, the licences of
-    `crates/uwui/tests/fonts` and the program `application.exe`, shipped in the Windows artifact; `scripts/check.sh`'s part `uwui`, and its job, which end.
+    `crates/uwui/tests/fonts` and the program `application.exe`, shipped in the Windows artifact; the steps that name uwui's crates in every part of `scripts/check.sh`, some 90 lines, and
+    in `ci.yml`'s jobs of Windows and macOS: they leave with it, and the part `uwui` and its job end.
   - uwui's files removed here, and every document updated.
 - **To put to the owner.** Where a fix that the engine needs before its port is written. Proposed: a branch of uwui's at the move's commit, though ADR-0276 follows
   `main` alone.

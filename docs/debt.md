@@ -1167,7 +1167,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Its panels keep the size that they open at, their content scrolling, where egui's fitted theirs.
   It holds its interface's tables of shortcuts, which a game's interface would share.
   A game loses F6 while its interface shows a root that holds an element that can take the focus, and F6 gives a panel's bar the focus first.
-  Its look, the editor's, is built into the program: its themes are files of `uwui`, read as the program starts, not from the disk while it runs.
+  Its look, the editor's, is built into the program: its themes are files of `slime-look`, read as the program starts, not from the disk while it runs.
   No check of CI runs a screen reader on it.
 - **Screen readers** ([ADR-0146](adr/0146-screen-readers.md), [ADR-0397](adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md)).
   No check of CI runs a screen reader itself.
@@ -1407,6 +1407,10 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   It asks a read while 600 steps run, and checks that the read is answered first: where the server is late to send it, the steps have all run (`crates/slime-mcp/tests/edit.rs`).
   On 2026-12-24, at a load of about 30 on 16 threads, 1 run of 11 failed so on `809dd453`, and 1 of 18 on the milestone after it.
   Followed at M6d.12: the read sent once the game says that its steps started.
+- **`slime-app`'s test of a second signal fails now and then on a loaded machine.**
+  `a_second_signal_ends_a_stuck_process_at_once` (`crates/slime-app/tests/signals.rs`) sends its first signal once the program says that it is ready, in `start`, before the first frame that blocks: one that comes between the two ends the run cleanly.
+  On 2026-12-28 it failed so once in `scripts/check.sh headless`, then 1 run of 240, 40 at a time.
+  Followed at M6d.12: the program tells that its first frame began, and the signal waits for it.
 - **An agent's levels have limits** ([ADR-0343](adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md), [ADR-0360](adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)).
   A lowering and a detach hold by the names that an agent gives, as a refusal does: the token's holder comes back under another name at the token's level.
   Two sessions of one name are one agent to the game that an editor plays: what the person takes away from one in the editor's mark is taken from both there.

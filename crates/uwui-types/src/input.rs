@@ -205,8 +205,8 @@ for_each_named_key!(named_key_enum);
 /// The modifier keys held, as a whole: each is held when either of its keys, left or right, is
 /// down, or a key that the keyboard layout turns into it. AltGr counts as neither Control nor Alt.
 ///
-/// A shortcut such as Ctrl+S is a press of S while the modifiers last reported (by
-/// `slime_platform::Event::ModifiersChanged`) hold Control.
+/// A shortcut such as Ctrl+S is a press of S while the modifiers that the host last reported hold
+/// Control.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Modifiers {
