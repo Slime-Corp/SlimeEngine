@@ -21,7 +21,7 @@ use slime_reflect::Reflect;
 use slime_serialize::Mode;
 
 use crate::editor::EditError;
-use crate::level::write_over;
+use crate::level::{directory_of, holds, within, write_over};
 
 /// The version of the record's format, its first key.
 const VERSION: u64 = 1;
@@ -187,7 +187,7 @@ pub(crate) fn save(
 /// another program changed it since. [`EditError::Io`] when the record or a file cannot be read.
 pub(crate) fn finish(level: &Path, guard: Guard<'_>) -> Result<Finished, EditError> {
     let record = slime_cook::scan::saving_path(level);
-    let Some(text) = text_of(&record)? else {
+    let Some(text) = text_of_record(&record)? else {
         return Ok(Finished::default());
     };
     let wrong = |reason: String| EditError::Record {
@@ -221,7 +221,7 @@ pub(crate) fn finish(level: &Path, guard: Guard<'_>) -> Result<Finished, EditErr
 /// As [`finish`], but for a file that another program changed.
 pub(crate) fn give_up(level: &Path, guard: Guard<'_>) -> Result<GivenUp, EditError> {
     let record = slime_cook::scan::saving_path(level);
-    let Some(text) = text_of(&record)? else {
+    let Some(text) = text_of_record(&record)? else {
         return Ok(GivenUp::default());
     };
     let changes = changes_of(&record, &text).map_err(|reason| EditError::Record {
@@ -343,7 +343,7 @@ fn record_of(record: &Path, changes: &[Change]) -> io::Result<String> {
     for change in changes {
         let path = from_beside(record, &change.file)?;
         // Refused now rather than once the record is there, which could then not be followed.
-        of_a_level(&path).map_err(io::Error::other)?;
+        file_of_level(record, &path).map_err(io::Error::other)?;
         written += &entry("file", &File { path })?;
         for (name, text) in [("before", &change.before), ("after", &change.after)] {
             if let Some(text) = text {
@@ -384,7 +384,6 @@ fn changes_of(record: &Path, text: &str) -> Result<Vec<Change>, String> {
     }
     let (Start { files, .. }, _) =
         slime_serialize::read_as(start, Mode::Strict).map_err(|error| unread(&error))?;
-    let directory = record.parent().unwrap_or(Path::new(""));
     let mut changes: Vec<Change> = Vec::new();
     for entry in entries {
         let (name, body) = entry.split_once('\n').unwrap_or((entry, ""));
@@ -392,9 +391,12 @@ fn changes_of(record: &Path, text: &str) -> Result<Vec<Change>, String> {
         if name == "file" {
             let (File { path }, _) =
                 slime_serialize::read_as(body, Mode::Strict).map_err(|error| unread(&error))?;
-            of_a_level(&path)?;
             changes.push(Change {
-                file: directory.join(path),
+                file: file_of_level(record, &path).map_err(|reason| {
+                    format!(
+                        "{reason}. The level opens as its files are once the record is moved away"
+                    )
+                })?,
                 before: None,
                 after: None,
             });
@@ -419,17 +421,32 @@ fn changes_of(record: &Path, text: &str) -> Result<Vec<Change>, String> {
     Ok(changes)
 }
 
-/// Refuses the path `path` of a record that is not of a scene file or a metadata file of one, from
-/// the record's directory. A record comes with a folder, which anyone may have made: it writes a
-/// level's files, and no other.
-fn of_a_level(path: &str) -> Result<(), String> {
+/// The file at `path` in the record `record`, or why there is none: a record comes with a folder,
+/// which anyone may have made, so it writes a level's files, scene files and metadata files of one,
+/// within the record's directory, and no other.
+fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
     let level_s = path.ends_with(".scene") || path.ends_with(".scene.meta");
-    let mut parts = Path::new(path).components();
-    let relative = parts.all(|part| matches!(part, Component::Normal(_) | Component::ParentDir));
-    if level_s && relative {
-        return Ok(());
+    if level_s && within(directory_of(record), path) {
+        return Ok(record.parent().unwrap_or(Path::new("")).join(path));
     }
-    Err(format!("`{path}` is not a file of a level"))
+    Err(format!(
+        "`{path}` is not a file of a level, within its directory"
+    ))
+}
+
+/// The text of the record `record`, none if it is not there. It comes with the level's folder: one
+/// that is a link out of it is not read.
+fn text_of_record(record: &Path) -> Result<Option<String>, EditError> {
+    if holds(directory_of(record), record) {
+        return text_of(record);
+    }
+    Err(EditError::Record {
+        record: record.to_owned(),
+        reason:
+            "it is a link that leads out of the level's directory. The level opens as its files \
+                 are once the record is moved away"
+                .to_owned(),
+    })
 }
 
 /// The path of `file` from the directory of `beside`, with `/`.
@@ -698,6 +715,9 @@ mod tests {
             ),
             (file("/etc/yard.scene"), "not a file of a level"),
             (file("../.profile"), "not a file of a level"),
+            (file("yard.toml"), "not a file of a level"),
+            (file("../yard.scene"), "not a file of a level"),
+            (file("parts/../../yard.scene"), "not a file of a level"),
         ] {
             fs::write(level.record(), &text).expect("written");
             let error = finish(&level.file(), &mut free).expect_err("refused");
@@ -815,7 +835,11 @@ mod tests {
     fn a_file_that_a_record_cannot_name_is_refused_before_it_is_written() {
         let level = Level::new("unnamed");
         let mut changes = level.changes.clone();
-        for file in [level.directory.join("yard.toml"), "/elsewhere.scene".into()] {
+        for file in [
+            level.directory.join("yard.toml"),
+            level.directory.join("../elsewhere.scene"),
+            "/elsewhere.scene".into(),
+        ] {
             changes[1].file = file;
             save(&level.file(), &changes, &mut free).expect_err("refused");
             assert!(!level.record().exists());

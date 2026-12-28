@@ -116,15 +116,20 @@ impl Journal {
     }
 
     /// Forces what the journal holds to the disk: before a save of several files, so that a crash
-    /// of the system does not leave files that hold steps which the journal lost.
+    /// of the system does not leave files that hold steps which the journal lost. Refused once a
+    /// write failed: the files would hold the step that the journal lacks.
     pub(crate) fn sync(&self) -> Result<(), EditError> {
-        let path = self.held.path();
-        self.file
-            .sync_data()
-            .map_err(|error| EditError::JournalFile {
-                path: path.to_owned(),
-                error,
-            })
+        let synced = if self.torn {
+            Err(io::Error::other(
+                "it lacks a step that could not be written there",
+            ))
+        } else {
+            self.file.sync_data()
+        };
+        synced.map_err(|error| EditError::JournalFile {
+            path: self.held.path().to_owned(),
+            error,
+        })
     }
 
     /// A page of the journal from `cursor`, none for its start, bounded by `page`'s bytes and
@@ -902,6 +907,9 @@ mod tests {
             .open(&path)
             .expect("the journal");
         assert!(journal.add("# undo\n").is_err(), "nothing more");
+        // A save would put in the level's files a step that the journal lacks.
+        let error = journal.sync().expect_err("no save rests on it");
+        assert!(matches!(error, EditError::JournalFile { .. }), "{error}");
         assert_eq!(fs::read_to_string(&path).expect("read"), "# level\n");
         let fault = journal
             .page(None, page, &mut || false)

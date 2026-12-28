@@ -64,8 +64,8 @@ tells how game time stands to a connection that subscribed to it. Only programs 
   persistent identities, values given and answered as text in the engine's notation, which the
   game reads with its types: a tool needs none of them.
 - `Request::asks` and `Edit::asks` give the level that each request asks: those that read, *look*;
-  those that change something, *act*; `play/save`, `play/load` and `play/minimize`, *everything*,
-  which only the tool that started the game has
+  those that change something, *act*; `play/save`, `play/load`, `play/minimize` and
+  `play/limit_agent`, *everything*, which only the tool that started the game has
   ([ADR-0343](../../docs/adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md)).
   `play/limit_agent` takes away from an agent, by its names, its right to act or its place
   (`AgentLimit`): an editor asks it of the game that it plays, which takes it from the tool that
@@ -149,8 +149,9 @@ game.join().expect("the game answered");
   at the core's level, as uwui's MCP library does, sends with `Client::send_call`, a method and its
   JSON, and reads the answer as the core read it with `Pending::wait_outcome`;
   `Pending::canceller` gives what cancels the request from another thread while one waits for it
-  (`Canceller`). The interface's requests go that way alone: `Client::send` refuses
-  `Request::Interface`, whose reply's JSON may read as one of the game's own. `Client::refused`
+  (`Canceller`). The requests of uwui's families go that way alone: `Client::send`
+  refuses `Request::Interface` and `Request::Actions`, whose replies' JSON may read as one of the
+  game's own. `Client::refused`
   gives the families that the game does not serve, as its welcome said, and `why` writes a failure
   and its causes on one line, as a tool tells them. `Client::connect_with` hands each event and the
   connection's end to a function of the tool's, on the client's own thread, and

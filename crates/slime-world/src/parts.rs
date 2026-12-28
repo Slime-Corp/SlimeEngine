@@ -280,6 +280,7 @@ impl World {
             if let Some(asset) = &mut back.asset {
                 asset.path = Some(path.to_owned());
             }
+            self.next_tick();
             return Ok(());
         }
         let hex = format!("{:032x}", scene.as_u128());
@@ -306,6 +307,7 @@ impl World {
             }),
             gone: false,
         });
+        self.next_tick();
         Ok(())
     }
 
@@ -344,6 +346,7 @@ impl World {
         }
         let level = self.scenes.get_mut(key).expect("found above");
         level.parts[number as usize - 1].gone = true;
+        self.next_tick();
         Ok((scene, path))
     }
 }
