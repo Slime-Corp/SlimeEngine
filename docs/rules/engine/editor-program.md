@@ -39,7 +39,7 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
 ## Operations
 
 - **What the menus, the shortcuts, the palette, the toolbar and agents run is an *operation*,** by its name, `file.save`. One
-  table, in the core, holds them all (`Operation`), each declared as [an action of uwui](../../adr/README.md#topics-without-a-page) is. So a new one
+  table, in the core, holds them all (`Operation`), each declared as [an action of uwui](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md) is. So a new one
   reaches agents without a new tool.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md),
   [ADR-0382](../../adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md))

@@ -45,7 +45,7 @@ a milestone that touches one checks its page first, ADRs in hand, then takes awa
   [uwui/start](uwui/start.md), [uwui/state](uwui/state.md), [uwui/styles](uwui/styles.md), [uwui/targets](uwui/targets.md),
   [uwui/text](uwui/text.md), [uwui/themes](uwui/themes.md), [uwui/tree](uwui/tree.md), [uwui/windows-bar](uwui/windows-bar.md),
   [uwui/windows-input](uwui/windows-input.md), [uwui/windows](uwui/windows.md), [uwui/yuna](uwui/yuna.md), [uwui/yuna-failures](uwui/yuna-failures.md).
-- Not written, where the [ADRs of these topics](../adr/README.md#topics-without-a-page) still rule: uwui/actions, uwui/agent-acts, uwui/widgets.
+- In uwui's repository alone: [actions](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md), [agent-acts](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-acts.md), [widgets](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md).
 
 ## Writing a page
 

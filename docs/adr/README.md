@@ -14,11 +14,9 @@ An ADR's links to a document that has changed since point to it as it was on 202
 
 ## Topics without a page
 
-| Page to write | ADRs that rule meanwhile |
-|---|---|
-| uwui/widgets: a widget, uwui's or a program's | [0148](0148-widgets.md), [0151](0151-rich-widgets.md), [0152](0152-the-dev-overlay-on-the-engines-interface.md), [0158](0158-the-viewport.md), [0167](0167-the-hierarchy.md), [0168](0168-rearranging-the-hierarchy.md), [0283](0283-uwuis-widgets-and-a-programs-on-one-public-path.md), [0294](0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md), [0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) |
-| uwui/actions: actions declared once | [0213](0213-uwuis-reach-its-lead-its-themes-and-agents.md), [0293](0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md), [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md), [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md), [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) |
-| uwui/agent-acts: what an agent's act may do beside a person | [0377](0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md), [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md), [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md), [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) |
+None. Three of uwui's have theirs in its repository alone, written on 2026-12-28: [widgets](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md),
+[actions declared once](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md) and
+[what an agent's act may do beside a person](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-acts.md).
 
 ## Index
 

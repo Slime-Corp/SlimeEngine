@@ -47,4 +47,4 @@ and `scene`.
 
 - [The engine, a host of uwui](engine-host.md): how an interface receives events and is drawn
 - [The engine's colours](colour.md): what the picker of colours will convert
-- [Fields and secrets](../uwui/fields.md), [A widget](../../adr/README.md#topics-without-a-page): the numbers, lists and colour wells that the panels use
+- [Fields and secrets](../uwui/fields.md), [A widget](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md): the numbers, lists and colour wells that the panels use
