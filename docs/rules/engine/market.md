@@ -9,8 +9,8 @@ are named and measured, by how much the engine leads them, and what people judge
 is the one of that rank in which anyone can build a scene. [The quality bar](../../quality-bar.md) names them all
 and holds the figures. None is measured beside the engine yet.
 
-- **A game or an engine is named as a bench alone,** in the roadmap's [rivals](../../ROADMAP.md#rivals) and in [the measurements](../../measurements.md),
-  with its version, its settings and the date. Never as an inspiration: nothing about a game of the owner's names another
+- **A game is named as a bench alone,** in the roadmap's [rivals](../../ROADMAP.md#rivals) and in [the measurements](../../measurements.md),
+  with its version, its settings and the date; an engine, wherever this one is compared with it. Never as an inspiration: nothing about a game of the owner's names another
   game. ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
 - **Each measure on the owner's games and account waits for the owner's consent.**
   ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))

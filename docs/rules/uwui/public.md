@@ -53,7 +53,7 @@ lives, on which terms, what its crates are called, and what waits for its *publi
 ### At the move, M6d.11
 
 - **uwui's files leave with their history,** filtered from a clone, their former paths followed, and joined to its repository in one
-  merge. The logo, uwui's ADRs, its terms of the glossary, its architecture and its guide for contributors go with them.
+  merge. The logo, its pages of rules, its architecture and its guide for contributors go with them.
   ([ADR-0181](../../adr/0181-uwuis-scope.md), [ADR-0197](../../adr/0197-uwuis-repository-public-from-now.md))
 - **The canvas's shadows are checked against vello's,** the renderer whose computation they follow: if their code derives from it, it
   keeps vello's notice. ([ADR-0181](../../adr/0181-uwuis-scope.md))

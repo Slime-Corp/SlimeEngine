@@ -56,8 +56,8 @@ the checks also compile for Windows from Linux. Tests draw on lavapipe, a Vulkan
 - Every `unsafe` block has a `// SAFETY:` comment; the first of a crate waits for the owner.
 - A fact has one home: a public item's contract in its rustdoc, a rule on its page, a crate's role in its README. Elsewhere, a sentence and a link, without the figure.
 - Write for a competent Rust developer new to the project: plain words, each coined term explained where it is used, no past session nor conversation.
-- **Never name a game as an inspiration,** nor tell the story, the characters or the world of the owner's games. Games and engines are named only as benches of measure, in the roadmap's [rivals](docs/ROADMAP.md#rivals)
-  and `docs/measurements.md`, with version, settings and date.
+- **Never name a game as an inspiration,** nor tell the story, the characters or the world of the owner's games. A game is named only as a bench of measure, in the roadmap's [rivals](docs/ROADMAP.md#rivals)
+  and `docs/measurements.md`, with version, settings and date; an engine, wherever it is compared with.
 - A change that users see adds a fragment to `changelog.d/`.
 
 ## Done

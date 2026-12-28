@@ -6,7 +6,8 @@
 
 Those too long when the check came are in scripts/lengths.txt, each with its length, which may only fall: a file listed that grows is
 refused, and one that shrank has its line lowered, by `--write`, in the same change. `--write` never raises a length nor adds one. A
-function that moves to another file, or a file renamed, has its line moved by hand, its length not raised.
+function that moves to another file, or a file renamed, has its line moved by hand, its length not raised: the review looks at any other
+line raised or added, which nothing here can tell from a move.
 
 A length bounds a size. It does not say that a cut is good: a file cut in two that must be read together is no shorter. Review does.
 """
@@ -14,6 +15,7 @@ A length bounds a size. It does not say that a cut is good: a file cut in two th
 import re
 import subprocess
 import sys
+from itertools import zip_longest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +30,7 @@ TOKEN = re.compile(
       | (?P<raw>\b[bc]?r(?P<hashes>\#*)"(?s:.*?)"(?P=hashes))
       | (?P<text>\b[bc]?"(?:[^"\\]|\\(?s:.))*"|"(?:[^"\\]|\\(?s:.))*")
       | (?P<char>'(?:[^'\\\n]|\\(?:u\{[^}]*\}|x..|.))')
-      | (?P<test>\#\[cfg\(test\)\])
+      | (?P<test>\#\[cfg\((?:test\)|all\((?:[^()\]]*,\s*)?test\b[^\]]*)\])
       | (?P<fn>\bfn\s+(?P<name>\w+))
       | (?P<mark>[{}();\[\]])""",
     re.X,
@@ -97,7 +99,7 @@ def lengths(text):
 
 
 def too_long(root):
-    """What is too long in the repository `root`: `{(path, function or ""): lines}`, the longest of the functions of one name."""
+    """What is too long in the repository `root`: `{(path, function or ""): lines}`, a list for the functions of one name, the longest first."""
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.rs"],
                             cwd=root, capture_output=True, check=True, text=True).stdout
     found = {}
@@ -106,11 +108,11 @@ def too_long(root):
             continue
         lines, functions = lengths((root / path).read_text(encoding="utf-8"))
         if lines > MOST_OF_FILE:
-            found[path, ""] = lines
+            found[path, ""] = [lines]
         for name, lines in functions:
             if lines > MOST_OF_FUNCTION:
-                found[path, name] = max(lines, found.get((path, name), 0))
-    return found
+                found.setdefault((path, name), []).append(lines)
+    return {key: sorted(lines, reverse=True) for key, lines in found.items()}
 
 
 def read(text):
@@ -118,8 +120,8 @@ def read(text):
     for line in text.splitlines():
         if line and not line.startswith("#"):
             lines, path, *function = line.split()
-            listed[path, function[0] if function else ""] = int(lines)
-    return listed
+            listed.setdefault((path, function[0] if function else ""), []).append(int(lines))
+    return {key: sorted(lines, reverse=True) for key, lines in listed.items()}
 
 
 def written(listed):
@@ -127,7 +129,8 @@ def written(listed):
         "# The Rust files and functions too long when scripts/lengths.py came, with their lengths in lines, which may only fall.",
         "# `scripts/lengths.py --write` lowers them. No line is added, but for one that follows what moved.",
     ]
-    return "\n".join(head + [f"{lines} {path} {name}".rstrip() for (path, name), lines in sorted(listed.items())]) + "\n"
+    lines = [f"{one} {path} {name}".rstrip() for (path, name), each in sorted(listed.items()) for one in each]
+    return "\n".join(head + lines) + "\n"
 
 
 def named(path, function):
@@ -135,22 +138,22 @@ def named(path, function):
 
 
 def problems(found, listed):
-    for key, lines in sorted(found.items()):
+    for key in sorted(found.keys() | listed.keys()):
         most = MOST_OF_FUNCTION if key[1] else MOST_OF_FILE
-        if key not in listed:
-            yield f"{named(*key)} has {lines} lines, tests left out, more than {most}: cut it by responsibility"
-        elif lines > listed[key]:
-            yield f"{named(*key)} grew from {listed[key]} to {lines} lines, and is too long already: put what is new elsewhere, or cut it"
-    for key, lines in sorted(listed.items()):
-        if found.get(key, 0) < lines:
-            yield f"{named(*key)} is shorter than {LISTED} says, {lines} lines: run scripts/lengths.py --write"
+        for lines, before in zip_longest(found.get(key, []), listed.get(key, []), fillvalue=0):
+            if not before:
+                yield f"{named(*key)} has {lines} lines, tests left out, more than {most}: cut it by responsibility"
+            elif lines > before:
+                yield f"{named(*key)} grew from {before} to {lines} lines, and is too long already: put what is new elsewhere, or cut it"
+            elif lines < before:
+                yield f"{named(*key)} is shorter than {LISTED} says, {before} lines: run scripts/lengths.py --write"
 
 
 def main():
     found = too_long(ROOT)
     listed = read((ROOT / LISTED).read_text(encoding="utf-8"))
     if sys.argv[1:] == ["--write"]:
-        kept = {key: min(lines, found[key]) for key, lines in listed.items() if key in found}
+        kept = {key: [min(pair) for pair in zip(lines, found[key])] for key, lines in listed.items() if key in found}
         (ROOT / LISTED).write_text(written(kept), encoding="utf-8")
         listed = kept
     elif sys.argv[1:]:

@@ -12,7 +12,7 @@ the same inputs at the same times give the same world at any number of images a 
 machine. Two things follow the images still: a frame longer than the steps that it may run, whose late
 ones are dropped, and when a pause, a speed or a command acts, between two frames' steps. Between
 machines, and for a run recorded and played again, the rest of the contract comes with M7.2b2 and
-M7.2b3 ([`stage-7.md`](../../docs/PLAN.md)).
+M7.2b3 ([the plan](../../docs/PLAN.md)).
 
 ## Role
 

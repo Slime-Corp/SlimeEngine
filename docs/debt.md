@@ -650,7 +650,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   ADR-0089 orders the remedies, inside the world: typed components copied rather than made from values, identities that share their parts, scenes prepared on another thread.
 - **A world written back writes what it holds of what spawning set aside** (ADR-0092).
   A reference, or a parent, that a scene file wrote into a placement whose prefab no longer had its entity is written as the world holds it, no entity or the root: what it named is lost, as a save loses it.
-  M6c.6a3 keeps the text ([`stage-6c.md`](plan/m6c.6a2b.md)).
+  M6c.6a3 keeps the text ([its plan](plan/m6c.6a3.md)).
 - **The place of an entity inside its prefab cannot be changed by the file that places it** (ADR-0092, [ADR-0362](adr/0362-levels-of-several-files.md)).
   An entity of a placement moved, or put in another order, while a world runs is written at its prefab's place, and reported.
   What the level put under it may so come in another order once read again, or under the root if its place is removed, without a report of its own.
@@ -1483,4 +1483,4 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
   An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.12.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md), [Stage 7](plan/m7.12.md)).
 - **`uwui-channel` does not warn of a closed public enumeration,** as the [rule on uwui's errors](rules/uwui/errors.md) asks and its other crates do: `#![warn(clippy::exhaustive_enums)]` is missing from `crates/uwui-channel/src/lib.rs`.
   `Notice`, which `Client::connect_with` hands out, is closed there without saying why.
-  Followed before uwui's crates move to their own repository.
+  Followed by [M6d.11a](plan/m6d.11a.md).

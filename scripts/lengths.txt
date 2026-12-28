@@ -42,12 +42,15 @@
 132 crates/slime-render/src/renderer.rs build_frame
 206 crates/slime-render/src/renderer.rs declare_frame
 267 crates/slime-render/src/renderer.rs new
+232 crates/slime-render/src/renderer.rs new
+176 crates/slime-render/src/renderer.rs new
 635 crates/slime-render/src/renderer.rs prepare
 239 crates/slime-render/src/renderer.rs record
 128 crates/slime-render/src/renderer.rs render
 1164 crates/slime-serialize/src/compose.rs
 116 crates/slime-serialize/src/document.rs fields
 196 crates/slime-serialize/src/document.rs value
+125 crates/slime-serialize/src/document.rs value
 110 crates/slime-world-render/src/lib.rs build
 1120 crates/slime-world/src/command.rs
 157 crates/slime-world/src/command.rs apply
@@ -61,7 +64,7 @@
 225 crates/slime-world/src/document.rs read_layout
 137 crates/slime-world/src/document.rs save
 103 crates/slime-world/src/document.rs spawn_what_ran
-1060 crates/slime-world/src/library.rs
+1023 crates/slime-world/src/library.rs
 1782 crates/slime-world/src/scene_file.rs
 156 crates/slime-world/src/scene_file.rs layout
 141 crates/slime-world/src/scene_file.rs outline
@@ -112,7 +115,7 @@
 113 crates/uwui/src/theme.rs read_by
 133 crates/uwui/src/theme/values.rs read
 109 crates/uwui/src/theme/values.rs resolve
-3506 crates/uwui/src/tree.rs
+3496 crates/uwui/src/tree.rs
 113 crates/uwui/src/tree.rs frame
 121 crates/uwui/src/tree.rs place
 116 crates/uwui/src/tree.rs restyle

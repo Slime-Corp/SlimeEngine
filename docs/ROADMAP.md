@@ -174,7 +174,7 @@ that bring it, in [`plan/`](plan/); [`PLAN.md`](PLAN.md) gives their order. Befo
 - Physics', sound's and animation's criteria ([quality bar](quality-bar.md)), their figures set by the design session (ADR-0372), measured against Unreal's on the scenes rebuilt alike (ADR-0215) **[M7.16]**
 - Games get the registry of operations that the editor has, and input actions that tester agents drive (ADR-0220); agents send mouse, gamepad and text, record images in sequence and sound, and read a trace (ADR-0349) **[M7.15]**
 - Several saves, and checkpoints, that a game offers (ADR-0081, ADR-0350); a game suspended, or its surface lost, a normal state (ADR-0350) **[M7.6]**
-- Each system with its format, its preview in the editor, its tools for agents and its check (ADR-0349) **[each, previews M7.12]**
+- Each system with its format, its preview in the editor, its tools for agents and its check (ADR-0349); an example that runs and a short page, both checked, for the agents that use it (the owner, 2026-12-28) **[each, previews M7.12]**
 - The editor's named layouts, one for each kind of work, and the view's modes, once there are two of each (ADR-0374) **[M7.12]**
 - The simulation on every core in a fixed order, replayed bit for bit on every system, checked in CI by a hash of the world at each step (ADR-0366); time and random numbers from the engine, seeded (ADR-0208); the world's hour, apart from the count of steps, kept in saves, which may leap (ADR-0352) **[M7.2b2, M7.6]**
 - Rewinding while a game is played in a development build: its last seconds kept, stepped frame by frame, each value read (ADR-0209); in a shipped game, a return to a past step, exact and within a budget (ADR-0350) **[M7.6]**

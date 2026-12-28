@@ -52,7 +52,7 @@ All of it comes with M6d.11.
 ### The documents
 
 - **The other documents follow their code:** the parts that speak of uwui's crates in `ARCHITECTURE.md`, `debt.md`,
-  `glossary.md`, `dependencies.md` and `CONTRIBUTING.md` leave with them. A term or a dependency that both use is written in both.
+  `dependencies.md` and `CONTRIBUTING.md` leave with them. A dependency that both use is written in both.
   ([ADR-0396](../../adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md))
 - **uwui's roadmap** loses its account of Stage 6d, and gains [the scenarios of architecture](../../quality-bar.md#architecture-and-stability) that
   judge uwui's code.

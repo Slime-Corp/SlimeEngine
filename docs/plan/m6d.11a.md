@@ -9,7 +9,7 @@ First half of the move of uwui to [its repository](https://github.com/Slime-Corp
   - uwui's own `Color`, closed, in place of `LinearColor` and of the token's kind `theme::Color`, OKLCH moved into it, no image changed
     ([ADR-0392](../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md)). `slime-color` stays in the engine, which converts at its bridge
     ([ADR-0296](../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md)).
-  - `uwui-channel` renamed `uwui-agent-channel` ([ADR-0408](../adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)).
+  - `uwui-channel` warned of its closed public enumerations, as [the debt](../debt.md) says, then renamed `uwui-agent-channel` ([ADR-0408](../adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)).
   - The editor's look, `uwui::look` and the feature `editor-look`, in a crate of the engine's, which the editor, the dev overlay, the benchmarks and the examples
     name; uwui's tests and its desktop host's example take a small style sheet of their own
     ([ADR-0356](../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md)).

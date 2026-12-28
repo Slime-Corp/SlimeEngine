@@ -29,6 +29,7 @@ Second half of the move, after [M6d.11a](m6d.11a.md).
     example of the engine's; `screen-reader-check.sh`, with its Python half, in both.
   - uwui's `AGENTS.md`, by the nine points of [ADR-0396](../adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md), and its parts of
     `ARCHITECTURE.md`, `debt.md`, `dependencies.md` and `CONTRIBUTING.md`.
+  - uwui's roadmap without its account of Stage 6d ([its page](../rules/uwui/repository.md)).
   - uwui's files removed here, and every document updated.
 - **To put to the owner.** Where a fix that the engine needs before its port is written. Proposed: a branch of uwui's at the move's commit, though ADR-0276 follows
   `main` alone.

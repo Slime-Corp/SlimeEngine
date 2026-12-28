@@ -35,6 +35,8 @@ class Lengths(unittest.TestCase):
             "#[cfg(test)]\nmod tests;\n"
             "#[cfg(test)]\nmod more {\n    #[cfg(test)]\n    fn b() {\n    }\n}\n"
             "#[cfg(test)]\nfn c() {\n}\n"
+            "#[cfg(all(test, unix))]\nmod linked {\n}\n"
+            "#[cfg(all(feature = \"x\", test))]\nmod other {\n}\n"
             "struct E {\n    #[cfg(test)]\n    seen: u32,\n}\n"
             "fn d() {}\n"
         )
@@ -47,17 +49,20 @@ class Lengths(unittest.TestCase):
             for name in ["src/long.rs", "src/long_tests.rs", "src/part/tests.rs", "tests/long.rs"]:
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text("fn f() {\n" + "\n" * 1000 + "}\n")
-            self.assertEqual(lengths.too_long(root), {("src/long.rs", ""): 1002, ("src/long.rs", "f"): 1002})
+            self.assertEqual(lengths.too_long(root), {("src/long.rs", ""): [1002], ("src/long.rs", "f"): [1002]})
 
     def test_a_length_listed_may_only_fall(self):
-        listed = lengths.read("# why\n1200 a.rs\n150 a.rs f\n")
+        listed = lengths.read("# why\n1200 a.rs\n120 a.rs f\n150 a.rs f\n")
         self.assertEqual(lengths.read(lengths.written(listed)), listed)
         said = lambda found: list(lengths.problems(found, listed))
         self.assertEqual(said(dict(listed)), [])
-        self.assertIn("grew from 1200 to 1201", said({**listed, ("a.rs", ""): 1201})[0])
-        self.assertIn("--write", said({**listed, ("a.rs", "f"): 149})[0])
-        self.assertIn("--write", said({("a.rs", ""): 1200})[0])
-        self.assertIn("more than 100", said({**listed, ("b.rs", "g"): 101})[0])
+        self.assertIn("grew from 1200 to 1201", said({**listed, ("a.rs", ""): [1201]})[0])
+        self.assertIn("--write", said({**listed, ("a.rs", "f"): [149, 120]})[0])
+        self.assertIn("--write", said({("a.rs", ""): [1200]})[0])
+        # Each function of a name for itself.
+        self.assertIn("grew from 120 to 130", said({**listed, ("a.rs", "f"): [150, 130]})[0])
+        self.assertIn("more than 100", said({**listed, ("a.rs", "f"): [150, 120, 101]})[0])
+        self.assertIn("more than 100", said({**listed, ("b.rs", "g"): [101]})[0])
 
 
 if __name__ == "__main__":

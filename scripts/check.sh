@@ -123,10 +123,23 @@ if [ "$part" = --fast ]; then
     step "The unit tests of the packages changed since the last commit"
     packages=$(changed_packages)
     if [ -n "$packages" ]; then
-        # A package has a library, programs, or both: named by `--lib`, one without a library fails.
-        mapfile -t packages <<< "$packages"
-        echo "${packages[*]}"
-        cargo test --locked "${packages[@]/#/--package=}" --lib --bins
+        echo "${packages//$'\n'/ }"
+        # A library, programs, or both: cargo fails on `--lib` where no package asked has a library.
+        mapfile -t targets < <(cargo metadata --no-deps --format-version 1 --locked | python3 -I -c '
+import json, sys
+changed, kinds = set(sys.argv[1:]), set()
+for package in json.load(sys.stdin)["packages"]:
+    held = {kind for target in package["targets"] if target["test"] for kind in target["kind"]}
+    held = {"--bins" if kind == "bin" else "--lib" for kind in held if kind == "bin" or kind.endswith("lib") or kind == "proc-macro"}
+    if package["name"] in changed and held:
+        kinds |= held
+        print("--package=" + package["name"])
+print("\n".join(sorted(kinds)))' $packages)
+        if [ -n "${targets[*]}" ]; then
+            cargo test --locked "${targets[@]}"
+        else
+            echo "no library nor program among them"
+        fi
     else
         echo "none is changed"
     fi
@@ -1049,7 +1062,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, rustdoc, cargo deny, the integration tests, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles and web run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles and web run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac

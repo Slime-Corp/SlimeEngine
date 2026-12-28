@@ -29,6 +29,7 @@ class Pages(unittest.TestCase):
     def test_a_name_or_a_path_that_is_gone_is_refused(self):
         self.assertIn("has_space", self.problems(PAGE.replace("has_room", "has_space"))[0])
         self.assertIn("src/old.rs", self.problems(PAGE.replace("see `src/draw.rs`", "see `src/old.rs`"))[0])
+        self.assertIn("src/old.py", self.problems(PAGE.replace("see `src/draw.rs`", "run `src/old.py --write`"))[0])
 
     def test_plain_words_between_backticks_are_let_through(self):
         self.assertEqual(self.problems(PAGE.replace("see `", "`main`, `cargo test --workspace`, `~/a/b`, `play/time`, `")), [])
@@ -51,6 +52,13 @@ class Pages(unittest.TestCase):
             self.assertEqual(rules.concerning(root, ["src/draw.rs"]), ["docs/rules/deep/draw.md"])
             self.assertEqual(rules.concerning(root, ["src"]), ["docs/rules/deep/draw.md"])
             self.assertEqual(rules.concerning(root, ["src/draw"]), [])
+            for path in ["./src/draw.rs", "src/", str(root / "src/draw.rs")]:
+                self.assertEqual(rules.concerning(root, [path]), ["docs/rules/deep/draw.md"], path)
+            starred = PAGE.replace("Concerns: `src/draw.rs`", "Concerns: `crates/ui-*/src/error.rs`")
+            (root / "docs/rules/deep/draw.md").write_text(starred)
+            self.assertEqual(rules.concerning(root, ["crates/ui-kdl/src/error.rs"]), ["docs/rules/deep/draw.md"])
+            self.assertEqual(rules.concerning(root, ["crates/ui-kdl"]), ["docs/rules/deep/draw.md"])
+            self.assertEqual(rules.concerning(root, ["crates/ui/src/error.rs"]), [])
 
     def test_what_every_session_reads_stays_short(self):
         with tempfile.TemporaryDirectory() as folder:

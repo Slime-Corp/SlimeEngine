@@ -52,8 +52,8 @@ both share.
   prefers for the surface; else the largest integer one of the displays that the window lies on; else 1. The pointer's places and the wheel's
   pixels are multiplied by it: uwui counts in physical pixels.
   ([ADR-0273](../../adr/0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md))
-- **The cursor's shapes go through `wp_cursor_shape_v1` alone.** A compositor without it keeps its own cursor ([known
-  debt](../../debt.md)): to draw a theme's images needs `wayland-cursor`, put to the owner once a compositor that people use lacks the protocol.
+- **The cursor's shapes go through `wp_cursor_shape_v1` alone.** A compositor without it keeps its own
+  cursor: to draw a theme's images needs `wayland-cursor`, put to the owner once a compositor that people use lacks the protocol.
   ([ADR-0273](../../adr/0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md))
 - **A window comes to the front by a token,** through `xdg_activation_v1`. The launcher's, `XDG_ACTIVATION_TOKEN`, activates it as it
   opens. `Window::bring_to_front` asks one with the person's last input, `request_attention` without, which compositors show as a window

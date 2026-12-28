@@ -15,6 +15,8 @@ file of the repository holds any more. It cannot tell that a rule is true: the r
     scripts/rules.py <path>...   list the pages that concern these files
 """
 
+import fnmatch
+import os
 import re
 import subprocess
 import sys
@@ -81,6 +83,8 @@ def problems_of(text, files, words):
         problems.append("it holds no rule, `- **Name.** ...`")
     for cited in dict.fromkeys(CODE.findall(in_force)):
         name = NAME.match(cited)
+        # A command: the script that it runs.
+        cited = cited.split()[0] if cited.strip() else cited
         if is_path(cited, files):
             if cited not in paths and not exists(cited, files):
                 problems.append(f"`{cited}` does not exist: correct the rule, or move it under `## Not built yet`")
@@ -110,13 +114,24 @@ def pages(root):
     return sorted(page for page in rules.rglob("*.md") if page != rules / "README.md")
 
 
+def meet(concerned, asked):
+    """Whether one of two paths is the other or a folder above it, a star in `concerned` standing for one name or a part of it."""
+    pairs = zip(concerned.split("/"), asked.split("/"))
+    return all(fnmatch.fnmatchcase(name, pattern) for pattern, name in pairs)
+
+
+def from_root(root, path):
+    """The path `path`, whole or from the repository's root, as a page writes it."""
+    return Path(os.path.relpath(os.path.join(root, path), root)).as_posix()
+
+
 def concerning(root, asked):
     """The pages that name one of these paths, a folder above it or a file below it."""
+    asked = [from_root(root, path) for path in asked]
     found = []
     for page in pages(root):
         for path in concerned(page.read_text(encoding="utf-8")):
-            path = path.rstrip("/")
-            if any(f"{one}/".startswith(f"{path}/") or f"{path}/".startswith(f"{one}/") for one in asked):
+            if any(meet(path.rstrip("/"), one) for one in asked):
                 found.append(page.relative_to(root).as_posix())
                 break
     return found
@@ -124,7 +139,7 @@ def concerning(root, asked):
 
 def main():
     if sys.argv[1:]:
-        print("\n".join(concerning(ROOT, [path.rstrip("/") for path in sys.argv[1:]])) or "no page concerns them")
+        print("\n".join(concerning(ROOT, sys.argv[1:])) or "no page concerns them")
         return
     files = tracked(ROOT)
     words = words_of(ROOT, files)

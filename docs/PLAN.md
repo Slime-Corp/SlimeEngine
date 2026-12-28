@@ -34,8 +34,10 @@ Beside any of these, each when a session is free:
 
 ## What waits for uwui
 
+Each milestone of the editor's panels ends with an agent's session in `scripts/check.sh`, in a headless Yuna, and with image tests of the panels that it adds.
+
 - **After the editor's port onto uwui,** itself after Pluto on its three platforms
-  ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)): [M6c.Q2f](plan/m6c.q2f.md), [M6c.L](plan/m6c.l.md), [M6c.5f](plan/m6c.5f.md),
+  ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)): [M6c.Q2f](plan/m6c.q2f.md), unless its start decides otherwise, [M6c.L](plan/m6c.l.md), [M6c.5f](plan/m6c.5f.md),
   [M6c.6b](plan/m6c.6b.md), [M6c.7](plan/m6c.7.md), [Checkpoint B](plan/checkpoint-b.md), [M6c.8](plan/m6c.8.md), [M6c.Q5](plan/m6c.q5.md), then [M6c.9](plan/m6c.9.md), the release of 0.7;
   [M7.12](plan/m7.12.md), previews.
 - **After uwui's Stage 2:** [M7.13](plan/m7.13.md), interfaces of games.

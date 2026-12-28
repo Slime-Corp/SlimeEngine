@@ -606,7 +606,7 @@ nix develop -c scripts/check.sh --fast   # while working, before each commit
 nix develop -c scripts/check.sh          # everything, before a merge
 ```
 
-**`--fast`** formats, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
+**`--fast`** checks the format, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
 within two minutes once the workspace is built. It ends by naming what it left out: a change is ready to merge only once the whole script passed.
 
 Without an argument, [`scripts/check.sh`](scripts/check.sh) runs six parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
