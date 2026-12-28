@@ -13,7 +13,7 @@ agents, `uwui-agent-channel`.
 
 - **What a person does, an agent does.** Every operation of the editor and of a running game that a person can perform is a
   command that an agent can call: the same command, never a path of its own. An agent is refused those that
-  [their declaration keeps for the person](../../adr/README.md#topics-without-a-page). ([ADR-0099](../../adr/0099-ai-agents-drive-the-engine.md),
+  [their declaration keeps for the person](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md). ([ADR-0099](../../adr/0099-ai-agents-drive-the-engine.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 - **Each stage opens its systems to agents** as it builds them. ([ADR-0099](../../adr/0099-ai-agents-drive-the-engine.md))
 

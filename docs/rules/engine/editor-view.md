@@ -7,7 +7,7 @@ How the editor (`slime-editor`) shows a level, and how a person moves through it
 
 ## What a viewport shows
 
-- **An image of its own,** shown by an element of the window, a [surface](../../adr/README.md#topics-without-a-page): in the window's image, the level
+- **An image of its own,** shown by an element of the window, a [surface](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md): in the window's image, the level
   would be drawn again whenever the interface is. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md),
   [ADR-0158](../../adr/0158-the-viewport.md))
 - **Drawn again only when what it shows changed,** once more when a new size has held still, or when a picking waits.

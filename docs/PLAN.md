@@ -6,7 +6,7 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-- **[M6d.11b1](plan/m6d.11b1.md), uwui's code in its own repository,** the move's first step: taken on 2026-12-28, branch `m6d11b1`, with the owner's go.
+Nothing.
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 
@@ -14,7 +14,8 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 One after the other, the owner's order of 2026-12-28:
 
-1. [M6d.11b](plan/m6d.11b.md), right after M6d.11b1: the engine on uwui's repository, its own copy removed. The owner gave the go for both on 2026-12-28.
+1. [M6d.11b](plan/m6d.11b.md), at once, in a fresh session: the engine on [uwui's repository](https://github.com/Slime-Corp/uwui), which holds its code since 2026-12-28, and its own copy removed. The
+   owner gave the go on that day.
 2. [M6d.10b](plan/m6d.10b.md): uwui's first stage cut into milestones, in its repository.
 3. [M6d.12](plan/m6d.12.md): the audit that closes Stage 6d.
 
@@ -52,6 +53,6 @@ Each milestone of the editor's panels ends with an agent's session in `scripts/c
 
 ## Waiting for the owner
 
-- Deleting the branches `m6d1b-bench`, `m6d4a-prototype` and `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype`, run by the laptop. `e1c-prototype` goes with uwui.
+- Deleting the branches `m6d1b-bench`, `m6d4a-prototype` and `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype`, run by the laptop. `e1c-prototype`, which is in uwui's repository too.
 - The [decisions left open](debt.md#decisions-left-open), each put when a milestone needs it.
 - The [checks by hand](checks-by-hand.md).

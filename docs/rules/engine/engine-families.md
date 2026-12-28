@@ -9,7 +9,7 @@ What a tool, for an agent, a test or the editor, can ask of a running program th
 log and saves; `world`, its entities; `editing`, an editor's level. These three are the engine's, in `slime-channel`: the
 documentation of `Request` and `Edit` says what each request does. Two more are uwui's: `interface`,
 [what an agent sees of an interface](../uwui/agent-interface.md), and `actions`,
-[the actions that a program declares](../../adr/README.md#topics-without-a-page).
+[the actions that a program declares](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md).
 
 ## Every request
 

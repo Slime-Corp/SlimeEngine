@@ -54,7 +54,7 @@ Each step is [signed by its author](editor-journal.md#who-made-each-step): the p
   a tenth of the editor's time at most, and trying again the one looked at, another tenth.
   ([ADR-0377](../../adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md))
 - **Proposals are the editor's** until a second program needs them, and then move to uwui's core. uwui gives
-  [the zone that no agent presses](../../adr/README.md#topics-without-a-page).
+  [the zone that no agent presses](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-acts.md).
   ([ADR-0377](../../adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md))
 
 ## Not built yet
