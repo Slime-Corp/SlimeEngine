@@ -5789,6 +5789,15 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
     a measure on the owner's Pixel and on the modest laptop: the
     [figures there are](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#an-indicator-that-moves), 0.45 to 0.8 ms saved of a frame, come from the high tier alone.
   - Refused: both in Stage 1, where all of Pluto would wait for a gain hardly seen on a PC; and the canvas left to Stage 2, where Pluto would be tuned twice on phones.
+- **Long texts laid out by paragraph, before Stage 4,** the owner's choice of 2026-12-28, for every text, shown or edited; code, line by line.
+  - Only the paragraph that changed is laid out again; one not seen yet waits, its height estimated. Today a letter typed lays the whole text out again, some
+    1.1 ms for 4,000 bytes on the high tier. Pluto asks that a text that streams in cost what is appended, and that a paste of 100,000 characters freeze nothing.
+  - It stays on the interface's thread, as the web needs. `Measured`, what a behaviour's `measure` returns, is built by a constructor, so that "not ready yet" may be
+    added after the 1.0, if a measure asks for it. A huge paragraph in one piece stays slow until then.
+  - The milestone kept for a huge text in a field ([`PLAN.md`](PLAN.md#ideas-waiting-for-their-milestone)) joins it: undo by edits, a maximum length, a large layout outside the
+    cache's budget.
+  - Refused: texts laid out in the background now, a case for each component to handle without a proof of the need; and fields alone, where each program would
+    cut its long texts itself.
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
