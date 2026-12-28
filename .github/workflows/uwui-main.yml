@@ -1,0 +1,42 @@
+# Builds the engine with uwui as it is on its `main`, rather than at the commit that Cargo.toml names, and
+# records how many commits the engine is behind (docs/rules/engine/following.md). It blocks nothing: GitHub
+# asks no pull request for it. It fails once uwui's API has moved on from what the engine uses, and tells
+# then what the engine's port will meet. Actions are pinned to commit SHAs, with the release they
+# correspond to in a comment.
+name: uwui's main
+
+concurrency:
+  group: uwui-main-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every Thursday at 06:23 UTC, and on demand; on a pull request that changes how it is made.
+on:
+  schedule:
+    - cron: "23 6 * * 4"
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/uwui-main.yml", "scripts/with-uwui.sh"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - uses: ./.github/actions/nix-shell
+      - name: How far the engine is behind
+        run: |
+          git clone --quiet --filter=blob:none https://github.com/Slime-Corp/uwui "$RUNNER_TEMP/uwui"
+          commit=$(sed -n -E 's/^uwui = .*rev = "([0-9a-f]{40})".*$/\1/p' Cargo.toml)
+          behind=$(git -C "$RUNNER_TEMP/uwui" rev-list --count "$commit..origin/main")
+          main=$(git -C "$RUNNER_TEMP/uwui" rev-parse origin/main)
+          echo "The engine follows uwui's commit \`$commit\`: $behind commits behind its \`main\`, at \`$main\`." |
+            tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The engine built with uwui's main
+        run: |
+          nix develop --no-update-lock-file --command scripts/with-uwui.sh "$RUNNER_TEMP/uwui" \
+            cargo build --workspace --all-targets --locked
