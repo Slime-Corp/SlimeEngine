@@ -13,7 +13,8 @@ What this notice does not cover:
 
 - **uwui**, the user-interface framework in `crates/uwui`, `crates/uwui-accesskit`,
   `crates/uwui-agent`, `crates/uwui-agent-channel`, `crates/uwui-desktop`, `crates/uwui-mcp`, `crates/uwui-render`, `crates/uwui-kdl`, `crates/uwui-macros`, `crates/uwui-types` and `crates/uwui-windowing`, and `crates/slime-color`, which stays in the engine, are licensed under either of the MIT license or the Apache License 2.0, at
-  your choice, as the `LICENSE-MIT` and `LICENSE-APACHE` files in each of these crates say. They
+  your choice, as the `LICENSE-MIT` and `LICENSE-APACHE` files in each of these crates say. So is the
+  copy of uwui's tests in `crates/slime-app/tests/uwui-fb76b552`. They
   depend on no crate that this notice covers, which `scripts/check.sh` checks.
 - **The examples**, in `examples/`, are licensed under MIT-0, as `examples/LICENSE-MIT-0` says: code
   made to be copied into games, without conditions

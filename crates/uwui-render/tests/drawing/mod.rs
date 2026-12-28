@@ -9,7 +9,7 @@
 //! same expected values: `drawing_vulkan.rs`, `drawing_d3d12.rs`, `drawing_metal.rs` and
 //! `drawing_webgpu.rs` each hold this module, beside the tests of theirs alone, and name `interface` the
 //! host that opens a bare device of whatever the machine offers, as a host that is not the engine does.
-//! The engine's bridge holds it too, in `slime-app`'s tests.
+//! The engine's bridge runs a copy of it.
 //!
 //! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
 //! says how.

@@ -151,11 +151,7 @@ fn write(name: &str, depth: BitDepth, width: u32, drawn: &[u8]) {
     } else {
         filtered
     };
-    // From whichever crate holds these tests.
-    let path = format!(
-        "{}/../uwui-render/tests/reference/{name}.png",
-        env!("CARGO_MANIFEST_DIR")
-    );
+    let path = format!("{}/tests/reference/{name}.png", env!("CARGO_MANIFEST_DIR"));
     std::fs::write(&path, file).expect("the reference is written");
 }
 

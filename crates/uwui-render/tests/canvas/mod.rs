@@ -12,8 +12,7 @@
 //! this module, beside the tests of theirs alone, and name `interface` the host that opens a bare
 //! device of whatever the machine offers, as a host that is not the engine does:
 //! `common/on_vulkan.rs`, `common/on_d3d12.rs`, `common/on_metal.rs` or `common/on_webgpu.rs`. The
-//! engine's bridge, which draws canvases with the graphics library of its own, holds it too, in
-//! `slime-app`'s tests.
+//! engine's bridge, which draws canvases with the graphics library of its own, runs a copy of it.
 //!
 //! They are async functions, listed at the end of this file, for the browser's sake: `common/shared.rs`
 //! says how.

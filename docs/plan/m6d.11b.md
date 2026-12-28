@@ -22,8 +22,8 @@ Second half of the move, after [M6d.11a](m6d.11a.md).
     [`compositors.md`](../compositors.md) ([ADR-0393](../adr/0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md)).
   - The benchmarks that need uwui's crates alone, with their counters, and a copy of their harness free of the engine's crates; `ui.tree.look` split, its tree and
     its targets leaving; `render.canvas`, `render.frame` and the `ui.draw` ones stay; the scenarios of architecture and stability that judge uwui's code
-    ([ADR-0394](../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md)). Those that stay, and the examples, read uwui's fonts and texts of
-    test by their paths: they need them otherwise.
+    ([ADR-0394](../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md)). Those that stay, the examples, and `slime-app`'s copy of
+    uwui-render's tests (`crates/slime-app/tests/uwui-fb76b552`) read uwui's fonts and texts of test by their paths: they need them otherwise.
   - The series of compositors in both repositories, each with its rows and its copy of the tools
     ([ADR-0395](../adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md)).
   - uwui's scripts moved: `host-cost.py`, `windows-host-times.ps1`, `subset-fonts.sh`, and `uwui-program.sh`, which then builds a program of uwui's in place of an
