@@ -14,7 +14,7 @@
     # project's. Pinned by its revision, so that `nix flake update` leaves it; raised in a commit of
     # its own. CI keeps the build (.github/actions/nix-shell, ADR-0327).
     yuna = {
-      url = "github:Slime-Corp/Yuna/99af32b730a84a0611a939e153f9a309d6b5a3c7";
+      url = "github:Slime-Corp/Yuna/b75c4f90c850966b3dda5f34fca3a1cb5bc8e225";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
