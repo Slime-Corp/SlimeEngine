@@ -5783,6 +5783,12 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
   - `cargo-semver-checks`, a tool of development that runs on stable Rust, finds in CI what breaks a program. It does not see every break: reviews still look.
     `cargo public-api` was refused, since it needs a nightly Rust.
   - Refused: the text field and the prompt kept in the core. Both will change with Pluto, and the core would keep buttons only to draw the prompt.
+- **Only what changed sent to the GPU,** the owner's choice of 2026-12-28, in two parts.
+  - In Stage 1, the display list becomes opaque and able to say what changed: `DisplayList::items` promises one whole slice today, which the 1.0 would freeze.
+  - Between Stages 4 and 5, before Pluto on Android, the canvas keeps its items from one frame to the next and writes what changed; it leaves Stage 2. It begins by
+    a measure on the owner's Pixel and on the modest laptop: the
+    [figures there are](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#an-indicator-that-moves), 0.45 to 0.8 ms saved of a frame, come from the high tier alone.
+  - Refused: both in Stage 1, where all of Pluto would wait for a gain hardly seen on a PC; and the canvas left to Stage 2, where Pluto would be tuned twice on phones.
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
