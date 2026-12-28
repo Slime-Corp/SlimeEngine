@@ -1065,7 +1065,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   The clipboard holds text alone.
   A cut deletes what it wrote whether or not the host has a clipboard: uwui does not know; the undo gives it back.
   A paste of the platform's, with no field that holds the focus, is not given to the program: the web's and macOS's hosts, which give it, read it ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)).
-  On Wayland, the clipboard needs a compositor that gives the protocol of the clipboard's managers, wlroots', niri's and Hyprland's among them, and falls back on X11 through XWayland elsewhere: in Mutter without XWayland, and on an agent's seat of Yuna, fields copy and paste nothing ([`compositors.md`](compositors.md)).
+  On Wayland, the clipboard needs a compositor that gives the protocol of the clipboard's managers, wlroots', niri's and Hyprland's among them, and falls back on X11 through XWayland elsewhere: in Mutter without XWayland, fields copy and paste nothing ([`compositors.md`](compositors.md)).
   An agent sets a field's value whole, and does not type in it key by key.
 - **Widgets** ([ADR-0148](adr/0148-widgets.md)).
   A check box has no third state, mixed; M6c.5f gives it one.

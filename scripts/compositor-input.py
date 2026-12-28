@@ -26,9 +26,9 @@ wheel through its `scroll`; `give`, for scripts/input-to-present.sh, holds one f
 `method` is an input method that a test drives, uwui-desktop's `input_method`, through the socket
 that `SLIME_INPUT_METHOD` names (docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md):
 sway takes it as a client of input-method-v2; KWin starts it itself, `--inputmethod`, and speaks
-input-method-v1; for Yuna, whose own method no client replaces, it starts a Yuna of its own,
-`yuna mcp`, types through its tools, and writes the display of its seat, `display <path>`. It takes a
-line for each command, its texts without a space, and answers `done`, `told ...` or the error:
+input-method-v1; for Yuna, whose own method no client replaces, it types through Yuna's tools for
+agents, on the socket beside its display. It takes a line for each command, its texts without a
+space, and answers `done`, `told ...` or the error:
 
     edit [delete=<before>,<after>] [commit=<text>] [composing=<text>] [marked=<from>-<to>]
     told      # what the compositor told it of the field: `told on secret=0 multiline=1 focus=3 anchor=3 text=abc`
@@ -603,59 +603,45 @@ class MethodV1(Method):
 
 
 class MethodYuna:
-    """Yuna's own, through a server of its tools for agents, `yuna mcp`, which holds a display for
-    the seat made here: no client of Yuna's is a method. It deletes nothing, marks no clause and
-    tells only whether a field takes text."""
+    """Yuna's own, through its tools for agents, asked on the socket that it gives beside the
+    seat's display, `yuna-N` beside `wayland-N`: no client of Yuna's is a method. It deletes
+    nothing, marks no clause and tells only whether a field takes text."""
 
     def __init__(self):
-        self.server = subprocess.Popen(
-            ["yuna", "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
-        )
-        self.asked = 0
-        client = {"name": "compositor-input", "version": "0"}
-        self.ask(
-            "initialize",
-            {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client},
-        )
-        self.write({"method": "notifications/initialized"})
-        size = {"width": 1920, "height": 1080, "rate": 60, "scale": 1.5}
-        seat = self.tool("seat", action="create", **size)
-        self.seat = seat["seat"]
-        print(f"display {seat['socket']}", flush=True)
+        display = os.environ["WAYLAND_DISPLAY"]
+        path = os.path.join(os.environ["XDG_RUNTIME_DIR"], display.replace("wayland-", "yuna-"))
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.socket.settimeout(SETUP_SECONDS)
+        self.socket.connect(path)
+        self.stream = self.socket.makefile("rw")
 
-    def write(self, message):
-        self.server.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
-        self.server.stdin.flush()
-
-    def ask(self, method, parameters):
-        self.asked += 1
-        self.write({"id": self.asked, "method": method, "params": parameters})
-        for line in self.server.stdout:
-            answer = json.loads(line)
-            if answer.get("id") == self.asked:
-                if "error" in answer:
-                    raise RuntimeError(answer["error"])
-                return answer["result"]
-        sys.exit("compositor-input: yuna mcp ended")
-
-    def tool(self, name, **arguments):
-        result = self.ask("tools/call", {"name": name, "arguments": arguments})
-        text = result["content"][0]["text"]
-        if result.get("isError"):
-            raise RuntimeError(text)
-        return json.loads(text)
+    def keyboard(self, action, **arguments):
+        """What Yuna's tool `keyboard` answers."""
+        call = {"kind": "call", "tool": "keyboard", "arguments": {"action": action, **arguments}}
+        try:
+            self.stream.write(json.dumps(call) + "\n")
+            self.stream.flush()
+            line = self.stream.readline()
+        except OSError as error:
+            sys.exit(f"compositor-input: Yuna did not answer: {error}")
+        if not line:
+            sys.exit("compositor-input: Yuna ended")
+        answer = json.loads(line)
+        if "ok" not in answer:
+            raise RuntimeError(line.strip())
+        return answer["ok"]
 
     def told(self):
-        on = self.tool("keyboard", action="get", seat=self.seat)["text_field"]
-        return f"told {'on' if on else 'off'}"
+        return f"told {'on' if self.keyboard('get')['text_field'] else 'off'}"
 
     def edit(self, delete, commit, composing, _marked):
         if delete != (0, 0):
             raise ValueError("Yuna's method deletes nothing")
+        # Answered at once: the test itself waits for what its window shows.
         if commit:
-            self.tool("keyboard", action="type", seat=self.seat, text=commit)
+            self.keyboard("type", text=commit, watch_ms=0)
         if composing or not commit:
-            self.tool("keyboard", action="preedit", seat=self.seat, text=composing)
+            self.keyboard("preedit", text=composing, watch_ms=0)
 
 
 def edit_of(words):
