@@ -1,0 +1,23 @@
+[package]
+name = "slime-look"
+description = "SlimeEngine's editor's look: the fonts, the icons, the style sheet and the themes that the editor and the dev overlay draw in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The interface that the look styles: its fonts, its style sheets and its themes.
+uwui.workspace = true
+
+[dev-dependencies]
+# The warning of a role that the look would lack, heard by the tests.
+tracing.workspace = true
+# The prompt that asks whether an agent may drive a program, whose words must stand out in the look,
+# and a person's input, which moves its buttons through their states.
+uwui = { workspace = true, features = ["test-input", "agents"] }
+uwui-agent.workspace = true

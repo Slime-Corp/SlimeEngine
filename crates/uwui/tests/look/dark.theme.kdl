@@ -1,0 +1,49 @@
+// The dark theme of uwui's tests' look: a palette, then the colors that the sheet names, worked out
+// from it in OKLCH by each function of a theme, `mix`, `lighten`, `darken` and `alpha`.
+
+version 1
+
+color {
+    ground "#141518"
+    neutral_1 "#18191D"
+    neutral_2 "#1E1F24"
+    neutral_3 "#26282E"
+    neutral_4 "#2F3239"
+    neutral_5 "#3A3D45"
+    ink "#E6E7EB"
+    ink_muted "#9A9EA8"
+    accent "#4C8DFF"
+    warning "#E5B24C"
+    danger "#EE6A5E"
+
+    background $ground
+    bar $neutral_1
+    panel $neutral_2
+    panel_border "mix($neutral_3, $neutral_4, 50%)"
+    raised $neutral_3
+    raised_border $neutral_4
+    hover "lighten($neutral_3, 0.035)"
+    pressed "lighten($neutral_3, 0.07)"
+    field "darken($ground, 0.02)"
+    shadow "#00000070"
+    scrim "#00000099"
+    window_background $background
+    window_shadow "#00000080"
+    window_outline "#00000059"
+
+    text $ink
+    muted $ink_muted
+
+    accent_hover "lighten($accent, 0.05)"
+    accent_soft "alpha($accent, 22%)"
+    focus "lighten($accent, 0.08)"
+    accent_text "lighten($accent, 0.08)"
+    selection "alpha($accent, 40%)"
+
+    track $neutral_5
+    track_hover "lighten($neutral_5, 0.05)"
+    mark "#F5F6F8"
+    bar_track "#FFFFFF0A"
+    bar_thumb "#FFFFFF38"
+    none "#00000000"
+}

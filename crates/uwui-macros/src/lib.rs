@@ -467,7 +467,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 #(crate::style::Colors::write(&mut self.#color_names, next);)*
             }
 
-            #[cfg(all(test, feature = "editor-look"))]
+            #[cfg(test)]
             fn paths(path: &str, out: &mut dyn FnMut(::std::string::String)) {
                 let _ = (path, &out);
                 #(<#color_types as crate::style::Colors>::paths(

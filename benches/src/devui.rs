@@ -5,10 +5,10 @@
 use std::hint::black_box;
 
 use slime_devui::WorldPanel;
+use slime_look::{self as look, Colors, Density};
 use slime_world::glam::DVec3;
 use slime_world::{Light, Name, Transform, World};
 use uwui::host::{TargetId, TargetSize};
-use uwui::look::{self, Colors, Density};
 use uwui::style::FlexDirection;
 use uwui::text::Fonts;
 use uwui::tree::{RootSettings, Ui};

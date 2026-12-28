@@ -1,18 +1,20 @@
 # The editor's look and layouts
 
-Concerns: `crates/slime-editor/src/panels.rs`, `crates/slime-editor/src/panels`, `crates/uwui/src/look.rs`,
+Concerns: `crates/slime-editor/src/panels.rs`, `crates/slime-editor/src/panels`, `crates/slime-look`,
 `docs/mockups/editor`
 
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
-What the engine's editor looks like, and where a person's arrangement of its panels is kept. Today's look is `uwui::look`; the panels
+What the engine's editor looks like, and where a person's arrangement of its panels is kept. Today's look is the crate `slime-look`; the panels
 are in `slime-editor`, `panels.rs`, on [uwui's dock](../uwui/dock.md), where they move and close. A new look, *Carbon*, is
 decided and drawn, not built.
 
 ## Today's look
 
-- **It serves the editor and the [dev overlay](dev-overlay.md),** and is built only with uwui's feature `editor-look`: a game without
-  them carries nothing of it. ([ADR-0148](../../adr/0148-widgets.md))
+- **It serves the editor and the [dev overlay](dev-overlay.md),** from a crate of the engine's that only they, the examples and the
+  benchmarks name: a game without them carries nothing of it, which `scripts/check.sh` checks on the game built for shipping, and
+  uwui holds no look of a program's. ([ADR-0148](../../adr/0148-widgets.md),
+  [ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
 - **The style sheet names values; the themes hold them:** a base theme, the scales that all share (spaces, radii, sizes of text,
   shadows, durations); on it a theme of colours, dark, light or high contrast; then a compact one. The colours are worked out from
   a palette, so that a project's theme that gives `accent` alone changes all that follow it.
@@ -21,7 +23,7 @@ decided and drawn, not built.
   writing systems that Geist lacks.
   ([ADR-0133](../../adr/0133-font-files-under-the-open-font-license.md),
   [ADR-0139](../../adr/0139-text-drawn-and-the-display-list.md), [ADR-0149](../../adr/0149-the-looks-foundations.md))
-- **The icons are Lucide's, the whole font,** so that a project's panels find any by name (`look::icon`).
+- **The icons are Lucide's, the whole font,** so that a project's panels find any by name (`slime_look::icon`).
   ([ADR-0150](../../adr/0150-layers.md))
 - **Every button shows the keyboard's focus.** What takes the focus shows it by the colour of a border of one pixel that it always
   keeps, so that nothing moves. ([ADR-0148](../../adr/0148-widgets.md),
@@ -64,8 +66,6 @@ decided and drawn, not built.
 
 ## Not built yet
 
-[M6d.11a](../../plan/m6d.11a.md) moves today's look out of uwui, into a crate of the engine's
-([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md)). Then
 [M6c.L](../../plan/m6c.l.md), with [the editor's port](following.md) onto uwui, builds what follows, unless a rule
 says otherwise.
 

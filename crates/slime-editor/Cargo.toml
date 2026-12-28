@@ -36,7 +36,8 @@ slime-render.workspace = true
 slime-reflect.workspace = true
 slime-serialize.workspace = true
 # The window's interface, in the editor's look (ADR-0148, ADR-0156).
-uwui = { workspace = true, features = ["editor-look"] }
+slime-look.workspace = true
+uwui.workspace = true
 # The world that the editor changes, its commands and its levels (ADR-0109).
 slime-world.workspace = true
 # What the viewport draws of the world, through its own asset cache (ADR-0158).
@@ -48,4 +49,4 @@ tracing.workspace = true
 
 [dev-dependencies]
 # The tests give the window's interface a person's input through `uwui::host::Person` (ADR-0253).
-uwui = { workspace = true, features = ["editor-look", "test-input"] }
+uwui = { workspace = true, features = ["test-input"] }

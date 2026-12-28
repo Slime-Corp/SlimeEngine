@@ -100,9 +100,6 @@ objc2-quartz-core = { workspace = true, features = [
 uwui-render = { workspace = true, features = ["metal"] }
 
 [dev-dependencies]
-# The example draws in the editor's look, the only look that uwui has yet.
-uwui = { workspace = true, features = ["editor-look"] }
-
 # The Windows test's reads of the example's threads, its window, the mouse's moves and Ctrl+Break
 # (ADR-0317), the keys by their scan codes and the touch that it injects (ADR-0318), the session's
 # notices that it sends (ADR-0320); where a test fails, each thread's start and the modules loaded

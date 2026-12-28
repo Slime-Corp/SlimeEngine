@@ -56,9 +56,9 @@ mod palette;
 mod panel;
 mod person;
 mod questions;
-#[cfg(all(test, feature = "editor-look"))]
+#[cfg(test)]
 mod reads_tests;
-#[cfg(all(test, feature = "editor-look"))]
+#[cfg(test)]
 mod roles_tests;
 mod scroll_bar;
 mod size;

@@ -51,7 +51,8 @@ slime-app = { path = "$root/crates/slime-app", features = [$features_list] }
 slime-gfx = { path = "$root/crates/slime-gfx" }
 slime-platform = { path = "$root/crates/slime-platform" }
 slime-world = { path = "$root/crates/slime-world" }
-uwui = { path = "$root/crates/uwui", features = ["editor-look"] }
+slime-look = { path = "$root/crates/slime-look" }
+uwui = { path = "$root/crates/uwui" }
 png = "0.18.1"
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 

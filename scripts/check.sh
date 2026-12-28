@@ -228,9 +228,6 @@ if runs lint; then
     step "Rustdoc"
     # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --features uwui-desktop/agents --no-deps --locked
-    # The editor's look, which only the examples' dev-dependency turns on, and so the workspace's
-    # documentation leaves out (ADR-0148).
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui --features editor-look
     # Interfaces drawn with Vulkan (ADR-0400), without what the engine alone is given.
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
     # And with Direct3D 12, which Windows' build alone holds, and Metal, which macOS's alone does.
@@ -875,12 +872,12 @@ if runs headless; then
     # otherwise leave a check that always passes. Each tree is read into a variable first, so that a
     # failure of cargo stops the check rather than passing it. The MCP server is a program that no
     # game links, so it has no such control.
-    shipped_crates=(slime-channel slime-devui uwui-agent uwui-agent-channel)
+    shipped_crates=(slime-channel slime-devui slime-look uwui-agent uwui-agent-channel)
     # uwui's features are read in its inverted tree, the one that shows a feature that another
     # feature turns on, as `slime-app`'s `development` turns on `agents`. The editor's look and its
-    # fonts are the overlay's; the interface itself is slime-app's, in every build, and so is
+    # fonts, `slime-look`, are the overlay's; the interface itself is slime-app's, in every build, and so is
     # uwui-render, which its bridge draws the interface with (ADR-0244).
-    shipped_features=(editor-look agents)
+    shipped_features=(agents)
     # The channel's variable and announcement, a method of the interface's family, and a refusal
     # that uwui's answers write. A text of code that no call reaches, which the linker drops, is not
     # found: the trees find its crate and its feature then. The announcement ends with a space, which

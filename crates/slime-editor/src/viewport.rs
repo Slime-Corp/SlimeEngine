@@ -13,6 +13,7 @@ use std::time::Instant;
 use slime_assets::{AssetId, CookedAssets};
 use slime_color::LinearColor;
 use slime_gfx::{AddressMode, Filter, Gpu, RenderTarget, SamplerDescriptor, TextureFormat};
+use slime_look as look;
 use slime_reflect::Reflect;
 use slime_render::glam::{DAffine3, DVec3, Vec2, Vec3};
 use slime_render::{
@@ -23,7 +24,6 @@ use slime_render::{
 use slime_world::{Entity, Meshes, Tick, Transform, World};
 use slime_world_render::{FrameBuilder, Picker};
 use uwui::display::ImageKey;
-use uwui::look;
 use uwui::text::{Fonts, GlyphPixels, GlyphRasterizer, TextBounds, TextStyle};
 
 use crate::handles::{self, Gizmo, Part, Tool};

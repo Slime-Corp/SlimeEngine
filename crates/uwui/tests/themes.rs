@@ -1,7 +1,7 @@
 //! Themes in KDL: each value in the group of its kind, a stack's names followed once, and each
 //! refusal at its line (`docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md`).
 
-#[path = "../../slime-assets/tests/common/damage.rs"]
+#[path = "../../uwui-kdl/tests/common/damage.rs"]
 mod damage;
 
 use std::time::{Duration as Time, Instant};
@@ -334,8 +334,8 @@ fn a_theme_of_many_wrong_values_is_refused_in_time_linear_in_its_size() {
 fn a_damaged_theme_is_refused_or_read_never_panicking() {
     let mut ui = Ui::new(Fonts::new());
     for theme in [
-        include_str!("../look/base.theme.kdl"),
-        include_str!("../look/contrast.theme.kdl"),
+        include_str!("look/base.theme.kdl"),
+        include_str!("look/dark.theme.kdl"),
     ] {
         damage::damage(theme.as_bytes(), |bytes| {
             let Ok(text) = std::str::from_utf8(bytes) else {

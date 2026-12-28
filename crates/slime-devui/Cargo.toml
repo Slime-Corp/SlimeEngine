@@ -21,7 +21,8 @@ slime-app.workspace = true
 # The statistics of the view's renderer, which the panels show.
 slime-render.workspace = true
 # The panels on the engine's interface, in the editor's look (ADR-0152).
-uwui = { workspace = true, features = ["editor-look"] }
+slime-look.workspace = true
+uwui.workspace = true
 # The world panel lists a world's entities and edits their components through reflection.
 slime-reflect.workspace = true
 slime-world.workspace = true
@@ -29,4 +30,4 @@ slime-world.workspace = true
 [dev-dependencies]
 # The tests use the panels as a person does: the pointer and the keys, given through
 # `uwui::host::Person` (ADR-0253).
-uwui = { workspace = true, features = ["editor-look", "test-input"] }
+uwui = { workspace = true, features = ["test-input"] }

@@ -6,7 +6,7 @@ statistics and tooling over a running game
 
 ## Status
 
-Tooling only, built on the engine's interface in the editor's look (`uwui::look`). Its panels
+Tooling only, built on the engine's interface in the editor's look (`slime-look`). Its panels
 float over the window, as roots of the program's one interface: the run gives that interface the
 window's events first, so that a press on a panel, or a key that one of its fields takes, does not
 reach the game; agents read and use it through the development channel, and screen readers in a
@@ -133,8 +133,8 @@ impl Presentation for Statistics {
 
 ## Dependencies
 
-- `uwui`, with its `editor-look` feature: the interface that the panels are built on, and the
-  editor's look, its fonts among it.
+- `uwui`: the interface that the panels are built on.
+- `slime-look`: the editor's look, its fonts among it.
 - `slime-app`, without its features: the engine's bridge to uwui, `InterfaceRenderer`, which
   draws the panels.
 - `slime-render`: the statistics of a frame that the panels show.

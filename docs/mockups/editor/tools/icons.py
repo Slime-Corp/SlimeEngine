@@ -2,7 +2,7 @@
 """Writes gen/lucide.js: the codepoints of the Lucide icons that the mock-ups name in icons.txt.
 
 Usage, from this folder: python3 tools/icons.py
-It reads crates/uwui/look/Lucide.codepoints.json, the look's own table, and reports a name that the
+It reads crates/slime-look/look/Lucide.codepoints.json, the look's own table, and reports a name that the
 font lacks, so that a mock-up never shows an empty box.
 """
 import json
@@ -10,7 +10,7 @@ import pathlib
 import sys
 
 here = pathlib.Path(__file__).resolve().parent.parent
-table = json.loads((here / "../../../crates/uwui/look/Lucide.codepoints.json").read_text())
+table = json.loads((here / "../../../crates/slime-look/look/Lucide.codepoints.json").read_text())
 names = [line.split("#")[0].strip() for line in (here / "icons.txt").read_text().splitlines()]
 names = sorted({name for name in names if name})
 missing = [name for name in names if name not in table]

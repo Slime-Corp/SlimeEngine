@@ -1,9 +1,9 @@
 /* What stands under the look: its fonts and icons, the page around the mock-up, and the structure of
    the parts that kit.js builds (rows, fields, tiles). look/ draws them. */
 
-@font-face { font-family: "Geist"; src: url("../../../crates/uwui/look/Geist.ttf"); font-weight: 100 900; }
-@font-face { font-family: "Geist Mono"; src: url("../../../crates/uwui/look/GeistMono.ttf"); font-weight: 100 900; }
-@font-face { font-family: "Lucide"; src: url("../../../crates/uwui/look/Lucide.ttf"); }
+@font-face { font-family: "Geist"; src: url("../../../crates/slime-look/look/Geist.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url("../../../crates/slime-look/look/GeistMono.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Lucide"; src: url("../../../crates/slime-look/look/Lucide.ttf"); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #08090a; color: #d8dadd; font: 13px/1.3 "Geist", system-ui, sans-serif; }

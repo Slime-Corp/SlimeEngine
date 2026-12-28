@@ -3134,6 +3134,7 @@ dependencies = [
  "slime-devui",
  "slime-editor",
  "slime-gfx",
+ "slime-look",
  "slime-render",
  "slime-world",
  "slime-world-render",
@@ -3188,6 +3189,7 @@ dependencies = [
  "slime-assets",
  "slime-color",
  "slime-gfx",
+ "slime-look",
  "slime-reflect",
  "slime-render",
  "slime-world",
@@ -3207,6 +3209,7 @@ dependencies = [
  "slime-devui",
  "slime-files",
  "slime-gfx",
+ "slime-look",
  "slime-platform",
  "slime-reflect",
  "slime-render",
@@ -3231,6 +3234,7 @@ dependencies = [
  "slime-devui",
  "slime-editor",
  "slime-gfx",
+ "slime-look",
  "slime-platform",
  "slime-reflect",
  "slime-render",
@@ -3255,6 +3259,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "wgpu",
+]
+
+[[package]]
+name = "slime-look"
+version = "0.6.0"
+dependencies = [
+ "tracing",
+ "uwui",
+ "uwui-agent",
 ]
 
 [[package]]

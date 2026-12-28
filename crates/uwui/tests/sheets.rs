@@ -2,7 +2,7 @@
 //! measure, a size's share and a track's fraction, a text named by a theme, and each refusal at its
 //! line (`docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md`).
 
-#[path = "../../slime-assets/tests/common/damage.rs"]
+#[path = "../../uwui-kdl/tests/common/damage.rs"]
 mod damage;
 
 use std::time::{Duration, Instant};
@@ -517,7 +517,7 @@ fn a_damaged_sheet_is_refused_or_read_never_panicking() {
     // The example's sheet, and a sheet that writes each form: the look's, some 19 kB, takes too
     // long for the damage's every byte.
     for sheet in [
-        include_str!("../../../examples/assets/ui/interface.style.kdl"),
+        include_str!("documents/interface.style.kdl"),
         r##"
 box {
     select kind=Container key=3 { classes a b; states Hovered; inside kind=Menu class=x; }

@@ -1,6 +1,6 @@
 //! An application on uwui alone, in a window of its own: a bar of buttons and a field, a list that
-//! scrolls, and a dialog, in the editor's look, uwui's only look yet; and other windows that it
-//! opens on command. It rests between inputs, its windows drawing nothing.
+//! scrolls, and a dialog, in the small look of uwui's tests; and other windows that it opens on
+//! command. It rests between inputs, its windows drawing nothing.
 //!
 //! ```sh
 //! cargo run -p uwui-desktop --example application
@@ -96,12 +96,13 @@ use std::time::Duration;
 use uwui::action::{ActionKind, FieldValue, Intent};
 use uwui::declaration::{Actions, Declaration};
 use uwui::host::TargetId;
-use uwui::look::{self, Colors, Density};
 use uwui::shortcuts::Shortcuts;
 use uwui::style::{Align, Dimension, FlexDirection, Justify, Sides, StyleBuilder};
-use uwui::text::Fonts;
 use uwui::tree::{Children, Element, ElementId, Notification, Role, RootSettings, Ui};
-use uwui_desktop::{App, Asked, Close, Look, Window, WindowSettings, Windows};
+use uwui_desktop::{App, Asked, Close, Window, WindowSettings, Windows};
+
+#[path = "application/look.rs"]
+mod look;
 
 /// The height of the list's rows, in logical pixels.
 const ROW: f32 = 28.0;
@@ -970,13 +971,7 @@ fn main() {
         // The first of the process: none can have been set before.
         let _ = tracing::subscriber::set_global_default(Told);
     }
-    let mut fonts = Fonts::new();
-    look::register_fonts(&mut fonts);
-    let look = Look {
-        fonts,
-        sheets: vec![look::style_sheet()],
-        themes: look::themes(Colors::Dark, Density::Comfortable),
-    };
+    let look = look::look();
     let window = WindowSettings::new("uwui application", "dev.uwui.Application")
         .version(env!("CARGO_PKG_VERSION"))
         .size(720, 480)

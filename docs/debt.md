@@ -1088,7 +1088,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   At 200 %, a test finds no text of the `widgets` example cut, with the statistics, the sheet of shortcuts and a notification open; it reads labels, buttons, toggles, segments, tabs without a count and check boxes, not a field's text, a menu item's, a section's or a floating panel's title, a tab's count nor a list to choose from: menus, the palette of commands and the colour picker are not checked.
   The editor at 200 % is not checked: its boxes of fixed size that hold a text may cut it.
   The look's high contrast is dark alone: a user who asks for light and more contrast gets dark.
-  Light or dark and more contrast choose the look's themes by hand (`look::themes`), not from `Preferences`.
+  Light or dark and more contrast choose the look's themes by hand (`slime_look::themes`), not from `Preferences`.
   Followed at uwui's first stage, where the look becomes a value whose sets the interface chooses from `Preferences`, and the themes' test kit renders every look at 200 %; the editor, once ported to it.
 - **The engine gives uwui the frame's start and each event's reception, and nothing tells it of a resume** ([ADR-0227](adr/0227-the-time-that-motion-reads.md), [ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)).
   `slime-app`'s windowed loop gives uwui each frame's start (`FrameSource::Started`), not when the frame shows, and stamps each event as winit hands it over (`EventSource::Received`): winit gives neither time.

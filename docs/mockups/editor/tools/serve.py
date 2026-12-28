@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Serve the repository on this machine alone, so that a browser can open the mock-ups.
 
-The mock-ups load the editor's fonts and icons from `crates/uwui/look/`, which a browser refuses
+The mock-ups load the editor's fonts and icons from `crates/slime-look/look/`, which a browser refuses
 to a page opened as a file. Run it from anywhere:
 
     python3 docs/mockups/editor/tools/serve.py [port]

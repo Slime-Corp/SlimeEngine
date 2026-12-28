@@ -1,0 +1,65 @@
+// The scales of uwui's tests' look, and the core's roles, named after the colors that a theme of
+// colors stacked on it gives, `dark.theme.kdl` or `light.theme.kdl`
+// (docs/adr/0230-the-cores-roles-and-each-kinds-defaults.md).
+
+version 1
+
+length {
+    space_xs 2
+    space_s 4
+    space_m 8
+    radius_s 3
+    radius_m 5
+    radius_l 8
+    text_s 11.5
+    text_m 13
+    text_mono 12
+    control 14
+    handle 10
+    scroll_bar 10
+    button_x 10
+    button_y 4
+    field_x 6
+    field_y 3
+    tab_x 12
+    tab_y 6
+    shadow_y 6
+    shadow_blur 18
+    menu_width 180
+    tooltip_width 280
+    notification_width 320
+
+    // The window that uwui's frame draws: its shadow in the frame's margins, its corners.
+    window_shadow_blur 16
+    window_shadow_y 2
+    window_radius 12
+}
+
+number {
+    weight_control 500
+    weight_title 600
+}
+
+duration {
+    fast (ms)120
+    slow (ms)200
+}
+
+color {
+    canvas_text $text
+    gray_text $muted
+    button_face $track
+    highlight $accent
+    highlight_text $mark
+
+    // The prompt that asks the person whether an agent may drive the program, and the mark.
+    agents_panel $panel
+    agents_border $raised_border
+    agents_text $text
+    agents_muted $muted
+    agents_button $raised
+    agents_button_hover $hover
+    agents_focus $focus
+    agents_asked $accent_text
+    agents_backdrop $scrim
+}

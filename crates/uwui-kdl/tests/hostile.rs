@@ -11,7 +11,7 @@ mod common;
 use std::panic::{self, AssertUnwindSafe};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-#[path = "../../slime-assets/tests/common/damage.rs"]
+#[path = "common/damage.rs"]
 mod damage;
 
 /// Reads `bytes` as a document and, if it reads, checks that its normal form reads again to the

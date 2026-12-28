@@ -11,10 +11,6 @@ publish.workspace = true
 workspace = true
 
 [features]
-# The editor's look: Geist, Geist Mono, and the style sheet and theme made for the editor and the
-# dev overlay (ADR-0148), built into the programs that draw in it; a game that draws neither leaves
-# it out.
-editor-look = []
 # `host::Person`: a person's input given without a time nor a target, for tests and benchmarks
 # alone, so that a host has one way to give input, `Ui::event` (ADR-0253).
 test-input = []
@@ -53,8 +49,3 @@ uwui-types.workspace = true
 [dev-dependencies]
 # uwui's own tests give a person's input through `host::Person`, and test the answers to agents.
 uwui = { path = ".", features = ["test-input", "agents"] }
-
-# The editor's look is tested with its feature on.
-[[test]]
-name = "look"
-required-features = ["editor-look"]

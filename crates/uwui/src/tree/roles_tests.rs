@@ -11,12 +11,11 @@
 
 use crate::color::Color;
 
-use super::reads_tests::{Configuration, DIRECTIONS, base_style, configurations};
+use super::reads_tests::{Configuration, DIRECTIONS, base_style, configurations, fonts};
 use super::{ElementId, RootSettings, Ui};
 use crate::display::Primitive;
 use crate::host::TargetId;
 use crate::host::TargetSize;
-use crate::look;
 use crate::style::{Colors, Style};
 use crate::text::Fonts;
 use crate::theme::{self, KindName, SELECTION_OPACITY, StyleSheet, Theme, Token, TokenValues};
@@ -184,9 +183,7 @@ fn drawn(
     configuration: &Configuration,
     direction: super::LayoutDirection,
 ) -> (Vec<(Color, String)>, Option<Color>) {
-    let mut fonts = Fonts::new();
-    look::register_fonts(&mut fonts);
-    let mut ui = styled_by_sentinels(fonts);
+    let mut ui = styled_by_sentinels(fonts());
     ui.set_target_size(
         crate::host::TargetId::MAIN,
         TargetSize::new([400, 300], 1.0).expect("a size"),
@@ -450,25 +447,5 @@ fn kinds_of_other_bases_share_no_style() {
             "label first: {label_first}"
         );
         assert_eq!(text(container), TRANSPARENT, "label first: {label_first}");
-    }
-}
-
-#[test]
-fn the_look_gives_every_role_in_every_theme() {
-    for colors in [
-        look::Colors::Dark,
-        look::Colors::Light,
-        look::Colors::HighContrast,
-    ] {
-        for density in [look::Density::Comfortable, look::Density::Compact] {
-            let mut ui = Ui::new(Fonts::new());
-            ui.set_style(&[look::style_sheet()], &look::themes(colors, density))
-                .expect("the look's documents are valid");
-            assert!(
-                ui.warned.is_empty(),
-                "{colors:?}, {density:?}: the look lacks {:?}",
-                ui.warned
-            );
-        }
     }
 }

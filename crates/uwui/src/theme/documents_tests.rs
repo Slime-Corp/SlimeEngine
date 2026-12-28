@@ -1,46 +1,48 @@
-//! The repository's style sheets and themes, read, kept as a fixture: every rule's selector and
+//! uwui's style sheets and themes, read, kept as a fixture: every rule's selector and
 //! declarations, and every token's value, for each stack of themes that a sheet is read with
 //! (`docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md`).
 //!
-//! The fixture, `tests/reference/documents.txt`, was recorded through the reflected reader of the
-//! documents in TOML, before they became KDL, and outlives it: the reader of KDL must read the
-//! converted documents to the same lines. `SLIME_UPDATE_REFERENCE_IMAGES` writes it again: a change
-//! of a document changes it on purpose; a change of the reader must not.
+//! `SLIME_UPDATE_REFERENCE_IMAGES` writes the fixture, `tests/reference/documents.txt`, again: a
+//! change of a document changes it on purpose; a change of the reader must not.
 
 use std::path::Path;
 
 use super::{Erased, Fallback, Length, StyleSheet, Theme, Token, TokenValues, Tokens};
 
-/// The look's sheet, and the `interface` example's.
-const LOOK_SHEET: Named = ("editor.style", include_str!("../../look/editor.style.kdl"));
+/// The sheet of the tests' look, and one that a program wrote, the `interface` example's of the
+/// engine that uwui was made for.
+const LOOK_SHEET: Named = (
+    "tests.style",
+    include_str!("../../tests/look/tests.style.kdl"),
+);
 const EXAMPLE_SHEET: Named = (
     "interface.style",
-    include_str!("../../../../examples/assets/ui/interface.style.kdl"),
+    include_str!("../../tests/documents/interface.style.kdl"),
 );
 
-/// The look's themes, and the `interface` example's.
-const BASE: Named = ("base.theme", include_str!("../../look/base.theme.kdl"));
-const DARK: Named = ("dark.theme", include_str!("../../look/dark.theme.kdl"));
-const LIGHT: Named = ("light.theme", include_str!("../../look/light.theme.kdl"));
-const CONTRAST: Named = (
-    "contrast.theme",
-    include_str!("../../look/contrast.theme.kdl"),
+/// The look's themes, and that program's.
+const BASE: Named = (
+    "base.theme",
+    include_str!("../../tests/look/base.theme.kdl"),
 );
-const COMPACT: Named = (
-    "compact.theme",
-    include_str!("../../look/compact.theme.kdl"),
+const DARK: Named = (
+    "dark.theme",
+    include_str!("../../tests/look/dark.theme.kdl"),
+);
+const LIGHT: Named = (
+    "light.theme",
+    include_str!("../../tests/look/light.theme.kdl"),
 );
 const EXAMPLE_DARK: Named = (
     "example dark.theme",
-    include_str!("../../../../examples/assets/ui/dark.theme.kdl"),
+    include_str!("../../tests/documents/dark.theme.kdl"),
 );
 const EXAMPLE_LIGHT: Named = (
     "example light.theme",
-    include_str!("../../../../examples/assets/ui/light.theme.kdl"),
+    include_str!("../../tests/documents/light.theme.kdl"),
 );
 
-/// The `interface` example's own tokens, as `examples/interface.rs` declares them, their fallbacks
-/// aside: the fixture records what the themes give them.
+/// That program's own tokens, their fallbacks aside: the fixture records what the themes give them.
 const INTERFACE_SPACE: Token<Length> = Token::new("interface_space", Fallback::Value(0.0));
 const INTERFACE_GAP: Token<Length> = Token::new("interface_gap", Fallback::Value(0.0));
 const EXAMPLE_TOKENS: Tokens = Tokens::new(&[&INTERFACE_SPACE, &INTERFACE_GAP]);
@@ -48,13 +50,11 @@ const EXAMPLE_TOKENS: Tokens = Tokens::new(&[&INTERFACE_SPACE, &INTERFACE_GAP]);
 /// A document of the repository: the name it is read under, and its text.
 type Named = (&'static str, &'static str);
 
-/// Each sheet and the stacks of themes it is read with: the look's in its six stacks, as
-/// `look::themes` stacks them, and the example's in its two.
+/// Each sheet and the stacks of themes it is read with.
 fn cases() -> Vec<(Named, Vec<Named>)> {
     let mut cases = Vec::new();
-    for colors in [DARK, LIGHT, CONTRAST] {
+    for colors in [DARK, LIGHT] {
         cases.push((LOOK_SHEET, vec![BASE, colors]));
-        cases.push((LOOK_SHEET, vec![BASE, colors, COMPACT]));
     }
     cases.push((EXAMPLE_SHEET, vec![EXAMPLE_DARK]));
     cases.push((EXAMPLE_SHEET, vec![EXAMPLE_LIGHT]));
@@ -97,7 +97,7 @@ fn lines() -> String {
 }
 
 #[test]
-fn the_repositorys_sheets_and_themes_read_as_the_fixture_records() {
+fn uwuis_sheets_and_themes_read_as_the_fixture_records() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/reference/documents.txt");
     let lines = lines();
     if std::env::var_os("SLIME_UPDATE_REFERENCE_IMAGES").is_some() {
