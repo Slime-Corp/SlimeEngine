@@ -14,7 +14,7 @@
 
 ## Context
 
-M6d.5c2's card ([`stage-6d.md`](../stage-6d.md#m6d5c2--the-clipboard-and-the-hosts-questions))
+M6d.5c2's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5c2--the-clipboard-and-the-hosts-questions))
 builds the clipboard and the host's questions on the API of
 [ADR-0253](0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md): copy, cut
 and paste as events; numbered reads of the clipboard; the `Clipboard` trait gone; the deletion
@@ -30,7 +30,7 @@ The facts, read in the repository on 2026-11-13:
 - winit 0.30 gives no edit commands, no deletion around the caret, and asks no question. No host
   reads the questions before M6d.7 and M6d.8.
 - A field has no maximum length. Each edit lays its whole text out again, about 1.1 ms for 4,000
-  bytes ([`measurements.md`](../measurements.md#m6d5a-the-hosts-api-tried-on-a-prototype)); undo
+  bytes ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d5a-the-hosts-api-tried-on-a-prototype)); undo
   keeps up to 100 whole copies of the text.
 
 The platforms, read on 2026-11-13 (`.delegation/m6d5c2-web/`, local; sources below):
@@ -185,10 +185,10 @@ pastes the answer, or what the editor copied where the clipboard held none.
 - The program's writes and reads go to the main target's outputs; M6d.5c3 says on which target
   they go once roots have targets.
 - A question over a field of 4,000 bytes is measured against the prototype in
-  [`measurements.md`](../measurements.md#m6d5c2-the-clipboard-and-the-hosts-questions); the
+  [`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d5c2-the-clipboard-and-the-hosts-questions); the
   lowest machine of the quality bar is not, none being set up.
 - The clipboard checked by hand, on Linux and in the Windows virtual machine, joins the
-  [checks by hand](../PLAN.md#checks-by-hand-waiting-for-the-owner); whether macOS asks on the
+  [checks by hand](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#checks-by-hand-waiting-for-the-owner); whether macOS asks on the
   engine's read in answer to ⌘V, in a field and for the editor's paste, in the macOS virtual
   machine.
 - The compositors' series reads whether the engine opened the clipboard as before: it is opened

@@ -29,7 +29,7 @@ The prototype, on the branch `m6d4a-prototype`
 ([`crates/canvas-prototype`](https://github.com/Slime-Corp/SlimeEngine/tree/744dce3373481e0ee054e665165a0fc5b4fc4faf/crates/canvas-prototype)),
 draws `render.canvas`'s two screens and five effects with four layouts, on Vulkan, on Vulkan with
 WebGL2's limits and on OpenGL ES 3.0, whose shaders are WebGL2's. Its figures are in
-[`measurements.md`](../measurements.md#m6d4a-the-canvass-prototype); on the RX 6900 XT:
+[`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d4a-the-canvass-prototype); on the RX 6900 XT:
 
 - **S**, today's storage buffer, each fragment reading its whole item; **S2**, the same buffer,
   each field read when its kind needs it; **T**, the items in a texture read by their index, fields

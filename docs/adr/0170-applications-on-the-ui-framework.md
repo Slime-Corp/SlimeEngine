@@ -142,7 +142,7 @@ their names.
   transforms at Stage 7: nothing moves for the game, but the launcher waits for Stage 7 for its
   motion, and animation is designed for games first, then reshaped for applications.
 - **A track beside the stages**: nothing waits, but two pieces of work on the same crates at once,
-  which [AGENTS.md](../../AGENTS.md#working-with-several-agents) keeps to one agent at a time, and
+  which [AGENTS.md](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/AGENTS.md#working-with-several-agents) keeps to one agent at a time, and
   which drift apart.
 - **The launcher's needs alone**: the launcher sooner, but drawing and motion taken up a second
   time for the music player.

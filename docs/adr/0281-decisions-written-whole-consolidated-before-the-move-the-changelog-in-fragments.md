@@ -1,6 +1,7 @@
 # 0281. Decisions written whole, consolidated before the move; the changelog in fragments
 
-- Status: Accepted; supersedes
+- Status: Superseded by [0410](0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md) (the rules in force on pages, one for
+  each topic); supersedes
   [0280](0280-a-changed-decision-written-whole-the-changelog-in-fragments.md)
 - Date: 2026-11-16
 

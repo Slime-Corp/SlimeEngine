@@ -51,7 +51,7 @@ drawing meanwhile; another toolkit for Hollow, outside the owner's stack.
 - uwui gains three hosts and their targets: a shell's surfaces through Wayland's layer shell, a
   lock screen's through the session lock, and a compositor that lends its own device, a Vulkan
   device of its own rather than one that uwui opens. Their needs are in
-  [`uwui-needs.md`](../uwui-needs.md#what-the-owners-shell-and-compositor-ask), apart from the
+  [`uwui-needs.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/uwui-needs.md#what-the-owners-shell-and-compositor-ask), apart from the
   engine's; their cost is uwui's.
 - uwui's roadmap, in its own repository, no longer excludes the owner's desktop, its shell, its
   login and lock screens nor its compositor.

@@ -36,7 +36,7 @@
 ## Context
 
 [ADR-0181](0181-uwuis-scope.md) made uwui the base of every interface of the owner's, on the
-desktop, Android and the web, and [`ROADMAP.md`](../ROADMAP.md#stage-6d--the-interface-for-applications--08)
+desktop, Android and the web, and [`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#stage-6d--the-interface-for-applications--08)
 aims Stage 6d at writing an application better than with GPUI and its library of components,
 gpui-kit, across the whole framework. What uwui must be in the end, beyond the four programs of
 its pilots, had not been asked.

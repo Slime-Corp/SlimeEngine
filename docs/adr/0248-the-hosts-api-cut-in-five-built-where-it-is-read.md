@@ -15,7 +15,7 @@
 
 ## Context
 
-M6d.5's card ([`stage-6d.md`](../stage-6d.md#m6d5--the-hosts-api)) holds the whole of the API by
+M6d.5's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5--the-hosts-api)) holds the whole of the API by
 which a host drives uwui ([ADR-0181](0181-uwuis-scope.md)): the surface and its scale, input,
 input methods, the lifecycle, the clipboard, frames and times
 ([ADR-0227](0227-the-time-that-motion-reads.md)), AccessKit's translation, the system's
@@ -48,7 +48,7 @@ The facts, read in the repository and in the current documentation on 2026-11-12
 - `Ui::take_meaning_changes` empties the changes in one read: AccessKit's translation and the
   agents' events ([ADR-0246](0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md))
   would take each other's.
-- Touch is outside Stage 6d ([`stage-6d.md`](../stage-6d.md#stage-6d--uwui-leaves-the-engine));
+- Touch is outside Stage 6d ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#stage-6d--uwui-leaves-the-engine));
   ADR-0226 gives uwui's first stage the reader of the system's preferences, the facade and a
   look replaced; ADR-0227 gives it what reads the times: the caps, `now`, `shown_at`,
   `next_frame` and the civil time.

@@ -1,4 +1,4 @@
-# Runs the automated checks of the definition of done on each push to main, on each pull request,
+# Runs the automated checks on each push to main, on each pull request,
 # and once a week on main, on Linux and on Windows (docs/adr/0015-platforms-and-ci.md), and uwui's
 # tests on macOS (docs/adr/0173-the-platforms-of-applications.md), but for a change of documentation
 # alone, which docs.yml checks. Actions are pinned to commit SHAs, with the release they correspond

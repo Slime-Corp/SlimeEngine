@@ -20,7 +20,7 @@ and its libraries mapped from their files; it cannot tell a leak from memory kep
 is the GPU's driver's to count.
 
 Measured on 2026-11-06 on the RX 6900 XT, in a headless Weston at 3840 × 2160 through its GL
-renderer ([`measurements.md`](../measurements.md#m6cq2e-ryzen-7-5800x-and-rx-6900-xt)): the editor
+renderer ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6cq2e-ryzen-7-5800x-and-rx-6900-xt)): the editor
 on the zone at rest, 124 to 173 MiB resident, 986 MiB of video memory asked of the driver; no
 growth over 100 undos and redos nor over 10 runs of Play, once wgpu's pool of command buffers has
 grown to its most; *Hunna Wood* at 60 frames a second, the desktop at rest, 37.6 W above the

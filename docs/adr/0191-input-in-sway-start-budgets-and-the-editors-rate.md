@@ -19,7 +19,7 @@ It left three things to its measures:
   frame of input to present of 4.17 ms.
 
 Measured on 2026-11-06 on the RX 6900 XT, warm, in a headless Weston
-([`measurements.md`](../measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)): the sample's zone
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)): the sample's zone
 drawn whole in the editor in about 0.47 s, *Hunna Wood* giving control in about 0.34 s. In a
 headless sway with input from `wlrctl`, the editor's input to present in motion passes one frame of
 4.17 ms by about three, its frames waiting for the schedule of 60 a second.

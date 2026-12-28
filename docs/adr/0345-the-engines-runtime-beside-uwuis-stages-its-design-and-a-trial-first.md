@@ -31,7 +31,7 @@ Stage 6e and the rest of Stage 6c. uwui's road to its 1.0 has no bound.
 ## Decision
 
 The owner's decision of 2026-12-24. **The engine's runtime no longer waits for uwui's 1.0.** It
-opens now, as Track D, in steps; [`stage-7.md`](../stage-7.md) holds its milestones:
+opens now, as Track D, in steps; [`stage-7.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md) holds its milestones:
 
 1. **Stage 7's design session,** which answers the questions below on a trial thrown away, before
    any system.

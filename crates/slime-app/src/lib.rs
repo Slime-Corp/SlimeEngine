@@ -42,7 +42,7 @@ pub use slime_sim::{
 };
 pub use trace::TRACE_ENV_VAR;
 
-/// Which types may cross threads (`docs/ARCHITECTURE.md`, "Threads"): checked when the tests are
+/// Which types may cross threads (`docs/rules/engine/threads.md`): checked when the tests are
 /// compiled.
 #[cfg(test)]
 mod threads {

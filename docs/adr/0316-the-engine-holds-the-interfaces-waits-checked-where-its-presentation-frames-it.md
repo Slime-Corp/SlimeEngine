@@ -8,7 +8,7 @@
 ## Context
 
 M6d.9a2c4b, "The engine that waits on the interface"
-([`stage-6d.md`](../stage-6d.md#m6d9a2c4b--the-engine-that-waits-on-the-interface)), makes the
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2c4b--the-engine-that-waits-on-the-interface)), makes the
 engine hold `interface/wait`, which uwui answers for every host
 ([ADR-0314](0314-m6d9a2c4-cut-in-two-an-interfaces-wait-gives-the-elements-seen-as-after.md)).
 Until now, `slime-app` refused it.
@@ -28,7 +28,7 @@ The facts, read in the repository on 2026-11-23, at `31b17929`:
 - A run on demand, the editor's or a paused game's, runs no frame after a drawn one unless
   something asks for one: a change framed in `render` is seen only by a check after `render`.
 - Answering after the frame's drawing cost 78 to 305 ms on lavapipe under a heavy load, against
-  0.6 ms right after the simulation ([`measurements.md`](../measurements.md#m6d9a2c2-the-journal-that-waits)):
+  0.6 ms right after the simulation ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9a2c2-the-journal-that-waits)):
   the drawing's time, which grows with the load.
 - The engine's window draws one target, the main one: a capture of an element on another target is
   refused.

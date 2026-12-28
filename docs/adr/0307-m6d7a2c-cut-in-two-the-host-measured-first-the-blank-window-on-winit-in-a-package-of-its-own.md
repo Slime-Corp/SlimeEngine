@@ -7,7 +7,7 @@
 ## Context
 
 M6d.7a2c, "frames and the host measured"
-([`stage-6d.md`](../stage-6d.md#m6d7a2c--frames-and-the-host-measured)), is the last part of
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7a2c--frames-and-the-host-measured)), is the last part of
 M6d.7a2 ([ADR-0273](0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md)).
 Its card holds three pieces of work, each about a session's:
 
@@ -102,7 +102,7 @@ On the trace's times:
 
 ## Consequences
 
-- M6d.7a2c1 and M6d.7a2c2 replace M6d.7a2c in [`stage-6d.md`](../stage-6d.md); M6d.7a2's "Done
+- M6d.7a2c1 and M6d.7a2c2 replace M6d.7a2c in [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md); M6d.7a2's "Done
   when" waits for M6d.7a2c2.
 - AGENTS.md names `uwui-blank-winit` among the crates that hold wgpu's types. It is a binary
   alone, which no crate can depend on.

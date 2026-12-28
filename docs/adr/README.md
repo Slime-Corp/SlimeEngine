@@ -1,84 +1,24 @@
-# Architecture Decision Records
+# Records of past decisions
 
-An Architecture Decision Record (ADR) is a short document that records one decision about the
-engine's architecture, rules or process: the context that made it necessary, what was decided,
-which alternatives were rejected and why, and what the decision costs. ADRs are the project's
-memory of *why* things are the way they are. [ADR-0001](0001-record-architecture-decisions.md)
-explains why the project uses them.
+**History.** The rules in force are on the [pages of rules](../rules/README.md). An *ADR*, an Architecture Decision Record, tells why a decision was taken, what was refused and what was
+known then, from 2026-10-12 to 2026-12-28. No new one is written ([ADR-0410](0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md)), and none is corrected but for a broken link.
 
-## When to write one
+An ADR still rules in two cases:
 
-Write an ADR when a decision:
+- the pages that cite it are [not checked yet](../rules/README.md#pages-not-checked-yet);
+- its topic has [no page yet](#topics-without-a-page).
 
-- shapes how crates depend on each other, or what a crate is responsible for;
-- sets a convention every contributor must follow (errors, logging, naming, `unsafe`, lints);
-- adds a dependency that other code will be built around (small leaf dependencies are recorded
-  in [`docs/dependencies.md`](../dependencies.md) instead);
-- changes the roadmap: a stage is reshaped, merged, reordered or dropped;
-- would be expensive or confusing to reverse without knowing why it was made.
+There, *Decision* is what counts, and the last one wins: the *Status* says which later ADR changed it, whole, in part, or by an amendment.
 
-Do not write one for choices that are local to a function or a module and cheap to change.
+An ADR's links to a document that has changed since point to it as it was on 2026-12-28.
 
-## Process
+## Topics without a page
 
-1. The person or agent who needs the decision describes 2 or 3 options, their trade-offs, a
-   recommendation, and the cost of changing course later.
-2. The project owner (the person who validates direction and architecture) decides.
-3. The ADR is written in the same change that first applies the decision, so that it describes
-   a decision that is actually in effect.
-4. An accepted ADR is never edited to change its meaning. To change a decision, even in part,
-   write a new ADR that supersedes it and states the whole rule then in force on its topic, so that
-   one ADR is read for it: its status is `Accepted; supersedes NNNN`, the old one's
-   `Superseded by NNNN` ([ADR-0281](0281-decisions-written-whole-consolidated-before-the-move-the-changelog-in-fragments.md)). An ADR that adds a decision without
-   changing one names the older in its context alone. A precision decided while a milestone runs
-   goes in the milestone's plan, or in a new ADR, never into an older ADR's status. Fixing a typo,
-   a broken link, or a factual error that leaves the decision unchanged is fine; the commit message
-   says what was corrected.
-   An ADR that holds several topics and changes on one of them alone is superseded in part: the new
-   one states that topic's rule whole, `Accepted; supersedes in part NNNN (the topic)`, the old one
-   `…; superseded in part by NNNN (the topic)`, and stays in force for the rest.
-5. Older ADRs amend others, `Accepted; amends NNNN (what it changes)`, the way before ADR-0280.
-   D1, before the move, consolidates every chain: one new ADR for each topic supersedes them,
-   stating the rule whole. After it, a milestone that touches a topic still spread does the same.
-6. The index below is written by `scripts/adr-index.py --write`, from each ADR's heading and
-   status; `scripts/check.sh` checks it, and that a supersession is named on both sides.
-
-## Format
-
-File name: `NNNN-short-title.md`, numbered in order of acceptance, never reused.
-
-```markdown
-# NNNN. Title in the imperative or as a noun phrase
-
-- Status: Accepted | Accepted; supersedes NNNN | Superseded by NNNN
-- Date: YYYY-MM-DD
-
-## Context
-
-What problem forces a decision now, and what constraints apply.
-
-## Decision
-
-What was decided, stated so that a reader can check whether the code follows it.
-
-## Alternatives considered
-
-Each rejected option and the reason it was rejected.
-
-## Consequences
-
-What becomes easier, what becomes harder, the debt accepted, the compatibility it promises, and
-the cost of migrating or reversing it later.
-
-## Validation and reconsideration
-
-The change and failure scenarios that bore on it, each fact marked measured, reviewed or assumed;
-what would justify proposing a new decision to the owner. Omitted when nothing applies.
-```
-
-Keep ADRs short. If a decision needs a long explanation, the explanation probably belongs in
-[`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) or in the rustdoc of the code it governs, with
-the ADR linking to it.
+| Page to write | ADRs that rule meanwhile |
+|---|---|
+| uwui/widgets: a widget, uwui's or a program's | [0148](0148-widgets.md), [0151](0151-rich-widgets.md), [0152](0152-the-dev-overlay-on-the-engines-interface.md), [0158](0158-the-viewport.md), [0167](0167-the-hierarchy.md), [0168](0168-rearranging-the-hierarchy.md), [0283](0283-uwuis-widgets-and-a-programs-on-one-public-path.md), [0294](0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md), [0401](0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md) |
+| uwui/actions: actions declared once | [0213](0213-uwuis-reach-its-lead-its-themes-and-agents.md), [0293](0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md), [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md), [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md), [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) |
+| uwui/agent-acts: what an agent's act may do beside a person | [0377](0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md), [0382](0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md), [0386](0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md), [0403](0403-every-change-to-an-interface-carries-who-caused-it-what-an-agent-may-do.md) |
 
 ## Index
 
@@ -114,7 +54,7 @@ the ADR linking to it.
 | [0028](0028-image-tests-tolerate-a-few-pixels.md) | Image tests tolerate a few differing pixels | Accepted; amends 0018; amended by 0030 |
 | [0029](0029-temporary-gltf-loading.md) | Temporary glTF loading, in the examples | Superseded by 0069; amended by 0035 |
 | [0030](0030-image-tests-strict-on-the-reference-driver.md) | Image tests: strict on the reference driver, loose on the others | Accepted; amends 0018 and 0028; amended by 0054 |
-| [0031](0031-dev-overlay-with-egui.md) | The dev overlay with egui, and wgpu for the engine's tooling | Superseded by 0152 for the overlay, and 0181; amends 0006 and 0016; amended by 0052, 0105, 0132 and 0244 |
+| [0031](0031-dev-overlay-with-egui.md) | The dev overlay with egui, and wgpu for the engine's tooling | Accepted; superseded in part by 0152; amends 0006 and 0016; amended by 0052, 0105, 0132, 0181 and 0244 |
 | [0032](0032-mipmaps-computed-at-texture-creation.md) | Mipmaps computed by the engine when a texture is created | Accepted; amends 0026; amended by 0039 and 0071 |
 | [0033](0033-gpu-layer-for-multi-pass-rendering.md) | The GPU layer for multi-pass rendering | Accepted; amends 0017 and 0026; amended by 0038, 0039, 0041, 0047, 0059 and 0122 |
 | [0034](0034-hdr-rendering-and-tone-mapping.md) | HDR rendering and tone mapping | Accepted; amends 0027; amended by 0035, 0037, 0039, 0040, 0041, 0051, 0127 and 0216 |
@@ -235,7 +175,7 @@ the ADR linking to it.
 | [0149](0149-the-looks-foundations.md) | The look's foundations | Accepted; amends 0131, 0132, 0141 and 0148; amended by 0151, 0170, 0223, 0226, 0227 and 0237 |
 | [0150](0150-layers.md) | Layers | Accepted; superseded in part by 0404; amends 0142; amended by 0154, 0157 and 0174 |
 | [0151](0151-rich-widgets.md) | Rich widgets | Accepted; amends 0149 |
-| [0152](0152-the-dev-overlay-on-the-engines-interface.md) | The dev overlay on the engine's interface | Accepted; supersedes 0031 and 0105; amends 0131, 0137 and 0142; amended by 0153 |
+| [0152](0152-the-dev-overlay-on-the-engines-interface.md) | The dev overlay on the engine's interface | Accepted; supersedes 0105; supersedes in part 0031; amends 0131, 0137 and 0142; amended by 0153 |
 | [0153](0153-tab-and-f6-in-a-games-interface.md) | Tab and F6 in a game's interface | Accepted; amends 0142 and 0152; amended by 0172 |
 | [0154](0154-floating-panels-and-held-keys.md) | Floating panels and held keys | Accepted; amends 0142 and 0150 |
 | [0155](0155-the-editors-design.md) | The editor's design | Accepted; superseded in part by 0362 and 0374; amends 0021, 0072, 0076, 0089, 0091, 0110, 0112, 0121, 0122, 0123, 0131 and 0134; amended by 0156, 0158, 0159, 0160, 0161, 0162, 0172, 0174, 0175, 0177 and 0228 |
@@ -264,7 +204,7 @@ the ADR linking to it.
 | [0178](0178-two-pilots-and-the-frameworks-name.md) | Two pilots, and the framework's name | Accepted; amends 0004 and 0170; amended by 0179, 0180, 0181, 0194 and 0203 |
 | [0179](0179-the-framework-named-uwui.md) | The framework named uwui | Accepted; amends 0178 |
 | [0180](0180-one-canvas-and-the-frameworks-foundations.md) | One canvas, and the framework's foundations | Accepted; amends 0178; amended by 0181 |
-| [0181](0181-uwuis-scope.md) | uwui's scope | Accepted; supersedes 0031; superseded in part by 0296, 0353 and 0400; amends 0011, 0080, 0141, 0146, 0170, 0173, 0178 and 0180; amended by 0182, 0190, 0194, 0197, 0198, 0203, 0213, 0223, 0225, 0226, 0227, 0233, 0236, 0241, 0243, 0244, 0248, 0270 and 0279 |
+| [0181](0181-uwuis-scope.md) | uwui's scope | Accepted; superseded in part by 0296, 0353 and 0400; amends 0011, 0031, 0080, 0141, 0146, 0170, 0173, 0178 and 0180; amended by 0182, 0190, 0194, 0197, 0198, 0203, 0213, 0223, 0225, 0226, 0227, 0233, 0236, 0241, 0243, 0244, 0248, 0270 and 0279 |
 | [0182](0182-the-engine-under-mit-or-apache-2-0.md) | The engine under MIT OR Apache-2.0 | Superseded by 0214 for the engine; amends 0006 and 0181 |
 | [0183](0183-uwuis-logo.md) | uwui's logo | Accepted |
 | [0184](0184-the-engines-logo.md) | The engine's logo | Accepted |
@@ -364,7 +304,7 @@ the ADR linking to it.
 | [0278](0278-families-versioned-by-major-and-minor-tools-speaking-several-majors.md) | Families versioned by major and minor, tools speaking several majors | Accepted; superseded in part by 0295; amends 0246 and 0275 |
 | [0279](0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md) | One windowing layer: a seam in uwui's host now, the engine moved onto it at a port | Accepted; superseded in part by 0353; amends 0181 and 0270 |
 | [0280](0280-a-changed-decision-written-whole-the-changelog-in-fragments.md) | A changed decision written whole, the changelog in fragments | Superseded by 0281 |
-| [0281](0281-decisions-written-whole-consolidated-before-the-move-the-changelog-in-fragments.md) | Decisions written whole, consolidated before the move; the changelog in fragments | Accepted; supersedes 0280 |
+| [0281](0281-decisions-written-whole-consolidated-before-the-move-the-changelog-in-fragments.md) | Decisions written whole, consolidated before the move; the changelog in fragments | Superseded by 0410; supersedes 0280 |
 | [0282](0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md) | Errors, logging, assertions; uwui's public enumerations open to new cases | Accepted; supersedes 0008 and 0019 |
 | [0283](0283-uwuis-widgets-and-a-programs-on-one-public-path.md) | uwui's widgets and a program's on one public path | Accepted; superseded in part by 0294 |
 | [0284](0284-uwuis-text-a-message-or-a-literal-from-its-authoring-api-fluent-later.md) | uwui's text a message or a literal from its authoring API; Fluent later | Accepted |
@@ -474,7 +414,7 @@ the ADR linking to it.
 | [0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md) | E1 cut in three, centred on what is wrong or impossible today, speed measured only | Accepted; supersedes in part 0294 |
 | [0389](0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md) | Windows' input methods through TSF on the `windows` crate, the host's word held while a method composes | Accepted; supersedes in part 0255 |
 | [0390](0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md) | M6d.10a cut in two: what E1 cannot change decided beside it, the crates' names after | Accepted; supersedes in part 0294 and 0300 |
-| [0391](0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md) | An ADR that moves to uwui keeps its number; uwui's own start at 5001 | Accepted |
+| [0391](0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md) | An ADR that moves to uwui keeps its number; uwui's own start at 5001 | Accepted; superseded in part by 0410 |
 | [0392](0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md) | uwui's own colour: closed, each number named as the screen's or as light's | Accepted; supersedes in part 0238 |
 | [0393](0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md) | uwui's platforms on a page of its own, where "available" names its test | Accepted; supersedes in part 0199 |
 | [0394](0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md) | Each budget of the interface in the repository of the code that it judges | Accepted; superseded in part by 0400 |
@@ -493,3 +433,4 @@ the ADR linking to it.
 | [0407](0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) | uwui's crates that leave, and their names; one crate of types below the core | Accepted; supersedes in part 0296 and 0354 |
 | [0408](0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md) | `uwui` names the core that its 1.0 freezes; the facade is `uwui-app` | Accepted; supersedes in part 0226 |
 | [0409](0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md) | A lost device that does not come back at once is waited for in uwui's desktop host | Accepted; supersedes in part 0305 |
+| [0410](0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md) | The rules in force on pages, the reasons in the ADRs | Accepted; supersedes 0281; supersedes in part 0391 |

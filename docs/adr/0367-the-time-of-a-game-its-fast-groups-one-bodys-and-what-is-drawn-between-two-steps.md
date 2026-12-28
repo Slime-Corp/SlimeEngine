@@ -13,7 +13,7 @@ hundreds of times a second, one enemy slowed while the others go on, a night tha
 answer to a press within 1.5 images.
 
 Drawn between two steps, a hero is shown up to a step late: 54 ms from the press to the image at 40
-images a second, worked out, where the [quality bar](../ROADMAP.md#4-quality-bar) allows 37.5.
+images a second, worked out, where the [quality bar](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar) allows 37.5.
 
 ## Decision
 

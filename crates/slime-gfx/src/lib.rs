@@ -57,7 +57,7 @@ pub use vertex_buffer::VertexBuffer;
 #[doc(no_inline)]
 pub use wgpu;
 
-/// Which types may cross threads (`docs/ARCHITECTURE.md`, "Threads"): checked when the tests are
+/// Which types may cross threads (`docs/rules/engine/threads.md`): checked when the tests are
 /// compiled, so that a field added later cannot take it away unnoticed.
 #[cfg(test)]
 mod threads {

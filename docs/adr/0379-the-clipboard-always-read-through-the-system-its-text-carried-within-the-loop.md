@@ -6,7 +6,7 @@
 
 ## Context
 
-M6d.8a1 ([`stage-6d.md`](../stage-6d.md#m6d8a1--copy-and-paste-on-wayland-and-windows)) builds the
+M6d.8a1 ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d8a1--copy-and-paste-on-wayland-and-windows)) builds the
 clipboard of uwui's desktop host on Wayland and Windows. The contract with uwui is
 [ADR-0255](0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)'s: a text written in
 the outputs, reads asked there by number, each answered by an event.

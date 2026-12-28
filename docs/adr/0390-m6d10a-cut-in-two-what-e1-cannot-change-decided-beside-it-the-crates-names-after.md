@@ -11,7 +11,7 @@
 
 [ADR-0300](0300-m6d10-cut-in-two-what-the-move-needs-before-it-uwuis-first-stage-planned-after.md)
 has M6d.10a, what uwui's move needs, run alone after
-[E1](../stage-6d.md#e1--the-elements-contract). E1 has two sessions left, E1b and E1c, one after the
+[E1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#e1--the-elements-contract). E1 has two sessions left, E1b and E1c, one after the
 other ([ADR-0388](0388-e1-cut-in-three-centred-on-what-is-wrong-today-speed-measured-only.md)).
 
 - M6d.10a builds nothing: it puts decisions to the owner and records them. E1b writes a prototype on a

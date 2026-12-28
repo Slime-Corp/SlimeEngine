@@ -97,7 +97,7 @@ runs one is a crate of its own, `slime-sim`, that builds without a window, a GPU
 ## Consequences
 
 - *Hunna Wood*, the examples and the editor's session move their writes to steps or commands, at
-  M7.2b1 ([`stage-7.md`](../stage-7.md)); the editor's part is agreed with Track A.
+  M7.2b1 ([`stage-7.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md)); the editor's part is agreed with Track A.
 - One rule more to learn for who writes a game; the compiler teaches it.
 - What a recording holds is complete by construction
   ([ADR-0368](0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md)).

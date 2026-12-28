@@ -1,8 +1,8 @@
-# Checks the links between Markdown files, the ADRs' index and the changelog's fragments on each
+# Checks the links between Markdown files, the pages of rules and the changelog's fragments on each
 # push to main and each pull request that changes one, with lychee and Python alone, at the
 # versions that the development shell pins: a change of documentation alone needs no build
 # (docs/adr/0188-a-light-check-for-documentation.md). The `CI` workflow runs the same check in its
-# headless part, and every other one, on any other change.
+# lint part, and every other one, on any other change.
 name: Docs
 
 concurrency:
@@ -12,9 +12,9 @@ concurrency:
 on:
   push:
     branches: [main]
-    paths: ["**.md", ".github/workflows/docs.yml", "scripts/adr-index.py", "scripts/changelog.py"]
+    paths: ["**.md", ".github/workflows/docs.yml", "scripts/rules.py", "scripts/test_*.py", "scripts/changelog.py"]
   pull_request:
-    paths: ["**.md", ".github/workflows/docs.yml", "scripts/adr-index.py", "scripts/changelog.py"]
+    paths: ["**.md", ".github/workflows/docs.yml", "scripts/rules.py", "scripts/test_*.py", "scripts/changelog.py"]
 
 permissions:
   contents: read

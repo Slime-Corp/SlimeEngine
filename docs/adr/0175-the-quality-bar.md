@@ -133,5 +133,5 @@ for it, as the owner accepted.
 - `measurements.md` holds CI's times; the debt of the 20 minutes links there.
 - Several budgets stay unmeasured until their milestone: the roadmap says so.
 - Each later milestone measures the budgets it touches, as
-  [AGENTS.md](../../AGENTS.md#definition-of-done) requires.
+  [AGENTS.md](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/AGENTS.md#definition-of-done) requires.
 - The glossary gains *quality bar*, *at rest* and *own wake-up*.

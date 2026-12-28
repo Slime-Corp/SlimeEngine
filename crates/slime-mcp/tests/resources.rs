@@ -1,4 +1,4 @@
-//! The first measures of the quality bar's memory and power (`docs/ROADMAP.md`, section 4;
+//! The first measures of the quality bar's memory and power (`docs/quality-bar.md`;
 //! `docs/adr/0193-first-measures-of-resources.md`), through the engine's MCP server, as an agent
 //! drives the editor: it starts `hunnawood-editor`, in a window, on a copy of *Hunna Wood*'s zone,
 //! and reads its memory and its video memory once it drew the zone whole and rests; then over 100

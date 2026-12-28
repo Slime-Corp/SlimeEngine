@@ -15,7 +15,7 @@
 ## Context
 
 M6d.9a3a2, "Attaching, and the person's consent"
-([`stage-6d.md`](../stage-6d.md#m6d9a3a2a--the-windowed-checks-in-yuna)), was cut out of M6d.9a3a by
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3a2a--the-windowed-checks-in-yuna)), was cut out of M6d.9a3a by
 [ADR-0319](0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md);
 its questions were put to the owner at its start.
 [ADR-0246](0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md) left them

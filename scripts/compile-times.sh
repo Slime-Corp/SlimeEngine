@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Times the steps of compiling that ADR-0215's budgets name (docs/ROADMAP.md, "Budgets"), as
+# Times the steps of compiling that ADR-0215's budgets name (docs/quality-bar.md), as
 # docs/measurements.md's sections from C1 on hold them: the whole workspace from nothing; a
 # function's body changed in the game, built as the editor's Play builds it; a function's body
 # changed in an engine crate, built for the game's editor and for the game, then for the examples'

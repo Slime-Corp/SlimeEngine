@@ -31,7 +31,7 @@ Building M6d.9a1b3b2 and its two closing reviews showed, on 2026-11-14:
 - A page bounded by time through `uwui_agent::page::Pager` takes its floor of visits whatever its
   time. Counting each character as a visit made a page cost some 3.5 ns a byte; counting blocks of
   64 bytes, some 0.35 ns
-  ([`measurements.md`](../measurements.md#m6d9a1b3b2-the-editors-journal)), with a floor of 64
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9a1b3b2-the-editors-journal)), with a floor of 64
   blocks, 4 KiB, some 2 µs.
 
 ## Decision

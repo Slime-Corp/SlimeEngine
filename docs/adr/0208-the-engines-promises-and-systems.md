@@ -20,7 +20,7 @@ and the owner decided again on those that changed.
 ## Decision
 
 The owner's decisions of 2026-11-07. Each promise is a budget of the
-[quality bar](../ROADMAP.md#4-quality-bar), checked in CI where it can be; the stage that builds a
+[quality bar](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar), checked in CI where it can be; the stage that builds a
 system measures it.
 
 **No pipeline created during play.** Every pipeline of the GPU that a level uses is listed when the

@@ -15,7 +15,7 @@ features for the whole workspace, dependencies optimised in debug builds, a fast
 measure, and a profile for shipping with optimisation across crates.
 
 `scripts/compile-times.sh` timed each step before any change
-([`measurements.md`](../measurements.md#c1-before-ryzen-7-5800x)). A game's change built again in
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#c1-before-ryzen-7-5800x)). A game's change built again in
 1.42 s, and Play gave control in 0.97 s after cargo's own look: about 2.4 s, over the budget. The
 other budgets were met, and there was no profile for shipping.
 

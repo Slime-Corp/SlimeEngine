@@ -1,0 +1,142 @@
+# The Rust files and functions too long when scripts/lengths.py came, with their lengths in lines, which may only fall.
+# `scripts/lengths.py --write` lowers them. No line is added, but for one that follows what moved.
+1911 crates/slime-app/src/channel.rs
+128 crates/slime-app/src/channel.rs answer
+250 crates/slime-app/src/channel.rs reply
+159 crates/slime-app/src/drawing/canvas.rs draw
+108 crates/slime-app/src/drawing/canvas.rs new
+1067 crates/slime-app/src/windowed.rs
+1382 crates/slime-cook/src/gltf_import.rs
+104 crates/slime-cook/src/gltf_import.rs material
+157 crates/slime-cook/src/gltf_import.rs primitive
+124 crates/slime-cook/src/importer/gltf.rs cook_file
+1780 crates/slime-editor/src/editor.rs
+136 crates/slime-editor/src/editor.rs recover
+1046 crates/slime-editor/src/hierarchy.rs
+126 crates/slime-editor/src/hierarchy.rs act
+164 crates/slime-editor/src/hierarchy.rs build
+142 crates/slime-editor/src/hierarchy.rs build_row
+172 crates/slime-editor/src/journal.rs entries
+1095 crates/slime-editor/src/play.rs
+359 crates/slime-editor/src/play.rs drive
+1061 crates/slime-editor/src/proposal.rs
+110 crates/slime-editor/src/proposal_bar.rs build
+2397 crates/slime-editor/src/session.rs
+186 crates/slime-editor/src/session.rs answer
+141 crates/slime-editor/src/session.rs follow_play
+151 crates/slime-editor/src/session.rs open
+158 crates/slime-editor/src/session.rs run_operation
+3264 crates/slime-editor/src/window.rs
+153 crates/slime-editor/src/window.rs open_menu
+147 crates/slime-editor/src/window.rs prepare_viewports
+147 crates/slime-editor/src/window.rs run_window_operations
+105 crates/slime-gfx/src/gpu.rs open
+112 crates/slime-gfx/src/pipeline.rs create_render_pipeline
+135 crates/slime-gfx/src/texture.rs stage_texture
+143 crates/slime-mcp/src/describe.rs describe
+1198 crates/slime-mcp/src/main.rs
+145 crates/slime-reflect-derive/src/lib.rs expand_enum
+1033 crates/slime-render/src/cache.rs
+1453 crates/slime-render/src/cooked.rs
+4387 crates/slime-render/src/renderer.rs
+132 crates/slime-render/src/renderer.rs build_frame
+206 crates/slime-render/src/renderer.rs declare_frame
+267 crates/slime-render/src/renderer.rs new
+232 crates/slime-render/src/renderer.rs new
+176 crates/slime-render/src/renderer.rs new
+635 crates/slime-render/src/renderer.rs prepare
+239 crates/slime-render/src/renderer.rs record
+128 crates/slime-render/src/renderer.rs render
+1164 crates/slime-serialize/src/compose.rs
+116 crates/slime-serialize/src/document.rs fields
+196 crates/slime-serialize/src/document.rs value
+125 crates/slime-serialize/src/document.rs value
+110 crates/slime-world-render/src/lib.rs build
+1120 crates/slime-world/src/command.rs
+157 crates/slime-world/src/command.rs apply
+176 crates/slime-world/src/command.rs read_with
+110 crates/slime-world/src/command.rs write
+108 crates/slime-world/src/copying.rs gather
+103 crates/slime-world/src/deletion.rs restore
+2376 crates/slime-world/src/document.rs
+148 crates/slime-world/src/document.rs apply_save
+126 crates/slime-world/src/document.rs read
+225 crates/slime-world/src/document.rs read_layout
+137 crates/slime-world/src/document.rs save
+103 crates/slime-world/src/document.rs spawn_what_ran
+1023 crates/slime-world/src/library.rs
+1782 crates/slime-world/src/scene_file.rs
+156 crates/slime-world/src/scene_file.rs layout
+141 crates/slime-world/src/scene_file.rs outline
+117 crates/slime-world/src/scene_file.rs resolve
+1802 crates/slime-world/src/write_back.rs
+156 crates/slime-world/src/write_back.rs compose
+128 crates/slime-world/src/write_back.rs file_text
+257 crates/slime-world/src/write_back.rs overrides_of
+157 crates/uwui-accesskit/src/lib.rs element_nodes
+1153 crates/uwui-agent/src/session.rs
+102 crates/uwui-agent/src/session.rs hello
+117 crates/uwui-agent/src/session.rs receive
+1978 crates/uwui-channel/src/listener.rs
+177 crates/uwui-channel/src/listener.rs serve
+1004 crates/uwui-desktop/examples/application.rs
+252 crates/uwui-desktop/examples/application.rs step
+104 crates/uwui-desktop/src/gpu/vulkan/instance.rs with
+1765 crates/uwui-desktop/src/host.rs
+105 crates/uwui-desktop/src/host.rs open
+376 crates/uwui-desktop/src/host.rs turn_of
+337 crates/uwui-macros/src/lib.rs expand
+109 crates/uwui-macros/src/lib.rs shape
+1062 crates/uwui-render/src/canvas.rs
+157 crates/uwui-render/src/display_list.rs new
+105 crates/uwui-render/src/vulkan.rs draw_after
+1160 crates/uwui-windowing/src/wayland/mod.rs
+1513 crates/uwui-windowing/src/wayland/protocol.rs
+1061 crates/uwui-windowing/src/win32_keys.rs
+161 crates/uwui-windowing/src/win32_keys.rs key_code
+1019 crates/uwui-windowing/src/windows/cover.rs
+114 crates/uwui-windowing/src/windows/cover.rs turn
+1709 crates/uwui-windowing/src/windows/mod.rs
+106 crates/uwui-windowing/src/windows/mod.rs open_window
+1483 crates/uwui-windowing/src/windows/window.rs
+339 crates/uwui-windowing/src/windows/window.rs message
+1808 crates/uwui-windowing/src/x11/mod.rs
+234 crates/uwui-windowing/src/x11/mod.rs event
+171 crates/uwui-windowing/src/xkb.rs key_code
+150 crates/uwui/src/agents.rs act
+107 crates/uwui/src/agents/consent.rs open
+110 crates/uwui/src/agents/consent.rs show
+1117 crates/uwui/src/dock.rs
+142 crates/uwui/src/dock.rs build_node
+174 crates/uwui/src/layout.rs compute_child_layout
+151 crates/uwui/src/layout.rs convert
+123 crates/uwui/src/layout.rs place
+155 crates/uwui/src/paint.rs primitives
+113 crates/uwui/src/theme.rs read_by
+133 crates/uwui/src/theme/values.rs read
+109 crates/uwui/src/theme/values.rs resolve
+3496 crates/uwui/src/tree.rs
+113 crates/uwui/src/tree.rs frame
+121 crates/uwui/src/tree.rs place
+116 crates/uwui/src/tree.rs restyle
+1531 crates/uwui/src/tree/control.rs
+438 crates/uwui/src/tree/control.rs control_primitives
+120 crates/uwui/src/tree/control.rs give
+1936 crates/uwui/src/tree/field.rs
+144 crates/uwui/src/tree/field.rs field_key
+102 crates/uwui/src/tree/field.rs field_primitives
+102 crates/uwui/src/tree/field.rs text_runs
+2492 crates/uwui/src/tree/interact.rs
+224 crates/uwui/src/tree/interact.rs pointer_button_input
+127 crates/uwui/src/tree/interact.rs press_key
+1239 crates/uwui/src/tree/meaning.rs
+114 crates/uwui/src/tree/meaning.rs meaning_with
+1236 examples/common/widgets_panel.rs
+146 examples/common/widgets_panel.rs handle_actions
+107 examples/common/widgets_panel.rs new
+1155 examples/interface.rs
+120 examples/interface.rs build
+107 examples/scene.rs build_overlay
+107 examples/scene.rs extract
+1153 examples/world.rs
+114 examples/world.rs extract

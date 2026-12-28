@@ -12,7 +12,7 @@
 
 ## Context
 
-M6d.5c's card ([`stage-6d.md`](../stage-6d.md#m6d5c--input-and-output-in-uwui)) builds what
+M6d.5c's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5c--input-and-output-in-uwui)) builds what
 [ADR-0249](0249-the-hosts-api-its-items-and-their-table.md)'s column "Built by" gives it: events
 with their target, time, source and answer; the host's questions; the outputs of each target; the
 clipboard through events; and the cases where uwui assumes one surface.
@@ -188,12 +188,12 @@ host's clock. It shows the outputs after each frame drawn.
 
 - `uwui::host` holds the host's API: `TargetId`, `Event`, `Input`, `Answer`, `Outputs` and
   `InputMethod`; `Person` with `test-input`. `Ui::event` and `Ui::outputs` reach it.
-- Until [M6d.5e](../stage-6d.md#m6d5e--slime-app-a-host-through-the-api-alone) gives uwui the
+- Until [M6d.5e](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5e--slime-app-a-host-through-the-api-alone) gives uwui the
   lifecycle, `Presentation::ui` must give the same interface at every call once given
   ([`debt.md`](../debt.md)).
 - A move of the pointer over the editor's hierarchy of 100,000 entities takes 1.6 µs, against
   3.2 µs before, without allocating
-  ([`measurements.md`](../measurements.md#m6d5c1-input-as-the-hosts-events)).
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d5c1-input-as-the-hosts-events)).
 - A host that gives every move pays a hit test for each, about four times a frame at 240 Hz for
   a mouse at 1,000 Hz.
 - In the engine, what the editor's viewport measures along the pointer's path sees one move for

@@ -37,7 +37,7 @@ that crate, `KeyCode` and `MouseButton`; the window's events are `slime-app`'s t
 depends on nothing, so that the link costs a server nothing while it is in this repository. Once uwui
 has moved, a server would follow uwui's commit through it, which ADR-0296 refused for the colour.
 
-**The link goes at [M7.2b1](../stage-7.md#m72b1--steps-and-commands-alone-change-the-world), before
+**The link goes at [M7.2b1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m72b1--steps-and-commands-alone-change-the-world), before
 uwui's move, M6d.11**: the owner's decision of 2026-12-25. A step's input then becomes values of the
 game's own. Which crates leave with uwui does not change.
 

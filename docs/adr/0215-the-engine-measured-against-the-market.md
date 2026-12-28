@@ -17,7 +17,7 @@
 ## Context
 
 [ADR-0207](0207-what-slimeengine-is-to-become.md) judges the engine as a whole against Unreal,
-Unity and Godot, and better as a whole. The quality bar of [`ROADMAP.md`](../ROADMAP.md#4-quality-bar)
+Unity and Godot, and better as a whole. The quality bar of [`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar)
 holds absolute budgets: no rival is measured, no lead is asked for, and each game's image is
 judged against its own targets alone. On 2026-11-07 the owner asked that the engine beat the
 market on every point, image, effects, light, smoothness, resources, AI, sound and physics, and
@@ -207,7 +207,7 @@ and hours without a crash apply to applications on uwui, in its quality bar.
 
 ## Consequences
 
-- [`ROADMAP.md`](../ROADMAP.md#4-quality-bar) holds every figure above, and names the rivals; uwui's
+- [`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar) holds every figure above, and names the rivals; uwui's
   quality bar takes its part.
 - Tools come before the stages that are judged by them: a game measured from outside, the light
   sensor's bench, a tool of blind tests, the rivals' editors and compiling, the scenes rebuilt in

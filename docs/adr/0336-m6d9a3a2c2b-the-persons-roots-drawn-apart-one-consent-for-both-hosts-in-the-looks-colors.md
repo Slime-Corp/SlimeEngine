@@ -8,7 +8,7 @@
 ## Context
 
 M6d.9a3a2c2b, "uwui's desktop host serves agents"
-([`stage-6d.md`](../stage-6d.md#m6d9a3a2c2b--uwuis-desktop-host-serves-agents)), is the second half of
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3a2c2b--uwuis-desktop-host-serves-agents)), is the second half of
 what [ADR-0333](0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md)
 cut in two. That ADR and [ADR-0321](0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)
 decide what consent is: a door closed by default, a *prompt* that asks the person about one agent at

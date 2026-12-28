@@ -12,7 +12,7 @@
 Each job of CI must end within the owner's limit of 20 minutes
 ([ADR-0175](0175-the-quality-bar.md)). Since C1, `check (headless)` and `windows` went past it: on
 `3a8e42e`, 22 min 56 s and 23 min 25 s, the cooked zone taken from its cache
-([`measurements.md`](../measurements.md#m6d1d2b2-the-time-that-motion-reads)). The same code took
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d1d2b2-the-time-that-motion-reads)). The same code took
 `check (headless)` 15 min 55 s on one day and 23 min 2 s on another: the runners' speed varies by
 about 40 %, so a job needs room under its limit, not just to pass it.
 
@@ -48,7 +48,7 @@ keeps.
 
 Tried on a branch before `main`, each run green on 2026-11-10, the longest job,
 `check (headless)`, took 13 min 54 s
-([`measurements.md`](../measurements.md#ci-split-again-2026-11-10)). The runners were faster that
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#ci-split-again-2026-11-10)). The runners were faster that
 day than on `3a8e42e`; at the slowest speed seen, `check (headless)` would take about 19 minutes.
 
 ## Alternatives considered

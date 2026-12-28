@@ -8,7 +8,7 @@
 
 ## Context
 
-M6d.4's card ([`stage-6d.md`](../stage-6d.md#m6d4--the-canvas-in-uwui-on-wgpu)) holds a prototype
+M6d.4's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d4--the-canvas-in-uwui-on-wgpu)) holds a prototype
 thrown away, which chooses how the canvas hands its items to its shaders on a path that WebGL2
 takes; the canvas moved out of `slime-render` into `uwui-render`, on wgpu directly; image tests
 on wgpu's GL backend; and a component drawn on the canvas, a knob or a meter, that reads its tokens
@@ -80,7 +80,7 @@ once with a component as its first reader. M6d.4 does not build it.
 
 ## Consequences
 
-- [`stage-6d.md`](../stage-6d.md) holds M6d.4a, M6d.4b1 and M6d.4b2 in place of M6d.4's single
+- [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md) holds M6d.4a, M6d.4b1 and M6d.4b2 in place of M6d.4's single
   card; [`PLAN.md`](../PLAN.md) holds M6d.4a while it is in progress.
 - uwui's roadmap gains, at its first stage, a token and less motion read when a component is
   drawn; the item of [`debt.md`](../debt.md) on it is followed there.

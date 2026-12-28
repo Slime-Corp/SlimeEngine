@@ -7,7 +7,7 @@
 ## Context
 
 M6d.7d2 opens uwui's windows on macOS
-([`stage-6d.md`](../stage-6d.md#m6d7d2a--one-whole-window-on-macos)), on a layer of uwui's own as on
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7d2a--one-whole-window-on-macos)), on a layer of uwui's own as on
 the other systems ([ADR-0270](0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md)).
 The project has no Mac: GitHub's hosted ones alone run the code. Its design surveyed what other
 layers do there, then tried AppKit on hosted machines of macOS 15 and 26, on 2026-12-24:

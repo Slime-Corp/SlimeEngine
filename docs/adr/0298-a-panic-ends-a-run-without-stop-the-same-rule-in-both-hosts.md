@@ -37,7 +37,7 @@ the same path, rather than aborting the process.
 checks that `stop` is not called and that the run ends with its error.
 
 **Built** in `uwui-desktop` by M6d.7a2b, track B's, and its callbacks of Win32 and AppKit as they are
-written, M6d.7c and M6d.7d; in `slime-app` by [S1](../stage-6d.md#s1--saves-migrated-from-layout-5),
+written, M6d.7c and M6d.7d; in `slime-app` by [S1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1--saves-migrated-from-layout-5),
 which already changes how `slime-app` keeps files and how a game's saves are kept.
 
 ## Alternatives considered

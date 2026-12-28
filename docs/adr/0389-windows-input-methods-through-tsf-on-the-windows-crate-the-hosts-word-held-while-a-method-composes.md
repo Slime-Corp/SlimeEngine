@@ -5,7 +5,7 @@
 
 ## Context
 
-M6d.8c ([`stage-6d.md`](../stage-6d.md#m6d8c--input-methods-on-windows)) serves on Windows the
+M6d.8c ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d8c--input-methods-on-windows)) serves on Windows the
 contract that [ADR-0387](0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md) fixed: the host tells a field, the layer gives whole edits. Windows' input
 methods, its emoji panel, its dictation and its touch keyboard all write through the *Text Services
 Framework* (TSF), a set of COM interfaces.

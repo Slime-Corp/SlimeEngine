@@ -7,7 +7,7 @@
 
 ## Context
 
-M6d.7a2's card ([`stage-6d.md`](../stage-6d.md#m6d7a2--wayland-whole-and-the-host-measured))
+M6d.7a2's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7a2--wayland-whole-and-the-host-measured))
 completes uwui's desktop host on Wayland and measures it. It asks for twelve things: the keyboard
 through libxkbcommon, the cursor's shapes, the fractional scale, activation; the presentations'
 times, frames drawn just in time; a blank window, a tool that measures it against the example in

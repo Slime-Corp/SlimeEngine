@@ -24,7 +24,7 @@ that promise:
   (`crates/slime-editor/src/editor.rs`): an editor of another version cannot tell a journal it
   cannot play from a damaged one.
 
-[S1](../stage-6d.md#s1--saves-migrated-from-layout-5) touches saves next on track A
+[S1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1--saves-migrated-from-layout-5) touches saves next on track A
 ([ADR-0288](0288-saves-migrated-from-their-layout-5-on.md)).
 
 ## Decision

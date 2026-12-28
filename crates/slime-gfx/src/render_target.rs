@@ -289,7 +289,9 @@ impl Gpu {
         )
     }
 
-    /// Creates the texture of a render target and its view.
+    /// Creates the texture of a render target and its view. Every target of one image can be sampled,
+    /// whether its caller will or not: measured on one GPU, that costs no time
+    /// (`docs/adr/0033-gpu-layer-for-multi-pass-rendering.md`).
     fn create_target(
         &self,
         label: &str,

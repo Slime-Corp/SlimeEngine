@@ -12,7 +12,7 @@ open editor with the person's consent, at the level *Look* or *Act*
 ([ADR-0360](0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)),
 their steps keep their author
 ([ADR-0340](0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md)),
-and [M6d.9a3b3](../stage-6d.md#m6d9a3b3--previews-in-the-editor) will show what they propose before it is
+and [M6d.9a3b3](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3b3--previews-in-the-editor) will show what they propose before it is
 applied. But the person still speaks to them elsewhere, in a terminal or another application.
 
 The owner wants a real conversation in the editor, sooner than Stage 11, and people to keep the agent and
@@ -99,7 +99,7 @@ person's steps or the file's text, is set aside beside the file, and the message
 on the machine, which it knows without starting any; whether one is signed in shows once it is chosen.
 
 **When: just after 0.7, beside Stage 7.** It needs the editor on uwui's Stage 1, M6d.9a3b3's proposals and
-[M6d.9b](../stage-6d.md#m6d9b--actions-declared-once)'s actions. It does not hold 0.7 back. The
+[M6d.9b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9b--actions-declared-once)'s actions. It does not hold 0.7 back. The
 drivers are a crate of their own, which an editor can be built without. Its first version draws what uwui's
 Stage 1 gives: paragraphs, lists and code, each a text of one style, with *Copy* on each answer and each code.
 Words styled within a paragraph come with uwui's Stage 2, a selection across answers with its Stage 4.

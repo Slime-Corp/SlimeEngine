@@ -5,7 +5,7 @@
 
 ## Context
 
-M6d.7a2b, "the host made robust" ([`stage-6d.md`](../stage-6d.md#m6d7a2b--the-host-made-robust)),
+M6d.7a2b, "the host made robust" ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7a2b--the-host-made-robust)),
 was cut out of M6d.7a2 by [ADR-0273](0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md)
 with two items: a lost device and a lost surface made again, and the crash report with the
 session's marker. Three more came since: the rule of panics

@@ -11,7 +11,7 @@
 ## Context
 
 M6d.9a3a2c2, "Attaching, end to end"
-([`stage-6d.md`](../stage-6d.md#m6d9a3a2c2a--attaching-to-the-engines-programs)), is the fourth of
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3a2c2a--attaching-to-the-engines-programs)), is the fourth of
 ADR-0321's five parts. Read in the repository at its start, on 2026-12-14:
 
 - `uwui-desktop` serves no agent: no listener, no answer to the interface's family, no waits. The

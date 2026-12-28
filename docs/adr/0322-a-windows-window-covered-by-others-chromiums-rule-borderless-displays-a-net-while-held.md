@@ -10,7 +10,7 @@
 cut M6d.7c4 from M6d.7c3: uwui's desktop host on Windows holds its frames while other windows
 cover its window, the geometry computed on a thread of its own from Windows' events, as Chromium
 does; which windows cover was left to be designed at the milestone's start
-([`stage-6d.md`](../stage-6d.md#m6d7c4--a-window-covered-by-others-on-windows)).
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7c4--a-window-covered-by-others-on-windows)).
 
 The facts, read on 2026-12-12 in the current sources of Chromium
 (`ui/aura/native_window_occlusion_tracker_win.cc`, `ui/gfx/win/hwnd_util.cc` and the file's

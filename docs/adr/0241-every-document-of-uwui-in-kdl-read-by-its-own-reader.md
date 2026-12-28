@@ -82,7 +82,7 @@ The facts, read in the repository and on the web on 2026-11-11:
 
 - uwui reads its documents through reflection: each value of a theme is read in the type of the
   field that names it, the theme parsed again for each. Reading the editor's look allocates
-  127 736 times ([measurements](../measurements.md#m6d2b1-the-roles-and-each-kinds-defaults)).
+  127 736 times ([measurements](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d2b1-the-roles-and-each-kinds-defaults)).
 - The only documents that users saved are the editor's docks' layouts, in its state and in a
   project's `state/editor.layout`. The editor saves no table of shortcuts, only which of its two
   it uses. Only the `interface` example reads cooked documents.

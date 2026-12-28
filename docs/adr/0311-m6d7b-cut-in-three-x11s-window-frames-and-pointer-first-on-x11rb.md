@@ -5,7 +5,7 @@
 
 ## Context
 
-M6d.7b, "X11" ([`stage-6d.md`](../stage-6d.md#m6d7b--x11)), is the third part of M6d.7
+M6d.7b, "X11" ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7b--x11)), is the third part of M6d.7
 ([ADR-0270](0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md)).
 Its card holds X11's whole layer, `x11rb`'s window, XKB, XInput2, Present's notices and RandR's
 rate, and Linux's notice of a resume, logind's `PrepareForSleep`, carried to uwui.
@@ -63,6 +63,6 @@ put to the owner at its start.
 
 ## Consequences
 
-- M6d.7b1, M6d.7b2 and M6d.7b3 replace M6d.7b in [`stage-6d.md`](../stage-6d.md).
+- M6d.7b1, M6d.7b2 and M6d.7b3 replace M6d.7b in [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md).
 - `uwui-windowing` depends on `x11rb` on Linux; [`dependencies.md`](../dependencies.md) records it.
 - Until M6d.7b2, a window on X11 takes no keys and draws at a scale of 1.

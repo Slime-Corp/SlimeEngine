@@ -17,7 +17,7 @@ The repository's documents are read at every session, by people and by agents. O
 - `CHANGELOG.md` changed in 330 commits; its `[Unreleased]` held two sections `Added` and two
   `Changed`, from changes made at once. `docs/PLAN.md` changed in 573.
 - The review of the architecture that day recorded this as debt
-  ([`debt.md`](../debt.md#left-by-the-review-of-the-architecture-before-m6d10)).
+  ([`debt.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/debt.md#left-by-the-review-of-the-architecture-before-m6d10)).
 
 ## Decision
 

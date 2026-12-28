@@ -12,7 +12,7 @@
 ## Context
 
 [ADR-0320](0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md)
-left to [M6d.7c3b](../stage-6d.md#m6d7c3b--the-images-times-on-windows) when uwui's images show on
+left to [M6d.7c3b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7c3b--the-images-times-on-windows) when uwui's images show on
 Windows, from DXGI's statistics of the swap chain, and frames drawn just in time on them. Two
 questions waited for the owner: whether the types of the `windows` crate, which wgpu-hal shows, may
 be used, and where the gain is measured, now that Windows is checked on GitHub's hosted machines,

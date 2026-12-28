@@ -16,7 +16,7 @@ engine. On 2026-11-16:
 - the engine gives no randomness of its own.
 
 Stage 7 builds the execution, the determinism and the replays
-([`ROADMAP.md`](../ROADMAP.md#stage-7--runtime-systems--08)). No stage of the engine runs before
+([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#stage-7--runtime-systems--08)). No stage of the engine runs before
 uwui's 1.0 ([ADR-0277](0277-the-engine-ported-to-uwui-at-the-end-of-each-of-uwuis-stages.md)):
 no system of a game is written until then.
 

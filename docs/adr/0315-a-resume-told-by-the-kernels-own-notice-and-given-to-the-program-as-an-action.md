@@ -12,7 +12,7 @@
 ## Context
 
 M6d.7b3, "A resume's notice on Linux"
-([`stage-6d.md`](../stage-6d.md#m6d7b3--a-resumes-notice-on-linux)), is the last part of M6d.7b
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7b3--a-resumes-notice-on-linux)), is the last part of M6d.7b
 ([ADR-0311](0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md)). Its card
 asks that uwui learn that the system resumed, on Wayland and on X11, with the time suspended; that
 the source be weighed at its start, logind's `PrepareForSleep` or the kernel's own; and that the
@@ -122,7 +122,7 @@ On the test of the kernel's cancel:
   the kernel tells of it (`/proc/self/fdinfo`); the measure, the door and the action on their own.
   The kernel's call at a resume itself, `timerfd_resume`, reaches no test: a real suspend, deep and
   to idle, on Wayland and under Xwayland, is a check by hand
-  ([`PLAN.md`](../PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  ([`PLAN.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#checks-by-hand-waiting-for-the-owner)).
 - CI's headless job runs one step through `sudo`, on its own throwaway runner. It is the one check
   that a local run of `scripts/check.sh` does not reproduce, against
   [ADR-0007](0007-documentation-tooling-and-ci.md)'s "one command reproduces CI locally": a

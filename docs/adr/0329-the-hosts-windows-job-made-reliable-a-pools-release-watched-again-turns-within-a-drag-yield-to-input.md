@@ -86,7 +86,7 @@ causes, each tied to the runner's speed, which varies from one machine to the ne
   wake's, the deadline's or the cover's, waits while input waits, for a timer of 10 ms at least
   armed as the message comes, and for the input to be read; while input keeps coming, the window's
   moves turn the host instead.
-- The figures of the probes are in [`measurements.md`](../measurements.md#w1-the-hosts-windows-job-made-reliable).
+- The figures of the probes are in [`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#w1-the-hosts-windows-job-made-reliable).
 
 ## Validation and reconsideration
 

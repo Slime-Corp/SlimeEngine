@@ -38,7 +38,7 @@ The facts, read in the repository on 2026-11-14:
 - `slime-channel` sends every refusal as `REFUSED`; `slime-app` drops uwui's codes too.
 - The first round of the tools' requests runs whole each frame; seven agents listing a thousand
   entities each already pass the 0.5 ms of a frame's start alone
-  ([`measurements.md`](../measurements.md#m6d9a1b1-requests-in-flight)).
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9a1b1-requests-in-flight)).
 - `std`'s `RandomState` draws its keys from the system on Linux, Windows and Android, but not on
   `wasm32-unknown-unknown`. `slime-channel` draws its tokens with `getrandom` already.
 

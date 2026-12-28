@@ -139,6 +139,9 @@ pub struct SceneNode {
 }
 
 /// A cooked scene: its nodes, each after its parent.
+///
+/// It has a format of its own, apart from the binary encoding of `slime-serialize`, which holds the
+/// typed components of its nodes alone: the renderer reads scenes without depending on serialization.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CookedScene {
     /// Its name, for labels and messages.

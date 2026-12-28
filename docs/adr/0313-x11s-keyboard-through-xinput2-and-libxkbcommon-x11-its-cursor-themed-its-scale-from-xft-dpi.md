@@ -6,7 +6,7 @@
 ## Context
 
 M6d.7b2, "X11's keyboard, cursor, scale and touch"
-([`stage-6d.md`](../stage-6d.md#m6d7b2--x11s-keyboard-cursor-scale-and-touch)), is the second part of
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7b2--x11s-keyboard-cursor-scale-and-touch)), is the second part of
 M6d.7b ([ADR-0311](0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md)). After
 M6d.7b1, uwui's desktop host on X11 takes no key, shows the root window's cursor, draws at a scale
 of 1 and takes no touch. Its card asks its dependencies of the owner at its start.

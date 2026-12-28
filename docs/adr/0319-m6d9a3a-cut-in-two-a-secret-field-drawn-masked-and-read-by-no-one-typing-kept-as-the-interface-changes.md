@@ -9,7 +9,7 @@
 ## Context
 
 M6d.9a3a, "Attaching, and the person's consent"
-([`stage-6d.md`](../stage-6d.md#m6d9a3a2a--the-windowed-checks-in-yuna)), holds two works that
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3a2a--the-windowed-checks-in-yuna)), holds two works that
 share no code: an agent attaching to a program already running as the person consents, and what
 the person types kept from agents and from the interface's changes. The stage lets a milestone be
 cut in two at its start.

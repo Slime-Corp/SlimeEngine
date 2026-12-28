@@ -30,11 +30,6 @@ ignore = [
     # zbus here. It reads nothing and runs nothing. Accepted by the owner on 2026-12-27; remove this
     # once AccessKit's adapter moves to zbus 6, or zbus 5 is corrected (docs/debt.md).
     { id = "RUSTSEC-2026-0724", reason = "zbus 5, whose fix is in zbus 6 alone; only AccessKit's adapter on Linux uses it, and loses its screen readers at worst" },
-    # chrono is unmaintained, and no release replaces it. rmcp 3.9.0, the official MCP library, on
-    # which slime-mcp and uwui-mcp stand, depends on it with no feature to leave it out, and its
-    # schemars with it; no game links them. Not a vulnerability. Remove this once a release of
-    # rmcp no longer depends on chrono (docs/debt.md).
-    { id = "RUSTSEC-2026-0543", reason = "chrono, unmaintained; only rmcp, the MCP servers' library, brings it, with no feature to leave it out" },
 ]
 
 [licenses]

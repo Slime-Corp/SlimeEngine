@@ -216,7 +216,7 @@ impl Cooker {
     /// Damage that leaves a file readable, texels changed, is not found. The same sources cooked into
     /// two empty directories give the same bytes, on one platform.
     ///
-    /// Files are written under a temporary name of the process's own, forced to the disk, then
+    /// Files are written under a temporary name of each write's own, forced to the disk, then
     /// renamed, so that a cook stopped half-way, or a power cut, leaves no damaged file under a cooked
     /// name, and two cooks of the same sources at once, which write the same bytes under the same
     /// names, leave the cooked data whole. The manifest is written last, and only when what it lists

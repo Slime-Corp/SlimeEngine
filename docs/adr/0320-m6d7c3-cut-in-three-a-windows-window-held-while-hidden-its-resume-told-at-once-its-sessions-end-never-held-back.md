@@ -13,7 +13,7 @@
 ## Context
 
 M6d.7c3, "The images' times, a covered window, and the resume", is the last part of
-[M6d.7c](../stage-6d.md#m6d7c--windows) as ADR-0317 cut it: DXGI's statistics of the swap chain, a covered window told
+[M6d.7c](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7c--windows) as ADR-0317 cut it: DXGI's statistics of the swap chain, a covered window told
 and its frames held, Windows' notice of a resume through
 [ADR-0315](0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md)'s
 door, and the session's end told to the application ([`debt.md`](../debt.md)); each source and
@@ -150,7 +150,7 @@ On the session's end:
 
 ## Consequences
 
-- M6d.7c3a, M6d.7c3b and M6d.7c4 replace M6d.7c3 in [`stage-6d.md`](../stage-6d.md).
+- M6d.7c3a, M6d.7c3b and M6d.7c4 replace M6d.7c3 in [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md).
 - `uwui-windowing`'s `Handler` gains `session_ends`, which Windows' layer alone calls; on Windows the
   run's end no longer always calls `Handler::closing`.
 - `uwui-windowing` on Windows uses `windows-sys`' remote desktop and power features, no new crate.

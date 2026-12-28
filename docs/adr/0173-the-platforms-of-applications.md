@@ -81,7 +81,7 @@ Android only if the framework matches or beats it.
   engine sooner, but without a Mac only for Linux and Windows, which the two applications already
   package themselves; the game would wait a stage more for that.
 - **A check that the framework builds for the web**: it would prepare a platform that no plan
-  holds, which [AGENTS.md](../../AGENTS.md#scope) forbids.
+  holds, which [AGENTS.md](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/AGENTS.md#scope) forbids.
 
 ## Consequences
 

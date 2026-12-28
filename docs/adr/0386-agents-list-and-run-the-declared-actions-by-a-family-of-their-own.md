@@ -133,7 +133,7 @@ the editor's actions, *Stop* among them.
 The design was attacked before it was finished: the undo of another's work, the clipboard and the
 outcomes come from there. The session tests run each of the editor's operations through the MCP
 server without a window, and undo each one that makes a step. The start of the MCP server is in
-[`measurements.md`](../measurements.md#m6d9b2-the-declared-actions-as-tools).
+[`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9b2-the-declared-actions-as-tools).
 
 A shipped application whose users ask for some actions and not others, or an agent that a refusal
 keeps from its work with the person beside it, would call for this to be reopened.

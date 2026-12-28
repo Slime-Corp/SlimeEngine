@@ -81,7 +81,7 @@ error, which the bridge carries with `slime-gfx`'s. It keeps no clone of a devic
 target, from one draw to the next.
 
 **The bridge is a module of `slime-app`**, the engine's host of uwui, which
-[M6d.5](../stage-6d.md#m6d5--the-hosts-api) shapes: it takes a `Gpu`, a target and the engine's
+[M6d.5](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5--the-hosts-api) shapes: it takes a `Gpu`, a target and the engine's
 images, the textures and the targets that views drew, and draws a display list with `uwui-render`
 inside the door. `slime-devui`, the editor, the examples and the benchmarks draw through it. Only
 `slime-app` and the engine's tests open the door; `scripts/check.sh` checks it.
@@ -105,7 +105,7 @@ inside the door. `slime-devui`, the editor, the examples and the benchmarks draw
 
 ## Consequences
 
-- [`stage-6d.md`](../stage-6d.md) holds M6d.4b1a and M6d.4b1b in place of M6d.4b1's card.
+- [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md) holds M6d.4b1a and M6d.4b1b in place of M6d.4b1's card.
 - `uwui-render` depends on `slime-color` (M6d.4b1a), then on wgpu without `slime-gfx`
   (M6d.4b1b); `slime-app` on `uwui-render` and, at M6d.4b1b, on `slime-gfx`'s `wgpu` feature;
   `slime-devui` on `slime-app`. Every game compiles `uwui-render`, which `slime-app`'s bridge
@@ -120,6 +120,6 @@ inside the door. `slime-devui`, the editor, the examples and the benchmarks draw
   ([ADR-0180](0180-one-canvas-and-the-frameworks-foundations.md)), moves to the benchmarks, the one
   client that holds both. The canvas's shader leaves the renderer's shader sources: a game that
   watches its shaders no longer reloads it; `uwui-render` reloads it on its own call.
-- On uwui's own desktop host ([M6d.7](../stage-6d.md#m6d7--the-desktop-host-its-window-and-its-frames)),
+- On uwui's own desktop host ([M6d.7](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7--the-desktop-host-its-window-and-its-frames)),
   which opens a bare device, a creation on a lost device seems to succeed: that host handles the
   loss.

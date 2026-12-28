@@ -8,7 +8,7 @@ person, in a dark-fantasy world: the sample that every stage grows, since Stage 
 ## The game
 
 Stage 4a makes one zone of the game's starting region, a forest path, which the hero explores by day
-and by night ([`docs/ROADMAP.md`](../../docs/ROADMAP.md#stage-4a--cooked-assets--02)). The game reads it from
+and by night. The game reads it from
 cooked data ([below](#the-zone)). The hero starts in the south, under an overcast sky, and follows
 the path through the forest, over a stone bridge, past a campfire in a clearing, to a ruined chapel.
 In the nave lies an old brass key: the hero takes it on walking up to it. The key opens the sealed

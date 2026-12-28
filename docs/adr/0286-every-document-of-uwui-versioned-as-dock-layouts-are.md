@@ -46,7 +46,7 @@ first node, in themes, style sheets and tables of shortcuts.
 - A change of a format's meaning becomes a new version with its migration, tested.
 - Existing documents keep reading, as version 1.
 - The documents' versions join the formats that the quality bar's scenario of older files checks
-  ([`ROADMAP.md`](../ROADMAP.md#architecture-and-stability)).
+  ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#architecture-and-stability)).
 
 ## Validation and reconsideration
 

@@ -13,7 +13,7 @@ fifths of `target`, and compiling and linking it takes a large part of each buil
 opened rarely.
 
 `cargo test --workspace --no-run` from an empty target directory, on the machine of
-[`measurements.md`](../measurements.md#debug-builds-with-line-tables-only-ryzen-7-7800x3d), took 20 %
+[`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#debug-builds-with-line-tables-only-ryzen-7-7800x3d), took 20 %
 less time on one disk and 26 % less on another with line tables only, and its target directory fell
 from 26.8 to 15.4 GB.
 

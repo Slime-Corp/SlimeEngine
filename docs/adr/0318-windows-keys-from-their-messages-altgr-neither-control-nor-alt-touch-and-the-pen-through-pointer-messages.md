@@ -10,7 +10,7 @@
 ## Context
 
 M6d.7c2, "Windows' keyboard, focus and touch"
-([`stage-6d.md`](../stage-6d.md#m6d7c2--windows-keyboard-focus-and-touch)), gives `uwui-windowing`'s
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7c2--windows-keyboard-focus-and-touch)), gives `uwui-windowing`'s
 Win32 layer the keys, the person's layout, dead keys, AltGr, the modifiers and both Shift keys,
 the focus, and touch and the pen through Windows' pointer messages
 ([ADR-0317](0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md)).

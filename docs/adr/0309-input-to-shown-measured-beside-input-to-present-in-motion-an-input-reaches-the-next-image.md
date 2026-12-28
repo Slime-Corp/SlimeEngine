@@ -10,7 +10,7 @@
 
 ## Context
 
-M6d.7a2c2 ([`stage-6d.md`](../stage-6d.md#m6d7a2c2--frames-in-step-with-the-display)) draws uwui's
+M6d.7a2c2 ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7a2c2--frames-in-step-with-the-display)) draws uwui's
 desktop host's frames just in time
 ([ADR-0271](0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)) and reads, on
 Wayland, when each image showed (`wp_presentation`). Its "Done when" is M6d.7a2's: input to present

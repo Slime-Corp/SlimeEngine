@@ -78,7 +78,7 @@ and the benchmarks open. `slime-benches` depends on it, the only game package it
 
 **The ratio of the editor's interface.** From a level of 10 000 entities to one of 100 000, the
 CPU of each kind of frame's interface may grow at most 1.5 times
-([`ROADMAP.md`](../ROADMAP.md#4-quality-bar)). The core's part and the canvas's draw are left out
+([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar)). The core's part and the canvas's draw are left out
 of the ratio: the first runs the fixed steps over the whole world, as a game's does, and the second
 does not grow with the level, which the items counted check, and its time on lavapipe varies most.
 

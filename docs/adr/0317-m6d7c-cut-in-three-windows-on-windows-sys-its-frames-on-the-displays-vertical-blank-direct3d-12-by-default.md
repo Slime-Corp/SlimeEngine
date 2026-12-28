@@ -13,7 +13,7 @@
 
 ## Context
 
-M6d.7c, "Windows" ([`stage-6d.md`](../stage-6d.md#m6d7c--windows)), is the fourth part of M6d.7
+M6d.7c, "Windows" ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7c--windows)), is the fourth part of M6d.7
 ([ADR-0270](0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md)).
 Its card holds a Win32 window, its messages and keyboard, DWM's signal on a thread of its own,
 DXGI's statistics, the resume's notice and a covered window, its tests in CI on Windows. ADR-0271
@@ -128,7 +128,7 @@ On the GPU's backend:
 
 ## Consequences
 
-- M6d.7c1, M6d.7c2 and M6d.7c3 replace M6d.7c in [`stage-6d.md`](../stage-6d.md).
+- M6d.7c1, M6d.7c2 and M6d.7c3 replace M6d.7c in [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md).
 - `uwui-windowing` and `uwui-desktop`'s tests depend on `windows-sys` on Windows;
   [`dependencies.md`](../dependencies.md) records it.
 - A window paces at its own display's rate on a machine of displays of several rates.
