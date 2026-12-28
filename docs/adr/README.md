@@ -8,7 +8,7 @@ An ADR still rules in two cases:
 - the pages that cite it are [not checked yet](../rules/README.md#pages-not-checked-yet);
 - its topic has [no page yet](#topics-without-a-page).
 
-There, *Decision* is what counts, and the last one wins: the *Status* says which later ADR changed it, whole, in part, or by an amendment.
+There, what counts is its *Decision*, the rules that its *Consequences* add, and what it says would have it proposed again, and the last ADR wins: the *Status* says which later ADR changed it, whole, in part, or by an amendment.
 
 An ADR's links to a document that has changed since point to it as it was on 2026-12-28.
 
