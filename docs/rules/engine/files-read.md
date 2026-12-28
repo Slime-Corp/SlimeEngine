@@ -1,6 +1,7 @@
 # The files read and written
 
-Concerns: `crates/slime-files`, `crates/slime-serialize`, `crates/slime-assets`
+Concerns: `crates/slime-files`, `crates/slime-serialize`, `crates/slime-assets`, `crates/slime-editor/src/level.rs`,
+`crates/slime-editor/src/saving.rs`
 
 What the engine promises when a file that it reads is damaged or edited, and how it writes those that the user cannot get
 back. It concerns every crate that reads a file from outside the program, and whatever writes one for the user, through
@@ -71,6 +72,12 @@ back. It concerns every crate that reads a file from outside the program, and wh
   ([ADR-0297](../../adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md))
 - **The cooker writes all its files this way,** the cooked ones and the metadata files.
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
+- **A level's files are in its directory,** or in one inside it (owner): a level comes with a folder that anyone may
+  have made, and the editor reads and writes nothing out of it. A path that goes up or starts elsewhere, and a link
+  that leads out, be it the level itself, a part, a metadata file or the record of a cut save, is refused, and the
+  person told what to move or open. Refused: following the person's own link to a level, which cannot be told from one
+  that came with the folder. The cooker, which writes no part, takes one from elsewhere. Checked by
+  `crates/slime-editor/tests/files.rs`.
 
 ## Not built yet
 

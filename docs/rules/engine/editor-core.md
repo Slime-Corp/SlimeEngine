@@ -63,12 +63,6 @@ the level inside [the editor's program](editor-program.md).
 - **A level of [several files](scenes.md) is opened whole.** One of its *parts*, the files beside the level's own, is
   refused alone, its level named: changed alone, it could lose an entity that another file names, and the level would
   no longer open. ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
-- **A level's files are in its directory,** or in one inside it (owner): a level comes with a folder that anyone may
-  have made, and the editor reads and writes nothing out of it. A path that goes up or starts elsewhere, and a link
-  that leads out, be it the level itself, a part, a metadata file or the record of a cut save, is refused, and the
-  person told what to move or open. Refused: following the person's own link to a level, which cannot be told from one
-  that came with the folder. The cooker, which writes no part, takes one from elsewhere. Checked by
-  `crates/slime-editor/tests/files.rs`.
 - **A command says the file of an entity that it puts right under the root:** a part's ID, or `.` for the level's own.
   One lower down is in its parent's file. When none is said, an entity moved there stays in its file, and a new one
   goes to the level's own.
