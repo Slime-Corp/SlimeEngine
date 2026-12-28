@@ -8,7 +8,7 @@ code's documentation; each crate's role, dependencies and entry points, in its R
 A Rust workspace holds the engine (crates `slime-*`), uwui, its library of user interfaces (`uwui*`, which moves to a repository of its
 own), the engine's tools, and a game, examples and benchmarks that use the engine as any client would. From the bottom up:
 
-- **Vocabulary, depending on nothing:** `slime-input` (keys, buttons, pointers), `slime-color` (the one colour type), `slime-tasks` (the
+- **Vocabulary, depending on nothing:** `slime-color` (the one colour type), `slime-tasks` (the
   thread pool), `slime-files` (the user's files kept safe).
 - **Data, without a screen:** `slime-reflect` describes types at run time; `slime-serialize` writes and reads their values;
   `slime-assets` reads cooked data by ID; `slime-world` keeps a game's entities, components and hierarchy.
@@ -19,7 +19,8 @@ own), the engine's tools, and a game, examples and benchmarks that use the engin
   `slime-app` drives it with a *presentation*, what the player sees. It owns the main loop, draws uwui's interfaces on the engine's
   device, and serves tools through `slime-channel`.
 - **uwui:** `uwui` (elements, layout, styles, text), `uwui-render` (drawing, on a device that its host lends), `uwui-accesskit` (screen
-  readers), `uwui-agent`, `uwui-channel` and `uwui-mcp` (agents), `uwui-kdl` and `uwui-macros` (documents and styles), `uwui-time`, and
+  readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents), `uwui-kdl` and `uwui-macros` (documents and styles), `uwui-types`
+  (the input and the times that a host gives, below the core), and
   `uwui-desktop`, its own host, on `uwui-windowing`, its layer over each system's windows.
 - **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-editor` edits levels; `slime-devui` is the
   overlay of a running program; `slime-mcp` lets an AI agent drive one.
@@ -30,7 +31,7 @@ own), the engine's tools, and a game, examples and benchmarks that use the engin
 Dependencies point one way, down the list above, without a cycle. `cargo tree -p <crate> --depth 1` gives those of a crate.
 `scripts/check.sh lint` holds what matters most:
 
-- No crate of uwui's depends on the engine, but for `slime-color` and `slime-input`, nor on wgpu; no engine crate on `uwui-desktop`.
+- No crate of uwui's depends on the engine, but for `slime-color`, nor on wgpu; no engine crate on `uwui-desktop`.
 - The data layer and `slime-sim` build without the GPU, a window or uwui.
 - wgpu's types stay in `slime-gfx`: `slime-app`'s bridge and the engine's tests alone reach them, through its door.
 - `slime-platform` and `slime-gfx` do not know each other: a window reaches the GPU as `raw-window-handle`'s traits.

@@ -7,7 +7,7 @@
 //! gives the font's glyphs at half their numbers). Each shape is made once, when first shown, and
 //! set on the window as its cursor.
 
-use slime_input::CursorShape;
+use uwui_types::input::CursorShape;
 use x11rb::NONE;
 use x11rb::connection::Connection;
 use x11rb::cursor::Handle;
@@ -23,7 +23,7 @@ fn names(shape: CursorShape) -> &'static [&'static str] {
         CursorShape::ResizeVertical => &["ns-resize", "sb_v_double_arrow"],
         CursorShape::ResizeDiagonalDown => &["nwse-resize", "bottom_right_corner"],
         CursorShape::ResizeDiagonalUp => &["nesw-resize", "bottom_left_corner"],
-        // A shape added to `slime-input` that the layer does not map yet shows the default.
+        // A shape added to `uwui-types` that the layer does not map yet shows the default.
         _ => &["default", "left_ptr"],
     }
 }

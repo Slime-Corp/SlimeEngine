@@ -15,15 +15,15 @@
 //! closed by one still.
 
 use slime_color::LinearColor;
-use slime_input::{
-    ButtonState, CursorShape, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer, PointerId,
-};
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::display::Primitive;
 use uwui::host::{
     BAR_HEIGHT, Edge, Event, Input, Margins, Outputs, PointKind, TargetId, TargetSize, Tiled,
     WINDOW_TOKENS, WindowButton, WindowFrame, WindowRequest,
+};
+use uwui::input::{
+    ButtonState, CursorShape, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer, PointerId,
 };
 use uwui::preferences::Preferences;
 use uwui::style::{Dimension, FlexDirection};

@@ -1,5 +1,5 @@
 [package]
-name = "uwui-channel"
+name = "uwui-agent-channel"
 description = "uwui's channel for agents: a program's listener and a tool's client, on Unix sockets and Windows' named pipes."
 version.workspace = true
 edition.workspace = true

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uwui_agent::{Fault, Level, Value, actions, interface};
 
 use uwui_agent::AgentError;
-use uwui_channel::ChannelError;
+use uwui_agent_channel::ChannelError;
 
 use crate::EDITING;
 
@@ -71,7 +71,7 @@ pub enum Request {
     /// yet, as the person took it away in the editor that plays the game
     /// (`docs/adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md`).
     /// It fails for any tool but the one that drives the game for the person
-    /// (`uwui_channel::Incoming::for_the_person`).
+    /// (`uwui_agent_channel::Incoming::for_the_person`).
     #[serde(rename = "play/limit_agent")]
     LimitAgent {
         /// The agent, by the name that it gives itself, its version aside.
@@ -897,7 +897,7 @@ impl Reply {
 
 #[cfg(test)]
 mod tests {
-    use uwui_channel::Families;
+    use uwui_agent_channel::Families;
 
     use super::*;
     use crate::Engine;

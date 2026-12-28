@@ -5,8 +5,10 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("uwui-channel-grants-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "uwui-agent-channel-grants-{name}-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&path);
         Self(path)
     }

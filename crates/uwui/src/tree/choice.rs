@@ -2,7 +2,7 @@
 //! in a layer that it owns, a menu whose items are its options; the keys that choose while it is
 //! closed; the choice, which the program reads as actions.
 
-use slime_input::{Key, KeyEvent, NamedKey};
+use crate::input::{Key, KeyEvent, NamedKey};
 
 use super::control::Control;
 use super::{

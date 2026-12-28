@@ -24,7 +24,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::errors::ReplyError;
 use x11rb::protocol::Event;

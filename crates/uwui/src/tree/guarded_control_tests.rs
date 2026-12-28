@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
+use crate::input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use slime_color::LinearColor;
-use slime_input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
 use uwui_agent::Fault;
 use uwui_agent::interface::{Action as AgentAction, Request};
 use uwui_agent::page::Page;

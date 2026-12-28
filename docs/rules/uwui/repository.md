@@ -15,7 +15,7 @@ Which rules a change of uwui's code follows, how it is checked on macOS, and wha
 ## Its checks on macOS
 
 - **CI tests uwui on GitHub's hosted Macs:** every crate of uwui's, its desktop host with its channel for agents, and
-  `slime-input` and `slime-color`, which uwui uses. [The engine's other crates](../engine/platforms.md#macos) are not built there.
+  `slime-color`, which uwui uses. [The engine's other crates](../engine/platforms.md#macos) are not built there.
   ([ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 - **The tests run on macOS 26,** since most people run it or its successor; in the weekly run, on macOS 15 instead, the oldest
   that uwui supports, which tells when the code calls what an older system lacks.

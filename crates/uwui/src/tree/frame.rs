@@ -17,8 +17,8 @@
 
 use std::time::Duration;
 
+use crate::input::{ButtonState, CursorShape, MouseButton, Pointer};
 use crate::time::Instant;
-use slime_input::{ButtonState, CursorShape, MouseButton, Pointer};
 
 use super::field::DRAG_THRESHOLD;
 use super::{Element, ElementId, Key, Kind, LayoutDirection, Role, RootSettings, Ui};

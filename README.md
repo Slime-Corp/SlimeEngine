@@ -196,8 +196,8 @@ SlimeEngine is to be licensed under a licence of its own: free until a game has 
 gross revenue, 3 % of the revenue above it, 2 % for a game that uses the engine's online services
 ([ADR-0214](docs/adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)). Until its text
 is published, [`LICENSE.md`](LICENSE.md) is an interim notice: all rights reserved, the source
-visible. uwui's crates, with `crates/slime-input`, which moves to uwui's repository, and
-`crates/slime-color`, which stays in the engine, stay under MIT OR Apache-2.0, as `LICENSE.md` lists
+visible. uwui's crates, which move to a repository of their own, and `crates/slime-color`, which
+stays in the engine, stay under MIT OR Apache-2.0, as `LICENSE.md` lists
 them; the examples, in `examples/`, are under MIT-0, to be copied into games. What was
 published before keeps its licence: MIT OR Apache-2.0 from 2026-11-05 to the notice, the Mozilla
 Public License 2.0 before, releases up to 0.6 included. A game built with the engine can use any

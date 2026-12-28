@@ -40,7 +40,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Each renderer has its own uploader: two renderers send twice the budget.
   The budget, and how many loads' tasks run at once, were measured on the owner's RX 6900 XT alone.
 - **The development channel's bounds of memory are its carrier's, estimated, and leave room** ([ADR-0252](adr/0252-the-channels-bounds-of-memory-kept-by-its-carrier-until-a-second-one.md)).
-  The bytes unwritten and the connections welcomed are kept by `uwui-channel`'s listener, not by the core, until a second carrier; their figures are estimates.
+  The bytes unwritten and the connections welcomed are kept by `uwui-agent-channel`'s listener, not by the core, until a second carrier; their figures are estimates.
   The game stops taking a connection's requests once its writer is behind, but what it took already is answered still: a connection's requests in flight may each bring an answer as large as a capture, which no bound counts until it is made.
   A reader blocked on its socket when the bound is passed holds the one request it read until it is not.
   A tool that sends a line that is not a message, then stays connected without reading, holds its place among those welcomed until it goes.
@@ -64,8 +64,8 @@ names again first, since one of them may have settled it. Once answered, it goes
   Followed at uwui's first stage.
 - **A cancelled `attach_program` leaves its prompt up** ([ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
   `slime-mcp` gives the call up at once, but the thread that attaches waits on until the person answers or the client's ten minutes pass, its hello still asking; an agent that tries again meanwhile is asked about behind it.
-  `uwui_channel::Client::attach` cannot be cancelled yet; followed at uwui's first stage, whose MCP library carries a cancel to its carrier.
-- **`uwui-channel` writes its files and reads their version itself** ([ADR-0333](adr/0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md)).
+  `uwui_agent_channel::Client::attach` cannot be cancelled yet; followed at uwui's first stage, whose MCP library carries a cancel to its carrier.
+- **`uwui-agent-channel` writes its files and reads their version itself** ([ADR-0333](adr/0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md)).
   Its grants' documents are written whole by a writer of its own, the third beside `slime-files`' and `uwui-desktop`'s crash directory's, and their `version` node read by a reader of its own, the second beside `uwui`'s: it may depend on no crate of the engine's nor on `uwui`.
   Its writer syncs the file and, on Unix, its folder, and locks the document while it reads it again and writes it; it keeps no backup, which `slime-files` does not either for such small state.
   Followed at uwui's Stage 1, where one small crate of uwui's writes and reads such files for the others.
@@ -81,7 +81,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   It is declared `test = false`, which `--all-targets` leaves out, and `scripts/check.sh` names the others of its kind but not this one: clippy finds 66 faults there, nearly all an `unwrap`, which the workspace's lints refuse.
   Found at M6d.7c3a; it compiles and runs in the series' column of X11. Followed by its own change: the faults fixed, then the test named in `scripts/check.sh`.
 - **A test of the channel's subscriptions fails on Windows now and then** ([ADR-0254](adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md)).
-  `a_subscription_cancelled_before_its_answer_is_answered_so_and_starts_nothing`, `slime-channel`'s until M6d.9a3a2b and `uwui-channel`'s since, failed twice in a row on `feeb792`, then passed on `e3ba654`, the same binary passing on `b1bd343`: the cancel of a subscription was not seen in ten seconds.
+  `a_subscription_cancelled_before_its_answer_is_answered_so_and_starts_nothing`, `slime-channel`'s until M6d.9a3a2b and `uwui-agent-channel`'s since, failed twice in a row on `feeb792`, then passed on `e3ba654`, the same binary passing on `b1bd343`: the cancel of a subscription was not seen in ten seconds.
   The test sees the cancel only while the connection's writer, blocked by an answer of 32 MiB that the tool does not read, has not taken the subscription; if the system lets the writer write it whole, the writer takes the subscription at once, and the cancel is gone before the test looks. Not confirmed.
   Its failure now says the bytes unwritten, the items to write and the cancels: 0 bytes unwritten confirms it, and the test then needs a writer held otherwise than by the system's buffers.
   It failed so on 2026-12-14, on M6d.7e2b1's run of `d91d25a8`: "0 bytes unwritten, 0 items to write, cancels {}, the connection open", which confirms it.
@@ -1465,7 +1465,7 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 
 - **The process's threads and queues have no end and, most, no bound.**
   `slime-tasks`' pool starts its threads once for the process and never stops them, its count fixed, its two queues unbounded (`crates/slime-tasks/src/lib.rs`); the renderer's lane of loads and the asset cache's loads are unbounded too.
-  The threads that read standard input, the system's dialogs and Play's log are not joined; the channel's thread that accepts connections ends with its `Listener` since M6d.9a3a2b, but is not joined either (`crates/uwui-channel/src/listener.rs`).
+  The threads that read standard input, the system's dialogs and Play's log are not joined; the channel's thread that accepts connections ends with its `Listener` since M6d.9a3a2b, but is not joined either (`crates/uwui-agent-channel/src/listener.rs`).
   Followed at [M7.6](plan/m7.6.md), part 2, for the pool, its queues and the loads. No milestone holds the threads that are not joined yet.
 - **The pool takes only work that owns its data.**
   `slime_tasks::map` and `run` ask for `'static` work (`crates/slime-tasks/src/lib.rs`): a system that walks the world on every core cannot borrow it there, and would copy it or share it by reference counts.
@@ -1490,6 +1490,3 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **A level's file written by another program leaves the editor with no way on.**
   Writing the level is refused from then on (`Level::write`, `crates/slime-editor/src/level.rs`), so that nothing is lost, but neither version can be chosen in the editor; after a restart, `--discard` alone opens the level, the steps not written set aside.
   An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.17.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)).
-- **`uwui-channel` does not warn of a closed public enumeration,** as the [rule on uwui's errors](rules/uwui/errors.md) asks and its other crates do: `#![warn(clippy::exhaustive_enums)]` is missing from `crates/uwui-channel/src/lib.rs`.
-  `Notice`, which `Client::connect_with` hands out, is closed there without saying why.
-  Followed by [M6d.11a](plan/m6d.11a.md).

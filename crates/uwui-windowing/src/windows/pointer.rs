@@ -10,7 +10,7 @@
 //! message: the layer reads their own (`super::touch`), and drops a mouse message that Windows
 //! marks as made of them.
 
-use slime_input::{ButtonState, MouseButton, Pointer, ScrollDelta};
+use uwui_types::input::{ButtonState, MouseButton, Pointer, ScrollDelta};
 use windows_sys::Win32::Foundation::{LPARAM, WPARAM};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     WHEEL_DELTA, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL,

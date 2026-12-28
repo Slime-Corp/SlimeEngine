@@ -6,7 +6,7 @@
 - An agent that the person lowers, refuses, detaches or forgets in an editor is lowered or detached
   in the game that the editor plays too: `play/limit_agent`, `slime_app::Editing::limit_agent`
   (ADR-0360).
-- `uwui-agent` and `uwui-channel`: `Decision::AllowOnce` and `AllowAlways` carry a level, `Proof`
+- `uwui-agent` and `uwui-agent-channel`: `Decision::AllowOnce` and `AllowAlways` carry a level, `Proof`
   says at which level a secret lets an agent in, `Welcome::level` and `Client::level` tell the tool
   the one that it starts at, `Attached` gives each agent's level and whether it asked to act,
   `Listener::look_only` and `detach_agent` take an agent's names (ADR-0360).

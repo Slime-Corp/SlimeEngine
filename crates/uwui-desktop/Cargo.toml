@@ -14,14 +14,12 @@ workspace = true
 # The channel for agents: a program built with it listens for the agents that the person allows,
 # once the person turned listening on, and serves them its interface (ADR-0321, ADR-0336). Without
 # it, a program holds no channel at all.
-agents = ["dep:uwui-agent", "dep:uwui-channel", "uwui/agents"]
+agents = ["dep:uwui-agent", "dep:uwui-agent-channel", "uwui/agents"]
 
 [dependencies]
 # The window's raw handles, which the platform layer gives and the window's surface is made on
 # (ADR-0270).
 raw-window-handle.workspace = true
-# What an input method does, which the interface takes in these types (ADR-0387).
-slime-input.workspace = true
 # Warnings of what the host leaves aside: a frame not drawn.
 tracing.workspace = true
 uwui.workspace = true
@@ -31,7 +29,7 @@ uwui-accesskit.workspace = true
 # The interface's family and the consent's types, with the feature `agents` (ADR-0259).
 uwui-agent = { workspace = true, optional = true }
 # The listener that agents attach to, with the feature `agents` (ADR-0321).
-uwui-channel = { workspace = true, optional = true }
+uwui-agent-channel = { workspace = true, optional = true }
 # The platform layer below the host: the window, its input and its frames' signal, which knows
 # neither the interface nor the GPU (ADR-0279).
 uwui-windowing.workspace = true

@@ -6,10 +6,10 @@
 
 use std::time::Duration;
 
-use slime_input::{ButtonState, CursorShape, MouseButton, Pointer, PointerId};
 use uwui::action::{Action, ActionKind, Origin};
 use uwui::host::TargetSize;
 use uwui::host::{Answer, Event, Input, InputMethod, Outputs, Person, TargetId, TextInput};
+use uwui::input::{ButtonState, CursorShape, MouseButton, Pointer, PointerId};
 use uwui::style::{Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, FrameShown, Instant};
@@ -253,10 +253,10 @@ fn the_outputs_tell_the_input_method_on_as_each_fields_input_starts_and_its_care
 }
 
 /// A press of the key that types `text`.
-fn typed(text: &str) -> slime_input::KeyEvent {
-    slime_input::KeyEvent {
-        physical: slime_input::KeyCode::KeyW,
-        logical: slime_input::Key::Character(text.to_owned()),
+fn typed(text: &str) -> uwui::input::KeyEvent {
+    uwui::input::KeyEvent {
+        physical: uwui::input::KeyCode::KeyW,
+        logical: uwui::input::Key::Character(text.to_owned()),
         text: Some(text.to_owned()),
         state: ButtonState::Pressed,
         repeat: false,

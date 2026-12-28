@@ -53,8 +53,8 @@ use std::time::Duration;
 
 use accesskit::{Rect, TreeUpdate};
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle, XcbDisplayHandle, XcbWindowHandle};
-use slime_input::{ButtonState, CursorShape, Pointer};
-use uwui_time::{EventTime, Instant};
+use uwui_types::input::{ButtonState, CursorShape, Pointer};
+use uwui_types::time::{EventTime, Instant};
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::properties::{WmHints, WmSizeHints};
 use x11rb::protocol::Event;

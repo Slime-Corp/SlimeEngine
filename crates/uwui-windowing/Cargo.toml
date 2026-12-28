@@ -19,13 +19,12 @@ accesskit.workspace = true
 ctrlc.workspace = true
 # The window's raw handles, given to the host, which makes its surface on them (ADR-0270).
 raw-window-handle.workspace = true
-# The keys, modifiers, buttons, pointers and wheel that a person's input arrives as, and the
-# cursor's shapes (ADR-0142, ADR-0285).
-slime-input.workspace = true
 # Warnings of what the layer leaves aside: a protocol that the compositor lacks.
 tracing.workspace = true
-# The times of its events and of the platform's signal, on the host's clock (ADR-0279).
-uwui-time.workspace = true
+# The keys, modifiers, buttons, pointers and wheel that a person's input arrives as, and the
+# cursor's shapes; the times of its events and of the platform's signal, on the host's clock
+# (ADR-0142, ADR-0279, ADR-0285).
+uwui-types.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Each window read by screen readers through AT-SPI, on D-Bus, from a thread of the adapter's own.

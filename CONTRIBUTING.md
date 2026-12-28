@@ -399,7 +399,7 @@ A game built with its default features holds the engine's development channel, w
 ([ADR-0122](docs/adr/0122-the-development-channel.md)): started with a token in its environment, it
 listens for the tools that drive it, on Linux at a socket in `$XDG_RUNTIME_DIR/uwui-agents`, on
 Windows at a named pipe, the user's alone
-([`crates/uwui-channel/README.md`](crates/uwui-channel/README.md)); started without one, it does
+([`crates/uwui-agent-channel/README.md`](crates/uwui-agent-channel/README.md)); started without one, it does
 not. A Linux run without `XDG_RUNTIME_DIR` does not listen: `scripts/check.sh` gives the tests a
 runtime folder of its own, and a test run by hand needs one, a short one, `mktemp -d`, as a
 socket's path holds at most 107 bytes.

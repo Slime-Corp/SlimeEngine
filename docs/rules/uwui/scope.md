@@ -33,8 +33,8 @@ to them.
   read and do. `scripts/check.sh` refuses it any library of windows or of the GPU.
   ([ADR-0181](../../adr/0181-uwuis-scope.md))
 - **The engine depends on uwui, never the reverse.** What binds the two, such as drawing over a game's image, is on the
-  engine's side or in an adapter. Until [uwui leaves this repository](public.md), its crates may use `slime-input` and
-  `slime-color`, and no other crate of the engine's. ([ADR-0181](../../adr/0181-uwuis-scope.md),
+  engine's side or in an adapter. Until [uwui leaves this repository](public.md), its crates may use `slime-color`,
+  and no other crate of the engine's. ([ADR-0181](../../adr/0181-uwuis-scope.md),
   [ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md))
 - **A program on uwui alone compiles nothing else of the engine's:** neither its renderer, its world, a game's host, the
   editor nor a game. `scripts/check.sh` checks it on `uwui-desktop`.

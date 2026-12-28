@@ -7,7 +7,7 @@ Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`
 Through the *development channel*, a game or an editor that runs is driven by another program: the editor that plays the
 game, a test, or [the MCP server](engine-tools.md) through which an AI agent works. This page says who reaches it, when it
 answers and what the log tells of it. `slime-app` answers, in the messages of `slime-channel`, over uwui's channel for
-agents, `uwui-channel`.
+agents, `uwui-agent-channel`.
 
 ## What it is for
 

@@ -223,7 +223,6 @@ slime-devui = { path = "crates/slime-devui" }
 slime-editor = { path = "crates/slime-editor" }
 slime-files = { path = "crates/slime-files" }
 slime-gfx = { path = "crates/slime-gfx" }
-slime-input = { path = "crates/slime-input" }
 slime-platform = { path = "crates/slime-platform" }
 slime-reflect = { path = "crates/slime-reflect" }
 slime-reflect-derive = { path = "crates/slime-reflect-derive" }
@@ -236,12 +235,12 @@ slime-world-render = { path = "crates/slime-world-render" }
 uwui = { path = "crates/uwui" }
 uwui-accesskit = { path = "crates/uwui-accesskit" }
 uwui-agent = { path = "crates/uwui-agent" }
-uwui-channel = { path = "crates/uwui-channel" }
+uwui-agent-channel = { path = "crates/uwui-agent-channel" }
 uwui-kdl = { path = "crates/uwui-kdl" }
 uwui-mcp = { path = "crates/uwui-mcp" }
 uwui-macros = { path = "crates/uwui-macros" }
 uwui-render = { path = "crates/uwui-render" }
-uwui-time = { path = "crates/uwui-time" }
+uwui-types = { path = "crates/uwui-types" }
 uwui-windowing = { path = "crates/uwui-windowing" }
 # The sample game's library, which its editor package links (ADR-0110).
 hunnawood = { path = "games/hunnawood" }

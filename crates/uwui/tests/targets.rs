@@ -10,14 +10,14 @@ mod declared;
 
 use std::time::Duration;
 
-use slime_input::{
-    ButtonState, CursorShape, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer,
-};
 use uwui::action::{Action, ActionKind, Intent, Origin};
 use uwui::display::DisplayList;
 use uwui::host::{
     Answer, Event, Input, InputMethod, PointKind, TargetId, TargetSize, TextInput, TextQuery,
     TextUnit,
+};
+use uwui::input::{
+    ButtonState, CursorShape, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer,
 };
 use uwui::preferences::Preferences;
 use uwui::shortcuts::Platform;
@@ -424,8 +424,8 @@ fn a_paste_waits_on_its_own_target_and_lands_whatever_target_answers() {
 }
 
 /// Control held, the primary modifier of the tests' platform.
-fn control() -> slime_input::Modifiers {
-    let mut modifiers = slime_input::Modifiers::default();
+fn control() -> uwui::input::Modifiers {
+    let mut modifiers = uwui::input::Modifiers::default();
     modifiers.control = true;
     modifiers
 }

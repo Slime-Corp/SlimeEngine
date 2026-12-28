@@ -6,10 +6,10 @@
 
 use std::time::Duration;
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer};
 use uwui::action::ActionKind;
 use uwui::host::TargetSize;
 use uwui::host::{Event, Input, Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey, Pointer};
 use uwui::style::{Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, FrameShown, Instant};

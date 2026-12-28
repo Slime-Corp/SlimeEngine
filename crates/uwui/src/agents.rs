@@ -839,12 +839,12 @@ mod tests {
     use crate::declaration::{Actions, Declaration};
     use crate::host::TargetSize;
     use crate::host::{Event, Input};
+    use crate::input::{ButtonState, MouseButton};
     use crate::style::{Dimension, FlexDirection, StyleBuilder};
     use crate::text::Fonts;
     use crate::theme::ACCENT;
     use crate::time::{EventTime, Instant};
     use crate::tree::{Element, RootSettings};
-    use slime_input::{ButtonState, MouseButton};
 
     /// The settings of a root on `target`.
     fn settings(target: TargetId) -> RootSettings {
@@ -1141,7 +1141,7 @@ mod tests {
         assert!(at(&mut ui, Some(7)).is_empty(), "a target without roots");
         // A button let go on target 2 makes it the active target.
         let release = Input::PointerButton {
-            pointer: slime_input::Pointer::MOUSE,
+            pointer: crate::input::Pointer::MOUSE,
             button: MouseButton::Left,
             state: ButtonState::Released,
         };

@@ -9,10 +9,10 @@ use std::task::{Wake, Waker};
 use std::time::Duration;
 
 use slime_color::LinearColor;
-use slime_input::Pointer;
 use uwui::display::{DisplayList, Primitive};
 use uwui::host::TargetSize;
 use uwui::host::{Event, Input, Person, TargetId};
+use uwui::input::Pointer;
 use uwui::style::{Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::theme::{StyleSheet, Theme};

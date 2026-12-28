@@ -5,11 +5,11 @@
 
 mod declared;
 
-use slime_input::{
-    ButtonState, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey, ScrollDelta,
-};
 use uwui::action::{Action, ActionKind, Intent, Origin};
 use uwui::host::{Person, TargetId, TargetSize};
+use uwui::input::{
+    ButtonState, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey, ScrollDelta,
+};
 use uwui::shortcuts::{Platform, Shortcuts};
 use uwui::style::{Dimension, Display, FlexDirection, Sides, StyleBuilder, Track};
 use uwui::text::{Alignment, Fonts};

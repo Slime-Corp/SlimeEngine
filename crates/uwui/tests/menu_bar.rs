@@ -3,10 +3,10 @@
 //! menu that gives the focus back to what held it; the pointer that opens and closes a menu, and
 //! opens another's as it comes over its item while one is open.
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::ActionKind;
 use uwui::host::TargetSize;
 use uwui::host::{Event, Input, Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::style::{FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{EventTime, FrameShown, Instant};

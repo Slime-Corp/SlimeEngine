@@ -16,8 +16,8 @@
 //! Only the point of each message is read: those that Windows coalesced into it are not, as the
 //! mouse's are not.
 
-use slime_input::{ButtonState, MouseButton, Pointer};
-use uwui_time::{EventTime, Instant};
+use uwui_types::input::{ButtonState, MouseButton, Pointer};
+use uwui_types::time::{EventTime, Instant};
 use windows_sys::Win32::Foundation::WPARAM;
 use windows_sys::Win32::UI::Input::Pointer::{
     POINTER_FLAG_CANCELED, POINTER_FLAG_INCONTACT, POINTER_FLAGS,
@@ -221,7 +221,7 @@ impl Pointers {
 
 #[cfg(test)]
 mod tests {
-    use slime_input::PointerId;
+    use uwui_types::input::PointerId;
     use windows_sys::Win32::UI::Input::Pointer::{
         POINTER_FLAG_DOWN, POINTER_FLAG_FIRSTBUTTON, POINTER_FLAG_INRANGE, POINTER_FLAG_UP,
         POINTER_FLAG_UPDATE,

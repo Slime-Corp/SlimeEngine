@@ -5,11 +5,11 @@
 
 use std::time::Duration;
 
-use slime_input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::action::{Action, ActionKind, FieldValue, Origin};
 use uwui::display::Primitive;
 use uwui::host::TargetSize;
 use uwui::host::{Person, TargetId};
+use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
 use uwui::preferences::Preferences;
 use uwui::style::{Dimension, StyleBuilder};
 use uwui::text::Fonts;
@@ -460,8 +460,8 @@ fn a_prefix_given_later_makes_room_and_a_composition_keeps_it_from_dragging() {
     assert!(with > without + 20.0, "{without} then {with}");
     let rect = ui.rect(field).expect("laid out");
     ui.set_focus(Some(field));
-    ui.ime(&slime_input::Ime::Enabled);
-    ui.ime(&slime_input::Ime::Preedit {
+    ui.ime(&uwui::input::Ime::Enabled);
+    ui.ime(&uwui::input::Ime::Preedit {
         text: "２".to_owned(),
         cursor: None,
     });
@@ -552,22 +552,22 @@ fn a_drag_goes_finer_with_shift_and_coarser_with_control() {
     ui.frame(TargetId::MAIN);
     let field = id.expect("built");
     let rect = ui.rect(field).expect("laid out");
-    let drag = |ui: &mut Ui, modifiers: slime_input::Modifiers| {
+    let drag = |ui: &mut Ui, modifiers: uwui::input::Modifiers| {
         let at = (rect.x + 20.0, rect.y + rect.height / 2.0);
         ui.modifiers(modifiers);
         ui.pointer_moved(at.0, at.1);
         ui.pointer_button(MouseButton::Left, ButtonState::Pressed);
         ui.pointer_moved(at.0 + 10.0, at.1);
         ui.pointer_button(MouseButton::Left, ButtonState::Released);
-        ui.modifiers(slime_input::Modifiers::default());
+        ui.modifiers(uwui::input::Modifiers::default());
         ui.frame(TargetId::MAIN);
         ui.set_focus(None);
         values(ui).pop().expect("a commit")
     };
-    let mut shift = slime_input::Modifiers::default();
+    let mut shift = uwui::input::Modifiers::default();
     shift.shift = true;
     assert_eq!(drag(&mut ui, shift), "committed Number(1.1)");
-    let mut control = slime_input::Modifiers::default();
+    let mut control = uwui::input::Modifiers::default();
     control.control = true;
     assert_eq!(drag(&mut ui, control), "committed Number(11.1)");
 }
@@ -762,7 +762,7 @@ fn a_modifier_held_in_the_middle_of_a_drag_goes_on_from_where_it_was() {
     assert_eq!(ui.field_text(field), Some("2"));
     // Shift held: the next pixel goes by the step it began with, then ten pixels add ten tenths of
     // a step, from where the drag was.
-    let mut shift = slime_input::Modifiers::default();
+    let mut shift = uwui::input::Modifiers::default();
     shift.shift = true;
     ui.modifiers(shift);
     ui.pointer_moved(rect.x + 41.0, y);
@@ -770,7 +770,7 @@ fn a_modifier_held_in_the_middle_of_a_drag_goes_on_from_where_it_was() {
     ui.pointer_moved(rect.x + 51.0, y);
     assert_eq!(ui.field_text(field), Some("2.2"));
     // Let go, the whole steps go on from there, not from where the drag began.
-    ui.modifiers(slime_input::Modifiers::default());
+    ui.modifiers(uwui::input::Modifiers::default());
     ui.pointer_moved(rect.x + 52.0, y);
     ui.pointer_moved(rect.x + 62.0, y);
     assert_eq!(ui.field_text(field), Some("3.21"));

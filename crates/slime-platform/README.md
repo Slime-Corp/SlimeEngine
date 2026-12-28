@@ -99,7 +99,7 @@ Applications normally do not call this crate directly: `slime-app` drives it whe
   `Occluded` tells that the window is covered whole, or shows again, where the platform tells it:
   on X11 without a compositing manager and on macOS; `slime-app` then holds the window's frames
   (`docs/adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md`).
-- Input types, which `slime-input` holds and this crate re-exports and translates winit's events
+- Input types, which `uwui-types` holds and this crate re-exports and translates winit's events
   into (`docs/adr/0142-input-and-focus.md`): `KeyEvent` describes a key twice: by `physical`
   position, whatever the layout (`KeyCode`, named after the W3C UI Events `code` values such as
   `KeyQ` or `Escape`, with a few exceptions listed in its rustdoc), and by `logical` meaning with
@@ -142,7 +142,7 @@ compositor first reports a keyboard, which can happen while the loop runs.
 - `rfd`: the system's dialogs to choose a file.
 - `accesskit` and `accesskit_winit`, with the `accessibility` feature only: the tree that screen
   readers read, and its adapter for winit's windows.
-- `slime-input`: the engine's vocabulary of input, which the events carry.
+- `uwui-types`: uwui's vocabulary of input, without its interface, which the events carry.
 - `raw-window-handle`: the standard traits for passing a window to a graphics library.
 - `thiserror`: derives `PlatformError`'s `Display` and `Error` implementations.
 - `tracing`: logging.

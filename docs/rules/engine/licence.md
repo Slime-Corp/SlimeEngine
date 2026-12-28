@@ -27,9 +27,9 @@ in [What SlimeEngine is for](aims.md).
   written, the SDK, the server, the relay and the modding tools. The manifest of such a crate says
   `license-file.workspace = true`.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md))
-- **uwui's crates, `slime-input` and `slime-color` are under MIT OR Apache-2.0,** at the user's choice. The manifest of such a crate
+- **uwui's crates and `slime-color` are under MIT OR Apache-2.0,** at the user's choice. The manifest of such a crate
   says `license = "MIT OR Apache-2.0"`, the crate holds both texts, and `LICENSE.md` names it; `scripts/check.sh` checks the
-  last two. `slime-input` leaves with uwui; `slime-color` stays in the engine and keeps this licence.
+  last two. `slime-color` stays in the engine and keeps this licence.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md),
   [ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md))
 - **Nothing new of the engine passes under MIT OR Apache-2.0** but what the owner, who alone holds the rights, has let pass, one

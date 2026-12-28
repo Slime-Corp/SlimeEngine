@@ -348,7 +348,7 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
   (`error: cause: cause of cause`), the line `run` logs for a failed run. A program that does not
   use `run`, as the `offscreen` example, logs its errors with it.
 - The `development` feature: a run whose environment gives a token (`slime_channel::TOKEN_ENV_VAR`)
-  listens at a socket or a pipe of the user's own (`uwui-channel`), writes where on its standard
+  listens at a socket or a pipe of the user's own (`uwui-agent-channel`), writes where on its standard
   output, and answers, in each frame, after the game's own commands, the requests of the tools that
   connect with the token, so that its image shows what they change: its state, the host's controls, its
   world read and changed through reflection, keys put down and let go, its window's image or the

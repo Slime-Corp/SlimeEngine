@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use rustix::event::{PollFd, PollFlags};
 use rustix::io::{Errno, ioctl_fionbio, read, write};
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 
 use crate::ClipboardRead;
 use crate::clipboard::{MOST_READ, text_of};

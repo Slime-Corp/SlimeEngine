@@ -16,7 +16,7 @@
 //!
 //! ```
 //! use std::time::Duration;
-//! use uwui_time::{Instant, RootTime};
+//! use uwui_types::time::{Instant, RootTime};
 //!
 //! let shown = Instant::from_nanos(1_000_000_000);
 //! let later = shown + Duration::from_millis(16);
@@ -29,13 +29,10 @@
 //! ```
 //!
 //! ```compile_fail
-//! use uwui_time::{Instant, RootTime};
+//! use uwui_types::time::{Instant, RootTime};
 //!
 //! let _ = Instant::from_nanos(10) - RootTime::from_nanos(5);
 //! ```
-
-// A public enumeration may gain cases without breaking a program (ADR-0282).
-#![warn(clippy::exhaustive_enums)]
 
 use std::ops::{Add, AddAssign, Sub};
 use std::time::Duration;

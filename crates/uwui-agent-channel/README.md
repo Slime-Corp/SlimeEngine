@@ -1,4 +1,4 @@
-# uwui-channel
+# uwui-agent-channel
 
 uwui's channel for agents: the link between a running program and the tools that drive it, both
 ends, carrying the session of uwui's core for agents (`uwui-agent`)

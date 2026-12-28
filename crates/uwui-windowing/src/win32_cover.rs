@@ -23,7 +23,7 @@
 
 use std::time::Duration;
 
-use uwui_time::Instant;
+use uwui_types::time::Instant;
 
 // Win32's numbers, which `windows-sys` declares only on Windows; a test there checks each.
 

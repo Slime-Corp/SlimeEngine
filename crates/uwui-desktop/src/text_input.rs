@@ -3,11 +3,11 @@
 //! method's edits given to the interface
 //! (`docs/adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md`).
 
-use slime_input::Ime;
 use uwui::Rect;
 use uwui::host::{
     Input, InputMethod, TargetId, TextAround, TextCause, TextInput, TextQuery, TextUnit,
 };
+use uwui::input::Ime;
 use uwui::tree::Ui;
 use uwui_windowing::{Layer, TextEdit, TextField, TextPurpose, TextStart, WindowId};
 

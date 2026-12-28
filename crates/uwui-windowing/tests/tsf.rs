@@ -23,7 +23,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::task::Waker;
 use std::time::{Duration, Instant};
 
-use slime_input::{ButtonState, Key, KeyEvent, NamedKey};
+use uwui_types::input::{ButtonState, Key, KeyEvent, NamedKey};
 use uwui_windowing::{
     Activation, Control, Drawn, Handler, Happened, Input, Layer, Opening, Stopped, TextCause,
     TextEdit, TextField, TextPurpose, TextStart, WindowId,

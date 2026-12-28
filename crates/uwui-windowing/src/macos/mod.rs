@@ -59,8 +59,8 @@ use objc2_foundation::NSPoint;
 use raw_window_handle::{
     AppKitDisplayHandle, AppKitWindowHandle, RawDisplayHandle, RawWindowHandle,
 };
-use slime_input::{CursorShape, Pointer};
-use uwui_time::{EventTime, Instant};
+use uwui_types::input::{CursorShape, Pointer};
+use uwui_types::time::{EventTime, Instant};
 
 use self::application::Delegate;
 use self::run_loop::RunLoop;

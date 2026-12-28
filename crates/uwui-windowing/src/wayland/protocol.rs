@@ -8,13 +8,13 @@
 
 use std::os::fd::OwnedFd;
 
-use slime_input::{
+use std::time::Duration;
+use uwui_types::input::{
     ButtonState, CursorShape, Modifiers, MouseButton, Pointer, PointerDevice, PointerId,
     ScrollDelta,
 };
-use std::time::Duration;
 
-use uwui_time::{EventTime, Instant};
+use uwui_types::time::{EventTime, Instant};
 use wayland_client::backend::ObjectId;
 use wayland_client::globals::GlobalListContents;
 use wayland_client::protocol::{
@@ -1485,7 +1485,7 @@ fn cursor_shape(shape: CursorShape) -> wp_cursor_shape_device_v1::Shape {
         CursorShape::ResizeDiagonalDown => Shape::NwseResize,
         CursorShape::ResizeDiagonalUp => Shape::NeswResize,
         CursorShape::Default => Shape::Default,
-        // A shape added to `slime-input` that the host does not map yet shows the default.
+        // A shape added to `uwui-types` that the host does not map yet shows the default.
         _ => Shape::Default,
     }
 }
