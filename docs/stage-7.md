@@ -493,7 +493,7 @@ beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may
   - *A game played by a test*: its inputs written step by step, from a seed, without a window, and the world asked at any step, not at the end alone: a game that runs may
     still break its rules. The same bits each time.
   - *A small bench of agents*, 10 to 20 tasks on `games/open-world`: an enemy added, a rule corrected, a room built. Hidden tests judge it, themselves tried on wrong answers;
-    no network; the same agents as [uwui's](stage-6d.md#m6d10b--stage-1-designed-with-pluto), three runs each. Run here, then after each large system. It shows large differences alone.
+    no network; the same agents as [uwui's](stage-6d.md#m6d10b--uwuis-first-stage-planned), three runs each. Run here, then after each large system. It shows large differences alone.
   - How a game feels has no pass or fail: the agent gives images and curves, a person judges.
 - **How to test.** `scripts/check.sh`; `cargo test -p open-world`; the private repository's own checks.
 - **Measured.** Every figure of the zone, taken again at the move: none changes.
