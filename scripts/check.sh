@@ -260,7 +260,7 @@ if runs lint || [ "$part" = --fast ]; then
     locked_packages() { sed -n -E "s/^name = \"($1)\"\$/\1/p" Cargo.lock | sort -u; }
     # The packages of the workspace, and of what it is built from, that depend on one of the packages
     # given, with every feature, their tests and every system. A failure of cargo, or a list of packages
-    # that is empty, stops the check rather than passing it.
+    # that is empty, stops the check rather than passing it; so does an answer without the crate that may.
     users_of() {
         local package inverted=()
         for package in "$@"; do inverted+=(--invert "$package"); done
@@ -272,6 +272,10 @@ if runs lint || [ "$part" = --fast ]; then
     # lockfile names. The editor, the games and the examples reach the GPU through slime-gfx.
     mapfile -t wgpu_packages < <(locked_packages 'wgpu[a-z0-9-]*')
     wgpu_users=$(users_of "${wgpu_packages[@]}")
+    if ! grep -q '^slime-gfx ' <<< "$wgpu_users"; then
+        echo "cargo tree does not find that slime-gfx depends on wgpu: this check reads it wrongly"
+        exit 1
+    fi
     if grep -v -E '^((wgpu[a-z0-9-]*|slime-gfx) |$)' <<< "$wgpu_users"; then
         echo "the crates above depend on wgpu: slime-gfx alone may"
         exit 1
@@ -279,6 +283,10 @@ if runs lint || [ "$part" = --fast ]; then
     # winit, and AccessKit's adapter for its windows, which would bring it along.
     mapfile -t winit_packages < <(locked_packages '(accesskit_)?winit[a-z0-9_-]*')
     winit_users=$(users_of "${winit_packages[@]}")
+    if ! grep -q '^slime-platform ' <<< "$winit_users"; then
+        echo "cargo tree does not find that slime-platform depends on winit: this check reads it wrongly"
+        exit 1
+    fi
     if grep -v -E '^(((accesskit_)?winit[a-z0-9_-]*|slime-platform) |$)' <<< "$winit_users"; then
         echo "the crates above depend on winit: slime-platform alone may"
         exit 1

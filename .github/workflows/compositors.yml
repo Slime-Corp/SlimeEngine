@@ -11,7 +11,8 @@ concurrency:
   group: compositors-${{ github.ref }}
   cancel-in-progress: true
 
-# When the platform layer or the windowed loop changes, when the compositors' versions change with
+# When the platform layer or the windowed loop changes, or uwui's commit, whose types of input the
+# platform layer gives, which Cargo.toml names; when the compositors' versions change with
 # flake.lock, when the series itself changes, every week, and on demand.
 on:
   push:
@@ -19,6 +20,7 @@ on:
     paths:
       - "crates/slime-platform/**"
       - "crates/slime-app/**"
+      - "Cargo.toml"
       - "crates/slime-mcp/Cargo.toml"
       - "crates/slime-mcp/src/**"
       - "crates/slime-mcp/tests/common/**"

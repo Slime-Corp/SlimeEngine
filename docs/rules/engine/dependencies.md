@@ -19,7 +19,7 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 - **The toolchain changes on purpose, in a commit of its own,** which raises `rust-toolchain.toml` and `rust-version` together and
   fixes the new warnings. ([ADR-0003](../../adr/0003-toolchain-edition-and-msrv.md))
 - **A test or a script asks Cargo where a program is,** never guesses its path: Cargo changes the layout of its build directory.
-  Two places still guess ([known debt](../../debt.md)).
+  One place still guesses ([known debt](../../debt.md)).
   ([ADR-0304](../../adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md))
 
 ## A new dependency

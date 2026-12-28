@@ -48,8 +48,8 @@ always called "uwui's" here.
 
 ### The order, up to 0.8
 
-- **Until [Stage 6d](../../ROADMAP.md#stage-6d--uwui-leaves-the-engine) ends,** with uwui's code moved to its own repository, Stage 7 builds only what stands alone, in
-  new crates, on their branch, nothing merged: the layer over the physics library, animation clips, the importer of sound and its
+- **Until [Stage 6d](../../ROADMAP.md#stage-6d--uwui-leaves-the-engine) ends,** Stage 7 builds only what stands alone, in new crates, each on
+  its branch, which may be merged since uwui's code moved to its own repository, on 2026-12-28: the layer over the physics library, animation clips, the importer of sound and its
   mixer, the engine's mathematics. The [shader's three layers](materials.md) are designed beside them.
   ([ADR-0345](../../adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md),
   [ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))

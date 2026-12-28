@@ -55,6 +55,11 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **No measure from input to present has agents at work** ([ADR-0252](adr/0252-the-channels-bounds-of-memory-kept-by-its-carrier-until-a-second-one.md)).
   `scripts/input-to-present.sh` starts its programs without a channel, and gives no agent: the budget of a frame for the tools' requests is judged by a headless run's frames alone.
   Followed with uwui's own such measure, at its first stage.
+- **Nothing checks that a name of the editor's actions never comes back for another** ([ADR-0382](adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md)): `uwui::declaration::Actions` sees one version's set alone. Followed with uwui's own item, at M6d.12.
+- **A case that uwui's enumerations gain is told to the engine by no compiler** ([ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md)).
+  They are `#[non_exhaustive]`: the engine and its examples match them with a behaviour for the cases they do not know, nothing drawn, a plain container read. Who moves uwui's commit follows by hand what it added.
+- **An `expect` on what comes from outside is found by review alone** ([ADR-0291](adr/0291-a-panic-says-why-no-bare-unwrap-outside-tests.md)).
+  `clippy::unwrap_used` refuses a bare `unwrap()` outside tests; an `expect("…")` names its invariant, and no lint tells an invariant from an input. The tests of damaged files catch what review misses (ADR-0102).
 - **Two helpers write an error and its causes on one line** ([ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md)).
   `slime_app::error_chain`, for a program's log, and `slime_channel::why`, for a tool, which `slime-mcp` takes, write the same, the first leaving out a cause whose text the chain holds already.
   The build for shipping links no `slime-channel`, and `slime-channel` lies below `slime-app` and links no logging: neither can take the other's.
@@ -694,6 +699,11 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Every multisampled depth target can be read by a shader** ([ADR-0159](adr/0159-picking-and-the-selection.md)), so that the outline's frames resolve the scene's depth.
   Every view of four samples makes its depth so, whether it outlines or not, which some GPUs may compress less; nothing has measured it.
 - **A comment within a value written on several lines is lost** when the editor writes the level again, but for the end of the value's first line (`slime_serialize::keep_comments`).
+- **A few pixels of uwui's drawing come out otherwise on an integrated GPU now and then.**
+  On a Ryzen 7 7800X3D's under RADV, in about one image in thirty of hundreds of small shapes, in the engine's drawing through wgpu as in uwui's own, and never on an RX 9070 XT nor on lavapipe: the tests that compare such images to the byte, `slime-app`'s `canvas_wgpu` and `drawing_wgpu`, may fail there. The cause was not looked for.
+- **`render.canvas` and `ui.draw.menu` measure what the interface adds only where the device gives timestamps** ([ADR-0245](adr/0245-the-interfaces-gpu-budget-counts-what-it-adds-to-the-frame.md)).
+  Elsewhere, as on OpenGL ES, they give nothing but its passes' count, where ADR-0245 takes the difference on the wall time of a loop that the GPU bounds.
+  Their frames with and without the interface alternate in blocks of three, the times of a block's second frame kept, rather than frame by frame as ADR-0245 writes: a frame's times come back at the next frame, so that a block reports a frame of its own kind.
 - **The engine draws uwui through wgpu, whose error scopes it reads at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
   uwui itself, which calls the browser's WebGPU by `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
