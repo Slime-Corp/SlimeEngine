@@ -235,7 +235,7 @@ json.dump(settings, open(path, "w"), indent=4)' "$XDG_CONFIG_HOME/kwinoutputconf
 
 # Starts the input method that uwui's host's tests drive (scripts/compositor-input.py), and sets the
 # environment through which they reach it: a client of sway's; KWin's own, in a KWin started for it;
-# Yuna's, whose agents alone drive it, in a Yuna of theirs, whose display the tests are given.
+# Yuna's own, through its tools for agents.
 start_method() {
     local socket=$work/method.socket log=$report/method.log
     local serve=("$PWD/scripts/compositor-input.py" method "$name" "$socket")
@@ -244,7 +244,7 @@ start_method() {
         chmod +x "$work/method"
         start_compositor 1 "$work/method"
     else
-        "${serve[@]}" >"$work/method.told" 2>"$log" &
+        "${serve[@]}" >"$log" 2>&1 &
         method_pid=$!
     fi
     for _ in $(seq 200); do
@@ -253,7 +253,6 @@ start_method() {
     done
     [ -S "$socket" ] || { echo "the input method did not start:"; cat "$log"; exit 1; }
     export SLIME_INPUT_METHOD=$socket
-    [ "$name" != yuna ] || export WAYLAND_DISPLAY="$(sed -n 's/^display //p' "$work/method.told")"
 }
 
 # A program of the engine's, drawn with lavapipe, without the series' bus, as CI runs it.
@@ -426,7 +425,7 @@ case "$name" in
             a_composition_left_is_kept_and_nothing_of_it_comes_late \
             an_input_method_ends_and_another_comes a_field_that_takes_text_rests \
             2>"$report/application-method.log" | tee "$work/application-method.txt" ||
-            { cat "$report/application-method.log" "$report/method.log"; exit 1; }
+            { cat "$report/application-method.log" "$report/method.log" "$report"/compositor-*.log; exit 1; }
         observe "uwui's host's input method" \
             "$(sed -n 's/^\(test .* \.\.\. \)\{0,1\}method: //p' "$work/application-method.txt" |
                 paste -s -d ';' | sed 's/;/; /g')"
