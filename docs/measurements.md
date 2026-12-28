@@ -7280,24 +7280,25 @@ and 103, so these times prove neither a gain nor a loss:
 ## M6d.11b, the engine on uwui's repository
 
 CI's jobs on 2026-12-28, in minutes: M6d.11a's last pull request (`e057e8fc`), whose checks held uwui's own, then this milestone's
-(`b5601bee`):
+twice (`b5601bee`, `bd7cb01f`):
 
-| Job | Before | After |
-|---|---|---|
-| `check (headless)` | 19.9 | 19.4 |
-| `check (windowed)` | 19.3 | 14.3 |
-| `check (lint)` | 12.4 | 9.1 |
-| `check (game)` | 11.3 | 17.6 |
-| `check (gles)` | 6.3 | 5.6 |
-| `windows (tests)` | 18.5 | 13.4 |
-| `windows (render)` | not noted | 6.4 |
-| `windows (game)` | not noted | 10.9 |
-| `windows-release` | 17.9 | 17.0 |
-| `compositors`, five jobs | 16.7 to 21.8 | 14.5 to 21.1 |
-| the engine built with uwui's `main`, each week | none | 7.2 |
+| Job | Before | After, first run | After, second run |
+|---|---|---|---|
+| `check (headless)` | 19.9 | 19.4 | 15.9 |
+| `check (windowed)` | 19.3 | 14.3 | 12.8 |
+| `check (lint)` | 12.4 | 9.1 | 7.5 |
+| `check (game)` | 11.3 | 17.6 | 12.9 |
+| `check (gles)` | 6.3 | 5.6 | 4.8 |
+| `windows (tests)` | 18.5 | 13.4 | 14.3 |
+| `windows (render)` | not noted | 6.4 | 6.6 |
+| `windows (game)` | not noted | 10.9 | 6.2 |
+| `windows-release` | 17.9 | 17.0 | 10.5 |
+| `compositors`, five jobs | 16.7 to 21.8 | 14.5 to 21.1 | 11.1 to 15.3 |
+| the engine built with uwui's `main`, each week | none | 7.2 | 5.6 |
 
 `check (web)`, `check (uwui)` and macOS' jobs are gone. After, the cooked zone's key was new, the cooker's `uwui-kdl` coming from
-another source: `check (game)`, `windows (game)` and `windows-release` cooked it again. One run each: the runners' speed alone varies by some 40 %.
+another source: in the first run, `check (game)`, `windows (game)` and `windows-release` cooked it again. The runners' speed alone varies by some 40 %.
+`main`'s own run after the merge (`0e026bc4`) had `compositors (sway)` at 21.2 again, `mutter` at 19.7 and `kwin` at 18.0; its other jobs ended within 15.4.
 
 uwui's own CI took, on its `main` (`cae8b2b0`), 14.1 minutes for its longest job, `macos`, then 12.5 for `windows (host)`, 10.9 for
 `windows (tests)`, 8.8 for `check (lint)`, 8.7 for `check (windowed)`, 7.8 for `check (headless)`; its five compositors, 8.1 to 9.8.
@@ -7305,3 +7306,9 @@ uwui's own CI took, on its `main` (`cae8b2b0`), 14.1 minutes for its longest job
 The counter of allocations of the look's documents read went from 3 708 to 3 689, uwui's code the same: `editor.documents` reads them for an
 interface that holds no element, where `ui.tree.look` read them on 12 487. The new benchmark, run on the engine's last commit that
 held uwui (`197dcc0e`), gives 3 689 too.
+
+The engine's build, [`scripts/compile-times.sh`](../scripts/compile-times.sh), was timed on the last commit that held uwui
+(`197dcc0e`) alone, on the Ryzen 7 7800X3D, and **disturbed**: other sessions were building, the load average 6 before and 35 after. The workspace from
+nothing took 75.0 s (341 packages), then the game's editor 74.5 s (102); a function's body changed in the game 1.75 s, in `slime-world` for the
+game's editor 3.27 s; the game for shipping from nothing 117.1 s (205). No quiet minute came in the evening to time the commit
+without the copy: nothing says yet what the move changes for whoever builds the engine ([`debt.md`](debt.md#what-is-missing-or-wrong)).
