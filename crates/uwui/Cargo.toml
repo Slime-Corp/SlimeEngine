@@ -42,8 +42,8 @@ uwui-agent = { workspace = true, optional = true }
 uwui-kdl.workspace = true
 # The declarations of the styles, which the cascade applies (ADR-0229).
 uwui-macros.workspace = true
-# The keys, buttons and wheel that a person's input arrives as, and the times that a host gives;
-# given again as `uwui::input` and `uwui::time` (ADR-0142, ADR-0279, ADR-0407).
+# The colors, the keys, buttons and wheel that a person's input arrives as, and the times that a host
+# gives; given again as `uwui::color`, `uwui::input` and `uwui::time` (ADR-0142, ADR-0279, ADR-0407).
 uwui-types.workspace = true
 
 [dev-dependencies]

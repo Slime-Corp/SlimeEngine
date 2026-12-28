@@ -997,7 +997,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   M6c.Q2d measures the editor's start against its budget, and follows it.
 - **CI's jobs and their limit of 20 minutes** ([ADR-0123](adr/0123-the-linux-checks-in-two-jobs.md), [ADR-0144](adr/0144-the-cooked-zones-key-in-ci.md), [ADR-0155](adr/0155-the-editors-design.md), [ADR-0175](adr/0175-the-quality-bar.md), [ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   Each job of CI must end within 20 minutes, and every milestone adds to the checks.
-  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, six since ADR-0400, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
+  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, seven since M6d.11a, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
   `check (headless)` has the least room: the runners' speed varies by about 40 % from one day to the next, the same code included, which would take it near its limit on the slowest day seen ([ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   The cooked zone is cached, keyed on the packages that the cooker is built from: a change of the cooker's sources or packages cooks it again, which adds about 3 minutes to `check (game)`, `windows (game)` and `windows-release`.
   `check (game)` also runs the benchmarks' counters, about 2 minutes ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)).
@@ -1204,7 +1204,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   Random inputs test it in `cargo test`, from a seed; no fuzzer guided by coverage runs on it: `cargo-fuzz` needs a nightly compiler, and `bolero` cannot join the workspace; followed at uwui's first stage, in its CI.
   `Document::normal_form` converts a number in binary, octal or hexadecimal in time quadratic in its length, and its output grows with the square of a node's depth (its rustdoc has the figures): a program that writes a document from outside in its normal form may hang for hours on one number; the documents that uwui writes, from typed values, hold neither.
   In a multi-line string, an unknown escape is named before a line indented wrongly above it: its indentation is known only at its end.
-  Its tests include the engine's helper of damaged files by its path; at the move, M6d.11, the helper is copied into uwui under uwui's licence, with the owner's go.
 - **uwui's package for the web exceeds its budget before it reads a document** ([ADR-0181](adr/0181-uwuis-scope.md), [ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   A probe that lays out and draws a label and a button, built for `wasm32-unknown-unknown` in release, its size optimised, weighs 2.35 MB compressed by brotli, against the provisional budget of 1 MB ([measurements](measurements.md#m6d3b2-style-sheets-in-kdl)).
   1.93 MB of it are the dictionaries of words of Chinese and Japanese, Burmese, Khmer, Lao and Thai that `parley`'s feature `complex-scripts` brings; without them, the core weighs 0.42 MB.

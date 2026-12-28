@@ -31,6 +31,10 @@ The move itself: uwui's crates already build and pass their tests without a file
   - uwui's `AGENTS.md`, by the nine points of [ADR-0396](../adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md), and its parts of
     `ARCHITECTURE.md`, `debt.md`, `dependencies.md` and `CONTRIBUTING.md`.
   - uwui's roadmap without its account of Stage 6d ([its page](../rules/uwui/repository.md)).
+  - What uwui's crates take from the root of this repository: their lines of `.gitattributes`, without which a checkout on Windows changes bytes that tests compare;
+    from `flake.nix`, lavapipe, Vulkan's layers, the shell `.#web` and the `SLIME_*` variables that uwui's tests read; `clippy.toml`; `scripts/fetch-dxc.sh`.
+  - What stays here and names uwui's files: `scripts/compile-times.sh`, which edits `crates/uwui-types/src/lib.rs`; in `ci.yml`, the licences of
+    `crates/uwui/tests/fonts` and the program `application.exe`, shipped in the Windows artifact; `scripts/check.sh`'s part `uwui`, and its job, which end.
   - uwui's files removed here, and every document updated.
 - **To put to the owner.** Where a fix that the engine needs before its port is written. Proposed: a branch of uwui's at the move's commit, though ADR-0276 follows
   `main` alone.

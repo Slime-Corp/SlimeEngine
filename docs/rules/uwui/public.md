@@ -59,8 +59,8 @@ lives, on which terms, what its crates are called, and what waits for its *publi
   keeps vello's notice. ([ADR-0181](../../adr/0181-uwuis-scope.md))
 - **The crates that leave** are those named `uwui…`; every `slime-*` crate stays. ([ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 - **`uwui-types` holds the types that the core, `uwui`, shares with what stands beside or below it,** and nothing else, as its README
-  says. It depends on the standard library alone. `uwui` gives its modules again, `uwui::input` and `uwui::time`, so
-  that a component's crate names `uwui` alone. The windowing layer and the engine's `slime-platform` name `uwui-types`, without
+  says. It depends on the standard library alone. `uwui` gives its modules again, `uwui::color`, `uwui::input` and
+  `uwui::time`, so that a component's crate names `uwui` alone. The windowing layer and the engine's `slime-platform` name `uwui-types`, without
   building the interface. Two modules join it in uwui's first stage: `window`, whose words are written twice today, in `uwui` and
   `uwui-windowing`, and `preferences`.
   ([ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))

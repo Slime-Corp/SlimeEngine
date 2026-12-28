@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Builds and tests uwui without a file of the engine's: its crates alone, `crates/uwui*`, copied into
 # an empty folder as a workspace of their own, as they leave for their own repository
-# (docs/plan/m6d.11b.md). A crate that names one of the engine's, or a test that reads a file of the
-# engine's, fails here and nowhere else. `scripts/check.sh uwui` runs it.
+# (docs/plan/m6d.11b.md). A test that reads a file of the engine's fails here and nowhere else. `scripts/check.sh uwui` runs it.
 #
 # The code for Windows, macOS and the web is compiled, with its tests, and not run; so are the tests
 # that need a compositor: a file of the engine's that one of them would open as it runs is not seen.

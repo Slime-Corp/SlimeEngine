@@ -6,7 +6,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-Nothing. M6d.11a, what the move of uwui needs, ended on 2026-12-28.
+- **M6d.11a, what the move of uwui needs,** taken on 2026-12-28, branch `m6d11a`: built. Left: its last part merged, `scripts/check.sh uwui` passing in CI, and its times measured
+  ([CI's](measurements.md), the engine's build).
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 
