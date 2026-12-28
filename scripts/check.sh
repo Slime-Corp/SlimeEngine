@@ -495,6 +495,8 @@ if runs lint || [ "$part" = --fast ]; then
         echo "a crate of the workspace but uwui-desktop depends on uwui-windowing, which is public nowhere"
         exit 1
     fi
+    uwui_dependencies=$(cargo tree --locked -p uwui -e normal,build,dev --target all --all-features \
+        --prefix none)
     if grep -E "^($window_and_gpu) " <<< "$uwui_dependencies"; then
         echo "uwui depends on the windowing libraries or the GPU's above: only its hosts and its renderer may"
         exit 1
