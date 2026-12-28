@@ -1,6 +1,7 @@
 # Checks by hand
 
 What only the owner can check: on their desktop, on a machine that no hosted runner gives, or by feel. The owner makes them together.
+Those of uwui's `application` example run in a copy of [its repository](https://github.com/Slime-Corp/uwui).
 
 A milestone adds its own once done. A check made leaves the list; what it found goes to a fix, or to [`debt.md`](debt.md). The game runs with `--new --save <a file of its
 own>`. Once [M7.4](plan/m7.4.md) is done, a check that names *Hunna Wood* runs on `games/open-world`.
@@ -11,7 +12,7 @@ names one; the owner keeps what they cannot tell.
 
 - **Frames just in time on Windows** (M6d.7c3b): on a graphics card, in the virtual machine that the
   owner offered on 2026-12-24 and starts alone, the other sessions' work pushed first.
-  From the artifact `slime-examples-windows` of `main`'s last CI run, unpacked in one folder:
+  From the artifact `uwui-application-windows` of the last CI run of uwui's `main`, unpacked in one folder:
   `powershell -ExecutionPolicy Bypass -File windows-host-times.ps1`; its `times.txt` decides the default
   ([ADR-0341](adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
 - **A Windows PC with a graphics card, if any** (H1): speed and a real driver, reset by

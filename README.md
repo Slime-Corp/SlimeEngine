@@ -16,7 +16,7 @@ Pre-alpha. The roadmap is cut into *stages*, each ending with a release, and a s
 *milestones*, each a change that is checked whole.
 
 - Latest release: 0.6, tag `v0.6.0`, which closed Stage 6b, the engine's interface.
-- In progress on `main`: Stage 6d, in which uwui, the engine's UI framework, leaves for [its own repository](https://github.com/Slime-Corp/uwui); then Stage 7, the
+- In progress on `main`: the end of Stage 6d, which moved uwui, the engine's UI framework, to [its own repository](https://github.com/Slime-Corp/uwui); then Stage 7, the
   runtime's systems, and what is left of Stage 6c, the editor. [`docs/PLAN.md`](docs/PLAN.md) says where the work stands, [`docs/ROADMAP.md`](docs/ROADMAP.md) what comes next.
 
 What `main` does today, on Linux (Wayland or X11) and Windows, on x86_64; the editor's window and
@@ -38,11 +38,9 @@ docking came after 0.6, as [`CHANGELOG.md`](CHANGELOG.md) says:
 - **World.** Entities, components and their hierarchy (`slime-world`), reflected and reached by name
   (`slime-reflect`); scene files that place prefabs with overrides, written as text or in a binary
   encoding (`slime-serialize`); saves that cost what the run changed.
-- **Interface.** `uwui`: text in every writing system, a tree of elements laid out by flexbox and
-  grid, themes read from files, widgets, menus, docking, input methods and screen readers, drawn by
-  the renderer (`uwui-render`). An application on uwui alone opens its windows through uwui's
-  desktop host (`uwui-desktop`), on Wayland, X11, Windows and macOS, there without the keyboard yet,
-  at rest between inputs. The *dev overlay*,
+- **Interface.** [uwui](https://github.com/Slime-Corp/uwui), in a repository of its own: text in every
+  writing system, a tree of elements laid out by flexbox and grid, themes read from files, widgets,
+  menus, docking, input methods and screen readers, drawn on the engine's device. The *dev overlay*,
   panels over a running game that show and edit its world, is built on it (`slime-devui`).
 - **Editor.** `slime-editor` opens a level and changes it through commands, undone and redone: a
   hierarchy, viewports with picking and handles, prefabs placed, a history, Play inside the editor
@@ -100,10 +98,10 @@ slime-reflect = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6
 slime-render = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0" }
 slime-world = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0" }
 slime-world-render = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0" }
-# A game's interface (`Presentation::ui`), drawn through the renderer's canvas in 0.6, through
-# `slime-app`'s `InterfaceRenderer` on `main`. uwui's crates bear
-# their names from 0.7 on, and on `main`, where `package` goes; 0.6 names them `slime-ui` and
-# `slime-ui-render`.
+# A game's interface (`Presentation::ui`), drawn through the renderer's canvas in 0.6. On `main` and
+# from 0.7 on, these two lines go: `slime-app` gives both crates again, as `slime_app::uwui` and
+# `slime_app::uwui_render`, and draws with its `InterfaceRenderer`. A game that named uwui itself
+# could hold two of it, whose types do not meet.
 uwui = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0", package = "slime-ui" }
 uwui-render = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0", package = "slime-ui-render" }
 # The dev overlay, in a development build alone: `dep:slime-devui` in the game's feature.
@@ -196,10 +194,8 @@ SlimeEngine is to be licensed under a licence of its own: free until a game has 
 gross revenue, 3 % of the revenue above it, 2 % for a game that uses the engine's online services
 ([ADR-0214](docs/adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)). Until its text
 is published, [`LICENSE.md`](LICENSE.md) is an interim notice: all rights reserved, the source
-visible. uwui's crates, which move to a repository of their own, and `crates/slime-color`, which
-stays in the engine, stay under MIT OR Apache-2.0, as `LICENSE.md` lists
-them; the examples, in `examples/`, are under MIT-0, to be copied into games. What was
+visible. `crates/slime-color` is under MIT OR Apache-2.0, as is uwui, in [its own
+repository](https://github.com/Slime-Corp/uwui); the examples, in `examples/`, are under MIT-0, to be copied into games. What was
 published before keeps its licence: MIT OR Apache-2.0 from 2026-11-05 to the notice, the Mozilla
 Public License 2.0 before, releases up to 0.6 included. A game built with the engine can use any
-license. The two logos are not under these licenses: their terms are in [`docs/logo/README.md`](docs/logo/README.md), the engine's, and
-[`crates/uwui/logo/README.md`](crates/uwui/logo/README.md), uwui's.
+license. The engine's logo is not under these licenses: its terms are in [`docs/logo/README.md`](docs/logo/README.md).

@@ -6,7 +6,7 @@ Concerns: `LICENSE.md`, `crates`, `games`, `examples`
 
 On which terms the code of this repository may be used and copied, what may come in from outside, and how a vulnerability is
 reported. It concerns whoever adds a crate, a game or an example, writes about the licence, or moves code between the engine and
-uwui, the user-interface library that leaves for [a repository of its own](../uwui/public.md). What is sold around the engine is
+uwui, the user-interface library, which has [a repository of its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/public.md). What is sold around the engine is
 in [What SlimeEngine is for](aims.md).
 
 ## The licence
@@ -27,9 +27,9 @@ in [What SlimeEngine is for](aims.md).
   written, the SDK, the server, the relay and the modding tools. The manifest of such a crate says
   `license-file.workspace = true`.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md))
-- **uwui's crates and `slime-color` are under MIT OR Apache-2.0,** at the user's choice. The manifest of such a crate
+- **`slime-color` alone is under MIT OR Apache-2.0,** at the user's choice, as uwui is. The manifest of such a crate
   says `license = "MIT OR Apache-2.0"`, the crate holds both texts, and `LICENSE.md` names it; `scripts/check.sh` checks the
-  last two. `slime-color` stays in the engine and keeps this licence.
+  last two.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md),
   [ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md))
 - **Nothing new of the engine passes under MIT OR Apache-2.0** but what the owner, who alone holds the rights, has let pass, one
@@ -102,5 +102,5 @@ It takes the notice's place by version 0.14, at [Stage 11](../../ROADMAP.md#stag
 - [What SlimeEngine is for](aims.md): who decides, what is sold around the engine, which versions get security fixes after 1.0, and
   the engine's logo, which is under none of these licences
 - [The toolchain, dependencies and their licences](dependencies.md): which licences a dependency may have
-- [uwui's repository, licence, launch and names](../uwui/public.md): its contributions, and its logo
+- [uwui's repository, licence, launch and names](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/public.md): its contributions, and its logo
 - [Errors, logs and crash reports](errors.md): nothing leaves the user's machine but by their choice

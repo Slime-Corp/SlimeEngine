@@ -4,7 +4,7 @@ Concerns: `examples/tests`, `examples/common/reference_image.rs`
 
 How a test judges an image that the engine draws: what it compares it with, how far from it the image may be, and when the reference is
 drawn again. It concerns the tests of `examples/tests/`, which compare through `examples/common/reference_image.rs`. uwui's own images
-have [rules of their own](../uwui/gpu.md).
+have [rules of their own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu.md).
 
 - **A reference is a PNG file,** 8 bits a channel, RGBA in sRGB, kept in the repository beside the tests that use it, in
   `examples/tests/reference/`. One file serves every driver. ([ADR-0018](../../adr/0018-reference-image-tests.md))

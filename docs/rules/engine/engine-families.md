@@ -8,7 +8,7 @@ What a tool, for an agent, a test or the editor, can ask of a running program th
 [development channel](engine-channel.md). The requests come by *family*: `play` is the run, its time, keys, images, reports,
 log and saves; `world`, its entities; `editing`, an editor's level. These three are the engine's, in `slime-channel`: the
 documentation of `Request` and `Edit` says what each request does. Two more are uwui's: `interface`,
-[what an agent sees of an interface](../uwui/agent-interface.md), and `actions`,
+[what an agent sees of an interface](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-interface.md), and `actions`,
 [the actions that a program declares](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md).
 
 ## Every request
@@ -20,7 +20,7 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
   the engine's notation, as in a scene file. The game reads them with its own types and the ranges of their fields.
   ([ADR-0122](../../adr/0122-the-development-channel.md),
   [ADR-0246](../../adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md))
-- **A new request says which [level](../uwui/agent-rights.md) it asks,** in a `match` without a wildcard: forgotten, it does
+- **A new request says which [level](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) it asks,** in a `match` without a wildcard: forgotten, it does
   not compile. *Look* is for what changes nothing; *act*, for what a person could do in the program's window; *everything*,
   which only the tool that started the program has, for what the person lends to no agent: a run saved or loaded at any path,
   the window minimized, which would hide the mark that names the agent.
@@ -41,7 +41,7 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
   ([ADR-0122](../../adr/0122-the-development-channel.md),
   [ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md))
 - **A capture is the image that the player sees,** the dev overlay included, whole, or the part that a view or an element
-  covers. It never shows [what asks the person about agents, or names them](../uwui/agent-rights.md). A run without a window
+  covers. It never shows [what asks the person about agents, or names them](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md). A run without a window
   has none. ([ADR-0122](../../adr/0122-the-development-channel.md),
   [ADR-0126](../../adr/0126-views-apart-from-the-renderer.md),
   [ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md))
@@ -93,5 +93,5 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
 
 - [The channel](engine-channel.md): who reaches it, when it answers, what the log says
 - [`slime-mcp`'s tools](engine-tools.md)
-- [The agents' protocol](../uwui/agent-protocol.md): what a changed message does to a family's version
+- [The agents' protocol](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-protocol.md): what a changed message does to a family's version
 - [The editor's core](editor-core.md), [its journal](editor-journal.md)

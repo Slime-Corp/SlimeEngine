@@ -9,17 +9,14 @@ each may depend on](../../ARCHITECTURE.md#who-may-depend-on-whom), are in [`ARCH
 
 ## Directories and crates
 
-- **The repository is one Cargo workspace, without a package at its root.** The engine's crates are in `crates/`, beside
-  those of uwui, the user-interface library, until these [leave](../uwui/public.md); games are in `games/`. The runnable examples
+- **The repository is one Cargo workspace, without a package at its root.** The engine's crates are in `crates/`; those
+  of uwui, the user-interface library, in [its own repository](following.md); games are in `games/`. The runnable examples
   are one package, `examples/`; so are the benchmarks, `benches/`. ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md),
   [ADR-0055](../../adr/0055-games-in-the-workspace.md), [ADR-0104](../../adr/0104-the-build-ci-and-measurements.md))
 - **A crate is created only when code needs it,** with its `README.md` in the same change, and another top-level directory only
   with its first content: a crate made before its code draws a boundary without knowing what crosses it.
   ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md))
-- **An engine crate's package is named `slime-<role>`,** its library `slime_<role>`, its directory after its package. uwui's
-  crates are named after uwui. ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md),
-  [ADR-0178](../../adr/0178-two-pilots-and-the-frameworks-name.md),
-  [ADR-0179](../../adr/0179-the-framework-named-uwui.md))
+- **An engine crate's package is named `slime-<role>`,** its library `slime_<role>`, its directory after its package. ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md))
 - **What the crates share is declared once,** in the root `Cargo.toml`, and inherited: version, edition, `rust-version`,
   licence, [lints](lints.md), [versions of the dependencies](dependencies.md). Only [a crate under another
   licence](licence.md) declares its own licence. ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md),

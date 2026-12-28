@@ -66,7 +66,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   [ADR-0026](../../adr/0026-resource-binding-and-depth.md))
 - **A target has one sample per pixel, or four** (`MULTISAMPLE_COUNT`): four are guaranteed without an optional feature,
   eight are not. ([ADR-0059](../../adr/0059-multisampling-in-the-gpu-layer.md))
-- **Every target of an sRGB format can be seen without its encoding,** as [the interface](../uwui/colour.md) needs to
+- **Every target of an sRGB format can be seen without its encoding,** as [the interface](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/colour.md) needs to
   mix its colors. A window that does not allow it is refused (`GfxError::SurfaceWithoutEncoding`), not drawn otherwise.
   ([ADR-0137](../../adr/0137-the-canvas.md))
 - **`Gpu::create_texture` computes every mipmap,** the smaller copies read when a texture is drawn small, down to one

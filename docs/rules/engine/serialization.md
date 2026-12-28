@@ -15,7 +15,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   [ADR-0246](../../adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md))
 - **Some files are not documents.** What the cooker makes of images and glTF files, and its manifest, have
   [formats of their own](cooking.md). The themes, style sheets, shortcuts and layouts of the interface are
-  [KDL](../uwui/documents.md). ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
+  [KDL](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/documents.md). ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
   [ADR-0089](../../adr/0089-scenes-and-prefabs.md),
   [ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 - **Text is TOML:** what people write, such as scene files and metadata files, and saves, until

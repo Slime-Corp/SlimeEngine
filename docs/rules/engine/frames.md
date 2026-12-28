@@ -3,7 +3,7 @@
 Concerns: `crates/slime-app/src/windowed.rs`, `crates/slime-gfx/src/surface.rs`
 
 When the engine runs a frame, and when it runs none. The loop is in `slime-app`, the window's images in `slime-gfx`.
-Programs on uwui alone follow [uwui's page](../uwui/frames.md).
+Programs on uwui alone follow [uwui's page](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/frames.md).
 
 ## The pace
 

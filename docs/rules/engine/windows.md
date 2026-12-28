@@ -6,7 +6,7 @@ Concerns: `crates/slime-platform`, `crates/slime-app/src/windowed.rs`
 
 What the engine opens its window with, and what a change there must respect: the library behind it, the system's dialogs, the
 mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's desktop host has
-[a windowing layer of its own](../uwui/desktop.md).
+[a windowing layer of its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/desktop.md).
 
 ## The library
 

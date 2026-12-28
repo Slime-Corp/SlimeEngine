@@ -19,7 +19,7 @@ user-interface library. The type is `slime_color::LinearColor`.
   the GPU layer. It holds the type and sRGB's curve; its licence is MIT OR Apache-2.0. Neither `slime-render` nor `slime-app`
   gives the type again: a game names `slime-color` itself.
   ([ADR-0084](../../adr/0084-what-the-world-draws.md))
-- **uwui has [a colour of its own](../uwui/colour.md),** and `slime-color` stays in the engine, so that the crates that hold and
+- **uwui has [a colour of its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/colour.md),** and `slime-color` stays in the engine, so that the crates that hold and
   read levels and saves depend on nothing of uwui's. sRGB's curve is written on both sides.
   ([ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md),
   [ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))

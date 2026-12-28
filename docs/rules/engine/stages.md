@@ -6,7 +6,7 @@ Concerns: `docs/ROADMAP.md`, `docs/PLAN.md`
 
 In which order the engine's stages run, what each waits for, which release each gives, and how something new enters one. The
 [roadmap](../../ROADMAP.md#stages) holds each stage's goal, contents and end; [`plan/`](../../plan), a file for each milestone to
-come. A *stage* ends with a release or an exit that is judged; a *milestone* is a change of a stage, checked whole. uwui has [stages of its own](../uwui/stages.md), numbered apart: one is
+come. A *stage* ends with a release or an exit that is judged; a *milestone* is a change of a stage, checked whole. uwui has [stages of its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md), numbered apart: one is
 always called "uwui's" here.
 
 ## Changing the roadmap

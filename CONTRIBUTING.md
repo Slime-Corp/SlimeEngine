@@ -14,13 +14,12 @@ the development, but binding for every contributor, and on the [pages of rules](
 
 The engine supports Linux and Windows, both on x86_64
 ([ADR-0015](docs/adr/0015-platforms-and-ci.md)); macOS comes later
-([ADR-0014](docs/adr/0014-amend-roadmap-for-stage-2-and-windows.md)), where uwui's crates alone are
-built and tested, by CI ([ADR-0338](docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md)).
+([ADR-0014](docs/adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 Development happens mostly on Linux, with Nix.
 
 The Rust toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml): an exact stable
 version with clippy, rustfmt, the standard library sources, rust-analyzer, and the standard
-libraries of Windows and macOS so that the code can be checked for them from Linux.
+library of Windows so that the code can be checked for it from Linux.
 [ADR-0003](docs/adr/0003-toolchain-edition-and-msrv.md) explains why and how it is bumped.
 
 ### On Linux, with Nix (recommended)
@@ -35,11 +34,11 @@ nix develop
 The shell it opens contains the pinned toolchain and the project's tools: `cargo-deny` (checks
 dependency licenses and security advisories), `lychee` (checks links in the documentation),
 `hyperfine` (times the programs' starts), `heaptrack` (records a program's heap over its run),
-`brotli` (compresses a build for the web, to weigh it), mold (links what is built for Linux, which the shell sets through
+mold (links what is built for Linux, which the shell sets through
 `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS`, [ADR-0221](docs/adr/0221-compiling-within-its-budgets.md)),
-sway (a compositor without screen, in which `scripts/host-cost.py` measures) and Yuna (a Wayland
+and Yuna (a Wayland
 compositor without screen whose seat takes virtual input, in which the checks run the windowed samples
-and the games, and in which the other measures of windows are taken). It also puts the
+and the games, and in which the measures of windows are taken). It also puts the
 windowing libraries that the engine loads at run time on the loader path.
 [`flake.lock`](flake.lock) pins every input, so every contributor and CI get the same versions.
 Yuna has no binary cache: the first `nix develop`, and the first after Yuna or nixpkgs is raised,
@@ -57,8 +56,8 @@ Nix only sees the files that git tracks. If you change `flake.nix` so that it re
 Install [rustup](https://rustup.rs). It reads `rust-toolchain.toml` and installs the pinned
 toolchain the first time you run `cargo` in the repository. Install the tools with
 `cargo install --locked cargo-deny lychee hyperfine`, Yuna from
-[its repository](https://github.com/Slime-Corp/Yuna), and sway, heaptrack and
-brotli from your distribution's packages; CI uses the versions pinned by `flake.lock`. To open
+[its repository](https://github.com/Slime-Corp/Yuna), and heaptrack
+from your distribution's packages; CI uses the versions pinned by `flake.lock`. To open
 windows, the examples need the windowing system's libraries, which are loaded at run time: libxkbcommon for both
 windowing systems; libwayland-client for Wayland; libX11, libX11-xcb, libXcursor, libXi, libxcb and libxkbcommon-x11
 for X11. Without libxkbcommon, or libxkbcommon-x11 on X11, the examples panic instead of
@@ -109,30 +108,15 @@ scripts/frame-pacing.py <trace.json>                      # the frames' pacing a
 scripts/start-times.sh [--gpu] [--cold] [--runs <count>]  # time the editor's and the game's starts in a headless Yuna (ADR-0189, ADR-0337)
 scripts/input-to-present.sh [--gpu] [--programs <directory>]  # measure their input to present, a person's input given in a headless Yuna; --programs runs those of another commit, kept there (ADR-0191, ADR-0337)
 nix develop .#compositors -c scripts/compositors.sh yuna|sway|kwin|mutter|x11  # run the editor and the game in a headless compositor of the series, against docs/compositors.md (ADR-0195, ADR-0240, ADR-0337)
-XDG_STATE_HOME=<a directory> cargo run -p uwui-desktop --example application  # an application on uwui alone, on uwui's desktop host, on Wayland; it keeps its crash directory, and the person's grants to agents, in that state directory, else the user's; with --features agents, its button Agents lets agents ask to attach (ADR-0270, ADR-0306, ADR-0336)
-cargo test -p uwui-desktop --test windows -- --test-threads=1 --skip _through_touch_  # on Windows, the examples on the session's desktop, at rest, under the mouse, resized, closed, their losses, hidden, covered, resumed, the session's end, several windows; one test at a time, the mouse being one; build the examples first (ADR-0317, ADR-0320, ADR-0325)
-cargo test -p uwui-desktop --test windows -- --test-threads=1 _through_touch_  # then the touch tests, last: the touch keyboard that Windows starts after a first touch wakes the next tests' examples
-cargo test -p uwui-desktop --features agents --test macos -- --test-threads=1  # on macOS, the example opened as an application: at rest, under the mouse and the trackpad, resized, filling the display, zoomed, minimized, closed, quit, several windows and none, its menus, its cursors, its losses, an agent attached; build it first, with the same feature (ADR-0342, ADR-0361)
-cargo test -p uwui-desktop --test rest                    # that example at rest, its losses, its panics and its ends, in the Wayland compositor that WAYLAND_DISPLAY names, each run in a state directory of its own; build the examples `application` and `blank` first; with --features agents on both commands, an agent attached by a click too (ADR-0271, ADR-0336)
-env -u WAYLAND_DISPLAY XCOMPOSEFILE=$PWD/crates/uwui-windowing/tests/compose/Compose DESKTOP_STARTUP_ID='a "quote" and a \backslash' cargo test -p uwui-windowing --test x11 -- --test-threads=1  # X11's layer as another client sees it, under an X server of its own that DISPLAY names, never the person's: it sets the server's keymap, focus, pointer and X resources; without WAYLAND_DISPLAY, else the layer opens on Wayland (ADR-0311, ADR-0313)
-env -u WAYLAND_DISPLAY cargo test -p uwui-windowing --test x11_clipboard -- --test-threads=1  # its clipboard against another client, on such a server too (ADR-0384)
-cargo test -p uwui-windowing --test tsf -- --test-threads=1  # on Windows, an input method that the test plays through Windows' text services, and keys pressed on the session's desktop; one test at a time, the keyboard being one (ADR-0389)
-scripts/host-cost.py [--gpu] [--starts <count>] [--keep <directory>]  # measure what an application on uwui's desktop host costs above a blank window drawn by the same host: start, memory, binary, rest, input to present and to shown, in a headless sway at 240 Hz (ADR-0307, ADR-0309)
-powershell -ExecutionPolicy Bypass -File scripts/windows-host-times.ps1 -Program <application.exe>  # on Windows with a graphics card, compare uwui's desktop host's frames on the signal and just in time: input to present, input to shown, frames missed (ADR-0341)
 scripts/resources.sh [--gpu] [--heaptrack] [--undos <count>] [--plays <count>]  # measure the editor's and the game's memory, video memory and the GPU's power in a headless Yuna (ADR-0193, ADR-0337)
 scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the renderer costs an interface against the canvas alone (ADR-0180)
-cargo test -p uwui-render --test shaders_d3d12 -- --ignored  # after a change of the canvas's shader, write its files for Direct3D 12 again: the HLSL on any system, the programs on Windows alone (crates/uwui-render/README.md) (ADR-0400)
-cargo test -p uwui-render --features d3d12  # on Windows with its "Graphics Tools", the canvas and the display lists drawn with Direct3D 12 (ADR-0400)
-cargo test -p uwui-render --features metal  # on a Mac, under Metal's validation, uwui's canvas and display lists drawn with Metal: the variables to set are in crates/uwui-render/README.md (ADR-0400)
-cargo test -p uwui-render --features metal --test shader_metal -- --ignored  # on a Mac with Xcode, after a change of the canvas's shader, write its files for Metal again (same README)
-UWUI_DESCRIBE=write cargo test -p uwui-agent -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
-cargo test --release -p uwui-agent --test request_memory -- --nocapture  # measure what a request's line costs in memory as it is read (ADR-0250)
+UWUI_DESCRIBE=write cargo test -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
 cargo test --release -p slime-editor --lib proposals_timed -- --ignored --nocapture  # measure what an agent's proposal costs the editor's thread (ADR-0377)
 cargo test --release -p slime-editor --lib journal_pages_timed -- --ignored --nocapture  # measure a page of the editor's journal on the editor's thread, on Linux (ADR-0265)
 cargo test --release -p slime-mcp --test answer -- <cooked examples>  # time the engine's answer through its MCP server, and a step or a press to a waiting tool's answer, the editor's window in a headless Yuna with lavapipe (ADR-0269, ADR-0310, ADR-0316)
 cargo test --release -p slime-mcp --test answer -- --at-once  # time what the MCP server and the channel add, on a program that answers at once; SLIME_MCP_SERVER=<another build> times that server instead (ADR-0274)
-scripts/uwui-program.sh [--features <list>]               # measure what a program on uwui compiles: crates, build times, binary (ADR-0180)
+scripts/with-uwui.sh <a copy of uwui's repository> <command>  # run a command, scripts/check.sh among them, with the engine built on that copy of uwui (docs/rules/engine/following.md)
 scripts/fetch-assets.sh                                   # fetch the game's source assets (games/hunnawood/README.md)
 blender --background --factory-startup --python games/hunnawood/zone/build_zone.py  # rebuild the game's zone (same README)
 cargo run -p hunnawood                                    # play the game (games/hunnawood/README.md)
@@ -147,10 +131,7 @@ cargo run --example text -- --output <file.png>           # the interface's text
 cargo run --example interface -- --output <file.png>      # an interface built as a tree of elements, styled by a theme: text, boxes, images, a view (ADR-0140, ADR-0141)
 cargo run --example widgets -- --output <file.png>        # the widgets of a panel in the editor's look: check boxes, sliders, sections, tabs, two panels, scroll bars (ADR-0148), menus, a list to choose from, tooltips, a floating panel (ADR-0150), rich fields, notifications, the palette of commands (ADR-0151), a color well (ADR-0152)
 cargo test -p slime-gfx --features wgpu --test door        # the tests of slime-gfx's guarded door alone, which need its feature (ADR-0244)
-UWUI_KDL_SEED=<seed> cargo test -p uwui-kdl --test hostile  # replay the random inputs that failed uwui's reader of KDL, from the seed it printed (crates/uwui-kdl/README.md)
-scripts/subset-fonts.sh <noto> <noto-cjk> <noto-emoji>    # make the fonts of uwui's tests again (crates/uwui/tests/fonts/README.md)
-scripts/screen-reader-check.sh interface <the interface example's program> <cooked data>  # read and use it through AT-SPI, as a screen reader does, on a Wayland display (ADR-0147)
-scripts/screen-reader-check.sh application <the application example's program>  # the same of uwui's desktop host, on a Wayland or X11 display (ADR-0397)
+scripts/screen-reader-check.sh <the interface example's program> <cooked data>  # read and use it through AT-SPI, as a screen reader does, on a Wayland display (ADR-0147)
 cargo run --quiet -p slime-mcp                            # the engine's MCP server, through which an agent drives a game (crates/slime-mcp/README.md)
 ```
 
@@ -178,9 +159,6 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   elsewhere.
   `WGPU_DX12_COMPILER=fxc` asks for FXC, and `WGPU_DX12_COMPILER=dxc` for DXC wherever Windows
   finds `dxcompiler.dll`.
-- On Windows, the tests of `uwui-render`'s `d3d12` feature need Direct3D's debug layer, and fail
-  without it: install "Graphics Tools", one of Windows' optional features, from its settings. Those of
-  `uwui-desktop` run without it, and check less.
 - `scripts/check.sh` runs the tests and the samples on lavapipe, Mesa's Vulkan driver that renders
   on the CPU, so that they give the same results on every machine and in CI. To run the GPU tests
   on your own GPU, run `cargo test` without `VK_DRIVER_FILES`; to reproduce the checks, run
@@ -195,16 +173,6 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
-- An application on uwui's desktop host draws with Vulkan on Linux, with Direct3D 12 on Windows and
-  with Metal on macOS, wgpu nowhere
-  ([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)), where the
-  variables above, wgpu's, change nothing and no DXC is needed. `UWUI_POWER_PREFERENCE=high` has the
-  fastest GPU draw rather than the one that uses the least power. A debug build turns on Vulkan's
-  validation layer, or Direct3D's debug layer and DXGI's, where
-  they are installed, and tells what they say by `tracing`; `uwui-desktop`'s tests fail on any message
-  of theirs. In `nix develop`, `VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS"` names Vulkan's to the program
-  or to the tests. On macOS, `MTL_DEBUG_LAYER=1` has Metal check each call, and stop the program at a
-  wrong one.
 - `SLIME_GPU_MEMORY_BUDGET`, a percentage from 1 to 100, makes creations fail with
   `GfxError::OutOfMemory` once the memory in use would pass that share of what the driver allows,
   to try how a game handles a full GPU memory
@@ -233,26 +201,8 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   them on purpose; a change of the cascade must not
   ([ADR-0229](docs/adr/0229-styles-typed-as-declarations.md)).
 
-  uwui's own images, `crates/uwui-render/tests/reference/`, hold each graphics interface that draws
-  uwui to lavapipe's drawing with Vulkan. The engine's drawing of uwui is held to a copy of them, of
-  one commit of uwui's, in `crates/slime-app/tests/`, whose README says when it changes. uwui's are
-  written again, and looked at, in the same way:
-
-  ```sh
-  SLIME_UPDATE_REFERENCE_IMAGES=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test -p uwui-render \
-      --features vulkan --test canvas_vulkan --test drawing_vulkan as_in_the_references
-  ```
-
-  lavapipe must draw them again to the byte, and alone writes them. The limits of the other drivers,
-  and why, are in `crates/uwui-render/tests/common/references.rs`.
-
-  uwui's fixtures of verdicts, `crates/uwui/tests/reference/verdicts/`, are what the reflected
-  readers that its readers of KDL replaced read from random documents; nothing writes them again.
-  A test that fails on one is a reader that reads otherwise: change the reader, not the fixture,
-  unless the owner decides that the reader's behaviour changes. A change of the printed form alone,
-  a type or a field of uwui renamed, edits the fixture in the same commit, line for line, nothing
-  else changing
-  ([ADR-0241](docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
+  The engine's drawing of uwui is held to a copy of uwui's own images, of one commit of its, in
+  `crates/slime-app/tests/`, whose README says when it changes.
 
 #### Looking at a window without a display
 
@@ -400,7 +350,7 @@ A game built with its default features holds the engine's development channel, w
 ([ADR-0122](docs/adr/0122-the-development-channel.md)): started with a token in its environment, it
 listens for the tools that drive it, on Linux at a socket in `$XDG_RUNTIME_DIR/uwui-agents`, on
 Windows at a named pipe, the user's alone
-([`crates/uwui-agent-channel/README.md`](crates/uwui-agent-channel/README.md)); started without one, it does
+([`crates/uwui-agent-channel/README.md`](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-agent-channel/README.md)); started without one, it does
 not. A Linux run without `XDG_RUNTIME_DIR` does not listen: `scripts/check.sh` gives the tests a
 runtime folder of its own, and a test run by hand needs one, a short one, `mktemp -d`, as a
 socket's path holds at most 107 bytes.
@@ -424,8 +374,7 @@ Play runs the game, `drive_played_game` points the server's game tools at that g
 tools still reaching the editor ([ADR-0165](docs/adr/0165-editing-while-playing.md)).
 
 A program that you start yourself listens for agents once you turn it on: `UWUI_AGENTS=listen` as
-it starts, in the editor, File > Listen for agents, or, in uwui-desktop's `application` example
-built with `--features agents`, its button *Agents*. The server's `list_programs` finds it, and
+it starts, or, in the editor, File > Listen for agents. The server's `list_programs` finds it, and
 `attach_program` attaches, once you answer the program's prompt, where you choose whether the agent
 may look alone or act; *Always allow this agent* lets it in again later without asking. The mark in
 the program's window names it; there you change what it may do, or detach it
@@ -450,9 +399,7 @@ which Narrator reads. `scripts/screen-reader-check.sh`, which `scripts/check.sh`
 Yuna, reads and uses the `interface` example through AT-SPI, as Orca does, on a session bus of
 its own ([ADR-0147](docs/adr/0147-the-screen-readers-check-in-ci.md)); Orca and Narrator themselves
 are checked by hand by the owner, on the `interface` example and on the `world` example's dev
-overlay ([`docs/PLAN.md`](docs/PLAN.md)). It does the same of `uwui-desktop`'s `application` example,
-which needs no feature ([ADR-0397](docs/adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md));
-its test `windows` does through UI Automation. To try one, start Orca (`orca`, or the desktop's setting
+overlay ([`docs/PLAN.md`](docs/PLAN.md)). To try one, start Orca (`orca`, or the desktop's setting
 of accessibility), then the `interface` example, or the `world` example, whose panels F2, F3 and
 F6 reach. A
 program makes no tree until a screen reader asks for it; what the adapters cost before is measured
@@ -469,10 +416,10 @@ What no test keeps is checked by hand on GitHub's `windows-2025`, by the milesto
    it from a PowerShell step, and uploads what the step wrote with `actions/upload-artifact`. Its log
    and its captures are public while the branch and the run last.
 2. In that step, act as a person would: keys by their scan codes and the pointer through
-   `SendInput`, which `crates/uwui-desktop/tests/windows.rs` shows; elements found by their names
+   `SendInput`, which [a test of uwui's](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-desktop/tests/windows.rs) shows; elements found by their names
    through UI Automation (`UIAutomationClient`), where the program gives its tree. The display starts
    at 1024 × 768: `ChangeDisplaySettingsW` makes it larger.
-3. Read each result in a capture (`Graphics.CopyFromScreen`), a window's title, `UWUI_TRACE`'s frames
+3. Read each result in a capture (`Graphics.CopyFromScreen`), a window's title, `SLIME_TRACE`'s frames
    or the log, never in the script's own word. An image of the sample game's zone takes tens of
    seconds there: wait until the program takes no processor before the next step.
 4. For a check of many steps, let the job fetch its next script from a second throwaway branch and
@@ -562,26 +509,6 @@ and draw a first canvas, the resident memory each adds, the GPU memory that wgpu
 video memory that the driver gives the process. Each part, and the device alone, runs in a process
 of its own, a test of the benchmarks' `tests/canvas_cost.rs` that `cargo test` ignores; with
 `--gpu`, on the machine's GPU. Nothing opens a window.
-[`scripts/uwui-program.sh`](scripts/uwui-program.sh) builds the `widgets` example in a package of
-its own, under `target/uwui-program`, with the workspace's lock: the crates that a program on uwui
-compiles, whether the renderer, the world or the editor are among them, its builds from nothing
-and after a change of its code, and the size of its binary.
-[`scripts/host-cost.py`](scripts/host-cost.py) measures what an application on uwui's desktop host
-costs above an empty window: a blank window, which the host's platform layer opens and its half that
-reaches the GPU draws black, and the host's example `application`, run in turn in one headless sway
-at 240 Hz, each with directories of its own. Their start, read from the trace
-that `UWUI_TRACE` asks for, their memory, binary and rest; their input to present, from each notch
-of the wheel that it sends through wlroots' virtual pointer to the image that took it, and their
-input to shown, to when that image showed, inputs apart, in a row and in motion. The last
-column is what the example adds, its interface, its text and its shapes; a program that other work disturbed is
-marked so. It builds what it runs, in release, and keeps the traces in `target/host-cost/`.
-[`scripts/windows-host-times.ps1`](scripts/windows-host-times.ps1) compares the same host's frames on
-Windows, drawn on the display's signal and just in time, on a machine with a graphics card: about two
-minutes, the pointer left alone. It needs neither Rust nor this repository there: the artifact
-`slime-examples-windows` of a CI run holds it, with the example `application` that it runs, built to
-start on a Windows just installed. Built by hand, that program needs
-`RUSTFLAGS="-C target-feature=+crt-static"` to start without the Visual C++ Redistributable
-([ADR-0341](docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
 
 A windowed run measured on the machine's GPU, kept off the desktop in a headless Yuna, needs
 `yuna --headless --gpu`: without `--gpu`, Yuna draws on the processor, the GPU's Vulkan driver
@@ -610,34 +537,32 @@ nix develop -c scripts/check.sh          # everything, before a merge
 **`--fast`** checks the format, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
 within two minutes once the workspace is built. It ends by naming what it left out: a change is ready to merge only once the whole script passed.
 
-Without an argument, [`scripts/check.sh`](scripts/check.sh) runs seven parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
+Without an argument, [`scripts/check.sh`](scripts/check.sh) runs five parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
 script's comments say what each step checks, and why.
 
 | Part | What it runs |
 |---|---|
-| `lint` | what reads the code without running it: formatting; clippy for Linux, for Windows and, on uwui's crates, for macOS; rustdoc; `cargo deny`, which needs the network; who may depend on whom; the documents |
+| `lint` | what reads the code without running it: formatting; clippy for Linux and for Windows; rustdoc; `cargo deny`; who may depend on whom; the commit of uwui; the documents. It needs the network |
 | `headless` | the build, the tests, and every run that needs neither a compositor nor the sample game's zone: the sample cooked twice to the same bytes, the game built for shipping |
 | `windowed` | the examples, agents' sessions and the windowed lifecycle test, in headless Yuna compositors |
 | `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
 | `gles` | the engine's drawing of uwui on wgpu's OpenGL ES backend |
-| `web` | uwui's drawing with the browser's WebGPU, in a Chromium without a screen; it enters the shell `.#web` by itself |
-| `uwui` | uwui's crates copied out of the repository, then built and tested without a file of the engine's (`scripts/uwui-alone.sh`) |
 
 `scripts/check.sh docs` runs the documents' checks alone: [what they check](docs/rules/engine/documentation.md#what-is-checked). [Commands](#commands) lists the commands to run one by one.
 
 ### What CI runs
 
 - **[`ci.yml`](.github/workflows/ci.yml)** runs on every push to `main`, on every pull request, and every Monday at 06:17 UTC on `main`, for a project at rest to learn of new advisories and of
-  changes to CI's machines. Its comments say what each job runs: the seven parts on Linux; on Windows, the tests in five jobs, and `windows-release`, whose artifact `slime-examples-windows`
-  is to run by hand; uwui's crates on hosted Macs.
+  changes to CI's machines. Its comments say what each job runs: the five parts on Linux; on Windows, the tests in three jobs, and `windows-release`, whose artifact `slime-examples-windows`
+  is to run by hand.
 - **[`docs.yml`](.github/workflows/docs.yml)** runs `scripts/check.sh docs` alone, in a minute or so, for a change of Markdown files outside `crates/`. The crates' READMEs are their rustdoc, whose
   code runs as tests: a change of them runs CI whole.
+- **[`uwui-main.yml`](.github/workflows/uwui-main.yml)** builds the engine with uwui's `main` every Thursday at 06:23 UTC, and tells in its summary how many commits of uwui's the engine is behind.
+  It blocks nothing, and is to fail once uwui's API moves on: [how the engine follows uwui](docs/rules/engine/following.md).
 - **`all checks`**, the last job of a pull request, is the one that GitHub requires before a merge. One that failed by chance is run again: `gh run rerun <id> --failed`.
 - **A merge refused "without `workflow` scope"**: the pull request and `main` both changed a file of `.github/workflows/`. Merge `main` into the branch, push it, and wait for its checks.
 - **A failed image test** publishes what it drew, as an artifact named `image-test-failures-…`.
-- **A Mac job "not acquired by Runner"** has not run: GitHub had no Mac free for 15 minutes. `gh run rerun <id> --failed` asks again.
 - **GitHub turns the weekly run off** after 60 days without activity; a click in the repository's Actions tab turns it on again.
-- **`UWUI_TEST_SETS_CLOCK=1`** is for CI's headless job alone: it sets the machine's clock through `sudo`. Never set it on your own machine.
 
 [Checks and CI](docs/rules/engine/ci.md) holds the rules that the script and the workflows follow. The lints are set once for the workspace in [`Cargo.toml`](Cargo.toml), with clippy's settings in
 [`clippy.toml`](clippy.toml): [their rules](docs/rules/engine/lints.md).
@@ -659,9 +584,8 @@ owner's go.
    `slime-examples-windows` artifact of that commit's CI run attached as
    `slime-examples-windows-<version>.zip`: CI keeps its artifacts 14 days, a release keeps them.
    Beside the programs, CI puts DXC's library and its licence, and the licenses of the fonts and
-   icons that they embed: parts of Noto in `interface.exe`; Geist and Geist Mono in
-   `application.exe`, and with Lucide in `widgets.exe` and in the dev overlay of `scene.exe`,
-   `world.exe` and `hunnawood.exe`. Add `LICENSE.md` and a `NOTICE.txt`.
+   icons that they embed: parts of Noto in `interface.exe`; Geist, Geist Mono and Lucide in
+   `widgets.exe` and in the dev overlay of `scene.exe`, `world.exe` and `hunnawood.exe`. Add `LICENSE.md` and a `NOTICE.txt`.
 
 ## Making a change
 
@@ -686,15 +610,14 @@ owner's go.
    file, a source asset or its metadata file, follows
    [ADR-0096](docs/adr/0096-the-files-the-engine-reads.md): a damaged or edited file gives an
    error, never a panic, a hang or memory exhausted, and the reader's tests damage its input,
-   through a helper, `crates/slime-assets/tests/common/damage.rs` for the engine's crates and
-   `crates/uwui-kdl/tests/common/damage.rs` for uwui's
+   through a helper, `crates/slime-assets/tests/common/damage.rs`
    ([ADR-0102](docs/adr/0102-a-damaged-file-gives-an-error.md)).
 7. Code reads plainly to someone who has never seen it: names that say what things are, the obvious solution over the clever one, comments that say why. Search the workspace for a helper
    before writing one.
 8. A fix comes with a test that fails without it. No check is weakened to pass, a skipped test, a wider tolerance, a silenced lint, without the owner's go.
 9. Every `unsafe` block has a `// SAFETY:` comment that says why it is sound; the first of a crate waits for the owner.
 10. A commit holds no secret, no personal data and no path of one's own machine.
-11. A change of the messages of uwui's core for agents or of one of its families writes their
+11. A change of the messages of one of the engine's families for agents writes their
    description again, `families/<family>.txt` beside the crate's code, in the same change, with
    the command that [Commands](#commands) gives. Where their test fails on what the version held,
    as `uwui_agent::description` says, raise the family's version: the same command then writes its
@@ -748,6 +671,6 @@ SlimeEngine is to be licensed under a licence of its own, with a royalty above a
 ([ADR-0214](docs/adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)). Contributions of
 code are not accepted before 0.14; from then, under a contributor licence agreement, by which the
 contributor keeps the copyright and grants the owner the right to use, sell and license it again.
-The crates that [`LICENSE.md`](LICENSE.md) lists under MIT OR Apache-2.0, uwui's and the two that
-move with it, take contributions under both, without further terms. The examples are under MIT-0, code made to be
+`crates/slime-color`, which [`LICENSE.md`](LICENSE.md) puts under MIT OR Apache-2.0, takes
+contributions under both, without further terms. The examples are under MIT-0, code made to be
 copied into games ([ADR-0219](docs/adr/0219-test-games-in-place-of-hunna-wood.md)).

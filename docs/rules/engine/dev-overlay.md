@@ -16,7 +16,7 @@ and `scene`.
   interface. So a press on a panel never reaches what lies below it, and agents and screen readers read the panels as they do the
   rest. ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md))
 - **It leaves the game its keys.** Tab stays the game's until F6 gives a panel the focus, and a button or a slider that was
-  clicked [takes no key](../uwui/input.md); a field, or an open list, does.
+  clicked [takes no key](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/input.md); a field, or an open list, does.
   ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md),
   [ADR-0153](../../adr/0153-tab-and-f6-in-a-games-interface.md))
 - **It uses its own fonts alone,** never the system's. ([ADR-0133](../../adr/0133-font-files-under-the-open-font-license.md))
@@ -47,4 +47,4 @@ and `scene`.
 
 - [The engine, a host of uwui](engine-host.md): how an interface receives events and is drawn
 - [The engine's colours](colour.md): what the picker of colours will convert
-- [Fields and secrets](../uwui/fields.md), [A widget](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md): the numbers, lists and colour wells that the panels use
+- [Fields and secrets](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/fields.md), [A widget](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md): the numbers, lists and colour wells that the panels use

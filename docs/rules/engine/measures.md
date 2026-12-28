@@ -8,7 +8,7 @@ Concerns: `benches`, `scripts/measure.sh`, `scripts/resources.sh`, `scripts/star
 How a figure is taken before it judges a [budget](quality-bar.md) or proves a gain: the benchmarks, a start, an input,
 rest, memory and power. The tools are `slime-benches`, the trace of `slime-app`, and the scripts that
 [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#measuring) lists. Programs that are not ours, and uwui's, have [a page of
-uwui's](../uwui/measures.md).
+uwui's](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/measures.md).
 
 ## The record
 

@@ -101,4 +101,4 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
 - [The quality bar](quality-bar.md): the budgets, the machine that measures them, what CI checks
 - [How the engine reaches the GPU](gpu-layer.md)
 - [Light, geometry and learned models from Stage 9a](light-ahead.md): how each tier is lit
-- [uwui's budgets](../uwui/budgets.md): the interface's, on each tier
+- [uwui's budgets](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/budgets.md): the interface's, on each tier

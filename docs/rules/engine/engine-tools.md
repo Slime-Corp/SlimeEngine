@@ -7,7 +7,7 @@ Concerns: `crates/slime-mcp`
 `slime-mcp` is the engine's MCP server, the program through which AI agents call the engine's tools. MCP, the Model Context
 Protocol, is the open protocol by which agents of any maker call other programs. The server starts a game or an editor, or
 attaches to one that runs, and drives it through the [development channel](engine-channel.md). It stands on uwui's library,
-`uwui-mcp`, whose [rules for tools, lists, waits and errors](../uwui/mcp.md) hold here too.
+`uwui-mcp`, whose [rules for tools, lists, waits and errors](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/mcp.md) hold here too.
 
 ## The server
 
@@ -25,7 +25,7 @@ attaches to one that runs, and drives it through the [development channel](engin
   which side to build again, the older one.
   ([ADR-0274](../../adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md))
 - **The server runs what the agent gives it,** as the agent's own shell would: `start_game`'s command, `cook`, `run_tests`.
-  The [levels](../uwui/agent-rights.md) that hold an agent in a program do not hold these: the agent's own client allows them
+  The [levels](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) that hold an agent in a program do not hold these: the agent's own client allows them
   or not. ([ADR-0122](../../adr/0122-the-development-channel.md),
   [ADR-0343](../../adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md))
 

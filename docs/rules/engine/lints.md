@@ -10,8 +10,7 @@ may panic is written. What is an error and what is a panic is on [the page of er
 ## Lints
 
 - **The lints are set once, for every crate,** in `[workspace.lints]` of the root [`Cargo.toml`](../../../Cargo.toml). Each crate
-  inherits them (`[lints] workspace = true`), and none has a table of its own. uwui's crates add one in their source, for
-  [their enumerations](../uwui/errors.md). ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md),
+  inherits them (`[lints] workspace = true`), and none has a table of its own. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md),
   [ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
 - **Warnings while you write, errors in the checks:** `scripts/check.sh` runs clippy and rustdoc with `-D warnings`, so that a broken
   link in the documentation fails too. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))

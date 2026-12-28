@@ -94,7 +94,7 @@ At [Stage 10b](../../ROADMAP.md#stage-10b--networking--013).
   direction, the game's sound lowered while a screen reader speaks, help to aim, sizes of text, controls with one hand. A game
   chooses what it turns on. ([ADR-0175](../../adr/0175-the-quality-bar.md),
   [ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
-- **Languages,** at Stage 9b: tables of translation through Fluent, which [uwui brings](../uwui/text.md), with plurals and the
+- **Languages,** at Stage 9b: tables of translation through Fluent, which [uwui brings](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/text.md), with plurals and the
   formats of dates and numbers; voices for each language; text from right to left. A fake language in CI, longer and accented,
   finds texts untranslated or cut. ([ADR-0098](../../adr/0098-the-games-the-engine-aims-at.md),
   [ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))

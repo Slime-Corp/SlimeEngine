@@ -3,7 +3,7 @@
 Concerns: `crates/slime-platform`, `crates/slime-gfx`, `.github/workflows`
 
 On which systems the engine and its games run, how each is checked, and which may come later. It concerns every milestone, and
-every crate that speaks to the system. Applications on uwui alone follow [uwui's page](../uwui/platforms.md).
+every crate that speaks to the system. Applications on uwui alone follow [uwui's page](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/platforms.md).
 
 ## Linux and Windows
 
@@ -20,7 +20,7 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 - **What CI cannot check on Windows** (windows, input, drawing on a real GPU, the pace of frames) is checked by hand, by the
   milestone that changes it. ([ADR-0015](../../adr/0015-platforms-and-ci.md))
 - **These checks are made on a machine that GitHub hosts,** `windows-2025`, from a branch made for them and thrown away. The
-  program is driven by `SendInput`, which gives keys and a pointer, and by UI Automation, which screen readers use. Each result
+  program is driven by SendInput, which gives keys and a pointer, and by UI Automation, which screen readers use. Each result
   is read in a capture, a window's title, a trace or the log
   ([how](../../../CONTRIBUTING.md#checking-windows-on-a-hosted-machine)).
   ([ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
@@ -39,8 +39,8 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 
 ## macOS
 
-- **macOS is not supported, and the documentation says so plainly.** CI builds and tests [uwui's crates](../uwui/repository.md)
-  there, and none of the engine's. ([ADR-0173](../../adr/0173-the-platforms-of-applications.md),
+- **macOS is not supported, and the documentation says so plainly.** Nothing of the engine is built nor tested
+  there; [uwui's crates](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/repository.md) are, in their repository. ([ADR-0173](../../adr/0173-the-platforms-of-applications.md),
   [ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 
 ## What a change must keep possible

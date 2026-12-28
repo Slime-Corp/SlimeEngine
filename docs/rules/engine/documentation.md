@@ -31,6 +31,8 @@ What a change must do to the documents, and where a fact goes. For whoever write
 | `docs/adr/` | history: [past decisions](../../adr/README.md), up to 2026-12-28 | never |
 
 - **What a finished milestone says and nothing else does** goes to a page of rules, to the rustdoc or to the debt before its file is deleted. Git keeps the file.
+- **Every ADR stays here, as history** (owner), those on uwui too, whose pages of rules name one by an absolute link. Split between the two repositories, the ADRs would need two
+  numberings and links both ways, for texts that no longer change.
 - **No generated book** until there is a guide for the engine's users to publish.
 
 ## Writing
@@ -51,12 +53,8 @@ What a change must do to the documents, and where a fact goes. For whoever write
 - **Links to the web are not checked:** they fail for reasons unrelated to the change. A broken one is fixed when someone finds it.
 - **The scripts that check documents** use Python's standard library alone, so that this workflow needs no other install.
 
-## Not built yet
-
-- **uwui's pages of rules leave with its code,** at [M6d.11b](../../plan/m6d.11b.md); every ADR stays here (owner).
-
 ## See also
 
 - [Checks and CI](ci.md)
 - [Audits, releases and the radar](audits.md)
-- [uwui's repository](../uwui/repository.md)
+- [uwui's repository](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/repository.md)

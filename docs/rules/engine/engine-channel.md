@@ -30,7 +30,7 @@ agents, `uwui-agent-channel`.
   [ADR-0343](../../adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md))
 - **An agent that the person allows,** once they turned listening on: as the program starts, by `UWUI_AGENTS=listen`, or
   while it runs, by its own command, as the editor's *Listen for agents*, which no agent may run. They then
-  [answer for each agent](../uwui/agent-rights.md).
+  [answer for each agent](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md).
   ([ADR-0321](../../adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md),
   [ADR-0333](../../adr/0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md))
 - **A run without a window asks no one,** and refuses whoever does not hold its token.
@@ -49,7 +49,7 @@ agents, `uwui-agent-channel`.
 
 ## What an agent is kept from
 
-- **While the person is asked about an agent,** by [the prompt](../uwui/agent-rights.md) in the window, no agent presses a
+- **While the person is asked about an agent,** by [the prompt](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) in the window, no agent presses a
   key, takes a capture, minimizes the window, nor changes the world or an editor's level. An editor still changes the game
   that it plays, for the person.
   ([ADR-0333](../../adr/0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md),
@@ -95,7 +95,7 @@ agents, `uwui-agent-channel`.
 - **What it reached, never what it gave:** no value and no text, since every agent reads the log.
   ([ADR-0340](../../adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md))
 - **Not what was refused,** but the commands applied before the refusal are told, and so is, once for each session, an agent
-  that asked more than [its level](../uwui/agent-rights.md).
+  that asked more than [its level](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md).
   ([ADR-0340](../../adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md),
   [ADR-0343](../../adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md))
 - **The tool that drives the program for the person,** as an editor its game, at the level `DEBUG` alone: its changes are the
@@ -120,5 +120,5 @@ agents, `uwui-agent-channel`.
 ## See also
 
 - [What an agent asks of a game, its world and the editor](engine-families.md), and [`slime-mcp`'s tools](engine-tools.md)
-- [Who lets an agent in](../uwui/agent-rights.md): the prompt, the mark, the levels, the grants
-- [The agents' protocol](../uwui/agent-protocol.md): messages, versions, order, cancelling, pages
+- [Who lets an agent in](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md): the prompt, the mark, the levels, the grants
+- [The agents' protocol](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-protocol.md): messages, versions, order, cancelling, pages

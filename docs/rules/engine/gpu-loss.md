@@ -5,7 +5,7 @@ Concerns: `crates/slime-gfx/src/gpu.rs`, `crates/slime-gfx/src/surface.rs`, `cra
 What a run does when it loses the GPU's *device* (its driver crashed or was reset, the GPU was removed) or the window's
 *surface* (the images that the window shows), or when the GPU's memory runs out. `slime-gfx` finds the loss; the windowed
 run of `slime-app` decides what follows. A headless run opens no GPU. Programs on uwui alone follow
-[uwui's page](../uwui/gpu-loss.md).
+[uwui's page](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu-loss.md).
 
 ## A lost device
 

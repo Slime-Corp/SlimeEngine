@@ -51,8 +51,8 @@ or closes one of them.
 ## The radar
 
 - **A reading of the radar** is a session of its own that reads what changed outside the project since the last one, judges
-  each change for the engine and uwui, and records its verdicts. It changes no code. One reading covers both while they share
-  this repository.
+  each change for the engine, and records its verdicts. It changes no code. uwui's repository keeps a radar of its own,
+  which [M6d.10b](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md) plans.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **When:** at each stage's audit, before the dependencies are updated, and at most two months after the last reading,
   whichever comes first. It ends by writing the next one's date in [`PLAN.md`](../../PLAN.md)'s *Current*.
@@ -101,9 +101,6 @@ or closes one of them.
   until then they are debt. ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **After 1.0, the checklist gains** the façade, [the part of the engine's API promised stable](aims.md), checked by a tool, and
   the fixes carried to the previous minor version. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
-- **After [M6d.11b](../../plan/m6d.11b.md),** each repository keeps its own radar;
-  [M6d.10b](../../plan/m6d.10b.md) plans uwui's.
-  ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 
 ## See also
 

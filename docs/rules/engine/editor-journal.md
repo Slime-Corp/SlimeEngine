@@ -86,7 +86,7 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 
 ## Read by tools
 
-A tool reads it by [pages](../uwui/agent-protocol.md), with `editing/journal`. A page gives a *cursor*, which says
+A tool reads it by [pages](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-protocol.md), with `editing/journal`. A page gives a *cursor*, which says
 where the next one starts.
 
 - **A page changes nothing,** so it does not go through the one handler of the editor's requests, which would publish

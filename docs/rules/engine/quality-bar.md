@@ -26,6 +26,12 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
   of the editor, the frame of its hierarchy and of the dev overlay's panel, and the input, start, memory and rest of the
   editor and of games. Each repository names its own machines.
   ([ADR-0394](../../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md))
+- **The benchmarks that draw through the engine judge its own interface,** and uwui's GPU time too, until uwui's Stage 2 has
+  [a scene of its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/budgets.md). The
+  [scenarios of architecture and stability](../../quality-bar.md#architecture-and-stability) are in the repository of the code that they
+  judge. The engine measures its own budgets again each time it takes a new commit of uwui.
+  ([ADR-0394](../../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md),
+  [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 - **A budget of input counted in frames** counts the frames of the hardware tier, whatever the display. One case
   differs: while the editor's frames run, an input reaches the next image, within one refresh of the display plus the
   frame's work, since one that comes just after a frame starts waits for the next.
@@ -93,12 +99,6 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
   before [Stage 7](../../PLAN.md)'s criteria are judged (M7.16).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
-- **When uwui's code leaves,** at [M6d.11b](../../plan/m6d.11b.md), the benchmarks that need its crates alone
-  leave with their counters; one that mixes both sides is split; those that draw through the engine stay, and judge the
-  engine's own interface. The [scenarios of architecture and stability](../../quality-bar.md#architecture-and-stability)
-  follow the code that they judge. From then on, the engine measures its own budgets again each time it takes a new
-  commit of uwui. ([ADR-0394](../../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md),
-  [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 
 ## See also
 

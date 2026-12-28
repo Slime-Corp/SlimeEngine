@@ -11,11 +11,10 @@ without one and what GitHub's terms of service let its users do on GitHub.
 
 What this notice does not cover:
 
-- **uwui**, the user-interface framework in `crates/uwui`, `crates/uwui-accesskit`,
-  `crates/uwui-agent`, `crates/uwui-agent-channel`, `crates/uwui-desktop`, `crates/uwui-mcp`, `crates/uwui-render`, `crates/uwui-kdl`, `crates/uwui-macros`, `crates/uwui-types` and `crates/uwui-windowing`, and `crates/slime-color`, which stays in the engine, are licensed under either of the MIT license or the Apache License 2.0, at
-  your choice, as the `LICENSE-MIT` and `LICENSE-APACHE` files in each of these crates say. So is the
-  copy of uwui's tests in `crates/slime-app/tests/uwui-fb76b552`. They
-  depend on no crate that this notice covers, which `scripts/check.sh` checks.
+- **`crates/slime-color`** is licensed under either of the MIT license or the Apache License 2.0, at
+  your choice, as its files `LICENSE-MIT` and `LICENSE-APACHE` say. So is the copy of tests of uwui, the
+  library of interfaces, in `crates/slime-app/tests/uwui-fb76b552`; uwui itself, under the same licences,
+  has [a repository of its own](https://github.com/Slime-Corp/uwui).
 - **The examples**, in `examples/`, are licensed under MIT-0, as `examples/LICENSE-MIT-0` says: code
   made to be copied into games, without conditions
   ([ADR-0219](docs/adr/0219-test-games-in-place-of-hunna-wood.md)). Their assets keep the licences
@@ -27,8 +26,7 @@ What this notice does not cover:
 - **The work of others** keeps its own licence: the dependencies, listed in
   [`docs/dependencies.md`](docs/dependencies.md); the fonts and icons, beside their files; the
   sample game's assets, in [`games/hunnawood/assets/sources.tsv`](games/hunnawood/assets/sources.tsv).
-- **The logos** have terms of their own: [`docs/logo/README.md`](docs/logo/README.md) for the
-  engine's, [`crates/uwui/logo/README.md`](crates/uwui/logo/README.md) for uwui's.
+- **The engine's logo** has terms of its own: [`docs/logo/README.md`](docs/logo/README.md).
 
 Contributions of code are not accepted before 0.14; from then, under a contributor licence
 agreement ([`CONTRIBUTING.md`](CONTRIBUTING.md#license-of-contributions)).

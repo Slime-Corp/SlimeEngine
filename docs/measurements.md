@@ -1739,7 +1739,7 @@ What it says:
 
 ### What a program on uwui compiles
 
-[`scripts/uwui-program.sh`](../scripts/uwui-program.sh): the `widgets` example, which draws the
+[`scripts/uwui-program.sh`](https://github.com/Slime-Corp/uwui/blob/33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5/scripts/uwui-program.sh): the `widgets` example, which draws the
 editor's widgets with uwui through the renderer's canvas, built in a package of its own with the
 workspace's lock and profiles, from an empty target directory, on 16 threads. With `slime-app`'s
 features as the example has them, `development` and `accessibility`, and with none, as a program
@@ -2582,7 +2582,7 @@ What they say:
 
 ### What a program on uwui compiles now
 
-[`scripts/uwui-program.sh`](../scripts/uwui-program.sh), as in
+[`scripts/uwui-program.sh`](https://github.com/Slime-Corp/uwui/blob/33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5/scripts/uwui-program.sh), as in
 [M6d.0a](#what-a-program-on-uwui-compiles): the `widgets` example in a package of its own, its
 dependencies listed anew, since it no longer names `slime-render` nor `uwui-render`. Times on a
 machine that other sessions loaded during the runs, from 1.5 to 16: only the counts and the sizes

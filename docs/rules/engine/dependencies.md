@@ -46,8 +46,7 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 
 ## Licences
 
-- **A dependency's licence must let the engine ship under its own licence,** uwui, the user-interface library, under MIT OR
-  Apache-2.0, and games under any.
+- **A dependency's licence must let the engine ship under its own licence,** and games under any.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md))
 - **The licences allowed are those that [`deny.toml`](../../../deny.toml) lists;** another waits for the owner's go. GPL, LGPL and AGPL are
   refused, and what the Open Source Initiative has not approved. So is MPL-2.0: every game shipped would have to offer the
@@ -57,14 +56,14 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 ## What the checks refuse
 
 - **`cargo deny` fails on** a licence not allowed; a RustSec advisory (vulnerable, unsound or unmaintained), unless `deny.toml`
-  ignores it with a written reason; a source other than crates.io, git included; a version written `*`. Several versions of
+  ignores it with a written reason; a source other than crates.io, but [uwui's repository](following.md), whose crates are
+  named by one exact commit; a version written `*`. Several versions of
   one crate only warn. ([ADR-0006](../../adr/0006-dependency-policy.md))
 - **It can turn red without any change here,** when an advisory is published. That is the moment to upgrade the crate, replace it, or
   ignore the advisory with its reason. ([ADR-0006](../../adr/0006-dependency-policy.md))
-- **It checks only what is compiled for the platforms supported,** uwui's included, not all that `Cargo.lock` holds. A new platform
+- **It checks only what is compiled for the platforms supported,** not all that `Cargo.lock` holds. A new platform
   adds its target to `deny.toml`, to `rust-toolchain.toml` and to CI.
-  ([ADR-0023](../../adr/0023-dependency-checks-for-the-supported-targets.md),
-  [ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
+  ([ADR-0023](../../adr/0023-dependency-checks-for-the-supported-targets.md))
 - **`blocking` stays at 1.6.2** until a release corrects 1.7.0, whose idle threads would wake
   [a program at rest](frames.md#at-rest). `deny.toml` bans 1.7.0 and later.
   ([ADR-0185](../../adr/0185-rest-checked-in-ci.md))
@@ -82,12 +81,6 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
   ([ADR-0133](../../adr/0133-font-files-under-the-open-font-license.md))
 - **A learned model is admitted only if its training data has a clear licence.**
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
-
-## Not built yet
-
-- **`deny.toml` allows one source from git, uwui's repository,** from [M6d.11b](../../plan/m6d.11b.md) on, when uwui's code
-  leaves this one: [the engine names it by one exact commit](following.md).
-  ([ADR-0276](../../adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md))
 
 ## See also
 
