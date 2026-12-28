@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
-# what they are. CI runs it unchanged, inside the Nix development shell, in six jobs side by side
+# what they are. CI runs it unchanged, inside the Nix development shell, in seven jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
@@ -11,23 +11,23 @@
 # `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
 # nothing else builds (ADR-0247), and `... scripts/check.sh web`, uwui's canvas and its display
 # lists drawn with the browser's WebGPU, in a Chromium without a screen (ADR-0400), for which it
-# enters the shell
-# `.#web`. Without an argument, it runs the six parts, one after the other. `docs` checks the links
+# enters the shell `.#web`, and `... scripts/check.sh uwui`, uwui's crates built and tested without a
+# file of the engine's (`scripts/uwui-alone.sh`). Without an argument, it runs the seven parts, one after the other. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 #
 # `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
 # the workspace is built. It ends by naming what it left out, and never says that a change is ready to
-# merge: that takes the six parts.
+# merge: that takes the seven parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | web | docs | --fast) ;;
+    all | lint | headless | windowed | game | gles | web | uwui | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|web|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|web|uwui|docs]" >&2
         exit 2
         ;;
 esac
@@ -1009,6 +1009,11 @@ if runs web; then
         --target wasm32-unknown-unknown --test canvas_webgpu --test drawing_webgpu
 fi
 
+if runs uwui; then
+    step "uwui's crates alone, copied out of the repository, built and tested"
+    scripts/uwui-alone.sh
+fi
+
 if runs lint || [ "$part" = docs ] || [ "$part" = --fast ]; then
     step "Documentation links"
     # Tracked and new, non-ignored Markdown files. External links are not checked: they fail for
@@ -1035,7 +1040,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles and web run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles, web and uwui run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac
