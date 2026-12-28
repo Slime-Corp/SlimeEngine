@@ -45,6 +45,9 @@ to [`history.md`](history.md) and this file is removed; its text stays in git.
 | The systems | [M7.4](#m74--gamesopen-world-in-hunna-woods-place), then [M7.6 to M7.11](#what-follows-cut-when-it-begins) | after uwui's move, M6d.11 and M6d.12 |
 | What draws an interface, and the end | [M7.12 to M7.17](#the-last-part) | panels after the editor's port onto uwui, games' interfaces after uwui's Stage 2 |
 
+**Changed by the owner on 2026-12-28,** and right over the table where the two differ: after uwui's move and its audit, K1, M7.4, M7.2b2, M7.2b3, then M7.3 and M7.6;
+[O1 and O2](stage-6d.md#o1--the-editors-state-each-part-with-one-owner) beside them. M7.5a to M7.5d may still advance during the move, on their branches.
+
 M7.0c cut the stage: what comes first is written whole, the rest is cut when it begins
 ([ADR-0373](adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md)). In the host's row, a
 part not merged when M6d.10a2 is ready follows the move, but M7.2b1: M6d.11 waits for it

@@ -35,8 +35,9 @@ Windows checked ([ADR-0014](adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
   - Track E, levels of several files, beside Track D: M6c.6a1 and M6c.6a2a done; next,
     [M6c.6a2b](stage-6c.md#m6c6--levels-of-several-files-and-links).
   - Track G, uwui off wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): done; what only real GPUs tell, in [uwui's plan](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md).
-  - Next: D1, M6d.11, M6d.10b, M6d.12 alone, in order
-    ([ADR-0390](adr/0390-m6d10a-cut-in-two-what-e1-cannot-change-decided-beside-it-the-crates-names-after.md)).
+  - Next, the owner's order of 2026-12-28: D1; M6d.11 in two; M6d.10b, M6d.12. Then two tracks: [O1](stage-6d.md#o1--the-editors-state-each-part-with-one-owner),
+    [O2](stage-6d.md#o2--the-development-channel-a-file-for-each-family-of-requests); and [K1](stage-7.md#k1--a-presentation-given-by-the-engine), M7.4, M7.2b2, M7.2b3.
+    Then M7.6, and Stage 7's systems.
   - After M6d.11, beside the others: [T1](stage-6d.md#t1--the-tools-ready-for-agents-that-write-scripts), the owner's request.
   - Timed measures and shared files: one session at a time.
 - Waiting for the owner: deleting the branches `m6d1b-bench`, `m6d4a-prototype` and
