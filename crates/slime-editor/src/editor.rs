@@ -135,8 +135,7 @@ impl Editor {
     /// a level of several files (`docs/adr/0362-levels-of-several-files.md`) are opened with it,
     /// from their sources: each where the level's table of assets says, or, if it moved, where the
     /// level's directory holds the file of its ID, and never out of that directory, where a folder
-    /// made by someone else could have the editor write. That directory is the one of the level's own
-    /// file, which `file` may be a link to. A save that a crash cut is ended first
+    /// made by someone else could have the editor write. A save that a crash cut is ended first
     /// ([`Editor::finish_saving`]).
     ///
     /// The caller opens a level, not one of its parts, whose references to the others the editor
@@ -144,20 +143,18 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// [`EditError::NoPartFile`] for a part whose file is not found, and [`EditError::PartOutside`]
-    /// for one out of the level's directory, [`EditError::LinkOutside`] for a metadata file that is a
-    /// link out of it; the errors of [`Editor::finish_saving`];
-    /// [`EditError::Io`] if the file or its metadata file cannot be read; [`EditError::Metadata`]
-    /// if the metadata file is not one; [`EditError::Scene`] if the scene cannot be resolved, as
-    /// [`SceneLibrary::resolve`] says; [`EditError::Spawn`] if it cannot be spawned under `key`, as
-    /// [`World::spawn_scene`] says.
+    /// [`EditError::NoPartFile`] for a part whose file is not found, [`EditError::PartOutside`] for
+    /// one out of the level's directory, and [`EditError::LinkOutside`] for a metadata file that is a
+    /// link out of it; the errors of [`Editor::finish_saving`]; [`EditError::Io`] if the file or its
+    /// metadata file cannot be read; [`EditError::Metadata`] if the metadata file is not one;
+    /// [`EditError::Scene`] if the scene cannot be resolved, as [`SceneLibrary::resolve`] says;
+    /// [`EditError::Spawn`] if it cannot be spawned under `key`, as [`World::spawn_scene`] says.
     pub fn open(
         world: &mut World,
         mut scenes: SceneLibrary,
         file: &Path,
         key: &str,
     ) -> Result<Self, EditError> {
-        let file = &level::led_to(file);
         Self::finish_saving(file)?;
         let level = Level::open(world, &mut scenes, file, key)?;
         Ok(Self::of(level, scenes))
@@ -170,11 +167,12 @@ impl Editor {
     ///
     /// # Errors
     ///
+    /// [`EditError::LevelLinked`] for a level that is a link out of its directory;
     /// [`EditError::Record`] for a record that cannot be followed, a file changed since or out of the
     /// level's directory among the reasons, nothing touched; [`EditError::Io`] for a file that
     /// cannot be read, or still not be written.
     pub fn finish_saving(file: &Path) -> Result<(), EditError> {
-        let file = &level::led_to(file);
+        level::not_led_out(file)?;
         let finished = saving::finish(file, &mut saving::free)?;
         none_waits(finished.waiting)?;
         if !finished.changed.is_empty() {
@@ -201,7 +199,6 @@ impl Editor {
     /// touched; [`EditError::Io`] for a file that cannot be read, or not be written, which another
     /// call does once it can.
     pub fn give_up_saving(file: &Path) -> Result<Option<String>, EditError> {
-        let file = &level::led_to(file);
         match Self::finish_saving(file) {
             Err(EditError::Record { .. }) => {}
             // Ended, or what waits may still be written: nothing is given up.
@@ -312,7 +309,8 @@ impl Editor {
             let directory = level::directory_of(&self.level.file);
             level::within(directory, path).then_some(()).ok_or_else(|| {
                 format!(
-                    "`{path}` goes through a link that leads out of the level's directory, or nowhere"
+                    "`{path}` goes through a link that leads out of the level's directory, or \
+                     nowhere: take that link away"
                 )
             })
         });
@@ -1294,7 +1292,6 @@ impl Editor {
         journal: &str,
         keep: Option<HeldFile>,
     ) -> Result<Self, EditError> {
-        let file = &level::led_to(file);
         Self::finish_saving(file)?;
         let mut entries = journal::entries(world, journal)?.into_iter();
         let Some((
@@ -1619,8 +1616,8 @@ pub enum EditError {
     /// The file of a part of the level is out of the level's directory.
     #[error(
         "{} has the part `{part}`, whose file it says is at {path}: a level's files are in its \
-         directory, or in one inside it, and the editor writes nowhere else. Move the file there \
-         with its metadata file",
+         directory, or in one inside it, and no link leads out to one, as the editor writes nowhere \
+         else. Move the file itself there with its metadata file",
         level.display()
     )]
     PartOutside {
@@ -1630,6 +1627,18 @@ pub enum EditError {
         part: String,
         /// Its path from the level's directory, as the level's table of assets says it.
         path: String,
+    },
+    /// The level's own file is a link that leads out of its directory, or nowhere.
+    #[error(
+        "{} is a link to {}, out of its directory: open the level there",
+        level.display(),
+        to.display()
+    )]
+    LevelLinked {
+        /// The path given.
+        level: PathBuf,
+        /// Where the link leads.
+        to: PathBuf,
     },
     /// A file beside one of the level's, its metadata file, is a link that leads out of the level's
     /// directory, or nowhere: it is not read.

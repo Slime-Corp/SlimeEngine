@@ -1320,34 +1320,42 @@ fn a_journal_s_mark_of_a_file_out_of_the_level_s_directory_is_not_read() {
     assert_eq!(wrong, right);
 }
 
-/// A person opens a level by links of their own: it is where its file is, saved there with its
-/// parts, and the links stay.
+/// A level that is a link out of its directory is not opened, as a folder made by someone else could
+/// so have the person's own levels written: the person is told where it leads. The directory itself
+/// may be reached by any link.
 #[cfg(unix)]
 #[test]
-fn a_level_opened_through_a_link_to_it_is_where_its_file_is() {
+fn a_level_that_is_a_link_is_refused_and_opened_where_it_leads() {
     let yard = Yard::new("own-link");
-    let desk = yard.at("desk");
+    let desk = yard.directory.with_extension("desk");
+    let _ = fs::remove_dir_all(&desk);
     fs::create_dir_all(&desk).expect("made");
-    let link = desk.join("yard.scene");
-    std::os::unix::fs::symlink(yard.at("yard.scene"), &link).expect("linked");
-    let mut world = World::new();
-    let mut editor = Editor::open(&mut world, SceneLibrary::new(), &link, "yard").expect("opened");
-    let journal = HeldFile::hold(yard.at("journal")).expect("held");
-    editor.keep_journal(&world, journal).expect("kept");
-    rename(&mut world, &mut editor, "yard/well", "old well");
-    rename(&mut world, &mut editor, "yard/pond", "deep pond");
-    assert_eq!(editor.write(&mut world).expect("saved").files.len(), 2);
-    rename(&mut world, &mut editor, "yard/pond", "pond again");
-    drop(editor);
-    let (mut world, scenes) = (World::new(), SceneLibrary::new());
-    let journal = yard.read("journal");
-    let mut editor = Editor::recover(&mut world, scenes, &link, "yard", &journal, None)
-        .expect("recovered through it too");
-    editor.write(&mut world).expect("saved");
-    assert!(yard.read("yard.scene").contains("old well"));
-    assert!(yard.read("south.scene").contains("pond again"));
-    assert!(link.is_symlink());
-    assert_eq!(fs::read_dir(&desk).expect("listed").count(), 1);
+    for name in ["yard.scene", "yard.scene.meta"] {
+        std::os::unix::fs::symlink(yard.at(name), desk.join(name)).expect("linked");
+    }
+    std::os::unix::fs::symlink(&yard.directory, desk.join("folder")).expect("linked");
+    let open = |file: PathBuf| {
+        let mut world = World::new();
+        let opened = Editor::open(&mut world, SceneLibrary::new(), &file, "yard");
+        opened.map(|editor| (world, editor))
+    };
+    let refused = open(desk.join("yard.scene")).map(drop);
+    Editor::give_up_saving(&desk.join("yard.scene")).expect_err("nor given up");
+    let opened = open(desk.join("folder/yard.scene"));
+    let saved = opened.and_then(|(mut world, mut editor)| {
+        rename(&mut world, &mut editor, "yard/well", "old well");
+        rename(&mut world, &mut editor, "yard/pond", "deep pond");
+        editor.write(&mut world)
+    });
+    let _ = fs::remove_dir_all(&desk);
+    let error = refused.expect_err("refused");
+    let there = fs::canonicalize(yard.at("yard.scene")).expect("there");
+    assert!(
+        matches!(&error, EditError::LevelLinked { to, .. } if *to == there),
+        "{error}"
+    );
+    assert_eq!(saved.expect("saved").files.len(), 2);
+    assert!(yard.read("south.scene").contains("deep pond"));
 }
 
 /// The metadata file of a part may be a link to another directory of the level; one that leads out

@@ -426,7 +426,8 @@ fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
         return Ok(record.parent().unwrap_or(Path::new("")).join(path));
     }
     Err(format!(
-        "`{path}` is not a file of a level, within its directory"
+        "`{path}` is not a file of a level, within its directory. The level opens as its files are \
+         once the record is moved away"
     ))
 }
 
@@ -438,7 +439,10 @@ fn text_of_record(record: &Path) -> Result<Option<String>, EditError> {
     }
     Err(EditError::Record {
         record: record.to_owned(),
-        reason: "it is a link that leads out of the level's directory".to_owned(),
+        reason:
+            "it is a link that leads out of the level's directory. The level opens as its files \
+                 are once the record is moved away"
+                .to_owned(),
     })
 }
 

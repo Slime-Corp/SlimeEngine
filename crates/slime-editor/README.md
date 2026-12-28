@@ -21,9 +21,9 @@ editor's other panels come with Stage 6c's next milestones.
   refused, and left as they are. So is one that names a part out of its directory, by `..`, a whole
   path or a link, the file itself included (`EditError::PartOutside`), or whose metadata file is such
   a link (`EditError::LinkOutside`), as is the record of a save that reaches out of it
-  (`EditError::Record`): a level comes with a folder that anyone may have made, and the editor writes
-  in that folder alone. A level opened through a link to its own file is where that file is, its
-  directory that one's. The cooker, which finds a part by its ID and writes
+  (`EditError::Record`), and a level whose own file is a link out of its directory
+  (`EditError::LevelLinked`, which says where to open it): a level comes with a folder that anyone may
+  have made, and the editor writes in that folder alone. The cooker, which finds a part by its ID and writes
   none, takes it.
 - `Editor::new_part` gives the command that adds a file to the level, `Editor::files` lists them; a
   command's `file` says which holds an entity put under the level's root. Nothing touches the disk

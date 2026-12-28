@@ -234,7 +234,7 @@ impl Session {
         journal: Option<&Path>,
         discard: bool,
     ) -> Result<(Editor, PathBuf), AppError> {
-        let level = &level::led_to(level);
+        level::not_led_out(level)?;
         let whole = level::whole(level);
         // A part alone would lose what it names of the other files.
         if let Some(of) = Editor::level_of_part(self.program.sources.as_deref(), level) {

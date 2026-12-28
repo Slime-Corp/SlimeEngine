@@ -553,13 +553,19 @@ fn hold(scenes: &mut SceneLibrary, files: &[LevelFile]) {
     }
 }
 
-/// The level's own file that the path `file`, which a person gives, leads to: the level is where its
-/// file is, in the directory that holds its parts, whatever link the person opened it by.
-pub(crate) fn led_to(file: &Path) -> PathBuf {
-    if file.is_symlink() {
-        return whole(file);
+/// Refuses the level's own file `file` if it is a link that leads out of its directory: a folder made
+/// by someone else could so have a level elsewhere written. A person's own link is told where it
+/// leads, and the level opens there.
+pub(crate) fn not_led_out(file: &Path) -> Result<(), EditError> {
+    if holds(directory_of(file), file) {
+        return Ok(());
     }
-    file.to_owned()
+    Err(EditError::LevelLinked {
+        level: file.to_owned(),
+        to: fs::canonicalize(file)
+            .or_else(|_| fs::read_link(file))
+            .unwrap_or_default(),
+    })
 }
 
 /// The asset ID of the scene file `file` of the level of the directory `level_s`, which its metadata
