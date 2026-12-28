@@ -7242,3 +7242,37 @@ On macOS 26, both windows show the same image to the pixel, each of the five tim
 pixels differ, by 5 of 255 at most, and not the same ones each time: all lie on the thin line that macOS draws
 along the window's edge and its round corners, where a single image's pixels already vary by as much from one
 to the next. Within that line, both images are the same.
+
+## M6d.11a, what the move of uwui needs: CI and the engine's build
+
+CI's jobs on 2026-12-28, in minutes: `main` before the milestone, twice (`b05a737c`, `1529abb2`), then the pull request of
+its last part (`e057e8fc`):
+
+| Job | Before | After |
+|---|---|---|
+| `check (headless)` | 17.8, 15.8 | 19.9 |
+| `check (windowed)` | 15.6, 16.0 | 19.3 |
+| `check (lint)` | 11.0, 13.6 | 12.4 |
+| `check (game)` | 10.1, 12.8 | 11.3 |
+| `check (gles)` | 4.6, 6.2 | 6.3 |
+| `check (web)` | 4.2, 4.4 | 3.3 |
+| `check (uwui)`, uwui's crates copied alone, built and tested | none | 8.5 |
+| `windows (tests)` | 18.0, 12.2 | 18.5 |
+| `windows-release` | 12.7, 14.2 | 17.9 |
+| `macos` | 13.8, 14.1 | 13.5 |
+
+The others took under 15 minutes, but for the compositors' jobs, 16.7 to 21.8. The rise of `check (headless)` is the
+runners' speed: all its builds slowed by a quarter, and in ten runs of that day it took
+15.4 to 21.6 minutes, over 20 in four, two of them on branches without the milestone.
+
+The engine's build, [`scripts/compile-times.sh`](../scripts/compile-times.sh) before the milestone's second and third
+parts (`e7114865`) and after (`e057e8fc`), in turn, twice, on the Ryzen 7 7800X3D. **Disturbed:** other sessions were building, the load average between 7
+and 103, so these times prove neither a gain nor a loss:
+
+| Step | Before | After | Packages compiled |
+|---|---|---|---|
+| the workspace from nothing | 50.5 s, 68.6 s | 114.5 s, 63.4 s | 341, then 341 |
+| then the game's editor | 29.4 s, 40.1 s | 65.7 s, 35.8 s | 101, then 102 |
+| a function's body changed in the game | 0.95 s, 0.79 s | 1.58 s, 1.36 s | 1, then 1 |
+| a function's body changed in `slime-world`, the game's editor | 1.61 s, 1.67 s | 2.12 s, 2.97 s | 9, then 9 |
+| the game for shipping from nothing | 127.7 s, 68.7 s | 73.9 s, 89.4 s | 206, then 205 |
