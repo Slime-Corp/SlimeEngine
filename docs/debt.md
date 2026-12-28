@@ -1003,6 +1003,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   `check (game)` also runs the benchmarks' counters, about 2 minutes ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)).
   `compositors (yuna)` passed it twice on 2026-12-24, by less than a minute, on a slow runner or with the zone to cook again ([`measurements.md`](measurements.md#m6d9a3a2d-the-author-kept)).
   The series' jobs, `mutter`'s apart, passed it in three runs of the ten read on 2026-12-25, by up to 3 minutes, on `main` and on two branches; the same steps take 13 minutes on a quicker runner ([`measurements.md`](measurements.md#m6d7d2b-macoss-sizes-and-several-windows)).
+  On 2026-12-28 `check (headless)` passed it in four runs of ten, by up to 1.6 minutes, `check (windowed)` once, by 2.7, and `compositors (x11)` in both runs read, by up to 1.8 ([`measurements.md`](measurements.md#m6d11a-what-the-move-of-uwui-needs-ci-and-the-engines-build)).
   Each milestone records its jobs' times in [`measurements.md`](measurements.md); a job that nears its limit again brings back the choice of ADR-0228: split again, or a cache of the compiled dependencies, rejected there.
   Run over the workspace, `--ignored` would also run the measurements that other crates ignore, meant for release builds.
   How the jobs grew and were split: [`history.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/history.md#ci-and-its-limit-of-20-minutes).
