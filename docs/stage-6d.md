@@ -5810,6 +5810,8 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
 - **Where it stands,** 2026-12-28, on the branch `d1`, not merged. The form changed twice, the owner's choices: pages of rules in place of ADRs
   rewritten whole ([ADR-0410](adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md)), then those pages the one layer of rules: no new ADR after
   0410, the old ones kept as history. 119 pages of 122 exist; [their README](rules/README.md#pages-not-checked-yet) says which are not checked.
+- **Beside it, a design session on the whole engine,** opened by the owner on 2026-12-28 and not finished: the foundations are kept, the documents, the largest
+  types, what is added through a central list and the border with uwui are taken up. Its other decisions are put one at a time; D1's end follows them.
 - **What is left.** ADR-0410 and the README made to say that one layer; the pages of the list, a few at a time, first those that uwui's move needs; what no
   page took, found by joining the ledgers (`.delegation/d1/`, kept beside the branch, with the list of stale documents and of code that breaks a rule);
   `AGENTS.md` and `docs/adr/README.md` made to follow; `scripts/check.sh`.
