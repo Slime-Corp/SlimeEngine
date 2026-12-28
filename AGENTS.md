@@ -174,7 +174,7 @@ At each milestone's end, report:
 - Each agent takes one milestone or crate at a time, as `docs/PLAN.md` assigns.
 - Edit only files in your scope. Report changes needed elsewhere.
 - One agent at a time edits shared files: `docs/PLAN.md`, `docs/ARCHITECTURE.md`, workspace `Cargo.toml`.
-- A closing review (the `delegate` skill's `reviewer-closing`) checks each milestone against this file, the ADRs and the quality bar before reporting.
+- A closing review (the `delegate` skill's `reviewer` and `second-opinion`) checks each milestone against this file, the ADRs and the quality bar before reporting.
 
 ## Language
 
