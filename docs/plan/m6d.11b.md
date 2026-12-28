@@ -25,11 +25,14 @@ nobody changes the engine's copy of uwui's crates nor of its documents, nor uwui
     whose comments say "SlimeEngine's" before a path of its documents: in `uwui`, `src/agents.rs`, `src/host.rs`, `src/text/layout.rs` and `tests/questions.rs`; `uwui-agent/tests/request_memory.rs`;
     in `uwui-agent-channel`, `src/lib.rs` and `src/wire.rs`; `uwui-desktop/tests/macos.rs`; `uwui-kdl/src/write.rs`; in `uwui-render`, `build.rs`, `src/lib.rs`, `src/canvas.wgsl` and
     `src/vulkan/device.rs`. `diff -rq crates <uwui's clone>/crates` lists them: any other file in that list was changed since, in one of the two.
-  - *The debt:* an item of [`debt.md`](../debt.md) whose title is also in uwui's [`debt.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/debt.md) leaves whole, 76 of them, but for 39 of which a half stays: those that
-    name `slime-…`, the editor, the renderer, winit or an example of the engine's. Read both before cutting one.
+  - *The debt:* 91 items of [`debt.md`](../debt.md) have their title in uwui's [`debt.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/debt.md) too. Such an item leaves whole, unless it also
+    names `slime-…`, the editor, the renderer, winit or an example of the engine's: that half stays. 28 titles are in uwui's alone. Most are uwui's half of an item cut in two, whose title
+    changed with it, as *A secret field's text stays in memory*: the other half stays here. So read uwui's items one by one, and cut here what each holds. This gives the titles of a file, to compare the two:
+    `grep -oP '^- \*\*\K.+?(?=[.,:]?\*\*)' docs/debt.md | sort`.
   - *The benchmarks:* `ui.text.*`, `ui.tree.editor`, `ui.tree.list.100k` and `ui.kdl.read` leave whole, with `benches/src/kdl.rs`, `uwui-kdl` in `benches/Cargo.toml`, `Row::per` and their lines of
-    `counters.txt`. `ui.tree.look` keeps its three counts of reading, of the look's documents, the shortcuts and the layout, under a new name. `render.canvas`, `render.frame` and `ui.draw.*` need `Editor`,
-    `labels`, `latin`, `RUNS`, `times` and `still_counters` of `benches/src/ui.rs`, and `NotoSans.ttf` and `english.txt` from elsewhere than `crates/uwui/tests`.
+    `counters.txt`. `ui.tree.look` keeps its three counts of reading, of the look's documents, the shortcuts and the layout, under a new name. Of `benches/src/ui.rs`, `ui.draw.*` need `Editor`,
+    `labels`, `latin`, `RUNS`, `times` and `still_counters`; the benchmarks of `devui.rs` and `editor.rs`, the last three. They need `NotoSans.ttf` and `english.txt` from elsewhere than
+    `crates/uwui/tests`.
   - *A counter differs between the two builds,* of one benchmark that leaves: `ui.tree.editor`'s bytes, 744 more of 2,490,148 in uwui's, because the engine's build turns on the feature `union` of
     `smallvec`. Nothing in the code differs.
   - *`scripts/fetch-dxc.sh` stays here alone:* no code of uwui's loads DXC, its shaders being kept compiled.
