@@ -31,8 +31,8 @@ slime-reflect.workspace = true
 slime-render.workspace = true
 # The editor's look, in which the `widgets` example draws its widgets (ADR-0148).
 slime-look.workspace = true
-# The interface's text, which the `text` example lays out and rasterizes (ADR-0136); a person's
-# input, which the tests give through `host::Person` (ADR-0253).
+# The tests only: a person's input, which they give through `host::Person` (ADR-0253). The examples
+# name uwui as a game does, through slime-app.
 uwui = { workspace = true, features = ["test-input"] }
 slime-world.workspace = true
 slime-world-render.workspace = true

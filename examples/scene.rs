@@ -54,7 +54,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use slime_app::{AppConfig, AppError, Context, Presentation};
+use slime_app::{AppConfig, AppError, Context, Presentation, uwui};
 use slime_assets::{AssetId, CookedAssets, ManifestWatch};
 use slime_color::LinearColor;
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec, render_figures};

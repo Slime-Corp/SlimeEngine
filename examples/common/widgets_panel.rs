@@ -38,12 +38,12 @@
 //! on the tabs and on that list. The program builds the menus and the panel as their items are
 //! pressed, and forgets them as the interface closes them.
 
+use slime_app::uwui::{self, host::TargetId};
 use slime_look::{self as look, Colors, Density};
 use uwui::action::{ActionKind, FieldValue, Intent};
 use uwui::color::Color;
 use uwui::declaration::{Actions, Declaration};
 use uwui::display::DisplayList;
-use uwui::host::TargetId;
 use uwui::shortcuts::Shortcuts;
 use uwui::style::{Align, Dimension, FlexDirection, Sides, StyleBuilder};
 use uwui::text::Fonts;
@@ -268,7 +268,7 @@ impl WidgetsPanel {
             .expect("the example's shortcuts are valid");
         let settings = RootSettings {
             direction,
-            ..RootSettings::on(uwui::host::TargetId::MAIN)
+            ..RootSettings::on(TargetId::MAIN)
         };
         let root = ui.add_root("main", settings, column);
         let slider = |label, value, min, max, step| Slider {

@@ -19,9 +19,6 @@ on:
     paths:
       - "crates/slime-platform/**"
       - "crates/slime-app/**"
-      - "crates/uwui-desktop/**"
-      - "crates/uwui-windowing/**"
-      - "crates/uwui-types/**"
       - "crates/slime-mcp/Cargo.toml"
       - "crates/slime-mcp/src/**"
       - "crates/slime-mcp/tests/common/**"

@@ -6,6 +6,7 @@
 //! look or of `uwui::style::Style`'s fields changes them on purpose; a change of the cascade must
 //! not.
 
+use slime_app::uwui;
 use std::path::Path;
 
 use uwui::tree::{ElementId, Ui};

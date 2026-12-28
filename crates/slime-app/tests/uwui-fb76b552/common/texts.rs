@@ -22,27 +22,27 @@ pub const SCRIPTS: &[(&str, [&str; 2], &str)] = &[
 
 /// The fonts of uwui's tests.
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../../../../uwui/tests/fonts/NotoColorEmoji.ttf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSans.ttf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSansArabic.ttf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSansCJKjp.otf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSansCJKsc.otf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSansDevanagari.ttf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSansHebrew.ttf"),
-    include_bytes!("../../../../uwui/tests/fonts/NotoSansThai.ttf"),
+    include_bytes!("../../../../../examples/fonts/NotoColorEmoji.ttf"),
+    include_bytes!("../../../../../examples/fonts/NotoSans.ttf"),
+    include_bytes!("../../../../../examples/fonts/NotoSansArabic.ttf"),
+    include_bytes!("../../../../../examples/fonts/NotoSansCJKjp.otf"),
+    include_bytes!("../../../../../examples/fonts/NotoSansCJKsc.otf"),
+    include_bytes!("../../../../../examples/fonts/NotoSansDevanagari.ttf"),
+    include_bytes!("../../../../../examples/fonts/NotoSansHebrew.ttf"),
+    include_bytes!("../../../../../examples/fonts/NotoSansThai.ttf"),
 ];
 
 /// The text of the writing system `name`.
 pub fn text(name: &str) -> &'static str {
     match name {
-        "english" => include_str!("../../../../uwui/tests/texts/english.txt"),
-        "arabic" => include_str!("../../../../uwui/tests/texts/arabic.txt"),
-        "hebrew" => include_str!("../../../../uwui/tests/texts/hebrew.txt"),
-        "hindi" => include_str!("../../../../uwui/tests/texts/hindi.txt"),
-        "thai" => include_str!("../../../../uwui/tests/texts/thai.txt"),
-        "japanese" => include_str!("../../../../uwui/tests/texts/japanese.txt"),
-        "chinese" => include_str!("../../../../uwui/tests/texts/chinese.txt"),
-        "emoji" => include_str!("../../../../uwui/tests/texts/emoji.txt"),
+        "english" => include_str!("../../../../../examples/texts/english.txt"),
+        "arabic" => include_str!("../../../../../examples/texts/arabic.txt"),
+        "hebrew" => include_str!("../../../../../examples/texts/hebrew.txt"),
+        "hindi" => include_str!("../../../../../examples/texts/hindi.txt"),
+        "thai" => include_str!("../../../../../examples/texts/thai.txt"),
+        "japanese" => include_str!("../../../../../examples/texts/japanese.txt"),
+        "chinese" => include_str!("../../../../../examples/texts/chinese.txt"),
+        "emoji" => include_str!("../../../../../examples/texts/emoji.txt"),
         _ => panic!("no text of {name}"),
     }
 }

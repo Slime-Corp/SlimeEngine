@@ -4,6 +4,7 @@
 //! shipping leaves it out, with the `development` feature
 //! (`docs/adr/0152-the-dev-overlay-on-the-engines-interface.md`).
 
+use slime_app::uwui;
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec, ValueEditor, WorldPanel, render_figures};
 use slime_gfx::{GfxError, Gpu, RenderTarget};
 use slime_render::{RenderStats, ViewSettings};

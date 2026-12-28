@@ -73,63 +73,6 @@
 156 crates/slime-world/src/write_back.rs compose
 128 crates/slime-world/src/write_back.rs file_text
 257 crates/slime-world/src/write_back.rs overrides_of
-157 crates/uwui-accesskit/src/lib.rs element_nodes
-1978 crates/uwui-agent-channel/src/listener.rs
-177 crates/uwui-agent-channel/src/listener.rs serve
-1153 crates/uwui-agent/src/session.rs
-102 crates/uwui-agent/src/session.rs hello
-117 crates/uwui-agent/src/session.rs receive
-252 crates/uwui-desktop/examples/application.rs step
-104 crates/uwui-desktop/src/gpu/vulkan/instance.rs with
-1765 crates/uwui-desktop/src/host.rs
-105 crates/uwui-desktop/src/host.rs open
-376 crates/uwui-desktop/src/host.rs turn_of
-337 crates/uwui-macros/src/lib.rs expand
-109 crates/uwui-macros/src/lib.rs shape
-1053 crates/uwui-render/src/canvas.rs
-157 crates/uwui-render/src/display_list.rs new
-105 crates/uwui-render/src/vulkan.rs draw_after
-1160 crates/uwui-windowing/src/wayland/mod.rs
-1513 crates/uwui-windowing/src/wayland/protocol.rs
-1061 crates/uwui-windowing/src/win32_keys.rs
-161 crates/uwui-windowing/src/win32_keys.rs key_code
-1019 crates/uwui-windowing/src/windows/cover.rs
-114 crates/uwui-windowing/src/windows/cover.rs turn
-1709 crates/uwui-windowing/src/windows/mod.rs
-106 crates/uwui-windowing/src/windows/mod.rs open_window
-1483 crates/uwui-windowing/src/windows/window.rs
-339 crates/uwui-windowing/src/windows/window.rs message
-1808 crates/uwui-windowing/src/x11/mod.rs
-234 crates/uwui-windowing/src/x11/mod.rs event
-171 crates/uwui-windowing/src/xkb.rs key_code
-150 crates/uwui/src/agents.rs act
-107 crates/uwui/src/agents/consent.rs open
-110 crates/uwui/src/agents/consent.rs show
-1117 crates/uwui/src/dock.rs
-142 crates/uwui/src/dock.rs build_node
-174 crates/uwui/src/layout.rs compute_child_layout
-151 crates/uwui/src/layout.rs convert
-123 crates/uwui/src/layout.rs place
-155 crates/uwui/src/paint.rs primitives
-113 crates/uwui/src/theme.rs read_by
-133 crates/uwui/src/theme/values.rs read
-109 crates/uwui/src/theme/values.rs resolve
-3496 crates/uwui/src/tree.rs
-113 crates/uwui/src/tree.rs frame
-121 crates/uwui/src/tree.rs place
-116 crates/uwui/src/tree.rs restyle
-1531 crates/uwui/src/tree/control.rs
-438 crates/uwui/src/tree/control.rs control_primitives
-120 crates/uwui/src/tree/control.rs give
-1936 crates/uwui/src/tree/field.rs
-144 crates/uwui/src/tree/field.rs field_key
-102 crates/uwui/src/tree/field.rs field_primitives
-102 crates/uwui/src/tree/field.rs text_runs
-2492 crates/uwui/src/tree/interact.rs
-224 crates/uwui/src/tree/interact.rs pointer_button_input
-127 crates/uwui/src/tree/interact.rs press_key
-1239 crates/uwui/src/tree/meaning.rs
-114 crates/uwui/src/tree/meaning.rs meaning_with
 1236 examples/common/widgets_panel.rs
 146 examples/common/widgets_panel.rs handle_actions
 107 examples/common/widgets_panel.rs new

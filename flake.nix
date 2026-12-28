@@ -48,14 +48,8 @@
             # Times a program's start, from its process's launch to its exit after its first image
             # (ADR-0189).
             pkgs.hyperfine
-            # Compresses a build for the web as servers send it, to weigh it against uwui's budget
-            # (ADR-0181, ADR-0241).
-            pkgs.brotli
             # Records a program's heap over its run, for scripts/resources.sh (ADR-0175, ADR-0193).
             pkgs.heaptrack
-            # A compositor without a screen that takes virtual input, in which scripts/host-cost.py
-            # measures uwui's desktop host (ADR-0307).
-            pkgs.sway
             # The compositor without a screen in which scripts/check.sh runs the windowed checks,
             # on a seat that takes virtual input (ADR-0321), and scripts/start-times.sh,
             # scripts/resources.sh and scripts/input-to-present.sh measure; one of the series (scripts/compositors.sh, ADR-0337).
@@ -102,12 +96,6 @@
           # every machine and in CI, which has no GPU.
           SLIME_LAVAPIPE_ICD = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
 
-          # Vulkan's validation layer, which hears the calls that the specification forbids:
-          # scripts/check.sh and scripts/compositors.sh name its folder (VK_ADD_LAYER_PATH) to the
-          # tests of what draws with Vulkan itself alone, uwui's canvas and its desktop host
-          # (ADR-0400), since the engine's wgpu too turns it on wherever it finds it.
-          SLIME_VULKAN_LAYERS = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
-
           # Mesa's EGL and glvnd's loader of it, which wgpu's GL backend opens at run time:
           # `scripts/check.sh gles` draws uwui's canvas with Mesa's GL on the CPU (llvmpipe), and
           # KWin and Mutter draw with it in `.#compositors`. Outside NixOS, as on CI's runners, the
@@ -126,6 +114,8 @@
         # ADR-0240): `nix develop .#compositors`. CI's `compositors` workflow runs in it.
         compositors = default.overrideAttrs (shell: {
           nativeBuildInputs = shell.nativeBuildInputs ++ [
+            # A compositor of wlroots, without a screen.
+            pkgs.sway
             # KDE's compositor and GNOME's, each run with a virtual output of its own.
             pkgs.kdePackages.kwin
             pkgs.mutter
@@ -141,35 +131,6 @@
           LD_LIBRARY_PATH = "${shell.LD_LIBRARY_PATH}:${pkgs.lib.makeLibraryPath [ pkgs.libei ]}";
           # Tells scripts/compositors.sh that it runs in this shell.
           SLIME_COMPOSITORS = "1";
-        });
-
-        # The default shell and the browser in which uwui-render's tests of WebGPU run (ADR-0400),
-        # kept apart so that the default shell does not grow: `nix develop .#web`, which
-        # `scripts/check.sh web` enters by itself.
-        web = default.overrideAttrs (shell: {
-          nativeBuildInputs = shell.nativeBuildInputs ++ [
-            # Gives a program built for the web its JavaScript, and runs its tests in the browser.
-            # Of the version of the crate wasm-bindgen that Cargo.lock holds, or it refuses.
-            pkgs.wasm-bindgen-cli_0_2_129
-          ];
-          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER = "wasm-bindgen-test-runner";
-          # What drives the browser, crates/uwui-render/webdriver.json saying how it is started.
-          # ChromeDriver looks for a browser named `chrome` beside itself, then for the system's
-          # Google Chrome, and in PATH last: a Chrome of another version, as on GitHub's machines,
-          # would be taken before this shell's Chromium, and refused. A copy, for a link would have
-          # it look where the link leads.
-          CHROMEDRIVER = "${
-            pkgs.runCommand "chromedriver-beside-chromium" { } ''
-              mkdir $out
-              cp ${pkgs.lib.getExe pkgs.chromedriver} $out/chromedriver
-              ln -s ${pkgs.lib.getExe pkgs.chromium} $out/chrome
-            ''
-          }/chromedriver";
-          # The seconds that the runner gives to all of a file's tests. Its own 20 are too few on a
-          # machine under load.
-          WASM_BINDGEN_TEST_TIMEOUT = "300";
-          # Tells scripts/check.sh that it runs in this shell.
-          SLIME_WEB = "1";
         });
       };
     };

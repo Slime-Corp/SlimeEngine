@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
-# what they are. CI runs it unchanged, inside the Nix development shell, in seven jobs side by side
+# what they are. CI runs it unchanged, inside the Nix development shell, in five jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
@@ -9,25 +9,23 @@
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
 # cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
 # `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
-# nothing else builds (ADR-0247), and `... scripts/check.sh web`, uwui's canvas and its display
-# lists drawn with the browser's WebGPU, in a Chromium without a screen (ADR-0400), for which it
-# enters the shell `.#web`, and `... scripts/check.sh uwui`, uwui's crates built and tested without a
-# file of the engine's (`scripts/uwui-alone.sh`). Without an argument, it runs the seven parts, one after the other. `docs` checks the links
+# nothing else builds (ADR-0247). Without an argument, it runs the five parts, one after the other. What
+# checks uwui alone is in its own repository. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 #
 # `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
 # the workspace is built. It ends by naming what it left out, and never says that a change is ready to
-# merge: that takes the seven parts.
+# merge: that takes the five parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | web | uwui | docs | --fast) ;;
+    all | lint | headless | windowed | game | gles | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|web|uwui|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|docs]" >&2
         exit 2
         ;;
 esac
@@ -52,15 +50,8 @@ cooked=target/check-cooked
 runtime=$(mktemp -d)
 # The compositors and the input's servers, ended with the script.
 started=()
-# Ends the web's browser and its driver, which outlive the tests' runner when it is killed. The
-# script's directory tells them: the browser keeps its profile there, and writes over its own
-# environment, which is all that tells its driver.
-end_browser() {
-    pkill -KILL -f -- "--user-data-dir=$runtime/" || true
-    grep -slzxF "TMPDIR=$runtime" /proc/[0-9]*/environ | cut -d / -f 3 | xargs -r kill -KILL
-}
 # `kill` fails when a process has already exited; that must not skip the rest of the cleanup.
-trap 'kill "${started[@]}" 2>/dev/null || true; end_browser 2>/dev/null || true; rm -rf "$runtime"' EXIT
+trap 'kill "${started[@]}" 2>/dev/null || true; rm -rf "$runtime"' EXIT
 # `start_yuna`, with `$runtime` and `started` above.
 . scripts/yuna.sh
 # Serves a person's keys and pointer on the Yuna whose socket the first argument names, through its
@@ -80,24 +71,6 @@ serve_input() {
     done
     echo "the input's server did not start:"
     cat "$runtime/input.log"
-    exit 1
-}
-
-# Serves an input method that a test drives, in the Yuna whose socket is `$1`, on the socket
-# `$runtime/method`, which `SLIME_INPUT_METHOD` gives the tests.
-serve_method() {
-    local pid
-    XDG_RUNTIME_DIR=$runtime WAYLAND_DISPLAY=$1 scripts/compositor-input.py method yuna "$runtime/method" \
-        >"$runtime/method.log" 2>&1 &
-    pid=$!
-    started+=("$pid")
-    for _ in $(seq 200); do
-        [ -S "$runtime/method" ] && return
-        kill -0 "$pid" 2>/dev/null || break
-        sleep 0.1
-    done
-    echo "the input method did not start:"
-    cat "$runtime/method.log"
     exit 1
 }
 
@@ -156,9 +129,6 @@ if runs lint; then
     # `[build-dependencies]` entry that the build script does not use. Dev-dependencies it does not
     # check. CONTRIBUTING.md, "Dependencies", says what to do when it is wrong.
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked -- -D warnings
-    # uwui's desktop host with its channel for agents, which nothing in the workspace turns on
-    # (ADR-0336): asked of the workspace, so that the host alone is compiled again.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --features uwui-desktop/agents --locked -- -D warnings
     # `--all-targets` leaves out the test targets marked `test = false`, so they are named here, in a
     # separate command: cargo ignores `--test` when `--all-targets` is given.
     cargo clippy --locked -p slime-app --test windowed_lifecycle -- -D warnings
@@ -174,25 +144,12 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test resources -- -D warnings
     cargo clippy --locked -p slime-mcp --test answer -- -D warnings
     cargo clippy --locked -p slime-mcp --test compositor -- -D warnings
-    cargo clippy --locked -p uwui-desktop --features agents --test rest -- -D warnings
-    cargo clippy --locked -p uwui-windowing --test x11_clipboard -- -D warnings
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
-    # uwui's interfaces drawn with Vulkan (ADR-0400), as its programs build it: without what the
-    # engine alone is given of it, which the workspace's build turns on.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan --all-targets -- -D warnings
-    # With Direct3D 12, on Windows alone, and with Metal, on macOS alone: elsewhere, the feature
-    # brings nothing and breaks nothing.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features d3d12 --all-targets -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --all-targets -- -D warnings
-    # uwui's desktop host as a program of uwui's builds it: without its tests, whose dependencies
-    # would turn on features that it lacks.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --features uwui-desktop/agents --locked --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-app --test windowed_lifecycle --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test drive --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test views --target x86_64-pc-windows-msvc -- -D warnings
@@ -206,33 +163,10 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test resources --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test answer --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test compositor --target x86_64-pc-windows-msvc -- -D warnings
-    cargo clippy --locked -p uwui-desktop --features agents --test rest --target x86_64-pc-windows-msvc -- -D warnings
-    cargo clippy --locked -p uwui-desktop --features agents --test windows --target x86_64-pc-windows-msvc -- -D warnings
-    cargo clippy --locked -p uwui-windowing --test tsf --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,d3d12 --all-targets --target x86_64-pc-windows-msvc -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib --target x86_64-pc-windows-msvc -- -D warnings
-
-    step "Clippy for macOS (compiles uwui's code for macOS without a Mac)"
-    # uwui's crates, which CI's macOS job tests (ADR-0338).
-    CARGO_BUILD_WARNINGS=deny cargo clippy -p 'uwui*' --all-targets \
-        --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
-    # Left out of `--all-targets` by its `test = false`.
-    cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
-    # The canvas and the display lists drawn with Metal (ADR-0400): alone, then beside Vulkan's.
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features metal --all-targets --target aarch64-apple-darwin -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features vulkan,metal --all-targets --target aarch64-apple-darwin -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib --target aarch64-apple-darwin -- -D warnings
 
     step "Rustdoc"
-    # With uwui's desktop host's channel for agents, whose items it documents (ADR-0336).
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --features uwui-desktop/agents --no-deps --locked
-    # Interfaces drawn with Vulkan (ADR-0400), without what the engine alone is given.
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features vulkan
-    # And with Direct3D 12, which Windows' build alone holds, and Metal, which macOS's alone does.
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features d3d12 --target x86_64-pc-windows-msvc
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features metal --target aarch64-apple-darwin
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
     step "Dependencies (licenses, advisories, sources)"
     cargo deny --locked check
@@ -256,11 +190,11 @@ if runs lint || [ "$part" = --fast ]; then
         "${elsewhere[@]}" \
         || git grep -n -E -e '\bwgpu\b' --and --not -e '^[[:space:]]*//' "${elsewhere[@]}" \
         || git grep -n -E -e '\bparts(::| as\b)' --and --not -e '\bparts as ([iuf][0-9]+|[iu]size)\b' \
-            "${elsewhere[@]}" ':!crates/slime-world/' ':!crates/uwui-render/'; then
+            "${elsewhere[@]}" ':!crates/slime-world/'; then
         echo "the lines above open slime-gfx's door or uwui-render's: only slime-app's bridge and the engine's tests may"
         exit 1
     fi
-    # What uwui-render opens to the engine is no contract of its own: no other manifest turns it on,
+    # What uwui-render opens to the engine is no contract of uwui's: no other manifest turns it on,
     # by its name alone or after the name of a dependency, itself optional or not.
     if git grep -n -E "[\"']([A-Za-z0-9_-]+\??/)?parts[\"']" -- '*Cargo.toml' ':!crates/slime-app/Cargo.toml'; then
         echo "the lines above turn on uwui-render's feature \`parts\`: slime-app alone may"
@@ -281,27 +215,9 @@ if runs lint || [ "$part" = --fast ]; then
             exit 1
         }
     done
-    # uwui's own crate is among them: a manifest's line written otherwise would skip them all.
-    if ! grep -q '^license = "MIT OR Apache-2.0"$' crates/uwui/Cargo.toml || [ "$licensed_crates" -eq 0 ]; then
+    # slime-color is among them: a manifest's line written otherwise would skip it.
+    if ! grep -q '^license = "MIT OR Apache-2.0"$' crates/slime-color/Cargo.toml || [ "$licensed_crates" -eq 0 ]; then
         echo "no crate's manifest reads as MIT OR Apache-2.0: the check above would pass on any"
-        exit 1
-    fi
-    # uwui's core for agents depends on no other crate of uwui's nor of the engine's, so that a tool
-    # speaks the protocol without building uwui's text and layout (ADR-0246).
-    uwui_agent_dependencies=$(cargo tree --locked -p uwui-agent -e normal --target all \
-        --all-features --prefix none)
-    if grep -E '^(uwui|slime)-' <<< "$uwui_agent_dependencies" | grep -v '^uwui-agent '; then
-        echo "uwui-agent depends on the crates above"
-        exit 1
-    fi
-    # uwui's channel for agents depends on none of the engine's crates, and of uwui's on its core
-    # for agents and its reader of KDL alone, so that a tool links it without uwui's text and layout
-    # (ADR-0321, ADR-0333).
-    uwui_agent_channel_dependencies=$(cargo tree --locked -p uwui-agent-channel -e normal --target all \
-        --prefix none)
-    if grep -E '^(uwui|slime)-' <<< "$uwui_agent_channel_dependencies" |
-        grep -v -E '^uwui-(agent-channel|agent|kdl) '; then
-        echo "uwui-agent-channel depends on the crates above"
         exit 1
     fi
 
@@ -339,53 +255,71 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
 
-    step "uwui names no crate of the engine's, and holds neither wgpu nor, in its programs, a compiler of shaders; in the engine and its games, slime-gfx alone holds wgpu (ADR-0400, ADR-0406)"
-    # uwui draws with the graphics interface of each system. Its crates are read with every feature and
-    # their tests, on every system at once: Linux, Windows, macOS and the web among them. The trees are
-    # read first, so that a failure of cargo stops the check rather than passing it.
-    uwui_crates=()
-    for manifest in crates/uwui*/Cargo.toml; do
-        uwui_crates+=(-p "$(basename "$(dirname "$manifest")")")
-    done
-    uwui_tree=$(cargo tree --locked "${uwui_crates[@]}" -e normal,build,dev --target all \
-        --all-features --prefix none)
-    if grep -E '^wgpu[a-z-]* ' <<< "$uwui_tree"; then
-        echo "uwui depends on the crates above: it draws with each system's own graphics interface"
-        exit 1
-    fi
-    # Nor does any of them name a crate of the engine's, their tests included: they leave for a
-    # repository of their own.
-    if grep -E '^(slime-|hunnawood)' <<< "$uwui_tree"; then
-        echo "uwui depends on the engine crates above"
-        exit 1
-    fi
-    # In the whole workspace, slime-gfx alone depends on wgpu, or on one of the crates that wgpu is made
-    # of (wgpu-core, wgpu-hal, wgpu-types and the others that the lockfile names): the editor, the games
-    # and the examples, which hold uwui's interfaces, reach the GPU through it.
-    wgpu_crates=()
-    for crate in $(sed -n -E 's/^name = "(wgpu[a-z0-9-]*)"$/\1/p' Cargo.lock | sort -u); do
-        wgpu_crates+=(--invert "$crate")
-    done
-    wgpu_users=$(cargo tree --locked --workspace -e normal,build,dev --target all --all-features \
-        "${wgpu_crates[@]}" --depth 1 --prefix none)
+    step "In the engine and its games, slime-gfx alone holds wgpu, and slime-platform alone winit (ADR-0016, ADR-0400)"
+    # Prints the packages of Cargo.lock whose names match the pattern given, one a line.
+    locked_packages() { sed -n -E "s/^name = \"($1)\"\$/\1/p" Cargo.lock | sort -u; }
+    # The packages of the workspace, and of what it is built from, that depend on one of the packages
+    # given, with every feature, their tests and every system. A failure of cargo, or a list of packages
+    # that is empty, stops the check rather than passing it.
+    users_of() {
+        local package inverted=()
+        for package in "$@"; do inverted+=(--invert "$package"); done
+        [ "${#inverted[@]}" -gt 0 ] || { echo "no package to look for" >&2; return 1; }
+        cargo tree --locked --workspace -e normal,build,dev --target all --all-features \
+            "${inverted[@]}" --depth 1 --prefix none
+    }
+    # wgpu, and the crates that it is made of: wgpu-core, wgpu-hal, wgpu-types and the others that the
+    # lockfile names. The editor, the games and the examples reach the GPU through slime-gfx.
+    mapfile -t wgpu_packages < <(locked_packages 'wgpu[a-z0-9-]*')
+    wgpu_users=$(users_of "${wgpu_packages[@]}")
     if grep -v -E '^((wgpu[a-z0-9-]*|slime-gfx) |$)' <<< "$wgpu_users"; then
         echo "the crates above depend on wgpu: slime-gfx alone may"
         exit 1
     fi
-    # uwui's sources do not name it either, nor their comments nor documents, but in an ADR's name.
-    if git grep -n -i wgpu -- 'crates/uwui*' | sed -E 's|adr/[0-9]{4}-[a-z0-9-]+\.md||g' | grep -i ':.*:.*wgpu'; then
-        echo "the lines above name wgpu, which uwui left"
+    # winit, and AccessKit's adapter for its windows, which would bring it along.
+    mapfile -t winit_packages < <(locked_packages '(accesskit_)?winit[a-z0-9_-]*')
+    winit_users=$(users_of "${winit_packages[@]}")
+    if grep -v -E '^(((accesskit_)?winit[a-z0-9_-]*|slime-platform) |$)' <<< "$winit_users"; then
+        echo "the crates above depend on winit: slime-platform alone may"
         exit 1
     fi
-    # naga, which turns the canvas's shader into the forms that the interfaces read, enters no program;
-    # it is built for Vulkan's alone, the others being kept compiled, and for the tests.
-    uwui_programs=$(cargo tree --locked "${uwui_crates[@]}" -e normal --target all --all-features \
-        --prefix none)
-    uwui_render_kept=$(cargo tree --locked -p uwui-render -e normal,build --target all \
-        --features d3d12,metal,webgpu --prefix none)
-    if grep -E '^naga(-types)? ' <<< "$uwui_programs"$'\n'"$uwui_render_kept"; then
-        echo "a program on uwui holds the compiler of shaders above, or builds it for shaders that are kept compiled"
-        exit 1
+
+    step "The engine follows uwui by one commit of its repository, which stays there to be fetched (ADR-0276)"
+    if [ -n "${SLIME_UWUI_COPY:-}" ]; then
+        # Set by scripts/with-uwui.sh, for a change of both sides under way.
+        echo "NOT CHECKED: the engine is built with the copy of uwui in $SLIME_UWUI_COPY"
+    else
+        uwui_repository=https://github.com/Slime-Corp/uwui
+        uwui_commit=$(sed -n -E 's/^uwui = .*[ ,{]rev = "([0-9a-f]{40})".*$/\1/p' Cargo.toml)
+        [ -n "$uwui_commit" ] || { echo "Cargo.toml names no whole commit of uwui's"; exit 1; }
+        # Two uwuis would hold types that do not meet. Every crate of uwui's in the lockfile, its source on the third line of its entry: each comes from
+        # that commit, whoever names it. A crate without a source is read from the disk.
+        uwui_sources=$(sed -n -E '/^name = "uwui[a-z-]*"$/{N;N;s/\n/ /g;p}' Cargo.lock)
+        uwui_source="source = \"git+$uwui_repository?rev=$uwui_commit#$uwui_commit\""
+        if [ -z "$uwui_sources" ] || grep -v -F -e "$uwui_source" <<< "$uwui_sources"; then
+            echo "the crates of uwui's above do not come from $uwui_repository at $uwui_commit,"
+            echo "the commit that Cargo.toml gives to \`uwui\`: the engine follows one"
+            exit 1
+        fi
+        # On `main`, or on `slime-engine`, the branch of the fixes that the engine needs before its port,
+        # whose histories are never rewritten: a commit on neither could disappear. The commits alone are
+        # fetched, not their files.
+        if [ "$part" != --fast ]; then
+            git clone --quiet --bare --filter=tree:0 "$uwui_repository" "$runtime/uwui.git"
+            uwui_branch=
+            for branch in main slime-engine; do
+                git -C "$runtime/uwui.git" rev-parse --quiet --verify "refs/heads/$branch" > /dev/null || continue
+                if git -C "$runtime/uwui.git" merge-base --is-ancestor "$uwui_commit" "refs/heads/$branch"; then
+                    uwui_branch=$branch
+                    break
+                fi
+            done
+            [ -n "$uwui_branch" ] || {
+                echo "uwui's commit $uwui_commit is neither on its branch main nor on slime-engine"
+                exit 1
+            }
+            echo "$uwui_commit, on uwui's branch $uwui_branch"
+        fi
     fi
 
     step "Nothing in the workspace builds wgpu's GL backend, which slime-app's gles feature alone turns on (ADR-0247)"
@@ -397,7 +331,7 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
 
-    # The windowing libraries and the GPU's, which the data layer and uwui's core both build without.
+    # The windowing libraries and the GPU's, which the data layer builds without.
     window_and_gpu='winit|wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|ash|raw-window-handle|wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|x11rb|x11-dl|smithay-client-toolkit|objc2-app-kit'
 
     step "The engine's data layer, its safe files and the simulation's host build without the GPU, the window or uwui (AGENTS.md, ADR-0297, ADR-0364)"
@@ -417,133 +351,30 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
 
-    step "uwui's desktop host and the engine pull nothing of each other; uwui no windowing library; the host's layer neither uwui nor the GPU (ADR-0226, ADR-0270, ADR-0279)"
-    # Every edge, on every platform and with every feature, at any depth. The trees are read first,
-    # so that a failure of cargo stops the check rather than passing it.
-    host_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build,dev --target all \
-        --all-features --prefix none)
-    if grep -E '^slime-' <<< "$host_dependencies"; then
-        echo "uwui-desktop depends on the engine crates above: an application on uwui builds none"
-        exit 1
-    fi
-    engine_dependencies=$(cargo tree --locked --workspace --exclude uwui-desktop \
-        -e normal,build,dev --target all --all-features --prefix none)
-    if grep '^uwui-desktop ' <<< "$engine_dependencies"; then
-        echo "a crate of the workspace depends on uwui-desktop: the engine's programs build none of uwui's hosts"
-        exit 1
-    fi
-    # Where the shader is kept compiled, for Windows and macOS, a program on uwui builds no compiler of
-    # shaders either (ADR-0400).
-    for target in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
-        host_system_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build \
-            --target "$target" --all-features --prefix none)
-        if grep -E '^naga(-types)? ' <<< "$host_system_dependencies"; then
-            echo "uwui-desktop builds the compiler of shaders above for $target, whose shaders are kept compiled"
-            exit 1
-        fi
-    done
-    # The host's platform layer knows neither uwui's interface nor the GPU, and is public nowhere but
-    # to the host above it (ADR-0279).
-    layer_dependencies=$(cargo tree --locked -p uwui-windowing -e normal,build,dev --target all \
-        --all-features --prefix none)
-    if grep -E '^(uwui|uwui-render|naga|ash) ' <<< "$layer_dependencies"; then
-        echo "uwui-windowing depends on uwui's interface or the GPU above: only the host above it may"
-        exit 1
-    fi
-    if grep -E '^slime-' <<< "$layer_dependencies"; then
-        echo "uwui-windowing depends on the engine crates above"
-        exit 1
-    fi
-    # The types that uwui's core shares depend on nothing, their tests' included (ADR-0407).
-    types_dependencies=$(cargo tree --locked -p uwui-types -e normal,build,dev --target all \
-        --all-features --prefix none)
-    if grep -v '^uwui-types ' <<< "$types_dependencies" | grep -E '^[a-z]'; then
-        echo "uwui-types depends on the crates above"
-        exit 1
-    fi
-    # The host speaks no platform itself: its layer does. It calls the GPU's interfaces alone, each within
-    # one module of its own: Vulkan by `ash`, Direct3D 12 by `windows`, whose features say which interfaces
-    # it names, the GPU's and the events that a wait for it sleeps on, and Metal by Apple's bindings, of
-    # the window's view and its layer too (ADR-0400).
-    host_direct=$(cargo tree --locked -p uwui-desktop -e normal --target all --depth 1 --prefix none)
-    if grep -E '^(wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|rustix|ctrlc|x11rb|windows-core|windows-sys|objc2|objc2-[a-z-]+|accesskit_[a-z]+) ' \
-        <<< "$host_direct" \
-        | grep -v -E '^objc2(-app-kit|-core-foundation|-core-graphics|-foundation|-metal|-quartz-core)? '; then
-        echo "uwui-desktop speaks a platform through the crates above: only its layer may"
-        exit 1
-    fi
-    host_features=$(cargo tree --locked -p uwui-desktop -e normal,features \
-        --target x86_64-pc-windows-msvc --all-features --depth 1 --prefix none)
-    if grep '^windows feature ' <<< "$host_features" |
-        grep -v -E '"(std|Win32_(Foundation|Graphics_(Direct3D|Direct3D12|Dxgi|Dxgi_Common)|Security|System_Threading))"'; then
-        echo "uwui-desktop speaks to Windows through the features above: only its layer may, but for the GPU"
-        exit 1
-    fi
-    for module in 'ash:vulkan' 'windows:direct3d' 'objc2[a-z_]*:metal'; do
-        if git grep -n -E "(^|[^a-z0-9_:])${module%:*}::" -- crates/uwui-desktop/src \
-            ":!crates/uwui-desktop/src/gpu/${module#*:}.rs" ":!crates/uwui-desktop/src/gpu/${module#*:}/"; then
-            echo "the lines above of uwui-desktop call the GPU's bindings: only gpu/${module#*:} may"
-            exit 1
-        fi
-    done
-    layer_users=$(cargo tree --locked --workspace --exclude uwui-desktop --exclude uwui-windowing \
-        -e normal,build,dev --target all --all-features --prefix none)
-    if grep '^uwui-windowing ' <<< "$layer_users"; then
-        echo "a crate of the workspace but uwui-desktop depends on uwui-windowing, which is public nowhere"
-        exit 1
-    fi
-    uwui_dependencies=$(cargo tree --locked -p uwui -e normal,build,dev --target all --all-features \
+    step "The engine's programs build none of uwui's hosts, nor the layer below its desktop's (ADR-0226, ADR-0279)"
+    # With every feature, their tests and every system. The tree is read first, so that a failure of
+    # cargo stops the check rather than passing it.
+    engine_dependencies=$(cargo tree --locked --workspace -e normal,build,dev --target all --all-features \
         --prefix none)
-    if grep -E "^($window_and_gpu) " <<< "$uwui_dependencies"; then
-        echo "uwui depends on the windowing libraries or the GPU's above: only its hosts and its renderer may"
+    if grep -E '^uwui-(desktop|windowing) ' <<< "$engine_dependencies"; then
+        echo "a crate of the workspace depends on the crates above: the engine opens its windows itself"
         exit 1
     fi
 fi
 
 if runs headless; then
     step "Build"
-    # With uwui's desktop host's channel for agents, whose tests run with the others (ADR-0336).
-    cargo build --workspace --all-targets --features uwui-desktop/agents --locked
+    cargo build --workspace --all-targets --locked
 
     step "Tests (GPU tests on lavapipe, the Vulkan driver that renders on the CPU, as in CI)"
     # The channel for agents listens in the user's runtime folder (ADR-0321): the tests' programs
     # listen in the script's own, which CI's runners may lack, and which keeps their sockets apart
     # from the developer's.
-    XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --workspace --features uwui-desktop/agents --locked
+    XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --workspace --locked
     # glam checks the preconditions of its functions only when its assertions are on, which a game
     # that turns them on also turns on in the engine (feature unification): the renderer and the
     # world must keep them.
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p slime-render -p slime-world --features glam/debug-glam-assert
-    # uwui's canvas and display lists drawn with Vulkan (ADR-0400), with Vulkan's validation layer, any
-    # message of which fails a test: the workspace's tests above ran them without it.
-    VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p uwui-render --features vulkan
-    # uwui's desktop host's device and swap chains by Vulkan itself, on surfaces without a window,
-    # with the same layer (ADR-0400): the workspace's tests above ran them without it.
-    VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p uwui-desktop --lib -- gpu::
-    # The shader kept for Metal is still what naga writes: the one check of that path that needs no
-    # Mac. The others run in CI's macOS job.
-    cargo test --locked -p uwui-render --features metal --test shader_metal
-
-    # A clock set is the one way short of a suspend to make the kernel cancel the notice of a
-    # resume, and it needs root: CI's throwaway runners alone run it, never a person's machine
-    # (ADR-0315). Run through the workspace's build, which it reuses; it fails unless the test ran,
-    # since a filter that matches no test passes; and on GitHub, wherever this step lies, unless it
-    # was asked, so that a workflow reshaped cannot skip it in silence.
-    if [ "${UWUI_TEST_SETS_CLOCK:-}" = 1 ]; then
-        step "The kernel's notice of a resume, from the clock set to now through sudo (CI alone)"
-        clock_test=wait::tests::a_clock_set_ends_the_wait_and_leaves_the_notice_watching
-        cargo test --locked --workspace --features uwui-desktop/agents --lib -- --ignored --exact "$clock_test" 2>&1 |
-            tee "$runtime/clock-set.log"
-        if [ "$(grep -cxF "test $clock_test ... ok" "$runtime/clock-set.log")" != 1 ]; then
-            echo "the kernel's notice of a resume: its test did not run once and pass" >&2
-            exit 1
-        fi
-    elif [ "${GITHUB_ACTIONS:-}" = true ]; then
-        echo "check.sh $part runs on GitHub without UWUI_TEST_SETS_CLOCK=1: the kernel's notice of a resume would go untested" >&2
-        exit 1
-    fi
 
     step "Source assets (each with a metadata file of its own, ADR-0069)"
     cargo run --locked -p slime-cook -- check examples/assets
@@ -602,46 +433,14 @@ if runs windowed; then
     # Built first, with the features of the runs below, so that `timeout` bounds the runs alone: a
     # build from nothing, its dependencies optimised (ADR-0221), takes longer on CI's runners.
     cargo build --locked --examples
-    # uwui's desktop host's examples with its channel for agents, in place of those that the line
-    # above built without it.
-    cargo build --locked -p uwui-desktop --features agents --example application --example blank
     cargo test --locked --no-run -p slime-mcp --test interface --test widgets --test edit_window --test views \
         --test attach
     cargo test --locked --no-run -p slime-app --test windowed_lifecycle
-    cargo test --locked --no-run -p uwui-desktop --features agents --test rest
-    # A Yuna of its own for the application on uwui alone, given a person's keys and pointer, so
-    # that the pointer it leaves lies over none of the windows that the runs after it open; at
-    # 1920 by 1080 and a scale of 1, the output that scripts/compositor-input.py counts in.
+    # A Yuna of its own for the runs given a person's keys and pointer, so that the pointer that they
+    # leave lies over none of the windows that the others open; at 1920 by 1080 and a scale of 1, the
+    # output that scripts/compositor-input.py counts in.
     start_yuna yuna_input 1920x1080@60,1
     serve_input "$yuna_input" "$runtime/input"
-    # An application on uwui alone, on its own Wayland layer: at rest after its start, none of its
-    # threads waking in 10 s; hovered, clicked and typed into through the seat's virtual pointer
-    # and keyboard as a person would, its *Add* clicked, at rest again; then ended by SIGTERM
-    # through its closing (ADR-0270, ADR-0271, ADR-0321); its device and its surface lost on
-    # purpose, each drawn again, while its window changes its size too (ADR-0305); then drawn at the
-    # compositor's scale, and at another's as its window goes to a second output and comes back, or as
-    # its output's changes; a panic and a killed run leaving their report and marker, and a second
-    # termination ending it (ADR-0306); an agent let in by the person's click, at rest with its
-    # mark, and let go by another (ADR-0336); a text copied and pasted between two of it (ADR-0379);
-    # the blank window that the host is measured above, ended by SIGTERM (ADR-0307). One test at a
-    # time: each test of rest watches a window alone in its compositor. The test fails unless the
-    # keys typed reached the row added, and on any message of Vulkan's validation layer (ADR-0400).
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_input" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" SLIME_COMPOSITOR_INPUT="$runtime/input" UWUI_TEST_SETS_SCALE=1 \
-        timeout -k 10 300 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 ||
-        { cat "$runtime/yuna_input.log"; exit 1; }
-    # The same application written in through an input method (ADR-0387): what it composes, commits
-    # and deletes, a composition left for another field or window, at rest while it composes. Yuna
-    # gives its method to an agent alone: scripts/compositor-input.py drives it as one. The series does
-    # the same in sway and KWin.
-    serve_method "$yuna_input"
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_input" \
-        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" VK_ADD_LAYER_PATH="$SLIME_VULKAN_LAYERS" \
-        SLIME_SERIES=yuna SLIME_INPUT_METHOD="$runtime/method" \
-        timeout -k 10 60 cargo test --locked -p uwui-desktop --features agents --test rest -- --test-threads=1 --exact \
-        an_input_method_writes_in_a_field a_composition_left_is_kept_and_nothing_of_it_comes_late \
-        a_field_that_takes_text_rests ||
-        { cat "$runtime/method.log" "$runtime/yuna_input.log"; exit 1; }
     # Agents attach to the `interface` example, started listening as a person would, through the
     # MCP server: the person allows one to look by the keys through the seat, then to act by a click
     # in the mark, refuses another, whose prompt an attached agent's `accept` leaves as it is, and
@@ -732,12 +531,7 @@ if runs windowed; then
     cargo build --locked --example interface
     env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        timeout -k 10 180 scripts/screen-reader-check.sh interface target/debug/examples/interface "$cooked/first" ||
-        { cat "$runtime/yuna_check.log"; exit 1; }
-    # Then the application on uwui alone, whose windowing layer serves AT-SPI itself (ADR-0397).
-    env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" \
-        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        timeout -k 10 180 scripts/screen-reader-check.sh application target/debug/examples/application ||
+        timeout -k 10 180 scripts/screen-reader-check.sh target/debug/examples/interface "$cooked/first" ||
         { cat "$runtime/yuna_check.log"; exit 1; }
     # The scene example draws the sample cooked above.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
@@ -981,39 +775,6 @@ if runs gles; then
         cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
 fi
 
-if runs web; then
-    step "uwui-render's webgpu feature, compiled for the web, and for Linux, where it adds nothing (ADR-0400)"
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features webgpu --all-targets --target wasm32-unknown-unknown -- -D warnings
-    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-render --features webgpu --all-targets -- -D warnings
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p uwui-render --features webgpu --target wasm32-unknown-unknown
-    # It reaches WebGPU through a module of JavaScript of its own: web-sys, whose WebGPU changes with
-    # its versions, is not downloaded with a page. The tree is read first, so that a failure of cargo
-    # stops the check rather than passing it.
-    uwui_render_web_dependencies=$(cargo tree --locked -p uwui-render --features webgpu -e normal \
-        --target wasm32-unknown-unknown --prefix none)
-    if grep '^web-sys ' <<< "$uwui_render_web_dependencies"; then
-        echo "uwui-render depends on web-sys on the web"
-        exit 1
-    fi
-
-    step "uwui-render's tests in Chromium without a screen, on its WebGPU on the CPU, SwiftShader (ADR-0400)"
-    # The browser is in a shell of its own (flake.nix), which this enters unless it runs there.
-    web_shell=()
-    [ -n "${SLIME_WEB:-}" ] || web_shell=(nix develop --no-update-lock-file .#web --command)
-    # The browser writes its settings and its caches in the script's folder, never in the person's.
-    mkdir "$runtime/browser"
-    "${web_shell[@]}" env -u WAYLAND_DISPLAY -u DISPLAY \
-        -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
-        HOME="$runtime/browser" TMPDIR="$runtime" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" \
-        cargo test --locked -p uwui-render --features webgpu \
-        --target wasm32-unknown-unknown --test canvas_webgpu --test drawing_webgpu
-fi
-
-if runs uwui; then
-    step "uwui's crates alone, copied out of the repository, built and tested"
-    scripts/uwui-alone.sh
-fi
-
 if runs lint || [ "$part" = docs ] || [ "$part" = --fast ]; then
     step "Documentation links"
     # Tracked and new, non-ignored Markdown files. External links are not checked: they fail for
@@ -1040,7 +801,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles, web and uwui run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, game and gles run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac

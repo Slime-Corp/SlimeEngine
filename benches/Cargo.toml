@@ -36,8 +36,6 @@ slime-look.workspace = true
 uwui = { workspace = true, features = ["test-input", "agents"] }
 # The agent that the mark names, as `editor.hierarchy.100k` shows it over the waits (ADR-0321).
 uwui-agent.workspace = true
-# uwui's reader of KDL, the notation of its documents (ADR-0241).
-uwui-kdl.workspace = true
 # The canvas that `render.canvas` fills, and the canvas's renderer, whose cost against the renderer's
 # `tests/canvas_cost.rs` measures (ADR-0139, ADR-0180).
 uwui-render.workspace = true

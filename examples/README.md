@@ -36,8 +36,7 @@ Orca on Linux and to Narrator on Windows.
 On Windows, the same commands work with the toolchain described in
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#on-windows). Each CI run on GitHub also publishes the
 examples built for Windows but `text` and `editor`, as the artifact `slime-examples-windows`, with
-uwui's desktop host's `application`, the script that measures its frames, the game
-([`games/hunnawood`](../games/hunnawood/README.md)), the cooked data they read, DXC's library
+the game ([`games/hunnawood`](../games/hunnawood/README.md)), the cooked data they read, DXC's library
 ([ADR-0066](../docs/adr/0066-shipping-dxc-beside-the-programs.md)) and the licenses of the fonts
 they embed; [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) lists them. They need neither
 a Rust toolchain nor the Visual C++ Redistributable. Run them from a terminal: started by a double

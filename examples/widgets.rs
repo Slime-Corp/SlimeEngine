@@ -68,7 +68,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use slime_app::{AppConfig, AppError, Context, InterfaceRenderer, Presentation};
+use slime_app::{AppConfig, AppError, Context, InterfaceRenderer, Presentation, uwui};
 use slime_gfx::{GfxError, Gpu, RenderTarget, TextureFormat};
 use slime_look::{Colors, Density};
 use slime_platform::{ColorScheme, Event, WindowConfig};

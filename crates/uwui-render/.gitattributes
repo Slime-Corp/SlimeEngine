@@ -1,3 +1,0 @@
-# The canvas's shader as Metal's path keeps it (tests/shader_metal.rs), compared byte for byte.
-*.metal text eol=lf
-*.metallib binary

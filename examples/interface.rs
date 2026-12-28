@@ -6,14 +6,14 @@
 //! bridge to uwui (`slime_app::InterfaceRenderer::draw`): panels
 //! with rounded corners, borders and shadows; a list of 100 000 rows that scrolls with time, of
 //! which only those that show are built, cut by its panel; buttons with their labels; a sentence of
-//! each writing system of uwui's tests, English, Arabic and Hebrew from right to left, Hindi,
+//! each writing system of `examples/texts`, English, Arabic and Hebrew from right to left, Hindi,
 //! Thai, Japanese, Chinese and emoji, its glyphs kept in the bridge's atlas; images of colors, and
 //! images of coverage drawn in a color; and, in a panel, the shapes of the image tests
 //! (`common/shapes.rs`), which the renderer draws into a target of its own each frame at the size
 //! of its element, the panel showing that target as an image that the display list names by a key,
 //! as the editor's viewport does, a translucent card over it in the same cell of a grid. Colors mix
-//! as sRGB values, as design tools mix them. The fonts are those of uwui's tests, parts of Noto
-//! fonts that hold the characters of its texts alone (`crates/uwui/tests/fonts/README.md`),
+//! as sRGB values, as design tools mix them. The fonts are parts of Noto
+//! fonts that hold the characters of those texts alone (`examples/fonts/README.md`),
 //! built into the program.
 //!
 //! It is used with the pointer and the keyboard (`docs/adr/0142-input-and-focus.md`): the buttons
@@ -87,7 +87,7 @@ use std::time::Instant;
 
 use slime_app::{
     AppConfig, AppError, Context, InterfaceImage, InterfaceRenderer, Presentation, Simulation,
-    SimulationContext,
+    SimulationContext, uwui,
 };
 use slime_assets::{AssetId, CookedAssets, ManifestWatch};
 use slime_gfx::{Gpu, RenderTarget, Texture, TextureFormat};
@@ -138,57 +138,57 @@ const DARK: AssetId = AssetId::from_u128(0x4d72297f_3eb0_4a03_87d3_3f75543e0662)
 const LIGHT: AssetId = AssetId::from_u128(0xb882b333_a611_4f74_adc7_d0a845e5cdf1);
 const KEYS: AssetId = AssetId::from_u128(0x54f39057_371c_4c06_b5d1_c20fbeaf2a46);
 
-/// The fonts of uwui's tests, built into the program so that it runs anywhere.
+/// The fonts of `examples/fonts`, built into the program so that it runs anywhere.
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../crates/uwui/tests/fonts/NotoSans.ttf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoSansArabic.ttf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoSansHebrew.ttf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoSansDevanagari.ttf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoSansThai.ttf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoSansCJKjp.otf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoSansCJKsc.otf"),
-    include_bytes!("../crates/uwui/tests/fonts/NotoColorEmoji.ttf"),
+    include_bytes!("fonts/NotoSans.ttf"),
+    include_bytes!("fonts/NotoSansArabic.ttf"),
+    include_bytes!("fonts/NotoSansHebrew.ttf"),
+    include_bytes!("fonts/NotoSansDevanagari.ttf"),
+    include_bytes!("fonts/NotoSansThai.ttf"),
+    include_bytes!("fonts/NotoSansCJKjp.otf"),
+    include_bytes!("fonts/NotoSansCJKsc.otf"),
+    include_bytes!("fonts/NotoColorEmoji.ttf"),
 ];
 
 /// Each writing system: the first sentence of its test text, its stack and its language.
 const SCRIPTS: &[(&str, [&str; 2], &str)] = &[
     (
-        include_str!("../crates/uwui/tests/texts/english.txt"),
+        include_str!("texts/english.txt"),
         ["Noto Sans", "Noto Sans"],
         "en",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/arabic.txt"),
+        include_str!("texts/arabic.txt"),
         ["Noto Sans Arabic", "Noto Sans"],
         "ar",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/hebrew.txt"),
+        include_str!("texts/hebrew.txt"),
         ["Noto Sans Hebrew", "Noto Sans"],
         "he",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/hindi.txt"),
+        include_str!("texts/hindi.txt"),
         ["Noto Sans Devanagari", "Noto Sans"],
         "hi",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/thai.txt"),
+        include_str!("texts/thai.txt"),
         ["Noto Sans Thai", "Noto Sans"],
         "th",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/japanese.txt"),
+        include_str!("texts/japanese.txt"),
         ["Noto Sans CJK JP", "Noto Sans"],
         "ja",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/chinese.txt"),
+        include_str!("texts/chinese.txt"),
         ["Noto Sans CJK SC", "Noto Sans"],
         "zh-CN",
     ),
     (
-        include_str!("../crates/uwui/tests/texts/emoji.txt"),
+        include_str!("texts/emoji.txt"),
         ["Noto Sans", "Noto Color Emoji"],
         "en",
     ),

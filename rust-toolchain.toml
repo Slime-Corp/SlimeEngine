@@ -6,8 +6,6 @@
 channel = "1.100.0"
 components = ["clippy", "rustfmt", "rust-src", "rust-analyzer"]
 # The Windows standard library, so that Linux checks also compile the code for Windows
-# (ADR-0015). On Windows, it is the native target. macOS's, so that they compile uwui's crates for
-# it too (ADR-0338). The web's, to weigh uwui in a build for the web
-# (ADR-0181, ADR-0241).
-targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin", "wasm32-unknown-unknown"]
+# (ADR-0015). On Windows, it is the native target.
+targets = ["x86_64-pc-windows-msvc"]
 profile = "minimal"

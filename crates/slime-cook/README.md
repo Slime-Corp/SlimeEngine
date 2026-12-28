@@ -116,7 +116,7 @@ the formats and the rules.
 encodes scene files, and [`slime-reflect`](../slime-reflect/README.md), which describes what
 metadata files hold; [`slime-world`](../slime-world/README.md), which reads the layout of the scene
 files that it checks; [`slime-tasks`](../slime-tasks/README.md), the engine's task pool, on which
-it encodes textures; [`uwui-kdl`](../uwui-kdl/README.md), which checks the syntax of themes. `uuid` for random
+it encodes textures; [`uwui-kdl`](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-kdl/README.md), which checks the syntax of themes. `uuid` for random
 IDs, `blake3` to derive the IDs of sub-assets and name cooked files, `png` and `zune-jpeg` to decode
 images, `block_compression` to compress textures, `gltf` to read glTF files, `bevy_mikktspace` to
 compute tangents, `glam` for their vectors, `thiserror` for its error types.

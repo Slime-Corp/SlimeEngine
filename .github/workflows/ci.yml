@@ -1,9 +1,9 @@
 # Runs the automated checks on each push to main, on each pull request,
-# and once a week on main, on Linux and on Windows (docs/adr/0015-platforms-and-ci.md), and uwui's
-# tests on macOS (docs/adr/0173-the-platforms-of-applications.md), but for a change of documentation
-# alone, which docs.yml checks. On a pull request, it calls docs.yml and compositors.yml where they are
-# needed, so that its last job, `all checks`, speaks for every check: GitHub merges nothing into main
-# without it. Actions are pinned to commit SHAs, with the release they correspond to in a comment.
+# and once a week on main, on Linux and on Windows (docs/adr/0015-platforms-and-ci.md), but for a
+# change of documentation alone, which docs.yml checks. On a pull request, it calls docs.yml and
+# compositors.yml where they are needed, so that its last job, `all checks`, speaks for every check:
+# GitHub merges nothing into main without it. Actions are pinned to commit SHAs, with the release they
+# correspond to in a comment.
 name: CI
 
 # A new push to the same branch supersedes the run in progress, the weekly run included.
@@ -75,27 +75,22 @@ jobs:
     uses: ./.github/workflows/compositors.yml
 
   # Every check, in the same Nix shell that contributors use: a local run of scripts/check.sh does
-  # what these seven jobs do together (docs/adr/0007-documentation-tooling-and-ci.md), but the
-  # headless job's clock set
-  # (docs/adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md).
+  # what these five jobs do together (docs/adr/0007-documentation-tooling-and-ci.md).
   # Each runs one part of the script, side by side, each within the owner's limit of 20 minutes
   # (docs/adr/0123-the-linux-checks-in-two-jobs.md, docs/adr/0155-the-editors-design.md,
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
   # code without running it, `headless`, the build, the tests and the runs that need neither a
   # compositor nor the sample game's zone, `windowed`, the examples and the windowed lifecycle test
-  # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`, the engine's
+  # run in headless Yuna compositors, `game`, everything that reads the zone, and `gles`, the engine's
   # drawing of uwui on wgpu's GL backend, which nothing else builds
-  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), `web`, uwui's
-  # canvas and display lists drawn with the browser's WebGPU, in a Chromium without a screen
-  # (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md), and `uwui`, uwui's
-  # crates built and tested without a file of the engine's, as they leave for their repository.
+  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md).
   check:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, headless, windowed, game, gles, web, uwui]
+        part: [lint, headless, windowed, game, gles]
     name: check (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -137,50 +132,34 @@ jobs:
           path: target/cooked/hunnawood
           key: hunnawood-cooked-${{ runner.os }}-${{ runner.arch }}-${{ steps.cooker.outputs.hash }}
       # Without the flag, an incomplete flake.lock would be completed with an unpinned revision.
-      # The headless part also sets this runner's clock to now through its passwordless sudo, to
-      # test the kernel's notice of a resume: the one check that a local run of the script does not
-      # reproduce (docs/adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md).
       - run: nix develop --no-update-lock-file --command scripts/check.sh ${{ matrix.part }}
-        env:
-          UWUI_TEST_SETS_CLOCK: ${{ matrix.part == 'headless' && '1' || '' }}
 
   # What can only be checked on Windows: running the build, the tests and the samples there. The
   # checks that do not depend on the platform (formatting, rustdoc, dependencies, links) and
-  # compiling for Windows already run in the Linux jobs. Six jobs run side by side, each within the
+  # compiling for Windows already run in the Linux jobs. Four jobs run side by side, each within the
   # owner's limit of 20 minutes (docs/adr/0081-stage-5a-the-world.md,
   # docs/adr/0104-the-build-ci-and-measurements.md,
-  # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): this one in five parts, `tests`,
-  # the debug build's tests but the renderer's and uwui's desktop host's, and its samples, `render`,
-  # the renderer's tests and those of uwui's drawing with Direct3D 12, `game`, the tests that
-  # read the sample game's zone, `host`, uwui's desktop host, on the runner's desktop too
-  # (docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
-  # and `times`, when that host's images showed, on the older Windows Server whose DXGI tells it
-  # without a graphics card (docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md);
-  # `windows-release` runs clippy and builds the programs that CI publishes.
+  # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): this one in three parts, `tests`,
+  # the debug build's tests but the renderer's, and its samples, `render`, the renderer's tests, and
+  # `game`, the tests that read the sample game's zone; `windows-release` runs clippy and builds the
+  # programs that CI publishes.
   windows:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # Each part's packages and features, which its tests and its DXC step name alike, so that
-        # cargo builds the same programs for both. uwui's desktop host has its part alone: it turns
-        # on uwui-render's feature `d3d12`, whose tests `tests` would then run, which has no time
-        # left for them.
+        # Each part's packages, which its tests and its DXC step name alike, so that cargo builds the
+        # same programs for both.
         include:
           - part: tests
-            packages: --workspace --exclude slime-render --exclude uwui-desktop
+            packages: --workspace --exclude slime-render
           - part: render
             packages: -p slime-render
           - part: game
             packages: -p hunnawood -p hunnawood-editor
-          - part: host
-            packages: -p uwui-desktop --features agents
-          - part: times
-            packages: -p uwui-desktop
-            os: windows-2022
     name: windows (${{ matrix.part }})
-    runs-on: ${{ matrix.os || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 45
     defaults:
       run:
@@ -192,10 +171,8 @@ jobs:
       # Direct3D 12 compiles shaders with the DXC that lies beside the program, as where the
       # engine's programs are shipped (docs/adr/0066-shipping-dxc-beside-the-programs.md): here,
       # beside the tests and the samples that cargo runs, each test in a directory that cargo
-      # names as it builds it (scripts/test-directories.sh). uwui's desktop host compiles no shader:
-      # its parts have none.
+      # names as it builds it (scripts/test-directories.sh).
       - name: Put DXC beside the tests and the samples
-        if: matrix.part != 'host' && matrix.part != 'times'
         run: |
           { scripts/test-directories.sh ${{ matrix.packages }} --locked; echo target/debug/examples; } |
             xargs -r -d '\n' scripts/fetch-dxc.sh
@@ -214,15 +191,6 @@ jobs:
       - name: The renderer's tests
         if: matrix.part == 'render'
         run: cargo test ${{ matrix.packages }} --locked --no-fail-fast -- --nocapture --test-threads=1
-      # uwui's canvas and display lists drawn with Direct3D 12, as uwui's desktop host has them, under
-      # Direct3D's debug layer, any message of which fails a test, and compared with the reference
-      # images (docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md). They run in this
-      # part because `tests`, where uwui-render's others run, has no time left for them. Windows'
-      # compiler makes the shader's programs again here, as in `tests`: a byte that differs from those
-      # kept fails (crates/uwui-render/tests/shaders_d3d12.rs).
-      - name: uwui's canvas and display lists on Direct3D 12
-        if: matrix.part == 'render' && !cancelled()
-        run: cargo test --locked -p uwui-render --features d3d12 --no-fail-fast -- --nocapture --test-threads=1
       - name: Headless samples
         if: matrix.part == 'tests'
         run: |
@@ -233,62 +201,6 @@ jobs:
           cargo run --locked -p slime-cook -- cook examples/assets target/cooked/examples
           cargo run --locked --example interface -- --output target/interface.png
           cargo run --locked --example widgets -- --output target/widgets.png
-      # The host's examples on the runner's desktop, a console session that DWM composes, presented
-      # by WARP: at rest, hovered by the mouse through SendInput, resized by a border, closed, their
-      # device and surface lost, an agent let in by the person's click
-      # (crates/uwui-desktop/tests/windows.rs); before them, the host's unit tests, those of its
-      # half that speaks Direct3D 12 among them, on windows of theirs. A message of Direct3D's debug
-      # layer or of DXGI's, which the machine has, fails either. The touch tests run last, alone:
-      # Windows starts its touch keyboard a second after the first touch, which then asks the window
-      # in the foreground through UI Automation, a wake of the test's next example. An input method is
-      # played through Windows' text services (crates/uwui-windowing/tests/tsf.rs), and Microsoft's
-      # Japanese one, which the machine has, types in the example.
-      # The example is read and used through UI Automation, as screen readers do (ADR-0397).
-      - name: uwui's desktop host on the runner's desktop
-        if: matrix.part == 'host'
-        run: |
-          cargo build --locked ${{ matrix.packages }} --example application --example blank
-          # The touch tests run whatever the others gave, and must be found: the step fails if
-          # any run failed, or if not two tests bear the touch tests' name.
-          failed=0
-          # The host's own, with its channel for agents, whose windowed test is below.
-          cargo test --locked ${{ matrix.packages }} || failed=1
-          # The two that write the user's clipboard, here this machine's, one after the other.
-          cargo test --locked -p uwui-windowing --lib -- --ignored --test-threads=1 the_last_copy_stays the_end_holds_up | tee "$RUNNER_TEMP/copy.out" || failed=1
-          grep -q "test result: ok. 2 passed" "$RUNNER_TEMP/copy.out" || failed=1
-          cargo test --locked -p uwui-windowing --test tsf -- --test-threads=1 || failed=1
-          cargo test --locked ${{ matrix.packages }} --test windows -- --nocapture --test-threads=1 --skip "${TOUCH:?}" || failed=1
-          cargo test --locked ${{ matrix.packages }} --test windows -- --nocapture --test-threads=1 "$TOUCH" | tee "$RUNNER_TEMP/touch.out" || failed=1
-          grep -q "test result: ok. 2 passed" "$RUNNER_TEMP/touch.out" || failed=1
-          exit "$failed"
-        # Where the runner drags an outline rather than the window, the resize test turns the
-        # window's content on for the session of this throwaway machine, whose display's scale and
-        # input method other tests change, then put back, but for the method, left among the user's. The runner injects touch
-        # and the pen, and its shell shows Snap Layouts: their tests fail rather than passing
-        # untried.
-        env:
-          UWUI_TEST_SETS_DRAG_FULL_WINDOWS: "1"
-          UWUI_TEST_SETS_SCALE: "1"
-          UWUI_TEST_SETS_INPUT_METHOD: "1"
-          UWUI_TEST_EXPECTS_TOUCH: "1"
-          UWUI_TEST_EXPECTS_SNAP_LAYOUTS: "1"
-          # What the names of both touch tests, and of no other, hold.
-          TOUCH: _through_touch_
-      # Drawn on the signal, then asked just in time: the host still draws and tells its images'
-      # times. WARP's long frames stay on the signal either way, so that this second run shows no
-      # frame drawn just in time, and would pass were the variable ignored: `pacing`'s tests hold
-      # their rules.
-      - name: The images' times that DXGI tells
-        if: matrix.part == 'times'
-        run: |
-          cargo build --locked ${{ matrix.packages }} --example application
-          cargo test --locked ${{ matrix.packages }} --test windows -- --nocapture --test-threads=1 "$TIMES" | tee "$RUNNER_TEMP/times.out"
-          UWUI_JUST_IN_TIME=1 cargo test --locked ${{ matrix.packages }} --test windows -- --nocapture --test-threads=1 "$TIMES" | tee -a "$RUNNER_TEMP/times.out"
-          # A filter that matches no test passes: both runs must have made theirs.
-          [ "$(grep -c 'test result: ok. 1 passed' "$RUNNER_TEMP/times.out")" = 2 ]
-        env:
-          TIMES: the_images_times_are_told_where_dxgi_gives_them
-          UWUI_TEST_EXPECTS_SHOWN: "1"
       # The sample game's zone, fetched from its mirror and kept between runs while its list is
       # unchanged, then cooked for the tests that read it
       # (docs/adr/0070-the-sample-games-source-assets.md).
@@ -319,146 +231,15 @@ jobs:
         if: matrix.part == 'game'
         run: cargo test ${{ matrix.packages }} --locked -- --ignored
       # An image test that fails writes the image it rendered in target/tmp (CARGO_TARGET_TMPDIR).
-      # Only these jobs can show what WARP drew, and the runner is discarded with that image. The test
-      # of the canvas's shader leaves there the programs that Windows' compiler made, when they differ
-      # from those kept (crates/uwui-render/tests/shaders_d3d12.rs): to be kept in their place.
-      - name: Publish what the tests that failed made
+      # Only these jobs can show what WARP drew, and the runner is discarded with that image.
+      - name: Publish the images of the tests that failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-test-failures-windows-${{ matrix.part }}
-          path: |
-            target/tmp/*.actual.png
-            target/tmp/*.dxbc
+          path: target/tmp/*.actual.png
           if-no-files-found: ignore
           retention-days: 14
-
-  # uwui on macOS, which it is built for and not yet supported on
-  # (docs/adr/0173-the-platforms-of-applications.md,
-  # docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md):
-  # the tests of its crates, its desktop host with its channel for agents among them; then the host's
-  # example, opened as an application on the machine's display. It draws with Metal, on the machine's paravirtual device. On
-  # macOS 26, and each week on the oldest that uwui supports, macOS 15
-  # (docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
-  # uwui-render's tests are `macos-metal`'s, below, so that each job keeps within the owner's 20 minutes.
-  # Clippy for macOS runs in the Linux `lint` job.
-  macos:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the toolchain pinned in rust-toolchain.toml
-        run: rustup toolchain install
-      # `uwui-[!r]*`: every crate of uwui's but uwui-render, whose tests of Metal, which the host turns on,
-      # refuse to run without Metal's validation: it would slow the host that the next step measures.
-      - name: Tests
-        run: cargo test -p uwui -p 'uwui-[!r]*' --features uwui-desktop/agents --locked --no-fail-fast
-      # On the example that the step above built, the same packages and features, so that nothing is
-      # built twice; one test at a time, for they share the machine's mouse.
-      - name: The application in a window
-        run: cargo test -p uwui -p 'uwui-[!r]*' --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
-      # What the display showed as a test of the windows last captured it, when the example drew, and what
-      # it wrote: some of these tests fail once in many runs, and the machine is discarded.
-      - name: Publish what the windows' tests left
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-tests-macos
-          path: |
-            target/tmp/macos-*/captured.bmp
-            target/tmp/macos-*/trace.json
-            target/tmp/macos-*/errors
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # What uwui draws with Metal (ADR-0400), checked by Metal's validation, on the same machines as
-  # `macos`: all the tests of uwui-render, then what its desktop host asks of Metal.
-  macos-metal:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event_name == 'schedule' && 'macos-15' || 'macos-26' }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the toolchain pinned in rust-toolchain.toml
-        run: rustup toolchain install
-      # uwui's canvas and display lists drawn with Metal and compared with the reference images
-      # (ADR-0400): under Metal's validation of calls, which stops the program at the first wrong one,
-      # its warnings among them, and of shaders. The validation of shaders leaves out how textures
-      # are used: in a virtual Mac on macOS 26, as this machine, it finds fault with every texture
-      # read, and gives zeros for it. The validation of calls checks that a texture read was made to
-      # be. Not captured, so that the log shows how far each image is from its reference.
-      - name: The canvas and the display lists drawn with Metal
-        env:
-          MTL_DEBUG_LAYER: 1
-          MTL_DEBUG_LAYER_WARNING_MODE: assert
-          MTL_SHADER_VALIDATION: 1
-          MTL_SHADER_VALIDATION_TEXTURE_USAGE: 0
-        run: cargo test -p uwui-render --features metal --locked --no-fail-fast -- --nocapture
-      # The host under the validation of calls, which stops the program at the first wrong one, its
-      # warnings among them: its tests without a window, then its example in a window, at rest and as it
-      # is resized, its device and its surface lost. The tests of `macos` measure the same example at
-      # rest and at the display's rate, as it runs without validation.
-      - name: The desktop host's windows drawn with Metal
-        if: ${{ !cancelled() }}
-        env:
-          MTL_DEBUG_LAYER: 1
-          MTL_DEBUG_LAYER_WARNING_MODE: assert
-        run: |
-          cargo test -p uwui-desktop --features agents --locked --lib -- --nocapture gpu::metal
-          cargo build -p uwui-desktop --features agents --locked --example application
-          cargo test -p uwui-desktop --features agents --locked --test macos -- --test-threads=1 --nocapture it_draws_again_after
-      # Apple's compiler writes again the library that the crate keeps, from the source beside it: the
-      # same bytes, for one version of Xcode, which both machines have. It runs even when a test
-      # above failed: a shader changed without its library fails them all, and this step writes the
-      # library to keep.
-      - name: The shader kept for Metal is what Apple's compiler writes
-        id: shader
-        if: ${{ !cancelled() }}
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-        run: |
-          cargo test -p uwui-render --features metal --locked --test shader_metal -- --ignored --nocapture
-          git diff --exit-code --stat -- crates/uwui-render/src/metal
-      - name: Upload the shader written again, if it changed
-        if: failure() && steps.shader.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: uwui-render-shader-metal
-          path: crates/uwui-render/src/metal/canvas.metal*
-          retention-days: 14
-
-  # What uwui draws with Metal, but in a window, on a Mac with Intel's processor: the one
-  # machine here that builds for x86_64 on macOS, and whose GPU says that it has a memory of its
-  # own, as AMD's have, so that the renderer's buffers are managed ones. It has macOS 15, the
-  # oldest that uwui supports. Metal validates the calls alone: its validation of shaders stops the
-  # program there, on a virtual GPU whose driver gives no argument encoder.
-  # One test at a time: now and then that virtual GPU makes no texture, or no view of one, which the
-  # renderer calls `OutOfMemory`, with most of its memory free. Its driver confuses objects made soon
-  # after others are let go of, from one thread too (https://github.com/athei/mtld3d/issues/477): one
-  # test at a time makes fewer of them in the same time.
-  macos-intel:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-15-intel
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the toolchain pinned in rust-toolchain.toml
-        run: rustup toolchain install
-      - name: The canvas and the display lists drawn with Metal
-        env:
-          MTL_DEBUG_LAYER: 1
-          MTL_DEBUG_LAYER_WARNING_MODE: assert
-        run: cargo test -p uwui-render --features metal --locked --no-fail-fast -- --nocapture --test-threads=1
-      - name: The desktop host's images drawn with Metal
-        if: ${{ !cancelled() }}
-        env:
-          MTL_DEBUG_LAYER: 1
-          MTL_DEBUG_LAYER_WARNING_MODE: assert
-        run: cargo test -p uwui-desktop --locked --lib -- --nocapture --test-threads=1 gpu::metal
 
   # Clippy on Windows, and the programs that CI publishes, built in release and run.
   windows-release:
@@ -515,12 +296,10 @@ jobs:
         run: |
           mkdir -p target/windows
           cp target/release/examples/{hello,headless,window,offscreen,interface,widgets,scene,world}.exe target/windows/
-          # uwui's desktop host's example, and what measures its frames on a graphics card (ADR-0341).
-          cp target/release/examples/application.exe scripts/windows-host-times.ps1 target/windows/
           # The licenses of the parts of Noto fonts that interface.exe embeds, and of Geist, Geist
           # Mono and Lucide, which widgets.exe embeds, and scene.exe, world.exe and hunnawood.exe in
-          # their dev overlay; application.exe embeds Geist and Geist Mono (ADR-0133, ADR-0150, ADR-0152).
-          cp crates/uwui/tests/fonts/*.OFL.txt crates/slime-look/look/Geist.OFL.txt crates/slime-look/look/Lucide.LICENSE.txt target/windows/
+          # their dev overlay (ADR-0133, ADR-0150, ADR-0152).
+          cp examples/fonts/*.OFL.txt crates/slime-look/look/Geist.OFL.txt crates/slime-look/look/Lucide.LICENSE.txt target/windows/
           cp target/release/hunnawood.exe target/windows/
           scripts/fetch-dxc.sh target/windows
           cargo run --locked --release -p slime-cook -- cook examples/assets target/windows/assets
@@ -549,7 +328,7 @@ jobs:
   # wait for would be required by nobody: it refuses that too.
   all:
     name: all checks
-    needs: [changes, documents, compositors, check, windows, macos, macos-metal, macos-intel, windows-release]
+    needs: [changes, documents, compositors, check, windows, windows-release]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

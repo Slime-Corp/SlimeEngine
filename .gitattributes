@@ -8,16 +8,12 @@
 *.jpg binary
 *.jpeg binary
 *.meta text eol=lf
-# The canvas's shader for Direct3D 12: its programs, which a test compares byte for byte, and the
-# HLSL that they come from, which its writer gives the same bytes on every platform.
-*.dxbc binary
-*.hlsl text eol=lf
-# The fonts of uwui's tests, which hold binary tables.
+# The fonts, which hold binary tables.
 *.ttf binary
 *.otf binary
-# The texts of uwui's tests, which the tests break into lines: a carriage return would be a
-# line break of its own.
-crates/uwui/tests/texts/*.txt text eol=lf
+# The texts of the examples, which are broken into lines: a carriage return would be a line break of
+# its own.
+examples/texts/*.txt text eol=lf
 # The list of the sample game's source assets, which scripts/fetch-assets.sh reads line by line
 # and field by field: a carriage return would end up in its last field.
 *.tsv text eol=lf
@@ -27,17 +23,14 @@ crates/uwui/tests/texts/*.txt text eol=lf
 # (docs/adr/0134-the-editors-core.md).
 *.toml text eol=lf
 *.scene text eol=lf
-# uwui's documents, in KDL (docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md):
+# The documents of the interface, in KDL (docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md):
 # a checkout keeps them as written, so that their errors name the lines that their author sees, and
-# their text, which is their cooked form, is the same on every platform. KDL's own tests are kept byte for byte: some test a carriage return or a byte order mark.
+# their text, which is their cooked form, is the same on every platform.
 *.kdl text eol=lf
-# uwui's fixtures of verdicts, which hold documents of KDL as they were read.
-crates/uwui/tests/reference/verdicts/*.txt text eol=lf
 # The layouts that the editor kept in TOML before they were KDL, kept as fixtures as it wrote them.
 crates/slime-editor/tests/reference/layouts/* text eol=lf
 # The editor's journals of earlier versions, kept as fixtures as it wrote them, LF endings included.
 crates/slime-editor/tests/reference/journals/* text eol=lf
-crates/uwui-kdl/tests/kdl-suite/** -text
 # The families' descriptions and their kept copies, which their tests compare byte for byte
 # (docs/adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md).
 crates/*/families/*.txt text eol=lf
