@@ -38,8 +38,8 @@
 //! on the tabs and on that list. The program builds the menus and the panel as their items are
 //! pressed, and forgets them as the interface closes them.
 
-use slime_color::{LinearColor, linear_to_srgb8};
 use uwui::action::{ActionKind, FieldValue, Intent};
+use uwui::color::Color;
 use uwui::declaration::{Actions, Declaration};
 use uwui::display::DisplayList;
 use uwui::host::TargetId;
@@ -120,7 +120,7 @@ const HELP: [(&str, &str); 3] = [
 /// The light's values as it starts, which its section's reset gives back.
 const LIGHT: [f64; 2] = [2.5, 12.0];
 /// The light's first color, a warm white.
-const LIGHT_COLOR: LinearColor = LinearColor::rgb(1.0, 0.72, 0.42);
+const LIGHT_COLOR: Color = Color::linear(1.0, 0.72, 0.42);
 /// The axes of the position, their prefixes and their classes.
 const AXES: [(&str, &str); 3] = [("X", "axis-x"), ("Y", "axis-y"), ("Z", "axis-z")];
 /// The accents that A goes through, by their names: the look's own first.
@@ -239,7 +239,7 @@ pub struct WidgetsPanel {
     /// The position, by its axes.
     position: [f64; 3],
     /// The light's color.
-    light_color: LinearColor,
+    light_color: Color,
     /// The items of the bar of menus, by their menus, as the last build gave them.
     bar: Vec<(ElementId, Menu)>,
     /// The layers of the menus open, and their items, by what they do.
@@ -521,7 +521,7 @@ impl WidgetsPanel {
                 }
                 (ActionKind::Committed(FieldValue::Color(color)), Some(Target::LightColor)) => {
                     self.light_color = color;
-                    let [r, g, b] = [color.r, color.g, color.b].map(linear_to_srgb8);
+                    let [r, g, b, _] = color.to_srgb8();
                     self.tell(format!("light color #{r:02x}{g:02x}{b:02x}"));
                 }
                 (ActionKind::Run(call), _) => stop |= self.command(call.name()),
@@ -856,7 +856,7 @@ struct Shown<'a> {
     query: &'a str,
     found: usize,
     position: [f64; 3],
-    light_color: LinearColor,
+    light_color: Color,
     last: &'a str,
 }
 

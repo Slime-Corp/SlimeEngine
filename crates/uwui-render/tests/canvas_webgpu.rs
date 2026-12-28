@@ -28,8 +28,8 @@ mod stand_in;
 use canvas::{FORMAT, Setup, drawn_bytes, pixel, shape};
 use interface::{Bare, Renderer, Texture, TextureFormat, TextureView, view};
 use scene::{BLUE, GREY, RED, SIZE, every_kind};
-use slime_color::LinearColor;
 use stand_in::StandIn;
+use uwui::color::Color;
 use uwui_render::Error;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasWindow, ImageId, ImageKind, ImagePart, ImageQuad, MAX_CANVAS_ITEMS,
@@ -43,7 +43,7 @@ wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
 const WHOLE: PixelRect = PixelRect::new(0.0, 0.0, SIZE as f32, SIZE as f32);
 
 /// A canvas that fills the targets with `color`.
-fn filled(color: LinearColor) -> Canvas {
+fn filled(color: Color) -> Canvas {
     let mut canvas = Canvas::new();
     canvas.draw_box(&CanvasBox {
         fill: color,
@@ -75,9 +75,9 @@ fn images(gpu: &Bare) -> [TextureView; 2] {
 }
 
 /// Whether the middle of `target` holds `color`.
-async fn holds(gpu: &Bare, target: &Texture, color: LinearColor) -> bool {
+async fn holds(gpu: &Bare, target: &Texture, color: Color) -> bool {
     let image = gpu.read_floats(target).await;
-    pixel(&image, (32, 32))[..3] == [color.r, color.g, color.b]
+    pixel(&image, (32, 32))[..3] == color.to_linear()[..3]
 }
 
 /// Without this, an error that no one hears would pass for a browser that has nothing to say.
@@ -112,7 +112,7 @@ async fn frames_submitted_one_after_the_other_keep_their_own_content_in_the_same
     let made = StandIn::new(&gpu.device());
     let mut renderer = gpu.renderer(FORMAT).expect("made");
     let targets = [(); 8].map(|()| gpu.target("own", SIZE, SIZE, FORMAT));
-    let colors = [RED, BLUE, GREY, LinearColor::WHITE];
+    let colors = [RED, BLUE, GREY, Color::WHITE];
     let mut live = 0;
     for (index, (color, target)) in colors.iter().cycle().zip(&targets).enumerate() {
         gpu.record(|frame| renderer.draw(frame, &filled(*color), &[], target))
@@ -153,15 +153,15 @@ async fn draws_into_one_target_lie_over_each_other_in_one_encoder_or_several() {
         .expect("drawn");
     let mut third = gpu.begin();
     renderer
-        .draw(&mut third, &strip(LinearColor::WHITE, 48.0), &[], &target)
+        .draw(&mut third, &strip(Color::WHITE, 48.0), &[], &target)
         .expect("drawn");
     for recording in [first, second, third] {
         gpu.submit(recording);
     }
     let image = gpu.read_floats(&target).await;
-    for (x, color) in [(8, RED), (24, BLUE), (40, GREY), (56, LinearColor::WHITE)] {
+    for (x, color) in [(8, RED), (24, BLUE), (40, GREY), (56, Color::WHITE)] {
         let [r, g, b, _] = pixel(&image, (x, 32));
-        assert_eq!([r, g, b], [color.r, color.g, color.b], "{x}");
+        assert_eq!([r, g, b], color.to_linear()[..3], "{x}");
     }
 }
 
@@ -180,9 +180,9 @@ async fn a_fresh_target_is_cleared_by_the_pass_that_draws() {
         bounds: WHOLE,
     });
     let black = [0.0, 0.0, 0.0, 1.0];
-    let grey = [GREY.r, GREY.g, GREY.b, 1.0];
+    let grey = GREY.to_linear();
     for (canvas, left, right) in [
-        (&half, [BLUE.r, BLUE.g, BLUE.b, 1.0], black),
+        (&half, BLUE.to_linear(), black),
         (&Canvas::new(), black, black),
         (&window, grey, grey),
     ] {
@@ -574,7 +574,7 @@ async fn what_is_not_the_object_that_it_should_be_is_refused_and_the_next_draw_i
         image: ImageId(0),
         part: ImagePart::WHOLE,
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     for wrong in [
@@ -652,7 +652,7 @@ async fn a_canvas_reads_the_last_of_its_images_whatever_their_number() {
             image: ImageId(count - 1),
             part: ImagePart::WHOLE,
             kind: ImageKind::Color,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
             clip: None,
         });
         // The images go by twos: an even count ends with the one of colors.

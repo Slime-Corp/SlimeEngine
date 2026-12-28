@@ -4,7 +4,7 @@
 //! document and keep the style that the interface had; a box's shadow marked covered by it where its
 //! fill and its border hide what lies under them.
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
 use uwui::style::{Dimension, StyleBuilder};
@@ -30,12 +30,12 @@ fn ui() -> (Ui, ElementId) {
 }
 
 /// The color that `hex`, six hexadecimal digits, gives in sRGB.
-fn srgb(hex: u32) -> LinearColor {
-    LinearColor::from_srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+fn srgb(hex: u32) -> Color {
+    Color::srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
 /// The fill that `id` is drawn with, as its style says after the last frame.
-fn fill(ui: &Ui, id: ElementId) -> LinearColor {
+fn fill(ui: &Ui, id: ElementId) -> Color {
     ui.style(id).expect("an element").paint.background
 }
 
@@ -152,7 +152,7 @@ fn rules_select_by_kind_class_key_state_and_ancestor_in_the_order_of_their_file(
 fn an_element_keeps_the_fields_that_its_own_style_sets_and_takes_the_rules_for_the_rest() {
     let (mut ui, root) = ui();
     let ids = build(&mut ui, root, 0, |s| {
-        s.background(LinearColor::rgba(1.0, 0.0, 0.0, 1.0))
+        s.background(Color::linear(1.0, 0.0, 0.0))
             .width(Dimension::Pixels(120.0))
     });
     ui.set_style(
@@ -162,10 +162,7 @@ fn an_element_keeps_the_fields_that_its_own_style_sets_and_takes_the_rules_for_t
     .expect("a style sheet and a theme");
     ui.frame(TargetId::MAIN);
     let style = ui.style(ids[1]).unwrap();
-    assert_eq!(
-        style.paint.background,
-        LinearColor::rgba(1.0, 0.0, 0.0, 1.0)
-    );
+    assert_eq!(style.paint.background, Color::linear(1.0, 0.0, 0.0));
     assert_eq!(style.layout.size[0], Dimension::Pixels(120.0));
     // What it leaves at its default, the rules give.
     assert_eq!(style.paint.radii, [8.0; 4]);
@@ -316,7 +313,7 @@ fn rules_apply_in_the_order_of_their_file_whatever_their_names() {
 fn an_element_whose_own_style_changes_is_styled_again() {
     let (mut ui, root) = ui();
     let ids = build(&mut ui, root, 0, |s| {
-        s.background(LinearColor::rgba(1.0, 0.0, 0.0, 1.0))
+        s.background(Color::linear(1.0, 0.0, 0.0))
     });
     ui.set_style(
         &[StyleSheet::from_text("ui.style", SHEET)],
@@ -324,7 +321,7 @@ fn an_element_whose_own_style_changes_is_styled_again() {
     )
     .expect("a style sheet and a theme");
     ui.frame(TargetId::MAIN);
-    assert_eq!(fill(&ui, ids[1]), LinearColor::rgba(1.0, 0.0, 0.0, 1.0));
+    assert_eq!(fill(&ui, ids[1]), Color::linear(1.0, 0.0, 0.0));
     // Its fill back at its default: the rules give theirs.
     build(&mut ui, root, 1, |s| s);
     let (_, stats) = ui.frame(TargetId::MAIN);
@@ -375,11 +372,11 @@ fn a_shadow_set_in_part_takes_the_defaults_of_what_it_leaves_out() {
         (plain.offset, plain.blur, plain.spread),
         ([0.0, 4.0], 18.0, 0.0)
     );
-    assert_eq!(plain.color, LinearColor::rgba(0.0, 0.0, 0.0, 0.0));
+    assert_eq!(plain.color, Color::TRANSPARENT);
 }
 
 /// The fill of a box styled by the `$fill` of `themes`, stacked.
-fn computed(themes: &[(&str, &str)]) -> Result<LinearColor, String> {
+fn computed(themes: &[(&str, &str)]) -> Result<Color, String> {
     let (mut ui, root) = ui();
     let sheet = "box {\n    select kind=Container\n    paint background=$fill\n}\n";
     let themes: Vec<Theme> = themes
@@ -397,10 +394,9 @@ fn computed(themes: &[(&str, &str)]) -> Result<LinearColor, String> {
 }
 
 /// Whether two colors are within 1/1000 on each component.
-fn near(a: LinearColor, b: LinearColor) -> bool {
-    [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)]
-        .iter()
-        .all(|(x, y)| (x - y).abs() < 1e-3)
+fn near(a: Color, b: Color) -> bool {
+    let channels = a.to_linear().into_iter().zip(b.to_linear());
+    channels.into_iter().all(|(a, b)| (a - b).abs() < 1e-3)
 }
 
 /// A theme of `colors`, values of the group `color`, one a line, and of the share `half`.
@@ -451,7 +447,7 @@ fn a_theme_s_values_name_others_and_compute_colors_in_oklch() {
         )),
     )])
     .expect("computed");
-    assert!((soft.a - 0.2).abs() < 1e-6, "{soft:?}");
+    assert!((soft.alpha() - 0.2).abs() < 1e-6, "{soft:?}");
     // A mix with a grey keeps the color's hue rather than turning through the grey's.
     let warm = computed(&[("a.theme", &theme("fill \"mix(#e8a33d, #808080, 30%)\"\n"))])
         .expect("computed")
@@ -509,7 +505,7 @@ fn a_theme_that_names_itself_a_missing_value_or_calls_wrongly_is_refused_by_its_
 fn a_shadow_is_covered_by_its_box_where_its_fill_and_its_border_are_opaque() {
     use uwui::display::Primitive;
     use uwui::style::Shadow;
-    let covered = |fill: LinearColor, border: LinearColor| {
+    let covered = |fill: Color, border: Color| {
         let mut ui = Ui::new(Fonts::new());
         ui.set_target_size(
             TargetId::MAIN,
@@ -524,7 +520,7 @@ fn a_shadow_is_covered_by_its_box_where_its_fill_and_its_border_are_opaque() {
                     .border_width(1.0)
                     .border_color(border)
                     .shadow(Some(Shadow {
-                        color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+                        color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
                         blur: 8.0,
                         ..Shadow::default()
                     }))
@@ -540,8 +536,8 @@ fn a_shadow_is_covered_by_its_box_where_its_fill_and_its_border_are_opaque() {
             })
             .expect("the panel's shadow")
     };
-    let opaque = LinearColor::rgb(0.2, 0.2, 0.2);
-    let faint = LinearColor::rgba(1.0, 1.0, 1.0, 0.1);
+    let opaque = Color::linear(0.2, 0.2, 0.2);
+    let faint = Color::linear(1.0, 1.0, 1.0).with_alpha(0.1);
     assert!(covered(opaque, opaque));
     // A translucent border, or fill, lets the shadow show under it.
     assert!(!covered(opaque, faint));

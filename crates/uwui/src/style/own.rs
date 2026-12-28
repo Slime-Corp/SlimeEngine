@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::panic::Location;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use super::{
     Align, ControlStyleDeclaration, Dimension, Display, Easing, FlexDirection,
@@ -16,7 +16,7 @@ use super::{
 };
 use crate::text::{Alignment, Direction, TextStyleDeclaration};
 use crate::theme::{
-    Color, Duration, Erased, Length, Number, Resolved, StateName, TokenKind, TokenOr, TokenValues,
+    Duration, Erased, Length, Number, Resolved, StateName, TokenKind, TokenOr, TokenValues,
 };
 
 /// What an element's code wrote of its style ([`Element::style`](crate::tree::Element::style)):
@@ -280,10 +280,10 @@ impl PartialEq for OwnStyle {
 /// ```
 /// use uwui::style::{Dimension, StyleBuilder};
 /// use uwui::tree::Element;
-/// use slime_color::LinearColor;
+/// use uwui::color::Color;
 ///
-/// let surface = LinearColor::rgba(0.1, 0.1, 0.12, 1.0);
-/// let lighter = LinearColor::rgba(0.16, 0.16, 0.18, 1.0);
+/// let surface = Color::linear(0.1, 0.1, 0.12);
+/// let lighter = Color::linear(0.16, 0.16, 0.18);
 /// let save = Element::button("Save").class("primary").style(|s| {
 ///     s.padding(12.0)
 ///         .width(Dimension::Pixels(120.0))
@@ -527,7 +527,7 @@ trait FromKind<K: TokenKind> {
     fn from_kind(value: Resolved) -> Self;
 }
 
-impl FromKind<Color> for LinearColor {
+impl FromKind<Color> for Color {
     fn from_kind(value: Resolved) -> Self {
         match value {
             Resolved::Color(color) => color,
@@ -748,10 +748,10 @@ impl<S> StyleBuilder<S> {
     setters! {
         drawing_declarations;
         /// Its box's fill.
-        background(value: LinearColor as Color) =>
+        background(value: Color as Color) =>
             StyleDeclaration::Paint(PaintStyleDeclaration::Background(value));
         /// Its border's color.
-        border_color(value: LinearColor as Color) =>
+        border_color(value: Color as Color) =>
             StyleDeclaration::Paint(PaintStyleDeclaration::Border(value));
         /// The radius of its corner at the top, where a line starts, in logical pixels.
         radius_top_start(value: f32 as Length) => StyleDeclaration::Paint(PaintStyleDeclaration::Radii(0, value));
@@ -767,20 +767,20 @@ impl<S> StyleBuilder<S> {
         /// How opaque it and what it holds are drawn, from 0 to 1.
         opacity(value: f32 as Number) => StyleDeclaration::Paint(PaintStyleDeclaration::Opacity(value));
         /// The fill that a layer's root lays over the window below it.
-        backdrop(value: LinearColor as Color) => StyleDeclaration::Paint(PaintStyleDeclaration::Backdrop(value));
+        backdrop(value: Color as Color) => StyleDeclaration::Paint(PaintStyleDeclaration::Backdrop(value));
         /// Its text's color.
-        text_color(value: LinearColor as Color) => StyleDeclaration::Text(TextLookDeclaration::Color(value));
+        text_color(value: Color as Color) => StyleDeclaration::Text(TextLookDeclaration::Color(value));
         /// The fill behind the text that a field holds selected.
-        selection_color(value: LinearColor as Color) =>
+        selection_color(value: Color as Color) =>
             StyleDeclaration::Text(TextLookDeclaration::Selection(value));
         /// The radius of its control's corners, in logical pixels.
         control_radius(value: f32 as Length) => StyleDeclaration::Control(ControlStyleDeclaration::Radius(value));
         /// Its control's track: a check box unchecked, a slider's track, a field's placeholder.
-        track_color(value: LinearColor as Color) => StyleDeclaration::Control(ControlStyleDeclaration::Track(value));
+        track_color(value: Color as Color) => StyleDeclaration::Control(ControlStyleDeclaration::Track(value));
         /// Its control's fill: a check box checked, a slider up to its value.
-        fill_color(value: LinearColor as Color) => StyleDeclaration::Control(ControlStyleDeclaration::Fill(value));
+        fill_color(value: Color as Color) => StyleDeclaration::Control(ControlStyleDeclaration::Fill(value));
         /// Its control's mark: a tick, a thumb, a chevron.
-        mark_color(value: LinearColor as Color) => StyleDeclaration::Control(ControlStyleDeclaration::Mark(value));
+        mark_color(value: Color as Color) => StyleDeclaration::Control(ControlStyleDeclaration::Mark(value));
         /// How long a change of its style takes.
         transition_duration(value: std::time::Duration as Duration) =>
             StyleDeclaration::Transition(TransitionDeclaration::Duration(value.as_secs_f32()));
@@ -870,9 +870,9 @@ mod tests {
         std::time::Duration,
     );
 
-    impl Sample for LinearColor {
+    impl Sample for Color {
         fn sample() -> Self {
-            LinearColor::WHITE
+            Color::WHITE
         }
     }
 

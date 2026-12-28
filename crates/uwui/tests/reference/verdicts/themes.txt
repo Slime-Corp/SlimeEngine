@@ -972,12 +972,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 })
-token c1 Color(LinearColor { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 })
-token c2 Color(LinearColor { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 })
-token c3 Color(LinearColor { r: 6.129726e-5, g: 0.0, b: 0.00051332446, a: 0.654902 })
-token c4 Color(LinearColor { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 })
-token c5 Color(LinearColor { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 })
+token c0 Color(Color { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 })
+token c1 Color(Color { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 })
+token c2 Color(Color { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 })
+token c3 Color(Color { r: 6.129726e-5, g: 0.0, b: 0.00051332446, a: 0.654902 })
+token c4 Color(Color { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 })
+token c5 Color(Color { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 })
 token d0 Duration(0ns)
 token d1 Duration(200.000003ms)
 token l0 Length(2.5)
@@ -986,21 +986,21 @@ token l2 Length(2.5)
 token n0 Number(0.0)
 token n1 Number(500.0)
 token n2 Number(0.08)
-token c5 Color(LinearColor { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 })
+token c5 Color(Color { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 })
 token l2 Length(2.5)
 token d1 Duration(200.000003ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 }))
+  Paint(Background(Color { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 }))
+  Paint(Background(Color { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 6.129726e-5, g: 0.0, b: 0.00051332446, a: 0.654902 }))
+  Paint(Background(Color { r: 6.129726e-5, g: 0.0, b: 0.00051332446, a: 0.654902 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 }))
+  Paint(Background(Color { r: 0.99996126, g: 1.0, b: 0.999409, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.123312, g: 0.06697496, b: 0.0, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -1242,12 +1242,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 n0 n1 n2 c5 l2 d1
 +++ read
 lacking ["l2"]
-token c0 Color(LinearColor { r: 0.048171822, g: 0.47932023, b: 0.09758736, a: 1.0 })
-token c1 Color(LinearColor { r: 0.5583405, g: 0.30054384, b: 0.4341537, a: 1.0 })
-token c2 Color(LinearColor { r: 0.0, g: 1.9409139e-5, b: 0.0, a: 1.0 })
-token c3 Color(LinearColor { r: 0.003676507, g: 0.13563335, b: 0.001517635, a: 0.5764706 })
-token c4 Color(LinearColor { r: 0.0, g: 6.612098e-8, b: 0.0, a: 1.0 })
-token c5 Color(LinearColor { r: 0.14114386, g: 0.085215196, b: 0.20911816, a: 0.966647 })
+token c0 Color(Color { r: 0.048171822, g: 0.47932023, b: 0.09758736, a: 1.0 })
+token c1 Color(Color { r: 0.5583405, g: 0.30054384, b: 0.4341537, a: 1.0 })
+token c2 Color(Color { r: 0.0, g: 1.9409139e-5, b: 0.0, a: 1.0 })
+token c3 Color(Color { r: 0.003676507, g: 0.13563335, b: 0.001517635, a: 0.5764706 })
+token c4 Color(Color { r: 0.0, g: 6.612098e-8, b: 0.0, a: 1.0 })
+token c5 Color(Color { r: 0.14114386, g: 0.085215196, b: 0.20911816, a: 0.966647 })
 token d0 Duration(200.000003ms)
 token d1 Duration(200.000003ms)
 token l0 Length(-3.0)
@@ -1255,21 +1255,21 @@ token l1 Length(-3.0)
 token n0 Number(0.5)
 token n1 Number(1.0)
 token n2 Number(0.0)
-token c5 Color(LinearColor { r: 0.14114386, g: 0.085215196, b: 0.20911816, a: 0.966647 })
+token c5 Color(Color { r: 0.14114386, g: 0.085215196, b: 0.20911816, a: 0.966647 })
 token l2 Length(0.0)
 token d1 Duration(200.000003ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.048171822, g: 0.47932023, b: 0.09758736, a: 1.0 }))
+  Paint(Background(Color { r: 0.048171822, g: 0.47932023, b: 0.09758736, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5583405, g: 0.30054384, b: 0.4341537, a: 1.0 }))
+  Paint(Background(Color { r: 0.5583405, g: 0.30054384, b: 0.4341537, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 1.9409139e-5, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 1.9409139e-5, b: 0.0, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.003676507, g: 0.13563335, b: 0.001517635, a: 0.5764706 }))
+  Paint(Background(Color { r: 0.003676507, g: 0.13563335, b: 0.001517635, a: 0.5764706 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 6.612098e-8, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 6.612098e-8, b: 0.0, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.14114386, g: 0.085215196, b: 0.20911816, a: 0.966647 }))
+  Paint(Background(Color { r: 0.14114386, g: 0.085215196, b: 0.20911816, a: 0.966647 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.2))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -1949,12 +1949,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.5149178, g: 0.6038274, b: 0.5906189, a: 1.0 })
-token c1 Color(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
-token c2 Color(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
-token c3 Color(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
-token c4 Color(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
-token c5 Color(LinearColor { r: 0.6938719, g: 0.79129803, b: 0.043735027, a: 0.10980392 })
+token c0 Color(Color { r: 0.5149178, g: 0.6038274, b: 0.5906189, a: 1.0 })
+token c1 Color(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
+token c2 Color(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
+token c3 Color(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
+token c4 Color(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 })
+token c5 Color(Color { r: 0.6938719, g: 0.79129803, b: 0.043735027, a: 0.10980392 })
 token d0 Duration(200.000003ms)
 token d1 Duration(200.000003ms)
 token l0 Length(1.0)
@@ -1963,21 +1963,21 @@ token l2 Length(2.5)
 token n0 Number(0.0)
 token n1 Number(0.08)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.6938719, g: 0.79129803, b: 0.043735027, a: 0.10980392 })
+token c5 Color(Color { r: 0.6938719, g: 0.79129803, b: 0.043735027, a: 0.10980392 })
 token l2 Length(2.5)
 token d1 Duration(200.000003ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5149178, g: 0.6038274, b: 0.5906189, a: 1.0 }))
+  Paint(Background(Color { r: 0.5149178, g: 0.6038274, b: 0.5906189, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
+  Paint(Background(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
+  Paint(Background(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
+  Paint(Background(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
+  Paint(Background(Color { r: 0.1219432, g: 0.0, b: 0.05135218, a: 0.08627451 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.6938719, g: 0.79129803, b: 0.043735027, a: 0.10980392 }))
+  Paint(Background(Color { r: 0.6938719, g: 0.79129803, b: 0.043735027, a: 0.10980392 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.2))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -2098,12 +2098,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 })
-token c1 Color(LinearColor { r: 0.12477183, g: 0.5906189, b: 0.6375967, a: 0.31764707 })
-token c2 Color(LinearColor { r: 0.26635575, g: 0.5271152, b: 0.16202924, a: 0.8509804 })
-token c3 Color(LinearColor { r: 0.028426038, g: 0.005181517, b: 0.30054384, a: 1.0 })
-token c4 Color(LinearColor { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 })
-token c5 Color(LinearColor { r: 0.23455065, g: 0.014443844, b: 0.09305898, a: 0.25490198 })
+token c0 Color(Color { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 })
+token c1 Color(Color { r: 0.12477183, g: 0.5906189, b: 0.6375967, a: 0.31764707 })
+token c2 Color(Color { r: 0.26635575, g: 0.5271152, b: 0.16202924, a: 0.8509804 })
+token c3 Color(Color { r: 0.028426038, g: 0.005181517, b: 0.30054384, a: 1.0 })
+token c4 Color(Color { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 })
+token c5 Color(Color { r: 0.23455065, g: 0.014443844, b: 0.09305898, a: 0.25490198 })
 token d0 Duration(200.000003ms)
 token d1 Duration(1.5s)
 token l0 Length(11.5)
@@ -2112,21 +2112,21 @@ token l2 Length(11.5)
 token n0 Number(0.08)
 token n1 Number(1.0)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.23455065, g: 0.014443844, b: 0.09305898, a: 0.25490198 })
+token c5 Color(Color { r: 0.23455065, g: 0.014443844, b: 0.09305898, a: 0.25490198 })
 token l2 Length(11.5)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 }))
+  Paint(Background(Color { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.12477183, g: 0.5906189, b: 0.6375967, a: 0.31764707 }))
+  Paint(Background(Color { r: 0.12477183, g: 0.5906189, b: 0.6375967, a: 0.31764707 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.26635575, g: 0.5271152, b: 0.16202924, a: 0.8509804 }))
+  Paint(Background(Color { r: 0.26635575, g: 0.5271152, b: 0.16202924, a: 0.8509804 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.028426038, g: 0.005181517, b: 0.30054384, a: 1.0 }))
+  Paint(Background(Color { r: 0.028426038, g: 0.005181517, b: 0.30054384, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 }))
+  Paint(Background(Color { r: 0.033104762, g: 0.5457246, b: 0.71569365, a: 0.9764706 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.23455065, g: 0.014443844, b: 0.09305898, a: 0.25490198 }))
+  Paint(Background(Color { r: 0.23455065, g: 0.014443844, b: 0.09305898, a: 0.25490198 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.2))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -2423,12 +2423,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
-token c1 Color(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
-token c2 Color(LinearColor { r: 0.1682694, g: 0.17788841, b: 0.3467041, a: 0.654902 })
-token c3 Color(LinearColor { r: 1.0, g: 0.001517635, b: 0.5840785, a: 1.0 })
-token c4 Color(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
-token c5 Color(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
+token c0 Color(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
+token c1 Color(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
+token c2 Color(Color { r: 0.1682694, g: 0.17788841, b: 0.3467041, a: 0.654902 })
+token c3 Color(Color { r: 1.0, g: 0.001517635, b: 0.5840785, a: 1.0 })
+token c4 Color(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
+token c5 Color(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
 token d0 Duration(1.5s)
 token d1 Duration(1.5s)
 token l0 Length(1.0)
@@ -2437,21 +2437,21 @@ token l2 Length(0.0)
 token n0 Number(0.08)
 token n1 Number(1.0)
 token n2 Number(0.0)
-token c5 Color(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
+token c5 Color(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 })
 token l2 Length(0.0)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1682694, g: 0.17788841, b: 0.3467041, a: 0.654902 }))
+  Paint(Background(Color { r: 0.1682694, g: 0.17788841, b: 0.3467041, a: 0.654902 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.001517635, b: 0.5840785, a: 1.0 }))
+  Paint(Background(Color { r: 1.0, g: 0.001517635, b: 0.5840785, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.16826926, g: 0.17788842, b: 0.34670407, a: 0.19999999 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(1.5))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -2810,12 +2810,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
-token c1 Color(LinearColor { r: 1.0, g: 0.9999823, b: 0.99985325, a: 0.14509805 })
-token c2 Color(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
-token c3 Color(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
-token c4 Color(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
-token c5 Color(LinearColor { r: 0.0001571441, g: 0.0, b: 0.0, a: 0.78431374 })
+token c0 Color(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
+token c1 Color(Color { r: 1.0, g: 0.9999823, b: 0.99985325, a: 0.14509805 })
+token c2 Color(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
+token c3 Color(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
+token c4 Color(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 })
+token c5 Color(Color { r: 0.0001571441, g: 0.0, b: 0.0, a: 0.78431374 })
 token d0 Duration(1.5s)
 token d1 Duration(1.5s)
 token l0 Length(12.0)
@@ -2824,21 +2824,21 @@ token l2 Length(2.5)
 token n0 Number(0.08)
 token n1 Number(0.08)
 token n2 Number(1.0)
-token c5 Color(LinearColor { r: 0.0001571441, g: 0.0, b: 0.0, a: 0.78431374 })
+token c5 Color(Color { r: 0.0001571441, g: 0.0, b: 0.0, a: 0.78431374 })
 token l2 Length(2.5)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
+  Paint(Background(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.9999823, b: 0.99985325, a: 0.14509805 }))
+  Paint(Background(Color { r: 1.0, g: 0.9999823, b: 0.99985325, a: 0.14509805 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
+  Paint(Background(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
+  Paint(Background(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
+  Paint(Background(Color { r: 0.62396044, g: 0.2422812, b: 0.009134057, a: 0.14509805 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0001571441, g: 0.0, b: 0.0, a: 0.78431374 }))
+  Paint(Background(Color { r: 0.0001571441, g: 0.0, b: 0.0, a: 0.78431374 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(1.5))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -3035,12 +3035,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.10224175, g: 0.68668544, b: 0.87962234, a: 1.0 })
-token c1 Color(LinearColor { r: 0.0, g: 2.1753423e-5, b: 0.0, a: 0.7490196 })
-token c2 Color(LinearColor { r: 0.034339808, g: 0.005181517, b: 0.1412633, a: 1.0 })
-token c3 Color(LinearColor { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 })
-token c4 Color(LinearColor { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 })
-token c5 Color(LinearColor { r: 0.09989874, g: 0.013702081, b: 0.45641106, a: 1.0 })
+token c0 Color(Color { r: 0.10224175, g: 0.68668544, b: 0.87962234, a: 1.0 })
+token c1 Color(Color { r: 0.0, g: 2.1753423e-5, b: 0.0, a: 0.7490196 })
+token c2 Color(Color { r: 0.034339808, g: 0.005181517, b: 0.1412633, a: 1.0 })
+token c3 Color(Color { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 })
+token c4 Color(Color { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 })
+token c5 Color(Color { r: 0.09989874, g: 0.013702081, b: 0.45641106, a: 1.0 })
 token d0 Duration(119.999997ms)
 token d1 Duration(1.5s)
 token l0 Length(1.0)
@@ -3049,21 +3049,21 @@ token l2 Length(11.5)
 token n0 Number(0.0)
 token n1 Number(500.0)
 token n2 Number(0.5)
-token c5 Color(LinearColor { r: 0.09989874, g: 0.013702081, b: 0.45641106, a: 1.0 })
+token c5 Color(Color { r: 0.09989874, g: 0.013702081, b: 0.45641106, a: 1.0 })
 token l2 Length(11.5)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.10224175, g: 0.68668544, b: 0.87962234, a: 1.0 }))
+  Paint(Background(Color { r: 0.10224175, g: 0.68668544, b: 0.87962234, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 2.1753423e-5, b: 0.0, a: 0.7490196 }))
+  Paint(Background(Color { r: 0.0, g: 2.1753423e-5, b: 0.0, a: 0.7490196 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.034339808, g: 0.005181517, b: 0.1412633, a: 1.0 }))
+  Paint(Background(Color { r: 0.034339808, g: 0.005181517, b: 0.1412633, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 }))
+  Paint(Background(Color { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 }))
+  Paint(Background(Color { r: 0.18782076, g: 0.008023192, b: 0.001517635, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.09989874, g: 0.013702081, b: 0.45641106, a: 1.0 }))
+  Paint(Background(Color { r: 0.09989874, g: 0.013702081, b: 0.45641106, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -3187,12 +3187,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.07036011, g: 0.9301109, b: 0.13843162, a: 0.101960786 })
-token c1 Color(LinearColor { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 })
-token c2 Color(LinearColor { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 })
-token c3 Color(LinearColor { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 })
-token c4 Color(LinearColor { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 })
-token c5 Color(LinearColor { r: 0.5149178, g: 0.001214108, b: 0.30946895, a: 1.0 })
+token c0 Color(Color { r: 0.07036011, g: 0.9301109, b: 0.13843162, a: 0.101960786 })
+token c1 Color(Color { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 })
+token c2 Color(Color { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 })
+token c3 Color(Color { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 })
+token c4 Color(Color { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 })
+token c5 Color(Color { r: 0.5149178, g: 0.001214108, b: 0.30946895, a: 1.0 })
 token d0 Duration(0ns)
 token d1 Duration(119.999997ms)
 token l0 Length(12.0)
@@ -3201,21 +3201,21 @@ token l2 Length(2.5)
 token n0 Number(0.0)
 token n1 Number(1.0)
 token n2 Number(1.0)
-token c5 Color(LinearColor { r: 0.5149178, g: 0.001214108, b: 0.30946895, a: 1.0 })
+token c5 Color(Color { r: 0.5149178, g: 0.001214108, b: 0.30946895, a: 1.0 })
 token l2 Length(2.5)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.07036011, g: 0.9301109, b: 0.13843162, a: 0.101960786 }))
+  Paint(Background(Color { r: 0.07036011, g: 0.9301109, b: 0.13843162, a: 0.101960786 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 }))
+  Paint(Background(Color { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 }))
+  Paint(Background(Color { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 }))
+  Paint(Background(Color { r: 0.052860655, g: 0.027320892, b: 0.013702081, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 }))
+  Paint(Background(Color { r: 0.008023192, g: 0.45641106, b: 0.7304609, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5149178, g: 0.001214108, b: 0.30946895, a: 1.0 }))
+  Paint(Background(Color { r: 0.5149178, g: 0.001214108, b: 0.30946895, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -3475,12 +3475,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
-token c1 Color(LinearColor { r: 0.5501711, g: 0.89831734, b: 0.5756962, a: 1.0 })
-token c2 Color(LinearColor { r: 0.07618539, g: 0.49693304, b: 0.2917707, a: 1.0 })
-token c3 Color(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
-token c4 Color(LinearColor { r: 0.038204096, g: 0.48515028, b: 0.5209955, a: 1.0 })
-token c5 Color(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
+token c0 Color(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
+token c1 Color(Color { r: 0.5501711, g: 0.89831734, b: 0.5756962, a: 1.0 })
+token c2 Color(Color { r: 0.07618539, g: 0.49693304, b: 0.2917707, a: 1.0 })
+token c3 Color(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
+token c4 Color(Color { r: 0.038204096, g: 0.48515028, b: 0.5209955, a: 1.0 })
+token c5 Color(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
 token d0 Duration(0ns)
 token d1 Duration(0ns)
 token l0 Length(11.5)
@@ -3489,21 +3489,21 @@ token l2 Length(11.5)
 token n0 Number(1.0)
 token n1 Number(0.5)
 token n2 Number(0.08)
-token c5 Color(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
+token c5 Color(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 })
 token l2 Length(11.5)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 }))
+  Paint(Background(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5501711, g: 0.89831734, b: 0.5756962, a: 1.0 }))
+  Paint(Background(Color { r: 0.5501711, g: 0.89831734, b: 0.5756962, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.07618539, g: 0.49693304, b: 0.2917707, a: 1.0 }))
+  Paint(Background(Color { r: 0.07618539, g: 0.49693304, b: 0.2917707, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 }))
+  Paint(Background(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.038204096, g: 0.48515028, b: 0.5209955, a: 1.0 }))
+  Paint(Background(Color { r: 0.038204096, g: 0.48515028, b: 0.5209955, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 }))
+  Paint(Background(Color { r: 0.6245864, g: 1.0, b: 0.6518501, a: 0.5 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -3723,12 +3723,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 })
-token c1 Color(LinearColor { r: 0.000303527, g: 0.21586053, b: 0.32777813, a: 0.6431373 })
-token c2 Color(LinearColor { r: 0.02121901, g: 0.19461781, b: 0.50888145, a: 0.047058824 })
-token c3 Color(LinearColor { r: 0.001214108, g: 0.5457246, b: 0.4072403, a: 1.0 })
-token c4 Color(LinearColor { r: 0.92158204, g: 0.26635566, b: 0.67954254, a: 1.0 })
-token c5 Color(LinearColor { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 })
+token c0 Color(Color { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 })
+token c1 Color(Color { r: 0.000303527, g: 0.21586053, b: 0.32777813, a: 0.6431373 })
+token c2 Color(Color { r: 0.02121901, g: 0.19461781, b: 0.50888145, a: 0.047058824 })
+token c3 Color(Color { r: 0.001214108, g: 0.5457246, b: 0.4072403, a: 1.0 })
+token c4 Color(Color { r: 0.92158204, g: 0.26635566, b: 0.67954254, a: 1.0 })
+token c5 Color(Color { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 })
 token d0 Duration(0ns)
 token d1 Duration(0ns)
 token l0 Length(2.5)
@@ -3737,21 +3737,21 @@ token l2 Length(-3.0)
 token n0 Number(500.0)
 token n1 Number(1.0)
 token n2 Number(0.5)
-token c5 Color(LinearColor { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 })
+token c5 Color(Color { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 })
 token l2 Length(-3.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 }))
+  Paint(Background(Color { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.000303527, g: 0.21586053, b: 0.32777813, a: 0.6431373 }))
+  Paint(Background(Color { r: 0.000303527, g: 0.21586053, b: 0.32777813, a: 0.6431373 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.02121901, g: 0.19461781, b: 0.50888145, a: 0.047058824 }))
+  Paint(Background(Color { r: 0.02121901, g: 0.19461781, b: 0.50888145, a: 0.047058824 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.001214108, g: 0.5457246, b: 0.4072403, a: 1.0 }))
+  Paint(Background(Color { r: 0.001214108, g: 0.5457246, b: 0.4072403, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.92158204, g: 0.26635566, b: 0.67954254, a: 1.0 }))
+  Paint(Background(Color { r: 0.92158204, g: 0.26635566, b: 0.67954254, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 }))
+  Paint(Background(Color { r: 0.18116423, g: 0.056128494, b: 0.6038274, a: 0.39215687 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -4004,12 +4004,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.4341537, g: 0.65837485, b: 0.0033465356, a: 0.70980394 })
-token c1 Color(LinearColor { r: 0.0, g: 0.5229492, b: 0.31819016, a: 1.0 })
-token c2 Color(LinearColor { r: 0.5711249, g: 0.15896086, b: 0.34191445, a: 1.0 })
-token c3 Color(LinearColor { r: 0.02415763, g: 0.4072403, b: 0.25415218, a: 1.0 })
-token c4 Color(LinearColor { r: 0.046665452, g: 0.9822507, b: 0.30946875, a: 0.35 })
-token c5 Color(LinearColor { r: 1.0, g: 0.07227186, b: 0.019382361, a: 1.0 })
+token c0 Color(Color { r: 0.4341537, g: 0.65837485, b: 0.0033465356, a: 0.70980394 })
+token c1 Color(Color { r: 0.0, g: 0.5229492, b: 0.31819016, a: 1.0 })
+token c2 Color(Color { r: 0.5711249, g: 0.15896086, b: 0.34191445, a: 1.0 })
+token c3 Color(Color { r: 0.02415763, g: 0.4072403, b: 0.25415218, a: 1.0 })
+token c4 Color(Color { r: 0.046665452, g: 0.9822507, b: 0.30946875, a: 0.35 })
+token c5 Color(Color { r: 1.0, g: 0.07227186, b: 0.019382361, a: 1.0 })
 token d0 Duration(0ns)
 token d1 Duration(1.5s)
 token l0 Length(12.0)
@@ -4018,21 +4018,21 @@ token l2 Length(12.0)
 token n0 Number(0.08)
 token n1 Number(1.0)
 token n2 Number(0.08)
-token c5 Color(LinearColor { r: 1.0, g: 0.07227186, b: 0.019382361, a: 1.0 })
+token c5 Color(Color { r: 1.0, g: 0.07227186, b: 0.019382361, a: 1.0 })
 token l2 Length(12.0)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.4341537, g: 0.65837485, b: 0.0033465356, a: 0.70980394 }))
+  Paint(Background(Color { r: 0.4341537, g: 0.65837485, b: 0.0033465356, a: 0.70980394 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.5229492, b: 0.31819016, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.5229492, b: 0.31819016, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5711249, g: 0.15896086, b: 0.34191445, a: 1.0 }))
+  Paint(Background(Color { r: 0.5711249, g: 0.15896086, b: 0.34191445, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.02415763, g: 0.4072403, b: 0.25415218, a: 1.0 }))
+  Paint(Background(Color { r: 0.02415763, g: 0.4072403, b: 0.25415218, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.046665452, g: 0.9822507, b: 0.30946875, a: 0.35 }))
+  Paint(Background(Color { r: 0.046665452, g: 0.9822507, b: 0.30946875, a: 0.35 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.07227186, b: 0.019382361, a: 1.0 }))
+  Paint(Background(Color { r: 1.0, g: 0.07227186, b: 0.019382361, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -4167,12 +4167,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.22322798, g: 0.25415218, b: 0.17464739, a: 1.0 })
-token c1 Color(LinearColor { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 })
-token c2 Color(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
-token c3 Color(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
-token c4 Color(LinearColor { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 })
-token c5 Color(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
+token c0 Color(Color { r: 0.22322798, g: 0.25415218, b: 0.17464739, a: 1.0 })
+token c1 Color(Color { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 })
+token c2 Color(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
+token c3 Color(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
+token c4 Color(Color { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 })
+token c5 Color(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
 token d0 Duration(119.999997ms)
 token d1 Duration(119.999997ms)
 token l0 Length(0.0)
@@ -4181,21 +4181,21 @@ token l2 Length(0.0)
 token n0 Number(1.0)
 token n1 Number(500.0)
 token n2 Number(0.08)
-token c5 Color(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
+token c5 Color(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 })
 token l2 Length(0.0)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.22322798, g: 0.25415218, b: 0.17464739, a: 1.0 }))
+  Paint(Background(Color { r: 0.22322798, g: 0.25415218, b: 0.17464739, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 }))
+  Paint(Background(Color { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 }))
+  Paint(Background(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 }))
+  Paint(Background(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 }))
+  Paint(Background(Color { r: 0.24620143, g: 0.30946895, b: 0.6583748, a: 0.9647059 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 }))
+  Paint(Background(Color { r: 0.24620138, g: 0.309469, b: 0.6583745, a: 0.9647059 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -4496,12 +4496,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
-token c1 Color(LinearColor { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 })
-token c2 Color(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
-token c3 Color(LinearColor { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 })
-token c4 Color(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
-token c5 Color(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
+token c0 Color(Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+token c1 Color(Color { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 })
+token c2 Color(Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+token c3 Color(Color { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 })
+token c4 Color(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
+token c5 Color(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
 token d0 Duration(0ns)
 token d1 Duration(0ns)
 token l0 Length(1.0)
@@ -4510,21 +4510,21 @@ token l2 Length(12.0)
 token n0 Number(500.0)
 token n1 Number(1.0)
 token n2 Number(0.0)
-token c5 Color(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
+token c5 Color(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
 token l2 Length(12.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 }))
+  Paint(Background(Color { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 }))
+  Paint(Background(Color { r: 0.042874992, g: 0.042875003, b: 0.042875, a: 0.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -4948,12 +4948,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 })
-token c1 Color(LinearColor { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 })
-token c2 Color(LinearColor { r: 0.83076996, g: 0.20863685, b: 0.4125427, a: 1.0 })
-token c3 Color(LinearColor { r: 0.0, g: 0.12272148, b: 0.31415612, a: 1.0 })
-token c4 Color(LinearColor { r: 0.20863685, g: 0.5209957, b: 0.31398875, a: 0.02745098 })
-token c5 Color(LinearColor { r: 0.165063, g: 0.016516585, b: 0.034136225, a: 0.6313726 })
+token c0 Color(Color { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 })
+token c1 Color(Color { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 })
+token c2 Color(Color { r: 0.83076996, g: 0.20863685, b: 0.4125427, a: 1.0 })
+token c3 Color(Color { r: 0.0, g: 0.12272148, b: 0.31415612, a: 1.0 })
+token c4 Color(Color { r: 0.20863685, g: 0.5209957, b: 0.31398875, a: 0.02745098 })
+token c5 Color(Color { r: 0.165063, g: 0.016516585, b: 0.034136225, a: 0.6313726 })
 token d0 Duration(0ns)
 token d1 Duration(0ns)
 token l0 Length(12.0)
@@ -4962,21 +4962,21 @@ token l2 Length(0.0)
 token n0 Number(0.5)
 token n1 Number(1.0)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.165063, g: 0.016516585, b: 0.034136225, a: 0.6313726 })
+token c5 Color(Color { r: 0.165063, g: 0.016516585, b: 0.034136225, a: 0.6313726 })
 token l2 Length(0.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 }))
+  Paint(Background(Color { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 }))
+  Paint(Background(Color { r: 0.15896086, g: 0.8879232, b: 0.63759696, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.83076996, g: 0.20863685, b: 0.4125427, a: 1.0 }))
+  Paint(Background(Color { r: 0.83076996, g: 0.20863685, b: 0.4125427, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.12272148, b: 0.31415612, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.12272148, b: 0.31415612, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.20863685, g: 0.5209957, b: 0.31398875, a: 0.02745098 }))
+  Paint(Background(Color { r: 0.20863685, g: 0.5209957, b: 0.31398875, a: 0.02745098 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.165063, g: 0.016516585, b: 0.034136225, a: 0.6313726 }))
+  Paint(Background(Color { r: 0.165063, g: 0.016516585, b: 0.034136225, a: 0.6313726 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -5107,12 +5107,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
-token c1 Color(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
-token c2 Color(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
-token c3 Color(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
-token c4 Color(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
-token c5 Color(LinearColor { r: 0.010960094, g: 0.7681513, b: 0.13286833, a: 1.0 })
+token c0 Color(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
+token c1 Color(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
+token c2 Color(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
+token c3 Color(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
+token c4 Color(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 })
+token c5 Color(Color { r: 0.010960094, g: 0.7681513, b: 0.13286833, a: 1.0 })
 token d0 Duration(0ns)
 token d1 Duration(0ns)
 token l0 Length(2.5)
@@ -5121,21 +5121,21 @@ token l2 Length(2.5)
 token n0 Number(500.0)
 token n1 Number(1.0)
 token n2 Number(0.5)
-token c5 Color(LinearColor { r: 0.010960094, g: 0.7681513, b: 0.13286833, a: 1.0 })
+token c5 Color(Color { r: 0.010960094, g: 0.7681513, b: 0.13286833, a: 1.0 })
 token l2 Length(2.5)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
+  Paint(Background(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
+  Paint(Background(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
+  Paint(Background(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
+  Paint(Background(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
+  Paint(Background(Color { r: 0.8713672, g: 0.05448028, b: 0.009721218, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.010960094, g: 0.7681513, b: 0.13286833, a: 1.0 }))
+  Paint(Background(Color { r: 0.010960094, g: 0.7681513, b: 0.13286833, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -5992,11 +5992,11 @@ uses_n2 {
 c0 c1 c2 c3 c4 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking ["c5"]
-token c0 Color(LinearColor { r: 0.3662527, g: 0.02121901, b: 0.006512091, a: 1.0 })
-token c1 Color(LinearColor { r: 0.9998704, g: 1.0, b: 0.99965614, a: 0.9764706 })
-token c2 Color(LinearColor { r: 0.09989874, g: 0.27889434, b: 0.15292616, a: 0.19999999 })
-token c3 Color(LinearColor { r: 1.0, g: 0.34339476, b: 0.7454139, a: 0.35 })
-token c4 Color(LinearColor { r: 1.0, g: 0.99996984, b: 0.9999417, a: 1.0 })
+token c0 Color(Color { r: 0.3662527, g: 0.02121901, b: 0.006512091, a: 1.0 })
+token c1 Color(Color { r: 0.9998704, g: 1.0, b: 0.99965614, a: 0.9764706 })
+token c2 Color(Color { r: 0.09989874, g: 0.27889434, b: 0.15292616, a: 0.19999999 })
+token c3 Color(Color { r: 1.0, g: 0.34339476, b: 0.7454139, a: 0.35 })
+token c4 Color(Color { r: 1.0, g: 0.99996984, b: 0.9999417, a: 1.0 })
 token d0 Duration(1.5s)
 token d1 Duration(1.5s)
 token l0 Length(1.0)
@@ -6005,19 +6005,19 @@ token l2 Length(0.0)
 token n0 Number(0.08)
 token n1 Number(0.08)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+token c5 Color(Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
 token l2 Length(0.0)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.3662527, g: 0.02121901, b: 0.006512091, a: 1.0 }))
+  Paint(Background(Color { r: 0.3662527, g: 0.02121901, b: 0.006512091, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.9998704, g: 1.0, b: 0.99965614, a: 0.9764706 }))
+  Paint(Background(Color { r: 0.9998704, g: 1.0, b: 0.99965614, a: 0.9764706 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.09989874, g: 0.27889434, b: 0.15292616, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.09989874, g: 0.27889434, b: 0.15292616, a: 0.19999999 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.34339476, b: 0.7454139, a: 0.35 }))
+  Paint(Background(Color { r: 1.0, g: 0.34339476, b: 0.7454139, a: 0.35 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.99996984, b: 0.9999417, a: 1.0 }))
+  Paint(Background(Color { r: 1.0, g: 0.99996984, b: 0.9999417, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(1.5))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -6734,12 +6734,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 })
-token c1 Color(LinearColor { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 })
-token c2 Color(LinearColor { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 })
-token c3 Color(LinearColor { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 })
-token c4 Color(LinearColor { r: 1.0, g: 0.99997103, b: 0.9999335, a: 0.19999999 })
-token c5 Color(LinearColor { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 })
+token c0 Color(Color { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 })
+token c1 Color(Color { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 })
+token c2 Color(Color { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 })
+token c3 Color(Color { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 })
+token c4 Color(Color { r: 1.0, g: 0.99997103, b: 0.9999335, a: 0.19999999 })
+token c5 Color(Color { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 })
 token d0 Duration(119.999997ms)
 token d1 Duration(119.999997ms)
 token l0 Length(12.0)
@@ -6748,21 +6748,21 @@ token l2 Length(12.0)
 token n0 Number(500.0)
 token n1 Number(1.0)
 token n2 Number(1.0)
-token c5 Color(LinearColor { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 })
+token c5 Color(Color { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 })
 token l2 Length(12.0)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 }))
+  Paint(Background(Color { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 }))
+  Paint(Background(Color { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 }))
+  Paint(Background(Color { r: 0.8549927, g: 0.07036011, b: 0.0056053917, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 }))
+  Paint(Background(Color { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.99997103, b: 0.9999335, a: 0.19999999 }))
+  Paint(Background(Color { r: 1.0, g: 0.99997103, b: 0.9999335, a: 0.19999999 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 }))
+  Paint(Background(Color { r: 0.000303527, g: 0.027320892, b: 0.701102, a: 0.60784316 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -7102,12 +7102,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 })
-token c1 Color(LinearColor { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 })
-token c2 Color(LinearColor { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 })
-token c3 Color(LinearColor { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 })
-token c4 Color(LinearColor { r: 1.0, g: 0.9999849, b: 0.99983764, a: 0.0 })
-token c5 Color(LinearColor { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 })
+token c0 Color(Color { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 })
+token c1 Color(Color { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 })
+token c2 Color(Color { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 })
+token c3 Color(Color { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 })
+token c4 Color(Color { r: 1.0, g: 0.9999849, b: 0.99983764, a: 0.0 })
+token c5 Color(Color { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 })
 token d0 Duration(0ns)
 token d1 Duration(200.000003ms)
 token l0 Length(11.5)
@@ -7116,21 +7116,21 @@ token l2 Length(12.0)
 token n0 Number(0.0)
 token n1 Number(0.08)
 token n2 Number(0.08)
-token c5 Color(LinearColor { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 })
+token c5 Color(Color { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 })
 token l2 Length(12.0)
 token d1 Duration(200.000003ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 }))
+  Paint(Background(Color { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 }))
+  Paint(Background(Color { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 }))
+  Paint(Background(Color { r: 0.7529423, g: 0.31854683, b: 0.009721218, a: 0.3764706 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 }))
+  Paint(Background(Color { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 1.0, g: 0.9999849, b: 0.99983764, a: 0.0 }))
+  Paint(Background(Color { r: 1.0, g: 0.9999849, b: 0.99983764, a: 0.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 }))
+  Paint(Background(Color { r: 0.084376216, g: 0.000910581, b: 0.10702311, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -7410,33 +7410,33 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 l0 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking ["d1"]
-token c0 Color(LinearColor { r: 0.010025218, g: 0.012128923, b: 0.009807632, a: 1.0 })
-token c1 Color(LinearColor { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 })
-token c2 Color(LinearColor { r: 0.0, g: 2.3746052e-5, b: 0.0, a: 1.0 })
-token c3 Color(LinearColor { r: 0.14702728, g: 0.9734455, b: 0.62396044, a: 1.0 })
-token c4 Color(LinearColor { r: 0.06301003, g: 0.004024717, b: 0.15592647, a: 0.18431373 })
-token c5 Color(LinearColor { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 })
+token c0 Color(Color { r: 0.010025218, g: 0.012128923, b: 0.009807632, a: 1.0 })
+token c1 Color(Color { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 })
+token c2 Color(Color { r: 0.0, g: 2.3746052e-5, b: 0.0, a: 1.0 })
+token c3 Color(Color { r: 0.14702728, g: 0.9734455, b: 0.62396044, a: 1.0 })
+token c4 Color(Color { r: 0.06301003, g: 0.004024717, b: 0.15592647, a: 0.18431373 })
+token c5 Color(Color { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 })
 token d0 Duration(0ns)
 token l0 Length(12.0)
 token l2 Length(1.0)
 token n0 Number(0.08)
 token n1 Number(1.0)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 })
+token c5 Color(Color { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 })
 token l2 Length(1.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.010025218, g: 0.012128923, b: 0.009807632, a: 1.0 }))
+  Paint(Background(Color { r: 0.010025218, g: 0.012128923, b: 0.009807632, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 }))
+  Paint(Background(Color { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 2.3746052e-5, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 2.3746052e-5, b: 0.0, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.14702728, g: 0.9734455, b: 0.62396044, a: 1.0 }))
+  Paint(Background(Color { r: 0.14702728, g: 0.9734455, b: 0.62396044, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.06301003, g: 0.004024717, b: 0.15592647, a: 0.18431373 }))
+  Paint(Background(Color { r: 0.06301003, g: 0.004024717, b: 0.15592647, a: 0.18431373 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 }))
+  Paint(Background(Color { r: 0.7835379, g: 0.17464739, b: 0.33245158, a: 0.08 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -7643,26 +7643,26 @@ uses_n2 {
 c2 c3 c4 c5 d0 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking ["d1"]
-token c2 Color(LinearColor { r: 0.6104956, g: 0.49693304, b: 0.002731743, a: 1.0 })
-token c3 Color(LinearColor { r: 0.0047769533, g: 0.010960094, b: 0.27049786, a: 0.44313726 })
-token c4 Color(LinearColor { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 })
-token c5 Color(LinearColor { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 })
+token c2 Color(Color { r: 0.6104956, g: 0.49693304, b: 0.002731743, a: 1.0 })
+token c3 Color(Color { r: 0.0047769533, g: 0.010960094, b: 0.27049786, a: 0.44313726 })
+token c4 Color(Color { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 })
+token c5 Color(Color { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 })
 token d0 Duration(200.000003ms)
 token l2 Length(1.0)
 token n0 Number(500.0)
 token n1 Number(0.08)
 token n2 Number(1.0)
-token c5 Color(LinearColor { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 })
+token c5 Color(Color { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 })
 token l2 Length(1.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.6104956, g: 0.49693304, b: 0.002731743, a: 1.0 }))
+  Paint(Background(Color { r: 0.6104956, g: 0.49693304, b: 0.002731743, a: 1.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0047769533, g: 0.010960094, b: 0.27049786, a: 0.44313726 }))
+  Paint(Background(Color { r: 0.0047769533, g: 0.010960094, b: 0.27049786, a: 0.44313726 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 }))
+  Paint(Background(Color { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 }))
+  Paint(Background(Color { r: 0.001821162, g: 0.1274377, b: 0.74540436, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.2))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -7885,12 +7885,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.0033465356, g: 0.0021246888, b: 0.10461649, a: 0.9490196 })
-token c1 Color(LinearColor { r: 0.0, g: 0.16840634, b: 0.035876714, a: 1.0 })
-token c2 Color(LinearColor { r: 0.5972019, g: 0.3467041, b: 0.18116423, a: 0.49803922 })
-token c3 Color(LinearColor { r: 0.0, g: 0.0, b: 0.00035949168, a: 188.85883 })
-token c4 Color(LinearColor { r: 0.026806222, g: 0.0045706294, b: 0.16960683, a: 0.225 })
-token c5 Color(LinearColor { r: 6.765621e-5, g: 0.0, b: 0.0005003269, a: 0.7176471 })
+token c0 Color(Color { r: 0.0033465356, g: 0.0021246888, b: 0.10461649, a: 0.9490196 })
+token c1 Color(Color { r: 0.0, g: 0.16840634, b: 0.035876714, a: 1.0 })
+token c2 Color(Color { r: 0.5972019, g: 0.3467041, b: 0.18116423, a: 0.49803922 })
+token c3 Color(Color { r: 0.0, g: 0.0, b: 0.00035949168, a: 188.85883 })
+token c4 Color(Color { r: 0.026806222, g: 0.0045706294, b: 0.16960683, a: 0.225 })
+token c5 Color(Color { r: 6.765621e-5, g: 0.0, b: 0.0005003269, a: 0.7176471 })
 token d0 Duration(200.000003ms)
 token d1 Duration(200.000003ms)
 token l0 Length(0.0)
@@ -7899,21 +7899,21 @@ token l2 Length(0.0)
 token n0 Number(1.0)
 token n1 Number(500.0)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 6.765621e-5, g: 0.0, b: 0.0005003269, a: 0.7176471 })
+token c5 Color(Color { r: 6.765621e-5, g: 0.0, b: 0.0005003269, a: 0.7176471 })
 token l2 Length(0.0)
 token d1 Duration(200.000003ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0033465356, g: 0.0021246888, b: 0.10461649, a: 0.9490196 }))
+  Paint(Background(Color { r: 0.0033465356, g: 0.0021246888, b: 0.10461649, a: 0.9490196 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.16840634, b: 0.035876714, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 0.16840634, b: 0.035876714, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5972019, g: 0.3467041, b: 0.18116423, a: 0.49803922 }))
+  Paint(Background(Color { r: 0.5972019, g: 0.3467041, b: 0.18116423, a: 0.49803922 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.0, b: 0.00035949168, a: 188.85883 }))
+  Paint(Background(Color { r: 0.0, g: 0.0, b: 0.00035949168, a: 188.85883 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.026806222, g: 0.0045706294, b: 0.16960683, a: 0.225 }))
+  Paint(Background(Color { r: 0.026806222, g: 0.0045706294, b: 0.16960683, a: 0.225 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 6.765621e-5, g: 0.0, b: 0.0005003269, a: 0.7176471 }))
+  Paint(Background(Color { r: 6.765621e-5, g: 0.0, b: 0.0005003269, a: 0.7176471 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.2))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -8325,12 +8325,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 })
-token c1 Color(LinearColor { r: 0.04231141, g: 0.70837593, b: 0.001517635, a: 1.0 })
-token c2 Color(LinearColor { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 })
-token c3 Color(LinearColor { r: 0.27049786, g: 0.02415763, b: 0.02415763, a: 0.92156863 })
-token c4 Color(LinearColor { r: 0.0, g: 1.5755611e-5, b: 0.0, a: 1.0 })
-token c5 Color(LinearColor { r: 0.05448028, g: 0.76052463, b: 0.1714411, a: 0.8980392 })
+token c0 Color(Color { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 })
+token c1 Color(Color { r: 0.04231141, g: 0.70837593, b: 0.001517635, a: 1.0 })
+token c2 Color(Color { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 })
+token c3 Color(Color { r: 0.27049786, g: 0.02415763, b: 0.02415763, a: 0.92156863 })
+token c4 Color(Color { r: 0.0, g: 1.5755611e-5, b: 0.0, a: 1.0 })
+token c5 Color(Color { r: 0.05448028, g: 0.76052463, b: 0.1714411, a: 0.8980392 })
 token d0 Duration(119.999997ms)
 token d1 Duration(0ns)
 token l0 Length(11.5)
@@ -8339,21 +8339,21 @@ token l2 Length(1.0)
 token n0 Number(500.0)
 token n1 Number(1.0)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.05448028, g: 0.76052463, b: 0.1714411, a: 0.8980392 })
+token c5 Color(Color { r: 0.05448028, g: 0.76052463, b: 0.1714411, a: 0.8980392 })
 token l2 Length(1.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 }))
+  Paint(Background(Color { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.04231141, g: 0.70837593, b: 0.001517635, a: 1.0 }))
+  Paint(Background(Color { r: 0.04231141, g: 0.70837593, b: 0.001517635, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 }))
+  Paint(Background(Color { r: 0.5520115, g: 0.015208514, b: 0.5149178, a: 0.7921569 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.27049786, g: 0.02415763, b: 0.02415763, a: 0.92156863 }))
+  Paint(Background(Color { r: 0.27049786, g: 0.02415763, b: 0.02415763, a: 0.92156863 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 1.5755611e-5, b: 0.0, a: 1.0 }))
+  Paint(Background(Color { r: 0.0, g: 1.5755611e-5, b: 0.0, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.05448028, g: 0.76052463, b: 0.1714411, a: 0.8980392 }))
+  Paint(Background(Color { r: 0.05448028, g: 0.76052463, b: 0.1714411, a: 0.8980392 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -8632,12 +8632,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.35153264, g: 0.36130685, b: 0.0295569, a: 0.49019608 })
-token c1 Color(LinearColor { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 })
-token c2 Color(LinearColor { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 })
-token c3 Color(LinearColor { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 })
-token c4 Color(LinearColor { r: 0.68668544, g: 0.0074990317, b: 0.72305524, a: 1.0 })
-token c5 Color(LinearColor { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 })
+token c0 Color(Color { r: 0.35153264, g: 0.36130685, b: 0.0295569, a: 0.49019608 })
+token c1 Color(Color { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 })
+token c2 Color(Color { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 })
+token c3 Color(Color { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 })
+token c4 Color(Color { r: 0.68668544, g: 0.0074990317, b: 0.72305524, a: 1.0 })
+token c5 Color(Color { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 })
 token d0 Duration(119.999997ms)
 token d1 Duration(119.999997ms)
 token l0 Length(2.5)
@@ -8646,21 +8646,21 @@ token l2 Length(2.5)
 token n0 Number(0.0)
 token n1 Number(500.0)
 token n2 Number(500.0)
-token c5 Color(LinearColor { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 })
+token c5 Color(Color { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 })
 token l2 Length(2.5)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.35153264, g: 0.36130685, b: 0.0295569, a: 0.49019608 }))
+  Paint(Background(Color { r: 0.35153264, g: 0.36130685, b: 0.0295569, a: 0.49019608 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 }))
+  Paint(Background(Color { r: 0.45078585, g: 0.002428216, b: 0.12477184, a: 0.19999999 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 }))
+  Paint(Background(Color { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.68668544, g: 0.0074990317, b: 0.72305524, a: 1.0 }))
+  Paint(Background(Color { r: 0.68668544, g: 0.0074990317, b: 0.72305524, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 }))
+  Paint(Background(Color { r: 0.9301109, g: 0.095307484, b: 0.03189603, a: 0.26666668 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -9447,12 +9447,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.009515077, g: 0.23539342, b: 0.019979946, a: 0.0 })
-token c1 Color(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
-token c2 Color(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
-token c3 Color(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
-token c4 Color(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
-token c5 Color(LinearColor { r: 0.0, g: 0.19649075, b: 0.010274872, a: 0.5764706 })
+token c0 Color(Color { r: 0.009515077, g: 0.23539342, b: 0.019979946, a: 0.0 })
+token c1 Color(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
+token c2 Color(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
+token c3 Color(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
+token c4 Color(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 })
+token c5 Color(Color { r: 0.0, g: 0.19649075, b: 0.010274872, a: 0.5764706 })
 token d0 Duration(119.999997ms)
 token d1 Duration(119.999997ms)
 token l0 Length(1.0)
@@ -9461,21 +9461,21 @@ token l2 Length(2.5)
 token n0 Number(0.5)
 token n1 Number(0.08)
 token n2 Number(0.0)
-token c5 Color(LinearColor { r: 0.0, g: 0.19649075, b: 0.010274872, a: 0.5764706 })
+token c5 Color(Color { r: 0.0, g: 0.19649075, b: 0.010274872, a: 0.5764706 })
 token l2 Length(2.5)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.009515077, g: 0.23539342, b: 0.019979946, a: 0.0 }))
+  Paint(Background(Color { r: 0.009515077, g: 0.23539342, b: 0.019979946, a: 0.0 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
+  Paint(Background(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
+  Paint(Background(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
+  Paint(Background(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
+  Paint(Background(Color { r: 0.0056053917, g: 0.5906189, b: 0.035601314, a: 0.5764706 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 0.19649075, b: 0.010274872, a: 0.5764706 }))
+  Paint(Background(Color { r: 0.0, g: 0.19649075, b: 0.010274872, a: 0.5764706 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -9591,12 +9591,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.06847818, g: 0.004024717, b: 0.1274377, a: 0.07058824 })
-token c1 Color(LinearColor { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 })
-token c2 Color(LinearColor { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.35 })
-token c3 Color(LinearColor { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.08 })
-token c4 Color(LinearColor { r: 0.010329823, g: 0.07618539, b: 0.90466136, a: 1.0 })
-token c5 Color(LinearColor { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 })
+token c0 Color(Color { r: 0.06847818, g: 0.004024717, b: 0.1274377, a: 0.07058824 })
+token c1 Color(Color { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 })
+token c2 Color(Color { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.35 })
+token c3 Color(Color { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.08 })
+token c4 Color(Color { r: 0.010329823, g: 0.07618539, b: 0.90466136, a: 1.0 })
+token c5 Color(Color { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 })
 token d0 Duration(1.5s)
 token d1 Duration(1.5s)
 token l0 Length(0.0)
@@ -9604,21 +9604,21 @@ token l1 Length(0.0)
 token l2 Length(0.0)
 token n0 Number(0.08)
 token n2 Number(0.08)
-token c5 Color(LinearColor { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 })
+token c5 Color(Color { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 })
 token l2 Length(0.0)
 token d1 Duration(1.5s)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.06847818, g: 0.004024717, b: 0.1274377, a: 0.07058824 }))
+  Paint(Background(Color { r: 0.06847818, g: 0.004024717, b: 0.1274377, a: 0.07058824 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 }))
+  Paint(Background(Color { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.35 }))
+  Paint(Background(Color { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.35 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.08 }))
+  Paint(Background(Color { r: 0.18447499, g: 0.7304609, b: 0.82278585, a: 0.08 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.010329823, g: 0.07618539, b: 0.90466136, a: 1.0 }))
+  Paint(Background(Color { r: 0.010329823, g: 0.07618539, b: 0.90466136, a: 1.0 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 }))
+  Paint(Background(Color { r: 0.35640025, g: 0.33245158, b: 0.16513222, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(1.5))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -9763,12 +9763,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.25015837, g: 0.41788515, b: 0.038204364, a: 0.35686275 })
-token c1 Color(LinearColor { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 })
-token c2 Color(LinearColor { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 })
-token c3 Color(LinearColor { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 })
-token c4 Color(LinearColor { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 })
-token c5 Color(LinearColor { r: 0.5028866, g: 0.41788515, b: 0.1682694, a: 1.0 })
+token c0 Color(Color { r: 0.25015837, g: 0.41788515, b: 0.038204364, a: 0.35686275 })
+token c1 Color(Color { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 })
+token c2 Color(Color { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 })
+token c3 Color(Color { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 })
+token c4 Color(Color { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 })
+token c5 Color(Color { r: 0.5028866, g: 0.41788515, b: 0.1682694, a: 1.0 })
 token d0 Duration(119.999997ms)
 token d1 Duration(119.999997ms)
 token l0 Length(0.0)
@@ -9777,21 +9777,21 @@ token l2 Length(11.5)
 token n0 Number(0.08)
 token n1 Number(0.08)
 token n2 Number(0.0)
-token c5 Color(LinearColor { r: 0.5028866, g: 0.41788515, b: 0.1682694, a: 1.0 })
+token c5 Color(Color { r: 0.5028866, g: 0.41788515, b: 0.1682694, a: 1.0 })
 token l2 Length(11.5)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.25015837, g: 0.41788515, b: 0.038204364, a: 0.35686275 }))
+  Paint(Background(Color { r: 0.25015837, g: 0.41788515, b: 0.038204364, a: 0.35686275 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 }))
+  Paint(Background(Color { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 }))
+  Paint(Background(Color { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 }))
+  Paint(Background(Color { r: 0.35793743, g: 0.56939757, b: 0.08692244, a: 0.35686275 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 }))
+  Paint(Background(Color { r: 0.3203722, g: 0.3714252, b: 0.0, a: 0.33992156 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5028866, g: 0.41788515, b: 0.1682694, a: 1.0 }))
+  Paint(Background(Color { r: 0.5028866, g: 0.41788515, b: 0.1682694, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -10546,33 +10546,33 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking ["d1"]
-token c0 Color(LinearColor { r: 0.12439859, g: 0.046354085, b: 0.06178387, a: 0.44784313 })
-token c1 Color(LinearColor { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 })
-token c2 Color(LinearColor { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 })
-token c3 Color(LinearColor { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 })
-token c4 Color(LinearColor { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 })
-token c5 Color(LinearColor { r: 0.057805434, g: 0.005181517, b: 0.035601314, a: 1.0 })
+token c0 Color(Color { r: 0.12439859, g: 0.046354085, b: 0.06178387, a: 0.44784313 })
+token c1 Color(Color { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 })
+token c2 Color(Color { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 })
+token c3 Color(Color { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 })
+token c4 Color(Color { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 })
+token c5 Color(Color { r: 0.057805434, g: 0.005181517, b: 0.035601314, a: 1.0 })
 token l0 Length(1.0)
 token l1 Length(1.0)
 token l2 Length(1.0)
 token n0 Number(1.0)
 token n1 Number(1.0)
 token n2 Number(0.0)
-token c5 Color(LinearColor { r: 0.057805434, g: 0.005181517, b: 0.035601314, a: 1.0 })
+token c5 Color(Color { r: 0.057805434, g: 0.005181517, b: 0.035601314, a: 1.0 })
 token l2 Length(1.0)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.12439859, g: 0.046354085, b: 0.06178387, a: 0.44784313 }))
+  Paint(Background(Color { r: 0.12439859, g: 0.046354085, b: 0.06178387, a: 0.44784313 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 }))
+  Paint(Background(Color { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 }))
+  Paint(Background(Color { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 }))
+  Paint(Background(Color { r: 0.47353154, g: 0.003676507, b: 0.66538733, a: 1.0 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 }))
+  Paint(Background(Color { r: 0.1274377, g: 0.1221388, b: 0.5149178, a: 0.99607843 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.057805434, g: 0.005181517, b: 0.035601314, a: 1.0 }))
+  Paint(Background(Color { r: 0.057805434, g: 0.005181517, b: 0.035601314, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Paint(BorderWidth(1.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -10664,33 +10664,33 @@ uses_n1 {
 c0 c1 c2 c3 c4 c5 d0 l0 l1 l2 n0 n1 c5 l2 d1
 +++ read
 lacking ["d1"]
-token c0 Color(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
-token c1 Color(LinearColor { r: 0.008023192, g: 0.0021246888, b: 0.9822506, a: 0.0 })
-token c2 Color(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
-token c3 Color(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
-token c4 Color(LinearColor { r: 6.779813e-5, g: 0.0, b: 0.0005000373, a: 0.6313726 })
-token c5 Color(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
+token c0 Color(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
+token c1 Color(Color { r: 0.008023192, g: 0.0021246888, b: 0.9822506, a: 0.0 })
+token c2 Color(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
+token c3 Color(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
+token c4 Color(Color { r: 6.779813e-5, g: 0.0, b: 0.0005000373, a: 0.6313726 })
+token c5 Color(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
 token d0 Duration(0ns)
 token l0 Length(2.5)
 token l1 Length(1.0)
 token l2 Length(2.5)
 token n0 Number(0.08)
 token n1 Number(1.0)
-token c5 Color(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
+token c5 Color(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 })
 token l2 Length(2.5)
 token d1 Duration(0ns)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
+  Paint(Background(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.008023192, g: 0.0021246888, b: 0.9822506, a: 0.0 }))
+  Paint(Background(Color { r: 0.008023192, g: 0.0021246888, b: 0.9822506, a: 0.0 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
+  Paint(Background(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
+  Paint(Background(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 6.779813e-5, g: 0.0, b: 0.0005000373, a: 0.6313726 }))
+  Paint(Background(Color { r: 6.779813e-5, g: 0.0, b: 0.0005000373, a: 0.6313726 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
+  Paint(Background(Color { r: 0.273133, g: 0.025110692, b: 0.68785655, a: 0.6313726 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.0))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }
@@ -11475,12 +11475,12 @@ uses_n2 {
 c0 c1 c2 c3 c4 c5 d0 d1 l0 l1 l2 n0 n1 n2 c5 l2 d1
 +++ read
 lacking []
-token c0 Color(LinearColor { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.35 })
-token c1 Color(LinearColor { r: 0.0, g: 1.9543373e-5, b: 0.0, a: 0.35 })
-token c2 Color(LinearColor { r: 0.0, g: 2.3254011e-5, b: 0.0, a: 0.5294118 })
-token c3 Color(LinearColor { r: 0.79129803, g: 0.68668544, b: 0.47353154, a: 0.1764706 })
-token c4 Color(LinearColor { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.8352941 })
-token c5 Color(LinearColor { r: 0.5332765, g: 0.5149178, b: 0.4910209, a: 1.0 })
+token c0 Color(Color { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.35 })
+token c1 Color(Color { r: 0.0, g: 1.9543373e-5, b: 0.0, a: 0.35 })
+token c2 Color(Color { r: 0.0, g: 2.3254011e-5, b: 0.0, a: 0.5294118 })
+token c3 Color(Color { r: 0.79129803, g: 0.68668544, b: 0.47353154, a: 0.1764706 })
+token c4 Color(Color { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.8352941 })
+token c5 Color(Color { r: 0.5332765, g: 0.5149178, b: 0.4910209, a: 1.0 })
 token d0 Duration(119.999997ms)
 token d1 Duration(119.999997ms)
 token l0 Length(2.5)
@@ -11489,21 +11489,21 @@ token l2 Length(-3.0)
 token n0 Number(0.08)
 token n1 Number(500.0)
 token n2 Number(1.0)
-token c5 Color(LinearColor { r: 0.5332765, g: 0.5149178, b: 0.4910209, a: 1.0 })
+token c5 Color(Color { r: 0.5332765, g: 0.5149178, b: 0.4910209, a: 1.0 })
 token l2 Length(-3.0)
 token d1 Duration(119.999997ms)
 rule 1 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.35 }))
+  Paint(Background(Color { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.35 }))
 rule 2 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 1.9543373e-5, b: 0.0, a: 0.35 }))
+  Paint(Background(Color { r: 0.0, g: 1.9543373e-5, b: 0.0, a: 0.35 }))
 rule 3 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.0, g: 2.3254011e-5, b: 0.0, a: 0.5294118 }))
+  Paint(Background(Color { r: 0.0, g: 2.3254011e-5, b: 0.0, a: 0.5294118 }))
 rule 4 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.79129803, g: 0.68668544, b: 0.47353154, a: 0.1764706 }))
+  Paint(Background(Color { r: 0.79129803, g: 0.68668544, b: 0.47353154, a: 0.1764706 }))
 rule 5 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.8352941 }))
+  Paint(Background(Color { r: 0.79129857, g: 0.6866854, b: 0.47353125, a: 0.8352941 }))
 rule 6 Selector { kind: None, classes: [], key: None, states: [], inside: None }
-  Paint(Background(LinearColor { r: 0.5332765, g: 0.5149178, b: 0.4910209, a: 1.0 }))
+  Paint(Background(Color { r: 0.5332765, g: 0.5149178, b: 0.4910209, a: 1.0 }))
 rule 7 Selector { kind: None, classes: [], key: None, states: [], inside: None }
   Transition(Duration(0.12))
 rule 8 Selector { kind: None, classes: [], key: None, states: [], inside: None }

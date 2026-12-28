@@ -40,9 +40,8 @@ crate `uwui-render`, and its *host*: the program that runs uwui and opens the GP
 - **The renderer leaves the device to its host:** it sets no callback nor handler of errors on it, and never waits for the
   GPU. Memory that runs out and a shader that is refused are errors that it returns.
   ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md))
-- **It knows no engine crate** but `slime-color`, until uwui has a colour of its own, before it leaves this repository.
-  ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md),
-  [ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md))
+- **It knows no engine crate,** which `scripts/check.sh` checks.
+  ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md))
 - **The feature `parts` is the engine's alone.** The engine draws uwui with wgpu until it has its own backends, and
   `parts` opens to `slime-app` the half of the canvas that knows no GPU. It is no contract, and it is off by default;
   nobody else turns it on, which `scripts/check.sh` checks. It keeps in step with the canvas: `slime-app`'s tests tell

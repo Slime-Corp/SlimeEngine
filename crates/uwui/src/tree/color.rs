@@ -3,8 +3,8 @@
 //! value, its strips of hue and alpha, its fields of the channels and of the hexadecimal code; the
 //! color, which the program reads as actions.
 
+use crate::color::Color;
 use crate::input::{Key, KeyEvent, NamedKey};
-use slime_color::{LinearColor, linear_to_srgb, srgb_to_linear};
 
 use super::control::Control;
 use super::{Along, ColorPart, Element, ElementId, Kind, Layer, Place, Side, Ui};
@@ -12,7 +12,7 @@ use crate::Rect;
 use crate::action::{ActionKind, FieldValue};
 use crate::display::{BoxPrimitive, GradientPrimitive, Primitive};
 use crate::host::TargetId;
-use crate::style::{Dimension, FlexDirection};
+use crate::style::{Dimension, FlexDirection, Same};
 
 /// The size of the square of saturation and value, in logical pixels.
 const SQUARE: [f32; 2] = [200.0, 150.0];
@@ -24,9 +24,9 @@ const STRIP: f32 = 14.0;
 const KEY_STEP: f32 = 0.01;
 
 /// The colors of the checkerboard that shows through a color's alpha.
-pub(super) const CHECKS: [LinearColor; 2] = [
-    LinearColor::rgb(0.8, 0.8, 0.8),
-    LinearColor::rgb(0.45, 0.45, 0.45),
+pub(super) const CHECKS: [Color; 2] = [
+    Color::linear(0.8, 0.8, 0.8),
+    Color::linear(0.45, 0.45, 0.45),
 ];
 
 /// A color as a picker shows it: its hue, in degrees from 0 to 360, and its saturation, value and
@@ -43,8 +43,9 @@ impl Hsva {
     /// The hue, saturation, value and alpha of `color`, each channel held within 0 and 1; `hue`
     /// where the color is a gray, which has none, and `saturation` where it is black, which has
     /// none either.
-    pub(crate) fn of(color: LinearColor, hue: f32, saturation: f32) -> Self {
-        let [r, g, b] = [color.r, color.g, color.b].map(encoded);
+    pub(crate) fn of(color: Color, hue: f32, saturation: f32) -> Self {
+        let [r, g, b, a] = color.to_linear().map(unit);
+        let [r, g, b, a] = Color::linear(r, g, b).with_alpha(a).to_srgb();
         let max = r.max(g).max(b);
         let delta = max - r.min(g).min(b);
         let h = if delta <= 0.0 {
@@ -60,14 +61,14 @@ impl Hsva {
             h,
             s: if max > 0.0 { delta / max } else { saturation },
             v: max,
-            a: unit(color.a),
+            a,
         }
     }
 
     /// The linear color of its hue, saturation, value and alpha.
-    fn color(self) -> LinearColor {
-        let [r, g, b] = rgb_of(self.h, self.s, self.v).map(srgb_to_linear);
-        LinearColor::rgba(r, g, b, self.a)
+    fn color(self) -> Color {
+        let [r, g, b] = rgb_of(self.h, self.s, self.v);
+        Color::srgb(r, g, b).with_alpha(self.a)
     }
 }
 
@@ -88,11 +89,6 @@ fn rgb_of(h: f32, s: f32, v: f32) -> [f32; 3] {
     [r + m, g + m, b + m]
 }
 
-/// The sRGB encoding of a linear channel, held within 0 and 1; 0 for one that is no number.
-fn encoded(channel: f32) -> f32 {
-    linear_to_srgb(unit(channel))
-}
-
 /// `value` within 0 and 1; 0 for one that is no number.
 fn unit(value: f32) -> f32 {
     if value.is_nan() {
@@ -104,19 +100,14 @@ fn unit(value: f32) -> f32 {
 
 /// Whether two colors are the same, their channels compared by their bits: a `NaN` is the same as
 /// itself.
-pub(crate) fn same(a: LinearColor, b: LinearColor) -> bool {
-    [a.r, a.g, a.b, a.a]
-        .iter()
-        .zip([b.r, b.g, b.b, b.a])
-        .all(|(a, b)| a.to_bits() == b.to_bits())
+pub(crate) fn same(a: Color, b: Color) -> bool {
+    a.same(&b)
 }
 
 /// The hexadecimal code of `color`: its sRGB encoding, `#rrggbb`, and `#rrggbbaa` where its alpha is
 /// not 1, each channel held within 0 and 1.
-pub(crate) fn hex(color: LinearColor) -> String {
-    let byte = |encoded: f32| (encoded * 255.0).round() as u8;
-    let [r, g, b] = [color.r, color.g, color.b].map(|channel| byte(encoded(channel)));
-    let a = byte(unit(color.a));
+pub(crate) fn hex(color: Color) -> String {
+    let [r, g, b, a] = color.to_srgb8();
     if a == 255 {
         format!("#{r:02x}{g:02x}{b:02x}")
     } else {
@@ -126,7 +117,7 @@ pub(crate) fn hex(color: LinearColor) -> String {
 
 /// The color that a hexadecimal code names, read as sRGB: `#rgb`, `#rgba`, `#rrggbb` or
 /// `#rrggbbaa`, the `#` optional, either case; none for another text.
-pub(crate) fn parse_hex(text: &str) -> Option<LinearColor> {
+pub(crate) fn parse_hex(text: &str) -> Option<Color> {
     let digits = text.trim();
     let digits = digits.trim_prefix('#');
     if !digits.chars().all(|digit| digit.is_ascii_hexdigit()) {
@@ -147,12 +138,7 @@ pub(crate) fn parse_hex(text: &str) -> Option<LinearColor> {
     };
     let channel = |place: usize| f32::from(channels[place]) / 255.0;
     let a = channels.get(3).map_or(1.0, |_| channel(3));
-    Some(LinearColor::rgba(
-        srgb_to_linear(channel(0)),
-        srgb_to_linear(channel(1)),
-        srgb_to_linear(channel(2)),
-        a,
-    ))
+    Some(Color::srgb(channel(0), channel(1), channel(2)).with_alpha(a))
 }
 
 /// The picker that a color well opened: the well, the picker's layer, its parts, its fields of the
@@ -165,12 +151,12 @@ pub(super) struct Picker {
     revision: u64,
     /// The color, the hue and the saturation that the picker was built for: the program giving the
     /// well another color builds it again.
-    shown: (LinearColor, f32, f32),
+    shown: (Color, f32, f32),
 }
 
 impl Ui {
     /// The color of the color well `id`, as the user left it; none for another element.
-    pub fn color(&self, id: ElementId) -> Option<LinearColor> {
+    pub fn color(&self, id: ElementId) -> Option<Color> {
         match self.node(id)?.control? {
             Control::Color { color, .. } => Some(color),
             _ => None,
@@ -242,7 +228,7 @@ impl Ui {
             channels: [root; 4],
             code: root,
             revision: 0,
-            shown: (LinearColor::BLACK, 0.0, 0.0),
+            shown: (Color::BLACK, 0.0, 0.0),
         });
         self.build_picker();
         self.change_state(id, |state| state.expanded = true);
@@ -263,7 +249,7 @@ impl Ui {
             return;
         };
         let code = hex(color);
-        let channels = [color.r, color.g, color.b, color.a];
+        let channels = color.to_linear();
         let mut parts = Vec::new();
         let mut fields = Vec::new();
         let mut code_field = root;
@@ -340,7 +326,7 @@ impl Ui {
     pub(crate) fn set_color(
         &mut self,
         id: ElementId,
-        color: LinearColor,
+        color: Color,
         shown: Hsva,
         commit: bool,
     ) -> bool {
@@ -391,7 +377,7 @@ impl Ui {
 
     /// Sets the color well `id` to `color` and commits it, as the user does, its picker keeping its
     /// hue where the color is a gray. Gives whether `id` is a color well that takes it now.
-    pub(crate) fn commit_color(&mut self, id: ElementId, color: LinearColor) -> bool {
+    pub(crate) fn commit_color(&mut self, id: ElementId, color: Color) -> bool {
         let (hue, saturation) = self
             .well_hsva(id)
             .map_or((0.0, 0.0), |held| (held.h, held.s));
@@ -444,9 +430,9 @@ impl Ui {
     /// The color that the part `part` of the picker of `well` picks, as `hsva` says: the strip of
     /// alpha changes the alpha of the well's color alone, its channels kept as they are, past 1
     /// included; the square and the strip of hue give the color of `hsva`.
-    fn picked(&self, well: ElementId, part: ColorPart, hsva: Hsva) -> LinearColor {
+    fn picked(&self, well: ElementId, part: ColorPart, hsva: Hsva) -> Color {
         match (part, self.color(well)) {
-            (ColorPart::Alpha, Some(held)) => LinearColor { a: hsva.a, ..held },
+            (ColorPart::Alpha, Some(held)) => held.with_alpha(hsva.a),
             _ => hsva.color(),
         }
     }
@@ -537,11 +523,11 @@ impl Ui {
                     let number = *number as f32;
                     let most = if place == 3 { 1.0 } else { f32::MAX };
                     if number.is_finite() && (0.0..=most).contains(&number) {
-                        let mut values = [color.r, color.g, color.b, color.a];
+                        let mut values = color.to_linear();
                         values[place] = number;
                         let [r, g, b, a] = values;
                         // The well's change is done by whoever changed the channel.
-                        let color = LinearColor::rgba(r, g, b, a);
+                        let color = Color::linear(r, g, b).with_alpha(a);
                         let taken =
                             self.as_origin(action.origin, |ui| ui.commit_color(well, color));
                         if !taken {
@@ -664,7 +650,7 @@ impl Ui {
                 let Some(color) = self.color(id) else {
                     return primitives;
                 };
-                if color.a < 1.0 {
+                if color.alpha() < 1.0 {
                     checkerboard(&mut primitives, rect, radius);
                 }
                 primitives.push(boxed(rect, [radius; 4], color));
@@ -682,11 +668,11 @@ impl Ui {
                             ..hsva
                         }
                         .color();
-                        let black = LinearColor::BLACK;
+                        let black = Color::BLACK;
                         primitives.push(Primitive::Gradient(GradientPrimitive {
                             rect,
                             radii: [radius; 4],
-                            corners: [LinearColor::WHITE, hue, black, black],
+                            corners: [Color::WHITE, hue, black, black],
                         }));
                         let at = [
                             rect.x + hsva.s * rect.width,
@@ -696,9 +682,8 @@ impl Ui {
                     }
                     ColorPart::Hue => {
                         let pure = |step: usize| {
-                            let [r, g, b] =
-                                rgb_of(step as f32 * 60.0, 1.0, 1.0).map(srgb_to_linear);
-                            LinearColor::rgb(r, g, b)
+                            let [r, g, b] = rgb_of(step as f32 * 60.0, 1.0, 1.0);
+                            Color::srgb(r, g, b)
                         };
                         let width = rect.width / 6.0;
                         for step in 0..6 {
@@ -739,7 +724,7 @@ impl Ui {
             primitives.push(Primitive::Box(BoxPrimitive {
                 rect,
                 radii: [radius; 4],
-                fill: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+                fill: Color::TRANSPARENT,
                 border_width: 2.0 * scale,
                 border: color,
             }));
@@ -749,7 +734,7 @@ impl Ui {
 }
 
 /// A box of `rect`, rounded by `radii`, filled with `fill`.
-fn boxed(rect: Rect, radii: [f32; 4], fill: LinearColor) -> Primitive {
+fn boxed(rect: Rect, radii: [f32; 4], fill: Color) -> Primitive {
     Primitive::Box(BoxPrimitive {
         rect,
         radii,
@@ -786,12 +771,12 @@ fn checkerboard(primitives: &mut Vec<Primitive>, rect: Rect, radius: f32) {
 /// The ring that marks the square's color, of `radius` pixels, centred at `at`: white around black,
 /// seen on any color.
 fn ring(primitives: &mut Vec<Primitive>, at: [f32; 2], radius: f32, scale: f32) {
-    for (grown, color) in [(0.0, LinearColor::BLACK), (-scale, LinearColor::WHITE)] {
+    for (grown, color) in [(0.0, Color::BLACK), (-scale, Color::WHITE)] {
         let size = (radius + grown) * 2.0;
         primitives.push(Primitive::Box(BoxPrimitive {
             rect: Rect::new(at[0] - size / 2.0, at[1] - size / 2.0, size, size),
             radii: [size / 2.0; 4],
-            fill: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+            fill: Color::TRANSPARENT,
             border_width: 2.0 * scale,
             border: color,
         }));
@@ -806,9 +791,9 @@ fn mark(primitives: &mut Vec<Primitive>, rect: Rect, along: f32, scale: f32) {
     primitives.push(Primitive::Box(BoxPrimitive {
         rect: bar,
         radii: [width / 2.0; 4],
-        fill: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+        fill: Color::TRANSPARENT,
         border_width: scale,
-        border: LinearColor::BLACK,
+        border: Color::BLACK,
     }));
     let inner = Rect::new(
         bar.x + scale,
@@ -819,9 +804,9 @@ fn mark(primitives: &mut Vec<Primitive>, rect: Rect, along: f32, scale: f32) {
     primitives.push(Primitive::Box(BoxPrimitive {
         rect: inner,
         radii: [width / 2.0; 4],
-        fill: LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+        fill: Color::TRANSPARENT,
         border_width: scale,
-        border: LinearColor::WHITE,
+        border: Color::WHITE,
     }));
 }
 
@@ -832,29 +817,21 @@ mod tests {
     #[test]
     fn a_color_reads_back_through_its_hue_saturation_and_value() {
         for color in [
-            LinearColor::rgba(0.5, 0.2, 0.05, 0.75),
-            LinearColor::rgb(0.0, 1.0, 0.25),
-            LinearColor::rgb(0.3, 0.3, 0.9),
+            Color::linear(0.5, 0.2, 0.05).with_alpha(0.75),
+            Color::linear(0.0, 1.0, 0.25),
+            Color::linear(0.3, 0.3, 0.9),
         ] {
             let back = Hsva::of(color, 0.0, 0.0).color();
-            for (a, b) in [
-                (color.r, back.r),
-                (color.g, back.g),
-                (color.b, back.b),
-                (color.a, back.a),
-            ] {
+            for (a, b) in color.to_linear().into_iter().zip(back.to_linear()) {
                 assert!((a - b).abs() < 1e-4, "{color:?} came back as {back:?}");
             }
         }
         // A gray has no hue: the one kept stays.
-        assert_eq!(
-            Hsva::of(LinearColor::rgb(0.2, 0.2, 0.2), 120.0, 0.0).h,
-            120.0
-        );
+        assert_eq!(Hsva::of(Color::linear(0.2, 0.2, 0.2), 120.0, 0.0).h, 120.0);
         // Black has no saturation either: the one kept stays.
-        assert_eq!(Hsva::of(LinearColor::BLACK, 0.0, 0.5).s, 0.5);
+        assert_eq!(Hsva::of(Color::BLACK, 0.0, 0.5).s, 0.5);
         // Read on the sRGB encoding: half the light is a value of 188 of 255, not 128.
-        let half = Hsva::of(LinearColor::rgb(0.5, 0.5, 0.5), 0.0, 0.0);
+        let half = Hsva::of(Color::linear(0.5, 0.5, 0.5), 0.0, 0.0);
         assert!((half.v * 255.0 - 187.5).abs() < 0.5);
     }
 
@@ -865,7 +842,7 @@ mod tests {
         assert_eq!(parse_hex("FF8000"), Some(orange));
         assert_eq!(hex(parse_hex("#f80").expect("a short code")), "#ff8800");
         let clear = parse_hex("#00000080").expect("a code with alpha");
-        assert!((clear.a - 128.0 / 255.0).abs() < 1e-6);
+        assert!((clear.alpha() - 128.0 / 255.0).abs() < 1e-6);
         assert_eq!(hex(clear), "#00000080");
         assert_eq!(
             hex(parse_hex("#0f08").expect("a short code with alpha")),
@@ -875,6 +852,6 @@ mod tests {
             assert_eq!(parse_hex(wrong), None, "{wrong}");
         }
         // Half the light is sRGB's 188, `bc`.
-        assert_eq!(hex(LinearColor::rgb(0.5, 0.5, 0.5)), "#bcbcbc");
+        assert_eq!(hex(Color::linear(0.5, 0.5, 0.5)), "#bcbcbc");
     }
 }

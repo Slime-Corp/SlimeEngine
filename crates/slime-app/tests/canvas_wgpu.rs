@@ -35,8 +35,8 @@ use bare::{Bare, Limits, platform, view};
 use canvas::{FORMAT, Setup, pixel, shape};
 use half::canvas::{CanvasRenderer, ItemStore};
 use images::now;
-use slime_color::LinearColor;
 use slime_gfx::{GfxError, wgpu};
+use uwui::color::Color;
 use uwui_render::canvas::{
     Canvas, ImageId, ImageKind, ImagePart, ImageQuad, MAX_CANVAS_ITEMS, PixelRect,
 };
@@ -91,7 +91,7 @@ fn on_a_lost_device_the_canvas_draws_nothing_without_a_panic_and_a_new_renderer_
         image: ImageId(0),
         part: ImagePart::WHOLE,
         kind: ImageKind::Coverage,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     let images = [&view(&texture)];

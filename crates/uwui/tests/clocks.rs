@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Wake, Waker};
 use std::time::Duration;
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::display::{DisplayList, Primitive};
 use uwui::host::TargetSize;
 use uwui::host::{Event, Input, Person, TargetId};
@@ -101,7 +101,7 @@ fn red(list: &DisplayList) -> f32 {
             Primitive::Box(primitive) if primitive.rect.width == 100.0 => Some(primitive.fill),
             _ => None,
         })
-        .map(|fill: LinearColor| fill.r)
+        .map(|fill: Color| fill.to_linear()[0])
         .expect("the button")
 }
 

@@ -1,8 +1,8 @@
 //! Check boxes, sliders and sections that fold: the value that the user gives, or whether a section
 //! is open, kept by the element as a field keeps its text (`docs/adr/0148-widgets.md`).
 
+use crate::color::Color;
 use crate::input::{Key, KeyEvent, NamedKey};
-use slime_color::LinearColor;
 
 use super::{ElementId, ElementState, ItemMark, Kind, LayoutDirection, Ui};
 use crate::Rect;
@@ -56,13 +56,13 @@ pub(crate) enum Control {
     /// that the program last gave.
     Color {
         /// Its color.
-        color: LinearColor,
+        color: Color,
         /// The hue that its picker shows, in degrees: the color's, or the one kept for a gray.
         hue: f32,
         /// The saturation that its picker shows: the color's, or the one kept for black.
         saturation: f32,
         /// The color that the program last gave.
-        given: LinearColor,
+        given: Color,
     },
 }
 
@@ -1492,7 +1492,7 @@ impl Ui {
         rect: Rect,
         size: f32,
         scale: f32,
-        color: LinearColor,
+        color: Color,
     ) -> Option<Primitive> {
         if icons.font.is_empty() || glyph.is_empty() {
             return None;

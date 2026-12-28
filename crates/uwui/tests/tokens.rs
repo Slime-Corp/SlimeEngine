@@ -5,13 +5,13 @@
 
 use std::time::Duration as Time;
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
 use uwui::style::{Dimension, Style};
 use uwui::text::Fonts;
 use uwui::theme::{
-    self, Color, Duration, Fallback, Length, Number, StyleSheet, Theme, Token, TokenError, Tokens,
+    self, Duration, Fallback, Length, Number, StyleSheet, Theme, Token, TokenError, Tokens,
 };
 use uwui::tree::{Element, ElementId, ElementState, LayoutDirection, RootSettings, Ui};
 
@@ -24,9 +24,9 @@ const FADE: Token<Duration> = Token::new("test_fade", Fallback::Value(Time::from
 const TOKENS: Tokens = Tokens::new(&[&FACE, &RING, &ECHO, &GAP, &DIM, &FADE]);
 
 /// The color of sRGB's `0xRRGGBB`, opaque.
-fn srgb(hex: u32) -> LinearColor {
+fn srgb(hex: u32) -> Color {
     let [_, r, g, b] = hex.to_be_bytes();
-    LinearColor::from_srgb8(r, g, b)
+    Color::srgb8(r, g, b)
 }
 
 fn theme(text: &str) -> Theme {
@@ -146,14 +146,13 @@ fn a_token_and_a_literal_share_no_style_whatever_their_values() {
     // literal's.
     let literal = Element::button("A").style(|s| s.padding(0.0).background(srgb(0xFFB000)));
     let token = Element::button("A").style(|s| s.padding(GAP).background(srgb(0xFFB000)));
-    let transparent =
-        Element::button("A").style(|s| s.background(LinearColor::rgba(0.0, 0.0, 0.0, 0.0)));
+    let transparent = Element::button("A").style(|s| s.background(Color::TRANSPARENT));
     let face = Element::button("A").style(|s| s.background(FACE));
     let given = theme("length {\n    test_gap 9\n}\ncolor {\n    test_face \"#2BB673\"\n}\n");
     let (ui, ids) = styled(&[given], vec![literal, token, transparent, face]);
     assert_eq!(style(&ui, ids[0]).layout.padding.start, 0.0);
     assert_eq!(style(&ui, ids[1]).layout.padding.start, 9.0);
-    assert_eq!(style(&ui, ids[2]).paint.background.a, 0.0);
+    assert_eq!(style(&ui, ids[2]).paint.background.alpha(), 0.0);
     assert_eq!(style(&ui, ids[3]).paint.background, srgb(0x2BB673));
 }
 

@@ -7,8 +7,8 @@ mod damage;
 
 use std::time::{Duration, Instant};
 
-use slime_color::LinearColor;
 use uwui::DocumentErrors;
+use uwui::color::Color;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
 use uwui::style::{Align, Dimension, Easing, Shadow, Style, Track};
@@ -153,10 +153,9 @@ box {
         ]
     );
     assert_eq!((layout.column.start, layout.column.span), (Some(2), 2));
-    let accent = LinearColor::from_srgb8(0x4C, 0x8D, 0xFF);
+    let accent = Color::srgb8(0x4C, 0x8D, 0xFF);
     assert_eq!(style.paint.background, accent);
-    let mut border = LinearColor::from_srgb8(0x10, 0x20, 0x30);
-    border.a = f32::from(0x80_u8) / 255.0;
+    let border = Color::srgb8(0x10, 0x20, 0x30).with_alpha(f32::from(0x80_u8) / 255.0);
     assert_eq!(style.paint.border, border);
     assert_eq!(style.paint.radii, [1.0, 2.0, 3.0, 4.0]);
     // A shadow is set whole: what it leaves out takes the default's.

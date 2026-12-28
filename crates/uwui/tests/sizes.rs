@@ -2,9 +2,9 @@
 //! among roots stacked on one target
 //! (`docs/adr/0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md`).
 
-use slime_color::LinearColor;
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, Origin};
+use uwui::color::Color;
 use uwui::host::{Person, PointKind, TargetId, TargetSize};
 use uwui::input::{ButtonState, MouseButton, ScrollDelta};
 use uwui::style::{Dimension, StyleBuilder};
@@ -111,7 +111,7 @@ struct Stacked {
 fn stacked() -> Stacked {
     let mut ui = Ui::new(Fonts::new());
     ui.set_target_size(MAIN, size([400, 300], 1.0));
-    let grey = LinearColor::rgba(0.5, 0.5, 0.5, 1.0);
+    let grey = Color::linear(0.5, 0.5, 0.5);
     let lower = ui.add_root("lower", RootSettings::on(MAIN), |s| {
         s.direction(uwui::style::FlexDirection::Column)
     });
@@ -228,7 +228,7 @@ fn a_root_set_modal_after_it_was_added_changes_nothing() {
 fn the_wheel_over_an_upper_roots_box_that_scrolls_scrolls_it() {
     let mut ui = Ui::new(Fonts::new());
     ui.set_target_size(MAIN, size([400, 300], 1.0));
-    let grey = LinearColor::rgba(0.5, 0.5, 0.5, 1.0);
+    let grey = Color::linear(0.5, 0.5, 0.5);
     let lower = ui.add_root("lower", RootSettings::on(MAIN), |s| s);
     let mut below = None;
     ui.build(lower, 0, |children| {

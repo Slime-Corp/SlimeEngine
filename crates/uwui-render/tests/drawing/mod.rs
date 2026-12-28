@@ -25,8 +25,8 @@ mod shared;
 
 use std::sync::Arc;
 
-use slime_color::LinearColor;
 use uwui::Rect;
+use uwui::color::Color;
 use uwui::display::{
     BoxPrimitive, DisplayList, GradientPrimitive, ImageKey, ImageKind, ImagePrimitive, Primitive,
     ShadowPrimitive, TextPrimitive,
@@ -131,7 +131,10 @@ pub fn reference(fonts: &Fonts, layout: &TextLayout, origin: [i32; 2]) -> Vec<f3
                         }
                         GlyphPixels::Color(pixels) => {
                             let alpha = f32::from(pixels[at * 4 + 3]) / 255.0;
-                            (slime_color::srgb8_to_linear(pixels[at * 4]) * alpha, alpha)
+                            (
+                                Color::srgb8(pixels[at * 4], 0, 0).to_linear()[0] * alpha,
+                                alpha,
+                            )
                         }
                         _ => unreachable!("a case that this test does not know"),
                     };
@@ -254,7 +257,7 @@ async fn past_its_budget_the_atlas_lets_go_of_the_glyphs_that_no_draw_asked_for_
         TextPrimitive {
             origin: [0.0, 0.0],
             layout: second,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         },
         None,
     );
@@ -278,9 +281,9 @@ async fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_l
         BoxPrimitive {
             rect: Rect::new(0.0, 0.0, 64.0, 64.0),
             radii: [0.0; 4],
-            fill: LinearColor::rgb(0.0, 0.0, 1.0),
+            fill: Color::linear(0.0, 0.0, 1.0),
             border_width: 0.0,
-            border: LinearColor::BLACK,
+            border: Color::BLACK,
         },
         Some(Rect::new(0.0, 0.0, 32.0, 64.0)),
     );
@@ -291,7 +294,7 @@ async fn an_image_is_drawn_as_the_program_gives_it_and_one_it_does_not_give_is_l
                 image: ImageKey(key),
                 part: Rect::new(0.0, 0.0, 1.0, 1.0),
                 kind: ImageKind::Color,
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
             },
             None,
         );
@@ -330,9 +333,9 @@ async fn an_atlas_whose_budget_holds_no_page_leaves_every_glyph_out() {
         BoxPrimitive {
             rect,
             radii: [0.0; 4],
-            fill: LinearColor::WHITE,
+            fill: Color::WHITE,
             border_width: 0.0,
-            border: LinearColor::BLACK,
+            border: Color::BLACK,
         },
         None,
     );
@@ -364,7 +367,7 @@ async fn a_canvas_is_drawn_with_the_renderer_of_lists() {
         image: ImageId(0),
         part: ImagePart::WHOLE,
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     let target = setup.target();
@@ -398,7 +401,7 @@ async fn a_text_cut_by_its_clip_is_drawn_inside_it_alone() {
         TextPrimitive {
             origin: [0.0, 0.0],
             layout: Arc::clone(&layout),
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         },
         Some(Rect::new(0.0, 0.0, 200.0, HEIGHT as f32)),
     );
@@ -437,7 +440,7 @@ async fn what_a_clip_is_said_to_hide_draws_nothing() {
         Primitive::from(ShadowPrimitive {
             rect,
             radii: [3.0; 4],
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
             offset,
             blur,
             spread,
@@ -448,21 +451,21 @@ async fn what_a_clip_is_said_to_hide_draws_nothing() {
         Primitive::from(BoxPrimitive {
             rect,
             radii: [2.0; 4],
-            fill: LinearColor::WHITE,
+            fill: Color::WHITE,
             border_width: 1.0,
-            border: LinearColor::WHITE,
+            border: Color::WHITE,
         }),
         Primitive::Gradient(GradientPrimitive {
             rect,
             radii: [0.0; 4],
-            corners: [LinearColor::WHITE; 4],
+            corners: [Color::WHITE; 4],
         }),
         Primitive::from(ImagePrimitive {
             rect,
             image: ImageKey(1),
             part: Rect::new(0.0, 0.0, 1.0, 1.0),
             kind: ImageKind::Color,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         }),
         shadow([0.0, 0.0], 0.0, 0.0),
         shadow([4.4, 7.3], 9.0, 2.5),
@@ -472,7 +475,7 @@ async fn what_a_clip_is_said_to_hide_draws_nothing() {
         Primitive::from(TextPrimitive {
             origin: [300.4, 70.5],
             layout,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         })
     }));
     let white = view(
@@ -533,7 +536,7 @@ async fn each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_l
                 image: ImageKey(7),
                 part: Rect::new(0.0, 0.0, 1.0, 1.0),
                 kind: ImageKind::Color,
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
             },
             None,
         );
@@ -549,7 +552,7 @@ async fn each_image_is_asked_for_once_a_draw_and_a_glyph_larger_than_a_page_is_l
         TextPrimitive {
             origin: [0.0, 0.0],
             layout: huge,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         },
         None,
     );
@@ -604,9 +607,9 @@ async fn a_page_whose_glyphs_a_draw_does_not_draw_makes_room_for_a_page_of_anoth
 async fn a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_from_right_to_left() {
     let mut setup = setup(uwui_render::GLYPH_ATLAS_BUDGET).await;
     let colors = [
-        LinearColor::rgba(1.0, 0.0, 0.0, 1.0),
-        LinearColor::rgba(0.0, 1.0, 0.0, 1.0),
-        LinearColor::rgba(0.0, 0.0, 1.0, 1.0),
+        Color::linear(1.0, 0.0, 0.0),
+        Color::linear(0.0, 1.0, 0.0),
+        Color::linear(0.0, 0.0, 1.0),
     ];
     for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
         let mut ui = Ui::new(fonts());
@@ -660,11 +663,7 @@ async fn a_tree_of_elements_is_drawn_where_its_layout_places_it_and_mirrored_fro
         for (&id, color) in ids.iter().zip(colors) {
             let rect = ui.rect(id).expect("laid out");
             let inside = pixel(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
-            assert_eq!(
-                inside,
-                [color.r, color.g, color.b],
-                "{direction:?} {rect:?}"
-            );
+            assert_eq!(inside, color.to_linear()[..3], "{direction:?} {rect:?}");
             assert_eq!(pixel(rect.x + 1.0, rect.y + rect.height + 1.0), [0.0; 3]);
         }
     }
@@ -679,7 +678,7 @@ async fn a_framed_window_is_drawn_with_its_shadow_outside_it_and_its_content_wit
     );
     // The program fills its content area with red.
     let _ = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| {
-        s.background(LinearColor::rgb(1.0, 0.0, 0.0))
+        s.background(Color::linear(1.0, 0.0, 0.0))
     });
     ui.set_window_frame(TargetId::MAIN, Some(uwui::host::WindowFrame::new("t")));
     let (list, _) = ui.frame(TargetId::MAIN);

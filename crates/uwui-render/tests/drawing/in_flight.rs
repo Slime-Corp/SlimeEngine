@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use slime_color::LinearColor;
 use uwui::Rect;
+use uwui::color::Color;
 use uwui::display::{DisplayList, ImageKey, ImageKind, ImagePrimitive, TextPrimitive};
 use uwui::text::{Fonts, TextLayout};
 use uwui_render::{Error, GLYPH_ATLAS_BUDGET, UiStats};
@@ -284,7 +284,7 @@ pub fn a_list_that_draws_nothing_leaves_its_glyphs_to_the_next(gpu: Bare, look: 
         TextPrimitive {
             origin: [0.0, 0.0],
             layout: Arc::clone(&layout),
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
         },
         Some(Rect::new(0.0, 0.0, 0.0, 0.0)),
     );
@@ -328,7 +328,7 @@ impl Page {
                 image: ImageKey(1),
                 part: Rect::new(0.0, 0.0, 1.0, 1.0),
                 kind: ImageKind::Color,
-                color: LinearColor::WHITE,
+                color: Color::WHITE,
             },
             None,
         );
@@ -337,7 +337,7 @@ impl Page {
                 TextPrimitive {
                     origin: [4.0 * index as f32, 30.0 * index as f32 + down],
                     layout: Arc::clone(layout),
-                    color: LinearColor::rgba(0.9, 0.7, 0.2, 0.8),
+                    color: Color::linear(0.9, 0.7, 0.2).with_alpha(0.8),
                 },
                 None,
             );

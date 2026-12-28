@@ -126,7 +126,7 @@
 
 use std::collections::HashMap;
 
-use slime_color::{LinearColor, Oklch};
+use crate::color::{Color, Oklch};
 use uwui_macros::Identifiers;
 
 use crate::document::{DocumentError, DocumentErrors, Format};
@@ -303,39 +303,30 @@ pub(crate) mod values;
 mod verdicts_tests;
 
 pub use token::{
-    AnyToken, Color, Duration, Fallback, Length, Number, Token, TokenError, TokenKind, TokenOr,
-    Tokens,
+    AnyToken, Duration, Fallback, Length, Number, Token, TokenError, TokenKind, TokenOr, Tokens,
 };
 pub(crate) use token::{Erased, KindId, Resolved};
 
 /// Text, and the marks drawn beside it: a thumb, a chevron, a tick in a menu. A role, a color that
 /// the core declares and every look gives, which its components' defaults read
 /// (`docs/adr/0230-the-cores-roles-and-each-kinds-defaults.md`), white when the themes lack it.
-pub const CANVAS_TEXT: Token<Color> = Token::new(
-    "canvas_text",
-    Fallback::Value(LinearColor::rgba(1.0, 1.0, 1.0, 1.0)),
-);
+pub const CANVAS_TEXT: Token<Color> =
+    Token::new("canvas_text", Fallback::Value(Color::linear(1.0, 1.0, 1.0)));
 
 /// Text of less weight: a field's placeholder, a number's unit, a menu item's shortcut. A role,
 /// grey when the themes lack it, 0.3 in linear light.
-pub const GRAY_TEXT: Token<Color> = Token::new(
-    "gray_text",
-    Fallback::Value(LinearColor::rgba(0.3, 0.3, 0.3, 1.0)),
-);
+pub const GRAY_TEXT: Token<Color> =
+    Token::new("gray_text", Fallback::Value(Color::linear(0.3, 0.3, 0.3)));
 
 /// What a control is drawn on: a box unchecked, a track, a handle, a floating panel's corner that
 /// sizes it. A role, grey when the themes lack it, 0.3 in linear light.
-pub const BUTTON_FACE: Token<Color> = Token::new(
-    "button_face",
-    Fallback::Value(LinearColor::rgba(0.3, 0.3, 0.3, 1.0)),
-);
+pub const BUTTON_FACE: Token<Color> =
+    Token::new("button_face", Fallback::Value(Color::linear(0.3, 0.3, 0.3)));
 
 /// What a control is filled with once checked, or up to its value. A role, blue when the themes
 /// lack it, (0.2, 0.4, 0.9) in linear light.
-pub const ACCENT: Token<Color> = Token::new(
-    "accent",
-    Fallback::Value(LinearColor::rgba(0.2, 0.4, 0.9, 1.0)),
-);
+pub const ACCENT: Token<Color> =
+    Token::new("accent", Fallback::Value(Color::linear(0.2, 0.4, 0.9)));
 
 /// The fill behind the text that a field holds selected, drawn at a share of its opacity so that
 /// the text, drawn in its own color, still shows through it. A role, [`ACCENT`]'s value when the
@@ -406,7 +397,7 @@ impl TokenValues {
     }
 
     /// The value of the color `token`, its fallback's where it was not declared.
-    pub(crate) fn color(&self, token: &Token<Color>) -> LinearColor {
+    pub(crate) fn color(&self, token: &Token<Color>) -> Color {
         let value = self.value(&token.erased());
         match value {
             Resolved::Color(color) => color,
@@ -464,10 +455,7 @@ pub(crate) fn base(kind: KindName, tokens: &TokenValues) -> Style {
         match leaf {
             "text" => style.text.color = color,
             "text.selection" => {
-                style.text.selection = LinearColor {
-                    a: color.a * SELECTION_OPACITY,
-                    ..color
-                };
+                style.text.selection = color.with_alpha(color.alpha() * SELECTION_OPACITY);
             }
             "control.track" => style.control.track = color,
             "control.fill" => style.control.fill = color,
@@ -795,7 +783,7 @@ pub(crate) fn call(text: &str) -> Option<(&str, Vec<&str>)> {
 
 /// The color `share` of the way from `from` to `to` in OKLCH, its hue the shorter way around, a
 /// grey taking the other's hue, its alpha straight between theirs.
-pub(crate) fn mix(from: LinearColor, to: LinearColor, share: f32) -> LinearColor {
+pub(crate) fn mix(from: Color, to: Color, share: f32) -> Color {
     // Below this chroma a color shows no hue.
     const GREY: f32 = 0.002;
     let (from, to) = (from.to_oklch(), to.to_oklch());
@@ -812,28 +800,28 @@ pub(crate) fn mix(from: LinearColor, to: LinearColor, share: f32) -> LinearColor
         h: (from_hue + turn * share).rem_euclid(360.0),
         a: between(from.a, to.a),
     }
-    .to_linear_in_gamut()
+    .to_color_in_gamut()
 }
 
 /// `color` lighter by `by` of OKLCH's lightness, darker for a negative `by`.
-pub(crate) fn lighten(color: LinearColor, by: f32) -> LinearColor {
+pub(crate) fn lighten(color: Color, by: f32) -> Color {
     let color = color.to_oklch();
     Oklch {
         l: (color.l + by).clamp(0.0, 1.0),
         ..color
     }
-    .to_linear_in_gamut()
+    .to_color_in_gamut()
 }
 
 /// The color that `hex`, six or eight hexadecimal digits, gives in sRGB, its alpha straight.
-pub(crate) fn srgb(hex: &str) -> Option<LinearColor> {
+pub(crate) fn srgb(hex: &str) -> Option<Color> {
     if !matches!(hex.len(), 6 | 8) || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
     let byte = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).ok();
-    let mut color = LinearColor::from_srgb8(byte(0)?, byte(2)?, byte(4)?);
+    let color = Color::srgb8(byte(0)?, byte(2)?, byte(4)?);
     if hex.len() == 8 {
-        color.a = f32::from(byte(6)?) / 255.0;
+        return Some(color.with_alpha(f32::from(byte(6)?) / 255.0));
     }
     Some(color)
 }

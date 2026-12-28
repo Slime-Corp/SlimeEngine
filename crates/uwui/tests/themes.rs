@@ -6,8 +6,8 @@ mod damage;
 
 use std::time::{Duration as Time, Instant};
 
-use slime_color::LinearColor;
 use uwui::DocumentErrors;
+use uwui::color::Color;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
 use uwui::text::Fonts;
@@ -94,7 +94,7 @@ text {
         .expect("styled")
         .paint
         .background;
-    assert_eq!(fill, LinearColor::from_srgb8(255, 0, 0));
+    assert_eq!(fill, Color::srgb8(255, 0, 0));
 }
 
 #[test]

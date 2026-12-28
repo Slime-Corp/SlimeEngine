@@ -1,6 +1,6 @@
 use accesskit_consumer::Tree;
-use slime_color::LinearColor;
 use uwui::action::FieldValue;
+use uwui::color::Color;
 use uwui::style::{Dimension, FlexDirection, StyleBuilder};
 use uwui::text::Fonts;
 use uwui::time::{FrameShown, Instant};
@@ -850,7 +850,7 @@ fn layers_are_given_with_their_roles_popups_and_descriptions_and_take_a_choice()
             children.add("choice", choice, |_| {});
             let pane = Element::floating_panel("Statistics", true).style(|s| sized(s, 200.0));
             children.add("pane", pane, |_| {});
-            let well = Element::color_well(LinearColor::WHITE)
+            let well = Element::color_well(Color::WHITE)
                 .style(|s| sized(s, 60.0))
                 .named("Tint");
             children.add("well", well, |_| {});
@@ -930,7 +930,7 @@ fn layers_are_given_with_their_roles_popups_and_descriptions_and_take_a_choice()
             data: Some(ActionData::Value("#000000".into())),
         },
     );
-    assert_eq!(ui.color(element), Some(LinearColor::BLACK));
+    assert_eq!(ui.color(element), Some(Color::BLACK));
 }
 
 /// A tree's items are given with their levels, opened or not where they hold others, and

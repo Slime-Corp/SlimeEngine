@@ -19,7 +19,6 @@ use std::mem::ManuallyDrop;
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
-use slime_color::linear_to_srgb;
 pub use uwui_render::Error;
 use uwui_render::canvas::{Canvas, CanvasStats, MAX_CANVAS_ITEMS};
 use uwui_render::d3d12::{
@@ -115,15 +114,13 @@ impl TextureFormat {
     /// What a target of it is made to be cleared with: the color of the tests' windows, as the canvas
     /// mixes it. The debug layer warns of a window of another color, which is cleared more slowly.
     fn cleared_with(self) -> D3D12_CLEAR_VALUE {
-        let [r, g, b] = [GREY.r, GREY.g, GREY.b].map(|value| match self {
-            Self::Rgba16Float => value,
-            _ => linear_to_srgb(value),
-        });
+        let color = match self {
+            Self::Rgba16Float => GREY.to_linear(),
+            _ => GREY.to_srgb(),
+        };
         D3D12_CLEAR_VALUE {
             Format: self.drawn(),
-            Anonymous: D3D12_CLEAR_VALUE_0 {
-                Color: [r, g, b, GREY.a],
-            },
+            Anonymous: D3D12_CLEAR_VALUE_0 { Color: color },
         }
     }
 }

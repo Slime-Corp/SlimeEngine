@@ -841,7 +841,7 @@ fn frame_at(ui: &mut Ui, target: TargetId, at: u64) -> (DisplayList, FrameStats)
 
 /// The red of `id`'s fill, as it shows: 0 black, 1 white.
 fn red(ui: &Ui, id: ElementId) -> f32 {
-    ui.style(id).expect("styled").paint.background.r
+    ui.style(id).expect("styled").paint.background.to_linear()[0]
 }
 
 /// Styles `ui` with [`BUTTONS`], each target's style shown at once, without a transition.

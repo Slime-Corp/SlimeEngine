@@ -132,7 +132,7 @@ fn primitives(
                 image: *image,
                 part: Rect::new(0.0, 0.0, 1.0, 1.0),
                 kind: crate::display::ImageKind::Color,
-                color: slime_color::LinearColor::WHITE,
+                color: crate::color::Color::WHITE,
             }),
             None,
         )),
@@ -228,12 +228,12 @@ fn box_primitives(
             blur: shadow.blur * scale,
             spread: shadow.spread * scale,
             // Under a box that hides it: its fill and its border opaque.
-            covered: paint.background.a >= 1.0
-                && (paint.border_width <= 0.0 || paint.border.a >= 1.0),
+            covered: paint.background.alpha() >= 1.0
+                && (paint.border_width <= 0.0 || paint.border.alpha() >= 1.0),
         }));
     }
-    let border = paint.border_width > 0.0 && paint.border.a > 0.0;
-    if paint.background.a > 0.0 || border {
+    let border = paint.border_width > 0.0 && paint.border.alpha() > 0.0;
+    if paint.background.alpha() > 0.0 || border {
         primitives.push(Primitive::Box(BoxPrimitive {
             rect,
             radii,
@@ -260,7 +260,7 @@ pub(crate) fn gather(ui: &Ui, root: ElementId, list: &mut DisplayList) -> usize 
     if let Some(node) = ui.node(root)
         && (node.layer.is_some() || ui.is_persons(root))
         && node.style.layout.display != Display::None
-        && node.style.paint.backdrop.a > 0.0
+        && node.style.paint.backdrop.alpha() > 0.0
     {
         let scale = ui.laid_out_size(node.drawn_on).scale();
         let backdrop = Primitive::Box(BoxPrimitive {

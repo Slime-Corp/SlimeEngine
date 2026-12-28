@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::display::{DisplayList, Primitive};
 use uwui::host::{Person, TargetId, TargetSize};
 use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
@@ -49,7 +49,7 @@ fn sized(s: StyleBuilder, width: f32, height: f32) -> StyleBuilder {
 }
 
 /// The fill of the first box of `list` as wide as `width` pixels.
-fn fill(list: &DisplayList, width: f32) -> LinearColor {
+fn fill(list: &DisplayList, width: f32) -> Color {
     list.items()
         .iter()
         .find_map(|item| match &item.primitive {
@@ -87,21 +87,21 @@ fn a_color_moves_over_the_time_given_and_less_motion_drops_it() {
     ui.pointer_moved(50.0, 15.0);
     // The hover starts from black: no time has passed.
     let (list, stats) = ui.frame(TargetId::MAIN);
-    assert_eq!(fill(&list, 100.0), LinearColor::rgba(0.0, 0.0, 0.0, 1.0));
+    assert_eq!(fill(&list, 100.0), Color::linear(0.0, 0.0, 0.0));
     assert!(stats.animating);
     // Halfway, then at the end, linear in the colors' light.
     at += Duration::from_millis(100);
     ui.set_frame_shown(TargetId::MAIN, FrameShown::simulated(at));
     let (list, _) = ui.frame(TargetId::MAIN);
     assert!(
-        (fill(&list, 100.0).r - 0.5).abs() < 1e-3,
+        (fill(&list, 100.0).to_linear()[0] - 0.5).abs() < 1e-3,
         "{:?}",
         fill(&list, 100.0)
     );
     at += Duration::from_millis(150);
     ui.set_frame_shown(TargetId::MAIN, FrameShown::simulated(at));
     let (list, stats) = ui.frame(TargetId::MAIN);
-    assert_eq!(fill(&list, 100.0), LinearColor::rgba(1.0, 1.0, 1.0, 1.0));
+    assert_eq!(fill(&list, 100.0), Color::linear(1.0, 1.0, 1.0));
     assert!(!stats.animating);
     // Less motion: the pointer leaves, and the button is black at once.
     ui.set_preferences(Preferences {
@@ -110,7 +110,7 @@ fn a_color_moves_over_the_time_given_and_less_motion_drops_it() {
     });
     ui.pointer_moved(300.0, 200.0);
     let (list, stats) = ui.frame(TargetId::MAIN);
-    assert_eq!(fill(&list, 100.0), LinearColor::rgba(0.0, 0.0, 0.0, 1.0));
+    assert_eq!(fill(&list, 100.0), Color::linear(0.0, 0.0, 0.0));
     assert!(!stats.animating);
 }
 
@@ -125,7 +125,7 @@ fn a_new_element_shows_its_style_at_once() {
         );
     });
     let (list, stats) = ui.frame(TargetId::MAIN);
-    assert_eq!(fill(&list, 100.0), LinearColor::rgba(0.0, 0.0, 0.0, 1.0));
+    assert_eq!(fill(&list, 100.0), Color::linear(0.0, 0.0, 0.0));
     assert!(!stats.animating);
 }
 
@@ -134,12 +134,12 @@ fn an_opacity_multiplies_what_an_element_and_its_children_draw() {
     let (mut ui, root) = ui("", 1.0);
     let outer = Element::container().style(|s| {
         sized(s, 200.0, 100.0)
-            .background(LinearColor::rgba(1.0, 0.0, 0.0, 1.0))
+            .background(Color::linear(1.0, 0.0, 0.0))
             .opacity(0.5)
     });
     let inner = Element::container().style(|s| {
         sized(s, 50.0, 50.0)
-            .background(LinearColor::rgba(0.0, 1.0, 0.0, 0.8))
+            .background(Color::linear(0.0, 1.0, 0.0).with_alpha(0.8))
             .opacity(0.5)
     });
     ui.build(root, 0, |children| {
@@ -148,9 +148,9 @@ fn an_opacity_multiplies_what_an_element_and_its_children_draw() {
         });
     });
     let (list, _) = ui.frame(TargetId::MAIN);
-    assert!((fill(&list, 200.0).a - 0.5).abs() < 1e-6);
+    assert!((fill(&list, 200.0).alpha() - 0.5).abs() < 1e-6);
     // Its own and its parent's: 0.8 × 0.5 × 0.5.
-    assert!((fill(&list, 50.0).a - 0.2).abs() < 1e-6);
+    assert!((fill(&list, 50.0).alpha() - 0.2).abs() < 1e-6);
 }
 
 const SECTIONS: &str = r##"
@@ -264,9 +264,9 @@ fn boxes_lie_on_whole_pixels_at_any_scale() {
         sized(s, 10.3, 7.7)
             .margin_start(3.3)
             .margin_top(1.1)
-            .background(LinearColor::rgba(1.0, 1.0, 1.0, 1.0))
+            .background(Color::linear(1.0, 1.0, 1.0))
             .border_width(0.6)
-            .border_color(LinearColor::rgba(0.0, 0.0, 0.0, 1.0))
+            .border_color(Color::linear(0.0, 0.0, 0.0))
     });
     ui.build(root, 0, |children| {
         children.add("box", boxed, |_| {});
@@ -350,7 +350,7 @@ fn a_transition_moves_every_color_that_a_style_holds() {
         ("mark", style.control.mark),
     ] {
         assert!(
-            (color.r - 0.5).abs() < 1e-3,
+            (color.to_linear()[0] - 0.5).abs() < 1e-3,
             "the {name} is halfway, not {color:?}"
         );
     }
@@ -394,7 +394,7 @@ fn elements_that_move_alike_share_the_style_that_they_show() {
     ui.set_frame_shown(TargetId::MAIN, FrameShown::simulated(at));
     ui.frame(TargetId::MAIN);
     let (shown_a, shown_b) = (ui.style(a).expect("a"), ui.style(b).expect("b"));
-    assert!((shown_a.paint.background.r - 0.5).abs() < 1e-3);
+    assert!((shown_a.paint.background.to_linear()[0] - 0.5).abs() < 1e-3);
     assert!(
         std::ptr::eq(shown_a, shown_b),
         "both show one style, made once"
@@ -419,17 +419,17 @@ fn an_element_styled_again_during_its_transition_leaves_the_others() {
     assert!(!stats.animating);
     assert_eq!(
         ui.style(a).expect("a").paint.background,
-        LinearColor::rgba(1.0, 1.0, 1.0, 1.0)
+        Color::linear(1.0, 1.0, 1.0)
     );
     assert_eq!(
         ui.style(b).expect("b").paint.background,
-        LinearColor::from_srgb8(128, 128, 128)
+        Color::srgb8(128, 128, 128)
     );
 }
 
 /// The red channel of `id`'s background, as it shows.
 fn red(ui: &Ui, id: ElementId) -> f32 {
-    ui.style(id).expect("styled").paint.background.r
+    ui.style(id).expect("styled").paint.background.to_linear()[0]
 }
 
 /// Two buttons, `a` and `b`, in a column, each 100 by 30, of the classes `classes`, none where
@@ -484,7 +484,7 @@ fn elements_from_the_same_colors_at_the_same_time_towards_two_styles_share_nothi
     ui.frame(TargetId::MAIN);
     let a = ui.find(root, &[uwui::tree::Key::from("a")]).expect("a");
     let b = ui.find(root, &[uwui::tree::Key::from("b")]).expect("b");
-    let grey = LinearColor::from_srgb8(128, 128, 128).r;
+    let grey = Color::srgb8(128, 128, 128).to_linear()[0];
     assert!((red(&ui, a) - 0.5).abs() < 1e-3, "a is {}", red(&ui, a));
     assert!(
         (red(&ui, b) - grey / 2.0).abs() < 1e-3,
@@ -520,7 +520,7 @@ fn elements_towards_one_style_at_the_same_time_from_two_colors_share_nothing() {
     at += Duration::from_millis(100);
     ui.set_frame_shown(TargetId::MAIN, FrameShown::simulated(at));
     ui.frame(TargetId::MAIN);
-    let grey = LinearColor::from_srgb8(128, 128, 128).r;
+    let grey = Color::srgb8(128, 128, 128).to_linear()[0];
     assert!(
         (red(&ui, a) - grey / 2.0).abs() < 1e-3,
         "a is {}",
@@ -589,7 +589,7 @@ fn the_frame_that_starts_a_transition_shows_exactly_what_showed() {
     ui.frame(TargetId::MAIN);
     let a = ui.find(root, &[uwui::tree::Key::from("a")]).expect("a");
     let before = ui.style(a).expect("a").paint.background;
-    assert_eq!(before, LinearColor::rgba(1.0, 1.0, 1.0, 0.0));
+    assert_eq!(before, Color::linear(1.0, 1.0, 1.0).with_alpha(0.0));
     ui.pointer_moved(50.0, 15.0);
     ui.frame(TargetId::MAIN);
     assert_eq!(ui.style(a).expect("a").paint.background, before);

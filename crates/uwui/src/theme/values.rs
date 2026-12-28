@@ -10,7 +10,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 use uwui_kdl::{Entry, Node, Value as Kdl};
 
 use super::{Theme, call, lighten, mix, srgb};
@@ -68,7 +68,7 @@ impl Group {
 /// A theme's value, worked out.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ThemeValue {
-    Color(LinearColor),
+    Color(Color),
     /// In logical pixels.
     Length(f32),
     /// In seconds, never negative, as a style holds a transition's.
@@ -104,7 +104,7 @@ enum Written {
 #[derive(Debug)]
 enum Expression {
     Name(String),
-    Color(LinearColor),
+    Color(Color),
     Share(f32),
     Call(Function, Vec<Expression>),
 }
@@ -700,7 +700,7 @@ fn resolve(
 fn evaluate_color(
     expression: &Expression,
     values: &HashMap<String, ThemeValue>,
-) -> Result<LinearColor, String> {
+) -> Result<Color, String> {
     match expression {
         Expression::Color(color) => Ok(*color),
         Expression::Name(name) => match values.get(name) {
@@ -722,10 +722,10 @@ fn evaluate_color(
                 Function::Mix => mix(color(0)?, color(1)?, share(2)?),
                 Function::Lighten => lighten(color(0)?, share(1)?),
                 Function::Darken => lighten(color(0)?, -share(1)?),
-                Function::Alpha => LinearColor {
-                    a: share(1)?.clamp(0.0, 1.0),
-                    ..color(0)?
-                },
+                Function::Alpha => {
+                    let share = share(1)?;
+                    color(0)?.with_alpha(share.clamp(0.0, 1.0))
+                }
             })
         }
     }
@@ -733,18 +733,15 @@ fn evaluate_color(
 
 /// The color that `text`, a color written in a style sheet, gives: `#rrggbb`, a value's name or a
 /// colour function, the names it holds taken from `values`.
-pub(crate) fn color(text: &str, values: &Values) -> Result<LinearColor, String> {
+pub(crate) fn color(text: &str, values: &Values) -> Result<Color, String> {
     let expression = expression(text, Group::Color, 0)?;
     evaluate_color(&expression, &values.values)
 }
 
 /// `color`, if each of its channels is a finite number: a function given a share without bounds
 /// computes one that is not, which would reach every element that names it.
-fn finite(color: LinearColor) -> Result<LinearColor, String> {
-    if [color.r, color.g, color.b, color.a]
-        .iter()
-        .all(|channel| channel.is_finite())
-    {
+fn finite(color: Color) -> Result<Color, String> {
+    if color.to_linear().iter().all(|channel| channel.is_finite()) {
         Ok(color)
     } else {
         Err("a color with a channel that is no finite number: a share past its bounds".to_owned())

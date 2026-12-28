@@ -29,7 +29,7 @@ use crate::images::FloatImage;
 use crate::interface::{Bare, Error, Renderer, Texture, TextureFormat, TextureView, view};
 use crate::scene::{BLUE, GREY, RED, SIZE, every_kind, every_kind_in_a_window};
 use references::Reference;
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui_render::canvas::{
     Canvas, CanvasBox, CanvasGradient, CanvasShadow, CanvasStats, CanvasWindow, ImageId, ImageKind,
     ImagePart, ImageQuad, MAX_CANVAS_ITEMS, PixelRect,
@@ -145,7 +145,7 @@ async fn a_shadow_fades_from_under_its_box_where_its_offset_puts_it() {
     canvas.draw_shadow(&CanvasShadow {
         rect: PixelRect::new(16.0, 16.0, 24.0, 24.0),
         radii: [4.0; 4],
-        color: LinearColor::rgba(1.0, 1.0, 1.0, 0.8),
+        color: Color::linear(1.0, 1.0, 1.0).with_alpha(0.8),
         offset: [4.0, 4.0],
         blur: 8.0,
         spread: 0.0,
@@ -176,7 +176,7 @@ async fn a_shadow_fades_from_under_its_box_where_its_offset_puts_it() {
     sharp.draw_shadow(&CanvasShadow {
         rect: PixelRect::new(16.0, 16.0, 24.0, 24.0),
         radii: [0.0; 4],
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         offset: [0.0, 0.0],
         blur: 0.0,
         spread: 2.0,
@@ -215,7 +215,7 @@ async fn a_shadow_is_its_box_blurred_by_a_gaussian_within_a_few_hundredths() {
         canvas.draw_shadow(&CanvasShadow {
             rect,
             radii,
-            color: LinearColor::WHITE,
+            color: Color::WHITE,
             offset: [0.0, 0.0],
             blur,
             spread: 0.0,
@@ -308,15 +308,15 @@ async fn into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linea
     let images = [&view(&grey)];
     let mut canvas = Canvas::new();
     canvas.draw_box(&CanvasBox {
-        fill: LinearColor::WHITE,
+        fill: Color::WHITE,
         ..shape(PixelRect::new(0.0, 0.0, 64.0, 64.0))
     });
     canvas.draw_box(&CanvasBox {
-        fill: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+        fill: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
         ..shape(PixelRect::new(0.0, 0.0, 32.0, 64.0))
     });
     canvas.draw_box(&CanvasBox {
-        fill: LinearColor::BLACK,
+        fill: Color::BLACK,
         ..shape(PixelRect::new(32.0, 0.0, 16.5, 64.0))
     });
     canvas.draw_image(&ImageQuad {
@@ -324,7 +324,7 @@ async fn into_an_srgb_target_colors_mix_as_srgb_values_and_into_another_as_linea
         image: ImageId(0),
         part: ImagePart::WHOLE,
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     let mut renderer = gpu
@@ -356,15 +356,15 @@ async fn into_an_srgb_target_a_border_s_color_is_encoded_and_a_shadow_keeps_its_
     // A border of sRGB's 128, and a sharp shadow whose top left corner is rounded by 16.
     let mut canvas = Canvas::new();
     canvas.draw_box(&CanvasBox {
-        fill: LinearColor::BLACK,
+        fill: Color::BLACK,
         border_width: 4.0,
-        border: LinearColor::from_srgb8(128, 128, 128),
+        border: Color::srgb8(128, 128, 128),
         ..shape(PixelRect::new(0.0, 0.0, 32.0, 64.0))
     });
     canvas.draw_shadow(&CanvasShadow {
         rect: PixelRect::new(32.0, 0.0, 32.0, 32.0),
         radii: [16.0, 0.0, 0.0, 0.0],
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         offset: [0.0, 0.0],
         blur: 0.0,
         spread: 0.0,
@@ -392,7 +392,7 @@ async fn into_an_srgb_target_a_border_s_color_is_encoded_and_a_shadow_keeps_its_
 async fn a_clip_between_two_pixels_covers_them_in_part_and_an_empty_one_leaves_its_item_out() {
     let mut setup = setup().await;
     let white = |clip: PixelRect| CanvasBox {
-        fill: LinearColor::WHITE,
+        fill: Color::WHITE,
         clip: Some(clip),
         ..shape(PixelRect::new(0.0, 0.0, 64.0, 64.0))
     };
@@ -434,7 +434,7 @@ async fn an_image_cut_by_its_clip_keeps_its_place() {
         image: ImageId(0),
         part: ImagePart::WHOLE,
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: Some(PixelRect::new(32.0, 0.0, 32.0, 64.0)),
     });
     let drawn = setup.draw(&canvas, &images).await;
@@ -483,7 +483,7 @@ async fn an_item_that_reads_an_image_not_given_is_refused() {
         image: ImageId(1),
         part: ImagePart::WHOLE,
         kind: ImageKind::Coverage,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     setup.draw(&canvas, &[&view(&texture)]).await;
@@ -499,7 +499,7 @@ async fn a_clip_cuts_what_lies_outside_it() {
     canvas.draw_shadow(&CanvasShadow {
         rect: PixelRect::new(0.0, 0.0, 64.0, 8.0),
         radii: [0.0; 4],
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         offset: [0.0, 0.0],
         blur: 0.0,
         spread: 0.0,
@@ -542,7 +542,7 @@ async fn an_image_is_drawn_in_a_color_or_as_it_is() {
     canvas.draw_image(&quad(
         colors,
         ImageKind::Color,
-        LinearColor::rgba(1.0, 1.0, 1.0, 0.5),
+        Color::linear(1.0, 1.0, 1.0).with_alpha(0.5),
         32.0,
     ));
     let image = setup.draw(&canvas, &images).await;
@@ -576,7 +576,7 @@ async fn a_target_that_a_view_drew_is_drawn_as_an_image_into_a_panel() {
         image: ImageId(0),
         part: ImagePart::WHOLE,
         kind: ImageKind::Color,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     });
     let image = setup.draw(&canvas, &images).await;
@@ -601,7 +601,7 @@ async fn items_are_drawn_in_their_order_few_draws_for_many() {
         image,
         part: ImagePart::WHOLE,
         kind: ImageKind::Coverage,
-        color: LinearColor::WHITE,
+        color: Color::WHITE,
         clip: None,
     };
     // A box, a glyph, a box over the first, a glyph: one image, one draw; then the other image.
@@ -697,12 +697,7 @@ async fn a_gradient_mixes_its_corners_by_each_point_s_place() {
     canvas.draw_gradient(&CanvasGradient {
         rect: PixelRect::new(0.0, 0.0, 64.0, 64.0),
         radii: [0.0; 4],
-        corners: [
-            LinearColor::WHITE,
-            RED,
-            LinearColor::BLACK,
-            LinearColor::BLACK,
-        ],
+        corners: [Color::WHITE, RED, Color::BLACK, Color::BLACK],
         clip: None,
     });
     // Into a target of floats, linear: the corners at the corners, their mixes between.
@@ -739,7 +734,7 @@ async fn a_gradient_mixes_its_corners_by_each_point_s_place() {
     canvas.draw_gradient(&CanvasGradient {
         rect: PixelRect::new(0.0, 0.0, 64.0, 64.0),
         radii: [16.0; 4],
-        corners: [LinearColor::WHITE; 4],
+        corners: [Color::WHITE; 4],
         clip: Some(PixelRect::new(0.0, 0.0, 64.0, 32.0)),
     });
     let rounded = setup.draw(&canvas, &[]).await;
@@ -886,7 +881,7 @@ async fn a_shadow_under_an_opaque_box_is_drawn_around_it_alone_as_it_showed_whol
             canvas.draw_shadow(&CanvasShadow {
                 rect,
                 radii,
-                color: LinearColor::rgba(0.0, 0.0, 0.0, 0.8),
+                color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.8),
                 offset,
                 blur,
                 spread,
@@ -940,7 +935,7 @@ async fn a_window_of_fractional_corners_is_opaque_but_beyond_their_arcs() {
         shadows: &[CanvasShadow {
             rect: PixelRect::default(),
             radii: [0.0; 4],
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
             offset: [0.0, 1.0],
             blur: 6.0,
             spread: 0.0,
@@ -981,7 +976,7 @@ async fn a_window_without_a_shadow_to_draw_leaves_its_margins_transparent() {
         shadows: &[CanvasShadow {
             rect: PixelRect::default(),
             radii: [0.0; 4],
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
             offset: [0.0; 2],
             blur: f32::INFINITY,
             spread: 0.0,
@@ -1027,7 +1022,7 @@ async fn a_window_alone_clears_its_target_and_one_over_items_leaves_its_margins_
         shadows: &[CanvasShadow {
             rect: PixelRect::default(),
             radii: [0.0; 4],
-            color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+            color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
             offset: [0.0; 2],
             blur: 6.0,
             spread: 0.0,
@@ -1050,7 +1045,7 @@ async fn a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows
     let cast = CanvasShadow {
         rect: window,
         radii: [0.0; 4],
-        color: LinearColor::rgba(0.0, 0.0, 0.0, 0.5),
+        color: Color::linear(0.0, 0.0, 0.0).with_alpha(0.5),
         offset: [0.0, 1.0],
         blur: 6.0,
         spread: 0.0,
@@ -1066,7 +1061,7 @@ async fn a_window_drawn_first_leaves_its_shadows_in_its_margins_and_what_follows
     });
     // A box over the whole target, drawn after the window: within it alone.
     canvas.draw_box(&CanvasBox {
-        fill: LinearColor::rgba(0.0, 0.0, 1.0, 0.5),
+        fill: Color::linear(0.0, 0.0, 1.0).with_alpha(0.5),
         ..shape(PixelRect::new(0.0, 0.0, 64.0, 64.0))
     });
     // Drawn over a target that holds red: the window's clear replaces it.

@@ -15,8 +15,8 @@ what runs the interface, as uwui's desktop host; a *target*, a window or an imag
   [agents](agent-interface.md), screen readers and, later, a game that reads its menus aloud.
   ([ADR-0146](../../adr/0146-screen-readers.md))
 - **`uwui-accesskit` alone translates, for every host,** and reads `uwui` through its public API. It gives `accesskit` again, so
-  that a host builds with the same version. It names no crate of the engine's, but for `slime-color` in its tests, which
-  `scripts/check.sh` checks.
+  that a host builds with the same version. It names no crate of the engine's, its tests
+  included, which `scripts/check.sh` checks.
   ([ADR-0248](../../adr/0248-the-hosts-api-cut-in-five-built-where-it-is-read.md),
   [ADR-0261](../../adr/0261-each-reader-of-meaning-its-changes-each-target-its-tree-no-number-on-a-screen-readers-action-m6d5d-cut-in-two.md),
   [ADR-0262](../../adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md))

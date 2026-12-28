@@ -15,7 +15,7 @@
 
 use std::panic::Location;
 
-use slime_color::LinearColor;
+use crate::color::Color;
 
 use super::Ui;
 use crate::host::TargetId;
@@ -176,7 +176,7 @@ fn own_styles_that_differ_by_a_signed_zero_share_no_style() {
 
 /// A style whose every leaf holds another value than [`Style::default`]'s.
 fn every_leaf_changed() -> Style {
-    let color = LinearColor::rgba(0.1, 0.2, 0.3, 0.4);
+    let color = Color::linear(0.1, 0.2, 0.3).with_alpha(0.4);
     let mut style = Style::default();
     let layout = &mut style.layout;
     layout.display = Display::Grid;
@@ -251,7 +251,7 @@ fn every_leaf_changed() -> Style {
 /// [`every_leaf_changed`]'s: signed zeros, values that are not a number, other variants and empty
 /// texts, whose bits the cascade keeps.
 fn every_leaf_odd() -> Style {
-    let color = LinearColor::rgba(-0.0, f32::NAN, 3.25, 0.0);
+    let color = Color::linear(-0.0, f32::NAN, 3.25).with_alpha(0.0);
     let mut style = every_leaf_changed();
     let layout = &mut style.layout;
     layout.display = Display::None;

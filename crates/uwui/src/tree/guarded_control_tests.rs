@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
+use crate::color::Color;
 use crate::input::{ButtonState, Ime, Key, KeyCode, KeyEvent, Modifiers, MouseButton, NamedKey};
-use slime_color::LinearColor;
 use uwui_agent::Fault;
 use uwui_agent::interface::{Action as AgentAction, Request};
 use uwui_agent::page::Page;
@@ -226,7 +226,7 @@ fn the_person_chooses_in_the_list_of_a_guarded_choice() {
 /// nor moves a part, nor closes it.
 #[test]
 fn no_agent_picks_in_the_open_picker_of_a_guarded_color_well() {
-    let red = LinearColor::rgb(1.0, 0.0, 0.0);
+    let red = Color::linear(1.0, 0.0, 0.0);
     let mut shown = Shown::building(600, |children| {
         children.add("it", sized(Element::color_well(red)).guarded(1), |_| {});
         children.add("other", sized(Element::color_well(red)), |_| {});
@@ -265,8 +265,8 @@ fn no_agent_picks_in_the_open_picker_of_a_guarded_color_well() {
 /// The person picks there as in any picker: a part held, a field, and what was typed as it closes.
 #[test]
 fn the_person_picks_in_the_picker_of_a_guarded_color_well() {
-    let red = LinearColor::rgb(1.0, 0.0, 0.0);
-    let green = LinearColor::rgb(0.0, 1.0, 0.0);
+    let red = Color::linear(1.0, 0.0, 0.0);
+    let green = Color::linear(0.0, 1.0, 0.0);
     let mut shown = Shown::of(600, sized(Element::color_well(red)).guarded(1));
     shown.wait();
     let well = shown.it();
@@ -353,11 +353,7 @@ fn no_control_shows_a_value_that_the_program_is_not_told() {
             Element::choice(["Nobody", "Everything"], 1),
             "0",
         ),
-        (
-            "a color well",
-            Element::color_well(LinearColor::BLACK),
-            "#ff0000",
-        ),
+        ("a color well", Element::color_well(Color::BLACK), "#ff0000"),
         ("a slider", Element::slider(0.0, 0.0, 10.0, 1.0), "4"),
         ("a splitter", Element::splitter(true, 0.5), "0.25"),
         ("two panels", Element::split(true, 0.5), "0.25"),
@@ -491,7 +487,7 @@ fn nothing_dragged_moves_once_its_element_waits_again() {
 /// the well tells nothing, and they show its color again.
 #[test]
 fn a_channel_and_a_code_refused_show_the_color_again() {
-    let red = LinearColor::rgb(1.0, 0.0, 0.0);
+    let red = Color::linear(1.0, 0.0, 0.0);
     for (path, typed, shows) in [
         ("colors/picker/#0/G", "01", "0"),
         ("colors/picker/code", "#ffff00", "#ff0000"),

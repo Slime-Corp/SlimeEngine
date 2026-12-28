@@ -10,8 +10,8 @@
 //! The interface handles some itself, the intents that move the focus; the others wait in its
 //! queue until the program takes them ([`Ui::take_actions`](crate::tree::Ui::take_actions)).
 
+use crate::color::Color;
 use crate::input::{Modifiers, MouseButton, ScrollDelta};
-use slime_color::LinearColor;
 
 use crate::declaration::Call;
 use crate::tree::ElementId;
@@ -196,7 +196,7 @@ pub enum FieldValue {
     /// segments' chosen segment among its segments.
     Chosen(usize),
     /// A color well's color.
-    Color(LinearColor),
+    Color(Color),
 }
 
 /// A navigation intent: what a key, and later a gamepad, means to the interface whatever the

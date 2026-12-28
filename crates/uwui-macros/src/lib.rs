@@ -20,7 +20,7 @@ use syn::{Attribute, Data, DeriveInput, Fields, Ident, Type};
 /// field that is not nested or an element of an array, has a number of its own. A field marked
 /// `#[declare(lays_out)]`, nested or not, lays out what it styles; a field marked
 /// `#[declare(color)]`, not nested, holds a color that transitions move: a field whose type names
-/// `LinearColor`, an option or an array of them included, fails to compile unmarked, and an array
+/// `Color`, an option or an array of them included, fails to compile unmarked, and an array
 /// marked is refused, its colors not listed. A field whose type names `f32` is marked what its
 /// numbers measure, as a style sheet writes them, `#[declare(length)]`, `#[declare(duration)]` or
 /// `#[declare(number)]`, once, and fails to compile unmarked; another field is not marked. It
@@ -44,7 +44,7 @@ use syn::{Attribute, Data, DeriveInput, Fields, Ident, Type};
 ///   uwui's tests alone, each color's path, `paint.background`.
 ///
 /// The code it generates names `crate::style::Same`, `crate::style::Colors`,
-/// `crate::theme::sheet`, `uwui_kdl` and `slime_color::LinearColor`: it serves uwui's own styles,
+/// `crate::theme::sheet`, `uwui_kdl` and `crate::color::Color`: it serves uwui's own styles,
 /// and its items are `pub(crate)`.
 #[proc_macro_derive(Declare, attributes(declare))]
 pub fn derive_declare(input: TokenStream) -> TokenStream {
@@ -457,12 +457,12 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         impl crate::style::Colors for #ty {
             const COUNT: usize = 0 #(+ #color_counts)*;
 
-            fn read(&self, out: &mut dyn FnMut(::slime_color::LinearColor)) {
+            fn read(&self, out: &mut dyn FnMut(crate::color::Color)) {
                 let _ = &out;
                 #(crate::style::Colors::read(&self.#color_names, out);)*
             }
 
-            fn write(&mut self, next: &mut dyn FnMut() -> ::slime_color::LinearColor) {
+            fn write(&mut self, next: &mut dyn FnMut() -> crate::color::Color) {
                 let _ = &next;
                 #(crate::style::Colors::write(&mut self.#color_names, next);)*
             }
@@ -489,7 +489,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
 ///
 /// # Errors
 ///
-/// A field whose type names `LinearColor` and is not marked a color, so that no color is left out
+/// A field whose type names `Color` and is not marked a color, so that no color is left out
 /// of the list that transitions move; an array marked a color, whose elements the list does not
 /// hold; a nested field marked a color.
 fn shape(field: &syn::Field) -> syn::Result<(Shape, bool, bool, Tokens)> {
@@ -552,7 +552,7 @@ fn shape(field: &syn::Field) -> syn::Result<(Shape, bool, bool, Tokens)> {
     );
     // A color forgotten would not move with the others: every type that holds one by its name is
     // marked, an option or an array of colors included.
-    if !nested && !color && names(&field.ty, "LinearColor") {
+    if !nested && !color && names(&field.ty, "Color") {
         return Err(syn::Error::new_spanned(
             &field.ty,
             "a color is marked `#[declare(color)]`, so that transitions move it",
@@ -602,8 +602,8 @@ fn shape(field: &syn::Field) -> syn::Result<(Shape, bool, bool, Tokens)> {
     ))
 }
 
-/// Whether `ty` names the type `name` anywhere in it: `LinearColor`, `Option<LinearColor>`,
-/// `[LinearColor; 2]`. A struct that holds one within, a shadow's color or a size's pixels, is not
+/// Whether `ty` names the type `name` anywhere in it: `Color`, `Option<Color>`,
+/// `[Color; 2]`. A struct that holds one within, a shadow's color or a size's pixels, is not
 /// seen: its own type reads it.
 fn names(ty: &Type, name: &str) -> bool {
     fn holds(tokens: Tokens, name: &str) -> bool {
@@ -640,9 +640,9 @@ mod tests {
     #[test]
     fn a_color_left_unmarked_is_refused_wherever_it_is_named() {
         let inputs: [DeriveInput; 3] = [
-            syn::parse_quote! { struct S { background: LinearColor } },
-            syn::parse_quote! { struct S { glow: Option<LinearColor> } },
-            syn::parse_quote! { struct S { stops: [LinearColor; 2] } },
+            syn::parse_quote! { struct S { background: Color } },
+            syn::parse_quote! { struct S { glow: Option<Color> } },
+            syn::parse_quote! { struct S { stops: [Color; 2] } },
         ];
         for input in &inputs {
             let message = refusal(input);
@@ -698,11 +698,11 @@ mod tests {
     #[test]
     fn a_color_marked_derives_and_an_array_marked_is_refused() {
         let marked: DeriveInput = syn::parse_quote! {
-            struct S { #[declare(color)] background: LinearColor }
+            struct S { #[declare(color)] background: Color }
         };
         assert_eq!(refusal(&marked), None);
         let array: DeriveInput = syn::parse_quote! {
-            struct S { #[declare(color)] stops: [LinearColor; 2] }
+            struct S { #[declare(color)] stops: [Color; 2] }
         };
         assert!(refusal(&array).is_some_and(|text| text.contains("field of its own")));
     }

@@ -306,7 +306,7 @@ clipboard's in Yuna, sway, KWin and Mutter, the third on an output at 1.5; the b
 which run where uwui draws them, under Mutter alone (ADR-0326, ADR-0337); and the first two, the losses'
 during a resize, the two of several windows and the clipboard's under Xvfb, where the window's images' presentations are not told
 ([`compositors.md`](../../docs/compositors.md)). `scripts/check.sh lint` checks that its tree
-holds no engine crate but `slime-color`, that no other crate of the workspace depends
+holds no engine crate, that no other crate of the workspace depends
 on it, that `uwui` pulls no windowing library nor the GPU's, and that its platform layer pulls neither
 `uwui`, `uwui-render` nor the GPU's, and serves no other crate.
 
@@ -428,8 +428,7 @@ mouse, the keys and the trackpad posted, the cursor and the display read, the qu
 These rules bind its library. Its Windows test calls Win32, through `windows-sys`, and its macOS
 test Apple's frameworks, through `objc2`'s bindings.
 
-- Depend on an engine crate besides `slime-color`, until uwui has its own colour, nor be
-  depended on by one; `scripts/check.sh` checks both.
+- Depend on an engine crate, nor be depended on by one; `scripts/check.sh` checks both.
 - Speak a platform itself: its layer does, below it. `scripts/check.sh` checks that it names none
   of the platforms' libraries but `windows`, and none of its features but the GPU's, and the bindings that
   `gpu/metal` alone calls. Of AppKit, that module asks the view for its Metal layer, and whether some of

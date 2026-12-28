@@ -215,9 +215,8 @@ if runs lint; then
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p uwui-desktop --lib --target x86_64-pc-windows-msvc -- -D warnings
 
     step "Clippy for macOS (compiles uwui's code for macOS without a Mac)"
-    # uwui's crates and the engine's one that they use, which CI's macOS job tests
-    # (ADR-0338).
-    CARGO_BUILD_WARNINGS=deny cargo clippy -p 'uwui*' -p slime-color --all-targets \
+    # uwui's crates, which CI's macOS job tests (ADR-0338).
+    CARGO_BUILD_WARNINGS=deny cargo clippy -p 'uwui*' --all-targets \
         --features uwui-desktop/agents --locked --target aarch64-apple-darwin -- -D warnings
     # Left out of `--all-targets` by its `test = false`.
     cargo clippy --locked -p uwui-desktop --features agents --test macos --target aarch64-apple-darwin -- -D warnings
@@ -270,22 +269,6 @@ if runs lint || [ "$part" = --fast ]; then
         echo "the lines above turn on uwui-render's feature \`parts\`: slime-app alone may"
         exit 1
     fi
-    # uwui-render names no engine crate but slime-color, which leaves with it; uwui's own links to
-    # the engine leave at M6d.11 (docs/plan/m6d.11b.md). The tree is read first, so that a failure of
-    # cargo stops the check rather than passing it.
-    uwui_render_dependencies=$(cargo tree --locked -p uwui-render -e normal --depth 1 --prefix none)
-    if grep -E '^slime-' <<< "$uwui_render_dependencies" | grep -v '^slime-color '; then
-        echo "uwui-render depends on the engine crates above"
-        exit 1
-    fi
-    # uwui-accesskit names no engine crate either, its tests none but slime-color, the color of a
-    # color well, which leaves with uwui (ADR-0262).
-    uwui_accesskit_dependencies=$(cargo tree --locked -p uwui-accesskit -e normal,dev --target all \
-        --depth 1 --prefix none)
-    if grep -E '^slime-' <<< "$uwui_accesskit_dependencies" | grep -v '^slime-color '; then
-        echo "uwui-accesskit depends on the engine crates above"
-        exit 1
-    fi
     # Each crate under MIT OR Apache-2.0 holds both licences' texts, and LICENSE.md names it among
     # those that the engine's notice does not cover, or LICENSE.md would leave it under that notice.
     licensed_crates=0
@@ -306,15 +289,6 @@ if runs lint || [ "$part" = --fast ]; then
         echo "no crate's manifest reads as MIT OR Apache-2.0: the check above would pass on any"
         exit 1
     fi
-    # uwui reads its documents in KDL, without the engine's reflection: neither slime-reflect nor
-    # slime-serialize is in its tree, its tests' included, on any platform and with any feature
-    # (ADR-0241).
-    uwui_dependencies=$(cargo tree --locked -p uwui -e normal,build,dev --target all --all-features \
-        --prefix none)
-    if grep -E '^slime-(reflect|serialize) ' <<< "$uwui_dependencies"; then
-        echo "uwui depends on the engine's reflection through the crates above"
-        exit 1
-    fi
     # uwui's core for agents depends on no other crate of uwui's nor of the engine's, so that a tool
     # speaks the protocol without building uwui's text and layout (ADR-0246).
     uwui_agent_dependencies=$(cargo tree --locked -p uwui-agent -e normal --target all \
@@ -331,13 +305,6 @@ if runs lint || [ "$part" = --fast ]; then
     if grep -E '^(uwui|slime)-' <<< "$uwui_agent_channel_dependencies" |
         grep -v -E '^uwui-(agent-channel|agent|kdl) '; then
         echo "uwui-agent-channel depends on the crates above"
-        exit 1
-    fi
-    # uwui's MCP library depends on no crate of the engine's: the engine's families are added by
-    # slime-mcp (ADR-0269).
-    uwui_mcp_dependencies=$(cargo tree --locked -p uwui-mcp -e normal --target all --prefix none)
-    if grep -E '^slime-' <<< "$uwui_mcp_dependencies"; then
-        echo "uwui-mcp depends on the engine crates above"
         exit 1
     fi
 
@@ -375,7 +342,7 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
 
-    step "uwui holds neither wgpu nor, in its programs, a compiler of shaders; in the engine and its games, slime-gfx alone holds wgpu (ADR-0400, ADR-0406)"
+    step "uwui names no crate of the engine's, and holds neither wgpu nor, in its programs, a compiler of shaders; in the engine and its games, slime-gfx alone holds wgpu (ADR-0400, ADR-0406)"
     # uwui draws with the graphics interface of each system. Its crates are read with every feature and
     # their tests, on every system at once: Linux, Windows, macOS and the web among them. The trees are
     # read first, so that a failure of cargo stops the check rather than passing it.
@@ -387,6 +354,12 @@ if runs lint || [ "$part" = --fast ]; then
         --all-features --prefix none)
     if grep -E '^wgpu[a-z-]* ' <<< "$uwui_tree"; then
         echo "uwui depends on the crates above: it draws with each system's own graphics interface"
+        exit 1
+    fi
+    # Nor does any of them name a crate of the engine's, their tests included: they leave for a
+    # repository of their own.
+    if grep -E '^(slime-|hunnawood)' <<< "$uwui_tree"; then
+        echo "uwui depends on the engine crates above"
         exit 1
     fi
     # In the whole workspace, slime-gfx alone depends on wgpu, or on one of the crates that wgpu is made
@@ -452,7 +425,7 @@ if runs lint || [ "$part" = --fast ]; then
     # so that a failure of cargo stops the check rather than passing it.
     host_dependencies=$(cargo tree --locked -p uwui-desktop -e normal,build,dev --target all \
         --all-features --prefix none)
-    if grep -E '^slime-' <<< "$host_dependencies" | grep -v '^slime-color '; then
+    if grep -E '^slime-' <<< "$host_dependencies"; then
         echo "uwui-desktop depends on the engine crates above: an application on uwui builds none"
         exit 1
     fi
@@ -522,6 +495,8 @@ if runs lint || [ "$part" = --fast ]; then
         echo "a crate of the workspace but uwui-desktop depends on uwui-windowing, which is public nowhere"
         exit 1
     fi
+    uwui_dependencies=$(cargo tree --locked -p uwui -e normal,build,dev --target all --all-features \
+        --prefix none)
     if grep -E "^($window_and_gpu) " <<< "$uwui_dependencies"; then
         echo "uwui depends on the windowing libraries or the GPU's above: only its hosts and its renderer may"
         exit 1

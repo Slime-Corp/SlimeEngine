@@ -3,7 +3,7 @@
 //! by element, the styles made shared by the own states that hold, and the place of the call that
 //! wrote it.
 
-use slime_color::LinearColor;
+use uwui::color::Color;
 use uwui::host::{TargetId, TargetSize};
 use uwui::style::Dimension;
 use uwui::text::Fonts;
@@ -13,13 +13,13 @@ use uwui::tree::{
 };
 
 /// The rules' grey, sRGB's `#808080`.
-fn grey() -> LinearColor {
-    LinearColor::from_srgb8(128, 128, 128)
+fn grey() -> Color {
+    Color::srgb8(128, 128, 128)
 }
 
-const RED: LinearColor = LinearColor::rgba(1.0, 0.0, 0.0, 1.0);
-const GREEN: LinearColor = LinearColor::rgba(0.0, 1.0, 0.0, 1.0);
-const BLUE: LinearColor = LinearColor::rgba(0.0, 0.0, 1.0, 1.0);
+const RED: Color = Color::linear(1.0, 0.0, 0.0);
+const GREEN: Color = Color::linear(0.0, 1.0, 0.0);
+const BLUE: Color = Color::linear(0.0, 0.0, 1.0);
 
 /// A sheet whose buttons are grey, red when hovered, and 30 logical pixels tall; and whose buttons
 /// of the class `flat`, written after, are transparent.
@@ -69,7 +69,7 @@ fn holding(element: Element) -> (Ui, ElementId) {
     (ui, id.expect("built"))
 }
 
-fn background(ui: &Ui, id: ElementId) -> LinearColor {
+fn background(ui: &Ui, id: ElementId) -> Color {
     ui.style(id).expect("styled").paint.background
 }
 
@@ -117,7 +117,7 @@ fn a_state_set_in_code_beats_a_rules_state() {
 
 #[test]
 fn a_field_set_in_code_to_its_default_beats_a_rule() {
-    let transparent = LinearColor::rgba(0.0, 0.0, 0.0, 0.0);
+    let transparent = Color::TRANSPARENT;
     let (ui, button) = holding(Element::button("Save").style(|s| s.background(transparent)));
     assert_eq!(background(&ui, button), transparent);
 }
@@ -214,7 +214,7 @@ fn a_declaration_in_a_state_makes_another_style_than_the_same_in_the_base() {
     assert_eq!(background(&ui, base.expect("built")), BLUE);
     assert_eq!(
         background(&ui, hovered.expect("built")),
-        LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+        Color::TRANSPARENT,
         "not hovered: no background"
     );
 }

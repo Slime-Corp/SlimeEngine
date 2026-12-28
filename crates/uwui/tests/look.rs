@@ -7,36 +7,35 @@
 //! and the controls' ticks and chevrons drawn from them. Built with the feature `editor-look`
 //! alone.
 
-use slime_color::{LinearColor, Oklch};
+use uwui::color::{Color, Oklch};
 use uwui::display::Primitive;
 use uwui::host::TargetId;
 use uwui::host::TargetSize;
 use uwui::look::{self, Colors, Density, FIXED_FAMILY, TEXT_FAMILY};
 use uwui::preferences::Preferences;
 use uwui::text::{Fonts, TextBounds, TextStyle};
-use uwui::theme::{Color, Fallback, Length, Theme, Token, Tokens};
+use uwui::theme::{Fallback, Length, Theme, Token, Tokens};
 use uwui::tree::{Element, ElementId, LayoutDirection, RootSettings, Ui};
 
 /// A color given as sRGB's 0xRRGGBB.
-fn srgb(hex: u32) -> LinearColor {
-    LinearColor::from_srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+fn srgb(hex: u32) -> Color {
+    Color::srgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
 /// `color` lighter by `by` of OKLCH's lightness, as the look's `lighten` computes it.
-fn lighten(color: LinearColor, by: f32) -> LinearColor {
+fn lighten(color: Color, by: f32) -> Color {
     let color = color.to_oklch();
     Oklch {
         l: color.l + by,
         ..color
     }
-    .to_linear_in_gamut()
+    .to_color_in_gamut()
 }
 
 /// Whether two colors are within 1/1000 on each component.
-fn near(a: LinearColor, b: LinearColor) -> bool {
-    [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)]
-        .iter()
-        .all(|(x, y)| (x - y).abs() < 1e-3)
+fn near(a: Color, b: Color) -> bool {
+    let channels = a.to_linear().into_iter().zip(b.to_linear());
+    channels.into_iter().all(|(a, b)| (a - b).abs() < 1e-3)
 }
 
 #[test]
@@ -226,7 +225,11 @@ fn every_button_shows_the_keyboards_focus_by_its_border() {
     let focus = lighten(srgb(0x4C8DFF), 0.08);
     for button in buttons {
         let border = |ui: &Ui| ui.style(button).expect("styled").paint.border;
-        assert_eq!(border(&ui).a, 0.0, "{button:?}: no border before the focus");
+        assert_eq!(
+            border(&ui).alpha(),
+            0.0,
+            "{button:?}: no border before the focus"
+        );
         ui.set_focus(Some(button));
         ui.frame(TargetId::MAIN);
         assert!(near(border(&ui), focus), "{button:?}: {:?}", border(&ui));
@@ -508,14 +511,14 @@ fn a_modal_layer_dims_the_window_below_it_and_another_does_not() {
                 Primitive::Box(primitive) if primitive.rect == window => Some(primitive.fill),
                 _ => None,
             })
-            .collect::<Vec<LinearColor>>()
+            .collect::<Vec<Color>>()
     };
     // The dark theme's scrim, black at three fifths: behind the layer, over the window.
     let scrim = covering(true);
     assert_eq!(scrim.len(), 1);
     assert!(near(
         scrim[0],
-        LinearColor::rgba(0.0, 0.0, 0.0, 0x99 as f32 / 255.0)
+        Color::linear(0.0, 0.0, 0.0).with_alpha(0x99 as f32 / 255.0)
     ));
     assert!(covering(false).is_empty());
 }

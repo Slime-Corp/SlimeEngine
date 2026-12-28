@@ -1026,7 +1026,7 @@ fn a_selection_set_by_bytes_moves_the_caret_and_selects() {
 #[test]
 fn an_empty_field_shows_its_placeholder_in_its_quieter_color_until_it_holds_text() {
     let field = Element::text_field("")
-        .style(|s| style(s).track_color(slime_color::LinearColor::rgba(0.5, 0.5, 0.5, 1.0)))
+        .style(|s| style(s).track_color(uwui::color::Color::linear(0.5, 0.5, 0.5)))
         .placeholder("Search entities");
     let (mut ui, _, field, _) = interface(field);
     let placeholder_drawn = |ui: &mut Ui| {
@@ -1036,7 +1036,7 @@ fn an_empty_field_shows_its_placeholder_in_its_quieter_color_until_it_holds_text
                 &item.primitive,
                 uwui::display::Primitive::Text(text)
                     if text.layout.shown() == "Search entities"
-                        && text.color == slime_color::LinearColor::rgba(0.5, 0.5, 0.5, 1.0)
+                        && text.color == uwui::color::Color::linear(0.5, 0.5, 0.5)
             )
         })
     };

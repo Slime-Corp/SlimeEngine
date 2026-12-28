@@ -24,6 +24,3 @@ uwui.workspace = true
 # Builds AccessKit's tree from the updates, as the adapters do, and panics on an update that is
 # not one: the tests check the translation against it.
 accesskit_consumer.workspace = true
-# The color that a color well's test gives and reads: uwui names it in its API without
-# re-exporting it; it leaves with uwui.
-slime-color.workspace = true

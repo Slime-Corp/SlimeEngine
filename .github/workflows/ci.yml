@@ -354,11 +354,11 @@ jobs:
       # `uwui-[!r]*`: every crate of uwui's but uwui-render, whose tests of Metal, which the host turns on,
       # refuse to run without Metal's validation: it would slow the host that the next step measures.
       - name: Tests
-        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-color --features uwui-desktop/agents --locked --no-fail-fast
+        run: cargo test -p uwui -p 'uwui-[!r]*' --features uwui-desktop/agents --locked --no-fail-fast
       # On the example that the step above built, the same packages and features, so that nothing is
       # built twice; one test at a time, for they share the machine's mouse.
       - name: The application in a window
-        run: cargo test -p uwui -p 'uwui-[!r]*' -p slime-color --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
+        run: cargo test -p uwui -p 'uwui-[!r]*' --features uwui-desktop/agents --locked --test macos -- --test-threads=1 --nocapture
       # What the display showed as a test of the windows last captured it, when the example drew, and what
       # it wrote: some of these tests fail once in many runs, and the machine is discarded.
       - name: Publish what the windows' tests left
