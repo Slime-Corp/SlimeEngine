@@ -1201,8 +1201,8 @@ impl Editor {
     /// write no more; [`EditError::Taken`] if another file is where one is to be made; the errors of
     /// [`Editor::finish_saving`], for a save before that waits; [`EditError::Io`] if a file, or the
     /// record, cannot be read or written; [`EditError::JournalFile`] if the journal cannot be
-    /// forced to the disk before the save: with any of these, no file of
-    /// this save is written.
+    /// forced to the disk before the save, or lacks a step that it could not take: with any of
+    /// these, no file of this save is written.
     /// [`EditError::Journal`] if the journal cannot be written, once the level is.
     pub fn write(&mut self, world: &mut World) -> Result<Saved, EditError> {
         self.write_guarded(world, &mut saving::free)
