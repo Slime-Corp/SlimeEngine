@@ -7,7 +7,7 @@ Concerns: `crates/slime-editor/src/proposal.rs`, `crates/slime-editor/src/propos
 
 What a coding agent does in the editor beside a person: how its steps are told from theirs, how it proposes a change, and the
 conversation to come. An agent *attaches* from outside to an open editor, with the person's consent, at the level *Look* or *Act*
-([who lets an agent in](../uwui/agent-rights.md)). In `slime-editor` (`proposal.rs`, `proposal_bar.rs`).
+([who lets an agent in](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md)). In `slime-editor` (`proposal.rs`, `proposal_bar.rs`).
 
 ## Whose step it is
 

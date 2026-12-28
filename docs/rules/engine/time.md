@@ -5,7 +5,7 @@ Concerns: `crates/slime-sim/src/time.rs`, `crates/slime-sim/src/host.rs`
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
 How long a frame lasts, which steps of a game it runs, and where what moves is drawn: `slime-sim`. The interface reads
-[another clock](../uwui/time.md).
+[another clock](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/time.md).
 
 ## Two times
 

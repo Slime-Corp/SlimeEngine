@@ -19,8 +19,8 @@ publish = false
 # as glTF asks and as normal textures are baked against (ADR-0069).
 bevy_mikktspace = "1.0.0"
 # The asset pipeline's cooker: hashes what made a cooked file and derives the IDs of the assets
-# inside a source file (ADR-0069); uwui's channel for agents: the hash of each grant (ADR-0333). Built without its SIMD code in C and assembly (`pure`), so that
-# no C compiler is needed.
+# inside a source file (ADR-0069). Built without its SIMD code in C and assembly (`pure`), so that no C
+# compiler is needed.
 blake3 = { version = "1.8.7", features = ["pure"] }
 # Compresses textures in BC7 and BC5 on the CPU, a port of Intel's encoders to Rust (ADR-0069): the
 # asset pipeline's cooker, and the tests of slime-gfx. Without its default features, which would add BC6H and encoding on the GPU
@@ -50,52 +50,26 @@ nu-ansi-term = "0.50.3"
 # an unsound function of `rustix::fs` that the engine does not call.
 rustix = { version = "1.1.6", default-features = false, features = ["std", "time"] }
 windows-sys = { version = "0.61.2", features = ["Win32_System_Performance", "Win32_System_WindowsProgramming"] }
-# Windows only: COM's interfaces of the Text Services Framework, which input methods write by, for
-# uwui's desktop host's layer; `windows-sys` holds none. Its attribute that implements one writes
-# paths into `windows-core`. Both at the version that wgpu and AccessKit already build.
-windows = { version = "0.62.2", default-features = false, features = ["std"] }
-windows-core = { version = "0.62.2", default-features = false, features = ["std"] }
-# What macOS alone gives a program through its C library, for uwui's channel for agents: a socket's
-# peer, a process's executable, the user's folder (ADR-0338); for uwui's desktop host, its two
-# clocks (ADR-0342). Already built, for most of the workspace's dependencies.
-libc = "0.2.190"
-# macOS only: uwui's desktop host's layer on AppKit (ADR-0342), through the bindings that wgpu's
-# Metal brings too, but `objc2-app-kit`'s at this version: the Objective-C runtime, AppKit's
-# application, windows and events, the main thread's run loop, the display's link and Metal's
-# layer. Each builds only the classes that a crate names.
-objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"] }
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
-objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
-# Metal's own interface, for uwui-render's `metal` feature (ADR-0400): bindings alone, without what
-# its default features bring, blocks and Grand Central Dispatch among them. The version that wgpu
-# already brings.
-objc2-metal = { version = "0.3.2", default-features = false, features = ["std"] }
-objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std"] }
 # Reads PNG files: the source images of the asset pipeline's cooker; the examples and tests write
 # and read them too (reference images, the offscreen example).
 png = "0.18.1"
-# uwui's MCP library and the engine's MCP server only (ADR-0099, ADR-0122, ADR-0269): the Model
+# The engine's MCP server only (ADR-0099, ADR-0122, ADR-0269): the Model
 # Context Protocol, through its official SDK, served on standard input and output, its tools'
 # parameters described by the JSON Schema of `schemars`, which rmcp re-exports; tokio, the runtime
-# it runs on; base64, which encodes the images it returns. serde reads the tools' parameters, and writes the messages of
-# uwui's core for agents and of the development channel (ADR-0246).
+# it runs on; base64, which encodes the images it returns. rmcp's types cross to uwui's MCP library: the
+# two are raised together, uwui first (docs/rules/engine/following.md). serde reads the tools'
+# parameters, and writes the messages of the development channel (ADR-0246).
 base64 = "0.23"
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "macros", "transport-io"] }
-# The JSON Schema of the messages of uwui's core for agents and of the development channel, which
-# their tests read to hold each family to its version (ADR-0308); a development dependency alone.
+# The JSON Schema of the development channel's messages, which its tests read to hold each family to
+# its version (ADR-0308); a development dependency alone.
 # Already built for rmcp, at its version.
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { version = "1.53.2", features = ["macros", "rt"] }
 # The MCP server's tests, which speak JSON-RPC to it, the editor, which reads cargo's messages
-# as Play builds the game (ADR-0166), and uwui's core for agents, whose messages are JSON-RPC
-# (ADR-0246). Already built for gltf and rmcp.
+# as Play builds the game (ADR-0166). Already built for gltf and rmcp.
 serde_json = "1.0.154"
-# The development channel's secret token: 128 bits from the system's randomness, which the
-# standard library does not give yet (ADR-0122). Already built for uuid.
-getrandom = "0.4.3"
 # Waits for wgpu's requests, which are futures: opening the GPU, and the errors caught while a
 # shader module or pipeline is created.
 pollster = "1.0.1"
@@ -121,52 +95,10 @@ uuid = { version = "1.28.0", features = ["v4", "v8"] }
 # Vulkan on Linux, Direct3D 12 on Windows, Metal on macOS, WGSL shaders (ADR-0016,
 # ADR-0338). OpenGL and WebGPU are left out; `vulkan` also builds on Windows, where it is not used by default.
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "vulkan", "dx12", "metal", "wgsl"] }
-# Vulkan's functions, handles and structures by their names, for uwui-render's `vulkan` feature
-# and uwui's desktop host on Linux (ADR-0400): bindings alone. What opens Vulkan's library (`loaded`) is
-# turned on by the hosts that do, the desktop's and that of uwui-render's tests. The version that wgpu
-# already brings.
-ash = { version = "0.38.0", default-features = false, features = ["std"] }
-# uwui-render's build script alone, with its `vulkan` feature (ADR-0400): turns the canvas's shader
-# from WGSL into SPIR-V as the crate is built, and enters no program; and its tests, which write it in
-# HLSL and in Metal's language (`hlsl-out`, `msl-out`). wgpu's own compiler of shaders, at the version
-# that wgpu brings: the two are raised together.
-naga = { version = "30.0.2", default-features = false, features = ["wgsl-in", "spv-out"] }
-# The calls between Rust and JavaScript in a build for the web, for uwui-render's `webgpu` feature
-# (ADR-0400), whose own module of JavaScript calls WebGPU. The versions that wgpu already brings; the
-# tests in a browser need `wasm-bindgen-cli` of the same one, `flake.nix`'s: they are raised together.
-wasm-bindgen = "0.2.129"
-# The tests in a browser alone: promises awaited from Rust, and what runs the tests there.
-js-sys = "0.3.106"
-wasm-bindgen-test = "0.3.79"
 # Default features, except that client-side decorations (drawn by the application when the
 # compositor does not draw them, as on GNOME) are built without title text: the text renderer
 # depends on `ttf-parser`, which is unmaintained (RUSTSEC-2026-0192).
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
-# uwui's desktop host speaks Wayland itself (ADR-0270): the client through libwayland's own
-# display (`system`), which Vulkan's driver makes its commits on, loaded at run time (`dlopen`);
-# xdg-shell and xdg-decoration (`unstable`); the cursor's shapes, the fractional scale and
-# activation (`staging`). The versions that winit already brings, with its features.
-wayland-client = { version = "0.31.15", features = ["system", "dlopen"] }
-wayland-protocols = { version = "0.32.13", features = ["client", "unstable", "staging"] }
-# libxkbcommon loaded at run time, its keymaps and compose tables, for uwui's desktop host's
-# keyboard (ADR-0270, ADR-0273); with libxkbcommon-x11 (`x11`), which reads an X server's keymap
-# (ADR-0313). The version that winit already brings.
-xkbcommon-dl = { version = "0.4.2", features = ["x11"] }
-# uwui's desktop host speaks X11 itself (ADR-0270, ADR-0311): libxcb loaded at run time
-# (`dl-libxcb`), whose connection Vulkan's driver presents on; XInput2's pointer, keys and touch,
-# RandR's rates and Present's notices, whose code in x11rb 0.13.2 names DRI3's without asking for
-# it; XKB's notices of the keymap and modifiers, the cursor's shapes from the person's theme and the
-# X resources, whose `Xft.dpi` gives the scale (`xkb`, `cursor`, ADR-0313). The version that winit
-# already brings.
-x11rb = { version = "0.13.2", features = [
-    "dl-libxcb",
-    "xinput",
-    "randr",
-    "present",
-    "dri3",
-    "xkb",
-    "cursor",
-] }
 # The system's clipboard of text, in slime-platform (ADR-0132, ADR-0145): without its images
 # (`image-data`, which brings the `image` crate), with the Wayland protocol of the compositors that
 # give it (`wayland-data-control`), X11's otherwise.
@@ -179,39 +111,25 @@ rfd = "0.17.2"
 # which uwui-accesskit translates the interface's meaning into and re-exports (ADR-0261), and its
 # adapter for winit's windows in slime-platform, behind its `accessibility` feature. The adapter
 # without its default features, which would ask winit for its own: AT-SPI on Linux, through D-Bus
-# on async-io, and UI Automation on Windows; the window handles of raw-window-handle 0.6.
+# on async-io, and UI Automation on Windows; the window handles of raw-window-handle 0.6. Its types
+# cross to uwui-accesskit: raised together, uwui first (docs/rules/engine/following.md).
 accesskit = "0.25.2"
 accesskit_winit = { version = "0.34.2", default-features = false, features = ["accesskit_unix", "async-io", "rwh_06"] }
-# AccessKit's adapters without winit, in uwui-windowing, the layer of uwui's desktop host: AT-SPI on
-# Linux, through D-Bus on async-io, its default, and UI Automation on Windows. accesskit_winit
-# already builds both.
-accesskit_unix = "0.24.2"
-accesskit_windows = "0.35.3"
-# uwui-accesskit's tests only: the tree that AccessKit's adapters build from the updates, which
-# panics on an update that is not one. Already built by the adapter, on Linux and on Windows.
-accesskit_consumer = "0.39.2"
 # The asset pipeline's cooker only: decodes JPEG images (ADR-0069).
 zune-jpeg = "0.5.15"
-# The text of the engine's interface, in uwui (ADR-0132, ADR-0136): parley shapes, orders, breaks
-# and lays out text, through HarfRust, Skrifa and ICU4X, with the dictionaries that break the lines
-# of the scripts that put no space between their words (`complex-scripts`); fontique, parley's,
-# finds fonts, the system's through fontconfig loaded at run time rather than linked
-# (`fontconfig-dlopen`); swash rasterizes glyphs, with the Skrifa that parley uses.
-fontique = { version = "0.12.0", features = ["fontconfig-dlopen"] }
-parley = { version = "0.12.0", features = ["complex-scripts"] }
-swash = "0.2.10"
-# uwui's text only: the Unicode writing system of each character, by which the system's font
-# found for a writing system is named for its characters (ADR-0136). Already built for parley, with
-# its data.
-icu_properties = "2.4.0"
-# The glyphs' atlas of uwui-render (ADR-0132, ADR-0139): places each glyph's image in an atlas
-# page by shelves, and frees it alone, as the least recently used glyphs leave. Brings euclid, its
-# sizes and rectangles.
-etagere = "0.3.0"
-# The layout of uwui's tree of elements (ADR-0132): CSS's flexbox and grid, run through taffy's
-# traits on the framework's own arena, without taffy's tree of its own (`taffy_tree`) nor its
-# parser of CSS.
-taffy = { version = "0.15.0", default-features = false, features = ["std", "flexbox", "grid", "content_size"] }
+
+# uwui, the library of interfaces, from its own repository, at one commit, the same on every line, of
+# its `main` or of its branch `slime-engine`: scripts/check.sh checks both. The engine moves it only for
+# a fix that it needs, until its port (docs/rules/engine/following.md). scripts/with-uwui.sh builds the
+# engine with a copy of uwui instead.
+uwui = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-accesskit = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-agent = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-agent-channel = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-kdl = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-mcp = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-render = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui-types = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
 
 # Workspace crates.
 slime-app = { path = "crates/slime-app" }
@@ -233,16 +151,6 @@ slime-tasks = { path = "crates/slime-tasks" }
 slime-render = { path = "crates/slime-render" }
 slime-world = { path = "crates/slime-world" }
 slime-world-render = { path = "crates/slime-world-render" }
-uwui = { path = "crates/uwui" }
-uwui-accesskit = { path = "crates/uwui-accesskit" }
-uwui-agent = { path = "crates/uwui-agent" }
-uwui-agent-channel = { path = "crates/uwui-agent-channel" }
-uwui-kdl = { path = "crates/uwui-kdl" }
-uwui-mcp = { path = "crates/uwui-mcp" }
-uwui-macros = { path = "crates/uwui-macros" }
-uwui-render = { path = "crates/uwui-render" }
-uwui-types = { path = "crates/uwui-types" }
-uwui-windowing = { path = "crates/uwui-windowing" }
 # The sample game's library, which its editor package links (ADR-0110).
 hunnawood = { path = "games/hunnawood" }
 hunnawood-editor = { path = "games/hunnawood-editor" }

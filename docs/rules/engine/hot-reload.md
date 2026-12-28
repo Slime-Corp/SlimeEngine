@@ -94,4 +94,4 @@ The crates concerned are `slime-cook`, `slime-assets`, `slime-render` and `slime
 - [Assets asked for, loaded, copied and dropped](loading.md): what a reload does to an asset that is held
 - [Play](editor-play.md): the editor's changes reach the game that it plays as commands, without a reload
 - [What the engine's systems promise](promises.md): how soon a change must show; a game's Rust code reloaded
-- [Code and files reloaded in development](../uwui/reload.md), in uwui
+- [Code and files reloaded in development](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/reload.md), in uwui

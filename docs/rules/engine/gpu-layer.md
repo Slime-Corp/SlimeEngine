@@ -3,7 +3,7 @@
 Concerns: `crates/slime-gfx`
 
 Who may name wgpu, the library through which the engine calls Vulkan and Direct3D 12; how the engine opens the GPU; and
-what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own programs follow [uwui's page](../uwui/gpu.md).
+what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own programs follow [uwui's page](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu.md).
 
 ## wgpu behind one crate
 
@@ -80,9 +80,9 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
 - **The engine's own backends replace wgpu:** Vulkan and Direct3D 12 behind `slime-gfx`'s own types, just before
   [the engine is ported onto uwui](following.md). Metal comes with the engine's support of macOS. Until then, the engine
   keeps wgpu and the door. ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
-- **The engine then lends uwui its device as any host does** ([what a host lends](../uwui/gpu.md)).
+- **The engine then lends uwui its device as any host does** ([what a host lends](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu.md)).
   ([ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
-- **The path on OpenGL goes** before [uwui's Stage 2](../uwui/stages.md) draws its effects, each of which would be written
+- **The path on OpenGL goes** before [uwui's Stage 2](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md) draws its effects, each of which would be written
   and tested twice. CI's part `gles` goes with it, and so does the canvas's second store, a texture from which it reads
   its items there.
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))

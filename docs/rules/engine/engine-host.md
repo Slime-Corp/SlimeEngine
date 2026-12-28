@@ -5,7 +5,7 @@ Concerns: `crates/slime-app/src/interface.rs`, `crates/slime-app/src/host_clock.
 
 uwui, the interface library, neither owns a window nor runs a loop. Its *host* does: it gives events, times and sizes, and does
 what the interface asks. The engine is one: `slime-app` drives the interface of a game, of the editor or of an example, in the
-window of `slime-platform`. What uwui asks of any host is in [the host's API](../uwui/host-api.md).
+window of `slime-platform`. What uwui asks of any host is in [the host's API](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/host-api.md).
 
 ## The interface and its window
 
@@ -29,7 +29,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
 
 ## What the engine gives the interface
 
-- **Each event of the window, before the game.** One that [the interface takes](../uwui/input.md) reaches neither
+- **Each event of the window, before the game.** One that [the interface takes](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/input.md) reaches neither
   `Presentation::on_event` nor the game's input; but the input always hears a key or a button let go, so that none stays held. The
   pointer's moves, the modifiers and the window's focus are never taken, nor is a key let go, but for Alt pressed alone, which a
   bar of menus answers.
@@ -70,7 +70,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
 - **Every interface is drawn through one bridge,** `slime_app::InterfaceRenderer`: a game's, the dev overlay's, the editor's, the
   benchmarks' too. No program opens [the door to wgpu](gpu-layer.md) itself.
   ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md))
-- **`slime-app` itself draws the person's roots,** what [asks about an agent](../uwui/agent-rights.md) and names those attached:
+- **`slime-app` itself draws the person's roots,** what [asks about an agent](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) and names those attached:
   over the image once the captures have read it, so that no agent sees them, and in every build, `development` or not.
   ([ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md))
 

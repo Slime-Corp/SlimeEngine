@@ -45,10 +45,10 @@ A presentation makes an `Overlay`, adds its panels, gives the overlay's interfac
 builds the panels that are open as it extracts its frame, and draws them after its view:
 
 ```rust,no_run
+use slime_app::uwui::tree::{Element, Ui};
 use slime_app::{Context, Presentation};
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec};
 use slime_gfx::RenderTarget;
-use uwui::tree::{Element, Ui};
 use slime_world::World;
 
 struct Statistics {

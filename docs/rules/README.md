@@ -2,7 +2,7 @@
 
 One page for each topic: what a change must respect, why, and what was refused. It is the only layer of rules: no other record is written, and Git keeps what a page said before.
 
-- [`engine/`](engine) holds the engine's; [`uwui/`](uwui), those of the library of interfaces, which leave with it at [M6d.11b](../plan/m6d.11b.md).
+- [`engine/`](engine) holds them. Those of uwui, the library of interfaces, are in [its repository](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/README.md).
 - `scripts/rules.py <path>` names the pages that concern a file. `scripts/rules.py` alone, which `scripts/check.sh` runs, checks each page's form and length, and that the files and
   the names that its rules cite still exist.
 - What an item of the API promises, its figures and its errors are in the rustdoc, not here.
@@ -22,30 +22,15 @@ These pages were written from the [ADRs](../adr/README.md), the records of past 
 a milestone that touches one checks its page first, ADRs in hand, then takes away the page's note and its name here.
 
 - Written, not reread by another agent: [engine/characters](engine/characters.md), [engine/dependencies](engine/dependencies.md),
-  [engine/editor-agents](engine/editor-agents.md), [engine/editor-core](engine/editor-core.md),
-  [engine/editor-journal](engine/editor-journal.md), [engine/editor-look](engine/editor-look.md),
-  [engine/editor-play](engine/editor-play.md), [engine/licence](engine/licence.md), [engine/light-ahead](engine/light-ahead.md),
-  [engine/lints](engine/lints.md), [engine/market](engine/market.md), [engine/measures](engine/measures.md),
-  [engine/physics](engine/physics.md), [engine/quality-bar](engine/quality-bar.md), [engine/stages](engine/stages.md),
-  [engine/tiers](engine/tiers.md), [engine/time](engine/time.md), [engine/windows](engine/windows.md),
-  [engine/workspace](engine/workspace.md), [engine/worlds-content](engine/worlds-content.md), [uwui/dock](uwui/dock.md),
-  [uwui/public](uwui/public.md), [uwui/time](uwui/time.md).
+  [engine/editor-agents](engine/editor-agents.md), [engine/editor-core](engine/editor-core.md), [engine/editor-journal](engine/editor-journal.md),
+  [engine/editor-look](engine/editor-look.md), [engine/editor-play](engine/editor-play.md), [engine/licence](engine/licence.md),
+  [engine/light-ahead](engine/light-ahead.md), [engine/lints](engine/lints.md), [engine/market](engine/market.md),
+  [engine/measures](engine/measures.md), [engine/physics](engine/physics.md), [engine/quality-bar](engine/quality-bar.md),
+  [engine/stages](engine/stages.md), [engine/tiers](engine/tiers.md), [engine/time](engine/time.md), [engine/windows](engine/windows.md),
+  [engine/workspace](engine/workspace.md), [engine/worlds-content](engine/worlds-content.md).
 - Drafts, which their author did not finish: [engine/aims](engine/aims.md), [engine/editor-level](engine/editor-level.md),
   [engine/editor-program](engine/editor-program.md), [engine/engine-channel](engine/engine-channel.md),
-  [engine/engine-families](engine/engine-families.md), [engine/engine-tools](engine/engine-tools.md),
-  [engine/following](engine/following.md), [engine/promises](engine/promises.md),
-  [uwui/accessibility](uwui/accessibility.md), [uwui/agent-interface](uwui/agent-interface.md),
-  [uwui/agent-protocol](uwui/agent-protocol.md), [uwui/agent-rights](uwui/agent-rights.md), [uwui/budgets](uwui/budgets.md),
-  [uwui/canvas](uwui/canvas.md), [uwui/clipboard](uwui/clipboard.md), [uwui/desktop](uwui/desktop.md), [uwui/documents](uwui/documents.md),
-  [uwui/fields](uwui/fields.md), [uwui/frame-bar](uwui/frame-bar.md), [uwui/frames](uwui/frames.md), [uwui/host-api](uwui/host-api.md),
-  [uwui/input-methods](uwui/input-methods.md), [uwui/input](uwui/input.md), [uwui/linux](uwui/linux.md), [uwui/macos](uwui/macos.md),
-  [uwui/mcp](uwui/mcp.md), [uwui/measures](uwui/measures.md), [uwui/motion](uwui/motion.md), [uwui/offer](uwui/offer.md),
-  [uwui/parts](uwui/parts.md), [uwui/platforms](uwui/platforms.md), [uwui/preferences](uwui/preferences.md), [uwui/reload](uwui/reload.md),
-  [uwui/resume](uwui/resume.md), [uwui/scope](uwui/scope.md), [uwui/screens](uwui/screens.md), [uwui/stages](uwui/stages.md),
-  [uwui/start](uwui/start.md), [uwui/state](uwui/state.md), [uwui/styles](uwui/styles.md), [uwui/targets](uwui/targets.md),
-  [uwui/text](uwui/text.md), [uwui/themes](uwui/themes.md), [uwui/tree](uwui/tree.md), [uwui/windows-bar](uwui/windows-bar.md),
-  [uwui/windows-input](uwui/windows-input.md), [uwui/windows](uwui/windows.md), [uwui/yuna](uwui/yuna.md), [uwui/yuna-failures](uwui/yuna-failures.md).
-- In uwui's repository alone: [actions](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/actions.md), [agent-acts](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-acts.md), [widgets](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/widgets.md).
+  [engine/engine-families](engine/engine-families.md), [engine/engine-tools](engine/engine-tools.md), [engine/promises](engine/promises.md).
 
 ## Writing a page
 

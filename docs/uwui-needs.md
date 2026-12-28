@@ -1,7 +1,7 @@
 # What SlimeEngine asks of uwui
 
-uwui is the owner's interface framework, which leaves this repository for
-[its own](https://github.com/Slime-Corp/uwui) at Stage 6d
+uwui is the owner's interface framework, written here until 2026-12-28 and in
+[its own repository](https://github.com/Slime-Corp/uwui) since
 ([ADR-0194](adr/0194-stage-6d-uwui-leaving-the-engine.md)). The engine depends on it, never the
 reverse: its editor, the interfaces of its games and its SDK draw with uwui. This file lists what
 they ask of it. It separates the general needs, which uwui may hold, from the engine's own, which

@@ -5,8 +5,9 @@ code's documentation; each crate's role, dependencies and entry points, in its R
 
 ## Parts
 
-A Rust workspace holds the engine (crates `slime-*`), uwui, its library of user interfaces (`uwui*`, which moves to a repository of its
-own), the engine's tools, and a game, examples and benchmarks that use the engine as any client would. From the bottom up:
+A Rust workspace holds the engine (crates `slime-*`), its tools, and a game, examples and benchmarks that use the engine as any client
+would. uwui, the library of user interfaces that all of them draw with, comes from [its own
+repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/engine/following.md). From the bottom up:
 
 - **Vocabulary, depending on nothing:** `slime-color` (the engine's one colour type), `slime-tasks` (the
   thread pool), `slime-files` (the user's files kept safe).
@@ -18,9 +19,10 @@ own), the engine's tools, and a game, examples and benchmarks that use the engin
 - **Running a game:** `slime-sim` hosts the *simulation*, a game's rules stepped at a fixed rate on the world, without a screen;
   `slime-app` drives it with a *presentation*, what the player sees. It owns the main loop, draws uwui's interfaces on the engine's
   device, and serves tools through `slime-channel`.
-- **uwui:** `uwui` (elements, layout, styles, text), `uwui-render` (drawing, on a device that its host lends), `uwui-accesskit` (screen
-  readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents), `uwui-kdl` and `uwui-macros` (documents and styles), `uwui-types`
-  (colour, and the input and the times that a host gives, below the core), and `uwui-desktop`, its own host, on `uwui-windowing`, its layer over each system's windows.
+- **uwui, of which the engine uses:** `uwui` (elements, layout, styles, text), `uwui-render` (the canvas's shader and its parts, which
+  `slime-app` draws with on the engine's device), `uwui-accesskit` (screen readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents),
+  `uwui-kdl` (documents) and `uwui-types` (colour, and the input and the times that a host gives). The engine is a host of uwui's; uwui's own
+  host for the desktop, and the layer below it, it does not build.
 - **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-editor` edits levels; `slime-devui` is the
   overlay of a running program, and `slime-look` the look that both draw in; `slime-mcp` lets an AI agent drive one.
 - **Clients:** `games/`, `examples/`, `benches/`, through the public API only.
@@ -30,9 +32,10 @@ own), the engine's tools, and a game, examples and benchmarks that use the engin
 Dependencies point one way, down the list above, without a cycle. `cargo tree -p <crate> --depth 1` gives those of a crate.
 `scripts/check.sh lint` holds what matters most:
 
-- No crate of uwui's depends on the engine, nor on wgpu; no engine crate on `uwui-desktop`.
+- No crate depends on uwui's desktop host, `uwui-desktop`, nor on its layer, `uwui-windowing`.
 - The data layer and `slime-sim` build without the GPU, a window or uwui.
-- wgpu's types stay in `slime-gfx`: `slime-app`'s bridge and the engine's tests alone reach them, through its door.
+- `slime-gfx` alone depends on wgpu, and `slime-platform` alone on winit. `slime-app`'s bridge and the engine's tests alone reach wgpu's
+  types, through `slime-gfx`'s door.
 - `slime-platform` and `slime-gfx` do not know each other: a window reaches the GPU as `raw-window-handle`'s traits.
 
 ## Main flows
@@ -49,8 +52,6 @@ Dependencies point one way, down the list above, without a cycle. `cargo tree -p
   crash does not lose. Saving writes the level's scene files, all or none. Play runs the game in a process of its own.
 - **A tool.** It attaches to a program with the person's consent, or starts it, and sends requests by families: `play`, `world`,
   `editing`, and uwui's two. The program answers them between frames, within a share of each.
-- **An application on uwui alone.** `uwui-desktop` opens windows through `uwui-windowing`, gives their events and times to `uwui`, and
-  draws its display lists with `uwui-render` on a device of its own.
 
 Rules that cross the crates: [who owns what, and what is bounded](rules/engine/ownership.md); [threads](rules/engine/threads.md).
 

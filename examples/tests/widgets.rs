@@ -36,6 +36,7 @@ mod style_fixture;
 mod widgets_panel;
 
 use slime_app::InterfaceRenderer;
+use slime_app::uwui;
 use slime_color::LinearColor;
 use slime_gfx::{Gpu, RenderPassDescriptor, TextureFormat};
 use slime_look::{Colors, Density};

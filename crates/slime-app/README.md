@@ -46,6 +46,9 @@ missing is listed in `docs/debt.md`, the known debt.
 - Draws uwui's display lists and canvases over the engine's targets, with its images: the engine's
   bridge to uwui (`InterfaceRenderer`,
   `docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
+- Gives again `uwui` and `uwui_render`: a game takes them from here, never by a dependency of its
+  own, since a second copy, from another commit, would be of other types
+  (`docs/rules/engine/following.md`).
 - Sets up the engine's diagnostics.
 
 ## Entry points

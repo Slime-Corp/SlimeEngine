@@ -3,6 +3,7 @@
 //! zone and on levels of 10 000 and 100 000 entities (`docs/adr/0186-counters-and-ratios-in-ci.md`).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use slime_editor::{Hierarchy, InterfaceFrame, Offscreen};
@@ -12,6 +13,7 @@ use slime_world::{Name, World};
 use uwui::agents::consent::Mark;
 use uwui::agents::{Condition, Presence, Waited, Waits};
 use uwui::host::{Person, TargetId, TargetSize};
+use uwui::shortcuts::Shortcuts;
 use uwui::style::{Dimension, FlexDirection};
 use uwui::text::Fonts;
 use uwui::tree::{Role, RootSettings, Ui};
@@ -21,6 +23,79 @@ use crate::allocations::counted;
 use crate::measure::{Context, Row, timed};
 use crate::play::{copy, fresh, yard_with};
 use crate::ui::{RUNS, still_counters, times};
+
+/// What the editor reads at its start, each apart: its look's style sheet and themes, its own table
+/// of shortcuts with Blender's way laid over it, and its default layout, read strictly, as the
+/// layout that it keeps is. Counted: the allocations of each reading.
+pub fn documents(context: &mut Context) -> Result<Vec<Row>, String> {
+    let runs = context.runs(RUNS);
+    let mut fonts = Fonts::new();
+    look::register_fonts(&mut fonts);
+    let mut ui = Ui::new(fonts);
+    let sheets = [look::style_sheet()];
+    // Each reading gives the other colors, as a change of theme does: a style that nothing changes
+    // is not read again.
+    let mut light = false;
+    let mut read_look = |ui: &mut Ui| {
+        light = !light;
+        let colors = if light { Colors::Light } else { Colors::Dark };
+        ui.set_style(&sheets, &look::themes(colors, Density::Comfortable))
+            .expect("the look's documents are valid");
+    };
+    read_look(&mut ui);
+    read_look(&mut ui);
+    let ((), look_read) = counted(|| read_look(&mut ui));
+
+    let tables = [
+        Shortcuts::from_text("editor.keys.kdl", slime_editor::SHORTCUTS),
+        Shortcuts::from_text("editor-blender.keys.kdl", slime_editor::BLENDER_SHORTCUTS),
+    ];
+    ui.set_actions(Arc::clone(slime_editor::actions()));
+    ui.set_gestures(slime_editor::GESTURES);
+    let read_shortcuts = |ui: &mut Ui| {
+        ui.set_shortcuts(&tables)
+            .expect("the editor's shortcuts are valid");
+    };
+    let ((), shortcuts_read) = counted(|| read_shortcuts(&mut ui));
+
+    let read_layout = || {
+        let layout = uwui::dock::read(
+            "editor.layout.kdl",
+            slime_editor::DEFAULT_LAYOUT,
+            uwui::dock::Reading::Strict,
+        );
+        layout.expect("the editor's default layout is valid")
+    };
+    let (_, layout_read) = counted(read_layout);
+
+    let mut rows = vec![
+        Row::count(
+            "allocations of reading the look's documents",
+            look_read.calls,
+        ),
+        Row::count(
+            "allocations of reading the editor's tables of shortcuts",
+            shortcuts_read.calls,
+        ),
+        Row::count(
+            "allocations of reading the editor's default layout",
+            layout_read.calls,
+        ),
+    ];
+    rows.extend(Row::times(
+        "the look's documents read, its sheet and its themes, by `Ui::set_style`",
+        &times(runs, || read_look(&mut ui)),
+    ));
+    rows.extend(Row::times(
+        "the editor's tables of shortcuts read, its own and Blender's way, by `Ui::set_shortcuts`",
+        &times(runs, || read_shortcuts(&mut ui)),
+    ));
+    rows.extend(Row::times(
+        "the editor's default layout read, strictly, by `uwui::dock::read`",
+        &times(runs, read_layout),
+    ));
+    Ok(rows)
+}
 
 /// The hierarchy over 100 000 named entities, 1 000 roots of 99 children each, every root
 /// unfolded, as it is first built: a frame standing still, one scrolled by a row, one after an

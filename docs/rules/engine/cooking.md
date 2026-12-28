@@ -102,7 +102,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
 - **Cooked files that no source makes any more are removed,** at
   [M7.6](../../plan/m7.6.md), part 2. Until then, deleting the directory of cooked data cleans
   it.
-- **A game's [screens in files](../uwui/screens.md),** KDL too, are read by the cooker from uwui's second stage.
+- **A game's [screens in files](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/screens.md),** KDL too, are read by the cooker from uwui's second stage.
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md),
   [ADR-0357](../../adr/0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md))
 

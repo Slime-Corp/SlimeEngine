@@ -6,11 +6,10 @@
 # Check the dependencies of every feature of the workspace crates, not only of the default ones.
 # (This does not reach the optional dependencies of third-party crates that nothing enables.)
 all-features = true
-# Only the crates compiled for the supported targets (ADR-0015), for macOS, which uwui is built for
-# (ADR-0338), and for the web, where uwui's canvas draws with WebGPU (ADR-0400): Cargo.lock also
-# holds the crates of platforms that nothing here is built for (Android), whose advisories and
-# duplicate versions would otherwise be reported (ADR-0023).
-targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin", "wasm32-unknown-unknown"]
+# Only the crates compiled for the supported targets (ADR-0015): Cargo.lock also holds the crates of
+# platforms that nothing here is built for (Android, macOS, the web), whose advisories and duplicate
+# versions would otherwise be reported (ADR-0023).
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 
 [advisories]
 # Every RustSec advisory (vulnerability, unsound or unmaintained crate) affecting a dependency
@@ -18,8 +17,8 @@ targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-
 ignore = [
     # zvariant, zbus_names and zvariant_derive are unmaintained as crates of their own: zbus 6
     # holds them. AccessKit's adapter on Linux, accesskit_unix, speaks D-Bus through zbus 5, which
-    # uses them; it is built in every application on uwui's desktop host (ADR-0397), and with the
-    # `accessibility` feature of slime-platform and slime-app, which games leave out (ADR-0146).
+    # uses them; it is built with the `accessibility` feature of slime-platform and slime-app, which
+    # games leave out (ADR-0146).
     # Not vulnerabilities. Remove these once AccessKit's adapter moves to zbus 6.
     { id = "RUSTSEC-2026-0370", reason = "zvariant, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
@@ -51,8 +50,8 @@ confidence-threshold = 0.8
 unused-allowed-license = "allow"
 
 [licenses.private]
-# Workspace crates are not published; their licence is set once in the workspace Cargo.toml, uwui's
-# and the two crates that leave with it in their own (ADR-0214).
+# Workspace crates are not published; their licence is set once in the workspace Cargo.toml, and
+# slime-color's in its own (ADR-0214).
 ignore = true
 
 [bans]
@@ -68,3 +67,6 @@ deny = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# uwui's repository, from which Cargo.toml takes one commit (docs/rules/engine/following.md).
+allow-git = ["https://github.com/Slime-Corp/uwui"]
+required-git-spec = "rev"

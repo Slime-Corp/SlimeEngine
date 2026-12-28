@@ -12,6 +12,7 @@ workspace = true
 
 # The engine's crates, through their public API only (ADR-0055).
 [dependencies]
+# With uwui, which draws the game's interfaces: the game names no uwui of its own.
 slime-app.workspace = true
 # The cooked zone and hero, which the game reads by ID.
 slime-assets.workspace = true
@@ -30,8 +31,6 @@ slime-render.workspace = true
 # The size of the largest save, up to which the game reads its save's file; its tests encode the
 # game's components that their zones carry as typed properties, as the cooker does.
 slime-serialize.workspace = true
-# The elements of the dev overlay's panel of statistics.
-uwui = { workspace = true, optional = true }
 # The world that holds the zone, the hero and the run, and what draws it.
 slime-world.workspace = true
 slime-world-render.workspace = true
@@ -41,4 +40,4 @@ tracing.workspace = true
 # The development channel, through which tools and agents drive the game (ADR-0122), and the dev
 # overlay (ADR-0152); a build for shipping leaves them out, with `--no-default-features`.
 default = ["development"]
-development = ["slime-app/development", "dep:slime-devui", "dep:uwui"]
+development = ["slime-app/development", "dep:slime-devui"]

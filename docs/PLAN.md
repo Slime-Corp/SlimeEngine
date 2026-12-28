@@ -14,10 +14,8 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 One after the other, the owner's order of 2026-12-28:
 
-1. [M6d.11b](plan/m6d.11b.md), at once, in a fresh session: the engine on [uwui's repository](https://github.com/Slime-Corp/uwui), which holds its code since 2026-12-28, and its own copy removed. The
-   owner gave the go on that day.
-2. [M6d.10b](plan/m6d.10b.md): uwui's first stage cut into milestones, in its repository.
-3. [M6d.12](plan/m6d.12.md): the audit that closes Stage 6d.
+1. [M6d.10b](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md): uwui's first stage cut into milestones, in its repository.
+2. [M6d.12](plan/m6d.12.md): the audit that closes Stage 6d.
 
 Then two tracks side by side, a session each:
 
@@ -28,10 +26,10 @@ Then two tracks side by side, a session each:
 
 Beside any of these, each when a session is free:
 
-- Now, on their branches, nothing merged before the move ends: [M7.5a](plan/m7.5a.md) the layer over Jolt, [M7.5b](plan/m7.5b.md) clips, [M7.5c](plan/m7.5c.md) sound's importer and
+- Now, on their branches: [M7.5a](plan/m7.5a.md) the layer over Jolt, [M7.5b](plan/m7.5b.md) clips, [M7.5c](plan/m7.5c.md) sound's importer and
   mixer. [M7.5d](plan/m7.5d.md), the shader's three layers, is a design session.
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
-- After the move: [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.
+- [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.
 
 ## What waits for uwui
 
@@ -43,7 +41,7 @@ Each milestone of the editor's panels ends with an agent's session in `scripts/c
   [M7.12](plan/m7.12.md), previews.
 - **After uwui's Stage 2:** [M7.13](plan/m7.13.md), interfaces of games.
 - **To end Stage 7:** [M7.14](plan/m7.14.md) devices, [M7.15](plan/m7.15.md) agents play, [M7.16](plan/m7.16.md) the stage judged. [M7.17](plan/m7.17.md), an agent in the editor, comes beside them, after 0.7.
-- **After uwui's 1.0:** [M6d.7d3](plan/m6d.7d3.md) and [M6d.7d4](plan/m6d.7d4.md), the rest of macOS.
+- **After uwui's 1.0:** [M6d.7d3](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.7d3.md) and [M6d.7d4](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.7d4.md), the rest of macOS.
 
 ## Rules between sessions
 

@@ -569,12 +569,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cast"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5"
-
-[[package]]
 name = "cc"
 version = "1.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1352,7 +1346,6 @@ dependencies = [
  "slime-world",
  "slime-world-render",
  "tracing",
- "uwui",
 ]
 
 [[package]]
@@ -1793,16 +1786,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "minicov"
-version = "0.3.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4869b6a491569605d66d3952bcdf03df789e5b536e5f0cf7758a7f08a55ae24d"
-dependencies = [
- "cc",
- "walkdir",
-]
-
-[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2012,12 +1995,9 @@ checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
- "libc",
  "objc2 0.6.5",
- "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
 ]
 
 [[package]]
@@ -2078,7 +2058,6 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-io-surface",
- "objc2-metal 0.3.2",
 ]
 
 [[package]]
@@ -2279,12 +2258,6 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
-name = "oorandom"
-version = "11.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
 name = "orbclient"
@@ -3140,7 +3113,6 @@ dependencies = [
  "slime-world-render",
  "uwui",
  "uwui-agent",
- "uwui-kdl",
  "uwui-render",
 ]
 
@@ -3845,6 +3817,7 @@ dependencies = [
 [[package]]
 name = "uwui"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
  "fontique",
  "icu_properties",
@@ -3854,7 +3827,6 @@ dependencies = [
  "taffy",
  "thiserror 2.0.21",
  "tracing",
- "uwui",
  "uwui-agent",
  "uwui-kdl",
  "uwui-macros",
@@ -3864,9 +3836,9 @@ dependencies = [
 [[package]]
 name = "uwui-accesskit"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
  "accesskit",
- "accesskit_consumer",
  "tracing",
  "uwui",
 ]
@@ -3874,8 +3846,8 @@ dependencies = [
 [[package]]
 name = "uwui-agent"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
- "schemars",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3884,6 +3856,7 @@ dependencies = [
 [[package]]
 name = "uwui-agent-channel"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
  "blake3",
  "getrandom 0.4.3",
@@ -3898,37 +3871,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "uwui-desktop"
-version = "0.6.0"
-dependencies = [
- "ash",
- "libc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-metal 0.3.2",
- "objc2-quartz-core 0.3.2",
- "raw-window-handle",
- "tracing",
- "uwui",
- "uwui-accesskit",
- "uwui-agent",
- "uwui-agent-channel",
- "uwui-render",
- "uwui-windowing",
- "windows",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "uwui-kdl"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 
 [[package]]
 name = "uwui-macros"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3938,6 +3888,7 @@ dependencies = [
 [[package]]
 name = "uwui-mcp"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
  "base64",
  "png",
@@ -3945,61 +3896,24 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "uwui",
  "uwui-agent",
 ]
 
 [[package]]
 name = "uwui-render"
 version = "0.6.0"
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 dependencies = [
- "ash",
  "etagere",
- "js-sys",
- "naga",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "objc2-metal 0.3.2",
- "objc2-quartz-core 0.3.2",
- "png",
  "thiserror 2.0.21",
  "tracing",
  "uwui",
- "wasm-bindgen",
- "wasm-bindgen-test",
- "windows",
 ]
 
 [[package]]
 name = "uwui-types"
 version = "0.6.0"
-
-[[package]]
-name = "uwui-windowing"
-version = "0.6.0"
-dependencies = [
- "accesskit",
- "accesskit_unix",
- "accesskit_windows",
- "ctrlc",
- "libc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "raw-window-handle",
- "rustix 1.1.6",
- "tracing",
- "uwui-types",
- "wayland-client",
- "wayland-protocols",
- "windows",
- "windows-core",
- "windows-sys 0.61.2",
- "x11rb",
- "xkbcommon-dl",
-]
+source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
 
 [[package]]
 name = "valuable"
@@ -4093,45 +4007,6 @@ checksum = "23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6"
 dependencies = [
  "unicode-ident",
 ]
-
-[[package]]
-name = "wasm-bindgen-test"
-version = "0.3.79"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae7499dfd45780a0a91d7ee6bb9ac51970a4479a41a89da443fdda5a39547d42"
-dependencies = [
- "async-trait",
- "cast",
- "js-sys",
- "libm",
- "minicov",
- "nu-ansi-term",
- "num-traits",
- "oorandom",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "wasm-bindgen-test-macro",
- "wasm-bindgen-test-shared",
-]
-
-[[package]]
-name = "wasm-bindgen-test-macro"
-version = "0.3.79"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b84b5ac638bfb168196a1a461fcc8f46a294a18b1b6be52133b4e0db122cc9f"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.8",
-]
-
-[[package]]
-name = "wasm-bindgen-test-shared"
-version = "0.2.129"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f692aa943ccd88363733b77063f32cfed5bc6cbea8e6e8b251b302f881606fe"
 
 [[package]]
 name = "wayland-backend"
@@ -4759,7 +4634,6 @@ dependencies = [
  "once_cell",
  "rustix 1.1.6",
  "x11rb-protocol",
- "xcursor",
 ]
 
 [[package]]

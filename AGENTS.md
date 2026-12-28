@@ -5,7 +5,7 @@ For AI agents, and binding for everyone who contributes. How to set up, run and 
 ## Project
 
 A general-purpose, modular game engine in Rust: runtime, asset pipeline, editor, SDK. Pre-alpha: [`README.md`](README.md) says what works today. Its source is
-public under a licence of its own; uwui, its library of interfaces, stays MIT OR Apache-2.0 and leaves for its own repository.
+public under a licence of its own; [uwui](https://github.com/Slime-Corp/uwui), its library of interfaces, MIT OR Apache-2.0, is in a repository of its own, which the engine takes at one commit.
 AI agents do most of the work; the owner validates direction and architecture. You remember no past session: the repository tells what you need.
 
 ## Where things are
@@ -27,7 +27,7 @@ built yet.
 nix develop
 scripts/check.sh --fast                     # before each commit; says what it skipped
 scripts/check.sh                            # every check, as CI; before a merge
-scripts/check.sh [lint|headless|windowed|game|gles|web|uwui|docs]   # one part
+scripts/check.sh [lint|headless|windowed|game|gles|docs]   # one part
 cargo test -p <crate> <test>
 cargo run -p slime-cook -- cook examples/assets target/cooked/examples
 cargo run --example <name>
@@ -42,13 +42,14 @@ the checks also compile for Windows from Linux. Tests draw on lavapipe, a Vulkan
 
 - **The game without `--save`** resumes and writes the user's save.
 - **The editor** runs on a copy of a level, with a journal of its own: the default journal keeps the user's unwritten steps.
-- **The editor, its MCP server and uwui's programs** keep keys, layouts, recent levels and crash reports in `XDG_STATE_HOME`: give them another.
+- **The editor and its MCP server** keep keys, layouts, recent levels and crash reports in `XDG_STATE_HOME`: give them another.
 - **The MCP server** opens windows: run it in a headless Yuna, the owner's compositor, off the desktop.
 - **A new `Cargo.lock` package, a font, an asset**: its licence is checked, and [`docs/dependencies.md`](docs/dependencies.md) lists it.
 
 ## Rules everywhere
 
 - Dependencies between crates go one way, as [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#who-may-depend-on-whom) says. wgpu's types stay in `slime-gfx`, winit's in `slime-platform`.
+- accesskit and rmcp, whose types cross between the engine and uwui, are raised on both sides together, uwui first: [how the engine follows uwui](docs/rules/engine/following.md).
 - The engine runs without a window, a renderer or sound: core systems never depend on them. The editor is a client: public API only.
 - Internal APIs may change freely, nothing is stable before 1.0. The user's files are never lost: [their rules](docs/rules/engine/files-read.md).
 - Before a helper, a type or a pattern, search the workspace for one. One way to do a thing: unify two that you find, or report them.

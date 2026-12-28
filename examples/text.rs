@@ -1,5 +1,5 @@
 //! The interface's text, without a GPU (`docs/adr/0136-the-interfaces-text.md`): a sentence of each
-//! writing system of uwui's tests, English, Arabic and Hebrew from right to left, Hindi, Thai,
+//! writing system of `examples/texts`, English, Arabic and Hebrew from right to left, Hindi, Thai,
 //! Japanese, Chinese and emoji, laid out in a box 560 logical pixels wide
 //! (`uwui::text::Fonts::lay_out`), and a label cut with an ellipsis (`TextBounds::line`); each
 //! glyph rasterized (`GlyphRasterizer`) and put on a white image by the CPU, which is written to a
@@ -14,12 +14,13 @@
 //! `--output <file.png>` names the file, `text.png` by default; `--scale <factor>` sets the image's
 //! pixels per logical pixel, above 0 and up to 8, 1 by default.
 //!
-//! It reads the fonts of uwui's tests, parts of Noto fonts that hold the characters of those
-//! sentences alone (`crates/uwui/tests/fonts/README.md`), from the workspace as it runs.
+//! It reads parts of Noto fonts that hold the characters of those sentences alone
+//! (`examples/fonts/README.md`), from the workspace as it runs.
 
 #[path = "common/png_file.rs"]
 mod png_file;
 
+use slime_app::uwui;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -65,9 +66,9 @@ fn main() -> ExitCode {
 
 /// Lays the sentences out, then draws them into an image written to `output`.
 fn draw(output: &Path, scale: f32) -> Result<(), String> {
-    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/uwui/tests");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut fonts = Fonts::new();
-    for entry in std::fs::read_dir(tests.join("fonts")).map_err(|error| error.to_string())? {
+    for entry in std::fs::read_dir(examples.join("fonts")).map_err(|error| error.to_string())? {
         let path = entry.map_err(|error| error.to_string())?.path();
         if matches!(
             path.extension().and_then(|e| e.to_str()),
@@ -81,7 +82,7 @@ fn draw(output: &Path, scale: f32) -> Result<(), String> {
     }
     let mut layouts: Vec<TextLayout> = Vec::new();
     for &(name, stack, locale) in SCRIPTS {
-        let path = tests.join(format!("texts/{name}.txt"));
+        let path = examples.join(format!("texts/{name}.txt"));
         let text = std::fs::read_to_string(&path)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         let style = TextStyle {

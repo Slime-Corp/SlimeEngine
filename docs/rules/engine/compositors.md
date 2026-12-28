@@ -12,8 +12,7 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
   headless, in CI too. `flake.nix` pins it. Its *seat*, a keyboard and a pointer, gives a test a person's keys and pointer where
   it needs them.
   ([ADR-0321](../../adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md))
-- **Yuna is used wherever it can be,** for [measures](measures.md) too. One, `scripts/host-cost.py`, still runs in sway
-  ([known debt](../../debt.md)). ([ADR-0337](../../adr/0337-yuna-in-westons-place.md))
+- **Yuna is used wherever it can be,** for [measures](measures.md) too. ([ADR-0337](../../adr/0337-yuna-in-westons-place.md))
 - **The checks' compositors run in a private runtime directory** (`XDG_RUNTIME_DIR`), never in the developer's session's.
   ([ADR-0013](../../adr/0013-windowed-smoke-test-in-weston.md))
 - **A check of a window that needs no input** is a scenario of the program `crates/slime-app/tests/windowed_lifecycle.rs`, which runs
@@ -33,7 +32,7 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
 
 - **The series is five compositors:** Yuna, sway, KWin, Mutter, and X11 through Xvfb. Yuna is the one that the checks run in; each
   other stands for a family: wlroots', KDE's, GNOME's, X11's. ([ADR-0337](../../adr/0337-yuna-in-westons-place.md))
-- **The same tests run in each,** on the editor, the sample game and uwui's desktop host. Nothing in them is specific to the
+- **The same tests run in each,** on the editor and the sample game. Nothing in them is specific to the
   owner's compositor: a program must work in any, and adapt to what each gives or lacks.
   ([ADR-0195](../../adr/0195-a-series-of-headless-compositors.md))
 - **They check** the programs at rest, an agent's session, and how a program adapts: the window's frame, drawn by the compositor or
@@ -63,13 +62,13 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
 - **A display's variable refresh rate** is checked by hand, on the owner's displays: no headless compositor emulates one.
   ([ADR-0195](../../adr/0195-a-series-of-headless-compositors.md))
 
+- **uwui's repository has a series of its own,** on the same five compositors, for its desktop host, whose rows are on
+  [its page of platforms](https://github.com/Slime-Corp/uwui/blob/main/docs/platforms.md). Each has its own copy of the tools, without
+  what only the other uses. Nothing keeps the copies alike: a fault found in one is told to the other by hand.
+  ([ADR-0395](../../adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md))
+
 ## Not built yet
 
-- **Two series, at [the move](../../plan/m6d.11b.md)** of uwui to its own repository. The engine keeps one on the same five
-  compositors, for its own rows, and `docs/compositors.md` with them; the rows of uwui's host leave for
-  [uwui's page of platforms](../uwui/platforms.md). Each repository's CI runs its own rows alone, on its own copy of the tools,
-  without what only the other uses. Nothing keeps the copies alike: a fault found in one is told to the other by hand.
-  ([ADR-0395](../../adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md))
 - **The engine's series is judged again** as [the engine's port](windows.md) moves Linux onto uwui's windowing layer: its rows are
   then compared before and after.
   ([ADR-0395](../../adr/0395-the-engine-keeps-its-series-of-compositors-on-its-own-copy-of-the-tools.md))

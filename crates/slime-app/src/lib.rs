@@ -34,6 +34,11 @@ pub use drawing::{InterfaceImage, InterfaceRenderer};
 pub use editing::Editing;
 pub use error::RunError;
 pub use game::{PickAnswer, Presentation, Reflected, ShownView};
+/// The interface's crates, given again: a game takes them from here, never by a dependency of its own,
+/// since a second copy, from another commit, would be of other types
+/// (`docs/rules/engine/following.md`).
+pub use {uwui, uwui_render};
+
 /// What a game names of its simulation's host, so that its rules and its program use one crate.
 pub use slime_sim::{
     Action, AppError, Arrival, Arrivals, Control, Ending, GameCommand, Host, HostConfig, Input,

@@ -115,7 +115,7 @@ game=games/hunnawood/src/simulation.rs
 game_anchor='    fn save_run(&mut self, world: &World) {'
 world=crates/slime-world/src/world.rs
 world_anchor='    pub fn spawn(&mut self) -> Entity {'
-input=crates/uwui-types/src/lib.rs
+lowest=crates/slime-color/src/lib.rs
 
 for _ in $(seq "$cold_runs"); do
     rm -rf target
@@ -138,8 +138,8 @@ for run in $(seq "$runs"); do
     step 'a function'"'"'s body changed in `slime-world`, `--example editor`' --example editor
     step 'then its game as Play builds it' --workspace --example world
     catch_up
-    add_function "$input" "$run"
-    step 'a public function added to `uwui-types`, `-p hunnawood-editor`' -p hunnawood-editor
+    add_function "$lowest" "$run"
+    step 'a public function added to `slime-color`, `-p hunnawood-editor`' -p hunnawood-editor
     catch_up
 done
 

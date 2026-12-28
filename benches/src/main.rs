@@ -14,7 +14,6 @@ mod allocations;
 mod counters;
 mod devui;
 mod editor;
-mod kdl;
 mod loading;
 mod measure;
 mod play;
@@ -151,27 +150,6 @@ const BENCHMARKS: &[Benchmark] = &[
         run: world::sky,
     },
     Benchmark {
-        name: "ui.text.labels.1k",
-        about: "1 000 labels of 12 to 30 letters laid out, each on a line of its own",
-        counts: false,
-        on_request: false,
-        run: ui::labels_1k,
-    },
-    Benchmark {
-        name: "ui.text.paragraphs",
-        about: "paragraphs of 2 000 characters in seven writing systems laid out, then broken again",
-        counts: false,
-        on_request: false,
-        run: ui::paragraphs,
-    },
-    Benchmark {
-        name: "ui.text.raster",
-        about: "Latin letters, Chinese characters and emoji rasterized at 14, 32 and 64 pixels",
-        counts: false,
-        on_request: false,
-        run: ui::raster,
-    },
-    Benchmark {
         name: "ui.draw.menu",
         about: "a game's menu drawn from a display list, its real text's glyphs from the atlas",
         counts: true,
@@ -180,38 +158,10 @@ const BENCHMARKS: &[Benchmark] = &[
     },
     Benchmark {
         name: "ui.draw.editor",
-        about: "the tree of `ui.tree.editor` drawn, the renderer's part with the tree's",
+        about: "a tree of the editor's size, 12 500 elements, drawn: the renderer's part with the tree's",
         counts: true,
         on_request: false,
         run: ui::draw_editor,
-    },
-    Benchmark {
-        name: "ui.tree.editor",
-        about: "a tree of the editor's size, 12 500 elements: first built, one value changed, still",
-        counts: true,
-        on_request: false,
-        run: ui::tree,
-    },
-    Benchmark {
-        name: "ui.tree.look",
-        about: "the editor's tree under the editor's look: its colours changed, its transitions",
-        counts: true,
-        on_request: false,
-        run: ui::look_tree,
-    },
-    Benchmark {
-        name: "ui.kdl.read",
-        about: "uwui's reader of KDL: a document of the editor's look's size, 28 kB, one of 4 MB, and 2^20 nodes",
-        counts: true,
-        on_request: false,
-        run: kdl::read,
-    },
-    Benchmark {
-        name: "ui.tree.list.100k",
-        about: "a list of 100 000 rows, of which only those that show are built: scrolled, still",
-        counts: true,
-        on_request: false,
-        run: ui::list,
     },
     Benchmark {
         name: "devui.world_panel.100k",
@@ -220,6 +170,14 @@ const BENCHMARKS: &[Benchmark] = &[
         counts: true,
         on_request: false,
         run: devui::world_panel,
+    },
+    Benchmark {
+        name: "editor.documents",
+        about: "what the editor reads at its start: its look's documents, its tables of shortcuts, \
+                its default layout",
+        counts: true,
+        on_request: false,
+        run: editor::documents,
     },
     Benchmark {
         name: "editor.hierarchy.100k",

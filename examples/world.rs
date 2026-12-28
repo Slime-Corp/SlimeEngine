@@ -102,7 +102,7 @@ use std::time::Instant;
 
 use slime_app::{
     AppConfig, AppError, Context, GameCommand, PickAnswer, Presentation, Reflected, ShownView,
-    Simulation, SimulationContext, StepContext,
+    Simulation, SimulationContext, StepContext, uwui,
 };
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_color::LinearColor;

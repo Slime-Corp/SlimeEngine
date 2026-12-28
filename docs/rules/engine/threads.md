@@ -1,6 +1,6 @@
 # Threads, and what may cross them
 
-Concerns: `crates/slime-app`, `crates/slime-render`, `crates/slime-gfx`, `crates/slime-world`, `crates/slime-channel`, `crates/uwui`,
+Concerns: `crates/slime-app`, `crates/slime-render`, `crates/slime-gfx`, `crates/slime-world`, `crates/slime-channel`,
 `crates/slime-platform`
 
 Which threads an engine's program has, what each does, and which types may go from one to another. What computes in the

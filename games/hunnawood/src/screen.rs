@@ -6,6 +6,8 @@
 
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "development")]
+use slime_app::uwui::tree::Ui;
 use slime_app::{AppError, Context, Input, Presentation, Reflected, ShownView};
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_gfx::RenderTarget;
@@ -15,8 +17,6 @@ use slime_platform::{ButtonState, KeyCode, KeyEvent};
 use slime_render::glam::Vec2;
 use slime_render::{Camera, RenderStats, ShaderSources, ShaderWatch, ViewSettings};
 use slime_world::World;
-#[cfg(feature = "development")]
-use uwui::tree::Ui;
 
 use crate::camera;
 use crate::controls;

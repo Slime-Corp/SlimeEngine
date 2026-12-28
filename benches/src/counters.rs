@@ -147,20 +147,20 @@ mod tests {
         }
     }
 
-    const KNOWN: &[&str] = &["ui.tree.editor", "editor.window.zone"];
-    const RECORDED: &str = "# a comment\nui.tree.editor\telements\t12487\n\
+    const KNOWN: &[&str] = &["ui.draw.editor", "editor.window.zone"];
+    const RECORDED: &str = "# a comment\nui.draw.editor\telements\t12487\n\
                             editor.window.zone\tallocations, standing still\t0\n";
 
     #[test]
     fn a_counter_doubled_or_halved_differs_and_one_unchanged_does_not() {
-        let unchanged = [counter("ui.tree.editor", "elements", 12_487)];
-        let run = ["ui.tree.editor"];
+        let unchanged = [counter("ui.draw.editor", "elements", 12_487)];
+        let run = ["ui.draw.editor"];
         assert_eq!(
             differences(RECORDED, &unchanged, &run, KNOWN),
             Ok(Vec::new())
         );
         for value in [24_974, 6_243] {
-            let changed = [counter("ui.tree.editor", "elements", value)];
+            let changed = [counter("ui.draw.editor", "elements", value)];
             let found = differences(RECORDED, &changed, &run, KNOWN).expect("read");
             assert_eq!(found.len(), 1, "{found:?}");
             assert!(found[0].contains(&value.to_string()), "{found:?}");
@@ -186,23 +186,23 @@ mod tests {
     #[test]
     fn a_counter_new_lost_or_of_an_unknown_benchmark_differs() {
         let new = [
-            counter("ui.tree.editor", "elements", 12_487),
-            counter("ui.tree.editor", "visited", 3),
+            counter("ui.draw.editor", "elements", 12_487),
+            counter("ui.draw.editor", "visited", 3),
         ];
         assert_eq!(
-            differences(RECORDED, &new, &["ui.tree.editor"], KNOWN)
+            differences(RECORDED, &new, &["ui.draw.editor"], KNOWN)
                 .expect("read")
                 .len(),
             1
         );
         assert_eq!(
-            differences(RECORDED, &[], &["ui.tree.editor"], KNOWN)
+            differences(RECORDED, &[], &["ui.draw.editor"], KNOWN)
                 .expect("read")
                 .len(),
             1
         );
         assert_eq!(
-            differences(RECORDED, &[], &[], &["ui.tree.editor"])
+            differences(RECORDED, &[], &[], &["ui.draw.editor"])
                 .expect("read")
                 .len(),
             1,
@@ -221,11 +221,11 @@ mod tests {
 
     #[test]
     fn a_damaged_file_is_told() {
-        assert!(differences("ui.tree.editor elements 3\n", &[], &[], KNOWN).is_err());
-        assert!(differences("ui.tree.editor\telements\tmany\n", &[], &[], KNOWN).is_err());
+        assert!(differences("ui.draw.editor elements 3\n", &[], &[], KNOWN).is_err());
+        assert!(differences("ui.draw.editor\telements\tmany\n", &[], &[], KNOWN).is_err());
         assert!(
             differences(
-                "ui.tree.editor\telements\t1\nui.tree.editor\telements\t2\n",
+                "ui.draw.editor\telements\t1\nui.draw.editor\telements\t2\n",
                 &[],
                 &[],
                 KNOWN
@@ -238,8 +238,8 @@ mod tests {
     fn writing_replaces_the_benchmarks_run_and_keeps_the_others() {
         let text = written(
             RECORDED,
-            &[counter("ui.tree.editor", "visited", 3)],
-            &["ui.tree.editor"],
+            &[counter("ui.draw.editor", "visited", 3)],
+            &["ui.draw.editor"],
             KNOWN,
         )
         .expect("read");
@@ -247,7 +247,7 @@ mod tests {
         let counters = read(&text).expect("read again");
         assert_eq!(counters.len(), 2);
         assert_eq!(
-            counters.get(&("ui.tree.editor".to_owned(), "visited".to_owned())),
+            counters.get(&("ui.draw.editor".to_owned(), "visited".to_owned())),
             Some(&3)
         );
         assert_eq!(
@@ -257,7 +257,7 @@ mod tests {
             )),
             Some(&0)
         );
-        let gone = written(RECORDED, &[], &[], &["ui.tree.editor"]).expect("read");
+        let gone = written(RECORDED, &[], &[], &["ui.draw.editor"]).expect("read");
         assert_eq!(read(&gone).expect("read again").len(), 1);
     }
 }

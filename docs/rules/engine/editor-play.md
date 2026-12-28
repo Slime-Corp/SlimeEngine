@@ -104,5 +104,5 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
 ## See also
 
 - [What a change of file does to a running program](hot-reload.md): the tools told of changes by the system, at M6c.7
-- [Who lets an agent in](../uwui/agent-rights.md): levels, passes, the mark
+- [Who lets an agent in](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md): levels, passes, the mark
 - [What the engine's systems promise](promises.md): a game's Rust code reloaded, its state kept

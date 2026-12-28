@@ -3,7 +3,7 @@
 Concerns: `crates/slime-app/src/diagnostics.rs`, `crates/slime-app/src/error.rs`, `crates/slime-*/src/error.rs`
 
 How the engine's crates, `slime-*`, tell what went wrong: to their caller, in the log, and after a crash. uwui's crates have
-[a page of their own](../uwui/errors.md). What an error or a panic does to a game that runs is in [The run](main-loop.md).
+[a page of their own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/errors.md). What an error or a panic does to a game that runs is in [The run](main-loop.md).
 
 ## Errors
 
@@ -78,5 +78,5 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 
 - [Lints, unsafe and panics](lints.md): why a panic outside tests is an `expect` that says why
 - [The files read and written](files-read.md): a damaged file gives an error, never a panic
-- [uwui's errors and open enumerations](../uwui/errors.md): what the engine does with a case of uwui's that it does not know
+- [uwui's errors and open enumerations](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/errors.md): what the engine does with a case of uwui's that it does not know
 - [The quality bar](quality-bar.md): the hours of use without a crash

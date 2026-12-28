@@ -6,7 +6,7 @@ Concerns: `crates/slime-editor/src/panels.rs`, `crates/slime-editor/src/panels`,
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
 What the engine's editor looks like, and where a person's arrangement of its panels is kept. Today's look is the crate `slime-look`; the panels
-are in `slime-editor`, `panels.rs`, on [uwui's dock](../uwui/dock.md), where they move and close. A new look, *Carbon*, is
+are in `slime-editor`, `panels.rs`, on [uwui's dock](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/dock.md), where they move and close. A new look, *Carbon*, is
 decided and drawn, not built.
 
 ## Today's look
@@ -53,7 +53,7 @@ decided and drawn, not built.
   cannot be read, as `<file>.unreadable`. The default shows, and the person is told.
   ([ADR-0174](../../adr/0174-layouts-kept-floating-panels-and-closed-panels.md))
 - **In three cases, the editor does not write over the file for the run,** and tells the person: it cannot be set aside;
-  it is [of a later format](../uwui/dock.md#a-layout-kept); the project's default cannot be read. In the last, the editor's own
+  it is [of a later format](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/dock.md#a-layout-kept); the project's default cannot be read. In the last, the editor's own
   default shows, and the layout kept waits, unread, for the package to be mended.
   ([ADR-0174](../../adr/0174-layouts-kept-floating-panels-and-closed-panels.md),
   [ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
@@ -100,9 +100,9 @@ says otherwise.
   was, with its tabs. A cross in its head closes it, or its border dragged until it is almost shut; a button of the bar and a key
   open and close the foot, the right, and the agent's tile; a map in the bar shows every tile. The last tile stays. A tab still
   closes alone. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
-- **The sides keep their width, the foot its height; the view takes the rest,** by [lengths](../uwui/dock.md#not-built-yet) of the
+- **The sides keep their width, the foot its height; the view takes the rest,** by [lengths](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/dock.md#not-built-yet) of the
   dock. A side never takes the view under 480 pixels: the agent's tile then opens as a tab. The default has three
-  [arrangements by width](../uwui/dock.md#not-built-yet): two columns at the right, one column, the agent as a tab.
+  [arrangements by width](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/dock.md#not-built-yet): two columns at the right, one column, the agent as a tab.
   ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
 - **Named layouts,** at [M7.12](../../plan/m7.12.md), keep which tiles are open, their places and their tabs, for a kind of
   work. The bar shows their names once there are two. The person makes, renames and removes their own; a project's
@@ -112,8 +112,8 @@ says otherwise.
   the lengths, the tiles closed. M6c.L brings it, with one layout in it: Stage 7 adds no version. The present file is read, and
   becomes the first. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
 - **The editor's bar** holds the menus and [Play's controls](editor-play.md) ([M6c.L](../../plan/m6c.l.md)).
-  It is the window's too once uwui [lets a program fill its own](../uwui/frame-bar.md); until then there are two, and
-  [the mark of agents](../uwui/agent-rights.md) stays where it is.
+  It is the window's too once uwui [lets a program fill its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/frame-bar.md); until then there are two, and
+  [the mark of agents](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) stays where it is.
   ([ADR-0376](../../adr/0376-one-bar-for-the-window-and-its-program-the-mark-of-agents-folded-in-it.md))
 
 ## See also

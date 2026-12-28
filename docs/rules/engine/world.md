@@ -70,7 +70,7 @@ code and `slime-world`. How files name an entity, where it stands and how a step
   [ADR-0377](../../adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md))
 - **Each world has a number,** `World::number`, that the process never gives twice. A list read by pages holds it: once
   another world took the first one's place, as when a level is opened, the next page is refused and the list
-  [starts again](../uwui/agent-protocol.md), rather than mix the two.
+  [starts again](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-protocol.md), rather than mix the two.
   ([ADR-0260](../../adr/0260-a-long-list-read-by-pages-a-cursor-bound-to-its-maker-pages-bounded-by-time-m6d9a1b3b-cut-in-two.md))
 - **A page of entities starts after a slot's number.** `World::entities_after` gives the empty slots too: the page costs
   what it reads, the empty ones counted in its bound, and the next does not read them again.

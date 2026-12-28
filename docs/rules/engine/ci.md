@@ -19,18 +19,13 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
     sample game, *Hunna Wood*;
   - `windowed`: what needs a compositor, [a headless one](compositors.md);
   - `game`: everything that reads that zone, in a compositor or not;
-  - `gles`: wgpu's OpenGL, which [nothing else builds](gpu-layer.md);
-  - `web`: uwui's drawing in a browser;
-  - `uwui`: uwui's crates copied out of the repository, built and tested without a file of the engine's, until they leave.
+  - `gles`: wgpu's OpenGL, which [nothing else builds](gpu-layer.md).
+
+  What checks uwui alone is in its own repository.
 
   ([ADR-0123](../../adr/0123-the-linux-checks-in-two-jobs.md),
   [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md),
-  [ADR-0247](../../adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md),
-  [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
-- **One check runs in CI alone:** it sets the machine's clock through `sudo`, to test the system's notice of a resume from sleep.
-  It asks for `UWUI_TEST_SETS_CLOCK=1`, which CI's `headless` job sets, and which is never set on a person's machine.
-  On GitHub, that part fails if this check did not run.
-  ([ADR-0315](../../adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md))
+  [ADR-0247](../../adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md))
 - **The checks draw without a GPU,** on drivers that draw on the processor: on Linux, Mesa's lavapipe, which the script names to
   Vulkan's loader, whatever GPU the machine has; on CI's Windows machines, Microsoft's WARP.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
@@ -60,6 +55,7 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **GitHub merges nothing into `main` whose `all checks` did not pass** (owner). That last job of CI runs whatever the others did, and fails if one failed, was cancelled,
   or is not in the list that it waits for. So `main` moves by pull requests alone, and a test that fails by chance is run again before the merge. A branch need not hold the last
   `main`: that would run everything again after each merge.
+- **One workflow blocks nothing,** `uwui-main.yml`: once a week, it builds the engine with [uwui's `main`](following.md#a-change-of-both-sides).
 - **On a pull request, CI's job `changes` says what runs,** never a filter of the workflow: GitHub would wait without end for a required check that a filter kept from
   starting. CI calls the series of [compositors](compositors.md) too, where a change touches what it watches.
 - **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead of the jobs that build,** which is `scripts/check.sh docs`: [the
@@ -105,4 +101,4 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - [The platforms](platforms.md): what is checked by hand on Windows, and where
 - [The quality bar](quality-bar.md): what CI checks of the budgets
 - [Reference images](image-tests.md) and [the headless compositors](compositors.md)
-- [uwui's repository](../uwui/repository.md): the checks that uwui adds, CI's jobs on macOS among them
+- [uwui's repository](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/repository.md): uwui's own checks, on macOS and in a browser among them

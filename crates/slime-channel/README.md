@@ -44,7 +44,7 @@ tells how game time stands to a connection that subscribed to it. Only programs 
 - The transport is uwui's: `uwui-agent-channel`, under MIT OR Apache-2.0, holds both ends, where a game
   listens, who may connect, the token, the session's requests in flight, their bounds, the events'
   subscriptions and the threads
-  ([`crates/uwui-agent-channel/README.md`](../uwui-agent-channel/README.md),
+  ([`crates/uwui-agent-channel/README.md`](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-agent-channel/README.md),
   [ADR-0321](../../docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
   This crate holds the engine's families, `Engine`, which it serves through it: `Listener`,
   `Incoming`, `Client`, `Pending` and `Notice` are uwui's types for them, and the transport's
