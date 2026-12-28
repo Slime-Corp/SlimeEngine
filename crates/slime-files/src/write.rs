@@ -32,7 +32,7 @@ static NEXT_PART: AtomicU64 = AtomicU64::new(0);
 /// processes, or two threads, that write the same file at once each write a file of their own; the
 /// last renamed wins. The file beside it does not outlive an error; a crash or a power cut half-way
 /// leaves it beside `path`, where nothing reads it. A symbolic link at `path` is replaced by the
-/// file, not followed, and the file takes a new file's permissions, not those of the file it
+/// file, not followed, nor is one where the file beside it would go, and the file takes a new file's permissions, not those of the file it
 /// replaces. On Windows, where a file that another program has open cannot be replaced, the rename
 /// is tried again for 71 ms.
 ///
@@ -64,21 +64,16 @@ pub fn write_if(
     };
     let directory = parent(path);
     make_directories(directory).map_err(not_written)?;
-    let part = beside(
-        path,
-        &format!(
-            "{}-{}.part",
-            std::process::id(),
-            NEXT_PART.fetch_add(1, Ordering::Relaxed)
-        ),
-    );
-    let written = File::create(&part)
-        .and_then(|mut file| {
-            file.write_all(bytes)?;
-            // On the disk before the rename, which a file system may otherwise put there first.
-            file.sync_all()
+    let (part, mut file) = create_beside(path).map_err(not_written)?;
+    let written = file
+        .write_all(bytes)
+        // On the disk before the rename, which a file system may otherwise put there first.
+        .and_then(|()| file.sync_all())
+        .and_then(|()| {
+            // Windows renames no file that is open.
+            drop(file);
+            still()
         })
-        .and_then(|()| still())
         .and_then(|()| rename(&part, path));
     if let Err(error) = written {
         let _ = fs::remove_file(&part);
@@ -88,6 +83,20 @@ pub fn write_if(
         path: path.to_owned(),
         source,
     })
+}
+
+/// The file through which `path` is written, made beside it under a name that nothing has: a file
+/// that a crash left there stays, and a link, which a folder made by someone else may hold, is not
+/// followed to the file that it names.
+fn create_beside(path: &Path) -> io::Result<(PathBuf, File)> {
+    loop {
+        let number = NEXT_PART.fetch_add(1, Ordering::Relaxed);
+        let part = beside(path, &format!("{}-{number}.part", std::process::id()));
+        match File::create_new(&part) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            made => return made.map(|file| (part, file)),
+        }
+    }
 }
 
 /// Removes the file `path`, and forces that to the disk, where the system allows it
@@ -317,6 +326,26 @@ mod tests {
             .collect();
         names.sort();
         names
+    }
+
+    /// Links that a folder made by someone else would hold where the files beside go.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_where_the_file_beside_goes_is_not_followed() {
+        let directory = crate::test_directory("linked-part");
+        let (file, theirs) = (directory.join("file"), directory.join("theirs"));
+        fs::write(&theirs, "theirs").expect("written");
+        let next = NEXT_PART.load(Ordering::Relaxed);
+        // The tests beside this one take numbers too.
+        for number in next..next + 1000 {
+            let part = beside(&file, &format!("{}-{number}.part", std::process::id()));
+            std::os::unix::fs::symlink(&theirs, part).expect("linked");
+        }
+        write(&file, b"text").expect("written");
+        assert_eq!(fs::read(&theirs).expect("read"), b"theirs");
+        assert!(!fs::symlink_metadata(&file).expect("there").is_symlink());
+        assert_eq!(fs::read(&file).expect("read"), b"text");
+        fs::remove_dir_all(&directory).expect("removed");
     }
 
     #[test]
