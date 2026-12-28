@@ -5819,7 +5819,8 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
     is dropped shown to the owner before it goes; [`glossary.md`](glossary.md) and [`history.md`](history.md) removed, Git keeping them; `scripts/check.sh`, the closing review.
   - Here, the plan and the roadmap (the owner, 2026-12-28). `docs/PLAN.md` on one page: what is in progress, then what follows, in order. **A file for each milestone to
     come,** `docs/plan/<id>.md`, removed once it is done, in the place of `stage-6c.md`, `stage-6d.md` and `stage-7.md`, of which some 95 % of this one tells milestones
-    done: an agent reads its milestone alone, and two sessions seldom change one file. What a finished milestone says and nothing else does goes to a page of rules or to
+    done: an agent reads its milestone alone, and two sessions seldom change one file. It also holds what was tried and failed, and why, or the next session tries it
+    again. What a finished milestone says and nothing else does goes to a page of rules or to
     the debt first. The checks by hand in a file of their own. `docs/ROADMAP.md` without the finished stages, nor what `ARCHITECTURE.md` and the rules say (its sections 2,
     6 and 10, and *Fixed*); the quality bar in `docs/quality-bar.md`, each budget with its latest figure. `CONTRIBUTING.md` and the crates' READMEs are shortened as they are
     touched. One plan for all was refused: it grows as soon as several tracks advance, and `PLAN.md` changed 368 times in two months.
