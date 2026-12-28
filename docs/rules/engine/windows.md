@@ -1,12 +1,14 @@
 # The engine's window, on winit
 
+Concerns: `crates/slime-platform`, `crates/slime-app/src/windowed.rs`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 What the engine opens its window with, and what a change there must respect: the library behind it, the system's dialogs, the
 mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's desktop host has
 [a windowing layer of its own](../uwui/desktop.md).
 
-## In force
-
-### The library
+## The library
 
 - **winit, the library that opens windows and reads their events, is used in `slime-platform` alone.** So are those of the
   clipboard (arboard) and of the dialogs (rfd). None of their types is in the crate's API: to replace one changes no other crate.
@@ -24,7 +26,7 @@ mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's d
 - **One try for each process, even a failed one,** at winit's loop of events: a program that could not open its window cannot try
   again. ([ADR-0011](../../adr/0011-windowing-with-winit.md))
 
-### The system's dialogs
+## The system's dialogs
 
 - **A dialog never stops the loop.** `Window::choose_file` opens it on a thread of its own: the window goes on drawing, and tools
   are answered. What the person chose arrives as an event, `Event::FileChosen`.
@@ -32,7 +34,7 @@ mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's d
 - **Every dialog is answered,** by no file where the person cancels, where the system can show none, or where rfd panics: the
   program never waits for ever. ([ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 
-### The mouse held
+## The mouse held
 
 - **To turn a camera, the program holds the cursor,** hidden, where it is (`Window::set_cursor_held`), and lets it go after. The
   mouse's own motion, `Event::RawMotion`, is told only meanwhile: read at any time, it would turn the camera as the cursor
@@ -45,7 +47,7 @@ mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's d
   ([known debt](../../debt.md)).
   ([ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 
-## Decided, not built
+## Not built yet
 
 - **uwui's windowing layer takes winit's place** at [the engine's port onto uwui](following.md), on each platform once it
   passes the engine's tests of a window's life and its budget of pacing.
@@ -55,14 +57,14 @@ mouse held. All of it is in `slime-platform`, which `slime-app` drives. uwui's d
 - **winit 0.31,** once released and stable, and once AccessKit's adapter for screen readers takes it: a change to
   `slime-platform` alone. ([ADR-0011](../../adr/0011-windowing-with-winit.md),
   [ADR-0248](../../adr/0248-the-hosts-api-cut-in-five-built-where-it-is-read.md))
-- **Files dropped on the window** come at [M6c.7](../../stage-6c.md#m6c7--build-from-a-kit) on Windows and X11, and with winit
+- **Files dropped on the window** come at [M6c.7](../../plan/m6c.7.md) on Windows and X11, and with winit
   0.31 on Wayland, where the editor imports through its dialogs until then.
   ([ADR-0132](../../adr/0132-the-engines-ui-framework.md))
 - **A dialog to save a file under another name** opens the same way, at
-  [M6c.6](../../stage-6c.md#m6c6--levels-of-several-files-and-links).
+  [M6c.6](../../plan/m6c.6a2b.md).
   ([ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 - **Gamepads** come from a library apart, since winit gives none: put to the owner at
-  [M7.7](../../stage-7.md#what-follows-cut-when-it-begins).
+  [M7.7](../../plan/m7.6.md).
   ([ADR-0011](../../adr/0011-windowing-with-winit.md),
   [ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
 

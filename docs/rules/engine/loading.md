@@ -1,12 +1,13 @@
 # Assets asked for, loaded, copied and dropped
 
+Concerns: `crates/slime-render/src/cache.rs`, `crates/slime-render/src/loads.rs`, `crates/slime-gfx/src/upload.rs`,
+`crates/slime-world-render`
+
 How a program brings its meshes, materials and textures to the GPU while its frames go on, and when it lets them go. The
 loads and the *asset cache*, `AssetCache`, are in `slime-render`; the copies to the GPU, in `slime-gfx`; the *bridge* that
 asks for what a world draws, in `slime-world-render`. The files come from [the asset pipeline](cooking.md).
 
-## In force
-
-### Asking for an asset
+## Asking for an asset
 
 - **A world names assets by their IDs, and holds no handle:** its components stay plain data, which saves, scene files and
   reflection read. The cache knows nothing of a world.
@@ -25,7 +26,7 @@ asks for what a world draws, in `slime-world-render`. The files come from [the a
   ([ADR-0113](../../adr/0113-asset-requests-residency-and-priorities.md),
   [ADR-0128](../../adr/0128-asset-requests.md))
 
-### A load
+## A load
 
 - **It runs in the background,** as background tasks of [the engine's pool](tasks.md), without a thread of its own. The
   program asks at each frame whether it is done.
@@ -46,7 +47,7 @@ asks for what a world draws, in `slime-world-render`. The files come from [the a
 - **A panic in a task** is raised again where the load is taken. In the cache, the meshes of that load count as failed.
   ([ADR-0073](../../adr/0073-loading-scenes-in-the-background.md), [ADR-0128](../../adr/0128-asset-requests.md))
 
-### The copies to the GPU
+## The copies to the GPU
 
 - **One owner, the renderer's `Uploader`,** makes the copies of all that loads bring. The tasks write into its buffers,
   outside wgpu's locks; its one thread submits the copies after the frame's own work, at most a budget of bytes per frame.
@@ -63,7 +64,7 @@ asks for what a world draws, in `slime-world-render`. The files come from [the a
   `Gpu::create_texture`, `Renderer::create_texture`, `Renderer::create_mesh`.
   ([ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md))
 
-### Keeping and dropping
+## Keeping and dropping
 
 - **What nothing holds stays while there is room.** It is *releasable*: what leaves the screen for a moment is not loaded
   again. Past the budget of its kind, textures or meshes, the cache drops the releasable ones, the least recently held
@@ -80,7 +81,7 @@ asks for what a world draws, in `slime-world-render`. The files come from [the a
   of it for textures. A game changes them (`AssetCache::set_budgets`).
   ([ADR-0128](../../adr/0128-asset-requests.md))
 
-### New cooked data, a lost device
+## New cooked data, a lost device
 
 - **Handles stay valid through both,** as the world's IDs do.
   ([ADR-0113](../../adr/0113-asset-requests-residency-and-priorities.md))
@@ -93,12 +94,12 @@ asks for what a world draws, in `slime-world-render`. The files come from [the a
   `with_requests`): what handles hold loads again, at its priorities.
   ([ADR-0120](../../adr/0120-a-frame-that-owns-what-it-draws.md), [ADR-0128](../../adr/0128-asset-requests.md))
 
-## Decided, not built
+## Not built yet
 
-- **Requests name images too,** the interface's, at [M6c.7](../../stage-6c.md#m6c7--build-from-a-kit). Until then, a program
+- **Requests name images too,** the interface's, at [M6c.7](../../plan/m6c.7.md). Until then, a program
   gives them itself. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md))
 - **One budget of memory for every load and every renderer,** at
-  [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), part 2. Until then, nothing holds back loads that read faster
+  [M7.6](../../plan/m7.6.md), part 2. Until then, nothing holds back loads that read faster
   than their copies go, and each renderer has a budget of copies of its own ([known debt](../../debt.md)).
 - **Textures streamed by their levels of detail,** at [Stage 10a](../../ROADMAP.md#stage-10a--large-worlds--012): past
   the budget, the finest levels of a far texture go first, not the whole texture, so that an object shows blurred, never

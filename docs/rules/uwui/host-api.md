@@ -1,13 +1,15 @@
 # The host's API: what a host gives uwui, asks it and does for it
 
+Concerns: `crates/uwui/src/host.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 uwui's core, the crate `uwui`, owns neither a window nor a loop. The program that does, its *host*, drives it: uwui's own [desktop
 host](desktop.md), [the engine](../engine/engine-host.md), and one day an activity on Android or a web page. This page says how a
 host and uwui speak, in the module `uwui::host` and the methods of `Ui`. The windows that they speak of are
 [*targets*](targets.md).
 
-## In force
-
-### Its shape
+## Its shape
 
 - **Three channels and one callback.** The host gives *events*, asks *questions*, and reads *outputs*, which say what uwui asks of
   it. uwui calls its host through the *waker* alone: no trait of the host's is called in the middle of an event.
@@ -35,7 +37,7 @@ host and uwui speak, in the module `uwui::host` and the methods of `Ui`. The win
   Wayland, Apple's systems and the web do, multiplies by the scale.
   ([ADR-0249](../../adr/0249-the-hosts-api-its-items-and-their-table.md))
 
-### Events
+## Events
 
 - **One way to give input,** `Ui::event`. Each event names its target, its time on [the host's clock](time.md) and where that time
   comes from. Tests and benchmarks alone may leave the time out, through `host::Person`, behind the feature `test-input`, which no
@@ -59,7 +61,7 @@ host and uwui speak, in the module `uwui::host` and the methods of `Ui`. The win
 - **No event says that a pointer enters:** its first move does.
   ([ADR-0253](../../adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md))
 
-### Questions
+## Questions
 
 - **Answered from the interface as it is,** the edits of the same step included, since an input method asks in the middle of a
   key. A question changes nothing that the person sees, though it may lay a field's text out. A field whose box grows with its
@@ -77,7 +79,7 @@ host and uwui speak, in the module `uwui::host` and the methods of `Ui`. The win
   ([ADR-0255](../../adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md),
   [ADR-0326](../../adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md))
 
-### Outputs
+## Outputs
 
 - **When the host reads them** (`Ui::outputs`): after each frame, and after each event that the interface took, still within the
   platform's handler of that event, as the web lets a page write the clipboard only there. After each step, it reads those of
@@ -95,7 +97,7 @@ host and uwui speak, in the module `uwui::host` and the methods of `Ui`. The win
   methods](input-methods.md).
   ([ADR-0253](../../adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md))
 
-## Decided, not built
+## Not built yet
 
 - **What waits for the first code that reads it:**
   - the pointer's moves between two frames: a pen's stroke;

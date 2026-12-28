@@ -104,7 +104,7 @@ its level, and the conversion of an earlier layout proposed at opening.
 ## Consequences
 
 - Opening a level of several files writes it once in memory, to know the engine's text of each file.
-  A save compares, and writes less ([`measurements.md`](../measurements.md#m6c6a2a-a-level-of-several-files-saved-ryzen-7-7800x3d)).
+  A save compares, and writes less ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6c6a2a-a-level-of-several-files-saved-ryzen-7-7800x3d)).
 - A record left beside a level must be neither committed nor removed by hand: it holds the end of a
   save. Opening the level in the editor ends it.
 - A merge that changes a file while the editor holds steps not saved in that file stops the next

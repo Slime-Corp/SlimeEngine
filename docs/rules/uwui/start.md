@@ -1,10 +1,12 @@
 # An application started in one call
 
+Concerns: `crates/uwui`, `crates/uwui-desktop/src/app.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Which crate an application on uwui names, and how it starts. The *core* is the crate `uwui`: elements, state, styles, text, input. A
 *host* gives it a window, or a surface to draw on, and runs its loop. The *facade* is the crate that will hold the one call,
 `uwui-app`.
-
-## In force
 
 - **Until the facade exists,** an application starts with [uwui's desktop host](desktop.md):
   `uwui_desktop::run(look, window, app)`. It takes the look first, and never returns.
@@ -14,7 +16,7 @@ Which crate an application on uwui names, and how it starts. The *core* is the c
   [builds none of uwui's hosts](../engine/engine-host.md), nor the facade once it exists. `scripts/check.sh` checks both ways.
   ([ADR-0226](../../adr/0226-an-application-started-in-one-call-each-root-given-its-look.md))
 
-## Decided, not built
+## Not built yet
 
 The facade comes at [uwui's Stage 1](stages.md), and each host with [its platform](platforms.md).
 

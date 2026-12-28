@@ -1,14 +1,14 @@
 # What the renderer draws: instances, culling, depth, projections
 
+Concerns: `crates/slime-render`
+
 What `slime-render`, the renderer, takes from a program, where it places it, and what it leaves undrawn. How a program
 gives it a frame is on [the views' page](views.md); how it orders its work, on [the render graph's](render-graph.md).
 
 An *instance* is one thing to draw: a mesh, its material and its place. A *pass* is one step of a frame's drawing: the
 scene, the shadows, the sky.
 
-## In force
-
-### The crate
+## The crate
 
 - **It draws the list that it is given:** a `Scene` holds a flat list of instances, made for each frame. The renderer
   knows neither the world nor a hierarchy; `slime-world-render` makes the list [from a world](world-draws.md).
@@ -23,7 +23,7 @@ scene, the shadows, the sky.
   `RenderError::InvalidMesh`, and a failure of the GPU layer `RenderError::Gfx`. A misuse of the renderer, such as a
   target of another format than its own, panics. ([ADR-0027](../../adr/0027-the-render-crate.md))
 
-### Space
+## Space
 
 - **World space is right-handed, +Y up,** as in glTF. A camera looks down its −Z axis; the front of a triangle is the
   side on which its corners turn counter-clockwise. ([ADR-0027](../../adr/0027-the-render-crate.md))
@@ -39,7 +39,7 @@ scene, the shadows, the sky.
 - **A shader's positions are not the world's.** An effect that needs those, as fog by altitude, is given the eye and
   adds it back. ([ADR-0048](../../adr/0048-rendering-relative-to-the-camera.md))
 
-### Depth and projections
+## Depth and projections
 
 - **Depth is reversed, everywhere:** 1 for the nearest, 0 for the farthest, for cameras and shadows alike. Depth targets
   are cleared to 0, and the greater depth is the nearer. In perspective, an `f32` then keeps the same relative precision
@@ -53,7 +53,7 @@ scene, the shadows, the sky.
   drawn side by side make the whole image, and show the same shadows, which are fitted to the whole.
   ([ADR-0126](../../adr/0126-views-apart-from-the-renderer.md))
 
-### What each pass draws
+## What each pass draws
 
 - **An instance out of sight is not drawn** (*culling*): the processor tests the box around each one, at each frame. A
   few that lie just outside the view's corners are kept; one that may be seen is never left out.
@@ -76,7 +76,7 @@ scene, the shadows, the sky.
   drawn, in the scene's order, are left out of every pass, with a warning the first time.
   ([ADR-0117](../../adr/0117-frustum-culling-and-instancing.md))
 
-## Decided, not built
+## Not built yet
 
 - **Instances kept from one frame to the next, and culling on the GPU,** at Stage 9a. Until then, every instance of a
   scene costs the processor time at each frame, seen or not.

@@ -5,7 +5,7 @@
 
 ## Context
 
-M6d.8a2 ([`stage-6d.md`](../stage-6d.md#m6d8a2--copy-and-paste-on-x11)) gives uwui's desktop host the
+M6d.8a2 ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d8a2--copy-and-paste-on-x11)) gives uwui's desktop host the
 clipboard on X11, under the contract and the limits of
 [ADR-0379](0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md):
 every read through the system, the text carried within the loop's wait, each transfer with its end.
@@ -94,5 +94,5 @@ waits as on Wayland, 200 ms after a fresh copy: some managers only watch the sel
 `uwui-windowing`'s test `x11_clipboard` plays a program of the conventions under Xvfb, and
 `uwui-desktop`'s test `rest` copies and pastes between two of its own. xclip, Tk, GTK 3, GTK 4 and Qt 6
 read it and were read, once, by hand
-([`measurements.md`](../measurements.md#m6d8a2-x11s-clipboard)). Reconsidered if a program that
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d8a2-x11s-clipboard)). Reconsidered if a program that
 people use follows the conventions otherwise, or once GTK 4's fault is mended.

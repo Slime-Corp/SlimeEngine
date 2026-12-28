@@ -118,7 +118,7 @@ its marker stays, and the next start counts the run as a crash.
   at the next start that the run before did not end.
 - Each start reads the crash directory and makes a file, nothing synced unless it found a run that
   did not end; each clean end writes the tally, synced
-  ([`measurements.md`](../measurements.md#m6d7a2b3-crashes-and-panics-in-uwuis-desktop-host)).
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d7a2b3-crashes-and-panics-in-uwuis-desktop-host)).
 - A panic that aborts the process, a panic during another's unwinding, writes no report: the next
   start finds its marker without one.
 - Tests and tools that run an application give it its own `XDG_STATE_HOME`, or it writes in the

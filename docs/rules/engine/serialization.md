@@ -1,13 +1,13 @@
 # Documents: text, binary, versions, bounds
 
+Concerns: `crates/slime-serialize`
+
 How the engine writes values to files and reads them back. A *document* is a file of such values, as text or in the
 engine's binary encoding. It concerns whoever adds a kind of file, or changes a type or a layout that files hold. The
 crate is `slime-serialize`; how a type is described, and brought from an older version, is in
 [Reflection](reflection.md).
 
-## In force
-
-### One way to write a file
+## One way to write a file
 
 - **A document is written and read through reflection,** never `serde`: a type is described once, and types without a
   Rust type behind them are written too. `serde` is for the messages of agents.
@@ -19,7 +19,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   [ADR-0089](../../adr/0089-scenes-and-prefabs.md),
   [ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 - **Text is TOML:** what people write, such as scene files and metadata files, and saves, until
-  [their new file](save-files.md#decided-not-built) replaces the text.
+  [their new file](save-files.md#not-built-yet) replaces the text.
   ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
   [ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **Only `slime-serialize` depends on TOML,** so that a program that writes no file builds no parser. It parses with
@@ -37,7 +37,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   longer holds go with it; those within a value written on several lines are lost ([known debt](../../debt.md)).
   ([ADR-0134](../../adr/0134-the-editors-core.md), [ADR-0362](../../adr/0362-levels-of-several-files.md))
 
-### Versions
+## Versions
 
 - **A document says the version of its format, and of each type that it holds.** A version left out is 1: a document
   whose types never changed says none. ([ADR-0086](../../adr/0086-serialization.md))
@@ -51,7 +51,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
   [ADR-0094](../../adr/0094-the-binary-encoding-of-documents.md))
 
-### Reading
+## Reading
 
 - **Strict for what people write, lenient for saves** (`Mode`). A field that the type does not have is an error in the
   first; in a save, it is left out with a warning. ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
@@ -65,7 +65,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   ([ADR-0086](../../adr/0086-serialization.md), [ADR-0094](../../adr/0094-the-binary-encoding-of-documents.md),
   [ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 
-### References
+## References
 
 - **An entity is written by a name, never by its handle,** which means nothing in another run. Who reads or writes the
   document gives the names (`References`): [identities](identities.md) in a save, paths from the scene's root in a scene
@@ -76,7 +76,7 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   assets. ([ADR-0086](../../adr/0086-serialization.md),
   [ADR-0091](../../adr/0091-scene-documents-and-placements.md))
 
-### The binary encoding
+## The binary encoding
 
 - **For cooked data:** scene files are cooked into it, to be read without parsing text.
   ([ADR-0080](../../adr/0080-reflection-and-serialization.md), [ADR-0089](../../adr/0089-scenes-and-prefabs.md))
@@ -90,12 +90,12 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
 - **A change of its layout raises its version** (`format::BINARY_VERSION`), which older programs refuse. Cooked data is
   cooked again from its sources. ([ADR-0094](../../adr/0094-the-binary-encoding-of-documents.md))
 
-## Decided, not built
+## Not built yet
 
 - **What a program does not know,** a component or a field, will be kept whole and written back, by the same means in
   two places: in the levels that the editor opens, at
-  [M6c.6a3](../../stage-6c.md#m6c6--levels-of-several-files-and-links), while a game goes on refusing the scene; and in
-  saves, at [M7.6](../../stage-7.md#what-follows-cut-when-it-begins). Until then, the editor refuses such a level, and a
+  [M6c.6a3](../../plan/m6c.6a2b.md), while a game goes on refusing the scene; and in
+  saves, at [M7.6](../../plan/m7.6.md). Until then, the editor refuses such a level, and a
   save written again loses it. ([ADR-0155](../../adr/0155-the-editors-design.md),
   [ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 

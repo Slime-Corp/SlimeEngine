@@ -65,7 +65,7 @@ does not know the channel.
 something, with the agent, its client and its session: the property set, the count of commands, the
 operation, the element and the action. No value nor text, as every agent reads the log: a command
 given to an interface is logged without its name, which may be any text until programs declare their
-commands ([M6d.9b](../stage-6d.md#m6d9b--actions-declared-once)). What was refused is not logged;
+commands ([M6d.9b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9b--actions-declared-once)). What was refused is not logged;
 commands applied before a refusal are. The tool that drives the program for the person, as an editor
 its played game
 ([ADR-0333](0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md)),

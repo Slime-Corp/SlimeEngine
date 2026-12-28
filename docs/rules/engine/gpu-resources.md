@@ -1,12 +1,12 @@
 # What the GPU layer gives: resources, bindings, passes, submissions
 
+Concerns: `crates/slime-gfx`
+
 How the engine makes objects on the GPU, hands them to shaders, draws and reads back: the rules of `slime-gfx`, the
 *GPU layer*, for who uses it or extends it. It stands on wgpu, the library that calls the graphics drivers, under
 [rules of its own](gpu-layer.md).
 
-## In force
-
-### Objects
+## Objects
 
 - **Each kind of GPU object is a type of the engine's,** made by a method of `Gpu`, as `RenderTarget` or
   `RenderPipeline`. Its clones share the object, freed with the last of them: no table of identifiers, nothing to
@@ -28,7 +28,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   ([ADR-0073](../../adr/0073-loading-scenes-in-the-background.md),
   [ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 
-### What fails, and how
+## What fails, and how
 
 - **Every method that makes a GPU object returns a `Result`.** When the GPU's memory cannot hold the object itself, the
   error is `GfxError::OutOfMemory`, with the label: nothing is made, the device still works, and the program frees
@@ -45,7 +45,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   ([ADR-0033](../../adr/0033-gpu-layer-for-multi-pass-rendering.md), [ADR-0041](../../adr/0041-render-graph.md),
   [ADR-0044](../../adr/0044-running-out-of-gpu-memory.md))
 
-### What shaders read
+## What shaders read
 
 - **A pipeline declares all that its shaders read.** A binding that no layout holds is refused as the pipeline is made,
   never inferred. ([ADR-0026](../../adr/0026-resource-binding-and-depth.md))
@@ -57,7 +57,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   [ADR-0060](../../adr/0060-resolving-the-samples-weighed-by-their-brightness.md),
   [ADR-0159](../../adr/0159-picking-and-the-selection.md))
 
-### Targets and textures
+## Targets and textures
 
 - **Depth is reversed,** as [the renderer](renderer.md) has it: no pipeline compares with *less*, which would never
   pass, and a negative `DepthBias` pushes a surface away. Depth is a 32-bit float without stencil, whose precision is
@@ -78,7 +78,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   copies, at once or [within a budget for each frame](loading.md).
   ([ADR-0074](../../adr/0074-uploading-textures-without-holding-up-frames.md))
 
-### Drawing and reading back
+## Drawing and reading back
 
 - **Drawing is recorded in closures,** such as `Gpu::submit`'s, which takes the passes of one submission. A pass never
   outlives its closure, so that wgpu's lifetimes stay inside. [The render graph](render-graph.md) says how many passes
@@ -95,7 +95,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   with an error. ([ADR-0031](../../adr/0031-dev-overlay-with-egui.md),
   [ADR-0069](../../adr/0069-the-asset-pipeline.md))
 
-## Decided, not built
+## Not built yet
 
 - **Compute shaders, and draws whose counts the GPU writes** (*indirect*), come with their first users, from
   [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010). Until then shaders only read storage buffers. A

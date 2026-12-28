@@ -11,7 +11,7 @@ by physics, worlds in double precision and a simulation that runs the same way t
 ([ADR-0345](0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)).
 
 M7.0b's trial asked the same questions of Rapier 0.36.1 and Jolt 5.7.0
-([figures](../measurements.md#m70b-the-trial-of-physics-and-of-the-worlds-copies-ryzen-7-7800x3d)).
+([figures](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m70b-the-trial-of-physics-and-of-the-worlds-copies-ryzen-7-7800x3d)).
 Most of its times were taken on a busy machine; the choice does not turn on them.
 
 | | Jolt | Rapier |

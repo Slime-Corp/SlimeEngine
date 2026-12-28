@@ -1,12 +1,14 @@
 # uwui's bar on Windows
 
+Concerns: `crates/uwui-windowing/src/windows`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How uwui's bar and Windows' own frame share a window: which of the two draws, moves and resizes it, and how a press on the bar
 comes back to uwui. The code is the *platform layer*'s, `crates/uwui-windowing/src/windows/`; the *host* that it calls is
 `uwui-desktop`. What the bar holds is told in [the window's frame](frame-bar.md).
 
-## In force
-
-### Windows' frame around the bar
+## Windows' frame around the bar
 
 - **Windows keeps its frame, uwui draws the bar alone.** The window keeps its Win32 style: Windows draws its shadow, and on
   Windows 11 its rounded corners and thin border. uwui adds no margins, shadow nor rounded corners
@@ -25,7 +27,7 @@ comes back to uwui. The code is the *platform layer*'s, `crates/uwui-windowing/s
   has none.
   ([ADR-0334](../../adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md))
 
-### What a point is
+## What a point is
 
 - **Windows asks, uwui answers at once.** To each question of Windows' (`WM_NCHITTEST`), its own answer comes first, and stands on
   the borders that it keeps. Within the bar's height, the layer asks the host (`Handler::point`), which answers from
@@ -37,7 +39,7 @@ comes back to uwui. The code is the *platform layer*'s, `crates/uwui-windowing/s
   ([ADR-0334](../../adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md),
   [ADR-0339](../../adr/0339-windows-buttons-codes-on-uwuis-bar-their-messages-told-as-the-windows-input-snap-layouts-checked-on-the-hosted-machine.md))
 
-### What Windows does itself
+## What Windows does itself
 
 - **It moves the window by the caption,** snaps it by a drag, maximizes it by a double click at the system's own speed, and moves
   it by touch and the pen. It resizes it by its own borders on the sides and the bottom, and at the top by the band of the
@@ -54,7 +56,7 @@ comes back to uwui. The code is the *platform layer*'s, `crates/uwui-windowing/s
   wait.
   ([ADR-0334](../../adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md))
 
-### The buttons
+## The buttons
 
 - **They stay uwui's,** which draws them and asks what they do. Their codes let Windows 11 show *Snap Layouts*, its choice of
   places for the window, at the button of maximizing.
@@ -73,7 +75,7 @@ comes back to uwui. The code is the *platform layer*'s, `crates/uwui-windowing/s
   hovered the window leaves it there.
   ([ADR-0339](../../adr/0339-windows-buttons-codes-on-uwuis-bar-their-messages-told-as-the-windows-input-snap-layouts-checked-on-the-hosted-machine.md))
 
-### Checking a change
+## Checking a change
 
 - **CI checks the bar on a hosted Windows machine,** by `uwui-desktop`'s test `windows`: Snap Layouts too, and a finger and a pen
   that it injects on the buttons. Where Windows shows no Snap Layouts, the test says so and passes, but fails where

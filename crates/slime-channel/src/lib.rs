@@ -125,7 +125,7 @@ pub const MAX_LOG_LINES: usize = 1000;
 /// boundary, and marked ([`LogLine::cut`]).
 pub const MAX_LOG_LINE: usize = 16 << 10;
 
-/// Which types may cross threads (`docs/ARCHITECTURE.md`, "Threads"): checked when the tests are
+/// Which types may cross threads (`docs/rules/engine/threads.md`): checked when the tests are
 /// compiled.
 #[cfg(test)]
 mod threads {

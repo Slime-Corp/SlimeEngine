@@ -1,11 +1,11 @@
 # Content from outside the tree: videos, windows of other programs
 
+Concerns: `crates/uwui`
+
 How an interface will show what uwui does not draw: a video, or a window that another process draws, as an audio plugin's.
 uwui's part is one element of its [tree](tree.md). Two programs of the owner's ask for it: Aerith, a media client, and
 Magnolia, an audio workstation. A *plane* is an image that the system, not the program, lays on the screen. *Glass* is a surface
 of the interface that blurs what lies behind it.
-
-## In force
 
 The element is not built; one limit holds already.
 
@@ -14,7 +14,7 @@ The element is not built; one limit holds already.
   a crate shared outside uwui's core, decided then.
   ([ADR-0235](../../adr/0235-content-from-outside-the-tree.md))
 
-## Decided, not built
+## Not built yet
 
 ### When
 

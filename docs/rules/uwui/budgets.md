@@ -1,12 +1,14 @@
 # uwui's budgets, its screens of reference and its lead
 
+Concerns: `crates/uwui`, `benches`, `scripts/host-cost.py`, `scripts/start-times.sh`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What an interface on uwui, and an application on it, may cost; on which machines; and what it must equal or beat. The
 figures are in [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#2-quality-bar), in
 uwui's repository; how they are taken is [another page](measures.md).
 
-## In force
-
-### The budgets
+## The budgets
 
 - **A budget lives in the repository whose code it judges;** the other links to it, without its figure. uwui's has an
   interface's GPU time, a frame of its list of 100,000 rows, an answer of its channel for agents, and an application's
@@ -43,7 +45,7 @@ uwui's repository; how they are taken is [another page](measures.md).
   runs on uwui alone yet: the example of its desktop host is measured meanwhile.
   ([ADR-0190](../../adr/0190-uwuis-requirements.md), [ADR-0192](../../adr/0192-the-budget-of-a-cold-start.md))
 
-### The machines
+## The machines
 
 - **An application must stay smooth on the lowest of uwui's machines,** which
   [its quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#machines) names apart from the engine's
@@ -53,7 +55,7 @@ uwui's repository; how they are taken is [another page](measures.md).
   [ADR-0190](../../adr/0190-uwuis-requirements.md),
   [ADR-0394](../../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md))
 
-### The screens of reference
+## The screens of reference
 
 - **Four screens, chosen before any work on them, never tuned for, never changed after:** a "Hello, World!"; the library
   of 10,000 games of Slatty, the owner's launcher; the table of 8,500 songs of Opium, the owner's music player; the
@@ -67,10 +69,10 @@ uwui's repository; how they are taken is [another page](measures.md).
   ([ADR-0198](../../adr/0198-screens-of-reference-and-the-rivals-measured.md),
   [ADR-0213](../../adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md))
 
-## Decided, not built
+## Not built yet
 
 - **The lead: uwui's own cost is at most a third of the best rival's.** A program's *own cost* is what it adds above a
-  [blank window](measures.md#decided-not-built), since any window costs its driver's memory, a start and power. The lead
+  [blank window](measures.md#not-built-yet), since any window costs its driver's memory, a start and power. The lead
   holds on each machine and each screen, for memory, the start, the processor, power, a frame's time and the package's
   size, wherever the rival's own cost is larger than the noise of the measures; elsewhere, beating the line is the bar.
   At rest and from input to present, where the blank window's figure is the bar, uwui equals it. Each effect's power

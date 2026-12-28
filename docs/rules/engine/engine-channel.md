@@ -1,21 +1,23 @@
 # The channel to a running game or editor
 
+Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Through the *development channel*, a game or an editor that runs is driven by another program: the editor that plays the
 game, a test, or [the MCP server](engine-tools.md) through which an AI agent works. This page says who reaches it, when it
 answers and what the log tells of it. `slime-app` answers, in the messages of `slime-channel`, over uwui's channel for
 agents, `uwui-channel`.
 
-## In force
-
-### What it is for
+## What it is for
 
 - **What a person does, an agent does.** Every operation of the editor and of a running game that a person can perform is a
   command that an agent can call: the same command, never a path of its own. An agent is refused those that
-  [their declaration keeps for the person](../uwui/actions.md). ([ADR-0099](../../adr/0099-ai-agents-drive-the-engine.md),
+  [their declaration keeps for the person](../../adr/README.md#topics-without-a-page). ([ADR-0099](../../adr/0099-ai-agents-drive-the-engine.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 - **Each stage opens its systems to agents** as it builds them. ([ADR-0099](../../adr/0099-ai-agents-drive-the-engine.md))
 
-### Who reaches it
+## Who reaches it
 
 - **No one, by default.** A program listens in the two cases below.
   ([ADR-0110](../../adr/0110-how-the-editor-runs-a-games-code.md),
@@ -45,7 +47,7 @@ agents, `uwui-channel`.
   in the default build all that it looks for. ([ADR-0122](../../adr/0122-the-development-channel.md),
   [ADR-0259](../../adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md))
 
-### What an agent is kept from
+## What an agent is kept from
 
 - **While the person is asked about an agent,** by [the prompt](../uwui/agent-rights.md) in the window, no agent presses a
   key, takes a capture, minimizes the window, nor changes the world or an editor's level. An editor still changes the game
@@ -57,7 +59,7 @@ agents, `uwui-channel`.
   steps not run are dropped, its keys come up. The [pause or the speed that it set stays](editor-agents.md).
   ([ADR-0343](../../adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md))
 
-### When it answers
+## When it answers
 
 - **After the frame's steps and the game's own commands.** What a tool reads is the world after them; what it changes shows
   in that frame's image. The keys that it sends and the steps that it asks for come with the next frame's input.
@@ -84,7 +86,7 @@ agents, `uwui-channel`.
   at the end of a frame, after the presentation, if it changed or a tool just subscribed. No frame runs for it.
   ([ADR-0254](../../adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md))
 
-### What the log says
+## What the log says
 
 - **What an agent changed,** once done: one line for each request that changed the world, an editor's level or an interface,
   with the agent, its client and its session.
@@ -106,7 +108,7 @@ agents, `uwui-channel`.
 - **What a connection sent is escaped,** so that it makes no line of its own.
   ([ADR-0122](../../adr/0122-the-development-channel.md))
 
-## Decided, not built
+## Not built yet
 
 - **A paired machine on the local network.** In development builds only, the channel and the MCP server will open to a
   machine that the user pairs explicitly, by a code, encrypted and authenticated, so that a Steam Deck is measured and driven

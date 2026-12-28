@@ -1,12 +1,12 @@
 # A simulation and a presentation: steps, commands, inputs
 
+Concerns: `crates/slime-sim`, `crates/slime-app/src/game.rs`
+
 How a game is cut in two, where its world may change, what a step may read, and how a run will be played again. A game's rules
 advance by *steps*, each [the same length of game time](time.md). `slime-sim` runs them; `slime-app` adds the window and the
 image.
 
-## In force
-
-### The two parts
+## The two parts
 
 - **The simulation is a game's rules.** It receives the world, game time and its input as data, no GPU and no window. It asks
   to stop; its *host*, what runs it, decides what that means. ([ADR-0107](../../adr/0107-the-execution-model.md))
@@ -23,7 +23,7 @@ image.
   builds all three, headless too.
   ([ADR-0378](../../adr/0378-the-simulations-host-in-a-crate-of-its-own-its-queue-bounded-an-editor-a-trait-apart.md))
 
-### Where the world changes
+## Where the world changes
 
 - **A game changes its world in two places only: within a step, and by commands applied between two steps.** So what it shows
   at each image changes nothing of what happens. `update` and the whole presentation receive `&World`, or no world: a game that
@@ -39,7 +39,7 @@ image.
   6. Extraction: the presentation makes what it draws.
   7. Rendering, without the world.
 
-### Commands
+## Commands
 
 - **A command is a named operation with its data,** the engine's or the game's own, which may replace the whole world, as a
   load does. A game declares its own as one enum, described by [reflection](reflection.md). The edits of the dev overlay, the
@@ -58,7 +58,7 @@ image.
   ([ADR-0378](../../adr/0378-the-simulations-host-in-a-crate-of-its-own-its-queue-bounded-an-editor-a-trait-apart.md),
   [ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md))
 
-### What a step reads
+## What a step reads
 
 - **An input is the value of a named action,** never a key; where the player looks is one, an angle. Keys give values by a
   table in the game's code (`slime_app::Controls`). The simulation cannot tell them from a test's or an agent's.
@@ -84,14 +84,14 @@ image.
   [the lint](tasks.md#the-same-bits-on-every-system) of M7.2b2.
   ([ADR-0364](../../adr/0364-the-world-changes-in-its-steps-and-by-commands-between-two-of-them.md))
 - **An identity drawn at random** is drawn outside the run, by who sends the command that holds it. Nothing refuses
-  `World::new_id` in a step before [M7.2b2](../../stage-7.md#m72b2--the-same-bits-on-every-system).
+  `World::new_id` in a step before [M7.2b2](../../plan/m7.2b2.md).
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 
-## Decided, not built
+## Not built yet
 
 A run played again needs [the same bits on every system](tasks.md#the-same-bits-on-every-system).
 
-- **A recording by inputs,** at [M7.2b3](../../stage-7.md#m72b3--recordings), holds the state that it starts from, the seed,
+- **A recording by inputs,** at [M7.2b3](../../plan/m7.2b3.md), holds the state that it starts from, the seed,
   each step's inputs, guesses included, the commands, what arrived and when, the changes of speed, the settings that rules
   read, the image's shape, and the world's hash at each step.
   ([ADR-0364](../../adr/0364-the-world-changes-in-its-steps-and-by-commands-between-two-of-them.md),
@@ -101,7 +101,7 @@ A run played again needs [the same bits on every system](tasks.md#the-same-bits-
   turned into poses. ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **A run forgets physics' contacts at the step where a recording begins,** since no file holds them: by a command of that
   step, the same on every machine. ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
-- **An exact copy of a run,** at [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), physics' memory and the storages'
+- **An exact copy of a run,** at [M7.6](../../plan/m7.6.md), physics' memory and the storages'
   order included, is put back and run on to the same bits. It is taken at every step in a small world, for fighting, 2D,
   platform and turn-based games, and for a race, whose last 30 seconds are played on from any moment; once a second in a large
   one, in development alone. In play, a large game goes back to [a save](saves.md), or shows its past by the poses and what the

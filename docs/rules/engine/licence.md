@@ -1,13 +1,15 @@
 # The engine's licence, contributions and vulnerabilities
 
+Concerns: `LICENSE.md`, `crates`, `games`, `examples`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 On which terms the code of this repository may be used and copied, what may come in from outside, and how a vulnerability is
 reported. It concerns whoever adds a crate, a game or an example, writes about the licence, or moves code between the engine and
 uwui, the user-interface library that leaves for [a repository of its own](../uwui/public.md). What is sold around the engine is
 in [What SlimeEngine is for](aims.md).
 
-## In force
-
-### The licence
+## The licence
 
 - **A notice stands in for the engine's licence** until its text is written: [`LICENSE.md`](../../../LICENSE.md). All rights are
   reserved. The repository is public, so that the source can be read; nobody outside may do more with it than read it, and fork
@@ -19,7 +21,7 @@ in [What SlimeEngine is for](aims.md).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md))
 
-### Which part is under which licence
+## Which part is under which licence
 
 - **The project's code that is not named below is under the engine's licence:** the runtime, the editor, the tools and, once
   written, the SDK, the server, the relay and the modding tools. The manifest of such a crate says
@@ -42,7 +44,7 @@ in [What SlimeEngine is for](aims.md).
 - **The engine's crates are not published on crates.io,** nor are their names kept there: a game takes the engine through git.
   ([ADR-0290](../../adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md))
 
-### What comes from outside
+## What comes from outside
 
 - **Code from outside is not accepted yet:** a pull request that brings some is closed without review, and the template of pull
   requests says so. Issues are welcome.
@@ -55,7 +57,7 @@ in [What SlimeEngine is for](aims.md).
   what is supported, which is `main` before 1.0, and what matters most.
   ([ADR-0289](../../adr/0289-a-private-channel-for-vulnerabilities-now-the-rest-when-contributions-open.md))
 
-## Decided, not built
+## Not built yet
 
 ### The engine's own licence
 
@@ -77,7 +79,7 @@ It takes the notice's place by version 0.14, at [Stage 11](../../ROADMAP.md#stag
 ### Test games and templates
 
 - **Their code is under MIT-0, as the examples'.** Each test game holds its licence file from its creation, `games/open-world` the
-  first, at [M7.4](../../stage-7.md#m74--gamesopen-world-in-hunna-woods-place); the templates of games come at Stage 11.
+  first, at [M7.4](../../plan/m7.4.md); the templates of games come at Stage 11.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 
 ### With version 0.14

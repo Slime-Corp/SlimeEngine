@@ -1,13 +1,15 @@
 # Screen readers
 
+Concerns: `crates/uwui-accesskit`, `crates/uwui-windowing/src/readers.rs`, `crates/uwui-windowing/src/readers`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How a program that reads the screen aloud, as Orca on Linux or Narrator on Windows, follows an interface of uwui's and acts in it.
 uwui says in its own words what its elements mean; the crate `uwui-accesskit` translates that into the tree of AccessKit, a
 library. AccessKit's *adapter* gives the tree to the system's service: AT-SPI on Linux, UI Automation on Windows. The *host* is
 what runs the interface, as uwui's desktop host; a *target*, a window or an image that it draws into.
 
-## In force
-
-### Who does what
+## Who does what
 
 - **AccessKit's types stay out of `uwui`.** It tells what changed in types of its own (`MeaningChanges`), which serve
   [agents](agent-interface.md), screen readers and, later, a game that reads its menus aloud.
@@ -26,7 +28,7 @@ what runs the interface, as uwui's desktop host; a *target*, a window or an imag
   [The engine's host](../engine/engine-host.md) has a feature, which games leave out.
   ([ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md))
 
-### What they are told
+## What they are told
 
 - **One tree for each window:** the elements of its target alone, and that target's focus, taken after that target's frame, which
   lays them out.
@@ -56,9 +58,9 @@ what runs the interface, as uwui's desktop host; a *target*, a window or an imag
   ([ADR-0262](../../adr/0262-uwui-accesskits-api-one-tree-per-window-the-hosts-node-made-when-needed.md))
 - **What the person uses is never announced for having changed.** A notification is, and [the question about an agent](agent-rights.md):
   a role decides it, never what an element takes at that moment, or a dialog that opens would have the buttons below it said.
-  ([M6d.8d](../../stage-6d.md#m6d8d--screen-readers-on-linux-and-windows))
+  ([M6d.8d](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d8d--screen-readers-on-linux-and-windows))
 
-### What they do
+## What they do
 
 - **What a screen reader does is the person's act.** It goes through the interface's calls, as the person's input does, after the
   rest of the turn's input and before the agents' requests: so an answer to the question about an agent, or a *Detach*, holds for
@@ -70,7 +72,7 @@ what runs the interface, as uwui's desktop host; a *target*, a window or an imag
   since the person heard it ([known debt](../../debt.md)).
   ([ADR-0261](../../adr/0261-each-reader-of-meaning-its-changes-each-target-its-tree-no-number-on-a-screen-readers-action-m6d5d-cut-in-two.md))
 
-### In uwui's desktop host
+## In uwui's desktop host
 
 - **An adapter is made before its window shows, and goes before the window is destroyed:** Windows may ask at any time between.
   ([ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md))
@@ -82,9 +84,9 @@ what runs the interface, as uwui's desktop host; a *target*, a window or an imag
   event on Windows. There, an update that the host made wrong still ends the run.
   ([ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md))
 
-## Decided, not built
+## Not built yet
 
-- **macOS:** its adapter in the layer, for VoiceOver, at [M6d.7d3](../../stage-6d.md#m6d7d3--macoss-keyboard-and-a-windows-life),
+- **macOS:** its adapter in the layer, for VoiceOver, at [M6d.7d3](../../plan/m6d.7d3.md),
   after uwui's 1.0. Until then no screen reader reads uwui there.
   ([ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md),
   [ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))

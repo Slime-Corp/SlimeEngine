@@ -1,11 +1,14 @@
 # The editor's core: steps, undo, and saving a level
 
+Concerns: `crates/slime-editor/src/editor.rs`, `crates/slime-editor/src/history.rs`, `crates/slime-editor/src/level.rs`,
+`crates/slime-editor/src/saving.rs`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How a change to a level is made, undone, and written to the level's files. The *core*, `slime_editor::Editor`, holds
 the level inside [the editor's program](editor-program.md).
 
-## In force
-
-### Steps
+## Steps
 
 - **A level changes by steps.** A *step* is one command or several, under one name, made whole or not at all. Each is
   read once the one before it is applied, and may name what that one created. When one is refused, those before it are
@@ -20,7 +23,7 @@ the level inside [the editor's program](editor-program.md).
   one that deletes or moves the root, and one that leaves an entity without a parent.
   ([ADR-0134](../../adr/0134-the-editors-core.md))
 
-### Undo
+## Undo
 
 - **Applying a command gives back the one that undoes it** (`World::apply`): that is how a step is undone, then
   redone. ([ADR-0134](../../adr/0134-the-editors-core.md))
@@ -34,7 +37,7 @@ the level inside [the editor's program](editor-program.md).
 - **Selecting is no step.** But a step records what was selected before and after it: undoing it selects the first
   again, redoing it the second. ([ADR-0134](../../adr/0134-the-editors-core.md))
 
-### A drag
+## A drag
 
 - **A drag that moves, turns or scales what is selected is one step.** While it lasts, the core holds an *open step*
   (`Editor::gesture`): its commands are applied to the level at once, but neither journaled nor in the history. Let
@@ -45,7 +48,7 @@ the level inside [the editor's program](editor-program.md).
   it reads is answered at once. Agents have no open step: they send the final one.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0161](../../adr/0161-the-open-step-and-the-handles.md))
 
-### An agent beside the person
+## An agent beside the person
 
 - **An agent acts on what it saw.** Its undo, its redo and its jump to a step are refused if the history changed since
   it last read or changed it. What it does to the selection, through the window's panels too, is refused if the
@@ -55,7 +58,7 @@ the level inside [the editor's program](editor-program.md).
   open another level, until what was typed is committed: the field would be built again, or taken away.
   ([ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 
-### The files of a level
+## The files of a level
 
 - **A level of [several files](scenes.md) is opened whole.** One of its *parts*, the files beside the level's own, is
   refused alone, its level named: changed alone, it could lose an entity that another file names, and the level would
@@ -69,7 +72,7 @@ the level inside [the editor's program](editor-program.md).
   Nothing else takes a file out of a level.
   ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
 
-### Saving
+## Saving
 
 - **A save writes the files that changed, and no other,** so that it takes back nobody else's change, and a file
   written by hand keeps its form until something in it changes. A level of one file is always written.
@@ -99,9 +102,9 @@ the level inside [the editor's program](editor-program.md).
 - **A program that writes a level's files without the editor** does all this, or writes one file at a time.
   ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
 
-## Decided, not built
+## Not built yet
 
-- **Opening some files of a level,** at [M6c.6a2b](../../stage-6c.md#m6c6--levels-of-several-files-and-links): the
+- **Opening some files of a level,** at [M6c.6a2b](../../plan/m6c.6a2b.md): the
   whole level shows, the files not opened locked and never written. With it come the file that new entities go to, and
   a part that opens its level.
   ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))

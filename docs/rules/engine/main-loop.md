@@ -1,12 +1,13 @@
 # The run: how it starts, stops and fails
 
+Concerns: `crates/slime-app/src/app.rs`, `crates/slime-app/src/runs.rs`, `crates/slime-app/src/windowed.rs`,
+`crates/slime-app/src/signal.rs`
+
 What a game's program does from its start to its end: who owns the loop, what ends a *run*, and what an error or a panic
 does to it. A run is one call of `slime_app::run`. What a frame holds is in
 [A simulation and a presentation](simulation.md); when frames run, in [When the engine draws](frames.md).
 
-## In force
-
-### The loop
+## The loop
 
 - **The engine owns the main loop,** with a window or without. A game's program gives `run` its rules, the *simulation*, and
   what the player sees, the *presentation*; the engine calls them back. A game that ran its own loop would freeze on Windows
@@ -29,7 +30,7 @@ does to it. A run is one call of `slime_app::run`. What a frame holds is in
   `Host`'s, out of a game's reach.
   ([ADR-0378](../../adr/0378-the-simulations-host-in-a-crate-of-its-own-its-queue-bounded-an-editor-a-trait-apart.md))
 
-### The end
+## The end
 
 - **A run ends between two frames:** once the game asked for it (`request_exit`), another thread stopped it (`Stopper`), the
   window was closed, a termination signal came, or `AppConfig::frame_limit` is reached. The frame in progress finishes, then
@@ -53,7 +54,7 @@ does to it. A run is one call of `slime_app::run`. What a frame holds is in
   run: the engine keeps it, logs a warning, and signals then follow it alone.
   ([ADR-0012](../../adr/0012-clean-shutdown-on-termination-signals.md))
 
-### An error
+## An error
 
 - **A `start` may return an error.** No frame then runs, no `stop` is called, and `run` returns `RunError::Init`: a start
   that failed has nothing to undo. ([ADR-0020](../../adr/0020-rendering-in-the-main-loop.md))
@@ -72,7 +73,7 @@ does to it. A run is one call of `slime_app::run`. What a frame holds is in
 - **`run` logs a failed run, with each of the error's causes.** The program has only to exit with a failure status.
   ([ADR-0043](../../adr/0043-application-errors-during-a-run.md))
 
-### A panic
+## A panic
 
 - **A panic ends the run without `stop`,** nor any other call of the game's: the state that panicked is never handed back to
   be kept, where it could be written over the last good save. The run lets go of what it holds, and `run` returns

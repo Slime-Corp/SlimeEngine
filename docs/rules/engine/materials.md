@@ -1,12 +1,13 @@
 # Materials: their kinds, the physically based one, the unlit one
 
+Concerns: `crates/slime-render/src/material.rs`, `crates/slime-render/src/kind.rs`,
+`crates/slime-render/src/shader.wgsl`, `crates/slime-render/src/unlit.wgsl`
+
 How a surface looks: what a material holds, what of it can change while a game runs, and what a way of lighting a
 surface must give. All of it is in the crate `slime-render`. How images are prepared for materials is on
 [the asset pipeline's page](cooking.md).
 
-## In force
-
-### Kinds
+## Kinds
 
 - **A material is of one *kind*,** a way of lighting a surface, which the renderer knows by registration. The kind gives
   the shader, the materials' parameters and the passes that draw them: whether they cast shadows, whether they may
@@ -18,7 +19,7 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
 - **A kind is a trait inside `slime-render`,** `MaterialKind`. It stays private until Stage 9a sets what a kind gives
   the engine. ([ADR-0120](../../adr/0120-a-frame-that-owns-what-it-draws.md))
 
-### What a game may change while it runs
+## What a game may change while it runs
 
 - **A material's values, never its textures.** Its colors, how metallic and how rough it is, the strength of its
   normals, occlusion and emission, and the cutoff of a mask change in place. Its textures, its alpha mode (opaque,
@@ -27,7 +28,7 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
 - **One check for the values:** a change goes through the same ranges as the material's creation.
   ([ADR-0120](../../adr/0120-a-frame-that-owns-what-it-draws.md))
 
-### The physically based kind
+## The physically based kind
 
 - **It is glTF's metallic-roughness model,** field for field (`MaterialData`), shaded with the formulas of glTF 2.0's
   Appendix B as the Khronos glTF Sample Viewer computes them. ([ADR-0035](../../adr/0035-physically-based-materials.md))
@@ -44,7 +45,7 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
 - **It refuses to blend** (`AlphaMode::Blend`), until transparent surfaces are sorted by depth.
   ([ADR-0129](../../adr/0129-drawing-for-the-editor.md))
 
-### The unlit kind
+## The unlit kind
 
 - **It shows its color as it is,** times its texture, of an sRGB format, whatever the light and the exposure: for an
   editor's icons and handles, and for stylized games. In the scene, the [tone curve](hdr-image.md) still applies to it,
@@ -54,7 +55,7 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
   cover them where nothing lies behind. They are laid over by their alpha, without writing their depth, in no particular
   order among themselves. ([ADR-0129](../../adr/0129-drawing-for-the-editor.md))
 
-### Which faces are drawn
+## Which faces are drawn
 
 - **Back faces are left out** (culled), unless the material is double-sided: they are then shaded with their normals
   turned round. ([ADR-0035](../../adr/0035-physically-based-materials.md))
@@ -63,13 +64,13 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
   texture. Its threshold keeps a mesh that its transform flattens from counting as mirrored by a rounding error.
   ([ADR-0035](../../adr/0035-physically-based-materials.md))
 
-## Decided, not built
+## Not built yet
 
 - **A shader in three layers:** the surface, a material's; the model of light, physically based or a ramp for toon,
   which a game may write, as easily as a material and without changing the engine; and the gathering of light and of its
   visibility, the engine's, chosen for each [hardware tier](tiers.md). A system of shader modules joins them, a
   dependency put to the owner. The editor's views, and games' interfaces drawn with materials, will follow them. The
-  layers are designed at [M7.5d](../../stage-7.md#m75d--the-shaders-three-layers-designed), before anything is skinned; that
+  layers are designed at [M7.5d](../../plan/m7.5d.md), before anything is skinned; that
   session cuts the milestones that build them. Until then, each kind is a whole shader file, and the physically based one
   gathers the light itself.
   ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md),

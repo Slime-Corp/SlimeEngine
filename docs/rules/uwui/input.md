@@ -1,20 +1,22 @@
 # Input and focus
 
+Concerns: `crates/uwui`, `crates/slime-input`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Which events an interface takes from the program around it, as a game; where the *focus* goes, the element that the keys reach first; how
 a *shortcut* names an action. The crates are `uwui` and `slime-input`.
 
 An interface stacks one tree of elements or several over a window, each with its *root*. A *modal* root, as a dialog's,
 [keeps the input](layers.md) while it is open.
 
-## In force
-
-### What the interface takes
+## What the interface takes
 
 - **One vocabulary of input,** the crate `slime-input`, without a windowing library: the crates that open windows translate the system's
   events into it. ([ADR-0142](../../adr/0142-input-and-focus.md))
 - **Input becomes actions:** a press, a value set, or an *intent*, next, previous, a direction, accept, cancel. An agent, a screen
   reader and the program send the same ones, within the same limits: a button disabled, hidden or under a modal root is not pressed.
-  [An agent may do less](agent-acts.md).
+  [An agent may do less](../../adr/README.md#topics-without-a-page).
   ([ADR-0132](../../adr/0132-the-engines-ui-framework.md), [ADR-0142](../../adr/0142-input-and-focus.md))
 - **The interface does what changes it alone,** a scroll, a tab chosen, the focus moved. The rest waits in a queue, which the program
   takes (`Ui::take_actions`) and turns into commands of its own.
@@ -38,9 +40,9 @@ An interface stacks one tree of elements or several over a window, each with its
   roots below get it, as a pause menu below a game's display. A layer takes it wherever its box lies, a modal root everywhere.
   ([ADR-0268](../../adr/0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md))
 
-### The focus
+## The focus
 
-- **Buttons, fields and [widgets](widgets.md) hold it,** while shown and not disabled. A press on one gives it. A press on none takes it
+- **Buttons, fields and [widgets](../../adr/README.md#topics-without-a-page) hold it,** while shown and not disabled. A press on one gives it. A press on none takes it
   away, unless a modal root is open: a field commits its text, and the keys are the game's again.
   ([ADR-0142](../../adr/0142-input-and-focus.md), [ADR-0145](../../adr/0145-text-edited.md))
 - **Tab follows the tree's order, around; an arrow goes to the nearest element on screen that way.** Both stay in the top modal root, or
@@ -62,10 +64,10 @@ An interface stacks one tree of elements or several over a window, each with its
   ([ADR-0256](../../adr/0256-each-root-on-its-target-each-target-its-input-the-active-target-m6d5c3-cut-in-two.md),
   [ADR-0264](../../adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md))
 
-### Shortcuts
+## Shortcuts
 
 - **They are documents** [in KDL](documents.md). In a *scope*, `global` or the class of an element around the focus, the innermost first, a
-  *chord*, modifiers and a key, names [an action that the program declares](actions.md). A later table wins over an earlier one, for
+  *chord*, modifiers and a key, names [an action that the program declares](../../adr/README.md#topics-without-a-page). A later table wins over an earlier one, for
   one chord of one scope. ([ADR-0142](../../adr/0142-input-and-focus.md),
   [ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md),
   [ADR-0293](../../adr/0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md))
@@ -82,7 +84,7 @@ An interface stacks one tree of elements or several over a window, each with its
   whatever modifiers are held beside its own, and the chord that names the most wins; a key's chord names every modifier held.
   ([ADR-0160](../../adr/0160-two-viewports-and-blenders-way.md))
 
-### Pointers
+## Pointers
 
 - **Each event of a pointer names it and its device:** the mouse, pointer 0, or a finger. The tree follows one, the first finger down or
   else the mouse; a second finger does nothing.
@@ -91,7 +93,7 @@ An interface stacks one tree of elements or several over a window, each with its
   ([ADR-0318](../../adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md),
   [ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 
-## Decided, not built
+## Not built yet
 
 - **Touch,** at uwui's Stage 1, before its components: hover, press and capture (what holds the pointer) kept for each pointer; the
   gestures of the fingers and the touchpad, recognised by uwui; scrolling with inertia. A press then tells its pointer, device and

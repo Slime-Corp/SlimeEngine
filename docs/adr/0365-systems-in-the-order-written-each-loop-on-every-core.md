@@ -12,7 +12,7 @@ order. [ADR-0345](0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-
 how threads reach the world beside `fixed_step(&mut World)`, how changes are deferred, and which order
 a query promises.
 
-The trial ([figures](../measurements.md#m70b-the-trial-of-physics-and-of-the-worlds-copies-ryzen-7-7800x3d))
+The trial ([figures](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m70b-the-trial-of-physics-and-of-the-worlds-copies-ryzen-7-7800x3d))
 ran one system after another, each one's loop split: 2.5 to 2.9 times faster on 4 cores, 3.1 to 3.7
 on 8 threads, and the same hash whatever their count. Several systems at once were not tried.
 

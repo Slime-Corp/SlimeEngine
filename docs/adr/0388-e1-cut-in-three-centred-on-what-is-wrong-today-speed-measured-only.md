@@ -58,7 +58,7 @@ meaning is computed from the tree, never from what was drawn.
 **Its base is `main`,** the branch's signals brought onto it. It is still thrown away.
 
 **Two faults of today's code are settled first,** in a small milestone of their own,
-[U1](../stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype): the guard that a layer
+[U1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype): the guard that a layer
 escapes, and the hidden texts, which would blur E1b's figures.
 
 ## Alternatives considered

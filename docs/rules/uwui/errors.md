@@ -1,12 +1,12 @@
 # Errors, open enumerations, panics and crash reports
 
+Concerns: `crates/uwui-*/src/error.rs`, `crates/uwui-desktop/src/crash.rs`, `crates/slime-input`
+
 How uwui's crates tell what went wrong, how their public enumerations stay open, and what `uwui-desktop`, the *host* that
 runs an application in windows of its own, does when a run fails. The enumerations of `slime-input`, which leaves this
 repository with uwui, follow the same rules.
 
-## In force
-
-### Errors, assertions and the log
+## Errors, assertions and the log
 
 - **An error or a panic.** What depends on the environment fails with an error: no display, a file that cannot be read, a
   device that refuses. A broken invariant, which only a bug can bring, panics.
@@ -22,7 +22,7 @@ repository with uwui, follow the same rules.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md),
   [ADR-0306](../../adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md))
 
-### Open enumerations
+## Open enumerations
 
 - **Every public enumeration is `#[non_exhaustive]`,** errors included: after uwui's 1.0, a case added to a closed one would
   break every program that matches it. Each crate turns on `#![warn(clippy::exhaustive_enums)]`, which `scripts/check.sh`
@@ -35,7 +35,7 @@ repository with uwui, follow the same rules.
   a new case: who adds one follows it through uwui's crates by hand and by their tests.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
 
-### What ends an application's run
+## What ends an application's run
 
 - **A panic on the host's thread ends the run without `App::stop`,** nor any other call of the application, whether it came
   from its code, uwui's or the host's: the state that panicked could be written over the last good document. The application
@@ -52,9 +52,9 @@ repository with uwui, follow the same rules.
   `EXIT_TERMINATED`, and no call of the application, even one that stayed open at the first: to insist always ends a run.
   The next start counts it as a crash.
   ([ADR-0306](../../adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md),
-  [M6d.7a2b3](../../stage-6d.md#m6d7a2b3--crashes-and-panics))
+  [M6d.7a2b3](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7a2b3--crashes-and-panics))
 
-### Crash reports
+## Crash reports
 
 - **They stay on the machine,** in a directory for each application, named by its identity, in the user's state directory;
   the user's home directory is written `~` in them. A test or a tool that runs an application gives it an `XDG_STATE_HOME`
@@ -75,12 +75,12 @@ repository with uwui, follow the same rules.
   that does not read: nothing is counted then.
   ([ADR-0306](../../adr/0306-uwuis-crash-reports-a-marker-held-by-a-lock-hours-counted-a-panic-ends-with-101.md))
 
-## Decided, not built
+## Not built yet
 
 - **How uwui's errors are written,** derived with `thiserror` or by hand, is set at
-  [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned). Until then they are derived, but in `uwui-kdl`, which
+  [M6d.10b](../../plan/m6d.10b.md). Until then they are derived, but in `uwui-kdl`, which
   depends on nothing; some others are written by hand: [known debt](../../debt.md). `uwui-types`, the crate of shared types
-  that [M6d.11](../../stage-6d.md#m6d11--the-move) makes, writes its own by hand.
+  that [M6d.11](../../plan/m6d.11b.md) makes, writes its own by hand.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md),
   [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 - **A panic in a widget is caught by the host, never by uwui,** with uwui's first stage. The interface, a `Ui`, is then only

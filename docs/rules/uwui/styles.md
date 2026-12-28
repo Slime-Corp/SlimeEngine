@@ -1,12 +1,14 @@
 # Style sheets, an element's own style, transitions
 
+Concerns: `crates/uwui/src/style.rs`, `crates/uwui/src/style`, `crates/uwui/src/theme`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What gives an element of uwui its style, which source wins, and how a change of it shows. The modules are `uwui::style` and
 `uwui::theme`. An element is of a *kind*, a button or a list; has *classes*, names that its code gives it; and is in *states*, as
 hovered or checked.
 
-## In force
-
-### A style
+## A style
 
 - **A style is a typed set of fields,** `Style`, grouped by what a change of them makes again: the layout, the paint, the text.
   Lengths are in logical pixels. Sides and corners are named by the start and the end of a line, never left and right: an
@@ -17,7 +19,7 @@ hovered or checked.
   [ADR-0232](../../adr/0232-transitions-read-the-derives-colours-and-share-what-they-show.md),
   [ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 
-### Which source wins
+## Which source wins
 
 - **Field by field, in this order,** each step over those before it. The code calls it the *mask order*.
   ([ADR-0231](../../adr/0231-an-elements-own-style-written-in-code.md),
@@ -35,7 +37,7 @@ hovered or checked.
   gives them to each kind, with the list of the fields that it reads.
   ([ADR-0230](../../adr/0230-the-cores-roles-and-each-kinds-defaults.md))
 
-### Rules, in files
+## Rules, in files
 
 - **Rules stay in files, the style sheets:** none is built in Rust.
   ([ADR-0223](../../adr/0223-styles-written-in-code-through-tokens.md))
@@ -45,7 +47,7 @@ hovered or checked.
   names no kind may set anything. A test holds the table to what each kind draws.
   ([ADR-0229](../../adr/0229-styles-typed-as-declarations.md))
 
-### An element's own style, in code
+## An element's own style, in code
 
 - **One way to write it:** `Element::style(|s| …)`, where the element is made. No constructor takes a style; `Ui::add_root` and
   `Ui::open_layer` take the same function. ([ADR-0223](../../adr/0223-styles-written-in-code-through-tokens.md),
@@ -66,7 +68,7 @@ hovered or checked.
 - **The marks that controls draw,** ticks and chevrons, are glyphs that the style names with their font (`Style::icons`), else
   plain shapes. ([ADR-0150](../../adr/0150-layers.md))
 
-### What a change makes again
+## What a change makes again
 
 - **Only what a change may touch is styled again:** the element, for its state or its own style; it and all below it, for its
   classes, since rules select by ancestors; everything, for new sheets or themes. It is laid out again only if a field that lays
@@ -79,7 +81,7 @@ hovered or checked.
 - **A change of theme has targets of allocations,** for its frame and for those of the transition that it starts, which CI checks
   (the benchmark `ui.tree.look`). ([ADR-0232](../../adr/0232-transitions-read-the-derives-colours-and-share-what-they-show.md))
 
-### Transitions
+## Transitions
 
 - **A transition is declared in the style:** how long a change takes, and along which curve. The look declares them where they
   help; a program's sheet changes or removes them. ([ADR-0149](../../adr/0149-the-looks-foundations.md))
@@ -89,7 +91,7 @@ hovered or checked.
 - **An opacity multiplies the alpha** of all that the element and its descendants draw: parts that overlap show through each
   other, until [groups are drawn apart](motion.md). ([ADR-0149](../../adr/0149-the-looks-foundations.md))
 
-## Decided, not built
+## Not built yet
 
 They come at uwui's [Stage 1](stages.md).
 

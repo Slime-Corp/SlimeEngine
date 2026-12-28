@@ -6,10 +6,14 @@
   comments cite)
 - Date: 2026-12-27
 
+**Changed by the owner on 2026-12-28: the last ADR.** The pages are the only layer of rules, and no ADR is written after this one. A decision goes on its topic's page, with its reason and what
+was refused, in the commit that applies it; the older ADRs stay as [history](README.md). What this text says of new ADRs, of `scripts/adr-index.py`, removed, and of the ADRs moving with uwui
+no longer holds: [the pages' README](../rules/README.md) says how a rule is written and changed.
+
 ## Context
 
 ADR-0281 asked for one ADR to read for a topic: a changed decision written whole, and a milestone, D1, that rewrites every topic
-spread across amendments before [M6d.11](../stage-6d.md#m6d11--the-move) splits the ADRs between two repositories.
+spread across amendments before [M6d.11](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d11--the-move) splits the ADRs between two repositories.
 
 Measured as D1 began, on 2026-12-27:
 

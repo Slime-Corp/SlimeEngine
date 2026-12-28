@@ -297,7 +297,7 @@ of region) and one covered by a topmost window, then seen once it moves, and the
 vertical blank, which needs a display: it fails in a session without one, a service's or one over
 SSH. The calls of Win32 around those translations, a pointer's state read and the window's
 placement given back, no unit test makes: a touch screen, a pen and a display's scale changed are
-checked by hand ([`PLAN.md`](../../docs/PLAN.md#checks-by-hand-waiting-for-the-owner)).
+checked by hand ([`PLAN.md`](../../docs/checks-by-hand.md)).
 
 The window itself is tested through the host above it, by `uwui-desktop`'s `rest` tests in the
 series of compositors, X11's under Xvfb, and by its `windows` and `macos` tests on the desktops of

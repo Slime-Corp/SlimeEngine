@@ -1,10 +1,10 @@
 # Reference images
 
+Concerns: `examples/tests`, `examples/common/reference_image.rs`
+
 How a test judges an image that the engine draws: what it compares it with, how far from it the image may be, and when the reference is
 drawn again. It concerns the tests of `examples/tests/`, which compare through `examples/common/reference_image.rs`. uwui's own images
 have [rules of their own](../uwui/gpu.md).
-
-## In force
 
 - **A reference is a PNG file,** 8 bits a channel, RGBA in sRGB, kept in the repository beside the tests that use it, in
   `examples/tests/reference/`. One file serves every driver. ([ADR-0018](../../adr/0018-reference-image-tests.md))
@@ -18,7 +18,7 @@ have [rules of their own](../uwui/gpu.md).
   place edges each with its own precision: there, the test checks that the driver draws the same picture, not that it rounds the same way.
   ([ADR-0030](../../adr/0030-image-tests-strict-on-the-reference-driver.md),
   [ADR-0054](../../adr/0054-image-tests-allow-0-2-percent-on-other-drivers.md))
-- **A tolerance is widened only with the measurement that justifies it,** by a new ADR; or the driver that needs more gets a reference of
+- **A tolerance is widened only with the measurement that justifies it,** on the owner's go; or the driver that needs more gets a reference of
   its own. ([ADR-0018](../../adr/0018-reference-image-tests.md))
 - **A reference is drawn again on purpose only:** after a deliberate change of what the test draws, or when a new version of lavapipe
   changes it. It is drawn with lavapipe, looked at, and reviewed in that same change.
@@ -35,7 +35,7 @@ have [rules of their own](../uwui/gpu.md).
   Windows jobs. ([ADR-0018](../../adr/0018-reference-image-tests.md),
   [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
 
-## Decided, not built
+## Not built yet
 
 - **The strict tolerance for the pinned version of lavapipe alone,** the others taking that of the other drivers, when the engine opens to
   contributions, at its 0.14. Until then, any lavapipe is held to the strict one, and a distribution's may fail the tests.

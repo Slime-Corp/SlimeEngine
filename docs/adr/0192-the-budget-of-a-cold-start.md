@@ -11,7 +11,7 @@ to its first useful frame, the first image presented, after the system dropped i
 a reboot; `scripts/start-times.sh --cold` drops them before each run, through `sudo`.
 
 The owner measured it on 2026-11-06 on the RX 6900 XT
-([`measurements.md`](../measurements.md#m6cq2d-cold-starts-rx-6900-xt)): the editor's first image
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6cq2d-cold-starts-rx-6900-xt)): the editor's first image
 about 0.41 s after its launch, the game's editor on its zone about 0.44 s; warm, under 0.2 s. The
 owner chose the figure the same day.
 

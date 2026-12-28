@@ -1,15 +1,17 @@
 # The agents' protocol: messages, versions, requests, events, long lists
 
+Concerns: `crates/uwui-agent`, `crates/uwui-channel`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How an AI agent, or any other *tool*, asks a running *program*. The program's *host*, `uwui-desktop` or the engine,
 answers. The *carrier* owns the connection. Both ends of the session are in `uwui-agent`, today's carrier in
 `uwui-channel`.
 
-## In force
-
-### One core
+## One core
 
 - **One protocol for every program.** A host that serves agents answers uwui's two *families* of messages,
-  [`interface`](agent-interface.md) and [`actions`](actions.md), and may add its own, as the engine does: never a second
+  [`interface`](agent-interface.md) and [`actions`](../../adr/README.md#topics-without-a-page), and may add its own, as the engine does: never a second
   protocol. ([ADR-0218](../../adr/0218-one-core-for-agents-in-uwui.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 - **The session does no input nor output.** `uwui-agent` is given the bytes that came, and gives the messages to handle
@@ -26,7 +28,7 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
   until something comes, without a timeout, then wake the program.
   ([ADR-0250](../../adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md))
 
-### Messages
+## Messages
 
 - **JSON-RPC 2.0, one message a line.** A request has a number, a method, `family/name`, and parameters; its answer,
   that number, and a result or a *fault* with a code; an event is a notification. Bytes, as an image's pixels, follow
@@ -41,7 +43,7 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
   its bounds. ([ADR-0246](../../adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md),
   [ADR-0250](../../adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md))
 
-### Versions
+## Versions
 
 - **One for the core, one for each family.** Another version of the core refuses the connection. Another version of a
   family refuses that family alone, and gives the program's, so that the tool can say which side is older.
@@ -52,14 +54,14 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
   message, a field added to a reply or an event, and a new case in a request, named by its tag or its constant, do not
   raise it. ([ADR-0278](../../adr/0278-families-versioned-by-major-and-minor-tools-speaking-several-majors.md),
   [ADR-0308](../../adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md),
-  [M6d.9a2c1](../../stage-6d.md#m6d9a2c1--each-family-described))
+  [M6d.9a2c1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2c1--each-family-described))
 - **A file beside the code describes each family's messages, and the core's:** `families/<family>.txt`,
   [written again](../../../CONTRIBUTING.md#making-a-change) in the change that touches them. A test fails when it is not
   current, or when the version should have risen since its kept copy, `<family>.<version>.txt`, which is never edited.
   ([ADR-0295](../../adr/0295-each-familys-messages-described-and-held-to-its-version-from-m6d9a2c.md),
   [ADR-0308](../../adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md))
 
-### Requests
+## Requests
 
 - **Begun in their order, answered in any order,** each when it is done. A tool that needs a request's effect before the
   next waits for its answer.
@@ -88,7 +90,7 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
   [ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md),
   [ADR-0316](../../adr/0316-the-engine-holds-the-interfaces-waits-checked-where-its-presentation-frames-it.md))
 
-### Events
+## Events
 
 - **The program declares each family's events,** and the welcome lists them. `subscribe` and `unsubscribe` name some;
   one name not declared, or of a family not served, refuses the whole request.
@@ -99,7 +101,7 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
   ([ADR-0250](../../adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md),
   [ADR-0254](../../adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md))
 
-### Long lists
+## Long lists
 
 - **A list that may be long is read by pages.** A request takes `cursor`, none for the start, and may ask a smaller
   page. The answer gives `next` while more may follow, never how much is left: counting would walk it all.
@@ -117,7 +119,7 @@ answers. The *carrier* owns the connection. Both ends of the session are in `uwu
 - **Long texts are cut, and the item names the fields cut:** no item is larger than a page, so none stops a list.
   ([ADR-0260](../../adr/0260-a-long-list-read-by-pages-a-cursor-bound-to-its-maker-pages-bounded-by-time-m6d9a1b3b-cut-in-two.md))
 
-## Decided, not built
+## Not built yet
 
 - **A major and a minor version,** at uwui's first stage, with the connection of `uwui dev`, its development tool. An
   addition raises the minor, any other change the major. An older end ignores what it does not know; a newer one reads

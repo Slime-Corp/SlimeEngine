@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every automated check of the definition of done (AGENTS.md); CONTRIBUTING.md, "Checks", says
+# Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
 # what they are. CI runs it unchanged, inside the Nix development shell, in six jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
@@ -13,7 +13,7 @@
 # lists drawn with the browser's WebGPU, in a Chromium without a screen (ADR-0400), for which it
 # enters the shell
 # `.#web`. Without an argument, it runs the six parts, one after the other. `docs` checks the links
-# between Markdown files, the ADRs' index, the changelog's fragments and the lengths of two files
+# between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 #
@@ -255,7 +255,7 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
     # uwui-render names no engine crate but slime-color, which leaves with it; uwui's own links to
-    # the engine leave at M6d.11 (docs/stage-6d.md). The tree is read first, so that a failure of
+    # the engine leave at M6d.11 (docs/plan/m6d.11b.md). The tree is read first, so that a failure of
     # cargo stops the check rather than passing it.
     uwui_render_dependencies=$(cargo tree --locked -p uwui-render -e normal --depth 1 --prefix none)
     if grep -E '^slime-' <<< "$uwui_render_dependencies" | grep -v '^slime-color '; then
@@ -1034,21 +1034,13 @@ if runs lint || [ "$part" = docs ] || [ "$part" = --fast ]; then
     fi
     lychee --offline --include-fragments --no-progress "${markdown[@]}"
 
-    step "The ADRs' index and the changelog's fragments"
-    # The index is written from the ADRs, and each fragment waits for a release (ADR-0281).
-    python3 -I scripts/adr-index.py
+    step "The pages of rules, the lengths and the changelog's fragments"
+    python3 -I scripts/rules.py
+    # Each fragment waits for a release (ADR-0281).
     python3 -I scripts/changelog.py
 
-    step "The files that every session reads, within their lengths"
-    # Every agent reads them at each session's start (AGENTS.md): their limits keep that cost low.
-    for file_and_limit in "AGENTS.md 1500" "docs/PLAN.md 2000"; do
-        read -r file limit <<< "$file_and_limit"
-        words=$(wc -w < "$file")
-        if [ "$words" -gt "$limit" ]; then
-            echo "$file has $words words, more than $limit: move what is not status or a rule to its home (AGENTS.md, \"One home per fact\")"
-            exit 1
-        fi
-    done
+    step "The tests of the scripts that check documents"
+    python3 -I -B -m unittest discover --start-directory scripts --pattern "test_*.py"
 fi
 
 case "$part" in

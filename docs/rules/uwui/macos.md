@@ -1,13 +1,15 @@
 # uwui's windows on macOS
 
+Concerns: `crates/uwui-windowing/src/macos`, `crates/uwui-windowing/src/appkit_pointer.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What is macOS's own in the windows of [uwui's desktop host](desktop.md): how the code uses AppKit, Apple's library of windows,
 how a window's size is drawn, and what a person finds in the menu bar and the Dock. It is the module `macos` of the crate
 `uwui-windowing`, called the *layer*; the *host* above it is `uwui-desktop`. uwui does not support macOS yet: it is [built and
 tested there](platforms.md), no more.
 
-## In force
-
-### Using AppKit
+## Using AppKit
 
 - **macOS 15 is the oldest that uwui runs on.** On an older one, `run` fails and says so.
   ([ADR-0342](../../adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md))
@@ -33,7 +35,7 @@ tested there](platforms.md), no more.
   distance between the two.
   ([ADR-0342](../../adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md))
 
-### A window's size
+## A window's size
 
 - **A new size and its image show together.** While a window's size changes, every image is presented within *transactions* of
   Core Animation, by which macOS shows the window's new edge too; one presented at once between them would hold the thread for a
@@ -46,7 +48,7 @@ tested there](platforms.md), no more.
   once and the last just before the commit: more would wait for a free image.
   ([ADR-0342](../../adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md))
 
-### What a person finds
+## What a person finds
 
 - **The menu bar holds a Mac's usual menus.** The application's: Hide, Hide Others, Show All, Quit. *File*: Close Window.
   *Window*: Minimize, Zoom, Enter Full Screen, Bring All to Front, then the open windows, which macOS lists. Their texts are
@@ -61,17 +63,17 @@ tested there](platforms.md), no more.
 - **The trackpad scrolls, with its momentum.**
   ([ADR-0361](../../adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md))
 
-## Decided, not built
+## Not built yet
 
 - **After uwui's 1.0:** the keyboard, the focus, the system's notice of a wake and the time when each image showed, at
-  [M6d.7d3](../../stage-6d.md#m6d7d3--macoss-keyboard-and-a-windows-life); the bar in uwui's layout, at
-  [M6d.7d4](../../stage-6d.md#m6d7d4--macoss-bar-in-uwuis-layout). Until then, uwui reads no key there, and each window has
+  [M6d.7d3](../../plan/m6d.7d3.md); the bar in uwui's layout, at
+  [M6d.7d4](../../plan/m6d.7d4.md). Until then, uwui reads no key there, and each window has
   AppKit's own title bar.
   ([ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md),
   [ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 - **Pinching and rotating on the trackpad** come with touch and gestures, at uwui's first stage, on every system at once.
   ([ADR-0361](../../adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md))
-- **An application's own commands join the menu bar** once uwui [declares actions](actions.md).
+- **An application's own commands join the menu bar** once uwui [declares actions](../../adr/README.md#topics-without-a-page).
   ([ADR-0361](../../adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md))
 
 ## See also
@@ -80,4 +82,4 @@ tested there](platforms.md), no more.
 - [The session's end](resume.md#the-sessions-end), and any other quit
 - [When uwui's desktop host draws](frames.md): the signal of frames, a hidden window
 - [What uwui's windows on macOS lack](../../debt.md), known debt
-- [uwui's checks on macOS](repository.md#checks-on-macos)
+- [uwui's checks on macOS](repository.md#its-checks-on-macos)

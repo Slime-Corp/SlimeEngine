@@ -7,11 +7,11 @@
 
 ## Context
 
-[M6d.10](../stage-6d.md#m6d10--uwui-designed-as-a-project) designs uwui as a project before its code
+[M6d.10](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d10--uwui-designed-as-a-project) designs uwui as a project before its code
 moves: about 25 decisions for the owner, from its crates' names to what four programs ask of its
 first stage, its platforms, the services that the web and the phones lack, and its rule for errors.
-D1, M6d.11 and M6d.12 follow it, alone ([`PLAN.md`](../PLAN.md#current)): from M6d.10 to the end of
-the stage, neither track goes on, and [E1](../stage-6d.md#e1--the-elements-contract) now comes before
+D1, M6d.11 and M6d.12 follow it, alone ([`PLAN.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#current)): from M6d.10 to the end of
+the stage, neither track goes on, and [E1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#e1--the-elements-contract) now comes before
 it ([ADR-0294](0294-the-elements-contract-designed-by-e1-before-m6d10-on-a-prototype-thrown-away.md)).
 
 A read-only review of the engine's architecture, on 2026-11-17, sorted those decisions: a few
@@ -32,7 +32,7 @@ The owner's decision of 2026-11-17.
   ADRs written there: everything else that M6d.10 held.
 
 The order of the stage's end becomes: E1, M6d.10a, D1, M6d.11, M6d.10b, M6d.12, alone. Stage 6d's
-exit still holds uwui's first stage planned ([`ROADMAP.md`](../ROADMAP.md#stage-6d--uwui-leaves-the-engine)).
+exit still holds uwui's first stage planned ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#stage-6d--uwui-leaves-the-engine)).
 
 **A decision that M6d.10b finds would change what left goes back to the owner** before M6d.10b
 goes on, as a change of uwui's repository.

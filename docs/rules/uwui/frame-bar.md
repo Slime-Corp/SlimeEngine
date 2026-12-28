@@ -1,13 +1,15 @@
 # The window's frame and uwui's bar
 
+Concerns: `crates/uwui`, `crates/uwui-desktop`, `crates/uwui-windowing`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Who draws a window's *frame*: its bar, its shadow and the edges that resize it; what a press there does; the shape that it gives
 the window. The crate `uwui` draws it (`Ui::set_window_frame`) for its *host*, `uwui-desktop`, which reaches the system through a
 *platform layer*, `uwui-windowing`. On Windows, the system shapes the window and acts on its bar, all but the buttons: [a page of
 its own](windows-bar.md) tells it.
 
-## In force
-
-### The bar
+## The bar
 
 - **uwui draws the bar where the platform draws none,** and only there: on Windows; on Wayland, where the compositor does not
   offer to draw it (by the protocol xdg-decoration), as GNOME's, or leaves it to the window. X11's window manager and macOS draw
@@ -29,7 +31,7 @@ its own](windows-bar.md) tells it.
   where it draws the window, would erase them.
   ([ADR-0328](../../adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md))
 
-### What a press does
+## What a press does
 
 - **On the caption,** the bar outside its buttons, a drag past the usual threshold moves the window, a double click maximizes or
   restores it, and a secondary press asks the platform's menu of the window.
@@ -43,7 +45,7 @@ its own](windows-bar.md) tells it.
   gives the press up: its release may never come, and asks nothing if it does.
   ([ADR-0326](../../adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md))
 
-### The window's shape
+## The window's shape
 
 - **uwui's frame decides the shape,** its margins and its corners, from its look and what the host told. The platform layer
   applies it and decides nothing: the shadow and the margin that holds it are decided in one place.
@@ -73,13 +75,13 @@ its own](windows-bar.md) tells it.
 - **The surface has alpha only while the window has margins or rounded corners,** through a lost device and a surface made again
   too. ([ADR-0328](../../adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md))
 
-### Checking a change
+## Checking a change
 
 - **Only Mutter, GNOME's compositor, shows uwui's frame in CI,** in [the series](../engine/compositors.md); `scripts/check.sh`
   never does, as Yuna leaves a program no frame of its own. The shadow's pixels are tested where uwui draws them, by
   `uwui-render`'s test `drawing`. ([ADR-0337](../../adr/0337-yuna-in-westons-place.md))
 
-## Decided, not built
+## Not built yet
 
 The first four are [asked of uwui](../../uwui-needs.md), whose plan says when; until then, all of the above holds.
 
@@ -94,7 +96,7 @@ The first four are [asked of uwui](../../uwui-needs.md), whose plan says when; u
   ([ADR-0376](../../adr/0376-one-bar-for-the-window-and-its-program-the-mark-of-agents-folded-in-it.md))
 - **Where the platform draws the bar,** what the program gave stands at the top of its content: it writes one bar and does not ask
   which case it is in. On macOS, its menus go to the system's bar once uwui puts a program's own commands there; until then, one
-  button of the bar holds them. [macOS's own milestone](../../stage-6d.md#m6d7d4--macoss-bar-in-uwuis-layout) settles whether the
+  button of the bar holds them. [macOS's own milestone](../../plan/m6d.7d4.md) settles whether the
   rest shares the place of the system's three buttons.
   ([ADR-0376](../../adr/0376-one-bar-for-the-window-and-its-program-the-mark-of-agents-folded-in-it.md))
 - **The desktop's own order of the buttons,** GNOME's setting, replaces the fixed one at uwui's first stage, with the desktop's

@@ -1,5 +1,9 @@
 # uwui's documents in KDL, and their versions
 
+Concerns: `crates/uwui-kdl`, `crates/uwui/src/document.rs`, `crates/uwui-channel/src/grants.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 The files of an interface that are not code: how they are written, what reads them, and what a change of their format must respect.
 Today they are themes, style sheets, tables of shortcuts, docks' layouts, and the *grants* by which a person lets an agent in. The
 crates are `uwui`, `uwui-kdl`, `uwui-macros` and `uwui-channel`.
@@ -17,9 +21,7 @@ menu {
 }
 ```
 
-## In force
-
-### One notation, one reader
+## One notation, one reader
 
 - **Every document of uwui is in KDL 2.0,** an application's settings too when they come, and [a game's screens](screens.md). The
   engine's own text [stays in TOML](../engine/serialization.md).
@@ -46,7 +48,7 @@ menu {
   written, then read again to the same tree.
   ([ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 
-### How a document is written
+## How a document is written
 
 Agents' grants, which `uwui-channel` reads apart, do not follow all of these.
 
@@ -72,14 +74,14 @@ Agents' grants, which `uwui-channel` reads apart, do not follow all of these.
 - **What means once and is given twice is refused:** a name, a rule, a scope, a group, a field. `uwui-kdl` keeps both, as KDL allows;
   the code above it refuses them. ([ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 - **What a person writes by hand is read strictly:** a field that the reader does not know is an error.
-  ([ADR-0229](../../adr/0229-styles-typed-as-declarations.md), [M6d.3](../../stage-6d.md#m6d3--documents-in-kdl))
+  ([ADR-0229](../../adr/0229-styles-typed-as-declarations.md), [M6d.3](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d3--documents-in-kdl))
 - **What a program saves, as a dock's layout, is read leniently:** what the reader does not know is left out, with a warning. The
   program writes the version in it. ([ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 - **Two extensions name a file,** `dark.theme.kdl`, `editor.style.kdl`, `editor.keys.kdl`, `editor.layout.kdl`: text editors see KDL,
   and the engine's cooker sees the kind. `.gitattributes` fixes the ends of its lines.
   ([ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 
-### Versions
+## Versions
 
 - **Each document starts with its format's version,** the node `version 1`. One without it reads as version 1, but for
   [a dock's layout](dock.md#a-layout-kept), which must have it.
@@ -94,7 +96,7 @@ Agents' grants, which `uwui-channel` reads apart, do not follow all of these.
   the reader's is a later version, whatever else its node holds. A file that a program writes is never written over then: a later
   program's work is not lost. ([ADR-0286](../../adr/0286-every-document-of-uwui-versioned-as-dock-layouts-are.md))
 
-## Decided, not built
+## Not built yet
 
 - **One macro names an application's files,** `files!("ui")`, at [uwui's Stage 1](stages.md). It reads a folder of themes and style
   sheets, and of [a game's screens](screens.md) once these are built. It embeds every file in every build, development builds

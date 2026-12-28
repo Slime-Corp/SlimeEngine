@@ -1,10 +1,12 @@
 # Code and files reloaded in development
 
+Concerns: `crates/uwui`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How a change of an application's code or styles reaches it while it runs, its state kept. `uwui dev` is uwui's development tool,
 to be built. It runs `dx`, the Dioxus project's, which compiles a change of Rust into a *patch*; `subsecond`, the same
 project's library, has the running program call the functions of the last patch.
-
-## In force
 
 - **A running interface takes new style sheets and themes** (`Ui::set_style`), and keeps its state. Texts that do not read change
   nothing: the last good style stays, and each error tells its document and its line. Any host may give them, as the engine from
@@ -12,7 +14,7 @@ project's library, has the running program call the functions of the last patch.
   ([known debt](../../debt.md)).
   ([ADR-0224](../../adr/0224-a-files-change-reaches-the-application-through-the-development-tool.md))
 
-## Decided, not built
+## Not built yet
 
 All of it comes with uwui's [Stage 1](stages.md), but the web and Android.
 

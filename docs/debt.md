@@ -2,15 +2,37 @@
 
 This file holds the engine's known debt that is still open.
 Each item says what is missing or wrong, why it stayed, and where it is followed, when it is: a milestone, a stage, an issue or an ADR.
-[`PLAN.md`](PLAN.md) holds the stage in progress; its milestones name the items they leave or settle by their bold titles.
-An item leaves this file once settled; the milestone that settles it says so.
+The milestones to come, a file each in [`plan/`](plan), name the items that they settle by their bold titles; an item leaves this file once settled.
+What the code does by choice, and its documentation says, is not debt.
 Items that a contributor could take on alone are also GitHub issues, linked from the item; this file stays the reference.
+
+## Decisions left open
+
+Where two decisions of the past contradict each other, or leave a case out. Each waits for the owner, and is put when a milestone needs its answer: read the code and the decisions it
+names again first, since one of them may have settled it. Once answered, it goes on its topic's [page of rules](rules/README.md), and leaves this list.
+
+- **A save that holds a newer version of a type that the program knows:** the whole save refused, or that value alone left out ([ADR-0080](adr/0080-reflection-and-serialization.md), [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md)).
+- **A save in parts of which one is refused:** the whole save refused, or the others loaded ([ADR-0096](adr/0096-the-files-the-engine-reads.md), [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md)).
+- **The cells of a large world:** computed from a level when it is cooked, or a file each ([ADR-0112](adr/0112-levels-saves-and-worlds-for-open-worlds.md), [ADR-0208](adr/0208-the-engines-promises-and-systems.md)).
+- **The engine's frames drawn just in time:** on winit, today's windowing library, or once the engine stands on uwui's layer ([ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md), [ADR-0309](adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md)); [M6c.Q2f](plan/m6c.q2f.md) needs it.
+- **Escape, and a press outside, on a floating panel:** whether they close it ([ADR-0404](adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md)).
+- **Screen readers in *Hunna Wood*'s editor:** given as in the examples' editor, or left out as in the game ([ADR-0146](adr/0146-screen-readers.md)).
+- **The budget of power on the owner's present graphics card,** which was set on the former one ([ADR-0193](adr/0193-first-measures-of-resources.md), [ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
+- **The shaders of the engine's own backends:** compiled ahead and shipped, or compiled as a program starts ([ADR-0066](adr/0066-shipping-dxc-beside-the-programs.md), [ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+- **The editor's texts:** through tables of translation from now on, or once uwui reads messages ([ADR-0207](adr/0207-what-slimeengine-is-to-become.md), [ADR-0284](adr/0284-uwuis-text-a-message-or-a-literal-from-its-authoring-api-fluent-later.md)).
+- **The royalty of a game that uses the services sold around the engine:** from the first sale, or above the threshold of the others ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)).
+- **uwui's, before its 1.0:** a stylus that acts as a mouse where a program does not read it ([ADR-0318](adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md), [ADR-0353](adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)); an application's warm start within 100 ms or 150 ms ([ADR-0190](adr/0190-uwuis-requirements.md), [ADR-0192](adr/0192-the-budget-of-a-cold-start.md)); what a
+  component shows without a look ([ADR-0230](adr/0230-the-cores-roles-and-each-kinds-defaults.md), [ADR-0356](adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md)); whether an application may refuse the system's power saving ([ADR-0190](adr/0190-uwuis-requirements.md)); one seat whose pointer and keys are in two windows ([ADR-0256](adr/0256-each-root-on-its-target-each-target-its-input-the-active-target-m6d5c3-cut-in-two.md), [ADR-0404](adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md)).
+- **What passes from the engine to uwui:** the licence of engine code written again there at the port ([ADR-0279](adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md), [ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)); under which terms `slime-color`, which stays here under MIT OR
+  Apache-2.0, takes contributions ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)).
+
+## What is missing or wrong
 
 - **The engine's device reserves large blocks of video memory** ([measured at M6d.0a](measurements.md#m6d0a-the-renderer-against-the-canvas-and-a-program-on-uwui)).
   `slime-gfx`'s `Gpu::new` keeps wgpu's default hint, `MemoryHints::Performance`, whose allocator reserves its blocks at their largest.
   A game fills them; a small program that draws only an interface never does, and pays for them in video memory.
   uwui's desktop host opens its own device, by Vulkan, Direct3D 12 or Metal itself, and takes only the memory that its renderer asks for ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)): an application on uwui no longer pays, and `scripts/host-cost.py` measures its video memory.
-  Smaller blocks may cost a game allocations in more pieces: not measured; followed at Stage 7's planning, with one memory budget for every load and renderer, [M7.6](stage-7.md#what-follows-cut-when-it-begins)'s, part 2.
+  Smaller blocks may cost a game allocations in more pieces: not measured; followed at Stage 7's planning, with one memory budget for every load and renderer, [M7.6](plan/m7.6.md)'s, part 2.
 - **What a load reads waits in staging memory until its copies are submitted** ([ADR-0118](adr/0118-the-task-pool-and-the-copies-to-the-gpu.md)).
   The renderer's uploader sends at most a budget of bytes per frame; nothing holds back loads that read faster.
   A load of many hundreds of megabytes keeps them in the CPU's memory while it lasts.
@@ -69,14 +91,14 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A start given up while it connects kills its program only once the welcome came: a program that said where it listens and then never welcomes runs on that long once `stop_game`, or the call's cancel, gave its start up; the server's other calls answer meanwhile, and a new start runs.
   The server's end waits for these threads too, as its runtime ends.
   No test gives a start up after its program said where it listens: that needs a program that welcomes late, which the channel's listener cannot be.
-  Followed at [M6d.12](stage-6d.md#m6d12--the-audit-of-stage-6d), the stage's audit, which weighs a welcome bounded by a shorter time, for every tool of the channel.
+  Followed at [M6d.12](plan/m6d.12.md), the stage's audit, which weighs a welcome bounded by a shorter time, for every tool of the channel.
 - **`slime-mcp` writes a capture's answer on its one thread**.
   `uwui_mcp::image` encodes a capture as PNG, and in base64, on a thread that may block; rmcp then writes the answer, the base64 text with it, on the server's runtime, which has one thread: some tens of MB for an image of 4K, which hold the agent's other calls meanwhile. Not measured.
-  Followed at [M6d.12](stage-6d.md#m6d12--the-audit-of-stage-6d), the stage's audit, which measures it before weighing a fix.
+  Followed at [M6d.12](plan/m6d.12.md), the stage's audit, which measures it before weighing a fix.
 - **`deny.toml` ignores the advisory that chrono is unmaintained** (RUSTSEC-2026-0543, [ADR-0006](adr/0006-dependency-policy.md)).
   rmcp 3.9.0, on which `slime-mcp` and `uwui-mcp` stand, depends on chrono with no feature to leave it out, and so does the schemars that it turns on; no release of chrono replaces it.
   The MCP servers alone link them, never a game; the advisory names no vulnerability.
-  Followed at each update of rmcp: the ignore goes once a release no longer depends on chrono; [M6d.12](stage-6d.md#m6d12--the-audit-of-stage-6d), the stage's audit, checks it.
+  Followed at each update of rmcp: the ignore goes once a release no longer depends on chrono; [M6d.12](plan/m6d.12.md), the stage's audit, checks it.
 - **The budget of a frame for the tools' requests is not measured from input to present** ([ADR-0252](adr/0252-the-channels-bounds-of-memory-kept-by-its-carrier-until-a-second-one.md)).
   It is measured by a headless run's frames with agents at the channel's bounds; `scripts/input-to-present.sh` starts its programs without a channel, and gives no agent.
   A frame takes one request of each connection whatever the budget; a page of a list takes its share of it past a floor of visits, so that seven agents listing make frames of about 1.7 ms, 1 ms of it the measure's rest ([`measurements.md`](measurements.md#m6d9a1b3b1-lists)), where they made frames of about 4 ms before; a request of another kind that costs much, as a capture, still takes what it costs.
@@ -86,11 +108,11 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   uwui writes no words of its own to a person but those that the program gives it; followed at uwui's first stage, with its own texts.
 - **Nothing checks that an action's name never comes back for another** ([ADR-0382](adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md)).
   `Actions::new` sees one version's set alone; a record of the names that a program gave, held by a test, would.
-  Followed at [M6d.12](stage-6d.md#m6d12--the-audit-of-stage-6d): no name is promised before a first stable version.
+  Followed at [M6d.12](plan/m6d.12.md): no name is promised before a first stable version.
 - **Two helpers write an error and its causes on one line** ([ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md)).
   `slime_app::error_chain`, for a program's log, and `slime_channel::why`, for a tool, which `slime-mcp` takes, write the same, the first leaving out a cause whose text the chain holds already.
   The build for shipping links no `slime-channel`, and `slime-channel` lies below `slime-app` and links no logging: neither can take the other's.
-  Followed at [M6d.12](stage-6d.md#m6d12--the-audit-of-stage-6d), the stage's audit, which triages every item and weighs here a crate below both that the build for shipping links.
+  Followed at [M6d.12](plan/m6d.12.md), the stage's audit, which triages every item and weighs here a crate below both that the build for shipping links.
 - **The core for agents writes a float that is not finite as `null`** ([ADR-0246](adr/0246-one-core-for-agents-cut-in-five-a-session-without-input-or-output.md)).
   JSON holds no other; a family's float reads `null` as a fault, so such a float is refused where it is read, not where it is written, and a family holds no optional float, which would read it as none (`uwui_agent::write`).
   Followed at uwui's first stage, whose carrier of the core writes its messages.
@@ -106,7 +128,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Its work stops once its share of the frame has passed, past a floor of 4 KiB of text, the first of its reads, but a read from a slow or remote disk, a NAS, may still take a frame; a file out of the system's cache costs more ([`measurements.md`](measurements.md#m6d9a1b3b2-the-editors-journal)).
   Pages that wait at the journal's end read nothing until it grows; then each page that they ask, those of the same cursor and bytes once, reads its floor in that frame ([ADR-0310](adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md)).
   Reading it on another thread needs a `Editing::edit` that answers later.
-  Followed at [M6c.Q2f](stage-6c.md#m6cq2f--the-editor-at-the-displays-rate), which holds the editor's frames to the display's rate.
+  Followed at [M6c.Q2f](plan/m6c.q2f.md), which holds the editor's frames to the display's rate.
 - **A host lets the waits on elements go itself** ([ADR-0312](adr/0312-waits-on-elements-kept-by-uwui-a-reader-for-waits-reads-what-a-condition-reads.md)).
   `uwui::agents::Waits` checks a target's waits only after its frames, and `Ui::remove_target`, which removes a target's roots, leaves the waits that a `Waits` holds on it, and the readers of meaning made on it, each one of the interface's 64 slots: a host of several windows cancels the waits of one that closes, and drops its readers, itself.
   A `Waits` dropped while it holds waits leaves their readers of meaning in the interface: `slime-app` clears its own as its run stops, but not after a panic, which calls no `stop`; a host that keeps its interface past a panicked run keeps those readers ([ADR-0316](adr/0316-the-engine-holds-the-interfaces-waits-checked-where-its-presentation-frames-it.md)).
@@ -117,11 +139,11 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Followed at uwui's first stage, whose host and its tests take these calls over.
 - **No test tells when the editor's window acts** ([ADR-0364](adr/0364-the-world-changes-in-its-steps-and-by-commands-between-two-of-them.md)).
   It acts on what the user asked in its `update`, so that it shows in the image of that frame; were it done in `extract`, an image later, no test would fail: `slime-app`'s check the order for a presentation of their own.
-  Followed at [M6c.Q2f](stage-6c.md#m6cq2f--the-editor-at-the-displays-rate), which measures the editor's frames.
+  Followed at [M6c.Q2f](plan/m6c.q2f.md), which measures the editor's frames.
 - **`slime-app`'s tests of the channel fail now and then under a heavy load**.
   Run four at a time while another project's builds held the machine's load near 40, a test's game ended its connection early (`UnexpectedEof`), on the commit before M6d.9a2c2 as after it, and once a cancelled edit's answer came past its 30 s; at rest they pass. Not diagnosed; a guess, not checked: the listener's threads that write the answers are not joined before the process ends, so that an answer given as a run ends may be lost. Reproduced in seconds by three runs of the integration test `channel` at once under a load near 20: on the commit before M6d.9a2c4b as after it.
   It failed so once in CI's `check (headless)` on 2026-12-14, `a_page_that_waits_holds_its_place_at_rest_until_the_step_after_it` on M6d.9a3a2c1's `3c39d649`, and passed when run again and 25 times on the Steam Deck.
-  Followed at [M6d.12](stage-6d.md#m6d12--the-audit-of-stage-6d), the stage's audit.
+  Followed at [M6d.12](plan/m6d.12.md), the stage's audit.
 - **Part of the core's messages is described by hand** ([ADR-0308](adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md)).
   The envelope, written by two private types, and the replies to `subscribe` and `unsubscribe` are lines that the core's test writes by hand; the parameters of `subscribe`, typed for their description, are still read by hand, to say what is wrong with each name.
   A change of them escapes the test, which a review catches; so does a field read or written by a function of its own, which `schemars` describes as its type says.
@@ -166,16 +188,16 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A layout switched, and XKB's `NewKeyboardNotify` of a new keymap, reach no test against a server: the core protocol's keymap that the tests change gives one layout, and loading a keymap of two through XKB's `GetKbdByName` was not tried; XKB's state is translated by tests without a server.
   The scale is the X resources' `Xft.dpi`, one for the whole screen: a window moved to a display of another density keeps its scale.
   Where the server's focus follows the pointer, another client's grab of the pointer through XInput2 that ends over another window tells the window nothing: it stays told focused, and a modifier typed into the other window is told to it, until the pointer crosses its border again; no key reaches it meanwhile. Recorded rather than followed by asking the server where the pointer is, the owner's choice of 2026-11-20.
-  Followed by the owner's check by hand under Xwayland ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)); a scale per display with uwui's first stage, if a person asks for it.
+  Followed by the owner's check by hand under Xwayland ([`PLAN.md`](checks-by-hand.md)); a scale per display with uwui's first stage, if a person asks for it.
 - **uwui's desktop host on Windows draws on the signal rather than just in time, unmeasured on a graphics card, may hold a covered window wrongly or late, reads its keys and pointers through calls not seen in CI, and runs in CI on one display without a GPU** ([ADR-0317](adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md), [ADR-0320](adr/0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md), [ADR-0322](adr/0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md)).
-  The keys and the focus come from Windows' messages, touch and the pen from its pointer messages, since M6d.7c2 ([ADR-0318](adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md)): their translation is unit-tested, on every platform for the keys; Windows' order of a press's character messages, the time that AltGr's Control shares with the right Alt, `GetKeyState` at `WM_SETFOCUS` and after a modal loop, and that answering the pointer messages stops Windows' mouse messages of them are read in Microsoft's documents, not seen. CI types plain keys into the example and presses its F11; French's and the international layout's dead keys, AltGr, both Shift keys, Alt+Space, Alt+F4, F10 and the media keys were seen once on hosted machines ([H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)), and no test keeps them; a touch screen, a pen, and Win+V, which Windows Server lacks, are checked by hand.
+  The keys and the focus come from Windows' messages, touch and the pen from its pointer messages, since M6d.7c2 ([ADR-0318](adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md)): their translation is unit-tested, on every platform for the keys; Windows' order of a press's character messages, the time that AltGr's Control shares with the right Alt, `GetKeyState` at `WM_SETFOCUS` and after a modal loop, and that answering the pointer messages stops Windows' mouse messages of them are read in Microsoft's documents, not seen. CI types plain keys into the example and presses its F11; French's and the international layout's dead keys, AltGr, both Shift keys, Alt+Space, Alt+F4, F10 and the media keys were seen once on hosted machines ([H1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)), and no test keeps them; a touch screen, a pen, and Win+V, which Windows Server lacks, are checked by hand.
   Of two Shift keys held, the first let go is told released at the second's release, which Windows tells alone, or sooner at a turn where `GetKeyState` already finds it up.
   A key held across Win32's modal loop of a move, a resize or the system's menu is forgotten: its release afterwards is told alone, as a key held as the focus comes; a modifier's release whose press the layer did not tell is not told, the modifiers telling its state. A release told alone is not paired, which the Linux layers do not promise either.
   A `WM_POINTERCAPTURECHANGED` that names the window itself, which Microsoft says internal processing can send, keeps the pointer: whether Windows then tells its lift is not seen; a finger that it would leave held is checked by hand with the touch screen.
   A dead key that Windows keeps across a change of the focus or of the layout gives the next key's press its character, and Space after it the dead key's, which Windows types: it keeps it from one window of the program to another, and spends it in another program's (seen on 2026-12-25). While AltGr is held, Windows' state does not tell the person's own left Control from the one that AltGr adds: it is told released.
   The layout's table, 2,048 calls of `ToUnicodeEx`, is built as the window opens and again at each change of layout; its cost at the start is not measured.
   A pen that Windows cancels, or whose capture another window takes, lets the mouse leave without its release: uwui gives up a mouse's press only at its next press, so that a drag that the pen began follows the mouse until then. A move of the mouse that Windows makes of touch without its signature, which another framework's report describes, reaches the host as the mouse's. Each point's time is the performance counter's, the host's own clock, but given as anchored: `uwui-time` has no source yet for a clock that the host knows.
-  Its frames start on the signal, not just in time, unless `UWUI_JUST_IN_TIME=1` asks it, since M6d.7c3b ([ADR-0341](adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)): the gain, input to shown and the frames missed, was measured on no graphics card, as the hosted machines have none, so that the default waits. `scripts/windows-host-times.ps1` makes the measure in about two minutes, in the virtual machine that the owner may give the graphics card, or on any Windows PC that has one ([checks by hand](PLAN.md#checks-by-hand-waiting-for-the-owner)); its result decides the default, in an ADR.
+  Its frames start on the signal, not just in time, unless `UWUI_JUST_IN_TIME=1` asks it, since M6d.7c3b ([ADR-0341](adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)): the gain, input to shown and the frames missed, was measured on no graphics card, as the hosted machines have none, so that the default waits. `scripts/windows-host-times.ps1` makes the measure in about two minutes, in the virtual machine that the owner may give the graphics card, or on any Windows PC that has one ([checks by hand](checks-by-hand.md)); its result decides the default, in an ADR.
   No frame drawn just in time was seen on Windows: WARP's last longer than half a period, which keeps them on the signal, so that the rule of the miss runs on a model alone (`pacing`'s tests), and nothing tests that the variable, and the period that DXGI's refreshes tell, reach the pacing: without either, frames would stay on the signal. When an image showed is read on `windows-2022` in CI, whose GitHub image will one day go, where DXGI tells it: `windows-2025` gives no time. What a real driver tells is not seen: several displays, which Microsoft calls unreliable, a variable refresh, a window on a plane of its own, and Hardware Flip Queue, which may need a `DwmFlush` that the host does not make. The last image shown alone is told: one followed by another before a reading is left out of the trace.
   A window covered whole by others holds its frames since M6d.7c4, computed from Windows' events and the windows' rectangles by a rule that cannot see everything. A window seen through a translucent window that Windows describes as opaque, drawn through DirectComposition with alpha or with a redirection bitmap's alpha, is held while seen, as through Windows Terminal at an opacity (seen on 2026-12-25), which ADR-0322 names as a reason to reconsider its rule; so is one that another program captures (a screen's sharing, a recording) while it is covered, which no API tells. `UWUI_COVERED_DRAWS=1` keeps such a window drawing; the application's own choice, with a game that must go on while hidden, waits for uwui's first stage. A borderless window that fills its display, in the foreground, covers: a surface of the shell's or an overlay of that shape whose class the rule does not know would hold a window seen through it; the classes of Alt+Tab, the tasks' view, the taskbar's previews and Snap Assist were read on Windows Server 2025, whose shell is Windows 11's; those of Windows 10's shell come from Chromium's source, and Game Bar, which the server lacks, was not seen. An event that Windows does not tell, as a cover made translucent, is found by the walks made while the window is held, seconds later; a window that comes over the one followed without an event that the hooks hear keeps it drawing. Windows' moves are heard for a bounded number of processes. Windows gives a layered window a region of many rectangles, as CI's runner shows: an opaque layered window covers nothing, as in Chromium. The watch, and its hooks, end as the host waits without a frame asked and without a deadline soon: an application whose frames come further apart than that, on a timer, is never held, and each of its frames walks the windows anew. A click's end anywhere, which ends a capture, walks the windows while the host draws, as Chromium does for the taskbar's list of buttons, which ends one. The walk's cost among many windows is not measured; CI's runner has few. CI covers the example with a window of the test's own, opaque, partly, translucent, hidden, shown and closed, and previews it by Alt+Tab, on one display; the taskbar's previews, the tasks' view, a window at a scale of 150 %, and a window and a browser that fill the display without borders were seen once on a hosted machine; several displays are checked by hand. One cover's thread follows every window of the run since M6d.7e1b, the program's own among those that cover, their events told by their procedures ([ADR-0325](adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md)): a window that the program makes outside the layer, as a system's dialog, is walked but its events, which the hooks skip as the program's own, are not heard, so that its move is found by the walks made while a window is held. A window minimized, cloaked, its session locked or its display off holds its frames since M6d.7c3a; CI posts the lock's message and has the example cloak its own window; a cloak by the shell, on another virtual desktop, a session really locked or disconnected and a display off were seen once on hosted machines, the frames stopping and coming back each time. One cloak's hook serves every window of the run. A registration that Windows refuses leaves its reason unheard, with a warning: the session's lock, which may fail early in a log-on, is not tried again. A window that opens in a session already locked is held where another window of the run was told the lock; else it is not held until the session changes: Windows tells the lock's changes alone. The cloak's hook follows the program's own windows, so that other programs' cloaks wake nothing.
   Windows' notice of a resume turns the loop at once since M6d.7c3a; CI posts the suspend's and the resume's notices. Whether the clocks part on Modern Standby, and whether Windows tells the suspend there before it freezes the program, are not known: the time since the suspend's notice may then be short of the time frozen. A real sleep and hibernation are checked by hand.
@@ -191,24 +213,24 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Not checked on Windows: whether the driver's wait for a vertical blank blocks or returns while the display is off, which ADR-0317 assumes it returns, so that a display's signal's thread ends within a period as the run ends or its display goes; and the resolution of `GetMessageTime`, which the mouse's times are anchored from: the system's tick, 15.6 ms by default, would give them in steps.
   The layer turns the host from Win32's loops of a move or a resize, which `WM_ENTERSIZEMOVE` starts. Windows' own wait after a press on the window's title, before its move begins, takes no message of the layer's: its frames and a termination signal wait for the move to begin, about half a second by winit's account; on a hosted machine, on 2026-12-25, no frame came from 0.3 to 0.6 s after the press, then they went on. Windows' loops while a button of the title (close, minimize, maximize) or the right button on the title is held take none either: they wait for the button's release. Since M6d.7e1b, every window of the program waits so, not the pressed one alone. With uwui's own bar, whose buttons answer the press themselves, the frames went on there while the close button or the right button was held; Windows' own caption was not tried.
   CI's runner has one display at 96 dots an inch, and no GPU; a test changes the display's scale there, by a call that Windows does not document (`DisplayConfigSetDeviceInfo`, of the kind -4), which an update of Windows may take away: two displays and a real driver's vertical blank run by hand alone.
-  Followed by the owner's [checks by hand](PLAN.md#checks-by-hand-waiting-for-the-owner) on a Windows PC.
+  Followed by the owner's [checks by hand](checks-by-hand.md) on a Windows PC.
 - **uwui's desktop host's notice of a resume on Linux is tested through a clock set, not a suspend** ([ADR-0315](adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md)).
   The kernel cancels the layer's timer on `CLOCK_REALTIME` as the system resumes or its clock is set: CI's headless job sets its runner's clock through `sudo`, and no test suspends a machine, so the kernel's call at a resume, `timerfd_resume`, is checked by hand alone.
   A suspend to idle whose timekeeping keeps running, as without a driver of the processor's idle states, is not told: the kernel measures no sleep.
   A step of a runner's wall clock while `uwui-desktop`'s rest test watches wakes the loop once and fails that test, which has no retry; its message names the step.
   The host's call of `Session::resumed` in its turn, before the turn's inputs, is checked by review alone: no test drives the host on a fake platform (the item on `Handler::closing` below).
-  Followed by the owner's check by hand of a real suspend, deep and to idle, on Wayland and under Xwayland ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  Followed by the owner's check by hand of a real suspend, deep and to idle, on Wayland and under Xwayland ([`PLAN.md`](checks-by-hand.md)).
 - **uwui's desktop host's X11 layer runs under Xvfb alone, with a software driver** ([ADR-0311](adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md)).
   Xvfb has no window manager and no display: the window's requests to a window manager, RandR's period and a GPU's driver presenting through Present run nowhere in CI.
   The images shown are matched to the images asked by their order, which holds only if the driver presents each image asked once, through Present (`crates/uwui-windowing/src/x11/frames.rs`); lavapipe copies its images without Present, and tells none.
   A present that never reaches the server, as one the driver refuses or drops as it makes its swap chain again, a resize being the likeliest moment, would shift every later image's time onto the image before its own, a refresh late, for the rest of the run; the host cannot tell such a present, since wgpu's present returns nothing. Forgetting the images asked at a resize was tried and dropped: a present still waiting in the server at a resize is told after it.
   Where a window manager names itself, the layer's own hint of filling the screen, written before the map, is told as the window's state until the manager writes its own; one that never does leaves it for good.
   The loop's read of libxcb's queue before it waits is checked by review alone: no test makes events arrive while a reply is awaited.
-  Followed by the owner's check by hand under Xwayland ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  Followed by the owner's check by hand under Xwayland ([`PLAN.md`](checks-by-hand.md)).
 - **uwui's desktop host's frames drawn just in time are measured in a headless sway alone** ([ADR-0309](adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md)).
   Its margin, its prediction and the frames that miss are measured where wlroots' headless output composes on a timer, and composes a late image when it comes rather than at the next refresh as a display does.
   How a real compositor shows images composed while frames run and from idle, the lags that the host learns apart, is reasoned, not observed.
-  A real display, under a variable refresh too, is checked by hand on the owner's machine, the frames that missed counted in a trace ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  A real display, under a variable refresh too, is checked by hand on the owner's machine, the frames that missed counted in a trace ([`PLAN.md`](checks-by-hand.md)).
 - **uwui's desktop host measures the display's period where the compositor tells none** ([ADR-0227](adr/0227-the-time-that-motion-reads.md)).
   Where `wp_presentation` tells a period of zero, the Wayland layer gives the current mode's period of the output that the image was in step with, since M6d.7e1a; where that output gives none either, as a virtual one may, the period is the median of the frame callbacks' gaps while frames follow each other, as before M6d.7a2c2 ([`compositors.md`](compositors.md)).
   Which headless compositor's output tells a mode is not recorded: the series' row tells the presentation's period alone.
@@ -221,17 +243,17 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   What uwui draws is tested without a compositor (`uwui-render`'s `drawing` test). Followed by Yuna, asked for an option of tests that leaves the frame to the program.
   A tiled side has no margin, so no edge: a tiled window is resized from its shared side by the compositor's own means alone, where libadwaita keeps a transparent margin there.
   A floating panel's place is kept in the target's pixels, its margins included: it moves by the margins against the content as the window is maximized or restored.
-  The minimal tier's machine keeps the shadow, unmeasured; what the compositor pays to blend the margins, and the power, are unmeasured: they need a compositor on a real display, the owner's machine, out of service since 2026-12-12, then GNOME's by hand ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  The minimal tier's machine keeps the shadow, unmeasured; what the compositor pays to blend the margins, and the power, are unmeasured: they need a compositor on a real display, the owner's machine, out of service since 2026-12-12, then GNOME's by hand ([`PLAN.md`](checks-by-hand.md)).
   The opaque region spares the compositor the window's inside.
   On Windows, uwui's bar lies within Windows' own frame ([ADR-0334](adr/0334-windows-bar-in-uwuis-layout-dwms-frame-kept-windows-caption-the-point-asked-of-the-host-m6d7e2c-cut-in-two.md)). A finger held on the button of maximizing is told to uwui alone: whether Windows would show Snap Layouts to it is not looked into, and the pen's and a finger's contact there are checked through injected ones alone. Snap Layouts are seen on CI's Windows Server 2025 alone, whose shell is Windows 11's: Windows 11 itself is unchecked. macOS's bar comes in uwui's layout at M6d.7d4.
   Windows 10's top, without DWM's visible border, is unchecked: CI's runner is Windows Server 2025, whose shell is Windows 11's.
   A maximized window's buttons stop short of the display's corner, by the bar's padding: a press in the corner itself falls on the caption, where Windows' own buttons reach it.
-  CI does not check an auto-hidden taskbar under a maximized window, a scale changed while maximized, the pen on the bar's caption, a menu closed by a press on the caption through the layer, or Narrator reading one bar: by hand ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  CI does not check an auto-hidden taskbar under a maximized window, a scale changed while maximized, the pen on the bar's caption, a menu closed by a press on the caption through the layer, or Narrator reading one bar: by hand ([`PLAN.md`](checks-by-hand.md)).
   The buttons are fixed, minimize, maximize and close: the desktop's own layout, GNOME's `button-layout` read through the portal, waits for the desktop's settings, at uwui's first stage ([ADR-0380](adr/0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md)).
   Weston gives no window's menu, which a secondary click on the bar then does not show, and no cursor's shape over the edges.
   The bar's height is a constant of uwui's, `BAR_HEIGHT`, not a token of its themes: the host adds it to a window's size before the interface is styled.
   The bar's direction is the window's root's as the frame is first given; a root that changes its direction later leaves the buttons where they were.
-  A finger that moves a window is tested on the layer's records alone, not in the series, which gives no touch: by hand on the Deck ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  A finger that moves a window is tested on the layer's records alone, not in the series, which gives no touch: by hand on the Deck ([`PLAN.md`](checks-by-hand.md)).
 - **uwui's desktop host gives Windows' input methods one place to compose and one box, and some of them were not tried** ([ADR-0389](adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md)).
   A method that moves the caret alone, without an edit, moves nothing: no edit says it, and TSF is told the caret's place back.
   Whatever part of the text a method asks the place of, it is given the caret's box, or that of the clause being converted; it is told no character under a point of the screen, so that a method cannot be pointed at a word.
@@ -239,7 +261,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   TSF reads the text that the host tells, 4,000 bytes on each side of the selection: a method that would read further finds the text's end.
   What the program writes in a field while a method composes reaches the method once it ends: a completion that it offers meanwhile rests on the text before.
   A secret takes neither the emoji panel nor dictation, as in Windows' own fields.
-  Dictation, which needs a microphone, Microsoft's Bopomofo, which composes nothing on the hosted machine, in its Notepad either, a second screen and scales above 100 % were not tried: by hand ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)). Windows Terminal's contributors saw Bopomofo stop composing once another program had taken the keyboard in the middle of a composition: tried first.
+  Dictation, which needs a microphone, Microsoft's Bopomofo, which composes nothing on the hosted machine, in its Notepad either, a second screen and scales above 100 % were not tried: by hand ([`PLAN.md`](checks-by-hand.md)). Windows Terminal's contributors saw Bopomofo stop composing once another program had taken the keyboard in the middle of a composition: tried first.
   Until TSF hears that the keyboard is the program's, a moment after the first field that takes text, no method has the keys: a word typed in another field within that time stays in Latin letters.
   Where a program put its thread in COM's apartment of several threads, no method writes, and the log alone says it.
   No test reads a clause that a method marks by its look, which TSF refuses to a method that a test plays: seen with Microsoft's Japanese one, by the log and by the thicker line.
@@ -313,7 +335,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A program run on demand, as the editor (`AppConfig::on_demand`), draws only when woken.
   On Wayland, a hidden window draws when the compositor sends it a frame callback: never in Weston, once a second in niri ([ADR-0187](adr/0187-a-hidden-window-at-rest.md)).
   On X11 and macOS, a window covered whole holds its frames once the system says so ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md)); under a compositing manager, Xwayland included, the X server reports every window visible, and the window keeps drawing. Windows tells no covered window through winit, and DXGI's `DXGI_STATUS_OCCLUDED` never comes under the flip model that wgpu uses; uwui's desktop host holds a hidden window's frames since M6d.7c3a ([ADR-0320](adr/0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md)) and a covered one's since M6d.7c4 ([ADR-0322](adr/0322-a-windows-window-covered-by-others-chromiums-rule-borderless-displays-a-net-while-held.md)), which CI checks; the engine's host, on winit, does not: *Hunna Wood* running, covered whole, drew on (seen on 2026-12-25). Paused, it still draws the images that its window's events ask, as the focus that the cover takes, then rests, covered still.
-  On Windows, a minimized window, of size zero, draws nothing and wakes not at all (ADR-0187): seen once on a hosted machine, on 2026-12-24 ([H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)), once the frames already submitted were drawn; no test keeps it.
+  On Windows, a minimized window, of size zero, draws nothing and wakes not at all (ADR-0187): seen once on a hosted machine, on 2026-12-24 ([H1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)), once the frames already submitted were drawn; no test keeps it.
 - **The engine's bound on the images that a GPU has not finished was not tried on a graphics card on Windows** ([ADR-0344](adr/0344-images-that-never-queue-up.md)).
   CI checks it on WARP, which the processor imitates; on Linux, it held on 2026-12-24 on the small graphics of a Ryzen 7 7800X3D ([`measurements.md`](measurements.md#f1-images-that-never-queue-up)), which no test keeps: Lavapipe finishes each image as it is presented. CI's test resizes the window from the program; a border dragged with the button held was tried by hand once, on WARP.
 - **The main thread still waits for the GPU, for two images at most, in three rare places** ([ADR-0344](adr/0344-images-that-never-queue-up.md)).
@@ -619,22 +641,22 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **A file written during play or editing stops the frame while it is written** ([ADR-0297](adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)).
   `slime_files::write` syncs the file, then its directory, on the caller's thread: *Hunna Wood*'s save on F5, a command of its own between two steps, and the editor's level, its speeds at the end of each flight and its layout, on the editor's main thread.
   The directory's sync more than doubles a small write ([`measurements.md`](measurements.md#s1a-safe-files), measured under load), against ADR-0297's assumption that it is cheap beside the write; whether it costs a game's main thread or the editor's frame of 4.17 ms is to be measured again at rest, then put to the owner, as ADR-0297 says.
-  Followed by that measure; a save is written in the background by [M7.6](stage-7.md#what-follows-cut-when-it-begins), part 4.
+  Followed by that measure; a save is written in the background by [M7.6](plan/m7.6.md), part 4.
 - **A save cut short may load in part** (ADR-0087).
   A save is a document of sections: one cut at a section's boundary is still a document, and loads what it holds without an error.
   *Hunna Wood* writes its saves whole or not at all (ADR-0088), as every game that writes saves must.
   A layout of saves that ends with a marker would refuse it; left out of S1 by the owner ([ADR-0297](adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), for the next layout of saves,
-  that of [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md), which [M7.6](stage-7.md#what-follows-cut-when-it-begins) builds, part 4.
+  that of [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md), which [M7.6](plan/m7.6.md) builds, part 4.
 - **A load that warned drops what it did not know, if the game then saves** ([ADR-0297](adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)).
   `World::load` leaves out a component or a field it does not know with a warning (`crates/slime-world/src/document.rs`); scene files refuse them.
   *Hunna Wood* refuses to resume such a save and sets it aside; a game that saves after a load that warned loses that data without a word.
-  Refusing by default was left out of S1 by the owner. [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md) keeps what is unknown and writes it back: followed at [M7.6](stage-7.md#what-follows-cut-when-it-begins), part 4.
+  Refusing by default was left out of S1 by the owner. [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md) keeps what is unknown and writes it back: followed at [M7.6](plan/m7.6.md), part 4.
 - **A save is text, of limited size** (ADR-0087, ADR-0102).
   Saving refuses a save larger, or of more values, than what `slime-serialize` reads: about 22 000 entities that have a name and a transform.
   A value is counted for each `=`, `,`, `[`, `{` and `.` of the text, a float's point included.
   Loading costs more than saving, much of it parsing the text; the rustdoc of `World::save` and `World::load` has the figures.
   *Hunna Wood*'s saves are far below the limit.
-  A larger world needs saves that are compact and read in parts, which [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md) decides: followed at [M7.6](stage-7.md#what-follows-cut-when-it-begins), part 4.
+  A larger world needs saves that are compact and read in parts, which [ADR-0368](adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md) decides: followed at [M7.6](plan/m7.6.md), part 4.
 - **An entity that a run created, wrote into its level and destroyed since comes back when the run is carried into the file cooked again** ([ADR-0124](adr/0124-driven-components-keys-and-created-entities-in-levels.md)).
   The save no longer names it, and the file holds it.
   A save that names the written identities of what the run destroyed would settle it.
@@ -669,7 +691,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   ADR-0089 orders the remedies, inside the world: typed components copied rather than made from values, identities that share their parts, scenes prepared on another thread.
 - **A world written back writes what it holds of what spawning set aside** (ADR-0092).
   A reference, or a parent, that a scene file wrote into a placement whose prefab no longer had its entity is written as the world holds it, no entity or the root: what it named is lost, as a save loses it.
-  M6c.6a3 keeps the text ([`stage-6c.md`](stage-6c.md#m6c6--levels-of-several-files-and-links)).
+  M6c.6a3 keeps the text ([`stage-6c.md`](plan/m6c.6a2b.md)).
 - **The place of an entity inside its prefab cannot be changed by the file that places it** (ADR-0092, [ADR-0362](adr/0362-levels-of-several-files.md)).
   An entity of a placement moved, or put in another order, while a world runs is written at its prefab's place, and reported.
   What the level put under it may so come in another order once read again, or under the root if its place is removed, without a report of its own.
@@ -742,7 +764,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   On the owner's RX 6900 XT (RADV), the memory that the CPU can map is a 256 MiB window, which the desktop's programs filled whole.
   There, a whole bloomed frame in one submission cost the CPU least, without the occasional stall in the kernel that ADR-0041 measured at M3b.8 and kept four passes against ([`docs/measurements.md`](measurements.md)).
   The owner chose sixteen on 2026-10-28.
-  Other GPUs are not measured; Direct3D 12 waits for a [check by hand](PLAN.md#checks-by-hand-waiting-for-the-owner) on a Windows PC with a graphics card.
+  Other GPUs are not measured; Direct3D 12 waits for a [check by hand](checks-by-hand.md) on a Windows PC with a graphics card.
   A stall that came back would show as spikes in `render.instances.10k`'s 90th percentile.
 - **The render graph trusts what a pass says it samples from imported targets** (ADR-0041).
   The groups that sample transient targets are built from the declarations, but the scene pass's group holding the shadow atlases is built by the renderer.
@@ -797,7 +819,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **The editor's journal is handed to the system at each step, not forced to the disk** ([ADR-0134](adr/0134-the-editors-core.md)).
   A crash of the editor loses no step; a crash of the system may lose the last ones.
   `Journal::add` flushes each entry and syncs none (`crates/slime-editor/src/journal.rs`).
-  It misses [ADR-0215](adr/0215-the-engine-measured-against-the-market.md)'s rule that no work is lost after a crash; followed at [M6c.Q4](stage-6c.md#m6cq4--fuzzing-and-crash-reports) ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
+  It misses [ADR-0215](adr/0215-the-engine-measured-against-the-market.md)'s rule that no work is lost after a crash; followed at [M6c.Q4](plan/m6c.q4.md) ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
 - **Undoing a deletion in the editor copies what it recorded** ([ADR-0134](adr/0134-the-editors-core.md)).
   Recording it reads every component, of every entity of the world, of a type that may refer to an entity.
   `world.undo.1k` measures the world's commands on a subtree of 1 000 entities, of types that refer to none, not the editor's step.
@@ -829,7 +851,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A drop meets meshes only, not colliders nor the ground's grid, and refuses when nothing lies below.
   A drop moves each entity on its own: two selected one above the other land as if the other did not move.
   While a person drags, an agent's requests that change the level wait, and its reads are answered meanwhile ([ADR-0250](adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md)).
-  Escape during a drag is tested through the model, not through a key of the window; it waits for a [check by hand](PLAN.md#checks-by-hand-waiting-for-the-owner).
+  Escape during a drag is tested through the model, not through a key of the window; it waits for a [check by hand](checks-by-hand.md).
 - **Creating and arranging in the editor** ([ADR-0162](adr/0162-creating-copying-and-arranging.md)).
   What is duplicated and pasted goes last among its parent's children, in place.
   A copy's root that its original named after its ID is named after its new ID, `lamp 2-r39l`.
@@ -903,7 +925,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   An entity selected, then hidden, stays selected, its handles drawn where it stands.
   An agent presses the buttons of a row that shows, its ancestors unfolded.
   Each change of the world's structure copies the set of what is hidden four times, for the hierarchy, the level, its frame builder and its picker: a large subtree hidden, a terrain's, makes that a cost of each step.
-  A drop onto what is hidden or locked is tested through its casts alone, not end to end; it waits for a [check by hand](PLAN.md#checks-by-hand-waiting-for-the-owner).
+  A drop onto what is hidden or locked is tested through its casts alone, not end to end; it waits for a [check by hand](checks-by-hand.md).
 - **Play** ([ADR-0164](adr/0164-play.md)).
   A game that makes its library of scenes before `slime_app::run` starts its log, as *Hunna Wood* and the `world` example do, logs neither the scenes that Play gave nor a file of Play's directory that it left out.
   The console builds a label for each line that it keeps, 500 at most, again as lines come.
@@ -917,7 +939,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   A new build that builds but does not start, or crashes as it starts, ends Play, and the run's save goes with Play's directory.
   Cargo stopped during a build leaves its compilers to finish the crate under way.
   A process that cargo started and that holds its output open after cargo ends delays the build's end until it lets go of it.
-  On Windows, the copy that runs left the build free to replace the program, and no console window opened, on a hosted machine on 2026-12-24 ([H1](stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)); no test keeps it.
+  On Windows, the copy that runs left the build free to replace the program, and no console window opened, on a hosted machine on 2026-12-24 ([H1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines)); no test keeps it.
 - **Play's time to control** ([`docs/measurements.md`](measurements.md), M6c.4d).
   A level of 100 000 entities gives control far over ADR-0110's budget in a debug build: the editor writes the level, and the game reads and spawns it, without optimizations.
   Such a level fits one scene file only with entities that hold little (`slime_serialize::MAX_VALUES`), which a level cut in several files does not have to.
@@ -956,12 +978,12 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Each draw copies its items into the card's own memory, since a pixel reads them several times: the gain and the copy's cost are not measured either.
   The shader's programs come from FXC, which runs on Windows alone: who changes the shader elsewhere takes them from what CI publishes when its test fails.
   No test refuses the mapping of a buffer that was made: the device that stands in refuses the device's own calls.
-  Followed by the owner's [checks by hand](PLAN.md#checks-by-hand-waiting-for-the-owner) on a Windows PC, which draw with it since the host does.
+  Followed by the owner's [checks by hand](checks-by-hand.md) on a Windows PC, which draw with it since the host does.
 - **A window that grows on an older Windows is black past its image until the next one** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   uwui's desktop host asks DXGI for the window's color there; Windows Server 2025 shows it, Windows Server 2022 shows black, seen on GitHub's machines, whose GPU is the processor.
   The host draws the new size at once, so a person sees it for a frame, on a light look above all.
   Its test, `a_window_that_grew_shows_its_image_as_it_was`, fails there; CI runs it on Windows Server 2025 alone.
-  Followed by the owner's [checks by hand](PLAN.md#checks-by-hand-waiting-for-the-owner) on a Windows PC.
+  Followed by the owner's [checks by hand](checks-by-hand.md) on a Windows PC.
 - **uwui drawn with Metal itself gives no time of the GPU's** ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
   Apple's GPUs time a pass at the ends of its stages and others between its draws, each to be written apart; CI's Macs, whose device lists no counter, can check neither.
   Until then a host reads the time of its whole command buffer, `GPUStartTime` and `GPUEndTime`; `tests/canvas_times.rs`, which measures by hand on Linux, does not run on a Mac.
@@ -1001,14 +1023,14 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **The interface's budget is not measured where the device gives no timestamps** ([ADR-0245](adr/0245-the-interfaces-gpu-budget-counts-what-it-adds-to-the-frame.md)).
   ADR-0245 takes the difference there on the wall time of a loop that the GPU bounds; `render.canvas` and `ui.draw.menu` give what the interface adds only from timestamps, and on OpenGL ES nothing but its passes' count.
   Their frames with and without the interface alternate in blocks of three, the times of a block's second frame kept, rather than frame by frame as ADR-0245 writes: a frame's times come back at the next frame, so that a block reports a frame of its own kind.
-  Followed at the web's trial, which measures on devices without timestamps ([`stage-6d.md`](stage-6d.md#stage-6d--uwui-leaves-the-engine)).
+  Followed at the web's trial, which measures on devices without timestamps ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#stage-6d--uwui-leaves-the-engine)).
 - **uwui writes five of its errors by hand** ([ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md)), where `uwui-render` and uwui's others derive them with `thiserror`.
   They are `DocumentError` and `DocumentErrors` in `document.rs`, `ReadError` and `WriteError` in `dock/document.rs`, and `TokenError` in `theme/token.rs`.
   Four could be derived; `DocumentErrors` could not, its message walking a list.
   A document of a later version is told two ways: a dock's layout by `ReadError::Later`, a theme, a style sheet or a table of shortcuts by `DocumentError::later`, a field of a struct not `#[non_exhaustive]` ([ADR-0286](adr/0286-every-document-of-uwui-versioned-as-dock-layouts-are.md)).
   uwui's desktop host and its platform layer write theirs by hand too, each over a `String`: `HostError` and `GpuError` in `uwui-desktop`, `Error` in `uwui-windowing`.
   `uwui-kdl` writes its own by hand on purpose: it depends on nothing ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
-  Followed at [M6d.10b](stage-6d.md#m6d10b--uwuis-first-stage-planned), which sets uwui's rule for errors.
+  Followed at [M6d.10b](plan/m6d.10b.md), which sets uwui's rule for errors.
 - **The interface's images are textures that the program gives** for the keys of its display list ([ADR-0139](adr/0139-text-drawn-and-the-display-list.md)).
   Cooked images that the asset cache holds come with their first user, M6c.7's asset browser.
   A draw that asks for more glyphs than the atlas's budget holds leaves some out; a glyph larger than a page is never drawn.
@@ -1034,7 +1056,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   The series' jobs, `mutter`'s apart, passed it in three runs of the ten read on 2026-12-25, by up to 3 minutes, on `main` and on two branches; the same steps take 13 minutes on a quicker runner ([`measurements.md`](measurements.md#m6d7d2b-macoss-sizes-and-several-windows)).
   Each milestone records its jobs' times in [`measurements.md`](measurements.md); a job that nears its limit again brings back the choice of ADR-0228: split again, or a cache of the compiled dependencies, rejected there.
   Run over the workspace, `--ignored` would also run the measurements that other crates ignore, meant for release builds.
-  How the jobs grew and were split: [`history.md`](history.md#ci-and-its-limit-of-20-minutes).
+  How the jobs grew and were split: [`history.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/history.md#ci-and-its-limit-of-20-minutes).
 - **The quality bar's budgets are checked by hand, or not measured yet** ([ADR-0175](adr/0175-the-quality-bar.md)).
   CI keeps the benchmarks' counters and the ratio of the editor's interface ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)), on Linux only; every time is measured by hand.
   A game hidden is checked at rest in a headless Yuna in CI, minimized ([ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)), and was on the owner's compositor by hand; minimized on Windows, seen once on a hosted machine ([ADR-0187](adr/0187-a-hidden-window-at-rest.md)).
@@ -1082,7 +1104,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Each edit lays the field's whole text out again, at a cost that grows with its length: about 1.1 ms for 4,000 bytes on the high tier, so about a quarter of a second for each keystroke in a field of 1 MB.
   A field undoes up to 100 edits, each a whole copy of its text, and forgets them when the program gives it another text.
   A field has no length that it holds at most, so that a huge text pasted is taken whole, the owner's choice ([ADR-0255](adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md)). Past about 0.5 MB, one field's layout outweighs the cache of laid-out texts, 32 MiB at some 50 bytes for each byte of text, which then lays the other texts out again; not measured.
-  Followed by a milestone of its own, among the [ideas waiting for their milestone](PLAN.md#ideas-waiting-for-their-milestone): undo by edits, the layout by paragraph, a large layout outside the cache's budget, and a maximum length that the program sets, counted in graphemes, the cut told to the person.
+  Followed by a milestone of its own, among the [ideas waiting for their milestone](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#ideas-waiting-for-their-milestone): undo by edits, the layout by paragraph, a large layout outside the cache's budget, and a maximum length that the program sets, counted in graphemes, the cut told to the person.
   A field of numbers has no bounds, and reads a full stop alone as its decimal mark, whatever the user's language.
   A field of numbers without a prefix is dragged only while it does not hold the focus.
   A line break followed by a combining mark, which an input method or a paste may write, stops a debug build in a field: parley 0.12 asserts, as it moves the caret there, that a line's end is a cluster's; a release build does not check it.
@@ -1128,7 +1150,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   An event carries its time ([ADR-0253](adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md)), of which uwui keeps the time, not its source.
   The engine gives no root a clock of its own: no game's root runs on uwui yet, and the dev overlay and the editor follow the host's clock.
   A motion asks for every frame while it moves.
-  Followed for uwui's desktop host at [M6d.7](stage-6d.md#m6d7--the-desktop-host-its-window-and-its-frames)'s parts, which read each platform's times and events' times (Wayland's pointer since M6d.7a1, its keyboard at M6d.7a2a and its frames since M6d.7a2c2, X11's pointer and frames since M6d.7b1, its keyboard at M6d.7b2, Windows at M6d.7c, macOS's mouse and frames since M6d.7d2a, its keyboard at M6d.7d3), the system's notice that it resumed with the time suspended (Linux since M6d.7b3, Windows at M6d.7c, macOS at M6d.7d3), and macOS's clock since M6d.7d2a ([ADR-0270](adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md)); for the engine, its frame's time at M6c.Q2f ([ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)); the layer of games' interfaces, which feeds a game's clock to its roots ([`uwui-needs.md`](uwui-needs.md#slimeengines-own)); uwui's first stage builds the caps of motion.
+  Followed for uwui's desktop host at [M6d.7](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7--the-desktop-host-its-window-and-its-frames)'s parts, which read each platform's times and events' times (Wayland's pointer since M6d.7a1, its keyboard at M6d.7a2a and its frames since M6d.7a2c2, X11's pointer and frames since M6d.7b1, its keyboard at M6d.7b2, Windows at M6d.7c, macOS's mouse and frames since M6d.7d2a, its keyboard at M6d.7d3), the system's notice that it resumed with the time suspended (Linux since M6d.7b3, Windows at M6d.7c, macOS at M6d.7d3), and macOS's clock since M6d.7d2a ([ADR-0270](adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md)); for the engine, its frame's time at M6c.Q2f ([ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)); the layer of games' interfaces, which feeds a game's clock to its roots ([`uwui-needs.md`](uwui-needs.md#slimeengines-own)); uwui's first stage builds the caps of motion.
 - **Of the window's lifecycle, uwui hears the focus, and a resume from its desktop host on Linux alone** ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md), [ADR-0315](adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md)).
   The engine gives no resume, nor any host a suspend or low memory: winit 0.30 gives them on phones and the web alone, nowhere the engine runs; uwui's desktop host gives a resume through `Ui::resumed` since M6d.7b3.
   A target lost or made again is not given: nothing in uwui reads them yet. A target removed is, by `Ui::remove_target`, from uwui's desktop host since M6d.7e1a; the engine's target goes only as the run ends.
@@ -1143,7 +1165,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   The engine holds the pointer's last move until another event or the frame: what the editor's viewport measures along the path, a drag's threshold and an orbit's length, sees one move for each frame, so a move out and back within a frame counts for nothing.
   A host that gives every move pays a hit test for each.
   The outputs tell the window only what changed since the run last read them: a presentation must give the same interface at every call once it gave one (`Presentation::ui`), or the window keeps the cursor and the input method that the interface asked before; no presentation gives another, and the contract stays until one does ([ADR-0264](adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md)).
-  The cost of a move on the lowest machine that the quality bar names is not measured: that machine is not set up yet ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  The cost of a move on the lowest machine that the quality bar names is not measured: that machine is not set up yet ([`PLAN.md`](checks-by-hand.md)).
   The moves between two frames, the wheel's phase, a field's purpose but a secret's, the pointer's entering and whether the cursor shows are not built: no code reads them.
   The kinds of a point came at M6d.7e2a ([ADR-0326](adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md)).
   A question over a field of 4,000 bytes whose long word follows text of two directions costs about 0.2 ms, ten times as much as over one direction, the character at a point included; the cause, found neither in uwui nor yet in parley, is not known ([`measurements.md`](measurements.md#m6d5c2-the-clipboard-and-the-hosts-questions)).
@@ -1242,7 +1264,7 @@ Items that a contributor could take on alone are also GitHub issues, linked from
 - **Shortcuts on macOS are written in part by Apple's rules, and checked by no machine** ([ADR-0241](adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   A chord's modifiers, and Escape, Tab, Delete, Return and the arrows, show as Apple's symbols; Apple's pages give none for Forward Delete, Page Up and Down, Home, End, Space and the function keys, which show by their names, `⌘PageUp`.
   A text field reads macOS's keys of ⌘ and Option, not those of Control, as Control and A to a line's start.
-  CI's Mac runs their tests, which press no key of a window; followed by the owner's check on macOS ([`PLAN.md`](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  CI's Mac runs their tests, which press no key of a window; followed by the owner's check on macOS ([`PLAN.md`](checks-by-hand.md)).
 - **A build for the web holds the paths of the machine that built it.**
   The probe's module holds some 160 absolute paths, of `cargo`'s registry under the home folder and of the repository, where a panic's place is written: a package for the web built on a person's machine would publish their user name.
   Nothing remaps them (`--remap-path-prefix`); followed at uwui's packaging for the web, before a package is published.
@@ -1276,16 +1298,16 @@ Items that a contributor could take on alone are also GitHub issues, linked from
   Each recovery goes on with the journal that it recovered; only a start with nothing unwritten begins it anew.
   The history of steps outlives a stop only when something is unwritten.
   A tool reads the journal by pages, but opening a level still reads its journal whole on the editor's thread, twice when it recovers it (`Session::open`, `Editor::recover`), and the search of a level's journal reads each journal of its asset ID whole (`journal_in`) ([ADR-0265](adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md)).
-  Followed at [M6c.Q4](stage-6c.md#m6cq4--fuzzing-and-crash-reports), which reshapes the journal's recovery.
+  Followed at [M6c.Q4](plan/m6c.q4.md), which reshapes the journal's recovery.
 - **A selection made just before a crash is lost** ([ADR-0134](adr/0134-the-editors-core.md)).
   The journal writes a selection made apart from a step with the entry that follows it.
 - **A journal whose last entry a crash of the system tore is not recovered** ([ADR-0135](adr/0135-the-editors-program.md)).
   The program stops; `--discard` sets the journal aside with every step that it holds, those before the tear included, which only a journal mended by hand plays again.
   It misses [ADR-0215](adr/0215-the-engine-measured-against-the-market.md)'s rule that no work is lost after a crash.
-  [M6c.Q4](stage-6c.md#m6cq4--fuzzing-and-crash-reports) keeps a journal that a torn write does not stop, and a test in CI kills the editor at random ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
+  [M6c.Q4](plan/m6c.q4.md) keeps a journal that a torn write does not stop, and a test in CI kills the editor at random ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
 - **Two editors of one level, each with a journal of its own, do not see each other's changes** ([ADR-0135](adr/0135-the-editors-program.md)).
   The second to write the level is refused, the file changed apart from it, and its changes stay in its journal alone.
-- **Two lookups read Cargo's build directory, whose layout Cargo keeps internal** ([R1](stage-6d.md#r1--rust-1100), [ADR-0304](adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md)).
+- **Two lookups read Cargo's build directory, whose layout Cargo keeps internal** ([R1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#r1--rust-1100), [ADR-0304](adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md)).
   ADR-0304 asks that a test or script find its programs through Cargo; Windows CI does (`scripts/test-directories.sh`), these two do not.
   Play's `profile` in `slime-editor` reads a test program's profile from `<profile>/build/<package>/<hash>/out/`: Cargo tells no program its own profile; a test fails if the layout moves.
   `uwui-desktop`'s `rest` test finds its example in its nearest ancestor that holds one: with `build.build-dir` set outside the target directory, it finds none and fails.
@@ -1316,7 +1338,7 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
 - **Masked foliage loses its coverage in its smaller mip levels** (G30, medium; Stage 9a).
   The cooker averages alpha from one level to the next: the share of texels above the cutoff falls in the levels drawn far away, down to none, and trees fade in the distance.
   Preserving coverage per level for textures that a masked material reads is to do before large exteriors.
-- **Between two fixed steps, the children of a turning parent cut the arc's chord while their siblings stay on it** (G38, low; [M7.8](stage-7.md#what-follows-cut-when-it-begins), part 2).
+- **Between two fixed steps, the children of a turning parent cut the arc's chord while their siblings stay on it** (G38, low; [M7.8](plan/m7.6.md), part 2).
   A child moved by its parent is drawn in a straight line between its two positions.
   Interpolating through the hierarchy is to decide before skeletal animation turns many hierarchies.
 - **A camera target farther than about 2 × 10¹⁹ m draws nothing, without a message** (G44, low; later): `view_from_eye` squares the direction in `f32`.
@@ -1334,7 +1356,7 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
 
 A review of 2026-11-16 read the code against what contributors, a change and a failure ask of it; it built and ran nothing, and its counts come from searches.
 Each item below is costlier the longer it waits: more code written on it, or more files in the wild.
-How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md); its crates and their names are [ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) and [ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md); the rest of uwui's boundary with the engine is M6d.10b's ([`PLAN.md`](PLAN.md#ideas-waiting-for-their-milestone)).
+How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md); its crates and their names are [ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md) and [ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md); the rest of uwui's boundary with the engine is M6d.10b's ([`PLAN.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#ideas-waiting-for-their-milestone)).
 
 - **A case that uwui gains is told to its own crates by no compiler** ([ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md)).
   uwui's public enumerations are `#[non_exhaustive]`: `uwui-render`, `uwui-accesskit`, the engine and the examples match them with a behaviour for the cases they do not know, nothing drawn, a plain container read.
@@ -1357,11 +1379,11 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   `World::new_id` draws from `RandomState::new()` (`crates/slime-world/src/scene.rs`); queries walk in no particular order, which changes as components come and go.
   [ADR-0208](adr/0208-the-engines-promises-and-systems.md) promises a simulation that runs in parallel and replays bit for bit, its randomness seeded by the engine.
   Each system written before these rules is one more to change; meanwhile a simulation reads no clock and no randomness of the system ([ADR-0345](adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)).
-  Decided by [ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md) and [ADR-0366](adr/0366-the-same-bits-on-every-system-by-default.md); followed at [M7.2b2](stage-7.md#m72b2--the-same-bits-on-every-system) for identities, randomness and order, at [M7.6](stage-7.md#what-follows-cut-when-it-begins) for the cores.
+  Decided by [ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md) and [ADR-0366](adr/0366-the-same-bits-on-every-system-by-default.md); followed at [M7.2b2](plan/m7.2b2.md) for identities, randomness and order, at [M7.6](plan/m7.6.md) for the cores.
 - **No game's rules are built without the window yet.**
   *Hunna Wood*'s rules lie in one crate with its view, on `slime-app`: they take `slime_app::error_chain` (`games/hunnawood/src/saves.rs`), `slime_platform::KeyCode` and glam through `slime-render`.
   `slime-sim` runs a simulation without a window, a GPU or uwui; a server of that game, or its replay in CI, would build them all.
-  Followed at [M7.2b3](stage-7.md#m72b3--recordings), which replays it.
+  Followed at [M7.2b3](plan/m7.2b3.md), which replays it.
 - **Entities that an editor deletes one by one walk the world once each.**
   Once a component type may refer to an entity, each deletion that can be undone looks for who refers to it among every entity (`crates/slime-world/src/deletion.rs`): 4,096 of them took 9.9 s in a world of 100,000, on a loaded machine.
   A run's deletions record nothing to undo, and walk nothing (`World::carry_out`). One walk could serve all the deletions of a step of the editor's.
@@ -1380,7 +1402,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   A change and its review cost more there, and two changes at once meet.
   Each is split by feature when a milestone works in it.
 - **Restoring a device does not check that the program let the old one go.**
-  Direct3D 12 opens no device while a removed one lives in the process ([`ARCHITECTURE.md`](ARCHITECTURE.md#losing-the-gpu)); `slime-gfx`'s restore trusts that no clone of the old `Gpu` remains.
+  Direct3D 12 opens no device while a removed one lives in the process ([`ARCHITECTURE.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ARCHITECTURE.md#losing-the-gpu)); `slime-gfx`'s restore trusts that no clone of the old `Gpu` remains.
   No check of CI loses a device on Direct3D 12 with a window.
   Not followed yet; cheap within a milestone that touches `slime-gfx`.
 - **The renderer's lane of loads looks for its next task among all that wait.**
@@ -1392,7 +1414,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   The tests of damaged files catch what review misses ([ADR-0102](adr/0102-a-damaged-file-gives-an-error.md)).
 - **No Mac checks uwui by hand** ([ADR-0233](adr/0233-uwuis-platforms-apples-chips-ios-and-the-tvs.md)).
   CI's hosted Macs are the only ones that run it: they tell neither its speed, nor how it feels, nor a real display's scale and rate.
-  The checks that wait are the "By hand" of [M6d.7d](stage-6d.md#m6d7d--macos)'s parts; followed once a Mac with Apple's chips is at hand.
+  The checks that wait are the "By hand" of [M6d.7d](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7d--macos)'s parts; followed once a Mac with Apple's chips is at hand.
 - **What uwui's windows on macOS lack** ([ADR-0342](adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md), [ADR-0361](adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md)).
   Neither the trackpad's pinch nor its rotation is read: they come with touch and gestures, in uwui's first stage. The menu bar's texts are English, and an application adds nothing to it before uwui declares actions ([ADR-0293](adr/0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md)).
   While the system takes a window to full screen or back, for half a second, it says that the window does not show: what moves in it stands still meanwhile.
@@ -1430,7 +1452,7 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
 - **A kept field given another text drops what the person typed.**
   A kept field that the program gives another text drops its composition and its undo (`crates/uwui/src/tree/field.rs`, `Field::give`).
   A list's rows are keyed by their number: a row that reorders moves the typing onto another item.
-  A field removed, or made another kind, commits what the person typed, and the editor's hierarchy keeps a rename on its entity, since [M6d.9a3a1](stage-6d.md#m6d9a3a1--secrets-and-what-a-person-types) ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)); items keyed by what they show, and a text that waits while a person types, are [ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)'s, for uwui's first stage.
+  A field removed, or made another kind, commits what the person typed, and the editor's hierarchy keeps a rename on its entity, since [M6d.9a3a1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3a1--secrets-and-what-a-person-types) ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)); items keyed by what they show, and a text that waits while a person types, are [ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)'s, for uwui's first stage.
 - **The editor's rename shows the entity's name for a frame as its row moves.**
   When rows added above a rename move its field to the next row, the field built there holds the entity's name for one frame, until the commit of the field that went gives back what the person typed (`crates/slime-editor/src/hierarchy.rs`).
   The text comes back before any key reaches the new field; only the frame shows.
@@ -1513,24 +1535,24 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **The process's threads and queues have no end and, most, no bound.**
   `slime-tasks`' pool starts its threads once for the process and never stops them, its count fixed, its two queues unbounded (`crates/slime-tasks/src/lib.rs`); the renderer's lane of loads and the asset cache's loads are unbounded too.
   The threads that read standard input, the system's dialogs and Play's log are not joined; the channel's thread that accepts connections ends with its `Listener` since M6d.9a3a2b, but is not joined either (`crates/uwui-channel/src/listener.rs`).
-  Followed at [M7.6](stage-7.md#what-follows-cut-when-it-begins), part 2, for the pool, its queues and the loads. No milestone holds the threads that are not joined yet.
+  Followed at [M7.6](plan/m7.6.md), part 2, for the pool, its queues and the loads. No milestone holds the threads that are not joined yet.
 - **The pool takes only work that owns its data.**
   `slime_tasks::map` and `run` ask for `'static` work (`crates/slime-tasks/src/lib.rs`): a system that walks the world on every core cannot borrow it there, and would copy it or share it by reference counts.
   M7.0b's trial went round it with `unsafe`: that code, or a library that holds it, belongs in the pool alone, and is put to the owner first ([ADR-0005](adr/0005-lints-and-unsafe-policy.md)).
-  Followed at [M7.6](stage-7.md#what-follows-cut-when-it-begins), part 2 ([ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md)).
+  Followed at [M7.6](plan/m7.6.md), part 2 ([ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md)).
 - **The same inputs do not give the same world on every machine.**
   *Hunna Wood*'s rules work in `f32` on the world's `f64` translations, and transforms compose their rotations in `f32` (`crates/slime-world/src/transform.rs`).
-  Followed at [M7.2b2](stage-7.md#m72b2--the-same-bits-on-every-system).
+  Followed at [M7.2b2](plan/m7.2b2.md).
 - **Six public functions return their errors as text.**
   Three of `slime-assets` and three of the editor's window return `Result<_, String>`, against [ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md); a caller cannot tell their cases apart.
   Followed by each milestone that touches one of them; a check once none is left.
 - **The cooker never removes what no source makes any more.**
   The directory of cooked data grows with every change of a source (`crates/slime-cook/src/cook.rs`).
-  Followed at [M7.6](stage-7.md#what-follows-cut-when-it-begins), part 2.
+  Followed at [M7.6](plan/m7.6.md), part 2.
 - **The editor's look misses two criteria of WCAG 2.2, one by choice** ([ADR-0374](adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md)).
   A field is told from its panel by a shade alone, about 1.1 to 1, where 1.4.11 asks 3 to 1: the owner's choice; the theme of high contrast draws the edge.
   In the compact density, rows are 22 px high and fields 20, under the 24 px of 2.5.8; the balanced one, the default, meets it.
-  Decided, not built: followed at [M6c.L](stage-6c.md#m6cl--the-editors-look), and at the owner's trial, [Checkpoint B](stage-6c.md#checkpoint-b--the-exit-rehearsal).
+  Decided, not built: followed at [M6c.L](plan/m6c.l.md), and at the owner's trial, [Checkpoint B](plan/checkpoint-b.md).
 - **A level's file written by another program leaves the editor with no way on.**
   Writing the level is refused from then on (`Level::write`, `crates/slime-editor/src/level.rs`), so that nothing is lost, but neither version can be chosen in the editor; after a restart, `--discard` alone opens the level, the steps not written set aside.
-  An agent that edits files, or a change of branch, is enough. Followed at [M7.17](stage-7.md#the-last-part), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md), [Stage 7](stage-7.md#the-last-part)).
+  An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.12.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md), [Stage 7](plan/m7.12.md)).

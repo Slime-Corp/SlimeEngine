@@ -1,5 +1,8 @@
 # What the renderer gives the editor: lines, outlines, picking
 
+Concerns: `crates/slime-render/src/drawings.rs`, `crates/slime-render/src/pick.rs`,
+`crates/slime-world-render/src/picker.rs`
+
 What a *client* of the renderer, here the editor or a tool, may draw into a [view](views.md) besides the scene, and how it asks
 which object is at a pixel, which is called *picking*. The code is in `slime-render`, and in `slime-world-render` for picking
 without a GPU.
@@ -7,16 +10,14 @@ without a GPU.
 Where a client's drawings stand in a frame, and why it gives data and no pass of its own, is on
 [the render graph's page](render-graph.md). What the editor does with them is on [the viewport's](editor-view.md).
 
-## In force
-
-### What a client may draw
+## What a client may draw
 
 - **In the scene** (`Drawings::in_scene`): lines, and instances of any [kind of material](materials.md). They go through the bloom
   and the tone curve as the scene does, and cast no shadow. ([ADR-0129](../../adr/0129-drawing-for-the-editor.md))
 - **Over the image** (`Drawings::over_image`): lines, and instances of the unlit kind alone; those of another kind are left out.
   Nothing of the scene hides them. ([ADR-0161](../../adr/0161-the-open-step-and-the-handles.md))
 
-### Lines
+## Lines
 
 - **A line's width is in the output's pixels,** whatever the view's render scale, and its edges are smooth, whatever its
   anti-aliasing. The renderer draws it as a band that faces the camera. `slime-gfx` has no lines, since the GPU's are one pixel
@@ -25,7 +26,7 @@ Where a client's drawings stand in a frame, and why it gives data and no pass of
   renderer never pulls lines towards the camera, which would show them through what is close in front.
   ([ADR-0129](../../adr/0129-drawing-for-the-editor.md))
 
-### The outline
+## The outline
 
 - **It names instances by their picking numbers** (`Outline::picks`, below), those of the scene and those that the
   client draws in it. No instance carries a mark for it, and one numbered 0 is never outlined.
@@ -34,7 +35,7 @@ Where a client's drawings stand in a frame, and why it gives data and no pass of
   pixel counts as seen there, or the outline would flicker along edges: the scene's depth is resolved into the farthest of its
   samples. ([ADR-0159](../../adr/0159-picking-and-the-selection.md))
 
-### Picking by the GPU
+## Picking by the GPU
 
 - **On request, never at every frame.** `View::pick` asks for an area of the view. The next frame that draws the view draws the
   picking too, one for each frame, the oldest first. The answer comes a frame or more later: nobody waits for it.
@@ -49,7 +50,7 @@ Where a client's drawings stand in a frame, and why it gives data and no pass of
   know what it stands for; for a world's instances, it is [the entity's handle](world-draws.md).
   ([ADR-0130](../../adr/0130-picking.md))
 
-### Picking by the CPU
+## Picking by the CPU
 
 - **For what runs without a GPU, or asks what lies behind what is seen.** `Picker` casts a ray at the world's meshes and answers
   at once: for tests, an editor without a window, a game's own questions until [physics](physics.md) casts rays.

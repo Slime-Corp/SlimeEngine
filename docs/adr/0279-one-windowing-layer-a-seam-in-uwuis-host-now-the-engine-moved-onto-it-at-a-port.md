@@ -21,7 +21,7 @@ leaves the two apart after the move. The facts read on 2026-11-16:
 - winit gives no event's time, no frame's time and no resume. The engine's frames are paced at the
   monitor's rate outside Wayland ([ADR-0271](0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)),
   and its budgets of pacing and of input to present ask for these times
-  ([`ROADMAP.md`](../ROADMAP.md#budgets)).
+  ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#budgets)).
 - M6d.8 builds the clipboard, input methods and AccessKit on each of uwui's platforms: what
   `slime-platform` already has on winit, built twice.
 - uwui's layer is Wayland's alone, on track B's branch; X11, Win32 and AppKit are not written. Its

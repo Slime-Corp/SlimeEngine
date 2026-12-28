@@ -1,12 +1,12 @@
 # The headless compositors that the checks run in
 
+Concerns: `scripts/check.sh`, `scripts/compositors.sh`, `scripts/compositor-input.py`, `scripts/yuna.sh`, `flake.nix`
+
 A *compositor* is the program that shows windows on Linux; a *headless* one has no screen. This page says which ones the
 project's checks run in, and where a new check goes. It concerns `scripts/check.sh`, `scripts/compositors.sh`,
 `scripts/compositor-input.py`, `flake.nix`, and every test that opens a window on Linux.
 
-## In force
-
-### The checks of every change
+## The checks of every change
 
 - **Every check of `scripts/check.sh` that needs a window runs in Yuna,** the owner's own compositor, which that script starts
   headless, in CI too. `flake.nix` pins it. Its *seat*, a keyboard and a pointer, gives a test a person's keys and pointer where
@@ -29,7 +29,7 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
   hand too, [on a hosted machine](platforms.md). ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md),
   [ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
 
-### The series
+## The series
 
 - **The series is five compositors:** Yuna, sway, KWin, Mutter, and X11 through Xvfb. Yuna is the one that the checks run in; each
   other stands for a family: wlroots', KDE's, GNOME's, X11's. ([ADR-0337](../../adr/0337-yuna-in-westons-place.md))
@@ -63,9 +63,9 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
 - **A display's variable refresh rate** is checked by hand, on the owner's displays: no headless compositor emulates one.
   ([ADR-0195](../../adr/0195-a-series-of-headless-compositors.md))
 
-## Decided, not built
+## Not built yet
 
-- **Two series, at [the move](../../stage-6d.md#m6d11--the-move)** of uwui to its own repository. The engine keeps one on the same five
+- **Two series, at [the move](../../plan/m6d.11b.md)** of uwui to its own repository. The engine keeps one on the same five
   compositors, for its own rows, and `docs/compositors.md` with them; the rows of uwui's host leave for
   [uwui's page of platforms](../uwui/platforms.md). Each repository's CI runs its own rows alone, on its own copy of the tools,
   without what only the other uses. Nothing keeps the copies alike: a fault found in one is told to the other by hand.

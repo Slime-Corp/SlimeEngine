@@ -1,12 +1,12 @@
 # Light: its units, which lights are drawn, the sky's light
 
+Concerns: `crates/slime-render/src/light.rs`, `crates/slime-render/src/environment.rs`, `crates/slime-world-render`
+
 The lights of a scene, their units, which of them the renderer draws, and the light of the sky. The renderer is
 `slime-render`; `slime-world-render` gives it the lights of a world. What a light does not reach is on
 [the shadows' page](shadows.md).
 
-## In force
-
-### Units
+## Units
 
 - **Light is in physical units,** those of glTF, the scene format that the engine imports. A *directional* light's strength
   is an illuminance, in lux; a *point* or *spot* light's, an intensity, in candela. What surfaces reflect and emit, and the
@@ -20,7 +20,7 @@ The lights of a scene, their units, which of them the renderer draws, and the li
   ([ADR-0037](../../adr/0037-lights-in-physical-units-and-pre-exposure.md),
   [ADR-0039](../../adr/0039-image-based-lighting-computed-on-the-cpu.md))
 
-### Which lights are drawn
+## Which lights are drawn
 
 - **Sixteen at most** (`MAX_LIGHTS`). Of a scene with more, the renderer draws the first ones, in the scene's order, and
   leaves the others out, with a warning the first time that it meets such a scene. It does not panic: a game's lights come
@@ -41,7 +41,7 @@ The lights of a scene, their units, which of them the renderer draws, and the li
   `slime-world-render` does the same for a light that its entity's transforms place where no number reaches, and
   chooses the sky's sun among the others. ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 
-### The sky's light
+## The sky's light
 
 - **What surrounds a scene is its environment** (`Scene::environment`), which a program makes from a `Sky`: its colors and,
   if it has one, its sun. It lights every surface and shows where there is none. Without it, the background is black, and
@@ -64,7 +64,7 @@ The lights of a scene, their units, which of them the renderer draws, and the li
   of the scene, it is a bug of the caller's. ([ADR-0039](../../adr/0039-image-based-lighting-computed-on-the-cpu.md),
   [ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 
-## Decided, not built
+## Not built yet
 
 - **Many lights,** at [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010), by a method chosen then, on
   measures, that keeps several ways of lighting possible in one frame. The cap of sixteen goes, and with it the choice of

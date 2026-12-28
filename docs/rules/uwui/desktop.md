@@ -1,11 +1,13 @@
 # uwui's desktop host and its windowing layer
 
+Concerns: `crates/uwui-desktop`, `crates/uwui-windowing`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How an application on uwui alone is run in windows of its own, on Linux, Windows and macOS. Two crates do it. `uwui-desktop` is the
 *host*: it holds the interface, the GPU and the application. `uwui-windowing`, below it, is the *layer*: it speaks to the system.
 
-## In force
-
-### The layer
+## The layer
 
 - **uwui speaks to each system itself:** Wayland through `wayland-client`, X11 through `x11rb`, Windows through `windows-sys`, macOS's
   AppKit through `objc2`. It thus reads every time and every protocol that the system gives; winit, the library that the
@@ -14,14 +16,14 @@ How an application on uwui alone is run in windows of its own, on Linux, Windows
 - **The layer gives events and takes requests.** It knows neither uwui's interface nor the GPU's device, and only the host uses it.
   The host speaks to no system itself but for the GPU. `scripts/check.sh` fails on a crate that breaks this.
   ([ADR-0279](../../adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md),
-  [M6d.7a2b1](../../stage-6d.md#m6d7a2b1--the-seam-and-the-pointers))
+  [M6d.7a2b1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7a2b1--the-seam-and-the-pointers))
 - **No type of a system's library is in the host's public API.**
   ([ADR-0270](../../adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md))
 - **What is no system's is written once, and tested without a window:** in the host, the pace of the frames, the rest, the
   application's run; in the layer, the run that calls the host back, the wakes, the termination.
   ([ADR-0270](../../adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md))
 
-### The loop
+## The loop
 
 - **The layer runs the system's loop and calls the host back,** with what came and with each frame's signal; the host makes its
   requests within those calls, and says when to wake it next. Windows, while a person moves or resizes a window, and AppKit, always,
@@ -40,7 +42,7 @@ How an application on uwui alone is run in windows of its own, on Linux, Windows
 - **The person's inputs are one list, in their order,** each naming its window.
   ([ADR-0324](../../adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md))
 
-### The application's windows
+## The application's windows
 
 - **An application makes one call,** `run(look, window, app)`, which never returns. The host then calls its `App`: `start`, which may
   fail; `step`, after the events and before each frame, where the program reads its actions; `close_requested`; `window_closed`;
@@ -68,7 +70,7 @@ How an application on uwui alone is run in windows of its own, on Linux, Windows
   it, as a window manager on X11 may; the window's state tells what it chose.
   ([ADR-0361](../../adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md))
 
-## Decided, not built
+## Not built yet
 
 - **The engine's windows move onto the layer** at [its port onto uwui](../engine/following.md), Linux first; macOS after uwui's 1.0. The
   layer then gains what the editor needs, the cursor held and the mouse's raw motion; what games alone need stays in the engine's

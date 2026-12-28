@@ -1,23 +1,25 @@
 # The contract between uwui and Yuna, the owner's compositor
 
-Yuna, the owner's compositor on Wayland, puts every program's windows on the screen. It will draw [its own
-interfaces](scope.md#whom-it-serves) with uwui, within its process and on its Vulkan device, where a fault of uwui's could end the
+Concerns: `crates/uwui-render`, `crates/uwui/src/host.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
+Yuna, the owner's compositor on Wayland, puts every program's windows on the screen. It will draw its own
+interfaces with uwui, within its process and on its Vulkan device, where a fault of uwui's could end the
 person's whole session. Below, the *host* is Yuna, the *guest* uwui, a *target* an interface on one screen, the *GPU half* all that
 the guest holds on the device.
-
-## In force
 
 - **An interface, a `Ui`, holds nothing of the GPU's:** its renderer is made again, or replaced, without touching it.
   ([ADR-0405](../../adr/0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md))
 
-## Decided, not built
+## Not built yet
 
 Nothing of the contract is written yet. What ADR-0359 says of wgpu, which uwui has left, no longer holds
 ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
 
 ### Yuna's three rules
 
-- **A failure of uwui never takes Yuna down:** the interface is dropped and built again. [What fails](#what-fails) names what cannot
+- **A failure of uwui never takes Yuna down:** the interface is dropped and built again. [What fails](yuna-failures.md#what-fails) names what cannot
   be contained.
   ([ADR-0266](../../adr/0266-uwui-targets-the-owners-shell-its-lock-and-login-screens-and-what-yuna-draws.md))
 - **uwui's time in each of Yuna's frames** is counted, and checked in CI.
@@ -28,7 +30,7 @@ Nothing of the contract is written yet. What ADR-0359 says of wgpu, which uwui h
 ### The crate that holds it
 
 - **One small crate in uwui's repository:** the types, a stand-in for each side, and the cases of the test. It depends neither on uwui
-  nor on a binding to Vulkan. No other code enters that repository before [the move](../../stage-6d.md#m6d11--the-move). The milestone
+  nor on a binding to Vulkan. No other code enters that repository before [the move](../../plan/m6d.11b.md). The milestone
   that creates it names it.
   ([ADR-0359](../../adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md),
   [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
@@ -89,36 +91,6 @@ Nothing of the contract is written yet. What ADR-0359 says of wgpu, which uwui h
   [uwui's Stage 1](stages.md).
   ([ADR-0405](../../adr/0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md))
 
-### A press that grants something
-
-- **It counts only if it began once the layout shown had stood 500 ms,** uwui's `PERSON_ROOT_DELAY`. The delay starts again when an
-  interactive box moves, comes, goes, is enabled or not, or when a root or a layer comes over it or leaves it, which the `Ui` tells by
-  a number that changes. What only draws over a box, in its own root, is not told. Refusing works at once.
-  ([ADR-0359](../../adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md),
-  [ADR-0405](../../adr/0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md))
-- **The keyboard's choice follows the item,** never its rank in a list that moves.
-  ([ADR-0359](../../adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md))
-- **A session that locks refuses the question that is open.** So does any fault, closing it, or the end of the program that asked:
-  never a grant.
-  ([ADR-0359](../../adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md))
-
-### What fails
-
-- **`release` drops the GPU half without waiting.** The host calls it once the guest's last number is reached, or the device is lost.
-  ([ADR-0359](../../adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md))
-- **Each fault has its answer:**
-  ([ADR-0359](../../adr/0359-the-contract-between-uwui-and-yuna-the-gpu-lent-the-images-and-the-failures.md),
-  [ADR-0405](../../adr/0405-what-fails-in-uwui-a-signal-gone-a-widget-that-panics-a-ui-dropped-whole.md))
-
-| What fails | What happens |
-|---|---|
-| A panic in uwui or an interface | Caught inside the call, inline too. That interface closes, the GPU half is made again, the others keep their state |
-| A panic as an interface is dropped | uwui [still drops the rest](errors.md#decided-not-built), and tells how many panicked |
-| The device lost or replaced, a submission refused, memory lacking | `release`, then lent again; states kept. A second lack of memory in a row closes the interface |
-| A call past its limit, which the host sets, longer for `prepare` and on a software device | On a task: the door and the interfaces close, the session goes on, the person is told. They open again if the call returns, else once Yuna restarts. A device lost meanwhile is leaked with its images, a new one made beside. Inline: *not contained* |
-| The guest stuck inside the driver; a second panic while the first unwinds, an abort, a stack overflow, undefined behaviour | *Not contained:* Yuna's keeper, which comes with its Stage 2b, restarts it |
-| GPU work without end | *Not contained:* the screen stops until the driver resets; then the device is lost, as above |
-
 ### Left out of version 1
 
 - **Live windows inside an interface,** designed with Yuna's overview; blur; what changed between two images; HDR; a second GPU,
@@ -127,6 +99,6 @@ Nothing of the contract is written yet. What ADR-0359 says of wgpu, which uwui h
 
 ## See also
 
+- [Presses that grant something in Yuna, and what fails there](yuna-failures.md)
 - [How uwui reaches the GPU, and what a host lends it](gpu.md): the other way, uwui recording into its host's commands
 - [Errors, open enumerations, panics and crash reports](errors.md)
-- [Who lets an agent in](agent-rights.md): the same delay, in uwui today

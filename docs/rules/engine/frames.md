@@ -1,11 +1,11 @@
 # When the engine draws
 
+Concerns: `crates/slime-app/src/windowed.rs`, `crates/slime-gfx/src/surface.rs`
+
 When the engine runs a frame, and when it runs none. The loop is in `slime-app`, the window's images in `slime-gfx`.
 Programs on uwui alone follow [uwui's page](../uwui/frames.md).
 
-## In force
-
-### The pace
+## The pace
 
 - **Frames run on redraws.** When a frame is due, the loop asks the window for a redraw, which runs it. A redraw that
   the system asks for runs one too: while a person resizes a window on Windows, nothing else would. A frame without an
@@ -20,7 +20,7 @@ Programs on uwui alone follow [uwui's page](../uwui/frames.md).
   callback*. A display slower than the schedule then sets the pace.
   ([ADR-0187](../../adr/0187-a-hidden-window-at-rest.md))
 
-### At rest
+## At rest
 
 - **A program at rest** draws no frame, and for 10 seconds none of its threads wakes, runs, starts or ends, those of its
   libraries and of the GPU's driver included. CI checks it on Linux, on the editor left alone, on a game paused, and on
@@ -42,7 +42,7 @@ Programs on uwui alone follow [uwui's page](../uwui/frames.md).
   another, since its updates ran before; for a tool's change, in a hidden window too.
   ([ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md))
 
-### A window that no one can see
+## A window that no one can see
 
 - **It holds its frames:** neither the schedule nor the program's requests run any, and the loop wakes on no schedule,
   but to make a lost surface again. This is so on Wayland until the compositor's signal comes; on Windows while the
@@ -61,7 +61,7 @@ Programs on uwui alone follow [uwui's page](../uwui/frames.md).
   represents one period of the schedule at most. A game that must go on while hidden is not supported yet.
   ([ADR-0187](../../adr/0187-a-hidden-window-at-rest.md))
 
-### A GPU slower than the frames
+## A GPU slower than the frames
 
 - **Two images at most are left to the GPU.** A frame draws only once the GPU has one image at most to finish, so that
   images never queue up and an input shows within three images' time.
@@ -74,9 +74,9 @@ Programs on uwui alone follow [uwui's page](../uwui/frames.md).
 - **A run's end waits one second at most for the GPU.** Past it, the surface and the device are never dropped, since
   that would wait. ([ADR-0344](../../adr/0344-images-that-never-queue-up.md))
 
-## Decided, not built
+## Not built yet
 
-- **The display's rate,** at [M6c.Q2f](../../stage-6c.md#m6cq2f--the-editor-at-the-displays-rate): while frames
+- **The display's rate,** at [M6c.Q2f](../../plan/m6c.q2f.md): while frames
   run, one for each refresh of the display that holds the window, on the compositor's signal on Wayland, elsewhere at
   the monitor's rate, read again when the window moves to another. `AppConfig::max_frame_rate` becomes a cap that a
   program may set, as a game that saves power.

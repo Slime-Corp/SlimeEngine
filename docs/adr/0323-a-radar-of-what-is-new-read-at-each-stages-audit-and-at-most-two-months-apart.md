@@ -10,7 +10,7 @@ a new major version of wgpu every few months, Wayland protocols, Vulkan extensio
 features, HDR and colour management, accessibility services, the protocol that agents speak. The
 architecture keeps such changes local: each fast-moving dependency is wrapped by one or two crates,
 and the quality bar holds a scenario for its new major version
-([`ROADMAP.md`](../ROADMAP.md#architecture-and-stability)). Being able to take a change is not
+([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#architecture-and-stability)). Being able to take a change is not
 knowing that it came.
 
 Today the project learns of what is new by chance. Rust 1.100 was taken because a session noticed

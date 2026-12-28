@@ -21,7 +21,7 @@ What the look must hold:
   window has five panels;
 - agents who work beside the person, present and discreet;
 - the bar: 240 frames a second at 3840 × 2160 on the high tier, nothing drawn at rest, comfortable on
-  the modest tier ([quality bar](../ROADMAP.md#4-quality-bar)).
+  the modest tier ([quality bar](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar)).
 
 Five directions were drawn as pages that run, each with the same level and the same editors, then a
 sixth from what the owner kept of them.
@@ -130,7 +130,7 @@ And, within Carbon:
 ## Consequences
 
 - The look is built with the editor's port onto uwui's Stage 1. What comes when is in the
-  [mock-ups' README](../mockups/editor/README.md#what-comes-when): sizes that move wait for uwui, curves
+  [mock-ups' README](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/mockups/editor/README.md#what-comes-when): sizes that move wait for uwui, curves
   for its Stage 2, and each editor for the stage that brings its system. A mock-up promises no feature:
   the [roadmap](../ROADMAP.md) does.
 - What the look asks of uwui is in [`uwui-needs.md`](../uwui-needs.md); the fields' contrast and the

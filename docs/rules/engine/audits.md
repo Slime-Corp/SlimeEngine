@@ -1,11 +1,11 @@
 # Audits, releases and the radar
 
+Concerns: `docs/ROADMAP.md`, `docs/debt.md`, `docs/radar`, `CHANGELOG.md`
+
 How a milestone, a stage and a release are examined, and how the project learns of what changed outside it. For whoever plans
 or closes one of them.
 
-## In force
-
-### Three examinations
+## Three examinations
 
 - **A review closes each milestone:** its changes, against [`AGENTS.md`](../../../AGENTS.md), the ADRs and the
   [quality bar](quality-bar.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
@@ -15,7 +15,7 @@ or closes one of them.
 - **An audit comes before each release:** the stage's, and [the release's checklist](#a-release).
   ([ADR-0177](../../adr/0177-audits-and-releases.md))
 
-### A stage's audit
+## A stage's audit
 
 - **Its dimensions:** correctness; edge cases, from empty and huge to malformed, interrupted and concurrent; performance, every
   budget of the quality bar measured again; resources at rest; security and privacy; the safety of the user's data, its
@@ -34,28 +34,28 @@ or closes one of them.
   ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **Its record** is `docs/audits/YYYY-MM-DD-<scope>.md`: the scope, the findings, the decisions and what was fixed. What stays
   open goes to [`debt.md`](../../debt.md). The folder comes with the first such audit, Stage 6d's, at
-  [M6d.12](../../stage-6d.md#m6d12--the-audit-of-stage-6d). ([ADR-0177](../../adr/0177-audits-and-releases.md))
+  [M6d.12](../../plan/m6d.12.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
 
-### A release
+## A release
 
 - **Its checklist:** the changelog; the version; the update from the previous release tested, its user's data, saves, levels,
   layouts and keys opened by the new one; the programs' debug symbols kept beside the release, so that a crash report's
   backtrace can be read; the programs run on each platform. ([ADR-0177](../../adr/0177-audits-and-releases.md))
 
-### The dependencies
+## The dependencies
 
 - **At each stage's end,** the dependencies and `flake.lock` are updated, each in a commit of its own. A reading of the radar
   comes first, and says which major versions to take. ([ADR-0177](../../adr/0177-audits-and-releases.md),
   [ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 
-### The radar
+## The radar
 
 - **A reading of the radar** is a session of its own that reads what changed outside the project since the last one, judges
   each change for the engine and uwui, and records its verdicts. It changes no code. One reading covers both while they share
   this repository.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **When:** at each stage's audit, before the dependencies are updated, and at most two months after the last reading,
-  whichever comes first. It ends by writing the next one's date in [`PLAN.md`](../../PLAN.md#current)'s *Current*.
+  whichever comes first. It ends by writing the next one's date in [`PLAN.md`](../../PLAN.md)'s *Current*.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **It reads primary sources alone,** release notes, changelogs and specifications, each linked in the record.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
@@ -84,25 +84,25 @@ or closes one of them.
   the roadmap. Each is put to them one at a time, with its options. The reading takes the others, and states them. A new
   dependency or version still passes [its own rules](dependencies.md).
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
-- **Its record** is `docs/radar/YYYY-MM-DD.md`: its scope, its sources, its verdicts. A verdict's work goes to its home, which
+- **Its record** is a file of `docs/radar`, named by its date: its scope, its sources, its verdicts. A verdict's work goes to its home, which
   the record links: a milestone's plan, *Ideas waiting for their milestone* in `PLAN.md`, `debt.md`, or an ADR. One for a stage
   not yet planned stays in the record: each stage's planning reads the records since the last stage began.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 
-## Decided, not built
+## Not built yet
 
 - **`cargo-mutants`** enters the development shell, [`dependencies.md`](../../dependencies.md) and
   [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) with Stage 6c's audit,
-  [M6c.Q5](../../stage-6c.md#m6cq5--the-audit-of-stage-6c). ([ADR-0177](../../adr/0177-audits-and-releases.md))
+  [M6c.Q5](../../plan/m6c.q5.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **The release's checklist** joins [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#releasing), "Releasing", with the release of
-  0.7, [M6c.9](../../stage-6c.md#m6c9--windows-check-documentation-release-07). Until then it stands above alone.
+  0.7, [M6c.9](../../plan/m6c.9.md). Until then it stands above alone.
   ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **Packages signed and built reproducibly** come at [Stage 11](../../ROADMAP.md#stage-11--production-readiness--014-then-10);
   until then they are debt. ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **After 1.0, the checklist gains** the façade, [the part of the engine's API promised stable](aims.md), checked by a tool, and
   the fixes carried to the previous minor version. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
-- **After [M6d.11](../../stage-6d.md#m6d11--the-move),** each repository keeps its own radar;
-  [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned) plans uwui's.
+- **After [M6d.11](../../plan/m6d.11b.md),** each repository keeps its own radar;
+  [M6d.10b](../../plan/m6d.10b.md) plans uwui's.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 
 ## See also

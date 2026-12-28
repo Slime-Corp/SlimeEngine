@@ -182,4 +182,4 @@ On when the engine gives it:
   modal layer, or use targets of their own; a modal root's empty area is now its own, not none.
 - The editor's window, moved between screens of other scales, a scale changed in the system's
   settings, and minimized then restored, are checked by hand in the Windows virtual machine
-  ([`PLAN.md`](../PLAN.md#checks-by-hand-waiting-for-the-owner)).
+  ([`PLAN.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#checks-by-hand-waiting-for-the-owner)).

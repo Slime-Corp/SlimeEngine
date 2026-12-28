@@ -1,11 +1,13 @@
 # Lints, `unsafe` and panics
 
+Concerns: `Cargo.toml`, `crates`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 What the compiler and clippy refuse in every crate, how to silence a lint, when `unsafe` code is allowed, and how a call that
 may panic is written. What is an error and what is a panic is on [the page of errors](errors.md).
 
-## In force
-
-### Lints
+## Lints
 
 - **The lints are set once, for every crate,** in `[workspace.lints]` of the root [`Cargo.toml`](../../../Cargo.toml). Each crate
   inherits them (`[lints] workspace = true`), and none has a table of its own. uwui's crates add one in their source, for
@@ -20,24 +22,24 @@ may panic is written. What is an error and what is a panic is on [the page of er
 - **Clippy's default groups apply; `pedantic` as a whole does not,** since noise teaches people to silence lints. A single lint
   joins the table when a real problem shows that it is needed, with a comment saying why.
   ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
-- **Six lints go only by a new ADR:** `missing_docs`, `unsafe_code`, `missing_errors_doc`, `missing_panics_doc`,
+- **Six lints go only on the owner's decision:** `missing_docs`, `unsafe_code`, `missing_errors_doc`, `missing_panics_doc`,
   `undocumented_unsafe_blocks`, `allow_attributes_without_reason`.
   ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
 
-### `unsafe`
+## `unsafe`
 
 - **`unsafe` code is allowed for three things only:** to call the operating system or a foreign interface; to reach a
   performance target that a measurement shows safe code cannot meet; in a measuring tool that neither the engine nor its games
   ship. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md), [ADR-0186](../../adr/0186-counters-and-ratios-in-ci.md))
 - **The first `unsafe` of a crate that has none** is an architecture decision: ask the owner first.
-  [`ARCHITECTURE.md`](../../ARCHITECTURE.md#unsafe-code) lists the crates that hold some.
+  `grep -rl unsafe_code crates/*/src` lists those that hold some.
   ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
 - **It is denied by default, and opened on the smallest possible item,** with `#[expect(unsafe_code, reason = "…")]`, never for a
   whole crate. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
 - **Every `unsafe` block has a `// SAFETY:` comment** that explains why it is sound. Every `unsafe` function has a section
   `# Safety` that states what its callers must guarantee. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
 
-### Panics
+## Panics
 
 - **Outside tests, a call that may panic says why:** `expect("…")`, whose message names the invariant that it relies on, never a bare
   `unwrap()`, which clippy refuses. In tests, `unwrap()` is allowed.
@@ -46,7 +48,7 @@ may panic is written. What is an error and what is a panic is on [the page of er
   it: review checks it, and the tests that damage files catch what review misses.
   ([ADR-0291](../../adr/0291-a-panic-says-why-no-bare-unwrap-outside-tests.md))
 
-## Decided, not built
+## Not built yet
 
 - **CI runs the tests of `unsafe` code under Miri,** Rust's interpreter that finds undefined behaviour, where that code can run
   there. No job does yet, and no milestone brings one ([known debt](../../debt.md)). The benchmarks' allocator, which counts

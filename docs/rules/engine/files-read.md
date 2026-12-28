@@ -1,12 +1,12 @@
 # The files read and written
 
+Concerns: `crates/slime-files`, `crates/slime-serialize`, `crates/slime-assets`
+
 What the engine promises when a file that it reads is damaged or edited, and how it writes those that the user cannot get
 back. It concerns every crate that reads a file from outside the program, and whatever writes one for the user, through
 `slime-files`.
 
-## In force
-
-### The promise
+## The promise
 
 - **The files:** *cooked data*, which a game loads, and the manifest that lists it; saves; scene files; source assets and
   their metadata files (`.meta`). Any of them may be damaged, edited by a player, or made by a tool with a bug, the
@@ -28,7 +28,7 @@ back. It concerns every crate that reads a file from outside the program, and wh
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md),
   [ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
 
-### Writing a reader
+## Writing a reader
 
 - **It checks before it uses.** A value that came from a file is never something that the program guarantees: it is checked
   where it enters, and refused with an error, never a panic. Panics are for the program's own bugs.
@@ -43,7 +43,7 @@ back. It concerns every crate that reads a file from outside the program, and wh
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 - **Its rustdoc says** what it bounds and what it refuses. ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
 
-### The rank of a defect
+## The rank of a defect
 
 - **A defect against these rules is ranked** so, in the plan and in reviews:
   - *critical*: the player's progress lost, or made wrong without a word; a game that cannot start; a crash that no damaged
@@ -55,7 +55,7 @@ back. It concerns every crate that reads a file from outside the program, and wh
 
   ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
 
-### Writing for the user
+## Writing for the user
 
 - **What the player cannot recover** is written whole or not at all; it is on the disk once reported written; and it never
   replaces a file that could not be read, which is set aside under a name of its own.
@@ -72,9 +72,9 @@ back. It concerns every crate that reads a file from outside the program, and wh
 - **The cooker writes all its files this way,** the cooked ones and the metadata files.
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 
-## Decided, not built
+## Not built yet
 
-- **The readers are fuzzed,** at [M6c.Q4](../../stage-6c.md#m6cq4--fuzzing-and-crash-reports): a program feeds each one
+- **The readers are fuzzed,** at [M6c.Q4](../../plan/m6c.q4.md): a program feeds each one
   changed files, and changes again those that reach new code. A package `fuzz/`, outside the workspace, holds a
   target for each reader of files from outside, on `cargo-fuzz`. Its nightly toolchain, pinned to a date, serves nothing
   else, in a development shell of its own. CI's weekly run gives each target a few minutes, within a job's 20.
@@ -88,7 +88,7 @@ back. It concerns every crate that reads a file from outside the program, and wh
   [ADR-0208](../../adr/0208-the-engines-promises-and-systems.md),
   [ADR-0098](../../adr/0098-the-games-the-engine-aims-at.md))
 - **The user's cache directory** comes with its first user, the editor's thumbnails, at
-  [M6c.7](../../stage-6c.md#m6c7--build-from-a-kit).
+  [M6c.7](../../plan/m6c.7.md).
   ([ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))
 
 ## See also

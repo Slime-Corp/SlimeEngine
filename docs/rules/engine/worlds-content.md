@@ -1,9 +1,11 @@
 # Worlds by density, and how content is made
 
+Concerns: `crates/slime-world`, `crates/slime-cook`, `crates/slime-editor`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How the engine will hold worlds far larger than a level, generate them and let them be destroyed; and where what a game
 shows is made, in the editor, in Blender or elsewhere. It concerns `slime-world`, `slime-cook` and the editor.
-
-## In force
 
 - **glTF is the native format** of what comes from other tools. Any other is an importer added to
   [the cooker](cooking.md). ([ADR-0239](../../adr/0239-content-made-outside-and-maps-in-the-editor.md))
@@ -15,7 +17,7 @@ shows is made, in the editor, in Blender or elsewhere. It concerns `slime-world`
   sessions; libraries of assets and sounds, the licence checked for each asset.
   ([ADR-0239](../../adr/0239-content-made-outside-and-maps-in-the-editor.md))
 
-## Decided, not built
+## Not built yet
 
 ### Large worlds
 

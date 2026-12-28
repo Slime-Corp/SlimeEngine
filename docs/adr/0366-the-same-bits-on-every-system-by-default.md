@@ -10,7 +10,7 @@
 platform, and makes them across platforms an option, for fear of its cost.
 
 M7.0c ran the trial's six scenes on GitHub's machines, on Windows, on macOS on ARM, and on Linux on
-x86-64 and on ARM ([figures](../measurements.md#m70c-the-same-bits-on-four-systems-hosted-machines)):
+x86-64 and on ARM ([figures](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m70c-the-same-bits-on-four-systems-hosted-machines)):
 
 - with each system's functions of mathematics, no two systems agree;
 - with one crate's functions, and vectors by plain arithmetic, every hash is the same on the four, on

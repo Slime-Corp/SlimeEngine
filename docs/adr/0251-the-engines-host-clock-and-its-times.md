@@ -12,7 +12,7 @@
 ## Context
 
 M6d.5b builds the host's side of the times
-([`stage-6d.md`](../stage-6d.md#m6d5b--the-times)), as
+([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5b--the-times)), as
 [ADR-0227](0227-the-time-that-motion-reads.md) decides them and
 [ADR-0249](0249-the-hosts-api-its-items-and-their-table.md)'s column "Built by" assigns them:
 uwui's two types of time, each frame's time and its source, each root's clock, each event's time,
@@ -114,7 +114,7 @@ reception, and gives uwui the run's waker as a `std::task::Waker`. Its own pacin
 `WaitUntil`, keep `std::time::Instant`: the interface's next frame due converts from the host's
 clock by the two clocks read together at the frame's start. The game's clock reaches a root when a
 game's interface runs on uwui, through the layer of games' interfaces
-([`uwui-needs.md`](../uwui-needs.md#slimeengines-own)). The time suspended is logged; winit 0.30
+([`uwui-needs.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/uwui-needs.md#slimeengines-own)). The time suspended is logged; winit 0.30
 tells no resume on the desktop, so it reaches uwui with the system's notice that M6d.7 finds.
 
 ## Alternatives considered

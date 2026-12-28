@@ -1,12 +1,12 @@
 # Checks and CI
 
+Concerns: `scripts/check.sh`, `.github/workflows`
+
 Where each automated check runs, and what a change of the checks must respect. They are in `scripts/check.sh` and in the workflows
 of `.github/workflows/`, which GitHub's machines run: CI, for continuous integration.
 [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#checks) says what each job checks.
 
-## In force
-
-### One script, here and in CI
+## One script, here and in CI
 
 - **`scripts/check.sh` runs every automated check** of the definition of done, inside the Nix development shell. CI's Linux jobs
   run that same script in that same shell, with the toolchain and the tools that the repository pins, so that one command does on
@@ -41,7 +41,7 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   the screen readers of Linux and Windows, stay the owner's checks by hand.
   ([ADR-0147](../../adr/0147-the-screen-readers-check-in-ci.md))
 
-### Windows
+## Windows
 
 - **What does not compile on Windows shows on Linux:** `lint` runs clippy for Windows too. What fails there only as it runs shows
   in CI's Windows jobs. ([ADR-0015](../../adr/0015-platforms-and-ci.md))
@@ -51,13 +51,13 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **A test that cannot run on a platform** is left out of its build by `#[cfg]`, and its file says why, and how the behaviour is
   checked there instead. ([ADR-0015](../../adr/0015-platforms-and-ci.md))
 
-### The jobs
+## The jobs
 
 - **CI runs on every push to `main` and every pull request,** and whole once a week.
   ([ADR-0007](../../adr/0007-documentation-tooling-and-ci.md),
   [ADR-0188](../../adr/0188-a-light-check-for-documentation.md))
-- **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead,** which is `scripts/check.sh docs`: the links
-  between files, the indexes, the changelog, the lengths of `AGENTS.md` and `PLAN.md`. That part needs lychee and Python alone, not
+- **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead,** which is `scripts/check.sh docs`: [the
+  documents' checks](documentation.md#what-is-checked). That part needs lychee and Python alone, not
   the development shell. A crate's README is its rustdoc too, whose examples run as tests, so it runs everything. If anything
   else came to read a Markdown file outside `crates/`, CI's filter would have to let that file through.
   ([ADR-0188](../../adr/0188-a-light-check-for-documentation.md))
@@ -86,13 +86,13 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **An action from a third party is named by its full commit hash,** its release in a comment, so that a moved tag cannot change what
   runs. The workflows may only read the repository. ([ADR-0007](../../adr/0007-documentation-tooling-and-ci.md))
 
-## Decided, not built
+## Not built yet
 
 - **A quick check without Nix,** `scripts/check.sh quick`, when the engine opens to contributions, at its 0.14: formatting, clippy, the
   tests that need no GPU and the documentation, with rustup alone. The whole check stays the development shell's and CI's.
   ([ADR-0292](../../adr/0292-a-quick-check-without-nix-when-contributions-open.md))
 - **CI on real GPUs,** machines at the owner's, a Steam Deck and one with a desktop GPU, before
-  [Stage 7's criteria are judged](../../stage-7.md#what-follows-cut-when-it-begins). They will measure what is measured by hand until then.
+  [Stage 7's criteria are judged](../../plan/m7.6.md). They will measure what is measured by hand until then.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
 

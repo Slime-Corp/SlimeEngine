@@ -1,5 +1,9 @@
 # Light, geometry and learned models from Stage 9a
 
+Concerns: `crates/slime-render`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How the engine will light a scene without long computations beforehand, draw meshes of any detail, and use learned
 models while a game runs. None of it is built. It comes to `slime-render` with
 [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010), the production renderer, unless a rule names another
@@ -7,7 +11,7 @@ stage. What is drawn today is on the pages of [light](lights.md), [shadows](shad
 
 *Tracing* follows rays of light through a scene. *Path tracing* follows each one from surface to surface, as light goes.
 
-## Decided, not built
+## Not built yet
 
 ### Before any technique is chosen
 
@@ -35,7 +39,7 @@ stage. What is drawn today is on the pages of [light](lights.md), [shadows](shad
   answered by measures on RADV, the open Vulkan driver of AMD's GPUs, on the Steam Deck and on Direct3D 12.
   ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md),
   [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
-- **Path tracing in real time** is the highest setting of the [enthusiast tier](tiers.md#decided-not-built). It shares its
+- **Path tracing in real time** is the highest setting of the [enthusiast tier](tiers.md#not-built-yet). It shares its
   code with the reference path tracer; the surface and the light that a ray meets are computed by the same code as for
   triangles drawn the usual way.
   ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
@@ -57,7 +61,7 @@ stage. What is drawn today is on the pages of [light](lights.md), [shadows](shad
 ### Learned models
 
 - **While a game runs, a model runs on the engine's own compute shaders,** on every vendor's GPU, without a vendor's
-  kit. The [upscaler](hdr-image.md#decided-not-built) and the denoiser, which cleans the noise that few rays leave, come
+  kit. The [upscaler](hdr-image.md#not-built-yet) and the denoiser, which cleans the noise that few rays leave, come
   first, then faces. All this is settled as Stage 9a starts.
   ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 - **Models in tools,** for capture and voice, are decided at the start of Stage 9b.

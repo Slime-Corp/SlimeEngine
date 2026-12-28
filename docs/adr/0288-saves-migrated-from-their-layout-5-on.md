@@ -47,7 +47,7 @@ The rest of ADR-0207's promise on data stands: levels, layouts and keys migrated
 - Each change of the saves' layout costs its upgrade and its fixture, at the time it is made.
 - A test run saved before layout 5 starts anew; its save stays where it was set aside.
 - The quality bar's scenario of older files holds for saves once S1 is done
-  ([`ROADMAP.md`](../ROADMAP.md#architecture-and-stability)).
+  ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#architecture-and-stability)).
 
 ## Validation and reconsideration
 

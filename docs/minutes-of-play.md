@@ -1,7 +1,7 @@
 # Minutes of play
 
 One minute of play for each kind of game that the engine is weighed against, the *profiles* of the
-[roadmap](ROADMAP.md#1-vision), written as what the engine must do in it. A contract is read against
+[roadmap](ROADMAP.md#vision), written as what the engine must do in it. A contract is read against
 all of them before it is decided, so that a need it forgets is seen before any code
 ([ADR-0346](adr/0346-three-games-lead-realistic-in-two-views-stylised-action-2d-a-minute-of-play-for-the-others.md)).
 A minute describes a kind of game, not one that will be made.
@@ -11,9 +11,9 @@ A minute describes a kind of game, not one that will be made.
   [ADR-0345](adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)
   against each minute.
 - [The time that each minute leaves](#the-time-that-each-minute-leaves), from which
-  [M7.0b](stage-7.md#m70b--the-trial) writes its limits.
+  [M7.0b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m70b--the-trial) writes its limits.
 - [What the questions leave out](#what-the-questions-leave-out), and what
-  [M7.0c](stage-7.md#m70c--the-contracts-decided) answered.
+  [M7.0c](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m70c--the-contracts-decided) answered.
 - [What no stage serves](#what-no-stage-serves).
 
 Whoever plans a stage reads the minutes that it touches again. A genre that joins the profiles brings
@@ -26,7 +26,7 @@ Every figure says where it comes from:
 
 - `~60`: estimated here, to be replaced by a measure;
 - `400 [1]`: published; the number is that of the [source](#sources), read, not measured by us;
-- *set*: decided already, in the roadmap's [quality bar](ROADMAP.md#4-quality-bar) or an ADR;
+- *set*: decided already, in the roadmap's [quality bar](quality-bar.md) or an ADR;
 - *measured*: taken on the engine, in [`measurements.md`](measurements.md), by
   [the trial](measurements.md#m70b-the-trial-of-physics-and-of-the-worlds-copies-ryzen-7-7800x3d) first;
 - *worked out*: arithmetic on the figures beside it.
@@ -654,7 +654,7 @@ What the runs must settle or heed first:
 
 What the minutes ask and ADR-0345 does not list. M7.0c answered each on 2026-12-25, or said that a game
 does without; *Today* is as M7.0a found it.
-*Tried* marks what [M7.0b](stage-7.md#m70b--the-trial) runs.
+*Tried* marks what [M7.0b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m70b--the-trial) runs.
 
 ### Time
 

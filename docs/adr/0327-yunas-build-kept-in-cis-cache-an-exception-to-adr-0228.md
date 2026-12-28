@@ -18,7 +18,7 @@ compiled dependencies was rejected twice, for a third party's action, the cache'
 that depend on what the cache holds. It estimated `check (headless)` at about 19 minutes on the
 slowest runners.
 
-Measured at M6d.9a3a2a ([`measurements.md`](../measurements.md#m6d9a3a2a-the-windowed-checks-in-yuna)):
+Measured at M6d.9a3a2a ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9a3a2a-the-windowed-checks-in-yuna)):
 Yuna's build takes each Linux job's shell step 2 to 2 min 40 s; imported from a cache, about
 46 s. `check (headless)` took 16 min 53 s with Yuna built.
 

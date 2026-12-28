@@ -1,5 +1,9 @@
 # Themes, tokens and looks
 
+Concerns: `crates/uwui/src/theme.rs`, `crates/uwui/src/theme`, `crates/uwui/src/look.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Where an interface's colours, lengths and durations come from, how code names them, and whose look a program wears
 (`uwui::theme`).
 
@@ -7,9 +11,7 @@ A *theme* is a document of named values: `accent`, a colour; `space_m`, a length
 document of rules, which give values to the elements that they select. A *look* dresses a whole interface: its themes,
 its style sheets, its fonts with their icons.
 
-## In force
-
-### A theme's values
+## A theme's values
 
 - **A rule names a theme's value,** `$accent`, in place of a value of its own. So a dark theme and a light one share one
   style sheet, and the program changes its theme while it runs, the rules unchanged.
@@ -24,7 +26,7 @@ its style sheets, its fonts with their icons.
   the place of the fault. ([ADR-0141](../../adr/0141-style-sheets-and-themes.md),
   [ADR-0149](../../adr/0149-the-looks-foundations.md))
 
-### Tokens: a theme's values named in code
+## Tokens: a theme's values named in code
 
 - **Code names a theme's value by a *token*,** `Token<Color>`, in place of a literal. A change of theme styles the
   elements again without running the interface's code.
@@ -45,21 +47,21 @@ its style sheets, its fonts with their icons.
   again with another kind or fallback is refused: to replace a value, stack a theme that gives it.
   ([ADR-0238](../../adr/0238-tokens-typed-named-in-code-declared-by-each-crate.md))
 - **Seven colours are the core's *roles*,** tokens that every interface has: `canvas_text`, `gray_text`, `button_face`,
-  `accent`, `highlight`, `highlight_text`, `focus`. [Components](styles.md#a-kinds-defaults) take their default colours
+  `accent`, `highlight`, `highlight_text`, `focus`. [Components](styles.md#which-source-wins) take their default colours
   from them. Their fallbacks serve a look that lacks one; they are not a look.
   ([ADR-0230](../../adr/0230-the-cores-roles-and-each-kinds-defaults.md),
   [ADR-0238](../../adr/0238-tokens-typed-named-in-code-declared-by-each-crate.md))
 
-### Whose look
+## Whose look
 
 - **uwui takes in one look, its own; every other belongs to its program:** the editor's to the engine, Material 3
   Expressive to Opium, in a crate of its own. Glass is a [material](motion.md) of uwui's, which any program lays on its
   panels; no theme is named so. ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
-- **Until [M6d.11](../../stage-6d.md#m6d11--the-move), [the editor's](../engine/editor-look.md) is still in uwui,**
+- **Until [M6d.11](../../plan/m6d.11b.md), [the editor's](../engine/editor-look.md) is still in uwui,**
   `uwui::look`, behind the feature `editor-look`.
   ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md))
 
-## Decided, not built
+## Not built yet
 
 All of it comes with [uwui's Stage 1](stages.md), but for the catalogue.
 

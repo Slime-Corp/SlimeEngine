@@ -61,7 +61,7 @@ pub(crate) fn waited<'a, T>(
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Which types may cross threads (`docs/ARCHITECTURE.md`, "Threads"): checked when the tests are
+/// Which types may cross threads (`docs/rules/engine/threads.md`): checked when the tests are
 /// compiled, for the tests' families.
 #[cfg(test)]
 mod threads {

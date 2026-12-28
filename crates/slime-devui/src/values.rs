@@ -46,7 +46,7 @@ const LABEL_SHARE: f32 = 0.32;
 /// that fields of numbers know, `cd`, follows its label.
 ///
 /// A field changes the value only when the user changed it, and gives nothing for a value that
-/// it was only given the focus of or tabbed through (`docs/PLAN.md`, G33). The editor changes
+/// it was only given the focus of or tabbed through. The editor changes
 /// nothing itself: it gives each edit, a part's path and its new value, which the world or the
 /// type then checks; a value out of its field's range is given, and refused there.
 #[derive(Debug, Default)]

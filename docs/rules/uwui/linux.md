@@ -1,17 +1,19 @@
 # Linux: Wayland and X11
 
+Concerns: `crates/uwui-windowing/src/wayland`, `crates/uwui-windowing/src/x11`, `crates/uwui-windowing/src/xkb.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What [the windowing layer](desktop.md) of uwui's desktop host does on Linux: which of its two systems it opens a window on, and how it
 reads the keyboard, the pointer, the scale and the cursor on each. In `uwui-windowing`, the modules `wayland`, `x11` and those that
 both share.
 
-## In force
-
-### On both
+## On both
 
 - **Wayland comes first:** where `WAYLAND_DISPLAY` or `WAYLAND_SOCKET` names a compositor that opens the window; else X11, where `DISPLAY`
   names a server.
   ([ADR-0311](../../adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md),
-  [M6d.7b1](../../stage-6d.md#m6d7b1--x11s-window-frames-and-pointer))
+  [M6d.7b1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7b1--x11s-window-frames-and-pointer))
 - **The loop is the layer's own,** one wait shared by both (`wait.rs`): the system's socket, a wake from another thread, the deadline and
   [the kernel's notice of a resume](resume.md). No library runs it, such as `calloop`.
   ([ADR-0270](../../adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md))
@@ -23,7 +25,7 @@ both share.
 - **Dead keys compose by the tables of the person's locale,** which `LC_ALL`, `LC_CTYPE` or `LANG` names, else `C`. Where none loads, keys
   type without composing, and the log says so once.
   ([ADR-0273](../../adr/0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md))
-- **The keyboard's tests compose from a file of their own,** `tests/compose/Compose`, never the developer's.
+- **The keyboard's tests compose from a file of their own,** `crates/uwui-windowing/tests/compose/Compose`, never the developer's.
   ([ADR-0313](../../adr/0313-x11s-keyboard-through-xinput2-and-libxkbcommon-x11-its-cursor-themed-its-scale-from-xft-dpi.md))
 - **A window hears of the modifiers only while it has the focus:** those held as it takes it, all released as it loses it.
   ([ADR-0313](../../adr/0313-x11s-keyboard-through-xinput2-and-libxkbcommon-x11-its-cursor-themed-its-scale-from-xft-dpi.md))
@@ -32,7 +34,7 @@ both share.
   ([ADR-0302](../../adr/0302-m6d7a2b-cut-in-three-the-platform-layer-runs-the-loop-waylands-mouse-and-touch.md),
   [ADR-0313](../../adr/0313-x11s-keyboard-through-xinput2-and-libxkbcommon-x11-its-cursor-themed-its-scale-from-xft-dpi.md))
 
-### Wayland
+## Wayland
 
 - **The layer orders each request itself,** on `wayland-client`, not on smithay-client-toolkit: the frame callback and the notice of when
   the image shows are asked just before the commit, which Vulkan's driver makes.
@@ -58,12 +60,12 @@ both share.
   that asks for attention. Without the protocol, both do nothing, and the log says so once.
   ([ADR-0273](../../adr/0273-m6d7a2-cut-in-three-waylands-keyboard-cursor-scale-and-activation.md))
 
-### X11
+## X11
 
 - **The layer has a connection of its own, through `x11rb`,** apart from the one that Vulkan's driver presents on. It never reads the
   driver's, nor lets another thread read its own: the loop would wait on a socket already emptied.
   ([ADR-0311](../../adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md),
-  [M6d.7b1](../../stage-6d.md#m6d7b1--x11s-window-frames-and-pointer))
+  [M6d.7b1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7b1--x11s-window-frames-and-pointer))
 - **Frames follow Present's notices** of the display that holds the window, whose period RandR gives; where the server has no Present, a
   timer at that rate. ([ADR-0311](../../adr/0311-m6d7b-cut-in-three-x11s-window-frames-and-pointer-first-on-x11rb.md))
 - **The loop turns the host only for what tells it something.** A click, the wheel or a modifier over another window, or a program that

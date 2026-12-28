@@ -1,12 +1,13 @@
 # Who lets an agent in
 
+Concerns: `crates/uwui-agent/src/consent.rs`, `crates/uwui-channel`, `crates/uwui/src/agents`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How an AI agent gets into a program that runs, what it may do there, and how the person takes it back. It comes through a tool, its
-*client*, such as an MCP server. In `uwui-agent` (the levels), `uwui-channel` (the connection, the secrets) and `uwui`
-(`agents::consent`), joined by a *host*, what runs the interface: `uwui-desktop`, or the engine's.
+*client*, such as an MCP server. The *host* runs the interface: `uwui-desktop`, or the engine's.
 
-## In force
-
-### The door
+## The door
 
 - **What consent stops:** another user of the machine, or an agent that comes through the channel, driving a program without the
   person's yes. It does not stop code that runs as the person. No other machine enters.
@@ -27,7 +28,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
   ([ADR-0321](../../adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md),
   [ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 
-### The prompt
+## The prompt
 
 - **An agent without a secret waits while the person is asked,** about one at a time; one that leaves takes its prompt away. A run
   without a window asks no one, and refuses it.
@@ -49,7 +50,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
   [what its page says](../engine/engine-channel.md).
   ([ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md))
 
-### The levels
+## The levels
 
 - **Three, each holding those before it.** *Look*: every request that changes nothing. *Act*: what a person could do in the window.
   *Everything*, the starting tool's alone, never offered to the person: a run saved or loaded at any path, the window, and so the mark,
@@ -60,7 +61,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
   what an agent asked before the person lowered it is refused too.
   ([ADR-0343](../../adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md))
 
-### The mark
+## The mark
 
 - **Every window names each agent attached,** with its level, *Detach* and *Forget this agent*. One refused for its level has *asked to
   act* beside its name until the person chooses its level again; no dialog opens.
@@ -86,7 +87,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
   Agents are told apart by the names that they and their clients give, versions aside.
   ([ADR-0360](../../adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md))
 
-### Grants and passes
+## Grants and passes
 
 - **A *grant* is what *Always* gives:** a secret that lets the agent in again at the level chosen, bound to its name, its client's and
   the executable that the system named; where none is named, *Always* is not offered. It does not expire.
@@ -104,7 +105,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
 - **A tool never connects again by itself** to a program that it attached to.
   ([ADR-0321](../../adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md))
 
-### Writing a host
+## Writing a host
 
 - **The prompt and the mark are *person's roots*** (`RootSettings::person`), above all of the program's. No agent lists them, waits on
   them, reads their style, captures them or acts on them, by an element or through the focus.
@@ -119,7 +120,7 @@ How an AI agent gets into a program that runs, what it may do there, and how the
   tokens of their own; a theme that lacks one leaves them all to fallbacks legible together.
   ([ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md))
 
-## Decided, not built
+## Not built yet
 
 - **The mark folded into one button,** [asked of uwui](../../uwui-needs.md#what-the-editors-look-asks): it names one agent and what it does, or
   says how many there are. A press opens the rows; *Act* then waits half a second too, the others do not. A program may reserve its
@@ -131,5 +132,5 @@ How an AI agent gets into a program that runs, what it may do there, and how the
 
 ## See also
 
-- [What an agent's act may do beside a person](agent-acts.md), [what agents see](agent-interface.md), [their protocol](agent-protocol.md)
+- [What an agent's act may do beside a person](../../adr/README.md#topics-without-a-page), [what agents see](agent-interface.md), [their protocol](agent-protocol.md)
 - [An agent in the game that the editor plays](../engine/editor-play.md)

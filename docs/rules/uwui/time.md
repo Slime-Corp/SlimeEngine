@@ -1,12 +1,14 @@
 # The time that motion reads
 
+Concerns: `crates/uwui-time`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 Which clock uwui's motion, its waits and its events read, and what a paused game holds. The types are `uwui::time`'s, from the
 crate `uwui-time`. The *host* is what runs the interface: [uwui's desktop host](desktop.md), or
 [the engine](../engine/engine-host.md).
 
-## In force
-
-### The host's clock
+## The host's clock
 
 - **One clock for every time that a host gives,** which goes on while the machine sleeps: a reminder set for ten minutes ends
   ten minutes later, sleep or not. A time that the platform gives on a clock that stops meanwhile is converted, the time slept
@@ -21,7 +23,7 @@ crate `uwui-time`. The *host* is what runs the interface: [uwui's desktop host](
 - **Never `std::time::Instant`** for these times: it stops while Linux or macOS sleeps, and it panics on the web.
   ([ADR-0227](../../adr/0227-the-time-that-motion-reads.md))
 
-### A frame's time
+## A frame's time
 
 - **Motion reads when its frame shows,** not when it starts: it then moves by the display's even steps, not by the program's
   wakes. The host gives that time, and where it comes from, before each frame (`Ui::set_frame_shown`).
@@ -46,7 +48,7 @@ crate `uwui-time`. The *host* is what runs the interface: [uwui's desktop host](
   ([ADR-0227](../../adr/0227-the-time-that-motion-reads.md),
   [ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md))
 
-### An event's time
+## An event's time
 
 - **Each input event carries when it came,** on the host's clock, and where that time comes from: the platform's own time where it
   gives one, else its reception, as in the engine. Times on another clock keep the gaps between them: the whole is placed by the
@@ -54,7 +56,7 @@ crate `uwui-time`. The *host* is what runs the interface: [uwui's desktop host](
   ([ADR-0227](../../adr/0227-the-time-that-motion-reads.md),
   [ADR-0270](../../adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md))
 
-### A root's clock
+## A root's clock
 
 - **A host may give a root a clock of its own,** a time and a speed at each frame (`Ui::set_root_clock`): 1 for the host's pace, 0
   for a pause. Else the root follows the host's. A game gives the game time that the frame shows, between its last two steps as
@@ -74,7 +76,7 @@ crate `uwui-time`. The *host* is what runs the interface: [uwui's desktop host](
 - **A root's clock that goes back,** as when a save is loaded, or the first one given to a root, ends no transition: each goes on
   from how far it had gone. ([ADR-0251](../../adr/0251-the-engines-host-clock-and-its-times.md))
 
-## Decided, not built
+## Not built yet
 
 ### With uwui's first stage
 

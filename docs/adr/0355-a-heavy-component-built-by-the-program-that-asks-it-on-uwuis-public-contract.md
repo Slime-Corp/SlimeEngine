@@ -10,7 +10,7 @@ ADR-0190 gives uwui a crate for each heavy component: the editor of code, rich t
 terminal, PDF, the map, the web view, charts, conversations with AIs. Read on 2026-12-24, Pluto alone
 asks all but charts and the map, and today draws its own in 43,366 lines, tests included. uwui takes
 only needs that several kinds of applications have
-([`uwui-needs.md`](../uwui-needs.md#how-to-read-it)).
+([`uwui-needs.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/uwui-needs.md#how-to-read-it)).
 
 ## Decision
 

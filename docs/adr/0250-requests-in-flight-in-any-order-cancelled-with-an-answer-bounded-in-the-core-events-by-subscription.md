@@ -19,7 +19,7 @@
 
 ## Context
 
-M6d.9a1b's card ([`stage-6d.md`](../stage-6d.md#m6d9a1b--requests-in-flight-and-events)) asks for
+M6d.9a1b's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a1b--requests-in-flight-and-events)) asks for
 several requests at once, bounded, answered in an order the protocol states and cancellable; a
 cursor to the rest of a long list; events to a connection that asked for them, the editor's Play
 their first reader; and the interface's family moved into `uwui` behind its feature `agents`.

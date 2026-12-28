@@ -10,7 +10,7 @@
 [ADR-0343](0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md)
 gives agents two levels that a person chooses, *look* and *act*. An agent that looks can change
 nothing, so it can only describe what it would do;
-[M6d.9a3b3](../stage-6d.md#m6d9a3b3--previews-in-the-editor) lets it show it.
+[M6d.9a3b3](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3b3--previews-in-the-editor) lets it show it.
 
 This is a matter of rights: whatever an agent sends, malformed, huge, many at once or while the
 person works, proposing changes nothing, and no click meant for something else applies a proposal.
@@ -107,7 +107,7 @@ as before ([ADR-0278](0278-families-versioned-by-major-and-minor-tools-speaking-
 - On a machine so busy that a look passes its limit, the person can only refuse it, until the level
   changes again.
 - A look costs a copy of the world at each change of the level
-  ([`measurements.md`](../measurements.md#m6d9a3b3-what-a-proposal-costs)); its cost on very large
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9a3b3-what-a-proposal-costs)); its cost on very large
   levels is in [`debt.md`](../debt.md).
 - Every field of `World` must be copied: `World::copy` names each, so that one added without a
   decision does not compile.

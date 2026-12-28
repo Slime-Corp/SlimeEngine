@@ -23,7 +23,7 @@ different things of a program:
   the interface out. A person who turns the screen off and listens would hear nothing of what they do.
 
 The cost of the adapters, always there, was measured before the choice
-([`measurements.md`](../measurements.md#m6d8d-screen-readers-in-uwuis-desktop-host)): no time at start that
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d8d-screen-readers-in-uwuis-desktop-host)): no time at start that
 a run can tell, no wake at rest, up to 2 MB of memory, 4 MB of program on Linux.
 
 ## Decision

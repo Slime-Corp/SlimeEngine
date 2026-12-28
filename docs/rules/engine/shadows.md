@@ -1,5 +1,7 @@
 # Shadows
 
+Concerns: `crates/slime-render/src/shadow.rs`
+
 What casts shadows, and what keeps them steady, clean and within their memory. All of it is in the renderer,
 `slime-render`.
 
@@ -7,9 +9,7 @@ A *shadow map* is an image drawn from a light: each of its pixels, its *texels*,
 meets something. A point farther than that is in shadow. The shadows of the *sun*, the one directional light that casts
 them, are in four maps, its *cascades*, each for a deeper slice of what the camera sees. A spot light has one, its *tile*.
 
-## In force
-
-### What casts a shadow
+## What casts a shadow
 
 - **One directional light:** the first of those [drawn](lights.md#which-lights-are-drawn) whose `casts_shadows` is on, as it
   is by default. The others light what they face, through everything.
@@ -34,7 +34,7 @@ them, are in four maps, its *cascades*, each for a deeper slice of what the came
   drivers lose precision across a single one, and may shadow it wrongly at a map's edge.
   ([ADR-0049](../../adr/0049-instances-that-cast-no-shadow.md))
 
-### The sun's four maps
+## The sun's four maps
 
 - **How far the sun casts shadows is the light's own setting,** `shadow_distance`, in metres from the camera, 50 by default.
   Shorter gives finer shadows. Beyond the last map, nothing is in shadow; shadows fade out at its edge.
@@ -51,7 +51,7 @@ them, are in four maps, its *cascades*, each for a deeper slice of what the came
   of its width, so that no line shows between them. ([ADR-0064](../../adr/0064-cascaded-shadow-maps.md),
   [ADR-0065](../../adr/0065-reading-the-cascades.md))
 
-### A lit surface never shadows itself
+## A lit surface never shadows itself
 
 A surface is compared with its own depth in the map, which rounding and the texels' width make inexact.
 
@@ -77,7 +77,7 @@ A surface is compared with its own depth in the map, which rounding and the texe
   ([ADR-0047](../../adr/0047-reversed-depth-with-an-infinite-far-plane.md),
   [ADR-0065](../../adr/0065-reading-the-cascades.md))
 
-### Memory
+## Memory
 
 - **Two images hold the maps,** the *atlases*, 64 MiB each: one for the sun, one for the spot lights. The first frame that
   needs one makes it, and the renderer keeps it: a program without such shadows holds neither.
@@ -90,7 +90,7 @@ A surface is compared with its own depth in the map, which rounding and the texe
   atlas holds one view's maps at a time: each view draws its own before it reads them.
   ([ADR-0126](../../adr/0126-views-apart-from-the-renderer.md), [ADR-0127](../../adr/0127-the-settings-of-a-view.md))
 
-## Decided, not built
+## Not built yet
 
 - **The shadows of point lights,** at [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010).
   ([ADR-0056](../../adr/0056-stage-3d-anti-aliasing-and-spot-light-shadows.md))

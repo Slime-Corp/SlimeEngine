@@ -1,13 +1,15 @@
 # `uwui-mcp`: a program given to an MCP client
 
+Concerns: `crates/uwui-mcp`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 MCP, the Model Context Protocol, is the open protocol through which AI agents call the tools of other programs.
 `uwui-mcp` is uwui's library for writing an MCP server: it turns an agent's call into requests of the
 [agents' protocol](agent-protocol.md), and a program's answers into what the agent reads. The engine's server,
 [`slime-mcp`](../engine/engine-tools.md), stands on it.
 
-## In force
-
-### A server on the library
+## A server on the library
 
 - **The server's own type reaches the program.** It implements `Carrier`, which sends a request and cancels it, and does
   no more: the server chooses the program that each request goes to.
@@ -32,7 +34,7 @@ MCP, the Model Context Protocol, is the open protocol through which AI agents ca
   or a handle, which the agent passes back.
   ([ADR-0269](../../adr/0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md))
 
-### A call
+## A call
 
 - **A tool sends its family's own type** through `request`, which writes it and reads the reply through the core. No
   method nor field is named by hand.
@@ -49,7 +51,7 @@ MCP, the Model Context Protocol, is the open protocol through which AI agents ca
   within its limit whatever their characters.
   ([ADR-0269](../../adr/0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md))
 
-### Lists
+## Lists
 
 - **One way to read a long list.** Each tool that reads one takes `cursor`, and writes `next` first, as a client may cut
   a long output. `gather` gathers the program's pages for it, their cursors passed on untouched. What it gives is small
@@ -57,7 +59,7 @@ MCP, the Model Context Protocol, is the open protocol through which AI agents ca
   ([ADR-0260](../../adr/0260-a-long-list-read-by-pages-a-cursor-bound-to-its-maker-pages-bounded-by-time-m6d9a1b3b-cut-in-two.md),
   [ADR-0269](../../adr/0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md))
 
-### Waiting for a change
+## Waiting for a change
 
 - **An agent follows what changes through tools that wait,** never events: its client gives the model what a tool
   returns, and no notification. What changes between two calls is seen at the next, from its handle.
@@ -74,7 +76,7 @@ MCP, the Model Context Protocol, is the open protocol through which AI agents ca
   ([ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md),
   [ADR-0314](../../adr/0314-m6d9a2c4-cut-in-two-an-interfaces-wait-gives-the-elements-seen-as-after.md))
 
-## Decided, not built
+## Not built yet
 
 - **A server of uwui's own, as a program,** at uwui's first stage. It will also start the application that it drives;
   until then, a person starts it and turns listening on.
@@ -84,5 +86,4 @@ MCP, the Model Context Protocol, is the open protocol through which AI agents ca
 ## See also
 
 - [What agents see of an interface, and wait for](agent-interface.md)
-- [Actions declared once](actions.md)
 - [Who lets an agent in](agent-rights.md)

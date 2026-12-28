@@ -1,10 +1,12 @@
 # Characters, performances and what the runtime's files hold
 
+Concerns: `crates/slime-cook/src/gltf_import.rs`, `crates/slime-world`, `docs/minutes-of-play.md`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How a character is made and acts, and the units, axes and names that every file of the engine shares. A *performance* is
 how characters act a moment: voice, face, gaze, hands and body. Of this, only the units, the axes and former names are
-built; the milestones named are [Stage 7's](../../stage-7.md#the-order).
-
-## In force
+built; the milestones named are [Stage 7's](../../PLAN.md#what-follows).
 
 - **Units:** metres, kilograms, seconds, radians, newtons, decibels, hertz; candelas and lux for [light](lights.md); beats
   for music. An importer turns any other measure. An editor may show degrees.
@@ -16,7 +18,7 @@ built; the milestones named are [Stage 7's](../../stage-7.md#the-order).
   to settle before a clip names one.
   ([ADR-0371](../../adr/0371-what-the-files-of-the-runtime-hold-units-names-surfaces-a-characters-recipe.md))
 
-## Decided, not built
+## Not built yet
 
 ### What files name
 
@@ -33,7 +35,7 @@ built; the milestones named are [Stage 7's](../../stage-7.md#the-order).
 
 ### The skeleton
 
-With [clips](../../stage-7.md#m75b--clips-their-map-and-their-blending), M7.5b, then in a game at M7.10.
+With [clips](../../plan/m7.5b.md), M7.5b, then in a game at M7.10.
 
 - **A person has, or maps its own bones onto, a list of 55 named bones and a root,** those of VRM 1.0, an open format of
   avatars. Fifteen are required: hips, spine, head, and on each side the upper and lower leg, foot, upper and lower arm,
@@ -110,5 +112,5 @@ At [Stage 9b](../../ROADMAP.md#stage-9b--content-production--011), but the first
 
 ## See also
 
-- [Transforms and the hierarchy](transforms.md#decided-not-built): a skeleton is not made of entities
+- [Transforms and the hierarchy](transforms.md#not-built-yet): a skeleton is not made of entities
 - [Light, geometry and learned models](light-ahead.md): what runs a model in play

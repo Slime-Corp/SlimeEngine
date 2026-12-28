@@ -1,10 +1,12 @@
 # How the engine follows uwui, and when it is ported
 
+Concerns: `Cargo.toml`, `crates/slime-app`, `crates/slime-platform`, `crates/slime-editor`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Which uwui the engine is built with once uwui, the user-interface library, has a repository of its own; how a change of both sides is
 made; and when the engine moves onto a newer uwui. For whoever changes the engine's dependencies, its CI, the editor, `slime-app` or
 `slime-platform`. How the engine drives uwui, as a host of its own, is on [another page](engine-host.md).
-
-## In force
 
 - **The engine's data layer holds nothing of uwui's:** `slime-reflect`, `slime-serialize`, `slime-assets` and `slime-world` build
   without it, so that a server reads a level without fetching uwui. `scripts/check.sh` checks it. What follows uwui is the engine's
@@ -12,11 +14,11 @@ made; and when the engine moves onto a newer uwui. For whoever changes the engin
   ([ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md),
   [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 
-## Decided, not built
+## Not built yet
 
 ### From the move on
 
-All of it comes at [M6d.11](../../stage-6d.md#m6d11--the-move), when uwui's code leaves this repository. Until then its crates are
+All of it comes at [M6d.11](../../plan/m6d.11b.md), when uwui's code leaves this repository. Until then its crates are
 members of this workspace.
 
 - **Every ADR stays here, as history** (owner). uwui leaves with its pages of rules, which name an ADR by an absolute link. Split between the two
@@ -48,7 +50,7 @@ members of this workspace.
 ### From the move to the port
 
 - **The engine keeps the uwui of its move,** and takes only the fixes that it needs. Where such a fix is written is left to
-  [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned), since uwui's `main` will have gone on without the engine.
+  [M6d.10b](../../plan/m6d.10b.md), since uwui's `main` will have gone on without the engine.
   ([ADR-0399](../../adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md))
 - **It keeps its versions of accesskit and rmcp too.** A newer one that it needs would bring the port forward, or be a decision of its own.
   ([ADR-0399](../../adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md))
@@ -93,7 +95,7 @@ Today the engine opens its window [with winit](windows.md), and uwui's desktop h
 
 ## See also
 
-- [Stage 6d](stage-6d.md): the move, and what is left before it
+- [M6d.11a](../../plan/m6d.11a.md) and [M6d.11b](../../plan/m6d.11b.md): the move, and what it needs first
 - [The engine's colours, and their bridge to uwui's](colour.md): what the move changes there
 - [The quality bar](quality-bar.md): the budgets measured again as the engine takes a new commit of uwui
 - [What the engine asks of uwui](../../uwui-needs.md)

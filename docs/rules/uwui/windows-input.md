@@ -1,12 +1,14 @@
 # Keys, touch and the mouse on Windows
 
+Concerns: `crates/uwui-windowing/src/win32_keys.rs`, `crates/uwui-windowing/src/windows`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How the messages of Windows become the [input](input.md) that uwui's desktop host is given. It is the crate `uwui-windowing`, called
 the *layer*: `win32_keys` for the keys, `windows::touch` and `windows::pointer` for the rest. What a field takes from an input
 method has [its own page](input-methods.md); so have the buttons of [uwui's bar](windows-bar.md).
 
-## In force
-
-### A key and its text
+## A key and its text
 
 - **A key is told from its message, its text from what Windows typed:** the character messages that follow a press, which
   `TranslateMessage` makes. The message then goes on to Windows' own handling (`DefWindowProcW`), whose meanings stay but where this
@@ -29,7 +31,7 @@ method has [its own page](input-methods.md); so have the buttons of [uwui's bar]
   text, then its release.
   ([ADR-0318](../../adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md))
 
-### Presses and releases
+## Presses and releases
 
 - **One keyboard serves every window of the program,** each event told to the one that holds the focus.
   ([ADR-0325](../../adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md))
@@ -47,7 +49,7 @@ method has [its own page](input-methods.md); so have the buttons of [uwui's bar]
   change is told then.
   ([ADR-0318](../../adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md))
 
-### Modifiers
+## Modifiers
 
 - **They are Windows' own state of the keys** (`GetKeyState`), read at each key message, as the focus comes and at the end of a loop of
   Windows' own, and told once for each change, before the key that changed them. A record of the layer's own would leave one held:
@@ -61,7 +63,7 @@ method has [its own page](input-methods.md); so have the buttons of [uwui's bar]
   released.
   ([ADR-0318](../../adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md))
 
-### The system's own keys
+## The system's own keys
 
 - **Alt alone and F10 are the program's:** they open no menu of Windows', so that uwui's bar of menus answers them. Alt with a letter
   does not beep.
@@ -70,7 +72,7 @@ method has [its own page](input-methods.md); so have the buttons of [uwui's bar]
   told, nor is Alt's release then: Space would press a button, and Alt alone would open the bar of menus.
   ([ADR-0318](../../adr/0318-windows-keys-from-their-messages-altgr-neither-control-nor-alt-touch-and-the-pen-through-pointer-messages.md))
 
-### Pointers
+## Pointers
 
 - **Touch and the pen are read from Windows' pointer messages, which the layer answers,** so that Windows makes no mouse message of
   them. A mouse message still marked as made from them is dropped. What a pen is to the program is on [the page of input](input.md).

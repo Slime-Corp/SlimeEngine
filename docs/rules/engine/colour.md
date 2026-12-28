@@ -1,9 +1,9 @@
 # The engine's colours: one linear type, and its bridge to uwui's
 
+Concerns: `crates/slime-color`
+
 How the engine's API names a colour, who checks it, where its type lives, and how it will meet the colour that uwui, the
 user-interface library, gets for itself. The type is `slime_color::LinearColor`.
-
-## In force
 
 - **One type for every colour of the engine's API,** `LinearColor`: red, green and blue in proportion to light, without an
   upper bound, and a straight opacity, not multiplied into them. The colours of pickers, palettes and the web are *encoded*
@@ -25,9 +25,9 @@ user-interface library, gets for itself. The type is `slime_color::LinearColor`.
   description and the values with a file kept for it.
   ([ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 
-## Decided, not built
+## Not built yet
 
-All of it comes at [M6d.11](../../stage-6d.md#m6d11--the-move), when uwui moves to its own repository. Until then, uwui's
+All of it comes at [M6d.11](../../plan/m6d.11b.md), when uwui moves to its own repository. Until then, uwui's
 crates use `LinearColor` too.
 
 - **`slime-color` stays in the engine,** and uwui gets [a colour of its own](../uwui/colour.md): after the move, the crates that
@@ -46,4 +46,3 @@ crates use `LinearColor` too.
 - [Light](lights.md), [Materials](materials.md): which values their colours take
 - [From light to the image](hdr-image.md): how linear colours reach the screen
 - [Reflection](reflection.md): types described by hand
-- The [glossary](../../glossary.md): *linear color*, *sRGB encoding*, *OKLCH*

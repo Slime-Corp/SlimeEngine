@@ -21,7 +21,7 @@ default style's `Value` takes each selected rule's part (`Registry::overlay`), t
 own style's difference from the default, and is turned back into a `Style`. One frame that styles
 again `ui.tree.look`'s 12 487 elements under the editor's look makes 422 651 allocations of
 38.1 MB, and reading the look's documents 112 705 more
-([`measurements.md`](../measurements.md#m6d2a-the-typed-cascade)). uwui cannot leave the engine with
+([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d2a-the-typed-cascade)). uwui cannot leave the engine with
 `slime-reflect` ([ADR-0194](0194-stage-6d-uwui-leaving-the-engine.md)).
 
 M6d.2's card asked for styles typed per component, each part of a style a type of its own with

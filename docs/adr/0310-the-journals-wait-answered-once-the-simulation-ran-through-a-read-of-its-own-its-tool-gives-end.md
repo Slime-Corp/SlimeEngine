@@ -8,7 +8,7 @@
 
 ## Context
 
-M6d.9a2c2 ([`stage-6d.md`](../stage-6d.md#m6d9a2c2--the-journal-that-waits)) makes
+M6d.9a2c2 ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2c2--the-journal-that-waits)) makes
 `editing/journal` wait for the editor's next steps, as
 [ADR-0269](0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md)
 decided, under the rules that

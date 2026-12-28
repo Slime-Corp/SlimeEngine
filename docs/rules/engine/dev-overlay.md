@@ -1,12 +1,12 @@
 # The dev overlay and its panels
 
+Concerns: `crates/slime-devui`
+
 The dev overlay is a set of panels that float over a program's view, for whoever works on that program: what a frame costs, the
 settings of the views, the entities of the world. It is the crate `slime-devui`; *Hunna Wood* shows it, and the examples `world`
 and `scene`.
 
-## In force
-
-### Its place
+## Its place
 
 - **It is a tool, in development builds only.** A game takes `slime-devui` behind its feature `development`, as the
   [development channel](engine-channel.md). Its build for shipping holds neither the panel that edits the world, nor the editor's
@@ -21,7 +21,7 @@ and `scene`.
   [ADR-0153](../../adr/0153-tab-and-f6-in-a-games-interface.md))
 - **It uses its own fonts alone,** never the system's. ([ADR-0133](../../adr/0133-font-files-under-the-open-font-license.md))
 
-### What its panels do
+## What its panels do
 
 - **They change nothing in the world themselves.** The world panel gives each edit as a [command](simulation.md), which the
   program sends from `Presentation::update`, so that the same frame's image shows it. A refusal comes back to the panel, which
@@ -47,4 +47,4 @@ and `scene`.
 
 - [The engine, a host of uwui](engine-host.md): how an interface receives events and is drawn
 - [The engine's colours](colour.md): what the picker of colours will convert
-- [Fields and secrets](../uwui/fields.md), [A widget](../uwui/widgets.md): the numbers, lists and colour wells that the panels use
+- [Fields and secrets](../uwui/fields.md), [A widget](../../adr/README.md#topics-without-a-page): the numbers, lists and colour wells that the panels use

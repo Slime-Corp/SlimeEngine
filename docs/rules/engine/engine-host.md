@@ -1,12 +1,13 @@
 # The engine, a host of uwui
 
+Concerns: `crates/slime-app/src/interface.rs`, `crates/slime-app/src/host_clock.rs`, `crates/slime-app/src/drawing.rs`,
+`crates/slime-app/src/drawing`, `crates/slime-platform`
+
 uwui, the interface library, neither owns a window nor runs a loop. Its *host* does: it gives events, times and sizes, and does
 what the interface asks. The engine is one: `slime-app` drives the interface of a game, of the editor or of an example, in the
 window of `slime-platform`. What uwui asks of any host is in [the host's API](../uwui/host-api.md).
 
-## In force
-
-### The interface and its window
+## The interface and its window
 
 - **The engine is a host of its own.** No crate of the engine depends on uwui's desktop host, `uwui-desktop`, nor will any on the
   crate to come that starts an application in one call. Until [the engine's port](following.md), none depends on uwui's windowing
@@ -26,7 +27,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
   takes the keys, given by F6, an agent, or the game as it opens a menu, or while something modal is open.
   ([ADR-0153](../../adr/0153-tab-and-f6-in-a-games-interface.md))
 
-### What the engine gives the interface
+## What the engine gives the interface
 
 - **Each event of the window, before the game.** One that [the interface takes](../uwui/input.md) reaches neither
   `Presentation::on_event` nor the game's input; but the input always hears a key or a button let go, so that none stays held. The
@@ -48,7 +49,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
   again, nor of the system's sleep or lack of memory, which winit does not tell on a desktop.
   ([ADR-0264](../../adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md))
 
-### What the engine does for the interface
+## What the engine does for the interface
 
 - **`slime-app` alone reads `Ui::outputs`,** what the interface asks of its window: the pointer's shape, the input method, the
   clipboard. Each change is told once: what another reader takes, the window never shows.
@@ -64,7 +65,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
   ([ADR-0145](../../adr/0145-text-edited.md),
   [ADR-0253](../../adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md))
 
-### Drawing
+## Drawing
 
 - **Every interface is drawn through one bridge,** `slime_app::InterfaceRenderer`: a game's, the dev overlay's, the editor's, the
   benchmarks' too. No program opens [the door to wgpu](gpu-layer.md) itself.
@@ -73,7 +74,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
   over the image once the captures have read it, so that no agent sees them, and in every build, `development` or not.
   ([ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md))
 
-### Screen readers
+## Screen readers
 
 - **They read a program built with `slime-app`'s feature `accessibility`.** The examples have it, the editor's among them. Games
   leave it out until Stage 7: `scripts/check.sh` checks it on *Hunna Wood*. ([ADR-0146](../../adr/0146-screen-readers.md))
@@ -84,19 +85,19 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](..
   would refuse the reader for ever.
   ([ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md))
 
-## Decided, not built
+## Not built yet
 
 - **Games' interfaces on uwui's core, under a layer of the engine's** for what games alone need: drawing in the render graph with
   the game's materials, interfaces in the world, 3D in an interface, the game's time, its pause and its slowing. Until then, no
   part of an interface follows a game's clock. The end of uwui's Stage 2 confirms the choice on a HUD and a pause menu,
   [measured](../../uwui-needs.md#the-measure-of-games-interfaces). If they fail, and uwui cannot take the fix as a general need,
-  games' interfaces get a framework of their own. The layer comes at [M7.13](../../stage-7.md#the-last-part). At Stage 11, a visual editor of the engine's own makes them, over uwui's format
+  games' interfaces get a framework of their own. The layer comes at [M7.13](../../plan/m7.12.md). At Stage 11, a visual editor of the engine's own makes them, over uwui's format
   of layouts, which agents write too.
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md),
   [ADR-0251](../../adr/0251-the-engines-host-clock-and-its-times.md),
   [ADR-0354](../../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md))
 - **The time at which each frame shows,** in place of its start, at
-  [M6c.Q2f](../../stage-6c.md#m6cq2f--the-editor-at-the-displays-rate).
+  [M6c.Q2f](../../plan/m6c.q2f.md).
   ([ADR-0271](../../adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md))
 - **The system's preferences,** as contrast, less motion and the size of text: from [the engine's port](following.md) on,
   `slime-platform` calls the crate of uwui's that reads them. Until then, the engine gives uwui none. Light or dark alone reaches

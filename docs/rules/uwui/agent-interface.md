@@ -1,14 +1,16 @@
 # What agents see of an interface, and wait for
 
+Concerns: `crates/uwui-agent/src/interface.rs`, `crates/uwui/src/agents.rs`, `crates/uwui/src/agents`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How an interface tells an agent, an AI that works through tools, what it shows; what the agent does in it; how it waits for a
 change. The messages are in `uwui-agent` (`interface`), the answers in `uwui` (`uwui::agents`).
 
 An interface is one tree of elements or several, each from its *root*. A *target* is where a root draws, most often a window. The
 *host* is the code that owns the windows and runs the frames.
 
-## In force
-
-### What an element says
+## What an element says
 
 - **An interface says what it means.** Each element that a person reads or uses gives its role, its name, its value, its states, the
   actions that it takes now, where it shows and its path. Agents and [screen readers](accessibility.md) read the same. A box that only
@@ -30,7 +32,7 @@ An interface is one tree of elements or several, each from its *root*. A *target
   ([ADR-0143](../../adr/0143-what-agents-see-of-the-interface.md),
   [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))
 
-### What an agent reads
+## What an agent reads
 
 - **Every element names its target.** A pixel is read on the target that the request names, or else on the active one, the last that
   took a key or a press.
@@ -52,16 +54,16 @@ An interface is one tree of elements or several, each from its *root*. A *target
   may show a home folder. The repository's tests write relative ones alone.
   ([ADR-0259](../../adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md))
 
-### What an agent does
+## What an agent does
 
 - **An act reaches the interface as a person's input does,** by the same calls of `Ui`. One that the element does not take now is
-  refused, and the refusal says what it takes. [An agent may do less than a person](agent-acts.md).
+  refused, and the refusal says what it takes. [An agent may do less than a person](../../adr/README.md#topics-without-a-page).
   ([ADR-0143](../../adr/0143-what-agents-see-of-the-interface.md))
 - **A value is set as a person would set it:** the field's text replaced whole, in one edit that its undo takes back, then committed.
   A field that cannot have the focus now refuses it, and so does a field of numbers given a text that is no finite number. A screen
   reader sets one by the same call, `Ui::set_value`. ([ADR-0146](../../adr/0146-screen-readers.md))
 
-### Waiting for a change
+## Waiting for a change
 
 - **An agent follows an interface by [a request that waits](agent-protocol.md),** `interface/wait`: no event tells what changed. It is
   answered at once if its condition holds, else checked after each frame of its target, on what changed alone.
@@ -81,7 +83,7 @@ An interface is one tree of elements or several, each from its *root*. A *target
   second time, is a new one.
   ([ADR-0314](../../adr/0314-m6d9a2c4-cut-in-two-an-interfaces-wait-gives-the-elements-seen-as-after.md))
 
-### What a host does
+## What a host does
 
 - **uwui answers for every host.** The host gives each request, the waits included, to `uwui::agents`, with the interface that answers
   it, and carries the reply.
@@ -97,9 +99,7 @@ An interface is one tree of elements or several, each from its *root*. A *target
 
 ## See also
 
-- [Actions declared once](actions.md): what an agent runs by its name
-- [What an agent's act may do beside a person](agent-acts.md), and [who lets an agent in](agent-rights.md): what no agent sees or
+- [What an agent's act may do beside a person](../../adr/README.md#topics-without-a-page), and [who lets an agent in](agent-rights.md): what no agent sees or
   presses
 - [Fields and secrets](fields.md): a secret, whose text no agent reads nor sets
-- [A widget, uwui's or a program's](widgets.md): what a new one says of itself
 - [`uwui-mcp`](mcp.md): the tools that send these requests

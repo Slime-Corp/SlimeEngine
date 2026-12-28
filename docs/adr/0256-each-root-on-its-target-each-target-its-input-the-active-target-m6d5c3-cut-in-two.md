@@ -21,7 +21,7 @@
 
 ## Context
 
-M6d.5c3's card ([`stage-6d.md`](../stage-6d.md#m6d5c3--the-targets)) gives each root its target,
+M6d.5c3's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5c3--the-targets)) gives each root its target,
 and each target its hit test, pointer, hover, capture, focus, modal root, layers, display list,
 frame and frame's time, and its outputs. [ADR-0253](0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md)
 named the targets and served one, `TargetId::MAIN`.

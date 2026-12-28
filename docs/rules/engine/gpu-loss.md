@@ -1,13 +1,13 @@
 # A GPU device, a window's surface or GPU memory lost
 
+Concerns: `crates/slime-gfx/src/gpu.rs`, `crates/slime-gfx/src/surface.rs`, `crates/slime-app/src/windowed.rs`
+
 What a run does when it loses the GPU's *device* (its driver crashed or was reset, the GPU was removed) or the window's
 *surface* (the images that the window shows), or when the GPU's memory runs out. `slime-gfx` finds the loss; the windowed
 run of `slime-app` decides what follows. A headless run opens no GPU. Programs on uwui alone follow
 [uwui's page](../uwui/gpu-loss.md).
 
-## In force
-
-### A lost device
+## A lost device
 
 - **It stops the run, unless the program chose to go on.** The frame in progress finishes without drawing, the `stop` methods
   are called, and `run` returns `RunError::Gfx` with `GfxError::DeviceLost`, which says why (`LossKind`).
@@ -36,7 +36,7 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
 - **No device is opened while the run is stopping anyway,** nor while the window's surface is given up (below).
   ([ADR-0075](../../adr/0075-recovering-from-a-lost-gpu-device.md))
 
-### A loss, wherever it is found
+## A loss, wherever it is found
 
 - **A loss is an error, never a panic,** whichever thread finds it, in a creation, an upload, a readback or a wait: the call
   returns `GfxError::DeviceLost`. On a lost device, nothing is created.
@@ -56,7 +56,7 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
   looking for a loss, but keeps its cause, which a mere message would hide.
   ([ADR-0103](../../adr/0103-a-lost-device-is-recovered-wherever-the-loss-is-found.md))
 
-### A lost surface
+## A lost surface
 
 - **It is made again at once,** and the frame is not drawn. A surface that the graphics API refuses to configure counts as
   lost: the window or the display causes it, not a bug.
@@ -75,7 +75,7 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
   refuse to resize.
   ([ADR-0103](../../adr/0103-a-lost-device-is-recovered-wherever-the-loss-is-found.md))
 
-### Memory that runs out
+## Memory that runs out
 
 - **Where a caller can be told,** its creation returns `GfxError::OutOfMemory` and the device goes on
   ([what `slime-gfx` gives](gpu-resources.md)). wgpu itself loses the device when the memory lacks for some of its needs, such
@@ -84,7 +84,7 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
   instead of panicking.
   ([ADR-0044](../../adr/0044-running-out-of-gpu-memory.md))
 
-### Losses on purpose
+## Losses on purpose
 
 - **Tests and tools lose a device by `Gpu::lose`, a surface by `Context::lose_surface`.** A test goes through wgpu for one
   thing alone: to make the device invalid before the engine is told, as a driver does.

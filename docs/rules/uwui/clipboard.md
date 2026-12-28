@@ -1,13 +1,15 @@
 # The clipboard
 
+Concerns: `crates/uwui/src/host.rs`, `crates/uwui-windowing/src/clipboard.rs`, `crates/uwui-windowing/src/transfer.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How a text is copied from uwui's fields or by its program, and pasted: first what uwui, the crate `uwui`, and its *host*, what
 runs the interface, promise each other; then how uwui's desktop host reaches each system's clipboard, in the crate
 `uwui-windowing`. The engine is [a host of its own](../engine/engine-host.md), on the library `arboard`. The clipboard holds
 text alone.
 
-## In force
-
-### Between uwui and its host
+## Between uwui and its host
 
 - **uwui never touches the clipboard: its host does.** What is copied waits in `Outputs::clipboard_write`, the last text
   alone. A paste asks a read, numbered, in `Outputs::clipboard_reads`, and an event answers it later, `Input::ClipboardText`.
@@ -38,7 +40,7 @@ text alone.
   ([ADR-0255](../../adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md),
   [ADR-0379](../../adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md))
 
-### In uwui's desktop host
+## In uwui's desktop host
 
 - **Every read goes through the system, the program's own copy included.** The host keeps no text that answers in its place: a
   copy that the system refused would be pasted as if it had been made. On Wayland, a read first waits until the compositor has
@@ -59,7 +61,7 @@ text alone.
   ([ADR-0379](../../adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md),
   [ADR-0384](../../adr/0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md))
 
-### Wayland
+## Wayland
 
 - **The core protocol's data device,** which every compositor gives to the program that has the keyboard; not the protocol of
   the clipboard's managers, which some do not give.
@@ -71,10 +73,10 @@ text alone.
   the new text if it still holds the clipboard.
   ([ADR-0379](../../adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md))
 
-### X11
+## X11
 
 - **A copy names the server's time of the person's last key, button or touch; a read, the server's time as it is asked.**
-  Never `CurrentTime`: a late copy would replace a newer one, and strict programs refuse such a read. The host holds a text
+  Never "now", X11's zero: a late copy would replace a newer one, and strict programs refuse such a read. The host holds a text
   only if the server then says that it owns the clipboard.
   ([ADR-0384](../../adr/0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md))
 - **Each read has a window of its own,** destroyed with it, so that a late answer reaches no other read.
@@ -87,7 +89,7 @@ text alone.
 - **The host has a turn after every two events of the clipboard:** a program that pastes its own long copy always has another
   waiting. ([ADR-0384](../../adr/0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md))
 
-### Windows
+## Windows
 
 - **The text itself is given at once,** never promised: Windows would ask the program for it within its loop, and as it ends.
   ([ADR-0379](../../adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md))
@@ -95,14 +97,14 @@ text alone.
   window of its own, since Windows may let in at once two threads that name none.
   ([ADR-0379](../../adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md))
 
-## Decided, not built
+## Not built yet
 
 - **The middle button's paste,** of what is selected on Wayland and X11, comes with the desktop's settings, at uwui's first
   stage, so that it follows the person's choice from its first day. Until then the middle button pastes nothing.
   ([ADR-0380](../../adr/0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md),
   [ADR-0384](../../adr/0384-x11s-clipboard-a-copy-at-the-persons-time-a-read-at-the-servers.md))
 - **macOS** has no clipboard in the desktop host until
-  [M6d.7d3](../../stage-6d.md#m6d7d3--macoss-keyboard-and-a-windows-life), after uwui's 1.0.
+  [M6d.7d3](../../plan/m6d.7d3.md), after uwui's 1.0.
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md),
   [ADR-0379](../../adr/0379-the-clipboard-always-read-through-the-system-its-text-carried-within-the-loop.md))
 - **A paste that the platform gives while no field has the focus** reaches the program with the first host whose platform

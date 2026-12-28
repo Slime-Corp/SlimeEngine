@@ -216,8 +216,8 @@ On the focus:
   it has none, it holds its frames: a capture asked meanwhile waits, as for a minimized window
   ([`debt.md`](../debt.md)).
 - On X11 without a compositing manager and on macOS, a covered window draws nothing. Checked by hand
-  on macOS and X11 ([`PLAN.md`](../PLAN.md#checks-by-hand-waiting-for-the-owner)): a surface
+  on macOS and X11 ([`PLAN.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#checks-by-hand-waiting-for-the-owner)): a surface
   given up cannot be caused there, and is checked through `Context::lose_surface`.
 - The editor follows neither the system's size of text nor its less motion until uwui's first
   stage ([`debt.md`](../debt.md)).
-- [`stage-6d.md`](../stage-6d.md) holds M6d.5e1 and M6d.5e2 in place of M6d.5e's card.
+- [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md) holds M6d.5e1 and M6d.5e2 in place of M6d.5e's card.

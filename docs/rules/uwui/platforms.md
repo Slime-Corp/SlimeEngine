@@ -1,12 +1,14 @@
 # uwui's platforms
 
+Concerns: `crates/uwui-windowing`, `crates/uwui-desktop`, `.github/workflows`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 On which systems an application on uwui runs, what is the same on all of them, how each is checked, and which come later. It
 concerns every crate of uwui's and every application on it. The engine and its games have
 [a page of their own](../engine/platforms.md).
 
-## In force
-
-### Which systems
+## Which systems
 
 - **Linux, on Wayland and on X11, and Windows** run applications today, through Vulkan or Direct3D 12. An old computer without
   either will not run uwui at its 1.0.
@@ -21,7 +23,7 @@ concerns every crate of uwui's and every application on it. The engine and its g
 - **Out of scope:** consoles, and Android Auto and CarPlay, whose interfaces the system imposes.
   ([ADR-0181](../../adr/0181-uwuis-scope.md))
 
-### The same on each
+## The same on each
 
 - **The look is the same everywhere; the behaviours are each platform's.** The look comes from [themes](themes.md). A small
   layer for each platform gives what its users expect: today, its main modifier of shortcuts, Ctrl or ⌘ (`Primary`).
@@ -30,13 +32,13 @@ concerns every crate of uwui's and every application on it. The engine and its g
   of them. This is promised between these two alone. ([ADR-0213](../../adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md),
   [ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 
-### How each is checked
+## How each is checked
 
 - **CI builds and tests uwui on Linux, Windows and [macOS](repository.md),** and builds its core for the web, so that nothing
   closes the way there.
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md),
   [ADR-0393](../../adr/0393-uwuis-platforms-on-a-page-of-its-own-available-names-its-test.md))
-- **One page says what works where:** [`docs/platforms.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/platforms.md), in
+- **One page says what works where:** [`platforms.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/platforms.md), in
   uwui's repository. It has a row for each function, and a column for each platform on which CI runs uwui's desktop host; a
   platform where nothing runs yet takes one sentence. Tools and packages take their rows when they exist. The page names the
   versions of the systems that CI tests.
@@ -57,7 +59,7 @@ concerns every crate of uwui's and every application on it. The engine and its g
 - **A milestone that changes what uwui does on macOS adds its checks by hand to those that wait:** windows, the menu bar,
   scales, VoiceOver, text input, dialogs, Metal. ([ADR-0196](../../adr/0196-checks-by-hand-on-macos.md))
 
-## Decided, not built
+## Not built yet
 
 ### Android phones and the web, at the 1.0
 
@@ -81,7 +83,7 @@ concerns every crate of uwui's and every application on it. The engine and its g
 
 ### After the 1.0
 
-- **[The rest of macOS](../../stage-6d.md#m6d7d--macos):** the keyboard, a hidden window at rest, VoiceOver, uwui's own bar,
+- **[The rest of macOS](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7d--macos):** the keyboard, a hidden window at rest, VoiceOver, uwui's own bar,
   then notifications, Now Playing, and the rest of the menu bar and of the Dock. Its package, an application bundle and a disk
   image, is signed and notarized by Apple, which asks for a paid developer account.
   ([ADR-0213](../../adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md),
@@ -103,7 +105,7 @@ concerns every crate of uwui's and every application on it. The engine and its g
   draws it. The report of iOS's trial says first, on paper, how.
   ([ADR-0233](../../adr/0233-uwuis-platforms-apples-chips-ios-and-the-tvs.md))
 
-### At the move, [M6d.11](../../stage-6d.md#m6d11--the-move)
+### At the move, [M6d.11](../../plan/m6d.11b.md)
 
 - **`scripts/check.sh` holds the page of platforms:** it refuses a fifth word, and an available cell whose test no longer
   exists. The rows of [the compositors' table](../../compositors.md) on uwui's host join the page, compared by a script as

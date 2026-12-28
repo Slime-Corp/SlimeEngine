@@ -1,16 +1,18 @@
 # Hardware tiers and the GPU's floor
 
+Concerns: `crates/slime-gfx/src/gpu.rs`, `benches`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 Which machines the engine is designed and measured for, and what a GPU must offer for a program to start. A *hardware
 tier* is a class of machines, with the budgets that a game holds on it. No part of the engine reads a tier yet.
 The floor is in `slime-gfx`, the measures in `slime-benches`.
 
-## In force
-
-### The tiers
+## The tiers
 
 - **Three tiers:** *handheld*, the Steam Deck, shown at 1280 × 800; *modest*, the class of an RTX 3060 or an RX 6600, at
   1920 × 1080; *high*, the class of an RX 6900 XT, an RTX 4070 Ti or an RX 7800 XT, at 3840 × 2160. The frame rates and
-  the memory that a game has on each are in [the quality bar](../../ROADMAP.md#hardware), their one home.
+  the memory that a game has on each are in [the quality bar](../../quality-bar.md#hardware), their one home.
   ([ADR-0114](../../adr/0114-hardware-tiers-and-the-gpus-limits.md),
   [ADR-0138](../../adr/0138-the-high-tier-at-3840-2160.md),
   [ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
@@ -22,7 +24,7 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
   the tiers' budgets. Today's are drawn on every tier.
   ([ADR-0114](../../adr/0114-hardware-tiers-and-the-gpus-limits.md))
 
-### Their budgets
+## Their budgets
 
 - **The GPU takes at most about 85 % of a frame's time, the main thread about 70 %.** The two work at the same time; the
   rest is a margin. ([ADR-0114](../../adr/0114-hardware-tiers-and-the-gpus-limits.md))
@@ -41,7 +43,7 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
   ([ADR-0117](../../adr/0117-frustum-culling-and-instancing.md),
   [ADR-0138](../../adr/0138-the-high-tier-at-3840-2160.md))
 
-### The floor
+## The floor
 
 - **The *floor* is the least that a GPU's limits must reach,** such as how many textures a shader reads or how large a
   buffer is: today, WebGPU's default limits. A GPU below it is refused as the program starts, with an error that names the
@@ -59,7 +61,7 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
 - **One floor for every tier,** and Vulkan, Direct3D 12 or Metal required. No renderer on OpenGL: it would be a second path
   to keep alike, for hardware that is going. ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 
-## Decided, not built
+## Not built yet
 
 - **The floor rises for every tier** as [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010) starts: materials in
   a table read by index, textures in arrays, meshes readable as storage buffers, 16-bit floats and subgroups in shaders. It
@@ -67,7 +69,7 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
   ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 - **A *minimal* tier, for 2D and light games,** below the handheld one, which stays the floor of realistic 3D: hardware of
   about 2015 that has Vulkan, of the class of an Intel HD 520. The owner's laptop, of that class, is
-  measured on the raised floor before [M7.5d](../../stage-7.md#m75d--the-shaders-three-layers-designed); the tier's memory
+  measured on the raised floor before [M7.5d](../../plan/m7.5d.md); the tier's memory
   and power are then named too, so that anyone can reproduce its budgets.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md),
   [ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))

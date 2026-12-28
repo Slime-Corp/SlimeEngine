@@ -8,7 +8,7 @@
 
 ## Context
 
-M6d.9a2c3 ([`stage-6d.md`](../stage-6d.md#m6d9a2c3--waits-in-uwui)) gives uwui waits on a
+M6d.9a2c3 ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2c3--waits-in-uwui)) gives uwui waits on a
 target's elements, kept across frames, which M6d.9a2c4 puts on the wire as `interface/wait`.
 [ADR-0269](0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md)
 set their shape: a condition on a role, a name and a state, present or absent, answered at once
@@ -121,7 +121,7 @@ M6d.9a2c4's too.
   meaning, and freeing an element tells the readers for waits of its target. A screen reader's
   changes are unchanged.
 - `editor.hierarchy.100k` counts what the waits read and allocate in four frames, which
-  `--counters` checks ([`measurements.md`](../measurements.md#m6d9a2c3-waits-in-uwui)).
+  `--counters` checks ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d9a2c3-waits-in-uwui)).
 - M6d.9a2c4 holds a `Waits` in `slime-app` beside the journal's waits, checks a target's waits
   after its frame, counts them against `MAX_WAITS`, cancels them with their requests, and decides
   `after`.

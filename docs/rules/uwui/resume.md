@@ -1,11 +1,13 @@
 # The system's resume and the session's end
 
+Concerns: `crates/uwui-desktop/src/session.rs`, `crates/uwui-windowing/src/clock.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What uwui's desktop host, the crate `uwui-desktop`, tells an application when the machine wakes from a sleep, and when the person's
 session ends: a restart, a shutdown, a log-off. Its [layer](desktop.md), `uwui-windowing`, hears both from the system.
 
-## In force
-
-### A resume
+## A resume
 
 - **The program reads it among its actions,** as `ActionKind::Resumed`, with the time slept and without an element: what it holds of
   the world may be old.
@@ -35,7 +37,7 @@ session ends: a restart, a shutdown, a log-off. Its [layer](desktop.md), `uwui-w
   measured from an old suspend.
   ([ADR-0320](../../adr/0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md))
 
-### The session's end
+## The session's end
 
 - **On Windows and macOS, it is never held back,** and the application is not asked: no `App::close_requested`. One that refused could
   be ended all the same, without its `stop`, its work lost.
@@ -60,10 +62,10 @@ session ends: a restart, a shutdown, a log-off. Its [layer](desktop.md), `uwui-w
   ([ADR-0270](../../adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md),
   [ADR-0320](../../adr/0320-m6d7c3-cut-in-three-a-windows-window-held-while-hidden-its-resume-told-at-once-its-sessions-end-never-held-back.md))
 
-## Decided, not built
+## Not built yet
 
 - **macOS's own notice of a wake** comes through the same door, at
-  [M6d.7d3](../../stage-6d.md#m6d7d3--macoss-keyboard-and-a-windows-life), after uwui's 1.0. Until then, a resume is told there at the
+  [M6d.7d3](../../plan/m6d.7d3.md), after uwui's 1.0. Until then, a resume is told there at the
   next turn that something else starts, and a wait armed before the sleep ends late by its length ([known debt](../../debt.md)).
   ([ADR-0315](../../adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md),
   [ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))

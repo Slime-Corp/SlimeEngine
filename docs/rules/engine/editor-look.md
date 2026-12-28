@@ -1,12 +1,15 @@
 # The editor's look and layouts
 
+Concerns: `crates/slime-editor/src/panels.rs`, `crates/slime-editor/src/panels`, `crates/uwui/src/look.rs`,
+`docs/mockups/editor`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 What the engine's editor looks like, and where a person's arrangement of its panels is kept. Today's look is `uwui::look`; the panels
 are in `slime-editor`, `panels.rs`, on [uwui's dock](../uwui/dock.md), where they move and close. A new look, *Carbon*, is
 decided and drawn, not built.
 
-## In force
-
-### Today's look
+## Today's look
 
 - **It serves the editor and the [dev overlay](dev-overlay.md),** and is built only with uwui's feature `editor-look`: a game without
   them carries nothing of it. ([ADR-0148](../../adr/0148-widgets.md))
@@ -24,7 +27,7 @@ decided and drawn, not built.
   keeps, so that nothing moves. ([ADR-0148](../../adr/0148-widgets.md),
   [ADR-0231](../../adr/0231-an-elements-own-style-written-in-code.md))
 
-### The panels
+## The panels
 
 - **Operations move, close and open a panel,** given by its key, as `hierarchy`: `view.move_panel`, `view.close_panel`,
   `view.open_panel`. People find these in the context menu of its tab, or of its bar when afloat.
@@ -32,7 +35,7 @@ decided and drawn, not built.
 - ***View* > *Panels* never closes a panel:** one behind another's tab would close as the person meant to show it.
   ([ADR-0174](../../adr/0174-layouts-kept-floating-panels-and-closed-panels.md))
 
-### The layout kept
+## The layout kept
 
 - **One file for each program, thus for each project,** in the user's state directory, never in the project's repository:
   `slime-editor/<program's name>.layout.kdl`. ([ADR-0155](../../adr/0155-the-editors-design.md),
@@ -59,11 +62,11 @@ decided and drawn, not built.
 - ***Reset layout* always works:** it shows the program's default, and writes it, but in the three cases above. It is
   [the person's alone](editor-program.md). ([ADR-0174](../../adr/0174-layouts-kept-floating-panels-and-closed-panels.md))
 
-## Decided, not built
+## Not built yet
 
-[M6d.11](../../stage-6d.md#m6d11--the-move) moves today's look out of uwui, into a crate of the engine's
+[M6d.11](../../plan/m6d.11b.md) moves today's look out of uwui, into a crate of the engine's
 ([ADR-0356](../../adr/0356-one-base-look-in-uwui-every-other-look-its-programs.md)). Then
-[M6c.L](../../stage-6c.md#m6cl--the-editors-look), with [the editor's port](following.md) onto uwui, builds what follows, unless a rule
+[M6c.L](../../plan/m6c.l.md), with [the editor's port](following.md) onto uwui, builds what follows, unless a rule
 says otherwise.
 
 ### Carbon
@@ -80,7 +83,7 @@ says otherwise.
   and faults. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
 - **Play colours its own controls, never the window.** The lit button, *Playing* or *Paused*, alone says in the bar that the game
   runs. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
-- **What differs from its prefab,** in [the inspector](editor-level.md) of [M6c.5f](../../stage-6c.md#m6c5f--the-inspector), has a
+- **What differs from its prefab,** in [the inspector](editor-level.md) of [M6c.5f](../../plan/m6c.5f.md), has a
   turquoise dot and a bold label. A button reverts it; *Revert* and *Apply* are in its label's menu, and at the inspector's head for
   the whole entity.
   ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
@@ -97,18 +100,18 @@ says otherwise.
   was, with its tabs. A cross in its head closes it, or its border dragged until it is almost shut; a button of the bar and a key
   open and close the foot, the right, and the agent's tile; a map in the bar shows every tile. The last tile stays. A tab still
   closes alone. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
-- **The sides keep their width, the foot its height; the view takes the rest,** by [lengths](../uwui/dock.md#decided-not-built) of the
+- **The sides keep their width, the foot its height; the view takes the rest,** by [lengths](../uwui/dock.md#not-built-yet) of the
   dock. A side never takes the view under 480 pixels: the agent's tile then opens as a tab. The default has three
-  [arrangements by width](../uwui/dock.md#decided-not-built): two columns at the right, one column, the agent as a tab.
+  [arrangements by width](../uwui/dock.md#not-built-yet): two columns at the right, one column, the agent as a tab.
   ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
-- **Named layouts,** at [M7.12](../../stage-7.md#the-last-part), keep which tiles are open, their places and their tabs, for a kind of
+- **Named layouts,** at [M7.12](../../plan/m7.12.md), keep which tiles are open, their places and their tabs, for a kind of
   work. The bar shows their names once there are two. The person makes, renames and removes their own; a project's
   default gives any number. Each is fitted, reset and set aside alone.
   ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
 - **The layout file changes once.** Its next version holds the named layouts, the default that each was made from, the one shown last,
   the lengths, the tiles closed. M6c.L brings it, with one layout in it: Stage 7 adds no version. The present file is read, and
   becomes the first. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
-- **The editor's bar** holds the menus and [Play's controls](editor-play.md) ([M6c.L](../../stage-6c.md#m6cl--the-editors-look)).
+- **The editor's bar** holds the menus and [Play's controls](editor-play.md) ([M6c.L](../../plan/m6c.l.md)).
   It is the window's too once uwui [lets a program fill its own](../uwui/frame-bar.md); until then there are two, and
   [the mark of agents](../uwui/agent-rights.md) stays where it is.
   ([ADR-0376](../../adr/0376-one-bar-for-the-window-and-its-program-the-mark-of-agents-folded-in-it.md))

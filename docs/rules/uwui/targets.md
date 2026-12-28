@@ -1,12 +1,14 @@
 # Targets: where an interface draws, its size, its input and its end
 
+Concerns: `crates/uwui/src/host.rs`, `crates/uwui/src/tree.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 A *target* is where uwui draws: a window, a part of its host's image, or a texture. An interface (`Ui`) is made of trees of
 elements, each from its *root*, stacked on one target or spread over several. The [host](host-api.md), the program that owns the
 windows, names the targets, gives them their size and their input, and removes them. Crate: `uwui`.
 
-## In force
-
-### Roots and targets
+## Roots and targets
 
 - **Each root names its target** as it is made (`RootSettings::on`); no default hides it. A target is not a surface of the GPU: a
   game's display and its menus share its window, and a root placed in the game's world has no window.
@@ -27,7 +29,7 @@ windows, names the targets, gives them their size and their input, and removes t
   ([ADR-0256](../../adr/0256-each-root-on-its-target-each-target-its-input-the-active-target-m6d5c3-cut-in-two.md),
   [ADR-0258](../../adr/0258-each-target-its-frame-and-its-time-a-change-asks-for-its-targets-frame.md))
 
-### The active target
+## The active target
 
 - **It is the one of the last key or button given,** or of the system's focus as it is given; `MAIN` until then. Neither the
   system's focus lost, nor a focus that the program gives an element, changes it.
@@ -44,7 +46,7 @@ windows, names the targets, gives them their size and their input, and removes t
   pointer keeps its place, and [the element in focus](input.md) its focus.
   ([ADR-0264](../../adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md))
 
-### Its size
+## Its size
 
 - **The host gives it** (`Ui::set_target_size`): the pixels of the image that it draws into, which may be smaller than the window,
   and the scale.
@@ -65,7 +67,7 @@ windows, names the targets, gives them their size and their input, and removes t
   [ADR-0326](../../adr/0326-uwuis-bar-in-a-frame-of-its-own-the-kinds-of-a-point-m6d7e2-cut-in-three.md),
   [ADR-0328](../../adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md))
 
-### Moving a root
+## Moving a root
 
 - **`Ui::set_root` moves a root to another target at once,** with the layers over it. What the old target's input held in them
   lets go first, as if that input had left: a button is released, a slider, a splitter or a part of a colour picker commits its
@@ -79,7 +81,7 @@ windows, names the targets, gives them their size and their input, and removes t
 - **A layer has no target of its own to set:** it follows the root that it opens over.
   ([ADR-0257](../../adr/0257-targets-known-from-their-first-root-a-moved-root-below-its-new-targets-modal-root.md))
 
-### Its frames
+## Its frames
 
 - **A frame is one target's** (`Ui::frame`). It styles, lays out, draws and moves on that target's roots alone; what changed on
   another waits for that one's frame. Two things run for all in any frame: layers closed or moved with what they open over, and
@@ -90,7 +92,7 @@ windows, names the targets, gives them their size and their input, and removes t
   time](time.md).
   ([ADR-0258](../../adr/0258-each-target-its-frame-and-its-time-a-change-asks-for-its-targets-frame.md))
 
-### Its end
+## Its end
 
 - **The host removes the target of a window that closes** (`Ui::remove_target`), once it has served its outputs. Its roots and
   their layers go, with all that uwui kept of it.
@@ -105,7 +107,7 @@ windows, names the targets, gives them their size and their input, and removes t
   counts from there.
   ([ADR-0361](../../adr/0361-an-application-without-a-window-on-macos-alone-its-usual-menus-the-systems-full-screen.md))
 
-## Decided, not built
+## Not built yet
 
 - **A root's own zoom,** a factor over its target's scale, as for a screen seen from a couch: it waits for its first use.
   ([ADR-0268](../../adr/0268-each-target-its-size-from-its-host-a-root-fills-it-stacked-roots-take-where-they-act.md))

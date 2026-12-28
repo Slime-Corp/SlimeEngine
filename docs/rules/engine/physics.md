@@ -1,11 +1,15 @@
 # Physics
 
+Concerns: `docs/minutes-of-play.md`, `games/hunnawood`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How bodies will fall, collide and carry each other: the library that the engine uses, what it writes itself, and what a
 game may ask. Nothing of it is built: today a game works out its own collisions. It comes in a crate of its own,
-`slime-physics`: first [the layer over the library](../../stage-7.md#m75a--the-layer-over-jolt), M7.5a, then
-[physics in a game](../../stage-7.md#what-follows-cut-when-it-begins), M7.8.
+`slime-physics`: first [the layer over the library](../../plan/m7.5a.md), M7.5a, then
+[physics in a game](../../plan/m7.6.md), M7.8.
 
-## Decided, not built
+## Not built yet
 
 ### The library
 
@@ -39,7 +43,7 @@ game may ask. Nothing of it is built: today a game works out its own collisions.
 
   ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
 - **The car is swept along its way, or checked at each of its sub-steps,** so that a wall stops it. In [the trial
-  of physics libraries](../../stage-7.md#m70b--the-trial), it entered one by 20 cm, where the quality bar lets nothing pass
+  of physics libraries](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m70b--the-trial), it entered one by 20 cm, where the quality bar lets nothing pass
   through a wall of 10 cm.
   ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
 
@@ -61,7 +65,7 @@ game may ask. Nothing of it is built: today a game works out its own collisions.
 
 ### Its figures
 
-- **They are in the [quality bar](../../ROADMAP.md#budgets).** M7.5a measures them again, and [may tighten one, never
+- **They are in the [quality bar](../../quality-bar.md#budgets).** M7.5a measures them again, and [may tighten one, never
   loosen it](promises.md#every-system). The trial held the count of bodies of the handheld tier alone: what is still missed
   is worked on, then put to the owner.
   ([ADR-0372](../../adr/0372-the-figures-of-physics-sound-and-animation-and-of-light-games.md))
@@ -69,5 +73,5 @@ game may ask. Nothing of it is built: today a game works out its own collisions.
 ## See also
 
 - [The task pool](tasks.md): physics' place among the systems of a step
-- [What a save holds](saves.md#decided-not-built): a loose body's place and speed
+- [What a save holds](saves.md#not-built-yet): a loose body's place and speed
 - [Characters](characters.md): the units, and what a surface is made of

@@ -119,7 +119,7 @@ that the editor has, and input actions that tester agents can drive.
 ## Consequences
 
 - [`ROADMAP.md`](../ROADMAP.md) holds Stage 6e, the splits, the exit criteria and the tracks;
-  [`PLAN.md`](../PLAN.md) the widened milestones of Stage 6d; [`stage-6c.md`](../stage-6c.md) what
+  [`PLAN.md`](../PLAN.md) the widened milestones of Stage 6d; [`stage-6c.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6c.md) what
   Stage 6c gains when it resumes.
 - The budget of 2 s from a game's change to it running again is debt until compiling's changes
   land.

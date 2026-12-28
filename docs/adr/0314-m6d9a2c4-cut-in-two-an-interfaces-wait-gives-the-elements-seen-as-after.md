@@ -13,7 +13,7 @@
 
 ## Context
 
-M6d.9a2c4, "The interface that waits" ([`stage-6d.md`](../stage-6d.md#m6d9a2c4a--the-library-that-waits-on-the-interface)),
+M6d.9a2c4, "The interface that waits" ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2c4a--the-library-that-waits-on-the-interface)),
 puts uwui's waits on elements
 ([ADR-0312](0312-waits-on-elements-kept-by-uwui-a-reader-for-waits-reads-what-a-condition-reads.md))
 on the wire as `interface/wait`, gives them an MCP tool, and holds them in the engine. ADR-0310

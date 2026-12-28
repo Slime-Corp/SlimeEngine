@@ -8,7 +8,7 @@
 
 ## Context
 
-M6d.7d, "macOS" ([`stage-6d.md`](../stage-6d.md#m6d7d--macos)), holds an AppKit window, its frames on
+M6d.7d, "macOS" ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7d--macos)), holds an AppKit window, its frames on
 the view's display link, the clock, the wake's notice, a CI job on macOS whose runner and scope it
 designs, and `uwui-channel` on macOS, whose folder
 [ADR-0321](0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)

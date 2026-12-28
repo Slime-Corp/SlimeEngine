@@ -21,7 +21,7 @@
 
 ## Context
 
-M6d.9a2's card ([`stage-6d.md`](../stage-6d.md#m6d9a2--uwuis-mcp-library-and-families)) asks
+M6d.9a2's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2--uwuis-mcp-library-and-families)) asks
 for uwui's MCP library on `rmcp`, its tools by families, the interface's among them; `slime-mcp`
 on it with the engine's families; one way of paging a list for every tool, `STALE` given to MCP's
 clients as −32602; an event of the interface's changes that an agent subscribes to; and, the

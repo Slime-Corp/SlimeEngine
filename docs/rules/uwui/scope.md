@@ -1,12 +1,14 @@
 # What uwui is, and what may enter it
 
+Concerns: `crates/uwui`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 uwui is the library that draws user interfaces: those of SlimeEngine's editor and games, and those of *applications*,
 programs that are neither. This page says where it stands beside them, what it may depend on, and what it takes in or leaves
 to them.
 
-## In force
-
-### What it is
+## What it is
 
 - **The base of every interface of the owner's projects.** One framework, one way to build an interface: an application
   builds its tree of elements, styles it and reads its actions as the editor does.
@@ -21,7 +23,7 @@ to them.
 - **It sends nothing over the network of its own accord, ever:** no telemetry.
   ([ADR-0190](../../adr/0190-uwuis-requirements.md))
 
-### Where it stands
+## Where it stands
 
 - **A host calls it.** uwui's *core*, the crate `uwui`, never owns the loop of events: the web drives its own, and Android
   its lifecycle. Its *host* runs it, through [an API made for it](host-api.md): [uwui's desktop host](desktop.md), in which
@@ -40,7 +42,7 @@ to them.
   [ADR-0180](../../adr/0180-one-canvas-and-the-frameworks-foundations.md))
 - **A project's logic never depends on uwui.** ([ADR-0181](../../adr/0181-uwuis-scope.md))
 
-### What may enter
+## What may enter
 
 - **Only a general need:** one that several kinds of applications have. It serves a game or the editor too, or costs them
   nothing. What serves one application alone stays in it, as do its services; what serves the engine alone [stays in the
@@ -55,7 +57,7 @@ to them.
 - **Each new target is a layer, a host or a crate of its own:** none weighs on the core. It brings its CI, and its checks by
   hand on its platform. ([ADR-0190](../../adr/0190-uwuis-requirements.md))
 
-### The core and the rest
+## The core and the rest
 
 - **The core holds what every application uses, and what may never be missing:** the tree, layout, styles and themes, text,
   focus, every kind of input, shortcuts, motion, accessibility, what agents read and do, and, once built, [what runs the
@@ -66,15 +68,15 @@ to them.
   it. ([ADR-0190](../../adr/0190-uwuis-requirements.md))
 - **Tools of development are absent from a build that ships:** `uwui-mcp`, the server of tools for AI agents, and, once
   built, the reloading of code and files and the live inspector. Whether a shipped program answers agents is [each
-  application's choice](actions.md). ([ADR-0190](../../adr/0190-uwuis-requirements.md),
+  application's choice](../../adr/README.md#topics-without-a-page). ([ADR-0190](../../adr/0190-uwuis-requirements.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 
-## Decided, not built
+## Not built yet
 
 ### The parts beside the core
 
 - **The library of components becomes a crate apart from the core,** which an application has by default. Until then, uwui's
-  components are in the crate `uwui`; [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned) says when they leave it.
+  components are in the crate `uwui`; [M6d.10b](../../plan/m6d.10b.md) says when they leave it.
   ([ADR-0190](../../adr/0190-uwuis-requirements.md))
 - **An application also has by default** the GPU's drawing, its platform's host and the crash report, which exist, and, to
   come: uwui's [look and its densities](themes.md), the common images, translation, its settings, its window's state, a

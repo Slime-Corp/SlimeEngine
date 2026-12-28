@@ -1,11 +1,14 @@
 # The editor: its program, its window and its operations
 
+Concerns: `crates/slime-editor/src/program.rs`, `crates/slime-editor/src/session.rs`,
+`crates/slime-editor/src/window.rs`, `crates/slime-editor/src/window`, `crates/slime-editor/src/operation.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How the editor is built, how its window and agents reach the level, and what an action added to it must say. How a change is made
 and undone is on [the core's page](editor-core.md); what a user does in a level, on [its own](editor-level.md).
 
-## In force
-
-### The program
+## The program
 
 - **One crate, `slime-editor`,** holds the core, the window, the viewport and Play, as modules, until Stage 8's plugins show where
   to cut it. It uses the engine's public API alone, as a game does.
@@ -22,7 +25,7 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
 - **`slime-editor` names no type of a game.** It reaches a game's components through [reflection](reflection.md) alone, so that it
   serves every game. ([ADR-0110](../../adr/0110-how-the-editor-runs-a-games-code.md))
 
-### The window and the core
+## The window and the core
 
 - **The window reads the core in a value that they share,** which the core writes: what is selected, the history, the steps not
   yet written to the level's files, Play's state. It is the one exception to the rule that [a presentation reads the world alone](simulation.md): this
@@ -33,10 +36,10 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
   [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md),
   [ADR-0267](../../adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md))
 
-### Operations
+## Operations
 
 - **What the menus, the shortcuts, the palette, the toolbar and agents run is an *operation*,** by its name, `file.save`. One
-  table, in the core, holds them all (`Operation`), each declared as [an action of uwui](../uwui/actions.md) is. So a new one
+  table, in the core, holds them all (`Operation`), each declared as [an action of uwui](../../adr/README.md#topics-without-a-page) is. So a new one
   reaches agents without a new tool.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md),
   [ADR-0382](../../adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md))
@@ -67,7 +70,7 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
   ([ADR-0333](../../adr/0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 
-### Opening and quitting
+## Opening and quitting
 
 - **An agent never meets a dialog of the system.** Opening, saving and importing take a path, which a dialog only fills in for a
   person. A program that a tool started shows none: *Open a level…* then waits for the path typed. It waits so too when no
@@ -81,12 +84,12 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
   of the one open.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))
 
-## Decided, not built
+## Not built yet
 
 - **Texts through tables of translation,** so that a translation stays possible, from Stage 6c's next panels on, which wait for
   [the editor's port](following.md). The editor speaks English alone; until then, its texts are plain strings.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
-- **A level saved under another name,** at [M6c.6](../../stage-6c.md#m6c6--levels-of-several-files-and-links), gets an asset ID
+- **A level saved under another name,** at [M6c.6](../../plan/m6c.6a2b.md), gets an asset ID
   and identities of its own. ([ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))
 - **A game's own editing tools,** an inspector or a handle in the view, come with
   [Stage 8](../../ROADMAP.md#stage-8--extensibility--09)'s plugins. A game's types exported as data wait for their first user:
@@ -101,7 +104,7 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 - **At [Stage 11](../../ROADMAP.md#stage-11--production-readiness--014-then-10), several people and agents in one level at once,**
   each seeing the others' changes as they are made, on the editor's commands and journal; and Git, with LFS for large files: the
-  state of files, their history, levels merged by [the merge tool](scenes.md#decided-not-built). Lore and Perforce come later, as
+  state of files, their history, levels merged by [the merge tool](scenes.md#not-built-yet). Lore and Perforce come later, as
   optional crates. ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 
 ## See also

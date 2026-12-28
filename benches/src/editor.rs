@@ -299,13 +299,13 @@ fn waits_read(
 }
 
 /// The editor's window at the high tier's screen, 3840 × 2160, in logical pixels at scale 2
-/// (`docs/ROADMAP.md`, section 4).
+/// (`docs/quality-bar.md`).
 const SCREEN: [u32; 2] = [1920, 1080];
 const SCALE: f32 = 2.0;
 
 /// How many times the cost of the editor's interface may grow from a level of 10 000 entities to
-/// one of 100 000: the quality bar's ratio of the editor's interface (`docs/ROADMAP.md`, section
-/// 4), which `--counters` checks.
+/// one of 100 000: the quality bar's ratio of the editor's interface (`docs/quality-bar.md`),
+/// which `--counters` checks.
 const AT_100K: f64 = 1.5;
 
 /// The editor's whole interface on *Hunna Wood*'s zone, cooked in `target/cooked/hunnawood`, as

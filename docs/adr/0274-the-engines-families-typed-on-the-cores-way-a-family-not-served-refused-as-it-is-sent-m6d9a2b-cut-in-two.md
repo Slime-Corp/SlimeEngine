@@ -9,7 +9,7 @@
 
 ## Context
 
-M6d.9a2b's card ([`stage-6d.md`](../stage-6d.md#m6d9a2b--the-engine-on-the-library)) moves
+M6d.9a2b's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2b--the-engine-on-the-library)) moves
 `slime-mcp`'s every tool onto uwui's MCP library, `uwui-mcp`. It asks for the families `play`,
 `world` and `editing` as the library's; a tool of a family not served refused in the server's
 words; the played game reached by the interface's tools; a call cancelled while an edit waits for a

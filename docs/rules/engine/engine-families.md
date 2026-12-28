@@ -1,15 +1,17 @@
 # What an agent asks of a game, its world and the editor
 
+Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What a tool, for an agent, a test or the editor, can ask of a running program through the
 [development channel](engine-channel.md). The requests come by *family*: `play` is the run, its time, keys, images, reports,
 log and saves; `world`, its entities; `editing`, an editor's level. These three are the engine's, in `slime-channel`: the
 documentation of `Request` and `Edit` says what each request does. Two more are uwui's: `interface`,
 [what an agent sees of an interface](../uwui/agent-interface.md), and `actions`,
-[the actions that a program declares](../uwui/actions.md).
+[the actions that a program declares](../../adr/README.md#topics-without-a-page).
 
-## In force
-
-### Every request
+## Every request
 
 - **One protocol, uwui's.** The engine adds its families to uwui's core for agents, and `slime-channel` carries uwui's beside
   them: no second channel. ([ADR-0218](../../adr/0218-one-core-for-agents-in-uwui.md),
@@ -27,9 +29,9 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
 - **It is sorted too in `slime-app`,** by two functions of `channel.rs`: `changes_an_editor`, for what waits while a person
   drags in an editor, and `asks_a_frame`, for what a run at rest shows only in a frame more.
   ([ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md),
-  [M6d.9b2](../../stage-6d.md#m6d9b2--agents-run-the-declared-actions))
+  [M6d.9b2](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9b2--agents-run-the-declared-actions))
 
-### The run: `play`
+## The run: `play`
 
 - **Steps are asked while game time is paused,** and answered once all have run. If game time runs again first, those left
   are dropped and the request fails. A cancel takes none back. ([ADR-0122](../../adr/0122-the-development-channel.md),
@@ -51,7 +53,7 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
 - **A save and a load are the game's own,** as it saves for its player (`Simulation::save`, `Simulation::load`), with a file
   that the tool names. Without them, a game refuses both. ([ADR-0125](../../adr/0125-saves-per-scene.md))
 
-### The world: `world`
+## The world: `world`
 
 - **A tool changes the world by commands,** the same as the editor's and the dev overlay's: a part of a component set, or
   commands given as text. ([ADR-0122](../../adr/0122-the-development-channel.md),
@@ -64,7 +66,7 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
 - **In an editor, each command is a step of its history,** which undoes. ([ADR-0134](../../adr/0134-the-editors-core.md),
   [ADR-0165](../../adr/0165-editing-while-playing.md))
 
-### An editor: `editing`
+## An editor: `editing`
 
 - **What only an editor answers is a trait of its own,** `Editing`, which `slime_app::run_editor` runs. A game, which `run`
   runs, refuses it.
@@ -78,13 +80,13 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md),
   [ADR-0377](../../adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md))
 
-## Decided, not built
+## Not built yet
 
-- **More ways to play, at Stage 7** ([M7.15](../../stage-7.md#the-last-part)): an agent sends the mouse, a gamepad and text,
+- **More ways to play, at Stage 7** ([M7.15](../../plan/m7.12.md)): an agent sends the mouse, a gamepad and text,
   records images in sequence and sound, and reads a trace. Until then, it sends keys, and uses an interface by its elements.
   ([ADR-0349](../../adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md))
 - **The same run played again:** a game played without a window, from a seed, then again exactly the same.
-  [Recordings](simulation.md) bring it, at [M7.2b3](../../stage-7.md#m72b3--recordings).
+  [Recordings](simulation.md) bring it, at [M7.2b3](../../plan/m7.2b3.md).
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 
 ## See also

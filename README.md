@@ -8,7 +8,7 @@ SlimeEngine is a general-purpose, modular game engine written in Rust, its sourc
 be a complete platform (runtime, asset pipeline, native editor and SDK) for linear narrative
 games first, then open-world games, then large online worlds.
 It is free until a game earns 1 M$, with a royalty above, and made first for a small team helped by AI agents;
-[`docs/ROADMAP.md`](docs/ROADMAP.md#1-vision) says whom it is for and when it opens.
+[`docs/ROADMAP.md`](docs/ROADMAP.md#vision) says whom it is for and when it opens.
 
 ## Status
 
@@ -16,14 +16,8 @@ Pre-alpha. The roadmap is cut into *stages*, each ending with a release, and a s
 *milestones*, each a change that is checked whole.
 
 - Latest release: 0.6, tag `v0.6.0`, which closed Stage 6b, the engine's interface.
-- In progress on `main`: Stage 6d, in which uwui, the engine's UI framework, leaves for
-  [its own repository](https://github.com/Slime-Corp/uwui). [`docs/PLAN.md`](docs/PLAN.md) says
-  where it stands.
-- Beside it: Stage 7, the runtime's systems, at its design
-  ([`docs/stage-7.md`](docs/stage-7.md)); and what is left of Stage 6c, the editor, to be released
-  as 0.7 with Stage 6d ([`docs/stage-6c.md`](docs/stage-6c.md)).
-- The finished stages: [`docs/history.md`](docs/history.md). What comes next:
-  [`docs/ROADMAP.md`](docs/ROADMAP.md).
+- In progress on `main`: Stage 6d, in which uwui, the engine's UI framework, leaves for [its own repository](https://github.com/Slime-Corp/uwui); then Stage 7, the
+  runtime's systems, and what is left of Stage 6c, the editor. [`docs/PLAN.md`](docs/PLAN.md) says where the work stands, [`docs/ROADMAP.md`](docs/ROADMAP.md) what comes next.
 
 What `main` does today, on Linux (Wayland or X11) and Windows, on x86_64; the editor's window and
 docking came after 0.6, as [`CHANGELOG.md`](CHANGELOG.md) says:
@@ -137,7 +131,7 @@ codegen-units = 1
 
 - `slime-app` runs the game: its rules as a `Simulation`, what the player sees as a `Presentation`.
   `slime-sim` runs the rules alone, without a window or a GPU in its build, as a server or a test
-  does. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#crates) gives each crate's role, and each
+  does. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) gives the crates' roles, and each
   crate's README its entry points. The cooker cooks a game's source assets before it runs, as
   [`games/hunnawood`](games/hunnawood/README.md) shows. [`examples/`](examples/README.md) holds
   programs to start from: `world` draws a world, `scene` drives the renderer by hand.
@@ -165,8 +159,8 @@ are in [`docs/debt.md`](docs/debt.md).
 
 - No audio, physics or animation.
 - Screen readers read the examples' interfaces; games leave them out until Stage 7, runtime systems.
-- The editor is not finished: [`docs/stage-6c.md`](docs/stage-6c.md) lists what Stage 6c still
-  brings, the inspector among it.
+- The editor is not finished: [`docs/ROADMAP.md`](docs/ROADMAP.md#stage-6c--the-editor--07) lists
+  what Stage 6c still brings, the inspector among it.
 - The engine's importers read glTF scenes, scene files, PNG and JPEG images and the interface's
   documents only; a game adds its own for its kinds of assets. A scene is loaded whole.
 - *Hunna Wood* keeps one run, in one file, and refuses the saves of the versions before 0.5.
@@ -186,14 +180,12 @@ are in [`docs/debt.md`](docs/debt.md).
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to set up the environment, check a change and submit it. |
 | [`SECURITY.md`](SECURITY.md) | How to report a vulnerability privately, and what is supported. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Direction, order of the stages and their exit criteria. An overview, not a commitment. |
-| [`docs/PLAN.md`](docs/PLAN.md) | The current stage's status, the milestone in progress and the checks by hand. |
-| [`docs/stage-6d.md`](docs/stage-6d.md) | Stage 6d's whole plan while it is in progress: its rules and each milestone in full. |
-| [`docs/stage-7.md`](docs/stage-7.md) | Stage 7's plan: its order, its rules and its milestones. |
+| [`docs/PLAN.md`](docs/PLAN.md) | What is in progress, and what follows, in order; `docs/plan/` holds a file for each milestone to come. |
+| [`docs/rules/`](docs/rules/README.md) | The rules in force, a page for each topic: what a change must respect, and why. |
+| [`docs/quality-bar.md`](docs/quality-bar.md) | What the engine is weighed against: budgets, and their latest measures. |
 | [`docs/debt.md`](docs/debt.md) | The known debt still open: what is missing or wrong, why it stayed, and where it is followed. |
-| [`docs/history.md`](docs/history.md) | The finished stages, a few lines each, with their versions and ADRs. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | The crates, their roles, how they depend on each other, and where to start reading the code. |
-| [`docs/adr/`](docs/adr/README.md) | Every architecture decision, with its context and the alternatives rejected. |
-| [`docs/glossary.md`](docs/glossary.md) | Terms the project defines. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | One page: the parts, how they depend on each other, the main flows, where to start reading. |
+| [`docs/adr/`](docs/adr/README.md) | History: the decisions taken until 2026-12-28, with their context and the alternatives rejected. |
 | [`docs/dependencies.md`](docs/dependencies.md) | Every third-party dependency and tool, and why it is used. |
 | [`docs/measurements.md`](docs/measurements.md) | What the build and the benchmarks measured, milestone after milestone. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Notable changes, per release. |

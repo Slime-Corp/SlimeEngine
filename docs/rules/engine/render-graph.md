@@ -1,14 +1,14 @@
 # The render graph: passes ordered and submitted
 
+Concerns: `crates/slime-render/src/graph.rs`
+
 How `slime-render` orders the steps of a frame's drawing and sends them to the GPU, and where a client, an editor or a
 tool, adds its own drawings.
 
 A *pass* is one such step: it draws into images, its *targets*, and may read others. The *graph* is the list of a
 frame's passes, each with the targets that it draws into and reads; the order follows from them.
 
-## In force
-
-### The graph
+## The graph
 
 - **It is private to the renderer,** the module `graph.rs` of `slime-render`. A program that draws with `slime-gfx`
   orders its passes itself. ([ADR-0041](../../adr/0041-render-graph.md))
@@ -34,7 +34,7 @@ frame's passes, each with the targets that it draws into and reads; the order fo
   that an earlier one drew into, or reads the one that it draws into; no pass uses a transient target, or two have one
   name; passes wait for each other in a circle. ([ADR-0041](../../adr/0041-render-graph.md))
 
-### What it costs
+## What it costs
 
 - **The graph is made again only when the frame's shape changes:** the size of its targets, its anti-aliasing, a pass
   that starts or stops. Any other frame walks the passes already ordered. ([ADR-0041](../../adr/0041-render-graph.md),
@@ -48,7 +48,7 @@ frame's passes, each with the targets that it draws into and reads; the order fo
 - **One timer for each submission,** never one for each pass, which would cost as much as the submissions spared. The
   statistics give one time for each kind of pass. ([ADR-0041](../../adr/0041-render-graph.md))
 
-### What a client adds
+## What a client adds
 
 - **A client gives data, never passes:** with each view, lines, instances and an outline (`Drawings`), which the
   renderer draws with its own pipelines. The formats, the samples and the scale of light stay private to the renderer.
@@ -64,7 +64,7 @@ frame's passes, each with the targets that it draws into and reads; the order fo
   the editor](editor-drawing.md) says what each may hold.
   ([ADR-0115](../../adr/0115-what-the-gpu-layer-gives-the-editor.md))
 
-## Decided, not built
+## Not built yet
 
 - **A graph open to games,** in Stage 9a's first milestone: passes that a game registers; buffers and compute shaders in
   the graph; a size drawn apart from the size shown; targets kept from one frame to the next. Its model of resources

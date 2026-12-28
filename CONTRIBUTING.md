@@ -1,16 +1,14 @@
 # Contributing to SlimeEngine
 
-This guide explains how to set up a development environment, check a change and submit it. The
-rules themselves are in [`AGENTS.md`](AGENTS.md). That file is written for AI agents, which do
-most of the development, but its rules on scope, architecture, code, documentation and commits
-apply to every contributor.
+This guide explains how to set up a development environment, check a change and submit it. The rules of the project are in [`AGENTS.md`](AGENTS.md), written for AI agents, which do most of
+the development, but binding for every contributor, and on the [pages of rules](docs/rules/README.md), one for each topic.
 
 ## Before you start
 
 - [`docs/PLAN.md`](docs/PLAN.md) says which stage and milestone are in progress. Work outside the
   current milestone is discussed with the project owner before it starts.
-- [`docs/adr/`](docs/adr/README.md) holds the decisions already made. Do not re-decide them; if
-  one no longer fits, propose a new ADR that supersedes it.
+- `scripts/rules.py <path>` names the [pages of rules](docs/rules/README.md) that concern a file: read them before changing it. A rule that no longer fits is changed on its page,
+  [as it says](docs/rules/README.md#changing-a-rule); one marked `(owner)` waits for the owner.
 
 ## Development environment
 
@@ -156,10 +154,7 @@ scripts/screen-reader-check.sh application <the application example's program>  
 cargo run --quiet -p slime-mcp                            # the engine's MCP server, through which an agent drives a game (crates/slime-mcp/README.md)
 ```
 
-`scripts/check.sh lint`, `headless`, `windowed`, `game`, `gles` and `web` run one of its six parts,
-as CI's six Linux jobs do ([Checks](#checks)); `scripts/check.sh docs` checks the links between
-Markdown files and the lengths of `AGENTS.md` and `docs/PLAN.md` alone, without the development
-shell, as CI's `docs` workflow does.
+`scripts/check.sh --fast` is the short check of each commit, and `scripts/check.sh <part>` runs one part of the whole: see [Checks](#checks).
 
 ### GPU
 
@@ -498,7 +493,7 @@ scripts/measure.sh "<milestone>, <GPU>" >> docs/measurements.md
 ```
 
 [`scripts/compile-times.sh`](scripts/compile-times.sh) times the steps of compiling that the
-quality bar's budgets name ([`docs/ROADMAP.md`](docs/ROADMAP.md#budgets)), at each milestone: the
+quality bar's budgets name ([`docs/ROADMAP.md`](docs/quality-bar.md#budgets)), at each milestone: the
 workspace from nothing, a function's body changed in a game or an engine crate and built for an
 editor and the game that its Play builds, a public function added, a game built for shipping. It
 builds a copy of the working tree, prints a table of medians and ranges with the crates that each
@@ -520,7 +515,7 @@ scripts/frame-pacing.py trace.json
 
 The same trace holds, on a track of its own, the interval from each input that a person gives the
 window to the present of the image after it, which `scripts/frame-pacing.py` reads too, in frames
-of the editor's budget of [input to present](docs/ROADMAP.md#budgets), or of a game's with
+of the editor's budget of [input to present](docs/quality-bar.md#budgets), or of a game's with
 `--frame <milliseconds>` ([ADR-0189](docs/adr/0189-first-measures-of-time.md)).
 [`scripts/input-to-present.sh`](scripts/input-to-present.sh) measures it for the editor and the
 game in a headless Yuna whose output refreshes at 240 Hz, `scripts/compositor-input.py` giving them a
@@ -537,7 +532,7 @@ scripts/frame-pacing.py editor.json
 ```
 
 [`scripts/start-times.sh`](scripts/start-times.sh) times the warm starts that the
-[quality bar](docs/ROADMAP.md#4-quality-bar) budgets: the editor on the yard and the game's editor
+[quality bar](docs/quality-bar.md) budgets: the editor on the yard and the game's editor
 on its zone, to their first image presented and to their level drawn whole, and *Hunna Wood* to its
 zone drawn. `hyperfine` times each process whole and its launch alone, after three runs that fill
 the system's caches; the programs' logs give the times since the engine's start
@@ -604,188 +599,44 @@ cargo build --profile debugging
 
 ## Checks
 
-One script runs every automated check, exactly as CI does:
+One script runs every automated check, and CI runs it unchanged:
 
 ```sh
-nix develop -c scripts/check.sh
+nix develop -c scripts/check.sh --fast   # while working, before each commit
+nix develop -c scripts/check.sh          # everything, before a merge
 ```
-[`scripts/check.sh`](scripts/check.sh) runs rustfmt, clippy with warnings as errors, the build and
-tests of every target, the renderer's and the world's tests again with glam's assertions on
-(`--features glam/debug-glam-assert`, which a game that turns them on also turns on in the engine),
-with `slime-app`'s `gles` feature, clippy for Linux and Windows, then the tests of its bridge that
-draws uwui again on a device of WebGL2's limits, the canvas reading its items from a texture, on
-lavapipe and on Mesa's OpenGL ES 3.0 on the CPU, its images compared with lavapipe's
-([ADR-0247](docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)),
-with `uwui-render`'s `vulkan` feature, clippy for Linux and Windows, then its canvas and its display
-lists drawn with Vulkan, compared with the reference images and heard by Vulkan's validation layer,
-as are the tests of `uwui-desktop`'s device and swap chains, which Vulkan makes on Linux,
-with `uwui-render`'s `d3d12` feature, clippy for Linux and Windows and rustdoc for Windows, with its
-`metal` feature, clippy for Linux and macOS, rustdoc for macOS, and a test that the shader kept for
-Metal is still what naga writes from the crate's own, with its `webgpu` feature, clippy for Linux and
-the web and rustdoc for the web, then its canvas and its display lists drawn by the browser's WebGPU,
-in a Chromium without a screen
-([ADR-0400](docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)),
-rustdoc with warnings as errors, once more for `uwui` with its feature `editor-look`,
-`cargo deny --locked check` (dependency licenses, security advisories and sources; it downloads the
-advisory database, so it needs network access), the list of the sample game's source assets
-(`scripts/fetch-assets.sh`), `slime-cook check` (every source asset has a metadata file of its own,
-[ADR-0069](docs/adr/0069-the-asset-pipeline.md)), the sample's assets cooked twice from empty
-directories and their bytes compared, then a third time, which must cook nothing, the sample game's
-zone fetched and cooked, the tests that read it, *Hunna Wood*'s editor's included
-(`cargo test -p hunnawood -p hunnawood-editor -- --ignored`), and an agent's session through the MCP
-server that edits a copy of the zone with that editor, the samples with no display server
-available, the `editor` example's window drawn into an image, and an agent's session that edits a
-copy of the examples' yard with the `editor` example run without its window, the windowed samples,
-the `interface` example's interface used by an agent's session through the MCP server, which
-presses a button that changes its world and gives a field a value, and read and used through AT-SPI
-as a screen reader does, as is `uwui-desktop`'s `application` (`scripts/screen-reader-check.sh`,
-[ADR-0147](docs/adr/0147-the-screen-readers-check-in-ci.md)), the `widgets` example drawn into an
-image, run in a window and its widgets, menus, list to choose from and floating panel each used by
-an agent's session through the MCP server ([ADR-0148](docs/adr/0148-widgets.md),
-[ADR-0150](docs/adr/0150-layers.md)), the `editor` example's window used by an agent's session
-through the MCP server, its operations run by name, its menu and its palette, a row of its
-hierarchy dropped before another, an entity picked in its viewport, then locked and hidden by its
-row's buttons, its second viewport captured, a panel moved to another region and a border between
-two dragged, which must then be at rest, a panel floating, none of its threads waking in 10 s, then
-its level played in the `world` example, whose interface the agent reaches while it drives the
-game ([ADR-0156](docs/adr/0156-the-editors-window-and-its-operations.md),
-[ADR-0185](docs/adr/0185-rest-checked-in-ci.md),
-[ADR-0159](docs/adr/0159-picking-and-the-selection.md),
-[ADR-0160](docs/adr/0160-two-viewports-and-blenders-way.md),
-[ADR-0169](docs/adr/0169-the-eye-and-the-lock.md), [ADR-0172](docs/adr/0172-regions-of-tabs.md)),
-the `editor` example's start, its log saying when it presented its first image, in a run that quits
-after it, and when it drew its level whole, in a run stopped then
-([ADR-0189](docs/adr/0189-first-measures-of-time.md)), uwui's desktop host's `application`
-example, at rest after its start and ended by SIGTERM through its closing
-([ADR-0271](docs/adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md)), its
-device and its surface lost, while its window changes its size too, and its window moved between outputs
-of different scales, with Vulkan's validation layer, the `world` example's two views captured,
-the map's normals shown, its reports read and an entity
-picked at a pixel, by an agent's session through the MCP server, the benchmarks' counters, which
-must equal those that `benches/counters.txt` records, and their ratios of times, each within its
-budget, in a debug build on lavapipe ([ADR-0186](docs/adr/0186-counters-and-ratios-in-ci.md)), the `scene` example on a copy of
-the cooked sample with one byte changed, which must end with an error and not a panic, the game (its
-new runs, one that loses its GPU device after its first frame and must go on, one resumed from a
-copy of its save fixture, and one driven by an agent's session through the MCP server, which must
-be at rest while paused, then minimized, its game time running
-([ADR-0187](docs/adr/0187-a-hidden-window-at-rest.md)), their saves kept apart from the user's) and the windowed lifecycle test
-inside a headless Yuna compositor of its own, at 240 Hz (and that test's resize and oversize
-scenarios in a second one, whose windows float, its output turned from scale 1 to 2 through
-`yuna msg`), the game
-built for
-shipping, which must hold neither the development channel, the dev overlay nor uwui's answers to
-agents, each detector first finding what it looks for in the game's default build
-([ADR-0152](docs/adr/0152-the-dev-overlay-on-the-engines-interface.md),
-[ADR-0259](docs/adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md)), the game, which must hold
-no adapter for screen readers ([ADR-0146](docs/adr/0146-screen-readers.md)), no code but
-`slime-app`'s bridge and the engine's tests that opens `slime-gfx`'s door to wgpu, or names the
-parts of its canvas that `uwui-render` lends to that bridge, and no engine crate
-but `slime-color` among `uwui-render`'s dependencies
-([ADR-0244](docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)), no wgpu in the
-tree nor in the sources of uwui's crates, tests and examples included, on Linux, Windows, macOS nor
-the web, no crate of the engine nor of its games that depends on wgpu but `slime-gfx`, no compiler of
-shaders, naga, in an application on uwui, nor built for it where its shaders are kept compiled, no GL
-backend of wgpu in the workspace's tree but through `slime-app`'s `gles` feature, no web-sys in
-`uwui-render`'s tree for the web, no wgpu, windowing library, uwui nor `slime-input` in the trees of the
-engine's data layer, from `slime-files` to `slime-world`, and of the simulation's host, `slime-sim`
-([ADR-0297](docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md)), no engine crate but
-`slime-color` and `slime-input` in uwui's desktop host's tree, no crate of the workspace that
-depends on that host, and no windowing library in `uwui`'s tree
-([ADR-0226](docs/adr/0226-an-application-started-in-one-call-each-root-given-its-look.md)), each kept
-copy of a family's version holding, in the working tree, what it held when it was added
-([ADR-0308](docs/adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md)), `lychee` (links
-between Markdown files), and the lengths of the two files that every agent reads at each
-session's start: `AGENTS.md`, at most 1,500 words, and `docs/PLAN.md`, at most 2,000; what does
-not fit goes to its home ([`AGENTS.md`](AGENTS.md#one-home-per-fact)).
-[Commands](#commands) lists the individual commands, to run only one of them.
 
-The script also runs clippy for the Windows target, which catches code that does not compile on
-Windows without a Windows machine.
+**`--fast`** formats, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
+within two minutes once the workspace is built. It ends by naming what it left out: a change is ready to merge only once the whole script passed.
 
-In CI's headless job alone, where `UWUI_TEST_SETS_CLOCK=1`, it also sets the runner's clock to the
-time it shows through `sudo`, so that the kernel cancels the desktop host's notice of a resume as a
-resume does
-([ADR-0315](docs/adr/0315-a-resume-told-by-the-kernels-own-notice-and-given-to-the-program-as-an-action.md)).
-Never set that variable on your own machine.
+Without an argument, [`scripts/check.sh`](scripts/check.sh) runs six parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
+script's comments say what each step checks, and why.
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `main`, every
-pull request, and every Monday at 06:17 UTC on `main`, without a push, but a push or a pull request
-that changes Markdown files outside `crates/` alone: the `docs` workflow
-([`.github/workflows/docs.yml`](.github/workflows/docs.yml)) then checks their links with lychee,
-the ADRs' index, the changelog's fragments and the lengths of the files that every session reads,
-in a minute or so ([ADR-0188](docs/adr/0188-a-light-check-for-documentation.md)). The
-crates' READMEs are their rustdoc, whose code runs as tests: a change of them runs CI whole. The
-weekly run runs CI whole: a project at rest still
-learns of new advisories against its dependencies (`cargo deny`) and of changes to CI's
-environment. A push during the weekly run supersedes it, as it supersedes any run of its branch.
-GitHub turns the weekly run off after 60 days without activity in a public repository; a click in
-the repository's Actions tab turns it on again. Six Linux jobs run the same script side by side, each one of its six parts
-([ADR-0123](docs/adr/0123-the-linux-checks-in-two-jobs.md),
-[ADR-0155](docs/adr/0155-the-editors-design.md),
-[ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)): `scripts/check.sh lint`,
-the checks that read the code without running it, formatting, clippy for Linux, for
-Windows and, on uwui's crates, for macOS, rustdoc, the dependencies and the documentation's links, `scripts/check.sh headless`, the build,
-the tests and every run that needs neither a compositor nor the sample game's zone,
-`scripts/check.sh windowed`, the examples and
-the windowed lifecycle test run in headless Yuna compositors, which cooks first what they draw,
-and `scripts/check.sh game`,
-everything that reads the sample game's zone, which it fetches and cooks first: the tests that read
-it, the agent's session with its editor, the benchmarks' counters, and the game's runs in a headless
-Yuna compositor, `scripts/check.sh gles`, the engine's drawing of uwui on wgpu's GL backend, and
-`scripts/check.sh web`, `uwui-render` with the browser's WebGPU, which enters the shell of the
-browser, `nix develop .#web`, by itself; without an argument, the script runs the six, one after the
-other. Six Windows jobs run beside them
-([ADR-0104](docs/adr/0104-the-build-ci-and-measurements.md),
-[ADR-0228](docs/adr/0228-ci-split-again-each-job-within-20-minutes.md)). Five are the parts of
-`windows`: `windows (tests)` runs the workspace's tests but the renderer's and uwui's desktop
-host's, then the headless samples; `windows (render)` runs the renderer's tests, and those of uwui's canvas and display lists
-drawn with Direct3D 12, under Direct3D's debug layer, and compared with the reference images;
-`windows (game)` fetches and cooks the sample
-game's zone and runs the tests that read it; `windows (host)` runs the unit tests of uwui's desktop host,
-which draws with Direct3D 12, builds its examples
-and runs `uwui-desktop`'s `windows` test on the runner's desktop, at rest, under the mouse that
-`SendInput` moves, resized, closed, its device lost, with several windows, one dragged, and with an agent
-attached by a click, the debug layers of Direct3D and DXGI heard in all but the blank window,
-which keeps no log
-([ADR-0317](docs/adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
-[ADR-0325](docs/adr/0325-several-windows-on-windows-the-runs-state-apart-a-window-of-messages-a-signal-per-display.md));
-`windows (times)` runs that test's part of the images' times on `windows-2022`, where DXGI tells them,
-which the `windows-2025` of the others does not
-([ADR-0341](docs/adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md)).
-They run the tests with `--nocapture`, so that the log
-shows what the image tests, the GPU timing test and the multi-pass test measured on WARP, the
-renderer's shaders made again and the device's limits, and one at a time (`--test-threads=1`):
-WARP's shader compiler crashes the process, now and then, when several threads compile shaders at
-once. They do not stop at the first test program that fails, and when a step fails, each publishes
-the images that the failing image tests rendered on WARP, and the programs of the canvas's shader
-where they differ from those kept, as an artifact named `image-test-failures-windows-<part>`. The sixth, `windows-release`, runs clippy, builds in release and runs the headless samples, and publishes the
-`hello`, `headless`, `window`, `offscreen`, `interface`, `widgets`, `scene`, `world` and `application` examples and
-the `hunnawood` game built for Windows, with the sample cooked for `scene` and `world`, the zone
-cooked for the game and `scripts/windows-host-times.ps1`, as an artifact named `slime-examples-windows`, to run by hand on a Windows
-machine. Two macOS jobs run beside them, on hosted Macs whose GPU is paravirtual, of macOS 26, and of
-macOS 15 in the weekly run. `macos` runs the tests of uwui's crates but `uwui-render`, its desktop host with
-its channel for agents among them, then the host's example in a window. `macos-metal` runs `uwui-render`'s: its
-canvas and display lists drawn with Metal, under Metal's validation, and compared with the reference images;
-then the desktop host's that draw, again under that validation, and its example in a window
-as its device and its surface are lost; then the shader kept for Metal, which Apple's compiler writes again to
-the same bytes
-([ADR-0338](docs/adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md),
-[ADR-0342](docs/adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md)).
-A smaller one, `macos-intel`, draws `uwui-render`'s canvas and display lists, and the desktop host's images
-without a window, with Metal on a hosted Mac with Intel's processor, of macOS 15, under Metal's
-validation of calls alone: the one that builds for x86_64 on macOS, and whose GPU says that it has a memory
-of its own.
-GitHub sometimes has no Mac free: after 15 minutes it gives up the job, which fails without having
-run ("not acquired by Runner"); `gh run rerun <id> --failed` asks again.
-Each job that cooks the zone, `check (game)`, `windows (game)` and `windows-release`, keeps
-it in its cache, keyed on what makes its bytes.
-[ADR-0007](docs/adr/0007-documentation-tooling-and-ci.md) and
-[ADR-0015](docs/adr/0015-platforms-and-ci.md) explain the setup.
+| Part | What it runs |
+|---|---|
+| `lint` | what reads the code without running it: formatting; clippy for Linux, for Windows and, on uwui's crates, for macOS; rustdoc; `cargo deny`, which needs the network; who may depend on whom; the documents |
+| `headless` | the build, the tests, and every run that needs neither a compositor nor the sample game's zone: the sample cooked twice to the same bytes, the game built for shipping |
+| `windowed` | the examples, agents' sessions and the windowed lifecycle test, in headless Yuna compositors |
+| `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
+| `gles` | the engine's drawing of uwui on wgpu's OpenGL ES backend |
+| `web` | uwui's drawing with the browser's WebGPU, in a Chromium without a screen; it enters the shell `.#web` by itself |
 
-The lints they enforce are set once for the whole workspace in [`Cargo.toml`](Cargo.toml), and
-clippy's settings in [`clippy.toml`](clippy.toml); [ADR-0005](docs/adr/0005-lints-and-unsafe-policy.md)
-explains them and the rules for `unsafe` code, [ADR-0291](docs/adr/0291-a-panic-says-why-no-bare-unwrap-outside-tests.md)
-why a panic outside tests is an `expect` that says why.
+`scripts/check.sh docs` runs the documents' checks alone: [what they check](docs/rules/engine/documentation.md#what-is-checked). [Commands](#commands) lists the commands to run one by one.
+
+### What CI runs
+
+- **[`ci.yml`](.github/workflows/ci.yml)** runs on every push to `main`, on every pull request, and every Monday at 06:17 UTC on `main`, for a project at rest to learn of new advisories and of
+  changes to CI's machines. Its comments say what each job runs: the six parts on Linux; on Windows, the tests in five jobs, and `windows-release`, whose artifact `slime-examples-windows`
+  is to run by hand; uwui's crates on hosted Macs.
+- **[`docs.yml`](.github/workflows/docs.yml)** runs `scripts/check.sh docs` alone, in a minute or so, for a change of Markdown files outside `crates/`. The crates' READMEs are their rustdoc, whose
+  code runs as tests: a change of them runs CI whole.
+- **A failed image test** publishes what it drew, as an artifact named `image-test-failures-…`.
+- **A Mac job "not acquired by Runner"** has not run: GitHub had no Mac free for 15 minutes. `gh run rerun <id> --failed` asks again.
+- **GitHub turns the weekly run off** after 60 days without activity; a click in the repository's Actions tab turns it on again.
+- **`UWUI_TEST_SETS_CLOCK=1`** is for CI's headless job alone: it sets the machine's clock through `sudo`. Never set it on your own machine.
+
+[Checks and CI](docs/rules/engine/ci.md) holds the rules that the script and the workflows follow. The lints are set once for the workspace in [`Cargo.toml`](Cargo.toml), with clippy's settings in
+[`clippy.toml`](clippy.toml): [their rules](docs/rules/engine/lints.md).
 
 ## Releasing
 
@@ -796,7 +647,7 @@ owner's go.
 1. In one commit: set the version in the root `Cargo.toml` and the tag that the README's "Using
    SlimeEngine in a game" names, with its list of crates; run `scripts/changelog.py --merge`, which
    moves `changelog.d/`'s fragments into `CHANGELOG.md`, then rename its `[Unreleased]` section to
-   `[<version>] - <date>`; update [`docs/PLAN.md`](docs/PLAN.md) and [`docs/history.md`](docs/history.md).
+   `[<version>] - <date>`; take the finished stage out of [`docs/PLAN.md`](docs/PLAN.md) and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 2. Push that commit and wait for its CI run to pass.
 3. Tag that commit, not a later one, then push the tag:
    `git tag -a v<version> -m "SlimeEngine <version>" <commit>`.
@@ -812,10 +663,8 @@ owner's go.
 
 1. Keep each commit to one logical change, small enough to review. Write the subject in the
    imperative, in English; explain in the body why the change is needed when it is not obvious.
-2. Update every document the change affects. [`AGENTS.md`](AGENTS.md#one-home-per-fact) says
-   which document covers what: each fact has one home, which the others link to.
-3. Do not commit code that fails the checks of the
-   [definition of done](AGENTS.md#definition-of-done).
+2. Update every document the change affects, in the same commit: [each fact has one home](docs/rules/engine/documentation.md#one-home-for-each-fact), which the others link to.
+3. Do not commit code that fails `scripts/check.sh --fast`, nor merge code that fails `scripts/check.sh`.
 4. A change that users see adds a fragment to [`changelog.d/`](changelog.d/README.md), never an edit
    of `CHANGELOG.md`, so that two changes made at once do not meet there.
 5. A source asset, a file that an importer of the cooker reads
@@ -835,7 +684,12 @@ owner's go.
    error, never a panic, a hang or memory exhausted, and the reader's tests damage its input,
    through the helper that every crate's tests share, `crates/slime-assets/tests/common/damage.rs`
    ([ADR-0102](docs/adr/0102-a-damaged-file-gives-an-error.md)).
-7. A change of the messages of uwui's core for agents or of one of its families writes their
+7. Code reads plainly to someone who has never seen it: names that say what things are, the obvious solution over the clever one, comments that say why. Search the workspace for a helper
+   before writing one.
+8. A fix comes with a test that fails without it. No check is weakened to pass, a skipped test, a wider tolerance, a silenced lint, without the owner's go.
+9. Every `unsafe` block has a `// SAFETY:` comment that says why it is sound; the first of a crate waits for the owner.
+10. A commit holds no secret, no personal data and no path of one's own machine.
+11. A change of the messages of uwui's core for agents or of one of its families writes their
    description again, `families/<family>.txt` beside the crate's code, in the same change, with
    the command that [Commands](#commands) gives. Where their test fails on what the version held,
    as `uwui_agent::description` says, raise the family's version: the same command then writes its
@@ -845,10 +699,9 @@ owner's go.
 
 ## Architecture decisions
 
-Decisions that affect the architecture, a project-wide convention or the roadmap go through the
-ADR process described in [`docs/adr/README.md`](docs/adr/README.md): propose options with their
-trade-offs and a recommendation, the owner decides, and the ADR is written in the change that
-applies the decision.
+The owner decides what is costly to undo: the architecture, a format, a look, a platform, a dependency, the roadmap. Propose two or three options with their trade-offs and a recommendation, one
+decision at a time. Once taken, the decision goes on its topic's [page of rules](docs/rules/README.md#changing-a-rule), in the change that applies it. The [ADRs](docs/adr/README.md), numbered
+records of decisions, are the project's history until 2026-12-28: no new one is written.
 
 ## Dependencies
 
@@ -881,8 +734,7 @@ check.
 
 ## Review
 
-A change is reviewed against the definition of done and the rules in `AGENTS.md`, and against
-the ADRs it touches.
+A change is reviewed against [what done means](AGENTS.md#done), the rules in `AGENTS.md` and the pages of rules that concern its files.
 
 ## License of contributions
 

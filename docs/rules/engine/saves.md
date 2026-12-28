@@ -1,12 +1,12 @@
 # What a save holds
 
+Concerns: `crates/slime-world/src/document.rs`, `crates/slime-world/src/base.rs`, `crates/slime-world/src/unload.rs`
+
 What a save keeps of a *run*, one play of a game from its start; what becomes of a level that the player leaves; what
 happens when a save meets scenes changed since. It concerns `slime-world`, which writes and loads saves, and the rules
 of every game that has them.
 
-## In force
-
-### What is saved
+## What is saved
 
 - **A save is a difference:** what the run changed in the world, never a copy of the world. So a scene corrected by an
   update of the game reaches the saves made before, except where the run changed it.
@@ -33,7 +33,7 @@ of every game that has them.
   fail. ([ADR-0087](../../adr/0087-the-worlds-documents.md))
 - **The same world gives the same bytes.** ([ADR-0087](../../adr/0087-the-worlds-documents.md))
 
-### What is left out
+## What is left out
 
 - **The `Unsaved` component** leaves out its entity and all that is under it: what a game makes for a moment, an effect
   or a projectile. ([ADR-0087](../../adr/0087-the-worlds-documents.md))
@@ -47,7 +47,7 @@ of every game that has them.
   component than what the game drives, its flicker. ([ADR-0108](../../adr/0108-what-the-world-knows-of-its-changes.md),
   [ADR-0124](../../adr/0124-driven-components-keys-and-created-entities-in-levels.md))
 
-### A level left, then found again
+## A level left, then found again
 
 - **A scene unloaded keeps what the run changed of it.** Saves hold it, and it is applied once the game spawns the same
   scene under the same key and settles it: a door broken open stays open.
@@ -57,7 +57,7 @@ of every game that has them.
   unloaded, for enemies that come back. While the scene is loaded, a save holds both.
   ([ADR-0125](../../adr/0125-saves-per-scene.md))
 
-### Loading
+## Loading
 
 - **A load starts from the scenes as they are now:** the game makes the start of a run and settles it, then the save's
   changes are applied. The game prepares the scenes that only the save names in the callback of `World::load`, which
@@ -67,7 +67,7 @@ of every game that has them.
   ([ADR-0093](../../adr/0093-saves-and-hot-reload-with-placements.md))
 - **What no longer fits is set aside:** a change whose scene, entity or component is gone, or whose value its type
   refuses, is reported with its reason (`Loaded::set_aside`), and the rest is applied. The next save no longer holds it;
-  [the new file](save-files.md#decided-not-built) will keep what it cannot place.
+  [the new file](save-files.md#not-built-yet) will keep what it cannot place.
   ([ADR-0087](../../adr/0087-the-worlds-documents.md))
 - **An entity that the run created and that was since written into its level** is loaded once, as the file's entity with
   the run's values: the save says the identity that the file gives it.
@@ -75,12 +75,12 @@ of every game that has them.
 - **A load may change the order** in which queries visit entities, and that of children. Nothing that must go on the
   same way may depend on it. ([ADR-0087](../../adr/0087-the-worlds-documents.md))
 
-## Decided, not built
+## Not built yet
 
 - **For the same version of a game,** a save also holds the order of the stored components, and the numbers that the
   engine gives to physics' bodies and joints: a machine that joins a game goes on as the others, all of them forgetting
   physics' contacts at that step. With the new file, at
-  [M7.6](../../stage-7.md#what-follows-cut-when-it-begins).
+  [M7.6](../../plan/m7.6.md).
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **A loose body,** which physics alone moves, has its place and speed saved like any component, never marked driven:
   nothing works them out again. Of the physics library's own memory, a save holds nothing. With physics in a game, at

@@ -8,7 +8,7 @@
 
 ## Context
 
-M6d.9a2c, "Waiting" ([`stage-6d.md`](../stage-6d.md#m6d9a2c--waiting)), is the last part of
+M6d.9a2c, "Waiting" ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a2c--waiting)), is the last part of
 M6d.9a2 ([ADR-0269](0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md)).
 Its card holds four pieces of work: each family's messages described and held to its version
 ([ADR-0295](0295-each-familys-messages-described-and-held-to-its-version-from-m6d9a2c.md));

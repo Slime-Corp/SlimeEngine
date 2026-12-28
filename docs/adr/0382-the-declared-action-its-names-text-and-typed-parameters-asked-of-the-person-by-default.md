@@ -13,7 +13,7 @@
 [ADR-0293](0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md) has an
 application declare its actions once, in uwui's core, for its shortcuts, its palette, its menus and
 agents, and leaves the declaration's shape to
-[M6d.9b](../stage-6d.md#m6d9b--actions-declared-once). It asks that Android's AppFunctions, Apple's
+[M6d.9b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9b--actions-declared-once). It asks that Android's AppFunctions, Apple's
 App Intents and Windows' registry of agents be read first, so that an adapter to one of them never
 changes the declaration: once programs declare their actions, each change is theirs too.
 

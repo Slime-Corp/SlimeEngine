@@ -1,11 +1,13 @@
 # The workspace: crates, games and their names
 
-Where new code goes in this repository, under which name, and what a game may use of the engine. The crates that exist are in
-[`ARCHITECTURE.md`](../../ARCHITECTURE.md#crates), with [what each may depend on](../../ARCHITECTURE.md#dependency-rules).
+Concerns: `Cargo.toml`, `crates`, `games`, `examples`, `benches`
 
-## In force
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
-### Directories and crates
+Where new code goes in this repository, under which name, and what a game may use of the engine. The crates that exist, and [what
+each may depend on](../../ARCHITECTURE.md#who-may-depend-on-whom), are in [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
+
+## Directories and crates
 
 - **The repository is one Cargo workspace, without a package at its root.** The engine's crates are in `crates/`, beside
   those of uwui, the user-interface library, until these [leave](../uwui/public.md); games are in `games/`. The runnable examples
@@ -27,7 +29,7 @@ Where new code goes in this repository, under which name, and what a game may us
 - **No single crate stands for the engine:** a game names each engine crate that it uses. One that gives them all again waits for
   a second use. ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md))
 
-### Games
+## Games
 
 - **A game is a client of the engine, not a part of it.** Its package, `games/<name>/`, has a name of its own, without `slime-`, and
   is not published. It uses the engine's public API alone: neither [wgpu](gpu-layer.md) nor a copy of the examples' code.
@@ -50,7 +52,7 @@ Where new code goes in this repository, under which name, and what a game may us
 - **A change of the engine's public API updates the games in the same change,** as it updates the examples.
   ([ADR-0055](../../adr/0055-games-in-the-workspace.md))
 
-### Public structs that games meet
+## Public structs that games meet
 
 These keep a field added later from breaking every game. Not every struct follows them yet: `slime_editor::Program` and
 `slime_world_render::Hit` do not.
@@ -63,7 +65,7 @@ These keep a field added later from breaking every game. Not every struct follow
 - **A struct that the engine fills in and games read,** as `RenderStats`, is `#[non_exhaustive]`, without a constructor.
   ([ADR-0046](../../adr/0046-constructors-for-the-structs-a-game-fills-in.md))
 
-### Where a new system belongs
+## Where a new system belongs
 
 - **Each new system is asked which of three levels it belongs to,** and which second game needs it.
   ([ADR-0348](../../adr/0348-the-engine-its-official-modules-and-the-game.md))
@@ -73,7 +75,7 @@ These keep a field added later from breaking every game. Not every struct follow
      inventories; traversal; roads' lanes and traffic; quests; lobbies; a car simulated finely; flight.
   3. *The game* holds what makes it itself: its laws, its bonds between characters, the rules of its fights.
 
-## Decided, not built
+## Not built yet
 
 - **An official module is an optional crate,** on the engine's public API alone, which costs nothing to a game that does not name
   it. It is written in a test game or a game sold, and leaves it once a second game needs it, or a second
@@ -83,7 +85,7 @@ These keep a field added later from breaking every game. Not every struct follow
 - **Worlds made of blocks get no module.** The engine will let a game build one: shapes and colliders made while it runs, and
   saves of what changed alone. ([ADR-0348](../../adr/0348-the-engine-its-official-modules-and-the-game.md))
 - **The test games** stand in `games/` too: `open-world`, `stylised`, `metroidvania`, `arena`. [What each is for, and when it
-  comes](aims.md#decided-not-built). The test worlds, and the scenes rebuilt in Unreal to
+  comes](aims.md#not-built-yet). The test worlds, and the scenes rebuilt in Unreal to
   [measure the engine against it](market.md), sit beside them. ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md),
   [ADR-0346](../../adr/0346-three-games-lead-realistic-in-two-views-stylised-action-2d-a-minute-of-play-for-the-others.md))
 

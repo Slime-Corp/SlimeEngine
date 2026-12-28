@@ -13,7 +13,7 @@ probably crashed the PC, twice. On that day the owner asked for them to be made 
 machines.
 
 These have a desktop, a keyboard and a pointer that a program may drive, and Direct3D 12 on the
-processor. [H1](../stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) made the checks
+processor. [H1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#h1--windows-checks-by-hand-made-on-hosted-machines) made the checks
 there, found faults that no test had, and says what those machines cannot tell.
 
 ## Decision
@@ -23,7 +23,7 @@ there, found faults that no test had, and says what those machines cannot tell.
   read in a capture, a window's title, a trace or the log
   ([how](../../CONTRIBUTING.md#checking-windows-on-a-hosted-machine)).
 - **What must hold from then on becomes a test** of CI's Windows jobs, each within 20 minutes.
-- **What those machines cannot tell waits for the owner**, in [`PLAN.md`](../PLAN.md#checks-by-hand-waiting-for-the-owner),
+- **What those machines cannot tell waits for the owner**, in [`PLAN.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/PLAN.md#checks-by-hand-waiting-for-the-owner),
   for a Windows PC: a real driver and speed, two displays, Windows 11 itself, Narrator's voice, a
   sleep, touch, a pen.
 - **No virtual machine for Windows on the owner's PC**, but one that the owner starts for a named

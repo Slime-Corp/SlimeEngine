@@ -1,11 +1,11 @@
 # Errors, logs, assertions, panics and crash reports
 
+Concerns: `crates/slime-app/src/diagnostics.rs`, `crates/slime-app/src/error.rs`, `crates/slime-*/src/error.rs`
+
 How the engine's crates, `slime-*`, tell what went wrong: to their caller, in the log, and after a crash. uwui's crates have
 [a page of their own](../uwui/errors.md). What an error or a panic does to a game that runs is in [The run](main-loop.md).
 
-## In force
-
-### Errors
+## Errors
 
 - **An error or a panic.** What depends on the environment fails with an error: no display, a file that cannot be read, a
   device that refuses. A broken invariant, which only a bug can bring, panics.
@@ -16,7 +16,7 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 - **`Display` and `Error` are derived with `thiserror`,** but in `slime-reflect` and `slime-files`, which write them by
   hand: the first is kept to very few dependencies, the second to none.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md),
-  [S1a](../../stage-6d.md#s1a--safe-files))
+  [S1a](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1a--safe-files))
 - **A dependency's error type never appears in a public error type.** It is kept as the error's `source()`, as a
   `Box<dyn std::error::Error + Send + Sync>`: the cause is still printed, and the dependency can be replaced.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
@@ -26,7 +26,7 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 - **An error enumeration is `#[non_exhaustive]` when new cases are expected,** until the engine keeps semantic versioning.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
 
-### The log
+## The log
 
 - **Everything goes through the crate `tracing`:** its macros write the log, its spans the profiling.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
@@ -46,7 +46,7 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 - **Values that matter are fields of their own,** `info!(width, height, "resized")`, not only words in the message.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
 
-### Assertions and panics
+## Assertions and panics
 
 - **`assert!` checks what is cheap enough to keep in a release build; `debug_assert!`, what lies on a hot path.** The engine
   has no assertion macro of its own until a need comes that these two cannot meet.
@@ -55,9 +55,9 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
   `error`, then runs the hook that was there before.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
 
-## Decided, not built
+## Not built yet
 
-- **A crash leaves a report on the user's machine,** at [M6c.Q4](../../stage-6c.md#m6cq4--fuzzing-and-crash-reports). The
+- **A crash leaves a report on the user's machine,** at [M6c.Q4](../../plan/m6c.q4.md). The
   editor and the games write a text file in the user's state directory: the panic's message and backtrace, the program's
   version, the system and the machine, the GPU and its driver, the last lines of the log; the user's home directory is
   written `~`. The next start says where the report is. No dependency is added for it. Until then, a panic is only logged.

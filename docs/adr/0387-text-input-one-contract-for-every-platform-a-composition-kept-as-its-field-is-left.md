@@ -7,7 +7,7 @@
 
 ## Context
 
-M6d.8b ([`stage-6d.md`](../stage-6d.md#m6d8b--input-methods-on-wayland)) gives uwui's desktop host
+M6d.8b ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d8b--input-methods-on-wayland)) gives uwui's desktop host
 input methods on Wayland, and fixes the contract that Windows' will serve at M6d.8c. An input method
 *composes* a text, shown in the field before it is part of it, then *commits* it.
 

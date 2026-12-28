@@ -9,7 +9,7 @@
 ## Context
 
 uwui's code leaves this repository at M6d.11, free of the engine's crates. Its crates' names were
-provisional. [E1](../stage-6d.md#e1--the-elements-contract) is done: its contract adds no crate and removes
+provisional. [E1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#e1--the-elements-contract) is done: its contract adds no crate and removes
 none.
 
 Read in the manifests on 2026-12-27:

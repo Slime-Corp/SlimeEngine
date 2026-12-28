@@ -7,7 +7,7 @@
 
 ## Context
 
-[M6d.7d2b](../stage-6d.md#m6d7d2b--macoss-sizes-several-windows-and-an-application-without-one)
+[M6d.7d2b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7d2b--macoss-sizes-several-windows-and-an-application-without-one)
 gives uwui's windows on macOS what they do elsewhere, on the layer of
 [ADR-0342](0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md).
 macOS differs from the other systems in three ways that a person sees:

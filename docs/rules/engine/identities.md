@@ -1,10 +1,11 @@
 # Identities and references
 
+Concerns: `crates/slime-world/src/identity.rs`, `crates/slime-world/src/library.rs`,
+`crates/slime-world/src/write_back.rs`
+
 How files, saves and tools name an entity of `slime-world`, and what happens when that name changes.
 
-## In force
-
-### How an entity is named
+## How an entity is named
 
 - **A handle never goes into a file.** `Entity` is valid in one world, during one run: a load or a hot reload gives new
   ones. Files, saves and the editor's journal name an entity by its *persistent identity*, `PersistentId`, a readable
@@ -26,7 +27,7 @@ How files, saves and tools name an entity of `slime-world`, and what happens whe
   own root, made whole when it is placed. A game links scenes together in its code.
   ([ADR-0089](../../adr/0089-scenes-and-prefabs.md), [ADR-0362](../../adr/0362-levels-of-several-files.md))
 
-### Who gives the name
+## Who gives the name
 
 - **In a scene file,** a person who writes it chooses the IDs. What the editor creates in a level has at once the
   identity that the file will give it: a name and six random letters or digits, `torch-0rdxk3` (`World::new_id`), so
@@ -45,7 +46,7 @@ How files, saves and tools name an entity of `slime-world`, and what happens whe
   numbers the run's entities again, after the world's own. ([ADR-0087](../../adr/0087-the-worlds-documents.md),
   [ADR-0109](../../adr/0109-stable-references-and-undo.md))
 
-### When an identity changes
+## When an identity changes
 
 - **The scene file keeps the former ones:** an entity whose ID changed, or that went into a prefab or out of one, lists
   under `former` the paths that it had. They stay as long as the entity, for the saves of shipped versions. A glTF file
@@ -59,7 +60,7 @@ How files, saves and tools name an entity of `slime-world`, and what happens whe
   is reported: a save that names the path now names the prefab's entity, while the level's own files still name theirs
   by it. ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 
-### An entity that outlives its scene
+## An entity that outlives its scene
 
 - **The game adopts it** (`World::adopt`): an entity below its scene's root, or of a prefab placed, takes a key of its
   own, `companion`, with the descendants whose identities are under its own, `companion/light`. Any other child stays of
@@ -69,9 +70,9 @@ How files, saves and tools name an entity of `slime-world`, and what happens whe
   goes to the one adopted. ([ADR-0125](../../adr/0125-saves-per-scene.md))
 - **Its key stays its own,** alive or not: nothing else takes it. ([ADR-0125](../../adr/0125-saves-per-scene.md))
 
-## Decided, not built
+## Not built yet
 
-The first three come with [M6c.6b](../../stage-6c.md#m6c6--levels-of-several-files-and-links).
+The first three come with [M6c.6b](../../plan/m6c.6a2b.md).
 
 - **`EntityRef`,** a reference to an entity of any scene, holds its target's identity and finds its handle when the
   target is loaded. A missing target never clears it: it waits, and a game asks whether the target is there. `Entity`
@@ -81,7 +82,7 @@ The first three come with [M6c.6b](../../stage-6c.md#m6c6--levels-of-several-fil
   path starts at the root of the level or prefab. ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 - **The editor writes `former`** for an entity that it moves out of its level, as into a prefab. Until then, a person
   writes it. ([ADR-0112](../../adr/0112-levels-saves-and-worlds-for-open-worlds.md))
-- **A compact form in memory,** at [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), stays private: the API and
+- **A compact form in memory,** at [M7.6](../../plan/m7.6.md), stays private: the API and
   the files see `PersistentId`. ([ADR-0109](../../adr/0109-stable-references-and-undo.md))
 - **In large worlds,** at [Stage 10a](../../ROADMAP.md#stage-10a--large-worlds--012), cells, which cooking computes from
   a level, are never part of an identity. What is generated is named by its generator, the generator's version, its seed

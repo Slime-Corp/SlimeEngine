@@ -1,11 +1,11 @@
 # How uwui reaches the GPU, and what a host lends it
 
+Concerns: `crates/uwui-render`, `crates/uwui-desktop/src/gpu`
+
 Which graphics interface draws uwui on each system, what compiles its shader, and what passes between its renderer, the
 crate `uwui-render`, and its *host*: the program that runs uwui and opens the GPU's device, as uwui's desktop host does.
 
-## In force
-
-### Each system's own interface
+## Each system's own interface
 
 - **uwui calls each system's graphics interface itself:** Vulkan on Linux, Direct3D 12 on Windows, and no other there,
   Metal on macOS, the browser's WebGPU on the web. All four draw its *canvas*, the boxes, texts and images of an
@@ -27,7 +27,7 @@ crate `uwui-render`, and its *host*: the program that runs uwui and opens the GP
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 - **The canvas uses neither threads nor files,** which the web lacks. ([ADR-0181](../../adr/0181-uwuis-scope.md))
 
-### What a host lends
+## What a host lends
 
 - **The host opens the device and submits; the renderer records.** `uwui-render` writes its passes into the list of
   commands that the host gives, so that an interface over a game is never a frame behind it. On the web alone, it submits
@@ -48,7 +48,7 @@ crate `uwui-render`, and its *host*: the program that runs uwui and opens the GP
   nobody else turns it on, which `scripts/check.sh` checks. It keeps in step with the canvas: `slime-app`'s tests tell
   when it falls behind. ([ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
 
-### Shaders
+## Shaders
 
 - **Each effect is written once, in WGSL,** the language of WebGPU's shaders, which the browser takes as it is, and is
   checked on all four interfaces. ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
@@ -60,7 +60,7 @@ crate `uwui-render`, and its *host*: the program that runs uwui and opens the GP
   Apple's `metal`. CI compiles again on Windows and macOS, and fails if what is kept is stale.
   ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 
-### What uwui checks itself
+## What uwui checks itself
 
 - **No library over the GPU checks uwui's calls: its tests do.** CI draws under each interface's own validation, and any
   message fails; Metal's leaves out what a virtual Mac cannot check ([known debt](../../debt.md)). A
@@ -71,7 +71,7 @@ crate `uwui-render`, and its *host*: the program that runs uwui and opens the GP
   draws; the tests hold the figures.
   ([ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
 
-## Decided, not built
+## Not built yet
 
 - **More systems:** Vulkan's window on Android at [uwui's Stage 5](stages.md), the page around WebGPU's drawing at its
   Stage 5b, Metal on iOS and tvOS after the 1.0.

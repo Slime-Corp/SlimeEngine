@@ -1,11 +1,13 @@
 # Fields and secrets
 
+Concerns: `crates/uwui/src/tree`, `crates/uwui/src/text`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What a field of text or of numbers of the crate `uwui` keeps, what the program reads of it and when, and who may read a secret
 typed in one.
 
-## In force
-
-### What a person types
+## What a person types
 
 - **The field keeps it:** its text, its selection, its undo, and what an [input method](input-methods.md) composes. The
   program reads what changes as actions. ([ADR-0145](../../adr/0145-text-edited.md))
@@ -21,13 +23,13 @@ typed in one.
   giving back each change, keeps what is typed. A program clears a field once a message is sent, or takes back a text that it
   refuses, by giving the text that it gave before. ([ADR-0145](../../adr/0145-text-edited.md))
 - **A field's undo is its own;** typing joins in one step, as the steps of one drag do. uwui keeps no other history: [undoing
-  what the program did](actions.md) is the program's. ([ADR-0145](../../adr/0145-text-edited.md),
+  what the program did](../../adr/README.md#topics-without-a-page) is the program's. ([ADR-0145](../../adr/0145-text-edited.md),
   [ADR-0293](../../adr/0293-actions-declared-once-in-uwuis-core-undo-and-the-journal-the-programs.md))
 - **One way to lay a text out:** a field's goes by the same path as a label's, its fonts named the same way. The library
   parley only moves the selection on it; its own editor would show the same text in other fonts.
   ([ADR-0145](../../adr/0145-text-edited.md))
 
-### Numbers
+## Numbers
 
 - **A field of numbers shows its number whole,** and commits one only when the person changed it. A text that reads as no
   number commits nothing: the field shows again the later of the number that the program gave and the one that it last
@@ -36,7 +38,7 @@ typed in one.
   `0.10000000149011612`. uwui never guesses it from the number, which would shorten an `f64`.
   ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md))
 
-### Secrets
+## Secrets
 
 - **A secret, as a password, has a field of its own,** of one line, `Element::secret_field`. It draws a mask, one character
   for each that is typed, the caret and the selection placed on it. What is typed is never drawn: a capture shows the mask
@@ -54,12 +56,12 @@ typed in one.
   reader sets. What writes the log cannot know which field is a secret.
   ([ADR-0319](../../adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md))
 
-## Decided, not built
+## Not built yet
 
 ### With uwui's first stage
 
 - **What a person types wins.** Another text that the program gives while they type applies at once only if it answers [their
-  own act](agent-acts.md) and they typed nothing since, as when a message sent empties its field. Else it *waits*, and what an
+  own act](../../adr/README.md#topics-without-a-page) and they typed nothing since, as when a message sent empties its field. Else it *waits*, and what an
   input method composes goes on: the program is told once of each that waits, `ActionKind::Waits`, and the field shows a mark.
   Until then, a new text replaces what is being typed, and the field's undo goes.
   ([ADR-0402](../../adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md))
@@ -82,7 +84,7 @@ typed in one.
 ### Later
 
 - **A type for secrets, `Secret`,** at a later stage of uwui, unless
-  [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned) brings it sooner. Its copies share one text, it prints as a
+  [M6d.10b](../../plan/m6d.10b.md) brings it sooner. Its copies share one text, it prints as a
   mask, and its memory is wiped. The program is given it, never a plain text, and reads it by one explicit call. Until then a
   secret stays in memory, and an action printed shows it.
   ([ADR-0401](../../adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md),
@@ -99,6 +101,4 @@ typed in one.
 ## See also
 
 - [The clipboard](clipboard.md)
-- [A widget, uwui's or a program's](widgets.md): the units and the drags of a field of numbers
 - [The tree of elements](tree.md): a row kept while a person types in it
-- [What an agent's act may do beside a person](agent-acts.md)

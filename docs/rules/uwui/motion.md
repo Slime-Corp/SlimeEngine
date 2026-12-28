@@ -1,16 +1,18 @@
 # Motion and effects at their lowest cost
 
+Concerns: `crates/uwui/src/style`, `crates/uwui-render`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Which effects uwui will draw, as glass or shapes that change into one another, how what moves behaves, and how both stay cheap
 in time, memory and power. The clock that motion reads is on [its own page](time.md); the transitions that a style sheet
 declares, on [theirs](styles.md).
-
-## In force
 
 - **Nothing is drawn at rest,** and no program can turn that off. A window draws a frame only while something in it moves, has
   changed or [comes due](frames.md). ([ADR-0171](../../adr/0171-effects-of-the-interface.md),
   [ADR-0190](../../adr/0190-uwuis-requirements.md))
 
-## Decided, not built
+## Not built yet
 
 Today, little moves: a style's colours and opacity, a section as it opens or folds, a bar of progress that shows no share. What
 follows comes with [uwui's stages](stages.md): at Stage 2, unless a rule names another.

@@ -12,7 +12,7 @@ frame for a 2D or a stylised game.
 
 ## Decision
 
-The owner's decision of 2026-12-25. The [quality bar](../ROADMAP.md#4-quality-bar) holds the figures;
+The owner's decision of 2026-12-25. The [quality bar](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#4-quality-bar) holds the figures;
 in short:
 
 - **Physics:** 1.1 ms of a large world's step, half of what the step may take, for some 900 bodies in

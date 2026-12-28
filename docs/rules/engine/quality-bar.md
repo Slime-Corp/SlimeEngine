@@ -1,23 +1,24 @@
 # The quality bar: budgets, machines, what CI checks
 
+Concerns: `docs/quality-bar.md`, `docs/measurements.md`, `benches`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 Where the budgets of the engine, its editor and its games are, on which machine each is judged, and what CI checks. The
-figures themselves are in the [quality bar](../../ROADMAP.md#4-quality-bar), section 4 of `ROADMAP.md`; how they are
-taken is [another page](measures.md).
+figures themselves are in the [quality bar](../../quality-bar.md); how they are taken is [another page](measures.md).
 
-## In force
+## The budgets
 
-### The budgets
-
-- **One home for the figures.** The quality bar holds the references, the hardware tiers and every budget: its figure,
+- **One home for the figures.** The quality bar holds the hardware tiers and every budget: its figure,
   what measures it, where it is checked, whether it is met. An ADR says why a budget is what it is; where their figures
-  differ, the roadmap's is current. [`measurements.md`](../../measurements.md) holds what was measured,
+  differ, the bar's is current. [`measurements.md`](../../measurements.md) holds what was measured,
   [`debt.md`](../../debt.md) what is missed. ([ADR-0175](../../adr/0175-the-quality-bar.md))
 - **A budget is what a user or a player feels or pays:** time, memory, power, a start, a program at rest, and the time
   of CI's jobs. The limits of formats and the sizes of caches are contracts: they stay in rustdoc and their ADRs.
   ([ADR-0175](../../adr/0175-the-quality-bar.md))
 - **A milestone measures or checks each budget that it touches.** A budget missed is debt until it is met.
   ([ADR-0175](../../adr/0175-the-quality-bar.md))
-- **A test that checks a budget** holds its figure, and names the roadmap.
+- **A test that checks a budget** holds its figure, and names the bar.
   ([ADR-0175](../../adr/0175-the-quality-bar.md))
 - **A budget lives in the repository whose code it judges;** the other links to it, without its figure. [uwui's quality
   bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#2-quality-bar) has the GPU time of the interface,
@@ -33,7 +34,7 @@ taken is [another page](measures.md).
 - **A caret that blinks** stops after 10 seconds without input, so that the program still comes to
   [rest](frames.md#at-rest). None blinks today. ([ADR-0175](../../adr/0175-the-quality-bar.md))
 
-### What CI checks
+## What CI checks
 
 - **Exact counters and ratios of times,** which its shared machines keep steady. A time is checked there only against a
   bound far above it. Absolute times and the GPU's are measured by hand on the owner's machine, at each milestone that
@@ -48,7 +49,7 @@ taken is [another page](measures.md).
 - **Where:** `scripts/check.sh game`, on Linux alone, in a debug build on lavapipe, a Vulkan driver for the CPU.
   ([ADR-0186](../../adr/0186-counters-and-ratios-in-ci.md))
 
-### The machines
+## The machines
 
 - **Budgets are stated against the reference pair:** an RX 6900 XT for the GPU, times each [hardware tier](tiers.md)'s
   ratio to it, and a Ryzen 7 5800X for the CPU and compiling. They stay so when the owner's machine changes: the promise
@@ -66,7 +67,7 @@ taken is [another page](measures.md).
   ([ADR-0358](../../adr/0358-a-calibration-at-profile-peak-each-benchmark-at-the-commit-that-recorded-it.md))
 - **What does not scale with speed takes no ratio:** counters, bytes, memory, video memory, frames and wake-ups at rest.
   ([ADR-0335](../../adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md))
-- **The GPU's time is taken with its clock at `profile_peak`** on the measuring machine, a setting of the driver that
+- **The GPU's time is taken with its clock at the driver's setting "profile_peak"** on the measuring machine, which
   holds it steady. The owner sets it, as it needs root, and leaves it after a measure. A figure taken at another setting
   is recorded with it, and checks no budget.
   ([ADR-0358](../../adr/0358-a-calibration-at-profile-peak-each-benchmark-at-the-commit-that-recorded-it.md))
@@ -86,15 +87,15 @@ taken is [another page](measures.md).
   ([ADR-0175](../../adr/0175-the-quality-bar.md),
   [ADR-0335](../../adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md))
 
-## Decided, not built
+## Not built yet
 
 - **Runners of CI at the owner's,** on the Steam Deck and on a desktop GPU, measure what is measured by hand today,
-  before [Stage 7](../../stage-7.md)'s criteria are judged (M7.16).
+  before [Stage 7](../../PLAN.md)'s criteria are judged (M7.16).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
-- **When uwui's code leaves,** at [M6d.11](../../stage-6d.md#m6d11--the-move), the benchmarks that need its crates alone
+- **When uwui's code leaves,** at [M6d.11](../../plan/m6d.11b.md), the benchmarks that need its crates alone
   leave with their counters; one that mixes both sides is split; those that draw through the engine stay, and judge the
-  engine's own interface. The [scenarios of architecture and stability](../../ROADMAP.md#architecture-and-stability)
+  engine's own interface. The [scenarios of architecture and stability](../../quality-bar.md#architecture-and-stability)
   follow the code that they judge. From then on, the engine measures its own budgets again each time it takes a new
   commit of uwui. ([ADR-0394](../../adr/0394-each-interface-budget-in-the-repository-of-the-code-it-judges.md),
   [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))

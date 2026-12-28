@@ -1,11 +1,12 @@
 # Transforms and the hierarchy
 
+Concerns: `crates/slime-world/src/transform.rs`, `crates/slime-world/src/hierarchy.rs`,
+`crates/slime-cook/src/gltf_import.rs`
+
 Where a thing stands, and under which other: what a game's code, an importer and any change to `slime-world` must respect.
 What is drawn between two steps is on [the page of time](time.md).
 
-## In force
-
-### Where a thing stands
+## Where a thing stands
 
 - **Translations are `f64`;** rotations, scales, velocities, meshes and all that the GPU reads are `f32`. At 100 km from the
   origin, an `f32` position moves by steps of 8 mm: too coarse for what walks there. ([ADR-0079](../../adr/0079-the-engines-own-world.md))
@@ -32,7 +33,7 @@ What is drawn between two steps is on [the page of time](time.md).
   turns by its sky.
   ([ADR-0367](../../adr/0367-the-time-of-a-game-its-fast-groups-one-bodys-and-what-is-drawn-between-two-steps.md))
 
-### Parents and children
+## Parents and children
 
 - **The world keeps each entity's parent, and its children in an order,** that in which they became its children, but where
   `World::set_parent_at` put one at a rank. A child that leaves does not change the order of the others, on which saves
@@ -45,7 +46,7 @@ What is drawn between two steps is on [the page of time](time.md).
 - **A child leaves its parent at a cost that does not follow the number of its siblings:** each is linked to the next, and
   `World::children` is an iterator, not a slice. ([ADR-0106](../../adr/0106-the-measured-quick-wins.md))
 
-### Nodes of a glTF file
+## Nodes of a glTF file
 
 - **A scale that is the same on the three axes,** but for a tolerance, becomes the scale; any other, a mirror's too, the
   stretch. Blender's even scales differ in their last digits.
@@ -56,10 +57,10 @@ What is drawn between two steps is on [the page of time](time.md).
 - **A shear is dropped.** The rotation keeps the direction of the node's first axis whose scale is not zero, and the others
   are made square to it. ([ADR-0083](../../adr/0083-transforms-and-the-hierarchy.md))
 
-## Decided, not built
+## Not built yet
 
-- **A skeleton is not made of entities,** at [M7.10](../../stage-7.md#what-follows-cut-when-it-begins). Its pose is one
-  component of flat arrays, [never saved](saves.md#decided-not-built), and the importer keeps the skeleton with the entity
+- **A skeleton is not made of entities,** at [M7.10](../../plan/m7.6.md). Its pose is one
+  component of flat arrays, [never saved](saves.md#not-built-yet), and the importer keeps the skeleton with the entity
   of its mesh: an entity for each bone would cost a crowd hundreds of megabytes of memory. Until then, the importer warns
   that it leaves a file's skins out, and each node stays an entity.
   ([ADR-0108](../../adr/0108-what-the-world-knows-of-its-changes.md))

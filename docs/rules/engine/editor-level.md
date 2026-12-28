@@ -1,12 +1,15 @@
 # Creating, placing and arranging in a level
 
+Concerns: `crates/slime-editor/src/arrange.rs`, `crates/slime-editor/src/hierarchy.rs`,
+`crates/slime-editor/src/eyes.rs`, `crates/slime-editor/src/operation.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What a person or an agent does to the entities of the level open in the editor, and how the hierarchy, the panel that shows them
 as a tree, behaves. What changes the level is an [operation](editor-program.md) of `slime-editor`, and makes one
 [step](editor-core.md), which undo takes back.
 
-## In force
-
-### Creating and moving
+## Creating and moving
 
 - **Copying, deleting, grouping and moving act on the outermost of what is selected:** each entity without an ancestor selected.
   ([ADR-0162](../../adr/0162-creating-copying-and-arranging.md))
@@ -33,7 +36,7 @@ as a tree, behaves. What changes the level is an [operation](editor-program.md) 
   *Repeat* does not delete. ([ADR-0162](../../adr/0162-creating-copying-and-arranging.md),
   [ADR-0382](../../adr/0382-the-declared-action-its-names-text-and-typed-parameters-asked-of-the-person-by-default.md))
 
-### Copying
+## Copying
 
 - **A copy is text on the system's clipboard:** the commands that create again what is selected, as [the journal](editor-journal.md)
   writes them. A placement is copied as one, with what differs from its prefab, in the prefabs within it too.
@@ -49,7 +52,7 @@ as a tree, behaves. What changes the level is an [operation](editor-program.md) 
 - **An agent copies to a clipboard of its own,** and pastes from it, never the person's.
   ([ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 
-### The hierarchy
+## The hierarchy
 
 - **It costs the rows in sight, not the world.** The editor flattens the tree again only when the world's structure or the folds
   change, and builds only the rows that show. ([ADR-0167](../../adr/0167-the-hierarchy.md))
@@ -69,7 +72,7 @@ as a tree, behaves. What changes the level is an [operation](editor-program.md) 
   entity of a placement, whose order is its prefab's. Into it, last, is allowed.
   ([ADR-0168](../../adr/0168-rearranging-the-hierarchy.md))
 
-### Hidden and locked
+## Hidden and locked
 
 - **What a user hides, locks or folds is theirs, never the level's:** kept in memory while the level is open, never written, journaled
   nor undone. The editor never hides by the component `Hidden`, which is the level's. A row's eye and its lock act on its entity and
@@ -83,23 +86,23 @@ as a tree, behaves. What changes the level is an [operation](editor-program.md) 
   ground to place things on it.
   ([ADR-0169](../../adr/0169-the-eye-and-the-lock.md))
 
-### The history panel
+## The history panel
 
 - **It shows the one history of the level,** whatever its files: the steps done, the oldest first, then those undone, dimmed.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0163](../../adr/0163-placing-prefabs-and-the-history-panel.md))
 - **A press on a row undoes or does again each step between,** each journaled so. Going there is no step: the history stays a line,
   never a tree. ([ADR-0163](../../adr/0163-placing-prefabs-and-the-history-panel.md))
 
-## Decided, not built
+## Not built yet
 
-- **The search over several frames,** at [M6c.Q3](../../stage-6c.md#m6cq3--the-hierarchys-search-over-frames). Until then, a search
+- **The search over several frames,** at [M6c.Q3](../../plan/m6c.q3.md). Until then, a search
   holds the frame that runs it.
-- **The inspector,** at [M6c.5f](../../stage-6c.md#m6c5f--the-inspector), built on [the dev overlay's](dev-overlay.md) editors of
+- **The inspector,** at [M6c.5f](../../plan/m6c.5f.md), built on [the dev overlay's](dev-overlay.md) editors of
   values, whose world panel serves until then. It adds and removes components, and changes several entities at once, a value that
   differs shown as "—". It marks [what differs from the prefab](editor-look.md#carbon), with *Revert* and *Apply* for each field. A
   [driven](saves.md#what-is-left-out) field is read-only. ([ADR-0155](../../adr/0155-the-editors-design.md))
 
-[M6c.7](../../stage-6c.md#m6c7--build-from-a-kit) brings the rest:
+[M6c.7](../../plan/m6c.7.md) brings the rest:
 
 - **An asset browser,** over the cooker's manifest and a scan of the sources. A *stamp mode*, which may be cut, places a kit's
   variants at random under the cursor. ([ADR-0155](../../adr/0155-the-editors-design.md))
@@ -110,7 +113,7 @@ as a tree, behaves. What changes the level is an [operation](editor-program.md) 
 - **Cooking from the editor,** in its process, at the background priority, once two cooks in one process no longer share their
   temporary files. ([ADR-0155](../../adr/0155-the-editors-design.md))
 - **Files dropped on the window** are imported only. To place them where they fall waits for
-  [winit 0.31](windows.md#decided-not-built). ([ADR-0155](../../adr/0155-the-editors-design.md))
+  [winit 0.31](windows.md#not-built-yet). ([ADR-0155](../../adr/0155-the-editors-design.md))
 
 ## See also
 

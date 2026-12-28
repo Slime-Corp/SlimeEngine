@@ -1,13 +1,15 @@
 # Input methods: one contract for every platform
 
+Concerns: `crates/uwui-desktop/src/text_input.rs`, `crates/uwui-windowing`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 An *input method* types what a keyboard has no keys for: Chinese, Japanese or Korean, emoji, dictation. It *composes* a text,
 shown in the field before it is part of it, then *commits* it. This page says what becomes of that text, then how uwui's
 desktop host (`uwui-desktop`) and its platform layer (`uwui-windowing`) bring it. The engine's host [goes through
 winit](../engine/engine-host.md): of these rules, those of *In a field* alone are its.
 
-## In force
-
-### In a field
+## In a field
 
 - **A composition that ends without its method's word is kept as typed text:** the focus went to another field or another
   window, the method went, or a press or the program moved the selection. Nobody loses words that they saw in the field.
@@ -22,7 +24,7 @@ winit](../engine/engine-host.md): of these rules, those of *In a field* alone ar
   breaks as spaces.
   ([ADR-0387](../../adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md))
 
-### Secrets
+## Secrets
 
 - **A secret is told as a secret, and its text never.** So is a field that ever held one, for as long as it lives: a person
   asks to see a password, empties it, types it again or takes it back. It stays one though the program makes it an ordinary
@@ -32,7 +34,7 @@ winit](../engine/engine-host.md): of these rules, those of *In a field* alone ar
   own fields of a password do.
   ([ADR-0389](../../adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md))
 
-### Between the host and the layer
+## Between the host and the layer
 
 - **The host tells a field:** that it starts to take text in a window, that it changed, that it stopped (`Layer::start_text`,
   `update_text`, `stop_text`). It gives its purpose, text or secret, whether it takes several lines, the text around its
@@ -51,7 +53,7 @@ winit](../engine/engine-host.md): of these rules, those of *In a field* alone ar
   ([ADR-0253](../../adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md),
   [ADR-0387](../../adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md))
 
-### Wayland
+## Wayland
 
 - **A new input waits until the compositor ended the last:** `disable`, then `wl_display.sync`, then `enable`. What comes
   between reaches no field. With no wait, GNOME writes the last syllable in the next field.
@@ -63,7 +65,7 @@ winit](../engine/engine-host.md): of these rules, those of *In a field* alone ar
   program that answered back would never rest.
   ([ADR-0387](../../adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md))
 
-### Windows
+## Windows
 
 - **The layer uses the Text Services Framework (TSF),** by which the emoji panel, dictation and the touch keyboard write too,
   not the older IMM32. It does so by the crate `windows`, for TSF alone, and by `windows-sys` for the rest. `windows` stays at
@@ -89,19 +91,19 @@ winit](../engine/engine-host.md): of these rules, those of *In a field* alone ar
 - **The layer itself writes what is composed before the focus goes.** Microsoft's methods leave it in place; another may not.
   ([ADR-0389](../../adr/0389-windows-input-methods-through-tsf-on-the-windows-crate-the-hosts-word-held-while-a-method-composes.md))
 
-### X11
+## X11
 
 - **No input method on X11,** the owner's choice: nobody composes Chinese, Japanese or Korean there. It is reconsidered if a
   person asks for it.
   ([ADR-0380](../../adr/0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md))
 
-## Decided, not built
+## Not built yet
 
 - **A text that the program gives while a method composes** [waits](fields.md#with-uwuis-first-stage), with uwui's first
   stage. Until then it takes the composition away with the old text.
   ([ADR-0387](../../adr/0387-text-input-one-contract-for-every-platform-a-composition-kept-as-its-field-is-left.md),
   [ADR-0402](../../adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md))
-- **macOS** has none until [M6d.7d3](../../stage-6d.md#m6d7d3--macoss-keyboard-and-a-windows-life), after uwui's 1.0.
+- **macOS** has none until [M6d.7d3](../../plan/m6d.7d3.md), after uwui's 1.0.
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md),
   [ADR-0380](../../adr/0380-m6d8-cut-by-subject-in-five-the-middle-buttons-paste-with-the-desktops-settings.md))
 

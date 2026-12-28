@@ -14,7 +14,7 @@ become 54 milestones by 2026-12-25: what is cut far ahead is cut again.
 
 ## Decision
 
-The owner's decision of 2026-12-25. **[`stage-7.md`](../stage-7.md) holds the milestones.** Those that
+The owner's decision of 2026-12-25. **[`stage-7.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md) holds the milestones.** Those that
 come first are written whole; the others have their place, their goal, their test game and their parts,
 and are cut when each begins.
 

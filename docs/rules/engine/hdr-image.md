@@ -1,13 +1,14 @@
 # From light to the image: exposure, samples, bloom, tone curve, dithering
 
+Concerns: `crates/slime-render/src/bloom.wgsl`, `crates/slime-render/src/resolve.wgsl`,
+`crates/slime-render/src/tone_mapping.wgsl`, `crates/slime-render/src/renderer.rs`, `crates/slime-render/src/camera.rs`
+
 What turns the light that a scene reflects and emits into the pixels of an image. All of it is in the crate
 `slime-render`. In order: the scene is drawn, already exposed; the samples of each pixel are averaged; the bloom spreads
 a share of the light; the tone curve brings it to what a display shows; dithering hides the steps of 8 bits. The
 [render graph](render-graph.md) orders these passes.
 
-## In force
-
-### Exposure
+## Exposure
 
 - **`Scene::exposure` is one linear factor,** which [the game gives](world-draws.md), on all the light of the scene, the
   sky's and what surfaces emit included: 1 leaves it as it is, 2 is one photographic stop brighter, 0 gives black.
@@ -26,7 +27,7 @@ a share of the light; the tone curve brings it to what a display shows; ditherin
   too, and names the value. An exposure is finite and not negative; a bloom goes from 0 to 1.
   ([ADR-0042](../../adr/0042-lights-beyond-the-most-drawn-and-checked-scene-values.md))
 
-### Samples and render scale
+## Samples and render scale
 
 - **A view draws four samples for each pixel, by default, or one** (`AntiAliasing`): the two that every GPU at the
   engine's [floor](tiers.md) offers. Two or eight depend on the GPU. A filter over the finished image, such as FXAA,
@@ -38,7 +39,7 @@ a share of the light; the tone curve brings it to what a display shows; ditherin
   (`ViewSettings::render_scale`). The pass of the tone curve then reads the light between texels, bilinearly. The bloom
   is computed at the size drawn, not at the size shown. ([ADR-0127](../../adr/0127-the-settings-of-a-view.md))
 
-### Bloom
+## Bloom
 
 - **The bloom moves light, it never adds any.** A pixel shows
   `(1 − bloom) × its light + bloom × the blurred light around it`, before the tone curve. There is no threshold: every
@@ -51,7 +52,7 @@ a share of the light; the tone curve brings it to what a display shows; ditherin
 - **Tiny bright points are not filtered out.** The usual filter, Karis's average, takes a good part of the sun's halo
   away and makes it flicker. ([ADR-0040](../../adr/0040-bloom.md))
 
-### The tone curve and the output
+## The tone curve and the output
 
 - **One tone curve, Khronos PBR Neutral,** fixed in the code and written from its specification's equations; glTF
   viewers use it. ([ADR-0034](../../adr/0034-hdr-rendering-and-tone-mapping.md))
@@ -65,7 +66,7 @@ a share of the light; the tone curve brings it to what a display shows; ditherin
   does not flicker and image tests can repeat it. Black and white get none, nor does a floating-point output. A test of
   an 8-bit output therefore allows one step at least. ([ADR-0051](../../adr/0051-dithering-8-bit-outputs.md))
 
-## Decided, not built
+## Not built yet
 
 All at [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010).
 

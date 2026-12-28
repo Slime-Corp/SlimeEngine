@@ -1,15 +1,17 @@
 # What draws a component, and who may replace it
 
+Concerns: `crates/uwui`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 A *component* is a widget with a behaviour: a button, a switch, a list to choose from. Its *parts* are the named pieces
 that draw it: a slider's track and its thumb. This page says what stays the component's, and what a [look](themes.md) or
 a program may change. The crate is `uwui`.
 
-## In force
-
 Nothing of this page is built. Today uwui's code fixes each component's pieces, and a [style sheet](styles.md) changes
 their colours, sizes, corners and icons alone.
 
-## Decided, not built
+## Not built yet
 
 All of it comes with [uwui's Stage 1](stages.md), but parts in files.
 
@@ -79,6 +81,5 @@ All of it comes with [uwui's Stage 1](stages.md), but parts in files.
 ## See also
 
 - [Themes, tokens and looks](themes.md)
-- [A widget, uwui's or a program's](widgets.md): how a component is written
 - [Screens in Rust; in files for games](screens.md)
 - [Motion and effects](motion.md)

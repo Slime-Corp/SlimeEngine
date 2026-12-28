@@ -11,7 +11,7 @@ longest, in milliseconds and in frames of the budget (docs/adr/0189-first-measur
 
 The first frames, while the window and the GPU settle, are left out: `--skip <count>`, 10 by
 default. Input to present is counted in frames of the editor's budget, unless `--frame
-<milliseconds>` gives a game's (docs/ROADMAP.md, section 4, "Input to present").
+<milliseconds>` gives a game's (docs/quality-bar.md, "Input to present").
 """
 
 import argparse

@@ -1,11 +1,13 @@
 # Play: a game run, edited and built again from the editor
 
+Concerns: `crates/slime-editor/src/play.rs`, `crates/slime-editor/src/session.rs`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How the editor starts a game on the level that it edits, what reaches that game while it runs, and what happens when its code
 changes. In `slime-editor` (`play.rs`, `session.rs`).
 
-## In force
-
-### The game's process
+## The game's process
 
 - **The game runs in a process of its own,** its own program, which the editor drives over the
   [development channel](engine-channel.md): a game that crashes does not take the editor with it.
@@ -33,7 +35,7 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
 - **A closed connection does not prove that the game ended:** Play looks at the process each second, and kills no game for it alone.
   ([ADR-0254](../../adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md))
 
-### The level that it plays
+## The level that it plays
 
 - **The game plays the level as the editor holds it,** steps not written included. Play writes the level's files into a new
   directory of its own; `SceneLibrary::of`, by which a game makes its library of scenes, reads them in place of the cooked ones,
@@ -42,7 +44,7 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
   directory is removed once the game ended, or as the editor quits. A prefab made since the last cook must be cooked before it
   plays. ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0164](../../adr/0164-play.md))
 
-### Editing while it runs
+## Editing while it runs
 
 - **Each step made, undone or done again reaches the running game,** as the texts of the commands that it applied, one request
   for each step. Those made while the game starts are sent once it runs. ([ADR-0165](../../adr/0165-editing-while-playing.md))
@@ -56,7 +58,7 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
 - **No other level opens while a game plays:** its steps would not reach that game.
   ([ADR-0165](../../adr/0165-editing-while-playing.md))
 
-### The game built again
+## The game built again
 
 - **Cargo builds the game as Play starts it,** as `Program::build` says, in the profile of the editor's own program. Stop gives the
   build up; one that fails ends Play. Without `Program::build`, as for a game shipped built, Play starts the program beside the
@@ -74,7 +76,7 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
 - **A component whose shape changes** needs the game's editor built and started again too, which Play does not do. The run's save
   is then read as [one of an earlier version](saves.md#loading). ([ADR-0110](../../adr/0110-how-the-editor-runs-a-games-code.md))
 
-### Agents in the game
+## Agents in the game
 
 - **An agent has in the game the level of rights that it has in the editor:** `editing/played` gives it the game's address and a pass
   for it alone, never the game's token.
@@ -88,11 +90,11 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
   then allowed again, enters once the game is played again, since a game asks no one.
   ([ADR-0360](../../adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md))
 
-## Decided, not built
+## Not built yet
 
 - **Keep a value:** a value read in the running game made a step of the level, at
-  [M6c.5f](../../stage-6c.md#m6c5f--the-inspector). ([ADR-0155](../../adr/0155-the-editors-design.md))
-- **Rewinding,** in development builds, at [M7.6](../../stage-7.md#what-follows-cut-when-it-begins): the last seconds are kept; a
+  [M6c.5f](../../plan/m6c.5f.md). ([ADR-0155](../../adr/0155-the-editors-design.md))
+- **Rewinding,** in development builds, at [M7.6](../../plan/m7.6.md): the last seconds are kept; a
   person or an agent goes back, steps frame by frame, reads each value at each instant, then plays on.
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 - **Play on a device,** at [Stage 9b](../../ROADMAP.md#stage-9b--content-production--011): in one action, the editor builds the

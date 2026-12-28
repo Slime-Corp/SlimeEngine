@@ -1,12 +1,14 @@
 # What the engine's systems promise
 
+Concerns: `docs/ROADMAP.md`, `docs/minutes-of-play.md`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What each system of the engine brings with it as it is built, and what those still to come must give a game: sound, characters, mods,
-the network and the rest. Their figures are budgets of the [quality bar](../../ROADMAP.md#budgets). Physics, light, worlds and
+the network and the rest. Their figures are budgets of the [quality bar](../../quality-bar.md#budgets). Physics, light, worlds and
 characters' bodies have [pages of their own](#see-also).
 
-## In force
-
-### Every system
+## Every system
 
 - **A system is done when it has four things:** a format in text that merges, dense curves apart in binary, made again from their
   source; a preview in the editor, simple, with the settings that need an eye; its tools for agents, whose answers serve
@@ -24,7 +26,7 @@ characters' bodies have [pages of their own](#see-also).
   for agents are plain text. The servers of other tools, as Blender's own, are recommended beside it, never needed.
   ([ADR-0349](../../adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md))
 
-## Decided, not built
+## Not built yet
 
 ### While a game runs
 
@@ -41,12 +43,12 @@ characters' bodies have [pages of their own](#see-also).
   figure.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md),
   [ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
-- **Recorded runs are played again through the test games at each push,** from [M7.6](../../stage-7.md#what-follows-cut-when-it-begins),
+- **Recorded runs are played again through the test games at each push,** from [M7.6](../../plan/m7.6.md),
   to find the commit that breaks or slows one. ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
 
 ### Sound, fights, characters
 
-- **Sound is the engine's own, and complete.** Music follows the action, from [M7.11](../../stage-7.md#what-follows-cut-when-it-begins);
+- **Sound is the engine's own, and complete.** Music follows the action, from [M7.11](../../plan/m7.6.md);
   a graph makes sounds by procedure, which no milestone holds yet. Bridges to FMOD and Wwise are optional crates.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
 - **Each animation has a track of combat,** at Stage 9b: a blow's start, its active frames and its recovery, the zones that hit, when it
@@ -99,8 +101,8 @@ At [Stage 10b](../../ROADMAP.md#stage-10b--networking--013).
 
 ### For agents
 
-- **What agents gain comes in an order:** what [compares and finds](engine-tools.md#decided-not-built), as soon as a milestone
-  touches it; [more ways to play](engine-families.md#decided-not-built), at Stage 7; then tools that a game declares.
+- **What agents gain comes in an order:** what [compares and finds](engine-tools.md#not-built-yet), as soon as a milestone
+  touches it; [more ways to play](engine-families.md#not-built-yet), at Stage 7; then tools that a game declares.
   ([ADR-0349](../../adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md))
 
 ## See also

@@ -107,7 +107,7 @@ these decisions.
 
 - A fast GPU loses no frame: on an RX 9070 XT, kept busy by images of 4 ms, and at 240 frames a
   second with images of 2 ms, as many frames came with the bound as without
-  ([`measurements.md`](../measurements.md#f1-images-that-never-queue-up)).
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#f1-images-that-never-queue-up)).
 - While the GPU is behind, the loop wakes up to a thousand times a second, less as it waits longer.
 - The simulation runs with the frames: on such a GPU, it slows down once frames are further apart
   than `AppConfig::max_frame_delta`, as before.

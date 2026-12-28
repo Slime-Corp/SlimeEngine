@@ -1,11 +1,13 @@
 # The user's layer: what a person chose over every look
 
+Concerns: `crates/uwui/src/preferences.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What a person may set that changes any interface of uwui, whatever its look and its code: the size of text, motion, transparency,
 contrast, colours, density. What each one reaches, and who gives it. The type is `uwui::preferences::Preferences`.
 
-## In force
-
-### How they are given
+## How they are given
 
 - **One value, `Preferences`,** holds the size of text, less motion and less transparency. It goes through one door,
   `Ui::set_preferences`, for a host that gives the system's as for a program that gives its user's choice.
@@ -16,7 +18,7 @@ contrast, colours, density. What each one reaches, and who gives it. The type is
   ([ADR-0264](../../adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md),
   [ADR-0328](../../adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md))
 
-### The size of text
+## The size of text
 
 - **It reaches every text, whoever wrote its size,** a rule or code, as [the last step of its style](styles.md#which-source-wins).
   Icons alone keep theirs, so that they stay in their boxes: a text is an icon when its first font is its style's font of icons
@@ -31,7 +33,7 @@ contrast, colours, density. What each one reaches, and who gives it. The type is
   finds no text of the `widgets` example cut.
   ([ADR-0237](../../adr/0237-the-users-text-size-and-less-motion-density-and-contrast-by-names.md))
 
-### Density and more contrast
+## Density and more contrast
 
 - **They reach a style by the themes' names alone.** A theme gives other values under the same names; the rules and the
   [tokens](themes.md) that name them follow. No factor is applied, not even to a token that the density's theme lacks.
@@ -48,7 +50,7 @@ contrast, colours, density. What each one reaches, and who gives it. The type is
 - **The program chooses the look's themes itself,** of colours, high contrast among them, and of density: `Preferences` holds none
   of these. ([ADR-0237](../../adr/0237-the-users-text-size-and-less-motion-density-and-contrast-by-names.md))
 
-### Less motion, less transparency
+## Less motion, less transparency
 
 - **Less motion ends every transition at once,** those under way too, and a bar of progress that shows no share stands still.
   ([ADR-0149](../../adr/0149-the-looks-foundations.md),
@@ -56,7 +58,7 @@ contrast, colours, density. What each one reaches, and who gives it. The type is
 - **Less transparency makes [the frame that uwui draws around a window](frame-bar.md) solid,** at once.
   ([ADR-0328](../../adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md))
 
-## Decided, not built
+## Not built yet
 
 They come at uwui's [Stage 1](stages.md), unless a rule says otherwise.
 

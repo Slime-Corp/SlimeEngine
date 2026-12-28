@@ -1,12 +1,14 @@
 # The toolchain, dependencies and their licences
 
+Concerns: `rust-toolchain.toml`, `Cargo.toml`, `.cargo/config.toml`, `deny.toml`, `docs/dependencies.md`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 Which Rust builds the project, what a crate, a font or a learned model must meet to enter it, and what the checks refuse. It
 concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `deny.toml` and
 [`docs/dependencies.md`](../../dependencies.md), the register of every dependency.
 
-## In force
-
-### The toolchain
+## The toolchain
 
 - **[`rust-toolchain.toml`](../../../rust-toolchain.toml) alone says which Rust is used:** one exact stable version, with its
   components. The Nix shell and rustup both read it, so that everyone and CI see the same warnings. CI tests no older
@@ -20,7 +22,7 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
   Two places still guess ([known debt](../../debt.md)).
   ([ADR-0304](../../adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md))
 
-### A new dependency
+## A new dependency
 
 - **The owner agrees first.** One decided in advance enters only with the work that first uses it.
   ([ADR-0006](../../adr/0006-dependency-policy.md), [ADR-0155](../../adr/0155-the-editors-design.md))
@@ -42,17 +44,17 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
   dev-dependency. Cargo does not check dev-dependencies.
   ([ADR-0304](../../adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md))
 
-### Licences
+## Licences
 
 - **A dependency's licence must let the engine ship under its own licence,** uwui, the user-interface library, under MIT OR
   Apache-2.0, and games under any.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md))
-- **The licences allowed are those that [`deny.toml`](../../../deny.toml) lists;** another takes a new ADR. GPL, LGPL and AGPL are
+- **The licences allowed are those that [`deny.toml`](../../../deny.toml) lists;** another waits for the owner's go. GPL, LGPL and AGPL are
   refused, and what the Open Source Initiative has not approved. So is MPL-2.0: every game shipped would have to offer the
   sources of that crate's files.
   ([ADR-0006](../../adr/0006-dependency-policy.md), [ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 
-### What the checks refuse
+## What the checks refuse
 
 - **`cargo deny` fails on** a licence not allowed; a RustSec advisory (vulnerable, unsound or unmaintained), unless `deny.toml`
   ignores it with a written reason; a source other than crates.io, git included; a version written `*`. Several versions of
@@ -67,7 +69,7 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
   [a program at rest](frames.md#at-rest). `deny.toml` bans 1.7.0 and later.
   ([ADR-0185](../../adr/0185-rest-checked-in-ci.md))
 
-### Fonts and learned models
+## Fonts and learned models
 
 - **Font files may also be under the SIL Open Font License 1.1.** Code under it stays refused, and a crate that carries a font needs
   an exception of its own in `deny.toml`. ([ADR-0133](../../adr/0133-font-files-under-the-open-font-license.md))
@@ -81,9 +83,9 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 - **A learned model is admitted only if its training data has a clear licence.**
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 
-## Decided, not built
+## Not built yet
 
-- **`deny.toml` allows one source from git, uwui's repository,** from [M6d.11](../../stage-6d.md#m6d11--the-move) on, when uwui's code
+- **`deny.toml` allows one source from git, uwui's repository,** from [M6d.11](../../plan/m6d.11b.md) on, when uwui's code
   leaves this one: [the engine names it by one exact commit](following.md).
   ([ADR-0276](../../adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md))
 

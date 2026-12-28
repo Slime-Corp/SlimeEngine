@@ -1,11 +1,11 @@
 # Layers: menus, lists, dialogs, floating panels
 
+Concerns: `crates/uwui/src/tree`
+
 What opens over an interface: who opens it, where it stands, what closes it, where the keyboard's focus goes. All of it is in the
 crate `uwui` (`Ui::open_layer`), whose documentation gives each call and each key.
 
-## In force
-
-### What a layer is
+## What a layer is
 
 - **A layer is a tree of elements of its own,** stacked over the window's: a menu, the options of a list, a tooltip, a dialog, a
   floating panel. It is drawn over what is below and takes the pointer first. An element never leaves its parent's flow
@@ -23,7 +23,7 @@ crate `uwui` (`Ui::open_layer`), whose documentation gives each call and each ke
   ([ADR-0150](../../adr/0150-layers.md),
   [ADR-0256](../../adr/0256-each-root-on-its-target-each-target-its-input-the-active-target-m6d5c3-cut-in-two.md))
 
-### What closes a layer
+## What closes a layer
 
 - **The person leaves it,** where the layer allows it (`Layer::dismiss`): a press outside, or Escape while the focus is in it, on
   what opened it or nowhere. A press on what opened it is not outside. The layers opened from it close too. The program is
@@ -38,15 +38,15 @@ crate `uwui` (`Ui::open_layer`), whose documentation gives each call and each ke
   tree added below it, which agents and screen readers would read. A modal root draws its own.
   ([ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 
-### The focus
+## The focus
 
-- **As it opens,** by a key, the program or an agent (within [what an agent may do](agent-acts.md)), a layer gives its first
+- **As it opens,** by a key, the program or an agent (within [what an agent may do](../../adr/README.md#topics-without-a-page)), a layer gives its first
   element the focus. Opened by the pointer, only a modal one does. As it closes, a focus that it held goes back to what
   had it before. ([ADR-0142](../../adr/0142-input-and-focus.md), [ADR-0150](../../adr/0150-layers.md))
 - **A floating panel takes no focus** as it opens, whatever opened it, and gives it to nothing as it closes: it stands beside the
   work, not over it. The F6 key reaches it. ([ADR-0154](../../adr/0154-floating-panels-and-held-keys.md))
 
-### Menus and tooltips
+## Menus and tooltips
 
 - **Menus behave alike in every program:** uwui moves the focus among their items. A press on an item reaches the program, and
   closes every menu that led to it, unless the item opens a submenu: the program then opens that submenu. A list to choose from
@@ -56,13 +56,13 @@ crate `uwui` (`Ui::open_layer`), whose documentation gives each call and each ke
 - **A tooltip** lets the pointer through, and goes as the pointer leaves its element, at a press or a key. Screen readers and
   agents read it as its element's description, never as a text of its own. ([ADR-0150](../../adr/0150-layers.md))
 
-### Floating panels
+## Floating panels
 
 - **The layer keeps the place that the person gave.** The program reads and sets it (`Ui::layer_place`, `Ui::set_layer_place`),
   and is told as the pointer lets go, not at each move. An agent moves a panel by the same action, `ActionKind::Placed`.
   ([ADR-0150](../../adr/0150-layers.md), [ADR-0174](../../adr/0174-layouts-kept-floating-panels-and-closed-panels.md))
 
-## Decided, not built
+## Not built yet
 
 The first five come with uwui's first stage
 ([ADR-0401](../../adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md));
@@ -88,6 +88,5 @@ until then, all of the above holds. What the keys and the pointer do in a menu s
 ## See also
 
 - [Input and focus](input.md): which tree the pointer reaches, Tab, F6
-- [A widget, uwui's or a program's](widgets.md): the palette of commands, notifications
 - [Docks, their regions and their kept layouts](dock.md)
 - [Who lets an agent in](agent-rights.md): the prompt that stands above every dialog

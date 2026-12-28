@@ -65,5 +65,5 @@ follows the person's choice from its first day. GNOME's order of a bar's buttons
 
 ## Validation and reconsideration
 
-Each part's card in [`stage-6d.md`](../stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility)
+Each part's card in [`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d8--the-desktop-host-clipboard-input-methods-accessibility)
 says how it is checked. X11's input methods are reconsidered if a person asks for them.

@@ -1,11 +1,11 @@
 # The platforms that the engine runs on
 
+Concerns: `crates/slime-platform`, `crates/slime-gfx`, `.github/workflows`
+
 On which systems the engine and its games run, how each is checked, and which may come later. It concerns every milestone, and
 every crate that speaks to the system. Applications on uwui alone follow [uwui's page](../uwui/platforms.md).
 
-## In force
-
-### Linux and Windows
+## Linux and Windows
 
 - **Linux and Windows come first, together:** games run on both. The supported targets are `x86_64-unknown-linux-gnu` and
   `x86_64-pc-windows-msvc`. ([ADR-0014](../../adr/0014-amend-roadmap-for-stage-2-and-windows.md),
@@ -15,7 +15,7 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 - **Every milestone is checked on both:** [CI](ci.md) builds and tests there, and how windows behave is checked by hand.
   ([ADR-0014](../../adr/0014-amend-roadmap-for-stage-2-and-windows.md))
 
-### Windows, checked by hand
+## Windows, checked by hand
 
 - **What CI cannot check on Windows** (windows, input, drawing on a real GPU, the pace of frames) is checked by hand, by the
   milestone that changes it. ([ADR-0015](../../adr/0015-platforms-and-ci.md))
@@ -27,7 +27,7 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 - **What must hold from then on becomes a test** of CI's Windows jobs, each within 20 minutes.
   ([ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
 - **What such a machine cannot tell waits for the owner,** in
-  [the plan's list](../../PLAN.md#checks-by-hand-waiting-for-the-owner), for a Windows PC: a real driver and speed, two displays,
+  [the plan's list](../../checks-by-hand.md), for a Windows PC: a real driver and speed, two displays,
   Windows 11 itself, Narrator's voice, a sleep, touch, a pen. The machine runs Windows Server 2025, whose shell is Windows 11's
   but for Win+V's panel and Game Bar. ([ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
 - **A check of the game there says what happens, never how fast:** one image of the sample game's zone takes tens of seconds.
@@ -37,14 +37,14 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 - **No virtual machine for Windows on the owner's PC,** but one that the owner starts for a named measure.
   ([ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
 
-### macOS
+## macOS
 
 - **macOS is not supported, and the documentation says so plainly.** Of the engine's crates, CI builds and tests there only the two
   that uwui uses, `slime-input` and `slime-color`, with [uwui's own](../uwui/repository.md), so that what breaks them shows at
   once. ([ADR-0173](../../adr/0173-the-platforms-of-applications.md),
   [ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 
-### What a change must keep possible
+## What a change must keep possible
 
 - **Consoles.** This repository holds no code under a console maker's agreement, and no choice that would keep a console out: the
   platform layer, `slime-platform`, stays narrow, and the engine's core builds without the system's services.
@@ -52,7 +52,7 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 - **Virtual reality.** Nothing in the renderer may stop two views in stereo at a high rate. Its [views](views.md), held apart from
   it, already allow them. ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 
-## Decided, not built
+## Not built yet
 
 - **The Steam Deck is a platform of the first rank,** not merely one more machine that runs Linux. Before each game's release,
   Steam's criteria for a verified game are checked on the owner's Steam Deck: controls and their glyphs, sizes of text, sleep
@@ -77,7 +77,7 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 - **Games on Android and on the web** are studied after the engine's 1.0, for its other users, once uwui runs there and a user
   asks. The owner's games stay without mobile. ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
-- **Phones stay possible meanwhile,** without being aimed at. From [Stage 7](../../stage-7.md), a game suspended, or its surface
+- **Phones stay possible meanwhile,** without being aimed at. From [Stage 7](../../PLAN.md), a game suspended, or its surface
   lost, is a normal state. At [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010), textures are cooked in a format that
   phones read, and one phone is measured as the GPU's floor is fixed.
   ([ADR-0350](../../adr/0350-what-the-genres-ask-written-into-the-roadmap.md))

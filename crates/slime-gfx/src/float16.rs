@@ -1,5 +1,5 @@
 //! Half-precision floats (IEEE 754 binary16), the channels of `Rgba16Float` textures, converted by
-//! hand rather than with a crate (`docs/PLAN.md`, Stage 3b: no new dependency).
+//! hand rather than with a crate: so few lines are not worth a dependency.
 
 /// The value of the half-precision float whose bits are `bits`, exactly: every half-precision
 /// value, subnormals, infinities and NaN included, has an exact single-precision equivalent.

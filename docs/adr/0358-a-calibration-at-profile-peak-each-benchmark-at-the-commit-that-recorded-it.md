@@ -9,7 +9,7 @@
 
 [ADR-0335](0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)
 calibrates the measuring machine on one reference commit, the GPU's clock at `high`. The first
-calibration, on 2026-12-25 ([`measurements.md`](../measurements.md#calibration-rx-9070-xt-and-ryzen-7-7800x3d)),
+calibration, on 2026-12-25 ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#calibration-rx-9070-xt-and-ryzen-7-7800x3d)),
 found neither possible:
 
 - No commit holds every benchmark's figures on the reference pair: each milestone recorded those it

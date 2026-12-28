@@ -13,7 +13,7 @@
 
 ## Context
 
-M6d.9a's card ([`stage-6d.md`](../stage-6d.md#m6d9a--one-core-for-agents-and-its-mcp-server))
+M6d.9a's card ([`stage-6d.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a--one-core-for-agents-and-its-mcp-server))
 holds the whole of [ADR-0218](0218-one-core-for-agents-in-uwui.md)'s core: a protocol that no
 transport binds, the agent named with the person's consent, numbered requests and events,
 attaching to a program already running, rights, previews, tools found by families, uwui's MCP

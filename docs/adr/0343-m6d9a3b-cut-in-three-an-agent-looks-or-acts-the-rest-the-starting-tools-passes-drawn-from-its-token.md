@@ -22,7 +22,7 @@ An agent that a program let in could ask anything of it. ADR-0209 promised right
   delete. A right refused on the family `editing` and left on `interface` keeps an agent from
   nothing.
 - A command given by its name is any text, which nothing checks before
-  [M6d.9b](../stage-6d.md#m6d9b--actions-declared-once). `play/save` and `play/load` take any path
+  [M6d.9b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9b--actions-declared-once). `play/save` and `play/load` take any path
   of the machine. `play/minimize` hides the mark that names the agent.
 - `editing/played` gave an agent the played game's token whole: let into the editor by the person,
   it entered the game as the tool that started it.

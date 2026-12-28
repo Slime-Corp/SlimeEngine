@@ -1,16 +1,18 @@
 # Signals, live values, tasks and other threads
 
+Concerns: `crates/uwui`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How an application's state changes its interface, how a value that moves at each frame reaches the screen, what runs the
 interface's asynchronous tasks, and how other threads take part. The crate is `uwui`.
-
-## In force
 
 - **Other threads hold one thing of the interface's, its waker** (`Ui::waker`). Any may call it, and it only asks the
   [host](host-api.md), what runs the interface, to wake. The interface itself runs on its host's thread.
   ([ADR-0211](../../adr/0211-the-executor-and-other-threads-through-channels.md),
   [ADR-0248](../../adr/0248-the-hosts-api-cut-in-five-built-where-it-is-read.md))
 
-## Decided, not built
+## Not built yet
 
 All of it comes with uwui's [Stage 1](stages.md), but the adapters for heavy work. Until then, a program
 [describes its interface again](tree.md) as its state changes, and runs its tasks itself.
@@ -93,5 +95,4 @@ All of it comes with uwui's [Stage 1](stages.md), but the adapters for heavy wor
 
 - [Code and files reloaded in development](reload.md): what a reload keeps of signals, tasks and channels
 - [The time that motion reads](time.md): when a task's timer ends, `next_frame`, a clock on screen
-- [What an agent's act may do beside a person](agent-acts.md): whose change a signal, a task or a channel carries
 - [Errors, panics and crash reports](errors.md)

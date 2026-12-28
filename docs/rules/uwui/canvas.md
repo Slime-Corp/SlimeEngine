@@ -1,13 +1,15 @@
 # The canvas and its display list
 
+Concerns: `crates/uwui-render`, `crates/uwui/src/display.rs`, `crates/uwui/src/paint.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 What draws an interface once its [tree](tree.md) is laid out. The *display list*, which the crate `uwui` gives, says what a
 frame shows: boxes, their shadows, texts and parts of images, each cut to a rectangle, its *clip*. The crate `uwui-render` turns
 it into a *canvas*, whose *items* the GPU draws over a *target*, a window's image or a texture; each letter of a text is an
 [image](text.md) there.
 
-## In force
-
-### The display list
+## The display list
 
 - **It is data alone:** it knows no GPU, borrows nothing and may be sent to another thread, so that a frame built on one is
   drawn on another. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md),
@@ -21,14 +23,14 @@ it into a *canvas*, whose *items* the GPU draws over a *target*, a window's imag
   letter that shows, or a few for a shadow drawn around its box. What a clip hides whole is left out, a shadow judged with its
   blur, a text with the letters that pass its box.
   ([ADR-0404](../../adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md),
-  [U1](../../stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype))
+  [U1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#u1--two-faults-of-uwui-settled-before-the-prototype))
 - **An image is named by a key** that the program chooses as it builds the list. As it draws the list, it gives the image of
   each key: a texture, or what a view drew. ([ADR-0139](../../adr/0139-text-drawn-and-the-display-list.md))
 - **Each item names a transform and a layer,** though only the identity and the root exist. They keep a place for what games
   ask, which then changes neither the list nor the shader: do not remove them as unused.
   ([ADR-0132](../../adr/0132-the-engines-ui-framework.md), [ADR-0139](../../adr/0139-text-drawn-and-the-display-list.md))
 
-### The canvas
+## The canvas
 
 - **There is one canvas, uwui's.** The engine draws its editor's, dev overlay's and games' interfaces with it, over its views,
   never with a second implementation. Only the half that [calls wgpu](../engine/gpu-layer.md) is the engine's, for now.
@@ -51,7 +53,7 @@ it into a *canvas*, whose *items* the GPU draws over a *target*, a window's imag
   same image for less. ([ADR-0137](../../adr/0137-the-canvas.md),
   [ADR-0328](../../adr/0328-the-frames-shape-decided-by-uwui-four-rounded-corners-a-solid-frame-m6d7e2b-cut-in-two.md))
 
-### The target
+## The target
 
 - **The canvas draws over what its target holds,** but for the window of the next rule, and never reads it. A host draws its
   views first, the interface after. ([ADR-0137](../../adr/0137-the-canvas.md),
@@ -67,7 +69,7 @@ it into a *canvas*, whose *items* the GPU draws over a *target*, a window's imag
   ([ADR-0137](../../adr/0137-the-canvas.md),
   [ADR-0243](../../adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md))
 
-## Decided, not built
+## Not built yet
 
 This is the drawing of uwui's [Stage 2](stages.md). Stages 4 and 5, which come before it, take what their program, Pluto, asks:
 gradients of several colours and a fade at the edge of what scrolls, then the blur behind an element

@@ -1,14 +1,16 @@
 # uwui's stages to its 1.0, and the programs that end them
 
+Concerns: `crates/uwui`, `docs/ROADMAP.md`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 In what order uwui grows to its version 1.0, which program ends each stage, what the 1.0 promises, and what comes after it. What
 a stage holds in full is in [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages).
 
 The programs are the owner's: *Pluto*, a client that drives AI agents; *Slatty*, a launcher of games; *Opium*, a music player;
 *Yuna*, a compositor, the program that puts every window on the screen.
 
-## In force
-
-No stage has begun: [Stage 6d](../../stage-6d.md) first takes uwui out of the engine's repository.
+No stage has begun: [Stage 6d](../../PLAN.md) first takes uwui out of the engine's repository.
 
 - **The 1.0 is for the owner's own projects:** the engine and its games, and the programs below. [The public launch](public.md)
   is a stage of its own, after it.
@@ -26,7 +28,7 @@ No stage has begun: [Stage 6d](../../stage-6d.md) first takes uwui out of the en
   stops and reports. ([ADR-0181](../../adr/0181-uwuis-scope.md),
   [ADR-0354](../../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md))
 
-## Decided, not built
+## Not built yet
 
 ### The order
 
@@ -75,7 +77,7 @@ No stage has begun: [Stage 6d](../../stage-6d.md) first takes uwui out of the en
   ([ADR-0354](../../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md))
 - **From Stage 2, a motion's target has a name that stays,** and its time can be set from outside, for the engine's visual
   timeline. ([ADR-0354](../../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md))
-- **Still open,** for [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned): Stage 1's milestones, the sizes of Pluto's
+- **Still open,** for [M6d.10b](../../plan/m6d.10b.md): Stage 1's milestones, the sizes of Pluto's
   effects and of Stage 5b, and whether Pluto begins with one thin slice, a list of threads, a conversation read and a message
   sent, on Linux, on the Pixel and in a browser.
   ([ADR-0354](../../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md),

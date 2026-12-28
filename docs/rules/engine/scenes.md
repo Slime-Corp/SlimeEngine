@@ -1,11 +1,12 @@
 # Scenes, prefabs and levels of several files
 
+Concerns: `crates/slime-world/src/scene.rs`, `crates/slime-world/src/scene_file.rs`,
+`crates/slime-world/src/library.rs`, `crates/slime-world/src/parts.rs`, `crates/slime-world/src/write_back.rs`
+
 How `slime-world` spawns a world from files, `.scene`, and writes it back. Their keys are in the rustdoc of
 `slime_world::SceneLibrary`; an example is `examples/assets/yard.scene`.
 
-## In force
-
-### Scenes and prefabs
+## Scenes and prefabs
 
 - **One concept, the scene:** a group of entities with one root, from a scene file or [from Blender](cooking.md), as a
   glTF scene. A world spawns it under a name, its *key*, as a level; or another scene places it, as a *prefab*: a
@@ -28,7 +29,7 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
   or not at all. What must outlive its scene, the game first [adopts](identities.md).
   ([ADR-0091](../../adr/0091-scene-documents-and-placements.md), [ADR-0125](../../adr/0125-saves-per-scene.md))
 
-### A scene file
+## A scene file
 
 - **It is text, TOML,** and stays so, for people to merge; [what is placed in bulk](worlds-content.md) will be binary.
   ([ADR-0089](../../adr/0089-scenes-and-prefabs.md), [ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
@@ -43,7 +44,7 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
   ([ADR-0089](../../adr/0089-scenes-and-prefabs.md))
 - **It says its layout,** `layout = 2`; a later one is refused. A file that says none is of layout 1, still read by
   games and the cooker, but refused if it holds a key of layout 2: a merge lost the line. The layout may still change
-  until [M6c.6a3](../../stage-6c.md#m6c6--levels-of-several-files-and-links) ends.
+  until [M6c.6a3](../../plan/m6c.6a2b.md) ends.
   ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 - **Nothing converts a file unasked.** `slime-cook upgrade <directory>` does, comments kept, the new text compared
   with the old, each old file kept beside it. The editor refuses a level of layout 1 and names the command, until it
@@ -51,7 +52,7 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
 - **Its size is bounded,** counted before any prefab is copied: small files that place a large one many times must not
   fill the memory. ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 
-### A level of several files
+## A level of several files
 
 - **A part is storage,** so that several people change one level at once. The level's file names its other files, its
   *parts*, `[parts.north]`, which hold entities, neither root nor parts. An entity keeps its
@@ -60,7 +61,7 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
 - **An entity is in the file of its parent,** and names any other of the level as its own file's. The root's children
   come in the order of the files; no file says another. ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 
-### Written back
+## Written back
 
 `World::write_scene` writes a world, or a part of it, as scene files.
 
@@ -82,18 +83,18 @@ How `slime-world` spawns a world from files, `.scene`, and writes it back. Their
   comments go unreported: the editor [puts them back](serialization.md#one-way-to-write-a-file).
   ([ADR-0092](../../adr/0092-a-world-written-back-as-a-scene.md), [ADR-0134](../../adr/0134-the-editors-core.md))
 
-## Decided, not built
+## Not built yet
 
 - **The editor refuses every move of a prefab's entity out of its place, and says why.** Today its operations refuse,
   most without a reason, and an agent's command passes. ([ADR-0362](../../adr/0362-levels-of-several-files.md))
 - **What the program does not know, in a level,** at
-  [M6c.6a3](../../stage-6c.md#m6c6--levels-of-several-files-and-links): the editor opens the level, shows it as
+  [M6c.6a3](../../plan/m6c.6a2b.md): the editor opens the level, shows it as
   unknown, and writes its text back byte for byte, by the means that
-  [saves will use](serialization.md#decided-not-built). A reference or a parent into what is missing is kept as text
+  [saves will use](serialization.md#not-built-yet). A reference or a parent into what is missing is kept as text
   too: today, writing back loses it. ([ADR-0155](../../adr/0155-the-editors-design.md))
 - **A prefab opened in place,** from a level, at M6c.6a3, is written to its own file.
   ([ADR-0155](../../adr/0155-the-editors-design.md))
-- **A merge tool,** at [M6c.M](../../stage-6c.md#m6c6--levels-of-several-files-and-links): called by Git, it merges
+- **A merge tool,** at [M6c.M](../../plan/m6c.6a2b.md): called by Git, it merges
   two edits of a level by entity and component. Until then, a merge can go wrong where two branches add at one place.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md),
   [ADR-0362](../../adr/0362-levels-of-several-files.md))

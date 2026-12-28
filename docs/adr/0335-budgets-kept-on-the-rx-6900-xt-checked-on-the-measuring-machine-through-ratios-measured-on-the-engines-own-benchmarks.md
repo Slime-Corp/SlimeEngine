@@ -8,7 +8,7 @@
 ## Context
 
 [ADR-0114](0114-hardware-tiers-and-the-gpus-limits.md) checks every budget on the owner's RX 6900
-XT, multiplied by its tier's ratio to it. The quality bar ([`ROADMAP.md`](../ROADMAP.md#hardware))
+XT, multiplied by its tier's ratio to it. The quality bar ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#hardware))
 states its CPU budgets on the same machine's Ryzen 7 5800X. Every figure in
 [`measurements.md`](../measurements.md) up to 2026-12-14 comes from that pair.
 

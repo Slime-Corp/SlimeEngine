@@ -10,7 +10,7 @@
 one exact commit of uwui until uwui's 1.0, and left apart how often the engine moves it.
 
 - No stage of the engine runs between the move and uwui's 1.0: Stage 6e, the end of Stage 6c and
-  Stage 7 wait for it ([`ROADMAP.md`](../ROADMAP.md#uwuis-stages)).
+  Stage 7 wait for it ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#uwuis-stages)).
 - uwui's road to its 1.0 is long: its first stage, the foundations and four programs ported, then
   the rest of its library, its platforms and its tools, cut into stages at M6d.10
   ([uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages)).

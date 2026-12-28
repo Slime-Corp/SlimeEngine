@@ -12,10 +12,10 @@ one exact commit of uwui until uwui's 1.0; [ADR-0277](0277-the-engine-ported-to-
 set how often the engine moves it: at the end of each of uwui's stages.
 
 - No stage of the engine runs between the move and uwui's 1.0: Stage 6e, the end of Stage 6c and
-  Stage 7 wait for it ([`ROADMAP.md`](../ROADMAP.md#uwuis-stages)).
+  Stage 7 wait for it ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#uwuis-stages)).
 - uwui's road to its 1.0 is long, and no document bounds it: its first stage, then the rest of its
   library, its platforms and its tools, cut into stages by
-  [M6d.10b](../stage-6d.md#m6d10b--uwuis-first-stage-planned).
+  [M6d.10b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d10b--uwuis-first-stage-planned).
 - Meanwhile the engine's contracts of execution stay undecided: the simulation's
   ([ADR-0287](0287-the-simulations-contract-designed-at-stage-7-its-questions-written-now.md)), a
   host without a window, one budget of memory; and uwui's API is frozen by its semantic versioning

@@ -1,12 +1,15 @@
 # Agents in the editor
 
+Concerns: `crates/slime-editor/src/proposal.rs`, `crates/slime-editor/src/proposal_bar.rs`,
+`crates/slime-editor/src/signature.rs`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 What a coding agent does in the editor beside a person: how its steps are told from theirs, how it proposes a change, and the
 conversation to come. An agent *attaches* from outside to an open editor, with the person's consent, at the level *Look* or *Act*
 ([who lets an agent in](../uwui/agent-rights.md)). In `slime-editor` (`proposal.rs`, `proposal_bar.rs`).
 
-## In force
-
-### Whose step it is
+## Whose step it is
 
 Each step is [signed by its author](editor-journal.md#who-made-each-step): the person, an agent, or unknown.
 
@@ -20,7 +23,7 @@ Each step is [signed by its author](editor-journal.md#who-made-each-step): the p
   undoes it as their own.
   ([ADR-0360](../../adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md))
 
-### A step proposed
+## A step proposed
 
 - **An agent proposes, at *Look* too; the person alone answers,** by the buttons of a bar at the foot of the viewports. No operation,
   shortcut or command of the palette keeps a proposal, and the core refuses an answer that is not the person's.
@@ -51,12 +54,12 @@ Each step is [signed by its author](editor-journal.md#who-made-each-step): the p
   a tenth of the editor's time at most, and trying again the one looked at, another tenth.
   ([ADR-0377](../../adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md))
 - **Proposals are the editor's** until a second program needs them, and then move to uwui's core. uwui gives
-  [the zone that no agent presses](../uwui/agent-acts.md).
+  [the zone that no agent presses](../../adr/README.md#topics-without-a-page).
   ([ADR-0377](../../adr/0377-an-agent-proposes-a-step-shown-on-a-copy-of-the-world-kept-whole-by-the-person-alone.md))
 
-## Decided, not built
+## Not built yet
 
-All at [M7.17](../../stage-7.md#the-last-part), after 0.7, but the last rule.
+All at [M7.17](../../plan/m7.12.md), after 0.7, but the last rule.
 
 - **A file of the open level that another program writes** is told as soon as it happens, and asked about: *Take the file's*, or
   *Keep mine*. What is not taken is set aside beside the file, and the message says where. Until then, the editor refuses to write

@@ -1,20 +1,22 @@
 # uwui's repository, licence, launch and names
 
+Concerns: `crates/uwui`, `LICENSE.md`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 uwui is the user-interface library that the engine, its games and the owner's applications draw with. This page says where its code
 lives, on which terms, what its crates are called, and what waits for its *public launch*, the stage that comes after its 1.0.
 
-## In force
-
-### Its repository
+## Its repository
 
 - **uwui has a repository of its own,** [`Slime-Corp/uwui`](https://github.com/Slime-Corp/uwui), public but not announced. It holds
   what is uwui's alone: its licences, its rules for agents, its roadmap with its quality bar, its open decisions.
   ([ADR-0197](../../adr/0197-uwuis-repository-public-from-now.md))
-- **Its code and its decisions are here until the move,** [M6d.11](../../stage-6d.md#m6d11--the-move). A fact is in one repository, and
+- **Its code and its decisions are here until the move,** [M6d.11](../../plan/m6d.11b.md). A fact is in one repository, and
   the other links to it: uwui's direction and quality bar there, the milestones that change both sides here.
   ([ADR-0197](../../adr/0197-uwuis-repository-public-from-now.md))
 
-### Its licence and its logo
+## Its licence and its logo
 
 - **uwui is under MIT OR Apache-2.0,** at the user's choice, so that programs under GPL-2.0 and GPL-3.0 can use it too. The fonts and
   icons that it ships keep their own licences. What it depends on must let it ship so. How a crate says its licence, and which code
@@ -25,7 +27,7 @@ lives, on which terms, what its crates are called, and what waits for its *publi
   not be the logo of another project, a fork included, nor suggest that a project is uwui or endorsed by it. The note beside it
   says so, and the README names the exception. ([ADR-0183](../../adr/0183-uwuis-logo.md))
 
-### On crates.io
+## On crates.io
 
 - **No version of uwui that works is on crates.io before the public launch.** Until then, a program names uwui by one exact commit, a
   release's own once there are releases.
@@ -36,7 +38,7 @@ lives, on which terms, what its crates are called, and what waits for its *publi
   long without development behind it. ([ADR-0290](../../adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md),
   [ADR-0407](../../adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md))
 
-### What comes from outside
+## What comes from outside
 
 - **uwui takes nothing from outside before its public launch.** In its repository, issues are not taken, and a pull request of code is
   closed without review, as its template says.
@@ -46,7 +48,7 @@ lives, on which terms, what its crates are called, and what waits for its *publi
   1.0, `main` alone is supported.
   ([ADR-0289](../../adr/0289-a-private-channel-for-vulnerabilities-now-the-rest-when-contributions-open.md))
 
-## Decided, not built
+## Not built yet
 
 ### At the move, M6d.11
 

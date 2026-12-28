@@ -1,11 +1,11 @@
 # The asset pipeline: source files, cooking, textures
 
+Concerns: `crates/slime-cook`, `crates/slime-assets`
+
 How a file that people make, a model or an image, becomes data that a game loads. The *cooker*, `slime-cook`, a library and
 its program, turns one into the other; `slime-assets` reads what it writes.
 
-## In force
-
-### The identity of an asset
+## The identity of an asset
 
 - **Each source file has a metadata file beside it,** `<file>.meta`, committed with it: its *asset ID*, a random UUID
   that the cooker gives when it first meets the file. Move or rename the two together, and the ID stays. Never copy the
@@ -19,7 +19,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
   ([ADR-0069](../../adr/0069-the-asset-pipeline.md))
 - **Cooked data names other assets by their IDs, never by a path.** ([ADR-0069](../../adr/0069-the-asset-pipeline.md))
 
-### Kinds of asset
+## Kinds of asset
 
 - **A kind of asset is a name:** bare for the engine's, `texture`; another crate's starts with that crate's name,
   `hunnawood::dialogue`. ([ADR-0351](../../adr/0351-an-asset-kind-by-its-name-declared-by-its-importer.md))
@@ -39,7 +39,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
   importer is left alone, and reported.
   ([ADR-0351](../../adr/0351-an-asset-kind-by-its-name-declared-by-its-importer.md))
 
-### Cooking
+## Cooking
 
 - **Cooking comes before a game runs.** No game links the cooker, which never depends on the GPU. A game whose cooked data
   is missing names the command that cooks it. ([ADR-0069](../../adr/0069-the-asset-pipeline.md))
@@ -62,7 +62,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
   checks their syntax and limits with uwui's reader; `uwui`, their types.
   ([ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 
-### Textures and materials
+## Textures and materials
 
 - **An image is cooked once for each role that materials read it in,** colours, data or normals (`TextureRole`): the role sets
   how its levels of detail are averaged and compressed for the GPU (BC7 or BC5). An image that no material reads is
@@ -74,7 +74,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
 - **A glTF material that [blends](materials.md)** (`BLEND`) is cooked as opaque, with a warning, not refused: plain exports
   often have some. ([ADR-0035](../../adr/0035-physically-based-materials.md))
 
-### Components given in Blender
+## Components given in Blender
 
 - **A glTF node carries a game's component** as a custom property, `slime:<type name>`, its value written as in a scene
   file: `slime:hunnawood::Collider` = `{ kind = "Cylinder", height = 2.6 }`. The cooker checks how it is written; the world
@@ -86,7 +86,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
 - **The node says the versions of those types,** in `slime:$versions`. A type left out is read at version 1: a script that
   writes a later notation writes its version too. ([ADR-0095](../../adr/0095-cooked-scene-files.md))
 
-### The sample game's source assets
+## The sample game's source assets
 
 - **They are under CC0 only, for now, and not in git,** which keeps their metadata and their list,
   `games/hunnawood/assets/sources.tsv`. `scripts/fetch-assets.sh` refuses another licence, and fetches them from the
@@ -97,10 +97,10 @@ its program, turns one into the other; `slime-assets` reads what it writes.
   cooks the same file, and CI never needs Blender. No `.blend` file is committed.
   ([ADR-0070](../../adr/0070-the-sample-games-source-assets.md))
 
-## Decided, not built
+## Not built yet
 
 - **Cooked files that no source makes any more are removed,** at
-  [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), part 2. Until then, deleting the directory of cooked data cleans
+  [M7.6](../../plan/m7.6.md), part 2. Until then, deleting the directory of cooked data cleans
   it.
 - **A game's [screens in files](../uwui/screens.md),** KDL too, are read by the cooker from uwui's second stage.
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md),

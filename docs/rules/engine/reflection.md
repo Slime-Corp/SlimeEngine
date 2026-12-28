@@ -1,13 +1,13 @@
 # Reflection: types described at run time
 
+Concerns: `crates/slime-reflect`, `crates/slime-reflect-derive`
+
 How a type says its name, its fields and its rules, so that files, saves, the dev overlay and the editor read and change
 its values without its Rust type. It concerns whoever adds or changes a component, or any type whose values a file
 holds. The crate is `slime-reflect`, with its derive macro, `#[derive(Reflect)]`; the rustdoc of `Reflect` lists the
 attributes.
 
-## In force
-
-### A type's description
+## A type's description
 
 - **One description serves all.** A type derives `Reflect` once. Files, saves, the tools and, later, scripts pass its
   values to each other in one type of plain data, `Value`. ([ADR-0080](../../adr/0080-reflection-and-serialization.md))
@@ -33,7 +33,7 @@ attributes.
   struct's or its type's: a load gives it. A tuple's field cannot be one, since a save writes a tuple whole.
   ([ADR-0087](../../adr/0087-the-worlds-documents.md), [ADR-0089](../../adr/0089-scenes-and-prefabs.md))
 
-### Where types are described and registered
+## Where types are described and registered
 
 - **A type is described in the crate that defines it.** `slime-reflect` describes by hand the standard library's types
   that the engine uses, glam's, and [the engine's colour](colour.md); it depends on glam, `slime-color` and its derive,
@@ -47,7 +47,7 @@ attributes.
   read, written and edited through the same code as the others.
   ([ADR-0080](../../adr/0080-reflection-and-serialization.md), [ADR-0085](../../adr/0085-reflection.md))
 
-### Values and their rules
+## Values and their rules
 
 - **A type declares the rules of its values:** a `range` on a field that holds numbers, finite ones only, and a `check`
   for what ranges cannot say, such as a light's inner cone, narrower than its outer one. A value read

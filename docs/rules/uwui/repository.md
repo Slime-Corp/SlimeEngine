@@ -1,18 +1,18 @@
 # uwui's repository: its rules, its checks, its numbers
 
+Concerns: `crates/uwui`, `scripts/check.sh`, `.github/workflows`
+
 Which rules a change of uwui's code follows, how it is checked on macOS, and what the rules, the documents and the decisions of
 [uwui's own repository](public.md) are to be once its code moves there from the engine's, at
-[M6d.11](../../stage-6d.md#m6d11--the-move).
+[M6d.11](../../plan/m6d.11b.md).
 
-## In force
+## Its rules
 
-### Its rules
-
-- **uwui's code follows the engine's rules of code,** those of the engine's [`AGENTS.md`](../../../AGENTS.md#code-rules), what
-  is written in uwui's repository before the move included.
+- **uwui's code follows the engine's rules of code,** those of the engine's [`AGENTS.md`](../../../AGENTS.md#rules-everywhere),
+  what is written in uwui's repository before the move included.
   ([ADR-0396](../../adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md))
 
-### Its checks on macOS
+## Its checks on macOS
 
 - **CI tests uwui on GitHub's hosted Macs:** every crate of uwui's, its desktop host with its channel for agents, and
   `slime-input` and `slime-color`, which uwui uses. [The engine's other crates](../engine/platforms.md#macos) are not built there.
@@ -24,7 +24,7 @@ Which rules a change of uwui's code follows, how it is checked on macOS, and wha
   push. `cargo deny` checks the crates that they use there too.
   ([ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 
-## Decided, not built
+## Not built yet
 
 All of it comes with M6d.11.
 
@@ -41,7 +41,7 @@ All of it comes with M6d.11.
   5. the rules of architecture: no crate of the engine's; which crates may name a platform; a core that runs without a window,
      a GPU, a clock or a thread of its own; no line for one maker of GPUs; nothing at rest;
   6. the rules of code, the engine's shortened, until
-     [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned), just after the move, decides uwui's own;
+     [M6d.10b](../../plan/m6d.10b.md), just after the move, decides uwui's own;
   7. one home for each fact, and the rules of documents and commits;
   8. what other repositories count on: `main` never rewritten, one commit named by the engine; accesskit and rmcp, whose types
      cross between the two, taken by both, uwui first;
@@ -54,7 +54,7 @@ All of it comes with M6d.11.
 - **The other documents follow their code:** the parts that speak of uwui's crates in `ARCHITECTURE.md`, `debt.md`,
   `glossary.md`, `dependencies.md` and `CONTRIBUTING.md` leave with them. A term or a dependency that both use is written in both.
   ([ADR-0396](../../adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md))
-- **uwui's roadmap** loses its account of Stage 6d, and gains [the scenarios of architecture](../../ROADMAP.md#architecture-and-stability) that
+- **uwui's roadmap** loses its account of Stage 6d, and gains [the scenarios of architecture](../../quality-bar.md#architecture-and-stability) that
   judge uwui's code.
   ([ADR-0396](../../adr/0396-uwuis-rules-for-agents-its-own-and-short-written-as-its-code-arrives.md))
 

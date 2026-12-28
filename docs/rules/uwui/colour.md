@@ -1,13 +1,13 @@
 # uwui's colour, blending and HDR
 
+Concerns: `crates/uwui`, `crates/uwui-render`
+
 How uwui names a colour, how colours mix on the screen, and what is decided for displays and images that show more than sRGB,
 the usual range: *wide gamuts*, colours more saturated, and *HDR*, light brighter than white. The crates are `uwui` and
 `uwui-render`.
 
 A colour's numbers have two meanings: *encoded* by sRGB's curve, as design tools and the web write them (`#4C8DFF`), or
 *linear*, in proportion to light. Half grey is 0.5 in one, 0.21 in the other.
-
-## In force
 
 - **uwui's API names the engine's colour,** `slime_color::LinearColor`, linear, until [its own](#uwuis-own-colour) exists.
   ([ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
@@ -24,11 +24,11 @@ A colour's numbers have two meanings: *encoded* by sRGB's curve, as design tools
   ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md),
   [ADR-0392](../../adr/0392-uwuis-own-colour-closed-each-number-named-as-the-screens-or-lights.md))
 
-## Decided, not built
+## Not built yet
 
 ### uwui's own colour
 
-It is built at [M6d.11](../../stage-6d.md#m6d11--the-move), before uwui's code leaves for its own repository, so that it leaves free
+It is built at [M6d.11](../../plan/m6d.11b.md), before uwui's code leaves for its own repository, so that it leaves free
 of the engine's crates.
 
 - **One type, `Color`, its fields private.** It is made from and read as numbers that each function names, encoded or linear,

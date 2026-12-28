@@ -1,12 +1,13 @@
 # The viewport: cameras, selection, handles
 
+Concerns: `crates/slime-editor/src/viewport.rs`, `crates/slime-editor/src/navigation.rs`,
+`crates/slime-editor/src/picking.rs`, `crates/slime-editor/src/handles.rs`
+
 How the editor (`slime-editor`) shows a level, and how a person moves through it, selects, and moves things with the mouse.
 
-## In force
+## What a viewport shows
 
-### What a viewport shows
-
-- **An image of its own,** shown by an element of the window, a [surface](../uwui/widgets.md): in the window's image, the level
+- **An image of its own,** shown by an element of the window, a [surface](../../adr/README.md#topics-without-a-page): in the window's image, the level
   would be drawn again whenever the interface is. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md),
   [ADR-0158](../../adr/0158-the-viewport.md))
 - **Drawn again only when what it shows changed,** once more when a new size has held still, or when a picking waits.
@@ -22,7 +23,7 @@ How the editor (`slime-editor`) shows a level, and how a person moves through it
   reaching the window: it frames what it selected (`view.frame_selection`). ([ADR-0158](../../adr/0158-the-viewport.md),
   [ADR-0160](../../adr/0160-two-viewports-and-blenders-way.md))
 
-### Moving the camera
+## Moving the camera
 
 - **What a button does is in the table of shortcuts,** `editor.keys.kdl`, under `viewport`: `fly`, `orbit`, `pan`, `select`,
   `through`. These gestures are no [operations](editor-program.md).
@@ -33,7 +34,7 @@ How the editor (`slime-editor`) shows a level, and how a person moves through it
   farther. In flight, the wheel changes the speed, which Shift multiplies by four.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0158](../../adr/0158-the-viewport.md))
 - **The speed suits the level's size at first,** then is the last used in that level.
-  ([Checkpoint A](../../stage-6c.md#checkpoint-a--the-owner-tries-the-editor))
+  ([Checkpoint A](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6c.md#checkpoint-a--the-owner-tries-the-editor))
 - **While a button moves the camera, the cursor is held and hidden,** and the mouse's raw motion, which no screen's edge stops,
   drives the camera. Where the system refuses, the free cursor's moves do, and the user is told once.
   ([ADR-0158](../../adr/0158-the-viewport.md))
@@ -42,7 +43,7 @@ How the editor (`slime-editor`) shows a level, and how a person moves through it
 - **Blender's way is a table laid over the editor's,** `editor-blender.keys.kdl`, which holds only what it changes. The user's
   choice is kept for every game's editor. ([ADR-0160](../../adr/0160-two-viewports-and-blenders-way.md))
 
-### Selecting
+## Selecting
 
 - **A click** selects the outermost *placement* (a prefab placed in the level) of what is drawn at its pixel, or the entity
   itself if it belongs to none. When the one entity selected holds what is clicked, a click goes a level deeper, and past the
@@ -63,7 +64,7 @@ How the editor (`slime-editor`) shows a level, and how a person moves through it
   entity that draws nothing, nor any descendant, not even an icon, shows as a box of a metre where its transform places it.
   ([ADR-0159](../../adr/0159-picking-and-the-selection.md))
 
-### The handles
+## The handles
 
 - **They move, turn or scale the outermost of what is selected,** each entity without an ancestor selected, so that none moves
   twice. ([ADR-0161](../../adr/0161-the-open-step-and-the-handles.md))
@@ -83,12 +84,12 @@ How the editor (`slime-editor`) shows a level, and how a person moves through it
   left out; Shift and End, its lowest point. It is one step, with or without a window, refused when nothing lies below any.
   Colliders and the grid do not count. ([ADR-0161](../../adr/0161-the-open-step-and-the-handles.md))
 
-## Decided, not built
+## Not built yet
 
-- **With [the editor's look](../../stage-6c.md#m6cl--the-editors-look):** the view's axes in its corner, which show which way the
+- **With [the editor's look](../../plan/m6c.l.md):** the view's axes in its corner, which show which way the
   camera looks, a press on one turning the view along it; and the outline in turquoise, a light orange until then.
   ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
-- **Modes,** at [M7.12](../../stage-7.md#the-last-part), once there are two: a menu in the view's corner chooses what the
+- **Modes,** at [M7.12](../../plan/m7.12.md), once there are two: a menu in the view's corner chooses what the
   pointer does, *Place*, today's selecting and moving, or a mode that a stage brings. Its tools show beside it; Escape goes back
   to *Place*. ([ADR-0374](../../adr/0374-the-editors-look-carbon-tiles-that-close-its-layouts-and-its-modes.md))
 

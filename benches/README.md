@@ -135,7 +135,7 @@ after.
   ([ADR-0358](../docs/adr/0358-a-calibration-at-profile-peak-each-benchmark-at-the-commit-that-recorded-it.md)),
   which the owner sets: at `high` and `auto`, the RX 9070 XT slows down between these short frames.
 - `editor.window`'s times compare with the editor's interface's budget on the high tier
-  ([`ROADMAP.md`](../docs/ROADMAP.md#4-quality-bar)), the CPU of a frame whole. On a GPU whose
+  ([the quality bar](../docs/quality-bar.md)), the CPU of a frame whole. On a GPU whose
   memory that the CPU maps is small, without resizable BAR, the canvas's draw stalls once other
   programs filled it ([ADR-0041](../docs/adr/0041-render-graph.md)): its part is the whole less the
   part building the interface, which `ui.draw.menu` run beside it shows too.

@@ -1,12 +1,14 @@
 # What uwui offers an application, at its 1.0 and after
 
+Concerns: `crates/uwui`, `docs/uwui-needs.md`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 The features that uwui is to bring to a program beside its tree of elements, its styles, its text and its input, which have
 pages of their own: when each comes, and what stays the program's. What works today on each system is on [the page of
 platforms](platforms.md).
 
-## In force
-
-### Heavy components
+## Heavy components
 
 - **A component that one program asks is built in that program's repository:** in a crate of its own, on uwui's public API
   alone and under uwui's licences, so that it can move later.
@@ -19,7 +21,7 @@ platforms](platforms.md).
   and its reader of PDF itself.
   ([ADR-0355](../../adr/0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md))
 
-### What uwui does not hold
+## What uwui does not hold
 
 - **Withdrawn, back if one of the owner's projects asks,** as a work of its own: images in AVIF, JPEG XL and HEIC, and
   Lottie's animations; spelling checked; a stylus's pressure and tilt, so that a stylus acts as a mouse; the map of tiles;
@@ -28,13 +30,13 @@ platforms](platforms.md).
 - **No editor of code, and no visual designer of interfaces.** ([ADR-0190](../../adr/0190-uwuis-requirements.md),
   [ADR-0355](../../adr/0355-a-heavy-component-built-by-the-program-that-asks-it-on-uwuis-public-contract.md))
 
-### Safety
+## Safety
 
 - **Content from outside is read within limits of size, memory and time, is fuzzed in CI, and never crashes a program.**
   Today that is uwui's own [documents](documents.md), whose reader random inputs test; no fuzzer guided by coverage does yet
   ([known debt](../../debt.md)). ([ADR-0190](../../adr/0190-uwuis-requirements.md))
 
-## Decided, not built
+## Not built yet
 
 [uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages) gives each feature its
 [stage](stages.md) ([ADR-0354](../../adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)).

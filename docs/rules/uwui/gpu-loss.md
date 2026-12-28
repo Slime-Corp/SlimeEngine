@@ -1,12 +1,12 @@
 # A GPU device or a window's surface lost in uwui's desktop host
 
+Concerns: `crates/uwui-desktop/src/recovery.rs`, `crates/uwui-desktop/src/gpu`
+
 What becomes of an application on uwui's desktop host, the crate `uwui-desktop`, when it loses the GPU's *device* (its driver
 crashed, was reset or is being updated, the GPU was removed) or a window's *surface* (the images that the window shows).
 The engine's runs follow [their own page](../engine/gpu-loss.md).
 
-## In force
-
-### A lost device
+## A lost device
 
 - **The host replaces it, always, and tells the application nothing:** the application holds no object of the device.
   ([ADR-0305](../../adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md))
@@ -35,7 +35,7 @@ The engine's runs follow [their own page](../engine/gpu-loss.md).
   ([ADR-0305](../../adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md),
   [ADR-0324](../../adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md))
 
-### A lost surface
+## A lost surface
 
 - **It is made again at once,** as is one that the graphics API refuses to configure. It is given up when it cannot be made
   again, or at its fourth loss in a row without an image in between.
@@ -52,7 +52,7 @@ The engine's runs follow [their own page](../engine/gpu-loss.md).
 - **uwui is told nothing of it:** its renderer keeps nothing of a surface, and each frame draws the whole display list.
   ([ADR-0264](../../adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md))
 
-### The frames around a loss
+## The frames around a loss
 
 - **A device lost at rest is found at the next frame:** nothing polls the device at rest.
   ([ADR-0305](../../adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md))
@@ -64,14 +64,14 @@ The engine's runs follow [their own page](../engine/gpu-loss.md).
   during the draw, its image is dropped too.
   ([ADR-0305](../../adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md))
 
-### Losses on purpose
+## Losses on purpose
 
 - **Tests and tools use the host's own doors,** `Window::lose_device`, which takes how many attempts fail, and
   `Window::lose_surface`. They are public and documented as such, as the engine's are.
   ([ADR-0305](../../adr/0305-uwuis-desktop-host-makes-its-device-and-surface-again-a-programs-images-made-again-from-their-source.md),
   [ADR-0409](../../adr/0409-a-lost-device-that-does-not-come-back-at-once-is-waited-for-in-uwuis-desktop-host.md))
 
-## Decided, not built
+## Not built yet
 
 - **A program's images are made again by the host, from their source,** once a milestone lets the host take images; it takes
   none today. The program gives each with its source, a file or its encoded bytes. The host decodes it, gives it to the

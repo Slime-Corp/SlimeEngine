@@ -1,12 +1,14 @@
 # When uwui's desktop host draws
 
+Concerns: `crates/uwui-desktop/src/pacing.rs`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 When an application on uwui's desktop host, the crate `uwui-desktop`, runs a frame, and when it runs none. Its module `pacing`
 decides, for every platform; the layer below, `uwui-windowing`, gives it each platform's *signal*, which paces the frames. The
 engine's runs follow [their own page](../engine/frames.md).
 
-## In force
-
-### At rest
+## At rest
 
 - **A frame needs a reason:** the interface asks for one (`Ui::needs_frame`, `Ui::next_frame_due`), an event changes it, or a
   wake changes what shows. Otherwise the host waits, with no deadline but the interface's next.
@@ -18,7 +20,7 @@ engine's runs follow [their own page](../engine/frames.md).
   the system's thread pool, which lets idle ones go. One watch where nothing at all runs, starts or ends is still asked.
   ([ADR-0329](../../adr/0329-the-hosts-windows-job-made-reliable-a-pools-release-watched-again-turns-within-a-drag-yield-to-input.md))
 
-### While frames run
+## While frames run
 
 - **One frame for each refresh of the display that holds the window,** on its platform's signal: on Wayland, the compositor's
   *frame callback*; on [X11](linux.md), the notices of refreshes that the server's extension Present gives, or without them a
@@ -36,7 +38,7 @@ engine's runs follow [their own page](../engine/frames.md).
   is due; a wake asks a frame only of those that need one.
   ([ADR-0324](../../adr/0324-several-windows-the-run-ends-with-the-last-a-signal-asked-once-targets-removed-m6d7e-cut-in-three.md))
 
-### Drawn just in time
+## Drawn just in time
 
 - **A frame starts as late as its work allows,** where the platform tells when images show: at the signal's time plus the
   display's period, less the frame's work, the longest of the latest ones', and a margin; or at once if that time has passed. An
@@ -53,10 +55,10 @@ engine's runs follow [their own page](../engine/frames.md).
   enough anew.
   ([ADR-0341](../../adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md))
 
-### Just in time on Windows
+## Just in time on Windows
 
 - **Frames start on the signal there by default,** until a measure on a graphics card, which [waits for the
-  owner](../../PLAN.md#checks-by-hand-waiting-for-the-owner), says which is better. `UWUI_JUST_IN_TIME`, set neither empty nor
+  owner](../../checks-by-hand.md), says which is better. `UWUI_JUST_IN_TIME`, set neither empty nor
   `0`, has them drawn just in time.
   ([ADR-0341](../../adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md))
 - **When images showed is read from the statistics of DXGI,** the library through which Windows shows them, only for frames just
@@ -70,7 +72,7 @@ engine's runs follow [their own page](../engine/frames.md).
   confirm a period believed too long.
   ([ADR-0341](../../adr/0341-windows-images-times-from-dxgis-statistics-borrowed-from-wgpu-just-in-time-asked-until-measured.md))
 
-### A window that no one can see
+## A window that no one can see
 
 - **It holds its frames:** what changes in its interface draws nothing. This is so on Wayland until the compositor's signal
   comes; on X11 while the window is unmapped, or while the server says that it is covered whole; on Windows while it is [hidden
@@ -78,7 +80,7 @@ engine's runs follow [their own page](../engine/frames.md).
   or its surface [waits to be made again](gpu-loss.md). ([ADR-0187](../../adr/0187-a-hidden-window-at-rest.md),
   [ADR-0271](../../adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md),
   [ADR-0342](../../adr/0342-m6d7d2-cut-in-two-uwuis-layer-on-appkit-a-size-drawn-within-its-change-macos-15-at-least.md),
-  [M6d.7b1](../../stage-6d.md#m6d7b1--x11s-window-frames-and-pointer))
+  [M6d.7b1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d7b1--x11s-window-frames-and-pointer))
 - **What asks from outside still gets its frame,** where the interface needs one, once the signal is 100 ms late: an event of
   the window, an input, a wake, an agent's request. 100 ms is longer than any display's refresh, so that a visible window stays
   in step with it. On macOS, and while the device or the surface is lost, nothing is drawn even then.
@@ -92,10 +94,10 @@ engine's runs follow [their own page](../engine/frames.md).
   moves without end.
   ([ADR-0397](../../adr/0397-screen-readers-in-uwuis-desktop-host-accesskits-adapters-in-the-layer-always-there.md))
 
-## Decided, not built
+## Not built yet
 
 - **Frames just in time on macOS** come once the host reads when images show there, at
-  [M6d.7d3](../../stage-6d.md#m6d7d3--macoss-keyboard-and-a-windows-life), after uwui's 1.0.
+  [M6d.7d3](../../plan/m6d.7d3.md), after uwui's 1.0.
   ([ADR-0309](../../adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md),
   [ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 

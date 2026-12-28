@@ -99,7 +99,7 @@ passed, lets its game time run again, and checks that it is at rest
 - Measured in headless Westons with lavapipe, the `window` example in a release build: at 60, 144
   and 240 Hz, its frames keep their pacing; at 50 Hz, they follow the display, 50 a second, every
   image shown, where the old pacing drew 60, ten of which were never shown
-  ([`measurements.md`](../measurements.md#m6cq2c-ryzen-7-5800x)).
+  ([`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6cq2c-ryzen-7-5800x)).
 - On Wayland, a hidden window under a compositor that sends no callback to hidden windows, as
   Weston, draws nothing and wakes not at all; under one that sends a callback each second, as niri
   did (ADR-0021), it draws once a second. The owner's compositor and Windows are checked by hand.

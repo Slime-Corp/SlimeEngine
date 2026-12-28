@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 tree=$(cargo tree --locked -p slime-cook --edges normal,build,features --prefix none)
 
 # The workspace's crates are the packages that the tree gives a path, named after their directory
-# (docs/ARCHITECTURE.md, "Repository layout"). A package listed again is marked `(*)`.
+# (docs/rules/engine/workspace.md). A package listed again is marked `(*)`.
 mapfile -t crates < <(sed -nE 's/^([a-z0-9_-]+) v[^ ]+( \(proc-macro\))? \(([A-Za-z]:)?[\/\\].*/\1/p' <<< "$tree" |
     LC_ALL=C sort -u)
 # A change of cargo's output that this reading misses would leave every crate's sources out of the

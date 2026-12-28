@@ -22,7 +22,7 @@ has a version, and each family of requests and events has its own.
 - That holds while a tool and a program are built from one tree. After uwui's 1.0, programs on
   several releases of uwui are in use, and one `uwui dev` drives them all.
 - The quality bar's scenario "uwui released apart" asks that the tools of either release drive the
-  program ([`ROADMAP.md`](../ROADMAP.md#architecture-and-stability)); equal versions fail it.
+  program ([`ROADMAP.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ROADMAP.md#architecture-and-stability)); equal versions fail it.
 - From uwui's 1.0, a change of how versions are agreed costs a major release.
 - No message of the core or its families refuses an unknown field: `serde` ignores them unless
   told otherwise, and no type of `uwui-agent`, `uwui-mcp`, `slime-channel` or `slime-mcp` says so.

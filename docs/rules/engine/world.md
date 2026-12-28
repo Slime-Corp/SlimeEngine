@@ -1,11 +1,11 @@
 # The world: entities, components, what changed
 
+Concerns: `crates/slime-world`
+
 How a game's things are kept in the world, read and changed, and how other code learns what changed. It concerns a game's
 code and `slime-world`. How files name an entity, where it stands and how a step runs have [pages of their own](#see-also).
 
-## In force
-
-### Worlds and entities
+## Worlds and entities
 
 - **A world depends on no GPU and no window:** tests, servers and tools hold one too. A program holds as many as it needs.
   ([ADR-0079](../../adr/0079-the-engines-own-world.md))
@@ -19,7 +19,7 @@ code and `slime-world`. How files name an entity, where it stands and how a step
   does. Reading, changing or detaching a component, or destroying the entity, gives nothing.
   ([ADR-0082](../../adr/0082-the-worlds-storage-and-handles.md))
 
-### Components
+## Components
 
 - **A component** is a value of a type that threads can share and that says it is one, `impl Component for Position {}`:
   a tuple attached by mistake does not compile. An entity holds at most one of each type.
@@ -38,7 +38,7 @@ code and `slime-world`. How files name an entity, where it stands and how a step
   leave the process: files and tools name types through reflection. ([ADR-0079](../../adr/0079-the-engines-own-world.md),
   [ADR-0082](../../adr/0082-the-worlds-storage-and-handles.md))
 
-### Reading and changing
+## Reading and changing
 
 - **A query** visits the entities that hold every component that it names. No code may rely on their order: attaching or
   detaching a component changes it. ([ADR-0082](../../adr/0082-the-worlds-storage-and-handles.md))
@@ -47,7 +47,7 @@ code and `slime-world`. How files name an entity, where it stands and how a step
   or writes with `Mut::set_if_differs`. ([ADR-0108](../../adr/0108-what-the-world-knows-of-its-changes.md),
   [ADR-0119](../../adr/0119-the-worlds-ticks-blocks-and-log.md))
 
-### What changed since
+## What changed since
 
 - **Every change is stamped** with the world's *tick*, a number that grows at each operation that may change the world. It
   has 64 bits, and so never wraps. A value keeps two: when it was added, and when it last changed.
@@ -62,7 +62,7 @@ code and `slime-world`. How files name an entity, where it stands and how a step
   another parent. A rename moves `World::names` alone, and the list then reads again the names that changed.
   ([ADR-0167](../../adr/0167-the-hierarchy.md))
 
-### A world copied, or read by pages
+## A world copied, or read by pages
 
 - **`World::copy`** gives another world that holds all that this one does, under the same handles, identities and ticks,
   without going through a save. A field added to `World` without saying how it is copied does not compile.
@@ -76,14 +76,14 @@ code and `slime-world`. How files name an entity, where it stands and how a step
   what it reads, the empty ones counted in its bound, and the next does not read them again.
   ([ADR-0263](../../adr/0263-the-cursor-of-elements-anchored-on-its-next-sibling-what-a-list-may-skip-the-slots-read.md))
 
-## Decided, not built
+## Not built yet
 
 - **A query's order** will be that of one storage, of the first type that it names, at
-  [M7.2b2](../../stage-7.md#m72b2--the-same-bits-on-every-system). It becomes part of the world's state: a copy keeps it,
+  [M7.2b2](../../plan/m7.2b2.md). It becomes part of the world's state: a copy keeps it,
   and nothing changes it while a [system](tasks.md#a-steps-systems) runs.
   ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
 - **A system on several threads** will stamp all that it writes with one tick, given as it starts, at
-  [M7.6](../../stage-7.md#what-follows-cut-when-it-begins). Deferred changes and single writes keep a tick each,
+  [M7.6](../../plan/m7.6.md). Deferred changes and single writes keep a tick each,
   and a reader still sees each write once. The transforms to compute again are listed for each block of the system's loop,
   the lists joined in the blocks' order.
   ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))

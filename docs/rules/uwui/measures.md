@@ -1,16 +1,18 @@
 # Applications and rivals measured from outside
 
+Concerns: `scripts/host-cost.py`, `scripts/uwui-program.sh`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How any application, uwui's, the owner's or a rival's, is measured the same way, without its source nor a probe in its
 code: the tools are in [uwui's repository](https://github.com/Slime-Corp/uwui). And how to tell what an application adds
 to uwui's desktop host: `scripts/host-cost.py`, in this one. What the figures are compared with is on
 [another page](budgets.md).
 
-## In force
-
-### The method
+## The method
 
 - **One tool measures every application,** uwui's
-  [`scripts/measure.py`](https://github.com/Slime-Corp/uwui/blob/main/scripts/measure.py): it reads what the compositor
+  [`measure.py`](https://github.com/Slime-Corp/uwui/blob/main/scripts/measure.py): it reads what the compositor
   shows and what the kernel counts, never the application itself. It agrees with a probe inside Slatty, the owner's
   launcher, within the margin that
   [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-method-checked-against-slattys-probe-2026-11-06)
@@ -25,7 +27,7 @@ to uwui's desktop host: `scripts/host-cost.py`, in this one. What the figures ar
   ([ADR-0200](../../adr/0200-applications-measured-from-outside.md))
 - **A start has two figures,** both from the launch: to the first frame shown, and to the first *still* frame, from
   which the image stays the same until no frame comes for 1.5 s and the processes use next to no processor time. For an
-  application whose last image is its useful one, the second is its [first useful frame](../../glossary.md). Both count
+  application whose last image is its useful one, the second is its *first useful frame*. Both count
   the compositor's own delays, which a probe inside does not see. An application that never stands still has no still
   frame. ([ADR-0200](../../adr/0200-applications-measured-from-outside.md))
 - **Memory** is the resident size; the proportional size summed over the process and its children, so that an
@@ -43,7 +45,7 @@ to uwui's desktop host: `scripts/host-cost.py`, in this one. What the figures ar
 - **The power is the GPU's alone:** only root reads the processor's.
   ([ADR-0200](../../adr/0200-applications-measured-from-outside.md))
 
-### The rivals
+## The rivals
 
 - **They are those that aim at what uwui aims at.** On the [screens of reference](budgets.md#the-screens-of-reference):
   for the library of games, Steam, Nautilus and gThumb; for the songs, Spotify and Cider; for the file, Zed itself.
@@ -57,7 +59,7 @@ to uwui's desktop host: `scripts/host-cost.py`, in this one. What the figures ar
   owner's profile, never on the profile itself, and play their song muted.
   ([ADR-0201](../../adr/0201-the-rivals-narrowed.md),
   [ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
-- **They run through [`scripts/market.sh`](https://github.com/Slime-Corp/uwui/blob/main/scripts/market.sh):** each with
+- **They run through [`market.sh`](https://github.com/Slime-Corp/uwui/blob/main/scripts/market.sh):** each with
   a session bus of its own, which starts no service; the closed ones with their network; the processes that a launcher
   leaves counted too; thumbnails made beforehand, as after a first visit.
   ([ADR-0201](../../adr/0201-the-rivals-narrowed.md))
@@ -65,7 +67,7 @@ to uwui's desktop host: `scripts/host-cost.py`, in this one. What the figures ar
   applications cannot be taken again from the repository alone.
   ([ADR-0198](../../adr/0198-screens-of-reference-and-the-rivals-measured.md))
 
-### What an application adds to uwui's host
+## What an application adds to uwui's host
 
 - **`scripts/host-cost.py` compares two programs:** the host's example `application`, and a *blank window*,
   `uwui-desktop`'s example `blank`, which the same host draws empty. They run in turn in one headless sway at 240 Hz,
@@ -87,11 +89,11 @@ to uwui's desktop host: `scripts/host-cost.py`, in this one. What the figures ar
   time that missed their refresh are counted.
   ([ADR-0309](../../adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md))
 
-## Decided, not built
+## Not built yet
 
 - **A blank window with nothing of uwui's:** a program that only clears its window and presents it, by the system's own
   calls. It is measured beside uwui and its rivals, on each machine and each screen, since
-  [uwui's lead](budgets.md#decided-not-built) counts what each costs above it. It is written before the next comparison,
+  [uwui's lead](budgets.md#not-built-yet) counts what each costs above it. It is written before the next comparison,
   in uwui's repository. ([ADR-0213](../../adr/0213-uwuis-reach-its-lead-its-themes-and-agents.md),
   [ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
 

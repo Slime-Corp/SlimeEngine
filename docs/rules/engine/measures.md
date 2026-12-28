@@ -1,13 +1,16 @@
 # How times and resources are measured
 
+Concerns: `benches`, `scripts/measure.sh`, `scripts/resources.sh`, `scripts/start-times.sh`,
+`scripts/input-to-present.sh`, `crates/slime-app/src/trace.rs`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How a figure is taken before it judges a [budget](quality-bar.md) or proves a gain: the benchmarks, a start, an input,
 rest, memory and power. The tools are `slime-benches`, the trace of `slime-app`, and the scripts that
 [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#measuring) lists. Programs that are not ours, and uwui's, have [a page of
 uwui's](../uwui/measures.md).
 
-## In force
-
-### The record
+## The record
 
 - **A change that claims a gain shows the figures before it and after it,** in
   [`docs/measurements.md`](../../measurements.md), which holds a section for each milestone or machine. A milestone that
@@ -24,7 +27,7 @@ uwui's](../uwui/measures.md).
   `SLIME_TRACE` names a file into which a program writes them all, for Perfetto to open; unset, nothing is written.
   ([ADR-0104](../../adr/0104-the-build-ci-and-measurements.md))
 
-### Where a program is measured
+## Where a program is measured
 
 - **Off the desktop:** the editor and the game run in a headless [compositor](compositors.md) of their own, Yuna, on
   copies of the levels, with a state of their own, on a machine at rest. They draw on lavapipe, a Vulkan driver that
@@ -36,7 +39,7 @@ uwui's](../uwui/measures.md).
   ([ADR-0191](../../adr/0191-input-in-sway-start-budgets-and-the-editors-rate.md),
   [ADR-0200](../../adr/0200-applications-measured-from-outside.md))
 
-### A start
+## A start
 
 - **From the process's launch to the first useful frame,** without the exit. For the editor and applications, it is the
   first image presented: the window, its panels and menus, the level's hierarchy; the viewport may still load its
@@ -51,7 +54,7 @@ uwui's](../uwui/measures.md).
   dropped, which needs root: a person runs it, never a check. ([ADR-0189](../../adr/0189-first-measures-of-time.md),
   [ADR-0192](../../adr/0192-the-budget-of-a-cold-start.md))
 
-### An input
+## An input
 
 - **Input to present** goes from the arrival of the oldest input that no image has followed yet to the end of the
   present of the next image, whether or not that image shows the input's effect. It is measured inside the program and
@@ -62,14 +65,14 @@ uwui's](../uwui/measures.md).
   frames run. The editor's budgets differ.
   ([ADR-0309](../../adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md))
 
-### A program at rest
+## A program at rest
 
 - **Rest is read from outside,** in `/proc`: the switches off its core and the CPU time of every thread, over 10
   seconds. The test asks the program nothing meanwhile, since each request would wake it, and starts once the program
   has been still for a second, within a limit that the test gives. No thread is excused, a library's or a driver's
   included: [its cost is the program's](frames.md#at-rest). ([ADR-0185](../../adr/0185-rest-checked-in-ci.md))
 
-### Memory and power
+## Memory and power
 
 - **Memory is read once the program is at rest:** its resident size, and the video memory that it asked of the GPU's
   driver, whether the driver keeps it there or not, since the card must find it.
@@ -83,12 +86,12 @@ uwui's](../uwui/measures.md).
   and after. It includes the compositor's work, as on a desktop.
   ([ADR-0193](../../adr/0193-first-measures-of-resources.md))
 
-## Decided, not built
+## Not built yet
 
 - **Input to photon,** from [Stage 6e](../../ROADMAP.md#stage-6e--the-market-measured): a light sensor on the screen
   times the whole path, so that games of the market compare from outside. The trace stays.
   ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
-- **Input to shown,** for the editor at [M6c.Q2f](../../stage-6c.md#m6cq2f--the-editor-at-the-displays-rate): from the
+- **Input to shown,** for the editor at [M6c.Q2f](../../plan/m6c.q2f.md): from the
   same input to when its image showed, where the platform tells it, beside input to present, which stays the budget's
   figure. uwui's desktop host has it already.
   ([ADR-0309](../../adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md))

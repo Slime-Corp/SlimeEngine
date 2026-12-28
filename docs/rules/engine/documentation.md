@@ -1,99 +1,59 @@
-# Where a fact is written; how decisions and documents are kept
+# The documentation: where each fact lives, how it is written and checked
 
-Which document holds which fact, how a decision is recorded and changed, and what checks the documents. It concerns every
-change of this repository, uwui's crates included until they leave it at
-[M6d.11](../../stage-6d.md#m6d11--the-move).
+Concerns: `docs`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `changelog.d`, `scripts/rules.py`, `scripts/changelog.py`
 
-## In force
+What a change must do to the documents, and where a fact goes. For whoever writes here, a person or an agent.
 
-### One home for each fact
+## One home for each fact
 
-- **A fact is written once, in its home.** A document that needs a fact held elsewhere says it in one sentence, without its
-  figures, and links to its home: nothing tells whoever changes a fact where its copies are.
-  [`AGENTS.md`](../../../AGENTS.md#one-home-per-fact) lists every document, what it holds and when it changes.
-  ([ADR-0053](../../adr/0053-one-home-per-fact.md))
-- **The API's contracts are in its rustdoc:** what an item does, its invariants, errors, panics and limits, and the figures
-  that go with them: sizes, costs, defaults. The code examples there compile and run as tests.
-  ([ADR-0053](../../adr/0053-one-home-per-fact.md), [ADR-0007](../../adr/0007-documentation-tooling-and-ci.md))
-- **A crate's `README.md`** gives its role, what it depends on, what it must not do, and one or two sentences for each entry
-  point, which link to the rustdoc for the rest. ([ADR-0053](../../adr/0053-one-home-per-fact.md))
-- **`docs/ARCHITECTURE.md`** tells what crosses crates, without the figures that the rustdoc holds. It opens with one page:
-  the crates by layer and the main flows, each told whole below.
-  ([ADR-0053](../../adr/0053-one-home-per-fact.md),
-  [ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **The project's documentation is Markdown in the repository.** No book is generated from it until there is a guide for
-  the engine's users to publish. ([ADR-0007](../../adr/0007-documentation-tooling-and-ci.md))
+- **A fact is written once, in its home.** A document that needs a fact held elsewhere says it in one sentence, without its figures, and links to its home: nothing tells whoever changes a fact
+  where its copies are.
+- **The code first.** What a type, a test, a lint or CI can hold is held there, not in a sentence. A document says only what the code cannot: a rule and its reason, where the project goes, what
+  is being done now.
 
-### What to read before a change
+| Home | What it holds | It changes when |
+|---|---|---|
+| rustdoc | each public item's contract: behaviour, invariants, errors, panics, limits, figures; examples that run as tests | the API does |
+| `crates/*/README.md` | the crate's role, dependencies, what it must not do, its entry points | its role does |
+| `docs/rules/` | [the rules in force](../README.md), with their reasons | a rule does, in the same commit |
+| `docs/ARCHITECTURE.md` | one page: the parts, which may depend on which, the main flows | one of these does |
+| `docs/PLAN.md` | one page: what is in progress, what follows, in order | a milestone begins or ends |
+| `docs/plan/<milestone>.md` | a milestone to come: goal, out of scope, *done when*, what was tried and failed | it is planned; deleted once done |
+| `docs/ROADMAP.md` | direction, the stages to come and what ends each, the open decisions | the owner decides so |
+| `docs/quality-bar.md` | the budgets, and the latest measure of each | a budget or a measure does |
+| `docs/debt.md` | what is missing or wrong, why it stays, what will settle it | an item is found or settled |
+| `docs/checks-by-hand.md` | what the owner alone can check | a milestone adds one; one is made |
+| `docs/measurements.md` | how each figure was measured, by milestone and machine | something is measured |
+| `docs/minutes-of-play.md`, `docs/uwui-needs.md`, `docs/compositors.md` | what each kind of game asks of the engine; what the engine asks of uwui; what each compositor gives | that does |
+| `docs/dependencies.md` | each dependency and tool: users, reason, alternative, licence | one is added, removed or repurposed |
+| `changelog.d/` | what users see change, gathered into `CHANGELOG.md` at a release | at each such change |
+| `CONTRIBUTING.md` | the environment, the commands, how a change is made and reviewed | these do |
+| `docs/adr/` | history: [past decisions](../../adr/README.md), up to 2026-12-28 | never |
 
-- **Before a change on a topic,** read its page of rules, and an ADR only for a reason.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **Before changing a crate,** an agent reads the crate's README, then what
-  [the first page of `ARCHITECTURE.md`](../../ARCHITECTURE.md#in-one-page) names: that page, the dependency rules, the
-  invariants and ownership, the limits and recovery, and the flow that the change touches. The rest of that file is
-  reference, read when a task needs it.
-  ([ADR-0299](../../adr/0299-what-an-agent-reads-before-a-crate-the-crates-status-in-its-readme-alone.md))
+- **What a finished milestone says and nothing else does** goes to a page of rules, to the rustdoc or to the debt before its file is deleted. Git keeps the file.
+- **No generated book** until there is a guide for the engine's users to publish.
 
-### Decisions
+## Writing
 
-- **Every architecture decision has an *ADR*,** an Architecture Decision Record, in [`docs/adr/`](../../adr/README.md). A
-  change of [`docs/ROADMAP.md`](../../ROADMAP.md) is one: a stage reshaped, merged, reordered or dropped.
-  ([ADR-0001](../../adr/0001-record-architecture-decisions.md))
-- **The project's owner decides.** Whoever needs the decision proposes the options.
-  ([ADR-0001](../../adr/0001-record-architecture-decisions.md))
-- **An ADR records one decision and its reasons:** its context, what was decided, the alternatives rejected, and the
-  consequences, the cost of reversing it included. ADRs are numbered in the order in which they are accepted.
-  ([ADR-0001](../../adr/0001-record-architecture-decisions.md))
-- **An accepted ADR is not rewritten.** Do not decide again what one covers: write a new one that changes it. Both statuses
-  name the other: the new one `supersedes` the old one, whole, or `supersedes in part … (what)`. `Amends`, in older ADRs, is
-  no longer written. The new ADR need not state the topic's whole rule: its page does.
-  ([ADR-0001](../../adr/0001-record-architecture-decisions.md),
-  [ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **A precision decided while a milestone runs** goes on the topic's page, or in a new ADR when a newcomer would question
-  it; never into an older ADR's status. ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **One numbering** serves the engine's decisions and uwui's, in this repository.
-  ([ADR-0391](../../adr/0391-an-adr-that-moves-keeps-its-number-uwuis-own-start-at-5001.md))
+- **For a competent Rust developer new to the project:** plain words, one fact a sentence, each term that the project coins explained where it is used. There is no glossary.
+- **As the code is now.** No past session, no conversation, no context that the reader cannot see. A partial feature is never presented as complete.
+- **What agents read each session stays short:** `AGENTS.md` under 120 lines, `docs/PLAN.md` under 1,500 words.
 
-### The pages of rules
+## The changelog
 
-- **The rules in force are on pages,** one for each topic, in [`docs/rules/`](../README.md), whose README gives their form
-  and their limits. A rule takes one to three sentences, says whether it is built, and links to the ADR that decided it.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **A page changes in the same change as the ADR** that changes its rule.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **The ADR is the decision,** the page says where it stands. Where they differ, the last ADR is right and the page is
-  corrected. ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **A page stands under the side that it falls to,** `docs/rules/uwui/` or `docs/rules/engine/`: uwui's leave with its code.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
+- **A change that users see adds a fragment,** a file of its own in [`changelog.d/`](../../../changelog.d/README.md), named by its section, and never edits `CHANGELOG.md`: two changes made at
+  once do not meet there. At a release, `scripts/changelog.py --merge` moves the fragments into its `[Unreleased]`.
 
-### The changelog
+## What is checked
 
-- **A change that users see adds a fragment,** a file of its own in [`changelog.d/`](../../../changelog.d/README.md), named by
-  its section, and never edits `CHANGELOG.md`: two changes made at once do not meet there. At a release,
-  `scripts/changelog.py --merge` moves the fragments into its `[Unreleased]`. `scripts/check.sh` checks their names and form.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
+- **`scripts/check.sh docs`** checks the links between Markdown files, those to headings included, by `lychee`, offline; the form of the pages of rules and the lengths above, by
+  `scripts/rules.py`; the changelog's fragments, by `scripts/changelog.py`. CI's `Docs` workflow, [the light check of documentation](ci.md), runs it alone when only documents changed.
+- **Links to the web are not checked:** they fail for reasons unrelated to the change. A broken one is fixed when someone finds it.
+- **The scripts that check documents** use Python's standard library alone, so that this workflow needs no other install.
 
-### What is checked
+## Not built yet
 
-- **The indexes of the ADRs and of the pages** are written by `scripts/adr-index.py --write`. Without `--write`, as
-  `scripts/check.sh` runs it, it fails when an index is not current; when an ADR in force has neither a page nor a line that
-  says why; when a page cites an ADR superseded whole; when a status names an ADR that does not exist; or when a
-  supersession from ADR-0280 on is not named on both sides.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-- **Links between Markdown files,** those to headings included, are checked by `lychee`, offline. Links to the web are not:
-  they fail for reasons unrelated to the change being checked. A broken one is fixed when someone finds it.
-  ([ADR-0007](../../adr/0007-documentation-tooling-and-ci.md))
-- **The scripts that check documents,** `scripts/adr-index.py` and `scripts/changelog.py`, use Python's standard library
-  alone. CI's `Docs` workflow, [the light check of documentation](ci.md), runs them too.
-  ([ADR-0410](../../adr/0410-the-rules-in-force-on-pages-the-reasons-in-the-adrs.md))
-
-## Decided, not built
-
-- **A crate's status in its README alone,** at M6d.11: the *Status* column leaves the table of crates of `ARCHITECTURE.md`,
-  which then changes only when a crate's role or dependencies do. Until then the column stays, so that a file which several
-  sessions share is not rewritten meanwhile.
-  ([ADR-0299](../../adr/0299-what-an-agent-reads-before-a-crate-the-crates-status-in-its-readme-alone.md))
-- **uwui's ADRs stay here,** at M6d.11, [with all the others](following.md#from-the-move-on) (owner): its pages of rules alone leave.
+- **uwui's pages of rules leave with its code,** at [M6d.11b](../../plan/m6d.11b.md); every ADR stays here (owner).
 
 ## See also
 

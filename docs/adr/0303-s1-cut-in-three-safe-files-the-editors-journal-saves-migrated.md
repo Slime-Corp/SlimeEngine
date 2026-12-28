@@ -5,7 +5,7 @@
 
 ## Context
 
-[S1](../stage-6d.md#s1--saves-migrated-from-layout-5) holds three decisions:
+[S1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1--saves-migrated-from-layout-5) holds three decisions:
 [ADR-0288](0288-saves-migrated-from-their-layout-5-on.md) (saves migrated from layout 5 on),
 [ADR-0297](0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md) (one crate
 of safe files, the editor's journal versioned) and `slime-app`'s half of

@@ -18,7 +18,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// How long a program is watched: the quality bar's window (`docs/ROADMAP.md`, section 4).
+/// How long a program is watched: the quality bar's window (`docs/quality-bar.md`).
 const REST: Duration = Duration::from_secs(10);
 
 /// How long a program must stay still before it is watched: what it was asked last, a frame of the

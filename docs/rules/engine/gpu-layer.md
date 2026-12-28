@@ -1,11 +1,11 @@
 # How the engine reaches the GPU
 
+Concerns: `crates/slime-gfx`
+
 Who may name wgpu, the library through which the engine calls Vulkan and Direct3D 12; how the engine opens the GPU; and
 what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own programs follow [uwui's page](../uwui/gpu.md).
 
-## In force
-
-### wgpu behind one crate
+## wgpu behind one crate
 
 - **`slime-gfx` alone depends on wgpu.** Its public API uses types of its own: every other crate and every game draws with
   those, and wgpu's leave the crate by the door below alone. ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md),
@@ -19,7 +19,7 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
 - **A feature of the GPU that wgpu blocks** is reached through wgpu's own access to the interface underneath, until the
   engine calls the GPU itself (below). ([ADR-0098](../../adr/0098-the-games-the-engine-aims-at.md))
 
-### The door
+## The door
 
 - **One door lends wgpu's device,** `Gpu::with_wgpu`, behind the feature `wgpu`. `slime-app` opens it, to draw uwui in its
   private module `drawing`; so may the engine's own tests, and nobody else. The feature is on in every game: the check of
@@ -36,7 +36,7 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   itself: a broken one is an error returned, and the pipeline before stays.
   ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md))
 
-### Opening the GPU
+## Opening the GPU
 
 - **Vulkan on Linux, Direct3D 12 on Windows.** `WGPU_BACKEND` chooses another that the build holds, such as Vulkan on
   Windows, to compare drivers. ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
@@ -52,7 +52,7 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   slow, not always installed, and wgpu always checks what the engine asks of it.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
 
-### The compiler of shaders on Windows
+## The compiler of shaders on Windows
 
 - **DXC when `dxcompiler.dll` lies beside the program, FXC otherwise.** DXC is Microsoft's current compiler; FXC, the old
   one, is part of Windows, and its code draws the scene about twice as slowly: a warning in the log says that it is used.
@@ -68,14 +68,14 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   publishes; a game made elsewhere puts it beside its own program.
   ([ADR-0066](../../adr/0066-shipping-dxc-beside-the-programs.md))
 
-### OpenGL, for tests alone
+## OpenGL, for tests alone
 
 - **`slime-app`'s feature `gles` turns on wgpu's OpenGL,** to test there how uwui is drawn. It is off by default, and
   `scripts/check.sh gles` and its job of CI alone turn it on: a check fails if the workspace builds OpenGL otherwise.
   ([ADR-0247](../../adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md),
   [ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
 
-## Decided, not built
+## Not built yet
 
 - **The engine's own backends replace wgpu:** Vulkan and Direct3D 12 behind `slime-gfx`'s own types, just before
   [the engine is ported onto uwui](following.md). Metal comes with the engine's support of macOS. Until then, the engine

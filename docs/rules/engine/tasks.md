@@ -1,9 +1,9 @@
 # How the engine computes: the task pool, a step's systems, the same bits
 
+Concerns: `crates/slime-tasks`
+
 What runs away from the main thread, how a step of a game will use every core, and how it will give the same result on every
 machine. The pool is `slime-tasks`.
-
-## In force
 
 - **One pool, the engine's.** All that computes in the background or on several threads runs on `slime-tasks`: no crate starts
   threads of its own to compute, the editor included. ([ADR-0107](../../adr/0107-the-execution-model.md))
@@ -22,11 +22,11 @@ machine. The pool is `slime-tasks`.
 - **`slime-tasks` depends on the standard library alone,** at the bottom of the workspace.
   ([ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md))
 
-## Decided, not built
+## Not built yet
 
 ### The pool
 
-At [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), part 2. Until then, a task owns what it reads, the pool lives as
+At [M7.6](../../plan/m7.6.md), part 2. Until then, a task owns what it reads, the pool lives as
 long as the process, and nothing bounds its queues ([known debt](../../debt.md)).
 
 - **It runs work that borrows the caller's data, and tasks that wait for others.** Borrowed work is joined before the borrow
@@ -69,7 +69,7 @@ At M7.6, part 3. A *system* is a function, the game's or the engine's, that a st
 
 ### The same bits on every system
 
-At [M7.2b2](../../stage-7.md#m72b2--the-same-bits-on-every-system), once its cost is measured: over a tenth of a large step,
+At [M7.2b2](../../plan/m7.2b2.md), once its cost is measured: over a tenth of a large step,
 the owner decides again. Until then, the same inputs give the same world on one machine, at any rate of images, but for what
 follows the images: the late steps that a long frame drops, and when a pause, a speed or a command acts.
 

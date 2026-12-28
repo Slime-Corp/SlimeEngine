@@ -1901,7 +1901,7 @@ GitHub's hosted runners, on 2026-11-07, each run green:
 
 Commit `c6ce9dd`, on 2026-11-07: the times of compiling, against the budgets of
 [ADR-0215](adr/0215-the-engine-measured-against-the-market.md), whose figures
-[`ROADMAP.md`](ROADMAP.md#budgets) holds. An AMD Ryzen 7 5800X, 16 logical CPUs, inside
+[the quality bar](quality-bar.md#budgets) holds. An AMD Ryzen 7 5800X, 16 logical CPUs, inside
 `nix develop -c`, from an empty target directory, each row after the one above it, debug builds
 unless the row says otherwise. Each change of code was made on a copy of the repository in `/tmp`:
 rustc reuses its work when only a file's date changes, so a run with `touch` alone, 3.5 s, does not
@@ -3413,7 +3413,7 @@ holds 4,000 bytes, 2,590 characters; the host asks its questions as an input met
 | the text laid out again after an edit, then a question | 1.1 ms, of which shaping 0.88 ms |
 
 Parley's selection walks the whole line, wherever the character lies. Shaping is what each edit
-pays already. Against the editor's frame of 4.17 ms at 240 Hz ([`ROADMAP.md`](ROADMAP.md#4-quality-bar)),
+pays already. Against the editor's frame of 4.17 ms at 240 Hz ([the quality bar](quality-bar.md)),
 an edit with its question takes about a quarter; a host that asks a rectangle for each character
 of a composition pays the first line's figure for each. The lowest machine is not measured, nor
 was it at M6d.5c, none being set up; M6d.5c1 counts a pointer's move in uwui's benchmarks. These
@@ -3671,7 +3671,7 @@ is this milestone's.
   which the event does not touch: the event gives about the same time to control as the question
   it replaces, which two passes cannot tell apart better. ADR-0110's budget, at the 90th
   percentile, holds in each. *Hunna Wood*'s `play.zone` runs in a window on the owner's desktop, and was not
-  measured again: a [check by hand](PLAN.md#checks-by-hand-waiting-for-the-owner).
+  measured again: a [check by hand](checks-by-hand.md).
 
 - At rest, a game subscribed to by two connections wakes none of its channel's threads over a
   second, as `slime-app`'s test `a_run_on_demand_tells_its_subscribers_how_game_time_stands` counts
@@ -4722,7 +4722,7 @@ through the handle that holds its lock, there too.
 ## R1, Rust 1.100
 
 The workspace's build and tests on Rust 1.99.0, at `702ef958`, beside Rust 1.100.0, at `41bf2126`,
-which holds the milestone ([R1](stage-6d.md#r1--rust-1100)). Each run archived its commit into a
+which holds the milestone ([R1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#r1--rust-1100)). Each run archived its commit into a
 directory of its own and built it in that commit's own development shell, from an empty target
 directory, with the default debug settings: `cargo build --workspace --locked`, then
 `cargo test --workspace --locked --no-run`, then the tests run, `cargo test --workspace --locked`,
@@ -6165,7 +6165,7 @@ section alone, which this section adds, and `macos` found no machine in 18 minut
 
 No figure of a frame is kept: a hosted machine draws on its processor, where an image shows hundreds
 of milliseconds after its present. `scripts/windows-host-times.ps1` measures them on a graphics card
-([checks by hand](PLAN.md#checks-by-hand-waiting-for-the-owner)).
+([checks by hand](checks-by-hand.md)).
 
 ## M6d.9a3b1, an agent looks or acts
 
@@ -6587,7 +6587,7 @@ files written take 163 kB for the 1 000 placements, 137 kB in layout 1; 4.7 MB f
 
 ## M7.0b, the trial of physics and of the world's copies, Ryzen 7 7800X3D
 
-On 2026-12-25, for [M7.0b](stage-7.md#m70b--the-trial): Rapier 0.36.1 (Apache-2.0) and Jolt 5.7.0 (MIT,
+On 2026-12-25, for [M7.0b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m70b--the-trial): Rapier 0.36.1 (Apache-2.0) and Jolt 5.7.0 (MIT,
 through a thin layer of C++ of the trial's own), on code that `main` never takes. It lives on the
 branch `m7-0b`, in `trial/`, at commit `67b59e61`; it runs no CI. There, `LIMITS.md` holds each limit
 and each question, committed before any run, and what changed since; `answers.txt` and `times.tsv` hold
@@ -6780,7 +6780,7 @@ To run it again, in `nix develop` on that branch: `trial/build-jolt.sh single do
 
 ## M7.0c, the same bits on four systems, hosted machines
 
-On 2026-12-25, for [M7.0c](stage-7.md#m70c--the-contracts-decided) and
+On 2026-12-25, for [M7.0c](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-7.md#m70c--the-contracts-decided) and
 [ADR-0366](adr/0366-the-same-bits-on-every-system-by-default.md): M7.0b's trial, changed and thrown away,
 on GitHub's machines `ubuntu-24.04` (x86-64), `ubuntu-24.04-arm`, `windows-2025` (x86-64, MSVC) and
 `macos-15` (ARM). Rapier 0.36.1; Jolt 5.7.0 and its commit `cdd8a157201f`; each in its mode of the same
@@ -6810,12 +6810,12 @@ Rays cast far from the origin, in double precision, on 20,000 slanted ones for e
 No swept body passed through a wall, at any distance, in any version.
 
 Not said: what `libm` and plain arithmetic cost in time, which
-[M7.2b2](stage-7.md#m72b2--the-same-bits-on-every-system) measures first; x86-64 on macOS; a graphics
+[M7.2b2](plan/m7.2b2.md) measures first; x86-64 on macOS; a graphics
 card's results, which no simulation reads.
 
 ## M6d.9a3b3, what a proposal costs
 
-On 2026-12-25, for [M6d.9a3b3](stage-6d.md#m6d9a3b3--previews-in-the-editor), a Ryzen 7 7800X3D, a release
+On 2026-12-25, for [M6d.9a3b3](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9a3b3--previews-in-the-editor), a Ryzen 7 7800X3D, a release
 build, medians of 11, by `slime-editor`'s test `proposals_timed`
 (`cargo test --release -p slime-editor --lib proposals_timed -- --ignored --nocapture`). **Disturbed:**
 other sessions built meanwhile, the machine's load between 19 and 24 on its 16 threads; the times on a

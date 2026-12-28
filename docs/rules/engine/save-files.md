@@ -1,12 +1,12 @@
 # A save's file, and what an update keeps
 
+Concerns: `crates/slime-world/src/document.rs`, `games/hunnawood/src/saves.rs`, `crates/slime-files`
+
 How a save's file is versioned, written and refused, and what an update of a game must never break. It concerns whoever
 changes the format of saves in `slime-world`, or makes a game that saves. What a save holds of a run is in [What a save
 holds](saves.md).
 
-## In force
-
-### The format
+## The format
 
 - **A save is TOML text of limited size** (`slime_serialize::MAX_SIZE`): saving refuses a larger one.
   ([ADR-0087](../../adr/0087-the-worlds-documents.md))
@@ -23,7 +23,7 @@ holds](saves.md).
   (`Loaded::warnings`), and lost if the game then saves.
   ([ADR-0101](../../adr/0101-saves-and-identities-that-never-mislead.md))
 
-### *Hunna Wood*'s save
+## *Hunna Wood*'s save
 
 The rules of the sample game, `games/hunnawood`:
 
@@ -50,17 +50,17 @@ The rules of the sample game, `games/hunnawood`:
   ([ADR-0088](../../adr/0088-saving-and-resuming-a-run.md),
   [ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 
-### The user's data
+## The user's data
 
 - **Before the engine's 1.0, any API may break, the user's data never:** levels, saves, dock layouts and key bindings
   are migrated. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0288](../../adr/0288-saves-migrated-from-their-layout-5-on.md))
 
-## Decided, not built
+## Not built yet
 
 ### A new file
 
-At [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), part 4:
+At [M7.6](../../plan/m7.6.md), part 4:
 
 - **A save is compact, no longer text.** A tool shows it as text, for people and for agents.
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
@@ -75,7 +75,7 @@ At [M7.6](../../stage-7.md#what-follows-cut-when-it-begins), part 4:
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **What a version does not know, or cannot place, is kept whole and written back,** with the version that wrote it: a
   component, a field, a piece of a mod that is absent. It is kept by the means that [the editor's
-  levels](../../stage-6c.md#m6c6--levels-of-several-files-and-links) will use.
+  levels](../../plan/m6c.6a2b.md) will use.
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **Saves of layout 5 on are converted,** the old file kept beside.
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))

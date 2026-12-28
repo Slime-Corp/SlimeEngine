@@ -1,11 +1,11 @@
 # What the world draws
 
+Concerns: `crates/slime-world-render`
+
 Which things of a world are seen, and what turns them into the list that the renderer draws at each frame. The world is
 in `slime-world`, the renderer in `slime-render`; the *bridge* between them is `slime-world-render`.
 
-## In force
-
-### In the world
+## In the world
 
 - **The world says what is drawn, and holds no GPU object:** its components name meshes by asset ID. The GPU objects live
   in a cache outside it (`slime_render::AssetCache`). A lost GPU device, or meshes cooked again, therefore leave the world
@@ -22,7 +22,7 @@ in `slime-world`, the renderer in `slime-render`; the *bridge* between them is `
 - **The cameras, the exposure and the bloom** are the game's, not the world's.
   ([ADR-0084](../../adr/0084-what-the-world-draws.md))
 
-### The bridge
+## The bridge
 
 - **The renderer does not depend on the world,** nor the world on any crate of the GPU: only the bridge knows both.
   ([ADR-0079](../../adr/0079-the-engines-own-world.md), [ADR-0084](../../adr/0084-what-the-world-draws.md))
@@ -34,7 +34,7 @@ in `slime-world`, the renderer in `slime-render`; the *bridge* between them is `
   keeps only memory that it reuses, and caches of what it is given, such as the sky's environment; never a second model of
   the scene, no more than [the renderer](renderer.md) does. ([ADR-0111](../../adr/0111-the-frame-contract.md))
 
-### Which entity is at a point
+## Which entity is at a point
 
 - **Each instance carries its entity's handle** (`Instance::pick`), so that [picking on the GPU](editor-drawing.md) gives
   the entity itself. The world says whether it still lives. ([ADR-0130](../../adr/0130-picking.md))
@@ -42,7 +42,7 @@ in `slime-world`, the renderer in `slime-render`; the *bridge* between them is `
   the bridge places it. The ray meets both faces of a triangle and nothing hidden. It also stops at what a material's
   mask cuts out, which picking on the GPU lets through. ([ADR-0130](../../adr/0130-picking.md))
 
-## Decided, not built
+## Not built yet
 
 - **Only what changed, built again:** the bridge will keep what it draws from one frame to the next, and update what the
   world's ticks say changed. What it keeps is a cache, which can be made again from the world at any time. This comes when

@@ -1,14 +1,14 @@
 # A frame that owns what it draws, its views and their settings
 
+Concerns: `crates/slime-render/src/camera.rs`, `crates/slime-render/src/renderer.rs`, `crates/slime-world-render`
+
 What a program hands the renderer at each frame, and through what it is seen. The crates are `slime-render` and
 `slime-world-render`, the bridge that makes a frame from the world.
 
 A *view* is what drawing one image needs from frame to frame: the player's image, one half of a split screen, a map in a
 corner, the editor's viewport.
 
-## In force
-
-### The frame
+## The frame
 
 - **A frame owns what it draws.** `Frame`, `Scene` and `Instance` borrow nothing and cross threads: an instance holds
   its mesh and its material as counted references. A frame made on one thread can be drawn on another, without the
@@ -22,7 +22,7 @@ corner, the editor's viewport.
 - **Each light of a frame comes with its entity,** so that a game changes there what it shows of a light, a fire's
   flicker for one, without writing the world. ([ADR-0121](../../adr/0121-a-game-as-a-simulation-and-a-presentation.md))
 
-### Views
+## Views
 
 - **One renderer, several views.** The renderer keeps what every view shares, such as its pipelines, its meshes and the
   images of the shadows. A view keeps the rest: its images, its buffers, its timers and its settings.
@@ -44,7 +44,7 @@ corner, the editor's viewport.
   for them.
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 
-### Its size
+## Its size
 
 - **The images that a view draws into have the size of its rectangle times its render scale.**
   ([ADR-0127](../../adr/0127-the-settings-of-a-view.md))
@@ -57,7 +57,7 @@ corner, the editor's viewport.
   never holds both. If the new size does not fit, the call gives the error and the view has no images until a later
   frame makes them. ([ADR-0126](../../adr/0126-views-apart-from-the-renderer.md))
 
-### Its settings
+## Its settings
 
 - **The view keeps its settings,** `ViewSettings`, from frame to frame. A change takes effect at the next one, but a new
   render scale, which waits as any new size. A program that must keep them through a lost GPU device holds them itself,
@@ -74,9 +74,9 @@ corner, the editor's viewport.
   physically based kind white, not metallic and without emission; its roughness, normal and occlusion are kept.
   ([ADR-0159](../../adr/0159-picking-and-the-selection.md))
 
-## Decided, not built
+## Not built yet
 
-- **A thread of its own for the renderer** is decided at [M7.6](../../stage-7.md), by measure: what drawing costs the
+- **A thread of its own for the renderer** is decided at [M7.6](../../PLAN.md), by measure: what drawing costs the
   processor against the frame of delay that the thread adds. The frame that owns what it draws keeps that a change
   inside the engine. Until then, frames are made and drawn on the main thread.
   ([ADR-0111](../../adr/0111-the-frame-contract.md))

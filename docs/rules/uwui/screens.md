@@ -1,15 +1,17 @@
 # Screens in Rust; in files for games
 
+Concerns: `crates/uwui`, `crates/uwui-macros`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 Where the structure of a screen is written: in Rust for every program, and, once it is built, in files too for the interfaces of
 games, whose menus are tuned by looking at them. It concerns uwui's core, the crate `uwui`, and `uwui-macros`.
-
-## In force
 
 - **Programs write their screens in Rust,** the engine's editor among them. Their colours, sizes, styles, shortcuts and docks stay
   in [files](documents.md), which a running program will [take again at once](reload.md). uwui reads no screen from a file yet, not even a game's.
   ([ADR-0357](../../adr/0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md))
 
-## Decided, not built
+## Not built yet
 
 ### At uwui's Stage 1
 
@@ -42,7 +44,7 @@ layout game-page {
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md))
 - **It holds no style.** An element takes classes, which [style sheets](styles.md) style; its own style is written in code.
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md))
-- **An element may name an [action](actions.md) that the program declares,** `action=page.close`: a press does what a shortcut that
+- **An element may name an [action](../../adr/README.md#topics-without-a-page) that the program declares,** `action=page.close`: a press does what a shortcut that
   names it does, so that a new button for an existing action needs no change of code. Code may not give that element a press of its
   own: the macro refuses it, and a reload notes it.
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md),
@@ -50,7 +52,7 @@ layout game-page {
 - **A kind that another crate gives** is named with that crate's prefix, `m3e.fab`. The crate registers the kind with uwui, as it
   registers what builds it. ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md))
 - **Code reaches a named element by its name,** with the methods of an element made in code. What it gives it, a value, a handler, a
-  slot's view, is a *binding*. The macro [`files!`](documents.md#decided-not-built) makes a type for each layout and a method for
+  slot's view, is a *binding*. The macro [`files!`](documents.md#not-built-yet) makes a type for each layout and a method for
   each name: the compiler refuses a name or a kind that code binds and the file lacks, a name that is a keyword of Rust, and two
   names that become one in Rust.
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md),

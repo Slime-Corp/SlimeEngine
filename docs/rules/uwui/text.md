@@ -1,11 +1,13 @@
 # Text laid out and drawn, and its fonts
 
+Concerns: `crates/uwui/src/text`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 How uwui turns a text into letters on the screen, and which fonts it takes. *Shaping* gives a text its *glyphs*, the shapes that
 fonts draw: a letter, several joined, an emoji. The module is `uwui::text`; text that a person edits is in [Fields](fields.md).
 
-## In force
-
-### Laying out
+## Laying out
 
 - **Every writing system, right to left included, and emoji in colour.** The crate parley shapes, orders and breaks text; its
   feature `complex-scripts` stays on, for without it Thai does not break between its words.
@@ -20,7 +22,7 @@ fonts draw: a letter, several joined, an emoji. The module is `uwui::text`; text
   least recently leave. ([ADR-0136](../../adr/0136-the-interfaces-text.md),
   [ADR-0139](../../adr/0139-text-drawn-and-the-display-list.md))
 
-### Fonts
+## Fonts
 
 - **A style names its fonts, in order of preference:** its *stack*. A font is never left to the system's fallback alone, which
   can cost a hundred times one that is named. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md),
@@ -42,7 +44,7 @@ fonts draw: a letter, several joined, an emoji. The module is `uwui::text`; text
   `scripts/subset-fonts.sh` makes them again. A font cut down takes another name if its licence reserves its own.
   ([ADR-0133](../../adr/0133-font-files-under-the-open-font-license.md), [ADR-0136](../../adr/0136-the-interfaces-text.md))
 
-### Drawing the letters
+## Drawing the letters
 
 - **Glyphs are not hinted,** that is, bent to fit the pixels: hinting changes their shapes from one size to the next. The owner
   chose so from images. ([ADR-0139](../../adr/0139-text-drawn-and-the-display-list.md))
@@ -58,7 +60,7 @@ fonts draw: a letter, several joined, an emoji. The module is `uwui::text`; text
   draw under way; then the pages, of either kind, that this draw does not read. A glyph that still finds no room is left out and
   counted, with a warning the first time. ([ADR-0139](../../adr/0139-text-drawn-and-the-display-list.md))
 
-## Decided, not built
+## Not built yet
 
 ### Translation
 
@@ -84,7 +86,7 @@ It comes with uwui's [first stage](stages.md), but for Fluent. Until then, a lab
   [ADR-0399](../../adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md))
 - **An element in a line of text** is one character, U+FFFC, whose room is the element's. Erasing takes it whole, and an input
   method sees one character. The same character typed, pasted or given by an agent names no element. A later stage builds it,
-  unless [M6d.10b](../../stage-6d.md#m6d10b--uwuis-first-stage-planned) brings it sooner; the first leaves its types room.
+  unless [M6d.10b](../../plan/m6d.10b.md) brings it sooner; the first leaves its types room.
   ([ADR-0401](../../adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md),
   [ADR-0404](../../adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md))
 - **Text shown may be selected and copied,** across elements, as the application chooses.

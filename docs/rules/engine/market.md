@@ -1,13 +1,15 @@
 # The engine measured against the market
 
+Concerns: `docs/measurements.md`, `docs/ROADMAP.md`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 What the engine, its editor and its games are judged against: the *rivals*, the market's best games and engines. How they
 are named and measured, by how much the engine leads them, and what people judge where no figure can. *The rival engine*
-is the one of that rank in which anyone can build a scene. [The quality bar](../../ROADMAP.md#4-quality-bar) names them all
+is the one of that rank in which anyone can build a scene. [The quality bar](../../quality-bar.md) names them all
 and holds the figures. None is measured beside the engine yet.
 
-## In force
-
-- **A game or an engine is named as a bench alone,** in the quality bar and in [the measurements](../../measurements.md),
+- **A game or an engine is named as a bench alone,** in the roadmap's [rivals](../../ROADMAP.md#rivals) and in [the measurements](../../measurements.md),
   with its version, its settings and the date. Never as an inspiration: nothing about a game of the owner's names another
   game. ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
 - **Each measure on the owner's games and account waits for the owner's consent.**
@@ -24,7 +26,7 @@ and holds the figures. None is measured beside the engine yet.
   effects of menus is made: it would make menus alike.
   ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
 
-## Decided, not built
+## Not built yet
 
 ### Measuring the rivals
 

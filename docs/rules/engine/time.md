@@ -1,11 +1,13 @@
 # The time of a frame and of a game
 
+Concerns: `crates/slime-sim/src/time.rs`, `crates/slime-sim/src/host.rs`
+
+**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+
 How long a frame lasts, which steps of a game it runs, and where what moves is drawn: `slime-sim`. The interface reads
 [another clock](../uwui/time.md).
 
-## In force
-
-### Two times
+## Two times
 
 - **Real time** is the time between two frames, cut at `HostConfig::max_frame_delta`; what is cut, as while a laptop slept,
   is not counted. The camera and the dev overlay live on it, later the network. ([ADR-0009](../../adr/0009-frame-timing.md),
@@ -20,7 +22,7 @@ How long a frame lasts, which steps of a game it runs, and where what moves is d
 - **The host reads no clock:** what drives it gives each frame's length: with a window, the time measured; without one, one
   step, the same at every run. ([ADR-0009](../../adr/0009-frame-timing.md))
 
-### The steps
+## The steps
 
 - **A step always lasts the same game time.** The speed changes how many run in a second, never the simulation's results.
   ([ADR-0107](../../adr/0107-the-execution-model.md))
@@ -31,7 +33,7 @@ How long a frame lasts, which steps of a game it runs, and where what moves is d
 - **A machine that is late** runs 8 steps in a frame at most, by default, and drops the rest, since catching up would delay
   it further. ([ADR-0009](../../adr/0009-frame-timing.md))
 
-### Pause and hold
+## Pause and hold
 
 - **During a pause, frames go on,** and so does `update`, on a game time that stands still. The image stays as the pause
   found it, but for what a command or a step asked for moves. Steps asked for and not run are dropped as game time goes on.
@@ -41,7 +43,7 @@ How long a frame lasts, which steps of a game it runs, and where what moves is d
   the player and the tools. Held, game time stands still, but for the steps asked for during a pause.
   ([ADR-0122](../../adr/0122-the-development-channel.md))
 
-### Between two steps
+## Between two steps
 
 - **What moves is drawn between its last two steps,** at the share of the next one that has passed (`GameTime::alpha`). The
   count of steps never limits the images.
@@ -53,9 +55,9 @@ How long a frame lasts, which steps of a game it runs, and where what moves is d
   ([ADR-0367](../../adr/0367-the-time-of-a-game-its-fast-groups-one-bodys-and-what-is-drawn-between-two-steps.md),
   [ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md))
 
-## Decided, not built
+## Not built yet
 
-The milestones named are [Stage 7's](../../stage-7.md#what-follows-cut-when-it-begins); a rule without one has none yet.
+The milestones named are [Stage 7's](../../plan/m7.6.md); a rule without one has none yet.
 
 ### What the player drives
 

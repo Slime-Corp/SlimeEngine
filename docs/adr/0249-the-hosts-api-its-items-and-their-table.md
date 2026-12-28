@@ -27,7 +27,7 @@ the host asks and that uwui answers from its live state, *outputs* that the host
 event and each frame, and one callback, the *waker*. M6d.5 builds what has a reader; the rest is
 described here, so that the API can carry it. This ADR amends ADR-0248 where the prototype showed it short: an event's answer has three
 states, and questions change uwui's caches. It lists every item of
-[M6d.5's card](../stage-6d.md#m6d5--the-hosts-api), the channel that carries it, the part that
+[M6d.5's card](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d5--the-hosts-api), the channel that carries it, the part that
 builds it, and how it maps on the platforms that uwui aims at ([ADR-0181](0181-uwuis-scope.md),
 [ADR-0213](0213-uwuis-reach-its-lead-its-themes-and-agents.md)).
 
@@ -45,7 +45,7 @@ A prototype without a window, thrown away, tried the three hard cases on uwui's 
 with no frame between, in UTF-8 and UTF-16; copy, cut and paste as events, a paste of uwui's own
 key asked for and answered by its number, dropped when the focus moved; two targets with a button
 at the same place. Each passed. Its costs over a field of 4,000 bytes are in
-[`measurements.md`](../measurements.md#m6d5a-the-hosts-api-tried-on-a-prototype), on the high
+[`measurements.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/measurements.md#m6d5a-the-hosts-api-tried-on-a-prototype), on the high
 tier alone: an edit with its question takes about a quarter of the editor's frame at 240 Hz, and a
 host that asks one rectangle for each character of a composition pays a little over 0.1 ms for
 each. It found what this ADR adds to ADR-0248: an answer's third state, the text's

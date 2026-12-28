@@ -1,11 +1,13 @@
 # The tree of elements: keys, layout, lists, what a frame does again
 
+Concerns: `crates/uwui/src/tree.rs`, `crates/uwui/src/tree`
+
+**A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
+
 An interface is a tree of *elements*, boxes, texts, buttons, that lasts from one frame to the next. How a program builds it, what
 keeps an element itself from one build to the next, how it is laid out, and what a frame does again. The code is `uwui::tree`.
 
-## In force
-
-### Elements and their keys
+## Elements and their keys
 
 - **There is one tree, uwui's own.** Its elements are not entities of a game's world: an interface goes on while the game is paused, and
   is never saved. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md))
@@ -16,15 +18,15 @@ keeps an element itself from one build to the next, how it is laid out, and what
   new description. Of another kind, it is removed and another made; no longer given, it is removed. A [field](fields.md) that goes
   so first commits what was typed. ([ADR-0140](../../adr/0140-the-tree-of-elements.md))
 
-### What runs a builder
+## What runs a builder
 
 - **A builder runs again only for a reason:** the *revision*, a number that `Ui::build` takes and that the program moves when what the
-  builder reads changes; a list below that shows rows not built yet; another [tab](widgets.md) chosen in a bar that it made.
+  builder reads changes; a list below that shows rows not built yet; another [tab](../../adr/README.md#topics-without-a-page) chosen in a bar that it made.
   ([ADR-0140](../../adr/0140-the-tree-of-elements.md), [ADR-0148](../../adr/0148-widgets.md))
 - **A panel stands in a slot** (`Children::add_slot`): an element whose children a builder of its own gives, by its own revision, and
   that is kept as it is when its parent is built again. ([ADR-0140](../../adr/0140-the-tree-of-elements.md))
 
-### Layout
+## Layout
 
 - **taffy, a library of layout, works on uwui's own tree,** by CSS's flexbox and grid. There is no second tree to keep in step, and no
   type of taffy's leaves `uwui`. ([ADR-0132](../../adr/0132-the-engines-ui-framework.md),
@@ -40,7 +42,7 @@ keeps an element itself from one build to the next, how it is laid out, and what
 - **A scroll lays nothing out again.** It places again what lies below the box that scrolled, by whole pixels of the screen, never past
   the content, which is cut inside the box's border. ([ADR-0140](../../adr/0140-the-tree-of-elements.md))
 
-### Lists
+## Lists
 
 - **A list builds and lays out only the rows that show,** each alone, at the list's width and at one height for all. A row's key is its
   number, which places it. ([ADR-0140](../../adr/0140-the-tree-of-elements.md))
@@ -48,14 +50,14 @@ keeps an element itself from one build to the next, how it is laid out, and what
   made with its panel builds the whole panel again whenever other rows show.
   ([ADR-0140](../../adr/0140-the-tree-of-elements.md))
 
-### What a frame does again
+## What a frame does again
 
 - **Each element marks what changed in it:** its style, its layout, its drawing, its meaning for screen readers and agents. A frame
   redoes that alone. A change of layout also marks the elements above, up to the root, or to the list for what a row holds. Where
   nothing changed, the frame only gathers what each element drew before.
   ([ADR-0132](../../adr/0132-the-engines-ui-framework.md), [ADR-0140](../../adr/0140-the-tree-of-elements.md))
 
-## Decided, not built
+## Not built yet
 
 All of it comes with uwui's Stage 1, but for what
 [its roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#4-stages) gives to a later stage. Until then, all of the
@@ -88,7 +90,7 @@ above holds.
   each time a signal that it read changes; a list's, when other rows show too. The first builder given is kept as long as the child
   stays: changes come to it by signals, never by the values that a later builder captured.
   ([ADR-0401](../../adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md))
-- **The tree writes down what each call of a [widget](widgets.md) read,** to measure, draw or give its meaning: its state, its style, a
+- **The tree writes down what each call of a [widget](../../adr/README.md#topics-without-a-page) read,** to measure, draw or give its meaning: its state, its style, a
   signal. When that changed, the call is made again, and no other. A check, on in tests, makes every call again and compares.
   ([ADR-0404](../../adr/0404-what-a-frame-of-uwui-does-again-its-layers-seats-groups-and-elements-in-a-text.md))
 
@@ -104,7 +106,6 @@ above holds.
 
 ## See also
 
-- [A widget, uwui's or a program's](widgets.md)
 - [Roots and targets](targets.md): the size and the scale of a root
 - [The canvas](canvas.md): what a frame sends to be drawn
 - [uwui's budgets](budgets.md), a long list's among them
