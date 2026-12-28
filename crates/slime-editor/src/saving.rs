@@ -21,7 +21,7 @@ use slime_reflect::Reflect;
 use slime_serialize::Mode;
 
 use crate::editor::EditError;
-use crate::level::{directory_of, within, write_over};
+use crate::level::{directory_of, holds, within, write_over};
 
 /// The version of the record's format, its first key.
 const VERSION: u64 = 1;
@@ -187,7 +187,7 @@ pub(crate) fn save(
 /// another program changed it since. [`EditError::Io`] when the record or a file cannot be read.
 pub(crate) fn finish(level: &Path, guard: Guard<'_>) -> Result<Finished, EditError> {
     let record = slime_cook::scan::saving_path(level);
-    let Some(text) = text_of(&record)? else {
+    let Some(text) = text_of_record(&record)? else {
         return Ok(Finished::default());
     };
     let wrong = |reason: String| EditError::Record {
@@ -221,7 +221,7 @@ pub(crate) fn finish(level: &Path, guard: Guard<'_>) -> Result<Finished, EditErr
 /// As [`finish`], but for a file that another program changed.
 pub(crate) fn give_up(level: &Path, guard: Guard<'_>) -> Result<GivenUp, EditError> {
     let record = slime_cook::scan::saving_path(level);
-    let Some(text) = text_of(&record)? else {
+    let Some(text) = text_of_record(&record)? else {
         return Ok(GivenUp::default());
     };
     let changes = changes_of(&record, &text).map_err(|reason| EditError::Record {
@@ -428,6 +428,18 @@ fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
     Err(format!(
         "`{path}` is not a file of a level, within its directory"
     ))
+}
+
+/// The text of the record `record`, none if it is not there. It comes with the level's folder: one
+/// that is a link out of it is not read.
+fn text_of_record(record: &Path) -> Result<Option<String>, EditError> {
+    if holds(directory_of(record), record) {
+        return text_of(record);
+    }
+    Err(EditError::Record {
+        record: record.to_owned(),
+        reason: "it is a link that leads out of the level's directory".to_owned(),
+    })
 }
 
 /// The path of `file` from the directory of `beside`, with `/`.

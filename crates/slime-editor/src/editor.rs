@@ -303,9 +303,13 @@ impl Editor {
         part: &str,
         path: &str,
     ) -> Result<(), EditError> {
-        self.level
-            .takes_file(world, path)
-            .map_err(|reason| refused_part(index, part, reason))
+        let taken = self.level.takes_file(world, path).and_then(|()| {
+            let directory = level::directory_of(&self.level.file);
+            level::within(directory, path).then_some(()).ok_or_else(|| {
+                format!("`{path}` goes through a link that leads out of the level's directory")
+            })
+        });
+        taken.map_err(|reason| refused_part(index, part, reason))
     }
 
     /// Records the texts of the commands that the editor applies to the level from now on, while
@@ -1322,13 +1326,18 @@ impl Editor {
                 .unwrap_or(text);
             let (scene, path) = match scene {
                 Some(scene) if !opened.is_empty() => {
-                    if !level::within(level::directory_of(file), &path) {
-                        return Err(EditError::Journal(format!(
+                    let there = level::within(level::directory_of(file), &path);
+                    let there = there.then(|| directory.join(&path));
+                    // Moved in since, as the editor asks, it is found there.
+                    let there = there.or_else(|| level::found_within(file, scene));
+                    let there = there.ok_or_else(|| {
+                        EditError::Journal(format!(
                             "it holds a file of the level at {path}, out of the level's directory, \
-                             where the editor writes nothing"
-                        )));
-                    }
-                    (scene, directory.join(path))
+                             where the editor writes nothing: move that file, with its metadata \
+                             file, into the directory"
+                        ))
+                    })?;
+                    (scene, there)
                 }
                 _ => (level::id_of(file)?, file.to_owned()),
             };
@@ -1345,7 +1354,7 @@ impl Editor {
         // The last writing whose files the disk still holds: their own texts are taken there,
         // whatever this version of the engine would write.
         let last = entries.iter().rposition(|(_, entry)| {
-            matches!(entry, Entry::Written(files) if !files.is_empty() && as_marked(directory, files))
+            matches!(entry, Entry::Written(files) if !files.is_empty() && as_marked(file, files))
         });
         for (index, (line, entry)) in entries.into_iter().enumerate() {
             let read_there = match (&entry, last) {
@@ -1459,11 +1468,14 @@ fn refused_part(index: usize, part: &str, reason: String) -> EditError {
     }
 }
 
-/// Whether the files of a mark `# written`, their paths from `directory`, hold still what it says.
-fn as_marked(directory: &Path, files: &[(String, String)]) -> bool {
+/// Whether the files of a mark `# written`, their paths from the directory of the level `level`,
+/// hold still what it says; one out of that directory is not read.
+fn as_marked(level: &Path, files: &[(String, String)]) -> bool {
+    let directory = level::directory_of(level);
     files.iter().all(|(path, fingerprint)| {
-        std::fs::read(directory.join(path))
-            .is_ok_and(|bytes| slime_cook::ids::fingerprint(&bytes) == *fingerprint)
+        level::within(directory, path)
+            && std::fs::read(directory.join(path))
+                .is_ok_and(|bytes| slime_cook::ids::fingerprint(&bytes) == *fingerprint)
     })
 }
 

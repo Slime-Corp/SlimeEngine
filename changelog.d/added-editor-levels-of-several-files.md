@@ -6,7 +6,8 @@
   since. A part opened alone is refused, its level named (ADR-0383).
 - A level's files are in its directory, or in one inside it. The editor neither opens a part that a
   level names elsewhere, by `..`, a whole path or a link, nor ends a save whose record, which comes
-  with the level's folder, reaches out of it.
+  with the level's folder, reaches out of it. A part moved into the directory is found there, by the
+  journal of its unsaved steps too.
 - Agents: `editor_history` lists a level's files, the operations `file.new_part` and
   `hierarchy.move_to_file` make one and move the selection there, a command's `file` says which holds
   an entity, and `write_level` names the files written (ADR-0383).
