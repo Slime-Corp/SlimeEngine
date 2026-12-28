@@ -5798,11 +5798,20 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
     cache's budget.
   - Refused: texts laid out in the background now, a case for each component to handle without a proof of the need; and fields alone, where each program would
     cut its long texts itself.
+- **uwui's documents take the engine's shape,** the owner's choice of 2026-12-28.
+  - A plan of one page, a file for each milestone to come, a short roadmap of the stages, and the quality bar in a file of its own, each budget with its latest figure.
+  - Before Stage 1 is cut: the pages of rules on actions, agents' acts and widgets are written, and those on the tree, the styles and the state are checked. The others are
+    checked by the milestone that touches them.
+  - uwui's `measurements.md` and its survey stay until Stage 1 is cut. Then the latest figures go to the quality bar, the reasons of what was refused to the pages of
+    rules, and the two files leave, kept by Git; the engine's links to them name a commit first, so that none breaks.
+  - Refused: all fifty pages checked first, since Stage 1 changes a part of them; and the documents left as they are, sorted later with more to sort.
+- **How its milestones are held.** Each starts from its share of the prototype's 293 tests of the contract, failing first, and lists the old tests that a decision changes. The guard's
+  tests are ported before the guard changes. Three programs of test stay alone: `role_warnings.rs`, `token_warnings.rs` and `vain_states.rs`. The core of uwui's desktop host,
+  which knows no platform, takes a crate of its own when Android's host begins.
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
-  [what the web asks of Pluto](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md) is there too. Where a
-  fix that the engine needs before its port is written, and how uwui's GPU time is judged before Stage 2. The size
+  [what the web asks of Pluto](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md) is there too. How uwui's GPU time is judged before Stage 2. The size
   of the five effects that Pluto takes from Stage 2 into Stages 4 and 5, estimated at 6 milestones.
 - **Delivers.** Put to the owner, then recorded: Stage 1's milestones and their order, the path of
   [E1](#e1--the-elements-contract)'s contract first, uwui's widgets moved onto it, before its
@@ -5883,6 +5892,9 @@ Not a milestone of uwui's alone: every ADR of the repository, between M6d.10a2 a
   - One repository for both was looked at again and refused: uwui breaks its API for Pluto before the engine is ported
     ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)), and of the 37 commits that touched both
     sides from 1 to 27 December, some 32 were work of the decoupling or of the channel for agents, now done.
+  - The prototype's branch, `e1c-prototype`, goes with uwui: Stage 1 takes from it. Nothing of uwui's core is cut before the move.
+  - To put to the owner here: where a fix that the engine needs before its port is written. Proposed: a branch of uwui's at the move's commit, though
+    [ADR-0276](adr/0276-the-engine-follows-uwui-by-one-exact-commit-until-its-1-0.md) follows `main` alone.
 - **Goal.** uwui's code lives in its repository, and the engine depends on it.
 - **When.** After [M7.2b1](stage-7.md#m72b1--steps-and-commands-alone-change-the-world), which frees
   `slime-sim` from `slime-input`, the owner's choice
