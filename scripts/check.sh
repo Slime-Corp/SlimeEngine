@@ -329,7 +329,7 @@ if runs lint || [ "$part" = --fast ]; then
     uwui_agent_channel_dependencies=$(cargo tree --locked -p uwui-agent-channel -e normal --target all \
         --prefix none)
     if grep -E '^(uwui|slime)-' <<< "$uwui_agent_channel_dependencies" |
-        grep -v -E '^uwui-(channel|agent|kdl) '; then
+        grep -v -E '^uwui-(agent-channel|agent|kdl) '; then
         echo "uwui-agent-channel depends on the crates above"
         exit 1
     fi
@@ -908,8 +908,9 @@ if runs headless; then
     shipped_features=(editor-look agents)
     # The channel's variable and announcement, a method of the interface's family, and a refusal
     # that uwui's answers write. A text of code that no call reaches, which the linker drops, is not
-    # found: the trees find its crate and its feature then.
-    shipped_strings=(UWUI_AGENT_TOKEN uwui-agent-channel interface/elements "is no offset: finite numbers are")
+    # found: the trees find its crate and its feature then. The announcement ends with a space, which
+    # tells it from its crate's own paths.
+    shipped_strings=(UWUI_AGENT_TOKEN "uwui-agent-channel " interface/elements "is no offset: finite numbers are")
     game_binary="${CARGO_TARGET_DIR:-target}/debug/hunnawood"
     # This part's build of the workspace above built the game with its default features, and more
     # that other crates turn on; the trees read the game's own.
