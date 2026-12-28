@@ -5771,6 +5771,18 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
   - Looked at again if a part that is kept can hold neither the contract nor its budget: that part is written again, not the core.
   - Refused: a new core beside the old one, which writes again some 6,700 lines that the contract keeps, has the ways round the guard against agents to find
     again, and runs nothing until its end; and the cut of `Ui` first, since layers, seats and the text field would be cut twice.
+- **What the core keeps, so what the 1.0 freezes,** the owner's choice of 2026-12-28: a small core.
+  - It keeps the box, the text, the image and the behaviour; scrolling and rows; layers; styles, state, tasks, motion, clocks, input, actions and shortcuts, meaning; what
+    caused an act, and a person's root with its half-second delay, which keep an agent from answering in the person's place.
+  - All else leaves for the components' crate, free to change after the 1.0: every other kind, the text field among them, docks, the window's frame, the palette, the
+    picker, the sheet of shortcuts, notices, and the look of the prompt that asks the person to let an agent in.
+  - First of all, the guard of a person's root speaks of layers: it names menus and tooltips today, which leave.
+  - Each kind's own properties replace `ControlStyle` and `Icons`, the parts of components that `Style` holds.
+  - As Stage 1 begins, each public structure of the core gets a constructor and may grow, or is written down as closed: 62 have every field public, and a field
+    added to one breaks each program that builds it.
+  - `cargo-semver-checks`, a tool of development that runs on stable Rust, finds in CI what breaks a program. It does not see every break: reviews still look.
+    `cargo public-api` was refused, since it needs a nightly Rust.
+  - Refused: the text field and the prompt kept in the core. Both will change with Pluto, and the core would keep buttons only to draw the prompt.
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
@@ -5791,11 +5803,9 @@ In uwui's repository, after M6d.11 and before M6d.12, its decisions written on u
   ([ADR-0278](adr/0278-families-versioned-by-major-and-minor-tools-speaking-several-majors.md)); the
   types of the colour model ([ADR-0234](adr/0234-uwuis-colour-model-before-its-api-is-stable.md)); the
   removal of the path of WebGL2 and OpenGL ES. The figures of compiling for an application on uwui.
-  uwui's rule for its errors: derived with `thiserror` or written by hand ([`debt.md`](debt.md));
-  whether its public structures are `#[non_exhaustive]`, which forbids a program to build one by its
-  fields. Of [E1](#e1c--the-five-other-cases-yuna-the-decisions)'s contract, what was not tried, in each ADR's last part; the list of the ways by which an agent's act
+  uwui's rule for its errors: derived with `thiserror` or written by hand ([`debt.md`](debt.md)). Of [E1](#e1c--the-five-other-cases-yuna-the-decisions)'s contract, what was not tried, in each ADR's last part; the list of the ways by which an agent's act
   reaches a widget, call by call, which the kit of tests goes through; the types to settle before the 1.0
-  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. Which types of `uwui-kdl` and `uwui-agent` the core shows, hidden or frozen with it; the window's words and the preferences moved into `uwui-types` ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); how a macro of uwui's names the core, `uwui::…` in scope, and the core's first page of documentation, which sends whoever writes an application to `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)); when the components take a crate of their own, since the 1.0 leaves them free to change ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
+  ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. Which types of `uwui-kdl` and `uwui-agent` the core shows, hidden or frozen with it; the window's words and the preferences moved into `uwui-types` ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); how a macro of uwui's names the core, `uwui::…` in scope, and the core's first page of documentation, which sends whoever writes an application to `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
   [`debt.md`](debt.md) that says "uwui's first stage" given its stage. uwui's plan updated.
 - **Done when.** The owner has validated Stage 1's milestones; each decision is on a page of uwui's rules, with its reason and what was refused.
 
