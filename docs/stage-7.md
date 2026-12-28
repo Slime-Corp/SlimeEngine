@@ -458,8 +458,23 @@ its preview, its tools for agents and its check
 a preview waits for the editor's port onto uwui without holding its system back. One marked ★ may run
 beside another. Stage 6c's milestones that draw no panel, M6c.Q3 and M6c.Q4, may run beside them.
 
+### K1 — A presentation given by the engine
+
+- **When.** After uwui's move, before M7.4, the owner's choice of 2026-12-28.
+- **Goal.** A new game shows its world without writing how: Stage 7 adds three test games.
+- **Why.** *Hunna Wood*, the example `world` and the editor each write the same mechanics, and they differ already: an agent picks what is on the screen in the
+  example, not in *Hunna Wood*; *Hunna Wood* reloads its shaders, the example does not.
+- **Delivers.** One presentation of a world: its views opened, its assets loaded, a lost GPU given back, files changed while it runs, and what tools ask (views, reports,
+  settings, picking). A game replaces its camera, its interface and what it draws of its own. *Hunna Wood* and the example are moved to it; the editor's viewports take
+  the parts that fit, or the milestone says why not.
+- **Done when.** The image tests are unchanged; picking and the reload of shaders work in both programs; an example shows a world in a few lines.
+
 ### M7.4 — `games/open-world` in *Hunna Wood*'s place
 
+- **Changed by the owner on 2026-12-28.** It comes before M7.2b2 and M7.2b3, which would otherwise be built on a game that leaves: where they name *Hunna Wood*,
+  read `games/open-world`. The game is three crates: its *rules*, on `slime-sim`, which register its component types and build without a window, a GPU, sound or
+  uwui, as `scripts/check.sh` checks by `cargo tree`; its *program*, on K1's presentation; its *editor*. What the renderer tells the rules, such as how lit a place is
+  at Stage 9a, enters a step as a recorded value.
 - **Goal.** The engine's repository holds a test game of its own, and *Hunna Wood* lives in its own
   ([ADR-0219](adr/0219-test-games-in-place-of-hunna-wood.md)).
 - **Crates.** `games/hunnawood`, `games/open-world`, `scripts/`, CI's jobs, the benchmarks that read the
