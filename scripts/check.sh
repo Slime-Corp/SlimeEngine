@@ -13,17 +13,21 @@
 # lists drawn with the browser's WebGPU, in a Chromium without a screen (ADR-0400), for which it
 # enters the shell
 # `.#web`. Without an argument, it runs the six parts, one after the other. `docs` checks the links
-# between Markdown files, the ADRs' index, the changelog's fragments and the lengths of AGENTS.md and
-# docs/PLAN.md alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and
-# Python alone, on a change of Markdown files outside the crates (ADR-0188, ADR-0281).
+# between Markdown files, the ADRs' index, the changelog's fragments and the lengths of two files
+# alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
+# a change of Markdown files outside the crates (ADR-0188, ADR-0281).
+#
+# `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
+# the workspace is built. It ends by naming what it left out, and never says that a change is ready to
+# merge: that takes the six parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | web | docs) ;;
+    all | lint | headless | windowed | game | gles | web | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [lint|headless|windowed|game|gles|web|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|web|docs]" >&2
         exit 2
         ;;
 esac
@@ -96,6 +100,37 @@ serve_method() {
     cat "$runtime/method.log"
     exit 1
 }
+
+# The packages that the change not committed yet touches, one a line.
+changed_packages() {
+    local file directory
+    { git diff --name-only HEAD; git ls-files --others --exclude-standard; } | while read -r file; do
+        directory=$(dirname "$file")
+        while [ "$directory" != . ] && [ ! -f "$directory/Cargo.toml" ]; do
+            directory=$(dirname "$directory")
+        done
+        [ "$directory" = . ] || sed -n '/^\[package\]/,/^\[/s/^name = "\(.*\)"/\1/p' "$directory/Cargo.toml"
+    done | sort -u
+}
+
+if [ "$part" = --fast ]; then
+    step "Formatting"
+    cargo fmt --all --check
+
+    step "Clippy, for Linux, with the features that the workspace turns on"
+    CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked -- -D warnings
+
+    step "The unit tests of the packages changed since the last commit"
+    packages=$(changed_packages)
+    if [ -n "$packages" ]; then
+        # A package has a library, programs, or both: named by `--lib`, one without a library fails.
+        mapfile -t packages <<< "$packages"
+        echo "${packages[*]}"
+        cargo test --locked "${packages[@]/#/--package=}" --lib --bins
+    else
+        echo "none is changed"
+    fi
+fi
 
 if runs lint; then
     step "Formatting"
@@ -194,7 +229,7 @@ if runs lint; then
     cargo deny --locked check
 fi
 
-if runs lint; then
+if runs lint || [ "$part" = --fast ]; then
     step "Only slime-app's bridge and the engine's tests open slime-gfx's door to wgpu, and uwui-render's to the engine (ADR-0244, ADR-0406)"
     # Both features, `wgpu` and `parts`, are on wherever slime-app is, in every game: this check, not
     # the features, keeps the doors to the crate of each, to the bridge (crates/slime-app/src/drawing.rs
@@ -985,12 +1020,14 @@ if runs web; then
         --target wasm32-unknown-unknown --test canvas_webgpu --test drawing_webgpu
 fi
 
-if runs lint || [ "$part" = docs ]; then
+if runs lint || [ "$part" = docs ] || [ "$part" = --fast ]; then
     step "Documentation links"
     # Tracked and new, non-ignored Markdown files. External links are not checked: they fail for
     # reasons unrelated to the change being checked.
     if git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-        mapfile -t markdown < <(git ls-files --cached --others --exclude-standard '*.md')
+        # One removed in the working tree alone is still listed: it is not checked.
+        mapfile -t markdown < <(git ls-files --cached --others --exclude-standard '*.md' |
+            while read -r file; do [ ! -f "$file" ] || echo "$file"; done)
     else
         # Outside a git checkout, such as an archive of a release: every Markdown file but the build's.
         mapfile -t markdown < <(find . -name '*.md' -not -path './target/*' -not -path './.git/*')
@@ -1014,4 +1051,10 @@ if runs lint || [ "$part" = docs ]; then
     done
 fi
 
-step "All checks passed"
+case "$part" in
+    all) step "All checks passed" ;;
+    --fast)
+        step "The quick checks passed. Left out: clippy for Windows, for macOS, for the web and for the features that the workspace leaves off, rustdoc, cargo deny, the integration tests, the unit tests of the packages not changed, and all that the parts headless, windowed, game, gles and web run. Before a merge: scripts/check.sh"
+        ;;
+    *) step "The checks of the part $part passed" ;;
+esac
