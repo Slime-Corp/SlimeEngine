@@ -5741,7 +5741,7 @@ that M6d.10a names a crate, M6d.10a2 does.
 
 ### M6d.10b — uwui's first stage planned
 
-In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
+In uwui's repository, after M6d.11 and before M6d.12, its decisions written on uwui's pages of rules.
 
 - **Goal.** uwui's Stage 1 is cut into milestones on E1's figures, Stage 6d's exit. Builds nothing.
 - **Decided before it,** by uwui's design session of 2026-12-24, with the owner: uwui's stages, their
@@ -5761,6 +5761,16 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   ([ADR-0399](adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md)).
 - **And on the same day:** uwui leaves wgpu for each system's own graphics interface, Vulkan first
   ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
+- **How uwui's core moves onto the contract,** the owner's choice of 2026-12-28: in place, one kind of element at a time.
+  - The contract is placed beside `Kind`, taken from the prototype, the branch `e1c-prototype`. The components' crate opens with the first kind moved. `Node` and
+    `Interaction` are cut part by part, each in the milestone that replaces it; a part badly made is written afresh then.
+  - A kind that moves leaves the old way in the same milestone, its fields and branches deleted: never two ways to do one thing.
+  - A check in CI refuses a new field in `Ui` or `Node` without its reason written.
+  - Stage 1 does not end, and Pluto does not begin on uwui, while the core names one component. This binds the thin slice below: it waits for that end, or is
+    a trial thrown away.
+  - Looked at again if a part that is kept can hold neither the contract nor its budget: that part is written again, not the core.
+  - Refused: a new core beside the old one, which writes again some 6,700 lines that the contract keeps, has the ways round the guard against agents to find
+    again, and runs nothing until its end; and the cut of `Ui` first, since layers, seats and the text field would be cut twice.
 - **To settle with it.** The size of Pluto on the web; whether Pluto begins with the thin slice that it
   [proposes](https://github.com/Slime-Corp/Pluto/blob/main/docs/uwui-needs.md#a-first-slice-on-three-platforms), on
   Linux, on the Pixel and in a browser, and which of its needs Stage 1 then takes;
@@ -5787,8 +5797,7 @@ In uwui's repository, after M6d.11 and before M6d.12, its ADRs written there.
   reaches a widget, call by call, which the kit of tests goes through; the types to settle before the 1.0
   ([ADR-0401](adr/0401-uwuis-widgets-composed-or-one-public-trait-its-own-kinds-on-it-ui-build-closed-at-its-first-stage.md)); whether `Secret` comes with it, since Pluto holds keys of APIs. Which types of `uwui-kdl` and `uwui-agent` the core shows, hidden or frozen with it; the window's words and the preferences moved into `uwui-types` ([ADR-0407](adr/0407-uwuis-crates-that-leave-and-their-names-one-crate-of-types-below-the-core.md)); how a macro of uwui's names the core, `uwui::…` in scope, and the core's first page of documentation, which sends whoever writes an application to `uwui-app` ([ADR-0408](adr/0408-uwui-names-the-core-that-its-1-0-freezes-the-facade-is-uwui-app.md)); when the components take a crate of their own, since the 1.0 leaves them free to change ([ADR-0354](adr/0354-uwuis-stages-to-its-1-0-each-ended-by-a-program-the-core-alone-frozen.md)). MyGo read for its contracts with the platforms and its delivery. Each item of
   [`debt.md`](debt.md) that says "uwui's first stage" given its stage. uwui's plan updated.
-- **Done when.** The owner has validated Stage 1's milestones; each decision is recorded in an ADR of
-  uwui's repository.
+- **Done when.** The owner has validated Stage 1's milestones; each decision is on a page of uwui's rules, with its reason and what was refused.
 
 ### D1 — The decisions consolidated
 
