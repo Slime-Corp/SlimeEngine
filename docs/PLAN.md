@@ -6,7 +6,7 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-Nothing.
+- **[M6d.11b1](plan/m6d.11b1.md), uwui's code in its own repository,** the move's first step: taken on 2026-12-28, branch `m6d11b1`, with the owner's go.
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 
@@ -14,7 +14,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 One after the other, the owner's order of 2026-12-28:
 
-1. [M6d.11b](plan/m6d.11b.md): uwui's code moved to its own repository; M6d.11a, what it needed here, ended on 2026-12-28. It waits for the owner's go.
+1. [M6d.11b](plan/m6d.11b.md), right after M6d.11b1: the engine on uwui's repository, its own copy removed. The owner gave the go for both on 2026-12-28.
 2. [M6d.10b](plan/m6d.10b.md): uwui's first stage cut into milestones, in its repository.
 3. [M6d.12](plan/m6d.12.md): the audit that closes Stage 6d.
 
