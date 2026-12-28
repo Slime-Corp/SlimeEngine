@@ -56,12 +56,15 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **CI runs on every push to `main` and every pull request,** and whole once a week.
   ([ADR-0007](../../adr/0007-documentation-tooling-and-ci.md),
   [ADR-0188](../../adr/0188-a-light-check-for-documentation.md))
-- **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead,** which is `scripts/check.sh docs`: [the
+- **GitHub merges nothing into `main` whose `all checks` did not pass** (owner). That last job of CI runs whatever the others did, and fails if one failed, was cancelled,
+  or is not in the list that it waits for. So `main` moves by pull requests alone, and a test that fails by chance is run again before the merge. A branch need not hold the last
+  `main`: that would run everything again after each merge.
+- **On a pull request, CI's job `changes` says what runs,** never a filter of the workflow: GitHub would wait without end for a required check that a filter kept from
+  starting. CI calls the series of [compositors](compositors.md) too, where a change touches what it watches.
+- **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead of the jobs that build,** which is `scripts/check.sh docs`: [the
   documents' checks](documentation.md#what-is-checked). That part needs lychee and Python alone, not
   the development shell. A crate's README is its rustdoc too, whose examples run as tests, so it runs everything. If anything
   else came to read a Markdown file outside `crates/`, CI's filter would have to let that file through.
-  ([ADR-0188](../../adr/0188-a-light-check-for-documentation.md))
-- **Such a pull request gets no status from CI's jobs:** a rule of the repository on GitHub that required them would block it.
   ([ADR-0188](../../adr/0188-a-light-check-for-documentation.md))
 - **Each job ends within 20 minutes,** the owner's limit. A job over it is debt; the longer timeouts in the workflows are only a
   safety net. Each milestone records its jobs' times in [`measurements.md`](../../measurements.md). GitHub's machines are
