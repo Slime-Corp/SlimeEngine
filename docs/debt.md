@@ -729,7 +729,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   `check (game)` also runs the benchmarks' counters, about 2 minutes ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)).
   `compositors (yuna)` passed it twice on 2026-12-24, by less than a minute, on a slow runner or with the zone to cook again ([`measurements.md`](measurements.md#m6d9a3a2d-the-author-kept)).
   The series' jobs, `mutter`'s apart, passed it in three runs of the ten read on 2026-12-25, by up to 3 minutes, on `main` and on two branches; the same steps take 13 minutes on a quicker runner ([`measurements.md`](measurements.md#m6d7d2b-macoss-sizes-and-several-windows)).
-  On 2026-12-28 `check (headless)` passed it in four runs of ten, by up to 1.6 minutes, `check (windowed)` once, by 2.7, and `compositors (x11)` in both runs read, by up to 1.8, uwui's own checks still in them ([`measurements.md`](measurements.md#m6d11a-what-the-move-of-uwui-needs-ci-and-the-engines-build)).
+  On 2026-12-28 `check (headless)` passed it in four runs of ten, by up to 1.6 minutes, `check (windowed)` once, by 2.7, and `compositors (x11)` in both runs read, by up to 1.8, uwui's own checks still in them ([`measurements.md`](measurements.md#m6d11a-what-the-move-of-uwui-needs-ci-and-the-engines-build)). Without them, the first run of that day had `compositors (sway)` over it by 1.1 minutes and `compositors (mutter)` by 0.2, `check (headless)` within it by 0.6 ([`measurements.md`](measurements.md#m6d11b-the-engine-on-uwuis-repository)).
   Each milestone records its jobs' times in [`measurements.md`](measurements.md); a job that nears its limit again brings back the choice of ADR-0228: split again, or a cache of the compiled dependencies, rejected there.
   Run over the workspace, `--ignored` would also run the measurements that other crates ignore, meant for release builds.
   How the jobs grew and were split: [`history.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/history.md#ci-and-its-limit-of-20-minutes).
@@ -788,6 +788,10 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **No check hears the notifications of the engine's windows** as a screen reader does; uwui's desktop host's does, on Linux ([ADR-0151](adr/0151-rich-widgets.md)).
 - **What the log says of agents' changes has limits** ([ADR-0340](adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md)).
   The tools read its last 1,000 lines (`slime_channel::MAX_LOG_LINES`), and each change of an agent is one: a thousand values set push out what the program said of itself.
+- **Under the editor's look, a frame of a transition allocates some eight times for each element that it draws** ([measurements](measurements.md#m6d2b2b1-transitions-and-the-frame-of-a-change-of-theme), [ADR-0232](adr/0232-transitions-read-the-derives-colours-and-share-what-they-show.md)).
+  A frame after a change of the user's size of text allocates as much as the first frame at that size. Followed at uwui's first stage, whose debt says why.
+- **A tool that reads the editor's hierarchy by pages, while rows come and go, may skip or double one** ([ADR-0263](adr/0263-the-cursor-of-elements-anchored-on-its-next-sibling-what-a-list-may-skip-the-slots-read.md)).
+  uwui names the rows of a list by their number, which keep their ids while their content shifts. Followed at uwui's first stage, whose lists key their rows by what they show.
 - **A tool reads an interface only in a windowed run,** from its last frame ([ADR-0143](adr/0143-what-agents-see-of-the-interface.md)).
   Games link uwui through `slime-app`, whether they have an interface or not.
 - **The dev overlay** ([ADR-0152](adr/0152-the-dev-overlay-on-the-engines-interface.md), [ADR-0153](adr/0153-tab-and-f6-in-a-games-interface.md)).
