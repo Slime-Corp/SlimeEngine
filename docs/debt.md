@@ -846,7 +846,6 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
 - **On Windows, a `.meta` whose name differs from its source's by case only loses its ID** (G20, medium; M6c.7): the next cook writes a new one, and what refers to the asset is refused.
   The scan matches the two files by the file system's rule, which ignores case on NTFS, then looks the ID up by the exact path.
   On a hosted machine on 2026-12-24, one cook changed the ID, `scene.glb`'s; the cooks after it kept the new one, and `slime-cook watch` rested, where the audit expected a new ID at each.
-- **Importing a glTF file takes time quadratic in its named meshes** (G23, medium; M6c.7): 38 to 57 s for 80 000 meshes, as each name is counted against the whole list.
 - **The world's storage keeps 4 MB per component type and per million slots, and gives nothing back after destruction** (G28, medium; Stage 10a).
   Each type keeps an index of 4 bytes per slot up to the highest slot that held it.
   Neither the index, the nodes nor the slots shrink ([ADR-0082](adr/0082-the-worlds-storage-and-handles.md)).

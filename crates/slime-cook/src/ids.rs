@@ -1,6 +1,8 @@
 //! Asset IDs: random ones for source files, and the IDs of the assets inside a file, derived from
 //! the file's (`docs/adr/0069-the-asset-pipeline.md`).
 
+use std::collections::HashMap;
+
 use slime_assets::AssetId;
 
 use crate::texture::TextureRole;
@@ -85,11 +87,11 @@ const CONTEXT: &str = "SlimeEngine 2026-10-15 the ID of an asset inside a source
 /// assert!(!first[0].by_index);
 /// ```
 pub fn sub_asset_ids(file: AssetId, kind: SubAssetKind, names: &[Option<&str>]) -> Vec<SubAssetId> {
-    let named = |index: usize| {
-        names[index]
-            .filter(|name| !name.is_empty())
-            .filter(|name| names.iter().filter(|other| **other == Some(*name)).count() == 1)
-    };
+    let mut uses: HashMap<&str, usize> = HashMap::new();
+    for name in names.iter().flatten() {
+        *uses.entry(name).or_default() += 1;
+    }
+    let named = |index: usize| names[index].filter(|name| !name.is_empty() && uses[name] == 1);
     (0..names.len())
         .map(|index| {
             // After the file's ID and the kind, either 0 and the name, or 1 and the index, so that
