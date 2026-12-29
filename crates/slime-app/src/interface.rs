@@ -221,12 +221,23 @@ impl Pastes {
         let (sender, text) = mpsc::channel();
         if Arc::strong_count(&self.readers) <= Self::READERS {
             let (reader, waker) = (Arc::clone(&self.readers), ui.waker().clone());
+            let (read_text, text_read) = mpsc::channel();
             let started = thread::Builder::new()
                 .name("clipboard".to_owned())
                 .spawn(move || {
-                    let _ = sender.send(read());
+                    let _ = read_text.send(read());
                     drop(reader);
-                    waker.wake();
+                })
+                .and_then(|_| {
+                    // Another waits for that one, which may be held for good: a window at rest is
+                    // woken for the answer all the same.
+                    thread::Builder::new()
+                        .name("clipboard wait".to_owned())
+                        .spawn(move || {
+                            let _ =
+                                sender.send(text_read.recv_timeout(Self::LATEST).ok().flatten());
+                            waker.wake();
+                        })
                 });
             if let Err(error) = started {
                 tracing::warn!(%error, "nothing is pasted: no thread can read the clipboard");
@@ -242,7 +253,7 @@ impl Pastes {
         before.is_some()
     }
 
-    /// Answers the reads that wait, at `time`, once their text comes within `wait`, or with none past
+    /// Answers the reads that wait, at `time`, once their text comes within `wait`, or none after
     /// [`Self::LATEST`]; whether it did.
     fn answer(&mut self, ui: &mut Ui, wait: Duration, time: EventTime) -> bool {
         let Some(waiting) = &self.waiting else {
@@ -250,10 +261,7 @@ impl Pastes {
         };
         let text = match waiting.text.recv_timeout(wait) {
             Ok(text) => text.filter(|_| waiting.asked.elapsed() < Self::LATEST),
-            Err(RecvTimeoutError::Timeout) if waiting.asked.elapsed() < Self::LATEST => {
-                return false;
-            }
-            Err(RecvTimeoutError::Timeout) => None,
+            Err(RecvTimeoutError::Timeout) => return false,
             Err(RecvTimeoutError::Disconnected) => None,
         };
         for read in self
@@ -402,15 +410,13 @@ mod tests {
             assert!(pastes.answer(&mut ui, long, ZERO));
             assert_eq!(text(&ui).as_deref(), Some(pasted));
         }
-        // One that never answers: answered with none in the end.
+        // One that never answers: answered with none in the end, without a frame that asks.
         let reads = asked(&mut ui);
         let (_never_sent, never) = mpsc::channel::<Option<String>>();
         pastes.ask(&mut ui, &reads, move || never.recv().ok()?, ZERO);
         assert!(!pastes.answer(&mut ui, Duration::ZERO, ZERO));
-        let waiting = pastes.waiting.as_mut().expect("asked");
-        waiting.asked = waiting.asked.checked_sub(Pastes::LATEST).expect("a time");
-        assert!(pastes.answer(&mut ui, Duration::ZERO, ZERO));
-        assert!(pastes.waiting.is_none());
+        assert!(pastes.answer(&mut ui, long, ZERO));
+        assert_eq!(text(&ui).as_deref(), Some("bc"));
         // No more threads than some wait for programs that never answer.
         let hung: Vec<_> = (0..Pastes::READERS)
             .map(|_| {
