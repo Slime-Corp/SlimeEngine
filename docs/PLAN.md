@@ -6,16 +6,15 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-[M6d.12](plan/m6d.12.md), the audit that closes Stage 6d, over this repository and uwui, on the branch `m6d12` of each since 2026-12-29. Its scope and what it finds are in
-[its record](audits/2026-12-29-stage-6d.md). uwui's Stage 1 waits for it.
+The first two parts of [M7.2b2a](plan/m7.2b2a.md), the engine's mathematics, on the branch `m7.2b2a`.
 
-The first two parts of [M7.2b2a](plan/m7.2b2a.md), the engine's mathematics, on the branch `m7.2b2a`, which merges after the audit.
+Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 
 ## What follows
 
-After the audit, two tracks side by side, a session each:
+Two tracks side by side, a session each:
 
 - The editor and its tools: [O1](plan/o1.md), the editor's state cut by owner; [O2](plan/o2.md), the development channel, a file for each family.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
