@@ -7312,3 +7312,73 @@ The engine's build, [`scripts/compile-times.sh`](../scripts/compile-times.sh), w
 nothing took 75.0 s (341 packages), then the game's editor 74.5 s (102); a function's body changed in the game 1.75 s, in `slime-world` for the
 game's editor 3.27 s; the game for shipping from nothing 117.1 s (205). No quiet minute came in the evening to time the commit
 without the copy: nothing says yet what the move changes for whoever builds the engine ([`debt.md`](debt.md#what-is-missing-or-wrong)).
+
+## M7.2b2a, `slime-math` beside glam
+
+Commit `3bee8efd`, on 2026-12-29, by [`crates/slime-math/reference/measure.sh`](../crates/slime-math/reference/measure.sh).
+16 logical CPUs (Ryzen 7 7800X3D), linux on x86_64, GPU `AMD Radeon RX 9070 XT (RADV GFX1201)`, `radv Mesa 26.3.3`, release builds, both sides built with `-C target-cpu=x86-64-v3`.
+Quiet machine: no other builds or games running, load average 2.9 to 3.1 decaying from the preceding build, GPU busy 0 % and 7 % before the run, GPU clock on `auto` (only CPU work is compared; GPU pass times stayed identical within 1 %). Two full runs gave consistent figures; the second run's are below.
+
+### The engine's benchmarks (median of 3 interleaved turns, CPU work)
+
+| Benchmark | Measure | glam (3 turns) | `slime-math` (3 turns) | Ratio |
+|---|---|---|---|---|
+| `world.frame.100k` | `FrameBuilder::build`, median of 20 | 11.08 ms (11.09, 11.08, 10.86) | 9.66 ms (9.66, 9.76, 9.65) | 0.87 |
+| `world.transforms.100k` | `World::update_transforms`, median of 20 | 3.35 ms (3.36, 3.35, 3.34) | 3.28 ms (3.28, 3.25, 3.28) | 0.98 |
+| `render.instances.10k` | CPU of `Renderer::render` at 1280 × 800, median of 30 | 1.53 ms (1.53, 1.53, 1.52) | 1.87 ms (1.86, 1.87, 1.87) | 1.22 |
+| `render.instances.10k` | CPU of `Renderer::render` at 1920 × 1080, median of 30 | 1.59 ms (1.59, 1.58, 1.60) | 1.92 ms (1.92, 1.92, 1.91) | 1.21 |
+| `render.instances.10k` | CPU of `Renderer::render` at 3840 × 2160, median of 30 | 1.65 ms (1.65, 1.65, 1.69) | 1.95 ms (1.95, 1.97, 1.95) | 1.18 |
+| `render.unseen.10k` | CPU of `Renderer::render` at 1280 × 800, median of 30 | 1.00 ms (0.995, 0.986, 1.02) | 1.17 ms (1.13, 1.17, 1.18) | 1.18 |
+| `render.unseen.10k` | CPU of `Renderer::render` at 1920 × 1080, median of 30 | 1.05 ms (1.05, 1.05, 1.09) | 1.19 ms (1.19, 1.24, 1.19) | 1.13 |
+| `render.unseen.10k` | CPU of `Renderer::render` at 3840 × 2160, median of 30 | 1.11 ms (1.11, 1.11, 1.09) | 1.22 ms (1.22, 1.22, 1.23) | 1.10 |
+| `render.instances.100k` | CPU of `Renderer::render` at 1280 × 800, median of 8 | 13.68 ms (13.70, 13.68, 13.61) | 15.12 ms (15.35, 15.03, 15.12) | 1.11 |
+| `render.instances.100k` | CPU of `Renderer::render` at 1920 × 1080, median of 8 | 13.94 ms (14.00, 13.89, 13.94) | 15.09 ms (15.09, 15.13, 15.02) | 1.08 |
+| `render.instances.100k` | CPU of `Renderer::render` at 3840 × 2160, median of 8 | 14.24 ms (14.24, 14.33, 13.99) | 15.19 ms (15.19, 15.15, 15.38) | 1.07 |
+
+`Renderer::render` CPU time crosses the tenth threshold on `render.instances.10k` (+18 to +22 %), `render.unseen.10k` (+10 to +18 %), and `render.instances.100k` at 1280 × 800 (+11 %). Combined with `world.frame.100k`, CPU work for 100 000 instances at 1920 × 1080 is 25.02 ms on glam and 24.75 ms on `slime-math` (0.99). Inspection of the generated code of `slime-render` showed two causes: `CascadeView::in_light_space` loses vectorization and spills registers to the stack when only three rows of `self.view * transform` are used (1 095 bytes vs 702 on glam), and `relative_to` is not inlined and executes scalar FMA multiplications by zero for `DAffine3::from_translation(-origin) * transform`.
+
+### The mathematics alone
+
+| What | glam, and the system's functions | `slime-math` | Ratio |
+|---|---|---|---|
+| **A large step, 2,000 bodies** | 2756.55 µs | 2550.59 µs | 0.93 |
+| `sin`, `f32` | 2.29 ns | 2.47 ns | 1.08 |
+| `sin`, `f64` | 6.49 ns | 5.34 ns | 0.82 |
+| `sin_cos`, `f32` | 2.83 ns | 3.27 ns | 1.15 |
+| `sin_cos`, `f64` | 7.76 ns | 6.82 ns | 0.88 |
+| `tan`, `f32` | 4.45 ns | 3.34 ns | 0.75 |
+| `tan`, `f64` | 6.96 ns | 9.34 ns | 1.34 |
+| `asin`, `f32` | 3.71 ns | 5.61 ns | 1.51 |
+| `asin`, `f64` | 3.41 ns | 14.56 ns | 4.28 |
+| `acos`, `f32` | 3.74 ns | 5.50 ns | 1.47 |
+| `acos`, `f64` | 3.57 ns | 15.86 ns | 4.44 |
+| `atan`, `f32` | 4.17 ns | 4.01 ns | 0.96 |
+| `atan`, `f64` | 6.10 ns | 8.14 ns | 1.33 |
+| `atan2`, `f32` | 6.47 ns | 4.68 ns | 0.72 |
+| `atan2`, `f64` | 9.06 ns | 11.81 ns | 1.30 |
+| `exp`, `f32` | 2.00 ns | 1.98 ns | 0.99 |
+| `exp`, `f64` | 3.65 ns | 2.73 ns | 0.75 |
+| `exp2`, `f32` | 2.02 ns | 1.94 ns | 0.96 |
+| `exp2`, `f64` | 2.25 ns | 2.57 ns | 1.14 |
+| `ln`, `f32` | 2.22 ns | 2.39 ns | 1.08 |
+| `ln`, `f64` | 2.95 ns | 5.25 ns | 1.78 |
+| `log2`, `f32` | 2.02 ns | 2.40 ns | 1.19 |
+| `log2`, `f64` | 2.76 ns | 6.67 ns | 2.42 |
+| `log10`, `f32` | 2.67 ns | 2.45 ns | 0.92 |
+| `log10`, `f64` | 5.12 ns | 6.70 ns | 1.31 |
+| `pow`, `f32` | 3.23 ns | 5.34 ns | 1.65 |
+| `pow`, `f64` | 6.97 ns | 10.12 ns | 1.45 |
+| `hypot`, `f32` | 2.21 ns | 1.69 ns | 0.76 |
+| `hypot`, `f64` | 3.45 ns | 3.83 ns | 1.11 |
+| `Vec3`, a sum of cross products | 0.82 ns | 0.87 ns | 1.06 |
+| `Vec3::normalize` | 1.73 ns | 1.73 ns | 1.00 |
+| `Quat` by `Quat` | 0.91 ns | 1.49 ns | 1.63 |
+| `Quat` by `Vec3` | 2.03 ns | 1.98 ns | 0.97 |
+| `Quat::slerp` | 11.31 ns | 27.35 ns | 2.42 |
+| `Mat4` by `Mat4` | 2.63 ns | 1.93 ns | 0.73 |
+| `Mat4` by `Vec4` | 1.02 ns | 0.88 ns | 0.87 |
+| `Mat4::inverse` | 7.58 ns | 8.91 ns | 1.18 |
+| `Mat3::from_quat` | 2.17 ns | 1.99 ns | 0.92 |
+| `DAffine3` by `DAffine3` | 5.21 ns | 3.94 ns | 0.76 |
+| `DAffine3::inverse` | 5.35 ns | 5.11 ns | 0.95 |
+| `DAffine3` as a `Mat4` | 1.71 ns | 1.72 ns | 1.01 |
