@@ -2,6 +2,7 @@
 //! (`docs/adr/0362-levels-of-several-files.md`).
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use slime_world::{SceneError, upgrade_scene};
@@ -39,7 +40,7 @@ pub struct Upgraded {
 ///
 /// [`CookError::Refused`] for a scene file that cannot be converted, nothing written;
 /// [`CookError::Scan`] or [`CookError::Io`] when a directory or a file cannot be read, or one
-/// written: those written before stay so.
+/// written, as one that another program changed since it was read: those written before stay so.
 pub fn upgrade(root: &Path) -> Result<Vec<Upgraded>, CookError> {
     let files = scene_files(root)?;
     let mut converted = Vec::new();
@@ -72,7 +73,7 @@ pub fn upgrade(root: &Path) -> Result<Vec<Upgraded>, CookError> {
     let mut upgraded = Vec::with_capacity(converted.len());
     for (path, before, after) in converted {
         let kept = keep(&path, &before)?;
-        write(&path, after.as_bytes())?;
+        replace(&path, &before, after.as_bytes())?;
         upgraded.push(Upgraded { path, kept });
     }
     Ok(upgraded)
@@ -101,10 +102,46 @@ fn keep(path: &Path, bytes: &[u8]) -> Result<PathBuf, CookError> {
     unreachable!("a directory holds fewer files than there are numbers")
 }
 
+/// Writes `after` to `path`, whole or not at all, in place of `before` alone: another text is one that
+/// an editor saved since, which stays.
+fn replace(path: &Path, before: &[u8], after: &[u8]) -> Result<(), CookError> {
+    let still = || {
+        if fs::read(path)? == before {
+            return Ok(());
+        }
+        Err(io::Error::other(
+            "another program changed it meanwhile: it is left as it is; upgrade the directory again",
+        ))
+    };
+    written(path, slime_files::write_if(path, after, still))
+}
+
 /// Writes `bytes` to `path`, whole or not at all.
 fn write(path: &Path, bytes: &[u8]) -> Result<(), CookError> {
-    slime_files::write(path, bytes).map_err(|error| CookError::Io {
+    written(path, slime_files::write(path, bytes))
+}
+
+fn written(path: &Path, written: Result<(), slime_files::WriteError>) -> Result<(), CookError> {
+    written.map_err(|error| CookError::Io {
         path: path.to_owned(),
         source: error.into(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_saved_while_it_is_converted_stays_as_it_was_saved() {
+        let name = format!("slime-cook-replaced-{}.scene", std::process::id());
+        let file = std::env::temp_dir().join(name);
+        fs::write(&file, "saved since").expect("written");
+        let error = replace(&file, b"as it was", b"converted").expect_err("another's");
+        assert!(error.to_string().contains("meanwhile"), "{error}");
+        assert_eq!(fs::read(&file).expect("read"), b"saved since");
+        replace(&file, b"saved since", b"converted").expect("written");
+        assert_eq!(fs::read(&file).expect("read"), b"converted");
+        fs::remove_file(&file).expect("removed");
+    }
 }

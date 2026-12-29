@@ -68,7 +68,8 @@ back. It concerns every crate that reads a file from outside the program, and wh
   ([ADR-0297](../../adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md))
 - **What it holds:** `write`, which forces a file beside the old one to the disk, renames it, then syncs the directory where
   the system allows it; `HeldFile`, a file that one program at a time holds; `set_aside`, which renames a file that does
-  not read, never over another; the user's data and state directories. Its rustdoc says what each system guarantees.
+  not read, never over another; `write_new`, which never replaces a file; `read` and `read_text`, which take a file alone,
+  never a pipe, up to a bound; the user's data and state directories. Its rustdoc says what each system guarantees.
   ([ADR-0297](../../adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md))
 - **The cooker writes all its files this way,** the cooked ones and the metadata files.
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))

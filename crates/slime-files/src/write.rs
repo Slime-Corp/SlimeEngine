@@ -58,6 +58,37 @@ pub fn write_if(
     bytes: &[u8],
     still: impl FnOnce() -> io::Result<()>,
 ) -> Result<(), WriteError> {
+    written_beside(path, bytes, |part| {
+        still().and_then(|()| rename(part, path))
+    })
+}
+
+/// As [`write()`], for a file that is not there yet: one that another program makes meanwhile, or a
+/// link that is there, stays as it is. A file system without hard links, as exFAT, leaves an instant
+/// between looking and writing, in which the other's file would be replaced.
+///
+/// # Errors
+///
+/// As [`write()`], and [`WriteError::NotWritten`] of [`io::ErrorKind::AlreadyExists`] for a path that
+/// something has.
+pub fn write_new(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
+    written_beside(path, bytes, |part| match fs::hard_link(part, path) {
+        Ok(()) => {
+            let _ = fs::remove_file(part);
+            Ok(())
+        }
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Err(error),
+        Err(_) if fs::symlink_metadata(path).is_ok() => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(_) => rename(part, path),
+    })
+}
+
+/// Writes `bytes` to a file beside `path`, forced to the disk, which `place` then puts at `path`.
+fn written_beside(
+    path: &Path,
+    bytes: &[u8],
+    place: impl FnOnce(&Path) -> io::Result<()>,
+) -> Result<(), WriteError> {
     let not_written = |source| WriteError::NotWritten {
         path: path.to_owned(),
         source,
@@ -72,9 +103,8 @@ pub fn write_if(
         .and_then(|()| {
             // Windows renames no file that is open.
             drop(file);
-            still()
-        })
-        .and_then(|()| rename(&part, path));
+            place(&part)
+        });
     if let Err(error) = written {
         let _ = fs::remove_file(&part);
         return Err(not_written(error));
@@ -309,6 +339,26 @@ mod tests {
         );
         drop(held);
         assert_eq!(fs::read(&file).expect("read"), b"after");
+        fs::remove_dir_all(&directory).expect("removed");
+    }
+
+    #[test]
+    fn a_file_that_something_has_already_is_not_made_again() {
+        let directory = crate::test_directory("new");
+        let file = directory.join("file");
+        write_new(&file, b"first").expect("made");
+        let error = write_new(&file, b"second").expect_err("there");
+        assert_eq!(error.io_error().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&file).expect("read"), b"first");
+        #[cfg(unix)]
+        {
+            let link = directory.join("link");
+            std::os::unix::fs::symlink("nowhere", &link).expect("linked");
+            assert!(write_new(&link, b"second").is_err());
+            assert!(fs::symlink_metadata(&link).expect("there").is_symlink());
+            fs::remove_file(&link).expect("removed");
+        }
+        assert_eq!(names(&directory), ["file"], "nothing is left beside it");
         fs::remove_dir_all(&directory).expect("removed");
     }
 

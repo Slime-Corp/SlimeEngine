@@ -415,9 +415,9 @@ fn not_reserved(key: &str) -> Result<(), ReflectError> {
     .within(Step::Field(key.to_owned())))
 }
 
-/// `text`, a document of an earlier layout of the program that reads it, brought to its layout now:
-/// its root's fields, `$format` and `$versions` among them, as `upgrade` gives them back, which
-/// takes and gives values as [`Document::upgrade`] says, written as a [`Composer`] writes them, the
+/// `text`, a document of an earlier layout of the program that reads it, brought to its layout now;
+/// `None` once `upgrade` says so, for one that is of it already, which is not written again: its root's
+/// fields, `$format` and `$versions` among them, as `upgrade` gives them back, which takes and gives values as [`Document::upgrade`] says, written as a [`Composer`] writes them, the
 /// tables that a table of `headed` holds each under a header of its own
 /// ([`Composer::with_headers`]). The comments of `text` are kept
 /// ([`keep_comments`](crate::keep_comments)), each where `moved` says that the place it went with is
@@ -432,10 +432,11 @@ fn not_reserved(key: &str) -> Result<(), ReflectError> {
 /// let text = upgrade_text(
 ///     porch,
 ///     &[],
-///     |fields| Ok(vec![("lamps".to_owned(), Value::Struct(fields))]),
+///     |fields| Ok(Some(vec![("lamps".to_owned(), Value::Struct(fields))])),
 ///     |keys| [&["lamps".to_owned()], keys].concat(),
 /// );
-/// assert_eq!(text.expect("TOML"), "# By the door.\nlamps = { porch = 30.0 }\n");
+/// let text = text.expect("TOML").expect("upgraded");
+/// assert_eq!(text, "# By the door.\nlamps = { porch = 30.0 }\n");
 /// ```
 ///
 /// # Errors
@@ -446,22 +447,24 @@ fn not_reserved(key: &str) -> Result<(), ReflectError> {
 pub fn upgrade_text(
     text: &str,
     headed: &[&[&str]],
-    upgrade: impl FnOnce(Vec<(String, Value)>) -> Result<Vec<(String, Value)>, Problem>,
+    upgrade: impl FnOnce(Vec<(String, Value)>) -> Result<Option<Vec<(String, Value)>>, Problem>,
     moved: impl Fn(&[String]) -> Vec<String>,
-) -> Result<String, ReadError> {
+) -> Result<Option<String>, ReadError> {
     let refused = |problem| ReadError::new(None, Path::default(), ReadProblem::Value(problem));
     let headed: Vec<Vec<String>> = headed
         .iter()
         .map(|place| place.iter().map(|&key| key.to_owned()).collect())
         .collect();
-    let root = upgrade(parsed(text)?.root).map_err(refused)?;
+    let Some(root) = upgrade(parsed(text)?.root).map_err(refused)? else {
+        return Ok(None);
+    };
     let written = keep_comments_moved(text, &text::print(&root, &headed), moved);
     if !same_document(&Value::Struct(parsed(&written)?.root), &Value::Struct(root)) {
         return Err(refused(Problem::Invalid(
             "written in its layout now, the document would not read back the same".to_owned(),
         )));
     }
-    Ok(written)
+    Ok(Some(written))
 }
 
 /// Whether `a` and `b` are one document's values: tables of the same keys and values, their tables in
@@ -1081,6 +1084,24 @@ impl<'a> Document<'a> {
 /// When `text` is larger than [`MAX_SIZE`], holds more than [`MAX_VALUES`] values, counted before
 /// it is parsed, nests deeper than [`MAX_DEPTH`] or is not TOML, at its line and column.
 pub(crate) fn parsed(text: &str) -> Result<text::Parsed<'_>, ReadError> {
+    within_limits(text)?;
+    text::parse(text).map_err(|(span, problem)| {
+        ReadError::new(
+            span.map(|span| position(text, &line_breaks(text), span.start)),
+            Path::default(),
+            problem,
+        )
+    })
+}
+
+/// Refuses `text` if a reader would for its size alone: for a program that adds to a text written
+/// within them, as comments, before it writes what could not be read again.
+///
+/// # Errors
+///
+/// When `text` is larger than [`MAX_SIZE`], or holds more than [`MAX_VALUES`] values, as they are
+/// counted before it is parsed.
+pub fn within_limits(text: &str) -> Result<(), ReadError> {
     if text.len() > MAX_SIZE {
         return Err(too_large(text.len()));
     }
@@ -1091,13 +1112,7 @@ pub(crate) fn parsed(text: &str) -> Result<text::Parsed<'_>, ReadError> {
             ReadProblem::TooMany { limit: MAX_VALUES },
         ));
     }
-    text::parse(text).map_err(|(span, problem)| {
-        ReadError::new(
-            span.map(|span| position(text, &line_breaks(text), span.start)),
-            Path::default(),
-            problem,
-        )
-    })
+    Ok(())
 }
 
 /// The values that `text` holds, at most, as [`MAX_VALUES`] counts them: each value but the root
@@ -1188,7 +1203,7 @@ mod tests {
     #[test]
     fn a_document_that_would_not_read_back_the_same_is_not_given() {
         // A text holds floats of 64 bits alone.
-        let narrower = |_| Ok(vec![("lamp".to_owned(), Value::F32(0.1))]);
+        let narrower = |_| Ok(Some(vec![("lamp".to_owned(), Value::F32(0.1))]));
         let error = upgrade_text("lamp = 0.1\n", &[], narrower, <[String]>::to_vec);
         let error = error.expect_err("lost").to_string();
         assert!(error.contains("would not read back the same"), "{error}");

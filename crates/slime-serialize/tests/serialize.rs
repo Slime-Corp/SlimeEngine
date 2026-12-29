@@ -1538,7 +1538,7 @@ fn a_text_is_brought_to_a_later_layout_with_its_comments() {
         };
         let (_, turned) = changed.into_iter().next().expect("the porch's");
         porch.push(("changed".to_owned(), turned));
-        Ok(vec![("lamps".to_owned(), Value::Struct(lamps))])
+        Ok(Some(vec![("lamps".to_owned(), Value::Struct(lamps))]))
     };
     let moved = |keys: &[String]| match keys {
         [changed, lamp, rest @ ..] if changed == "changed" => {
@@ -1550,7 +1550,7 @@ fn a_text_is_brought_to_a_later_layout_with_its_comments() {
     };
     let upgraded = upgrade_text(text, &[&["lamps"]], nest, moved).expect("TOML");
     assert_eq!(
-        upgraded,
+        upgraded.expect("upgraded"),
         "# The yard's lamps.\n\n# By the door.\n[lamps.porch] # dim\nwatts = 0.1\n\n\
          # Turned.\n[lamps.porch.changed.Turn]\ny = 1.0\nat = [1, 2]\n"
     );

@@ -14,6 +14,9 @@ directories
   layouts, keys, speeds, recent levels and the start of each journal, and the cooker's metadata
   files and cooked data are written so. A journal's later entries are appended to it, as a log is,
   by the editor.
+- `write_if` and `write_new`: the same, unless another program changed the file meanwhile, or made it.
+- `read` and `read_text`: a file read within a bound, and nothing but a file: never a pipe or a device,
+  whose reading may not end.
 - `HeldFile`: a file that one program at a time holds, a game's save or an editor's journal,
   through the lock of a file beside it; `HoldError` says why one cannot be held.
 - `remove`: a file removed, its directory synced where the system allows it.
@@ -48,5 +51,5 @@ None: the standard library alone (ADR-0297). Its errors are written by hand, wit
 ## Must not
 
 - Depend on any crate: a game links it whatever else it leaves out.
-- Read or decide what a file holds: its callers read their formats, and choose what to set aside.
+- Understand or decide what a file holds: its callers read their formats, and choose what to set aside.
 - Log: it returns every failure to its caller, which knows what the file was for.

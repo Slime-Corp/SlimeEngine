@@ -49,23 +49,19 @@ pub fn upgrade_scene(name: &str, text: &str) -> Result<Option<String>, SceneErro
         scene: name.to_owned(),
         error,
     };
-    // Found out while the text is read, which is read once.
-    let mut current = false;
-    let upgraded = upgrade_text(
+    upgrade_text(
         text,
         &HEADED,
         |fields| {
             let layout = fields.iter().find(|(key, _)| key == LAYOUT);
             if version(layout.map(|(_, value)| value))? == LAYOUT_VERSION {
-                current = true;
-                return Ok(fields);
+                return Ok(None);
             }
-            upgraded(fields)
+            upgraded(fields).map(Some)
         },
         moved,
     )
-    .map_err(file)?;
-    Ok((!current).then_some(upgraded))
+    .map_err(file)
 }
 
 /// The tables of a scene file whose tables each go under a header of their own: a part or an
