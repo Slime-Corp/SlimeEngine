@@ -20,7 +20,8 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **The engine's frames drawn just in time:** on winit, today's windowing library, or once the engine stands on uwui's layer ([ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md), [ADR-0309](adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md)); [M6c.Q2f](plan/m6c.q2f.md) needs it.
 - **Screen readers in *Hunna Wood*'s editor:** given as in the examples' editor, or left out as in the game ([ADR-0146](adr/0146-screen-readers.md)).
 - **The budget of power on the owner's present graphics card,** which was set on the former one ([ADR-0193](adr/0193-first-measures-of-resources.md), [ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
-  On it, *Hunna Wood* adds 56.7 W to the desktop's where the budget is 50 W; on the former one, 37.6 W ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
+  On the former one, *Hunna Wood* added 37.6 W to the desktop's, where the budget is 50 W; on the present one, 56.7 W above the desktop before it, 38.7 W above the desktop just after, the card slow to come back to its rest ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
+  To measure first: `scripts/resources.sh --gpu`, with a longer wait once the game ended.
 - **The editor's texts:** through tables of translation from now on, or once uwui reads messages ([ADR-0207](adr/0207-what-slimeengine-is-to-become.md), [ADR-0284](adr/0284-uwuis-text-a-message-or-a-literal-from-its-authoring-api-fluent-later.md)).
 - **The royalty of a game that uses the services sold around the engine:** from the first sale, or above the threshold of the others ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)).
 - **What passes from the engine to uwui:** the licence of engine code written again there at the port ([ADR-0279](adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md), [ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)); under which terms `slime-color`, which stays here under MIT OR
@@ -759,6 +760,8 @@ names again first, since one of them may have settled it. Once answered, it goes
   Starts and input to present are measured on the owner's machine only, their times absolute, in a headless Yuna and a headless sway: a person's path through the desktop's compositor and display is not measured ([ADR-0189](adr/0189-first-measures-of-time.md)).
   The editor's start is over its budget on the reference pair, its steps run one after the other: the GPU opened, the system's fonts read, the renderer's pipelines made ([`measurements.md`](measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)).
   On the owner's machine it takes 123 ms, under the figure, but no ratio of its own says what that is on the reference pair: the largest one gives 204 ms ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
+  The editor's input to present at rest is the same case: 2.54 ms there, 4.22 ms by the largest ratio, over its budget by 1 %.
+  What the interface adds on the GPU is over uwui's budget at 1280 × 800 alone, by 4 %, on the editor's screen, on the RX 9070 XT, whose passes take longer than the RX 6900 XT's.
   The zone opened in the editor is over its budget too ([ADR-0191](adr/0191-input-in-sway-start-budgets-and-the-editors-rate.md)).
   Cold starts need root: a person measures them ([ADR-0192](adr/0192-the-budget-of-a-cold-start.md)).
   Memory, video memory and power are measured on the owner's machine alone, by hand, the GPU's power by amdgpu's sensor; no other tier's machine, nor another GPU's driver, is measured ([ADR-0193](adr/0193-first-measures-of-resources.md)).
@@ -816,7 +819,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Followed at [T1](plan/t1.md).
 - **The dev overlay** ([ADR-0152](adr/0152-the-dev-overlay-on-the-engines-interface.md), [ADR-0153](adr/0153-tab-and-f6-in-a-games-interface.md)).
   A frame after an entity is spawned or despawned makes the world panel's list again, every name read and filtered: past the budget of a list's frame at 100 000 entities.
-  A frame after a rename reads again the names that changed and filters the list: under a millisecond there ([measurements](measurements.md#m6c5a-ryzen-7-5800x)).
+  A frame after a rename reads again the names that changed and filters the list: over that budget too, 1.7 ms there ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
   The frames standing still, scrolled, or after the selection changed stay within the budget.
   Its panels keep the size that they open at, their content scrolling, where egui's fitted theirs.
   It holds its interface's tables of shortcuts, which a game's interface would share.
