@@ -20,6 +20,7 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **The engine's frames drawn just in time:** on winit, today's windowing library, or once the engine stands on uwui's layer ([ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md), [ADR-0309](adr/0309-input-to-shown-measured-beside-input-to-present-in-motion-an-input-reaches-the-next-image.md)); [M6c.Q2f](plan/m6c.q2f.md) needs it.
 - **Screen readers in *Hunna Wood*'s editor:** given as in the examples' editor, or left out as in the game ([ADR-0146](adr/0146-screen-readers.md)).
 - **The budget of power on the owner's present graphics card,** which was set on the former one ([ADR-0193](adr/0193-first-measures-of-resources.md), [ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
+  On it, *Hunna Wood* adds 56.7 W to the desktop's where the budget is 50 W; on the former one, 37.6 W ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
 - **The editor's texts:** through tables of translation from now on, or once uwui reads messages ([ADR-0207](adr/0207-what-slimeengine-is-to-become.md), [ADR-0284](adr/0284-uwuis-text-a-message-or-a-literal-from-its-authoring-api-fluent-later.md)).
 - **The royalty of a game that uses the services sold around the engine:** from the first sale, or above the threshold of the others ([ADR-0214](adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md)).
 - **What passes from the engine to uwui:** the licence of engine code written again there at the port ([ADR-0279](adr/0279-one-windowing-layer-a-seam-in-uwuis-host-now-the-engine-moved-onto-it-at-a-port.md), [ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)); under which terms `slime-color`, which stays here under MIT OR
@@ -46,8 +47,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime-mcp` gives the call up at once, but the thread that attaches waits on until the person answers or the client's ten minutes pass, its hello still asking; an agent that tries again meanwhile is asked about behind it.
   `uwui_agent_channel::Client::attach` cannot be cancelled yet.
   Followed at what uwui does [beside Pluto](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#beside-pluto-what-stage-1-left).
-- **Three measures have no baseline in Yuna** ([ADR-0337](adr/0337-yuna-in-westons-place.md)).
-  `scripts/start-times.sh`, `scripts/resources.sh` and `slime-mcp`'s `answer` test, run by hand, run in Yuna; the figures in [`measurements.md`](measurements.md) were taken in Weston, and none compares across compositors: their new baselines on the measuring machine are not taken yet ([ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
 - **`slime-mcp`'s connections to a program cannot be cancelled while they wait for its welcome** ([ADR-0274](adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md)).
   `slime_channel::Client::connect` waits up to a minute for the program's welcome, and nothing cancels it; three of the server's connects take it: `start_game`'s, `drive_played_game`'s, and the one that replaces a connection broken.
   A start given up while it connects kills its program only once the welcome came: a program that said where it listens and then never welcomes runs on that minute once `stop_game`, or the call's cancel, gave its start up; the server's other calls answer meanwhile, and a new start runs.
@@ -113,7 +112,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   With Mailbox, the default, `AppConfig::max_frame_rate` paces frames, 60 a second unless the program changes it, as no program but the `window` example does; on Wayland, a frame also waits for the compositor's frame callback.
   At 60 Hz, an image is now and then shown twice and the next one dropped; at 144 or 165 Hz, 60 frames a second last 2 or 3 refreshes in turn: judder in motion.
   A game can raise the rate to the display's, which the engine does not report, or choose `PresentMode::Fifo`, one image per refresh, which can stall (next item).
-  The editor's input to present in motion is over its budget of one frame ([`measurements.md`](measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)).
+  The editor's input to present in motion is over its budget of one frame ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
   Decided by [ADR-0271](adr/0271-frames-on-the-platforms-signal-drawn-just-in-time-none-at-rest.md): frames on each platform's signal, drawn just in time, as uwui's desktop host draws; followed at [M6c.Q2f](plan/m6c.q2f.md).
 - **A Windows session's end, and a console closed, stop the engine's programs without a clean end** ([ADR-0012](adr/0012-clean-shutdown-on-termination-signals.md)).
   The engine's host leaves a session's end to Windows, where uwui's gives the application its `stop`: winit does not report the messages that tell a window of it, and Windows sends no console event to a process that loaded `user32.dll`, as every engine process has.
@@ -374,7 +373,8 @@ names again first, since one of them may have settled it. Once answered, it goes
   At 3840 × 2160, resolving four samples of 8 bytes a pixel takes 0.46 ms, bound by the GPU's memory; the passes of 10 000 cubes sum to 1.73 ms, and to 0.61 ms without multisampling. Every GPU of RDNA 3 and RDNA 4 is probably concerned, the RX 7800 XT of the high tier among them: only the RX 9070 XT was measured, and NVIDIA's and Intel's are not known.
   A colour of 4 bytes a pixel would halve what is read; temporal anti-aliasing, at Stage 9a, would replace the samples. Neither was tried.
 - **The calibration of the measuring machine is partial** ([ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md), [ADR-0358](adr/0358-a-calibration-at-profile-peak-each-benchmark-at-the-commit-that-recorded-it.md)).
-  A change of `slime-world` built for the game's editor came out slower than on the Ryzen 7 5800X in a disturbed run, and counts as 1 until it is taken again. `world.deep`, `render.frame`, `loading.batch` and Play's times have no ratio of their own. Why bloom, tone mapping and the interface gain nothing on the RX 9070 XT is not known.
+  A change of `slime-world` built for the game's editor came out slower than on the Ryzen 7 5800X in a disturbed run, and counts as 1 until it is taken again. `world.deep`, `render.frame`, `loading.batch`, Play's times, starts and inputs have no ratio of their own.
+  It was not made again on Linux 7.4, a new kernel, as [its rule](rules/engine/quality-bar.md#the-machines) asks: today's code says that the GPU's speed did not move, and nothing of the processor's ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)). Why bloom, tone mapping and the interface gain nothing on the RX 9070 XT is not known.
 - **The environment is computed on the CPU, in every process that draws a sky** (ADR-0039).
   It takes 23 ms in a release build on the owner's 16 threads, 162 ms on one core, and the BRDF table once (15 ms).
   It takes about eight times longer in a debug build, which every test that draws a sky with a gradient or a sun pays.
@@ -753,14 +753,12 @@ names again first, since one of them may have settled it. Once answered, it goes
   Each milestone records its jobs' times in [`measurements.md`](measurements.md); a job that nears its limit again brings back the choice of ADR-0228: split again, or a cache of the compiled dependencies, rejected there.
   Run over the workspace, `--ignored` would also run the measurements that other crates ignore, meant for release builds.
   How the jobs grew and were split: [`history.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/history.md#ci-and-its-limit-of-20-minutes).
-- **The engine's build is not timed since uwui left.**
-  The machine was never quiet on 2026-12-28: the only times taken are of the commit before, and disturbed ([`measurements.md`](measurements.md#m6d11b-the-engine-on-uwuis-repository)).
-  To pay: `scripts/compile-times.sh` on `197dcc0e` and on `0e026bc4`, in turn, twice, while no other session builds; then the budgets of compiling in [`quality-bar.md`](quality-bar.md) get their figures.
 - **The quality bar's budgets are checked by hand, or not measured yet** ([ADR-0175](adr/0175-the-quality-bar.md)).
   CI keeps the benchmarks' counters and the ratio of the editor's interface ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)), on Linux only; every time is measured by hand.
   A game hidden is checked at rest in a headless Yuna in CI, minimized ([ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)), and was on the owner's compositor by hand; minimized on Windows, seen once on a hosted machine ([ADR-0187](adr/0187-a-hidden-window-at-rest.md)).
   Starts and input to present are measured on the owner's machine only, their times absolute, in a headless Yuna and a headless sway: a person's path through the desktop's compositor and display is not measured ([ADR-0189](adr/0189-first-measures-of-time.md)).
-  The editor's start is over its budget, its steps run one after the other: the GPU opened, the system's fonts read, the renderer's pipelines made ([`measurements.md`](measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)).
+  The editor's start is over its budget on the reference pair, its steps run one after the other: the GPU opened, the system's fonts read, the renderer's pipelines made ([`measurements.md`](measurements.md#m6cq2d-ryzen-7-5800x-and-rx-6900-xt)).
+  On the owner's machine it takes 123 ms, under the figure, but no ratio of its own says what that is on the reference pair: the largest one gives 204 ms ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
   The zone opened in the editor is over its budget too ([ADR-0191](adr/0191-input-in-sway-start-budgets-and-the-editors-rate.md)).
   Cold starts need root: a person measures them ([ADR-0192](adr/0192-the-budget-of-a-cold-start.md)).
   Memory, video memory and power are measured on the owner's machine alone, by hand, the GPU's power by amdgpu's sensor; no other tier's machine, nor another GPU's driver, is measured ([ADR-0193](adr/0193-first-measures-of-resources.md)).
@@ -1017,6 +1015,9 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
   Followed at [M6c.7](plan/m6c.7.md).
 - ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
+- **Emptying a parent, and marking scattered values, cost more than they did** (`World::set_parent`, `World::get_mut`): 22 ns a child where it was 6, 21 ns a light where it was 14 ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
+  What they do for saves since is the cause, as the code reads; no measure tells its parts apart. No budget holds them, and no frame was seen to suffer.
+  Followed at [M7.6](plan/m7.6.md), part 5, which makes identities compact in memory.
 - **Files too long have no plan of their own.**
   `scripts/lengths.txt` lists them, and they may only shrink. `document.rs` of `slime-world` is cut at [M7.6](plan/m7.6.md), part 4, with saves in parts; its `write_back.rs` and `scene_file.rs` at [M6c.6a3](plan/m6c.6a3.md); `compose.rs` of `slime-serialize` and the editor's `play.rs`, whose `drive` has 359 lines, at [M6c.6b](plan/m6c.6b.md).
 - **Some public functions are called by tests alone.**
