@@ -65,5 +65,5 @@ may panic is written. What is an error and what is a panic is on [the page of er
 
 ## See also
 
-- [The task pool](tasks.md) and [physics](physics.md): two places where `unsafe` code is expected
+- [The task pool](tasks.md): a place where `unsafe` code is expected
 - [Checks and CI](ci.md)

@@ -63,7 +63,7 @@ Each style aims at the best rendering possible: realistic, anime, painted or han
 4. **Every stage ends with its test games grown and run.** An engine that is never used to build something drifts. The sample is *Hunna Wood* until uwui's move; the test games of the [vision](ROADMAP.md#vision) then take its place, one per profile that leads the stages, each grown only by what its stage needs (ADR-0345, ADR-0346).
 5. **Headless is a normal configuration.** The engine must run without window, renderer or audio. This is what makes CI tests and dedicated servers possible.
 6. **Instrumented from day one.** Profiling spans and GPU markers are added as systems are written, not retrofitted.
-7. **Existing crates are used wherever they are not the point of the engine,** and wrapped at the boundary so they can be replaced.
+7. **The engine writes its own base,** as uwui and Yuna do, but for a short list where its own would be worse; a library stays until the engine's part is at least as good ([the rule](rules/engine/independence.md), the owner, 2026-12-29).
 8. **Stability is promised from 1.0:** the C ABI, and a public façade of the Rust API, under semantic versioning kept strictly, a 2.0 coming with a tool that migrates code, projects and assets; what lies behind the façade stays free to change. Before 1.0, any API may break; the user's data never does, migrated (ADR-0207).
 9. **Techniques enter because they solve a measured problem,** not to match another engine's feature list. The measured problem is the gap to the rivals measured, on each line of the [quality bar](quality-bar.md) (ADR-0215); for rendering, also the gap from a game's image to its visual targets and to the reference path tracer's image ([vision](ROADMAP.md#vision), ADR-0098, ADR-0216).
 10. **What a person does, an agent does.** Every operation of the editor and of a running game that a person performs is a command that an AI agent can call through the engine's MCP server, the same command, not a path of its own (ADR-0099).
@@ -75,10 +75,10 @@ Each is decided at the stage where it becomes necessary, not earlier. uwui's own
 
 | Topic | Candidates | Decide at |
 |---|---|---|
-| Audio backend | To evaluate, against the needs of ADR-0098 | Stage 7 |
+| A sound's codec | one of the engine's, simple and light to decode; or Opus, by its library ([the mixer and the output are the engine's](rules/engine/independence.md)) | M7.5c |
 | Scripting language | Lua, C#, dedicated VM, WebAssembly, other; one sandboxed runtime for scripts and mods; *one language, two targets*, a game's Rust compiled to WebAssembly while developed and natively to ship (ADR-0208) | Stage 8 |
 | Shader language beyond WGSL | Slang, generated WGSL, with the native backends in view | Stage 9b |
-| Network transport | To evaluate | Stage 10b |
+| Network transport | the engine's own messages over UDP; the library of cryptography beneath them, kept for good ([the rule](rules/engine/independence.md)) | Stage 10b |
 | Games' interfaces | uwui's core with a layer of the engine's, confirmed by a measure; a framework of their own if it fails (ADR-0209) | The end of uwui's Stage 2 (ADR-0354) |
 | The light of each tier | one architecture of dynamic light, diffuse and reflected, sharp and glossy reflections among it (ADR-0330); on each tier, the way of tracing whose image is closest to the reference path tracer at equal GPU time: rays traced by the hardware, tracing in software, probes updated over frames, probes cooked; ray tracing never required (ADR-0216) | Stage 9a, by measure on each tier |
 | When rays start | ray queries on the native backends, measured on RADV, the Steam Deck and Direct3D 12 (ADR-0216, ADR-0400) | Stage 9a |
@@ -162,11 +162,11 @@ that bring it, in [`plan/`](plan/); [`PLAN.md`](PLAN.md) gives their order. Befo
 - Hooks per component type, messages read at fixed phases, and a queue of the changes that parallel systems defer, designed with physics, audio and the events of games (ADR-0108) **[M7.6]**
 - Memory: frame, arena and pool allocators where measurements justify them; allocation tracking **[M7.6]**
 - Visual profiler: CPU, jobs, memory, GPU, frames, from a trace stream **[M7.6, its panel M7.12]**
-- Physics, by Jolt behind the engine's own layer (ADR-0369): bodies, colliders, constraints, queries (a ray or a segment against the world, ADR-0057), character controller; chosen against vehicles (wheels and suspension, motorbikes, free flight), walking inside a moving vehicle, 2D, characters driven by physics, worlds in double precision and a simulation that runs the same way twice (ADR-0098); colliders made, changed and removed while a game runs; a time and a pull for one body, slowed, held or kept in the air while the others go on (ADR-0352) **[M7.5a, M7.8]**
+- Physics, [the engine's own](rules/engine/physics.md), before the rest of the stage (the owner, 2026-12-29): bodies, colliders, constraints, queries (a ray or a segment against the world, ADR-0057), character controller; designed for vehicles (wheels and suspension, motorbikes, free flight), walking inside a moving vehicle, 2D, characters driven by physics, worlds in double precision and a simulation that runs the same way twice (ADR-0098); colliders made, changed and removed while a game runs; a time and a pull for one body, slowed, held or kept in the air while the others go on (ADR-0352) **[M7.5a, M7.8]**
 - A car whole, its tyres, engine and gearbox, simulated faster than its world; "down" set by the place (ADR-0350) **[M7.8]**
 - Riding: a character attached to a mount or a seat, with its animations, input and camera (ADR-0098) **[M7.8 to M7.10]**
 - Cameras of play: a camera that follows and stays out of walls, locks on a target, and blends from one camera to another; riding's camera among them (ADR-0331); the first and the third person of one body, changed while playing, aim taken from the input, a camera worn on the body among the first person's settings (ADR-0346) **[M7.9]**
-- Audio: sources, listener, spatialization, buses, mixing, streaming; the importer of audio files, moved from Stage 4 (ADR-0068); the backend chosen against sound placed precisely around the listener's head, reverberation per room and sounds muffled by walls (ADR-0098); music that follows the action and its beat (ADR-0208, ADR-0350) **[M7.5c, M7.11]**
+- Audio: sources, listener, spatialization, buses, mixing, streaming; the importer of audio files, moved from Stage 4 (ADR-0068); the engine's own mixer and output, for sound placed precisely around the listener's head, reverberation per room and sounds muffled by walls (ADR-0098); music that follows the action and its beat (ADR-0208, ADR-0350) **[M7.5c, M7.11]**
 - The core of skeletal animation: skeletons, skinning, clips, blending, moved from Stage 9b (ADR-0097); poses that are not entities, and bones that things are attached to (ADR-0108); clips imported from FBX and BVH beside glTF's (ADR-0209, ADR-0239); springs for hair, clothes and soft parts (ADR-0350) **[M7.5b, M7.10]**
 - The skeleton and the face's controls that a game's characters share (ADR-0370); a performance in tracks of values, choices and events, played by two unlike heads in grey (ADR-0347) **[M7.10]**
 - Input action mapping, on the keys and buttons held that Stage 6a keeps (ADR-0107); vibrations and haptics sent back to gamepads (ADR-0330); wheels with force feedback, flight sticks and gyroscopes; several players on one machine, each device given to a player, each player a view of a shared screen (ADR-0331); a press a little early or late forgiven (ADR-0350) **[M7.7, M7.14]**
@@ -386,6 +386,26 @@ The stage is split in two halves when it is planned (ADR-0098).
 
 **Exit for 0.14.** An external project is built without touching engine source; the engine's licence and the contributors' agreement are in force; the agent bench has run (ADR-0220).
 **Exit for 1.0.** A compatibility promise can be made and kept. There is no deadline for this.
+
+## The engine's own parts
+
+Decided on 2026-12-29: [what the engine writes, and what proves it](rules/engine/independence.md). Sizes in milestones, rough estimates to add to the stages; the first two milestones of each
+part correct them. The project made some 250 milestones in its first 77 days.
+
+| When | What the engine writes | Size |
+|---|---|---|
+| First of Stage 7 | [mathematics](plan/m7.2b2a.md), in glam's place | 3 to 5 |
+| Then, before the rest of Stage 7 | [physics](plan/m7.5a.md), in five steps | 50 to 120 |
+| Beside, when a session is free | [KTX2, identifiers, tangents, TOML](plan/i1.md) | 4 to 8 |
+| The rest of Stage 7 | the log and its spans of time, gamepads, the output of sound: in uwui's repository, for the owner's other projects too | 8 to 16 |
+| Before the editor's port | shaders compiled ahead, with the GPU backends, 10 milestones planned already | 1 to 3 |
+| Once uwui has JSON | the reading of glTF; serde out of the development channel | 5 to 10 |
+| Stage 9a | the compression of textures, whose new formats that stage needs | 6 to 15 |
+| Stage 9b | characters' paths, Recast as a reference | 10 to 25 |
+| As uwui has them | windows at its port; BLAKE3, base64, signals; images and the systems' names, which it plans after its 1.0 | with each move to a newer uwui |
+
+That is 87 to 202 milestones, of which physics is more than half. 0.8 comes later by the first two lines and part of the fourth; 0.7, which waits for the port, by 1 to 3. The engine's 1.0 does not wait
+for uwui's last parts, fonts and images among them: a release names the libraries that it still holds.
 
 ## Rivals
 

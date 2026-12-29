@@ -61,7 +61,7 @@ The milestones named are [Stage 7's](../../plan/m7.6.md); a rule without one has
 
 ### What the player drives
 
-- **What the player drives is drawn at the present,** from M7.7, so that a press shows sooner. A person is moved on by the
+- **What the player drives is drawn at the present,** from M7.8, so that a press shows sooner. A person is moved on by the
   part of a step that has passed, within what carries them, as a truck. What they drive or ride is run one whole step ahead,
   once a step, and drawn between the last step and that one; in a fighting, 2D or platform game, everything is.
   ([ADR-0367](../../adr/0367-the-time-of-a-game-its-fast-groups-one-bodys-and-what-is-drawn-between-two-steps.md))

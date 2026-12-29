@@ -20,14 +20,18 @@ One after the other, the owner's order of 2026-12-28:
 Then two tracks side by side, a session each:
 
 - The editor and its tools: [O1](plan/o1.md), the editor's state cut by owner; [O2](plan/o2.md), the development channel, a file for each family.
-- The runtime: [K1](plan/k1.md), a presentation given by the engine; [M7.4](plan/m7.4.md), `games/open-world` in *Hunna Wood*'s place; [M7.2b2](plan/m7.2b2.md), the same bits on every
-  system; [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; then Stage 7's systems, [M7.6](plan/m7.6.md) the step, [M7.7](plan/m7.7.md) actions and
-  gamepads, [M7.8](plan/m7.8.md) physics, [M7.9](plan/m7.9.md) cameras, [M7.10](plan/m7.10.md) animation, [M7.11](plan/m7.11.md) sound.
+- The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
+  1. [M7.2b2a](plan/m7.2b2a.md), the engine's mathematics; [M7.5a](plan/m7.5a.md), its physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
+  2. Beside physics' first steps, what a game needs to receive it: [K1](plan/k1.md), a presentation given by the engine; [M7.4](plan/m7.4.md), `games/open-world` in *Hunna Wood*'s
+     place; [M7.2b2](plan/m7.2b2.md), the same bits on every system.
+  3. Then [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; [M7.6](plan/m7.6.md), the step; [M7.7](plan/m7.7.md), actions and gamepads; [M7.9](plan/m7.9.md),
+     cameras; [M7.5b](plan/m7.5b.md), clips; [M7.5d](plan/m7.5d.md), the shader's three layers, a design session; [M7.10](plan/m7.10.md), animation; [M7.5c](plan/m7.5c.md), sound's
+     importer and mixer; [M7.11](plan/m7.11.md), sound.
 
 Beside any of these, each when a session is free:
 
-- Now, on their branches: [M7.5a](plan/m7.5a.md) the layer over Jolt, [M7.5b](plan/m7.5b.md) clips, [M7.5c](plan/m7.5c.md) sound's importer and
-  mixer. [M7.5d](plan/m7.5d.md), the shader's three layers, is a design session.
+- Now, on their branches, since each is a new crate: the first two parts of [M7.2b2a](plan/m7.2b2a.md), the mathematics, then [M7.5a](plan/m7.5a.md)'s first milestones.
+- [I1](plan/i1.md), the engine's own small parts: KTX2, identifiers, tangents, TOML. What follows them is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
 - [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.
 
