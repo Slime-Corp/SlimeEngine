@@ -146,7 +146,8 @@ impl Gpu {
 impl GpuTimer {
     /// The time the GPU took for pass `pass` (from 0, in the order the passes that name this timer
     /// were recorded) of the latest submission whose times have come back: `None` until the first
-    /// one does, and for a pass that this submission did not time. A time comes back once wgpu has
+    /// one does, and for a pass that this submission did not time; the time before, for a pass during
+    /// which the GPU's counter started again from zero, about once an hour on some. A time comes back once wgpu has
     /// seen that the GPU finished the submission, which it checks whenever work is submitted (by
     /// the next frame's passes, for example) and in [`Gpu::wait_idle`]: a frame or more after it.
     /// Reading takes no time worth measuring and never waits for the GPU.
