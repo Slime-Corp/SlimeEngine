@@ -3312,6 +3312,7 @@ mod tests {
     }
 
     mod agents;
+    mod arranging;
     mod files;
     mod proposals;
 

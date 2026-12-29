@@ -280,7 +280,12 @@ impl Hierarchy {
         let Some(list) = self.list else {
             return;
         };
-        let drop = ui.dragging().and_then(|dragging| {
+        let dragging = ui.dragging();
+        if dragging.is_none() {
+            // The row of its element shows another entity next, perhaps.
+            self.dragged = None;
+        }
+        let drop = dragging.and_then(|dragging| {
             let source = self.source_of(dragging.source)?;
             let target = self.entity_of(dragging.target?)?;
             let place = Place::at(dragging.at);
@@ -447,6 +452,7 @@ impl Hierarchy {
                 else {
                     return true;
                 };
+                self.dragged = None;
                 let request = self.dropped(world, selection, source, target, Place::at(at));
                 requests.extend(request.map(|request| (action.origin, request)));
                 return false;

@@ -1078,7 +1078,7 @@ impl Session {
     /// As [`Session::outermost`], and for an entity that a placement holds but for its root, which
     /// a scene file cannot move out of its place.
     fn grouped(&self, world: &World) -> Result<Request, AppError> {
-        let selected = self.outermost(world)?;
+        let selected = arrange::tree_order(world, &self.outermost(world)?);
         if let Some(&held) = selected.iter().find(|&&entity| {
             world
                 .placement_root(entity)
@@ -1202,7 +1202,8 @@ impl Session {
             .map(|aside| match aside.component {
                 Some(component) => format!("{}, {component}: {}", aside.entity, aside.reason),
                 None => format!("{}: {}", aside.entity, aside.reason),
-            });
+            })
+            .collect::<Vec<String>>();
         let waiting: Vec<String> = saved
             .waiting
             .iter()
