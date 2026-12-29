@@ -1,9 +1,16 @@
 //! A server that the person or the system ends, by a signal, stops the cargo that it runs, which hears
-//! no Ctrl+C in a group of its own, and what cargo started. A script stands in for cargo.
+//! no Ctrl+C in a group of its own, and what cargo started. A script stands in for cargo. A second
+//! signal kills a game that hangs, which this test's own binary stands in for (`common/program.rs`).
 #![cfg(unix)]
 
+#[path = "common/program.rs"]
+#[expect(dead_code, reason = "this test asks the program nothing")]
+mod program;
 #[path = "common/session.rs"]
-#[expect(dead_code, reason = "this session asks one tool, never answered")]
+#[expect(
+    dead_code,
+    reason = "this session reads no image and waits for few answers"
+)]
 mod session;
 
 use std::fs;
@@ -24,6 +31,47 @@ fn until(what: &str, mut met: impl FnMut() -> bool) {
         assert!(Instant::now() < end, "{what}: not within {PATIENCE:?}");
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// The program, in the run that the server starts; nothing in a run of the tests.
+#[test]
+fn the_program_of_the_test() {
+    program::run_if_started();
+}
+
+/// A signal repeated at once, as SIGHUP when a terminal closes, counts for one: the game is still given
+/// time to end. A second one kills it: a game that hangs would run on for good.
+#[test]
+fn a_second_signal_kills_a_game_that_hangs() {
+    let program = std::env::current_exe().expect("the test's program");
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (mut session, mut server, _) = Session::start(&workspace, "interrupted-twice");
+    let (said, _) = session.tool(
+        "start_game",
+        json!({
+            "command": [program, "--exact", "the_program_of_the_test", "--nocapture"],
+            "timeout_seconds": 60,
+        }),
+    );
+    let game = said[0]
+        .split_once("runs as process ")
+        .and_then(|(_, rest)| rest.split(',').next()?.parse().ok())
+        .and_then(Pid::from_raw)
+        .unwrap_or_else(|| panic!("no number: {said:?}"));
+    kill_process(game, Signal::STOP).expect("it hangs");
+    let ended = Pid::from_child(&server);
+    kill_process(ended, Signal::HUP).expect("sent");
+    std::thread::sleep(Duration::from_millis(50));
+    kill_process(ended, Signal::HUP).expect("sent");
+    std::thread::sleep(Duration::from_secs(2));
+    let status = server.try_wait().expect("its status");
+    assert_eq!(status, None, "it waits for the game to end");
+    assert!(test_kill_process(game).is_ok(), "the game is given time");
+    kill_process(ended, Signal::INT).expect("sent");
+    until("the server ends", || {
+        server.try_wait().expect("its status").is_some()
+    });
+    until("the game ends", || test_kill_process(game).is_err());
 }
 
 #[test]
