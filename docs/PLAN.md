@@ -51,6 +51,5 @@ Each milestone of the editor's panels ends with an agent's session in `scripts/c
 
 ## Waiting for the owner
 
-- Deleting the branches `m6d1b-bench`, `m6d4a-prototype` and `m6d5a-prototype`, the last two linked by measurements; `e1b-prototype`, run by the laptop. `e1c-prototype`, which is in uwui's repository too.
 - The [decisions left open](debt.md#decisions-left-open), each put when a milestone needs it.
 - The [checks by hand](checks-by-hand.md).
