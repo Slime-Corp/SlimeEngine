@@ -50,7 +50,7 @@ use crate::{journal, level, panels, recent};
 mod journals;
 mod play_folder;
 
-use journals::{Whose, journal_in, moved};
+use journals::{journal_in, left, whose};
 use play_folder::make_private;
 pub(crate) use play_folder::write_scenes;
 
@@ -187,22 +187,9 @@ impl Session {
         }
         let id = level::id_of(level::directory_of(level), level)?;
         let directory = self.journals.as_deref().ok_or(NO_DATA_DIRECTORY)?;
-        let found = journal_in(directory, &id.to_string(), whole, |file| {
-            // Read up to a byte that is not UTF-8, which a crash of the system may leave past the
-            // first entry: the journal is still found, and opening it refuses it.
-            let Ok(bytes) = fs::read(file) else {
-                return Whose::Unreadable;
-            };
-            match journal::level_of(world, journal::readable(&bytes)) {
-                Ok(Some((_, file))) => Whose::Level(file),
-                Ok(None) => Whose::Unknown,
-                Err(_) => Whose::Unreadable,
-            }
-        });
-        for (of, journal) in found.of_moved {
-            if fs::read(&journal).is_ok_and(|bytes| journal::unwritten(journal::readable(&bytes))) {
-                self.tell(true, moved(&of, &journal));
-            }
+        let found = journal_in(directory, &id.to_string(), whole, |file| whose(world, file));
+        for (of, journal) in found.others {
+            self.tell(true, left(&of, whole, &journal));
         }
         Ok(found.journal)
     }
@@ -2824,13 +2811,14 @@ mod tests {
     /// names a file that is no longer there.
     #[test]
     fn the_steps_of_a_level_moved_since_are_told_of_and_brought_back_when_asked() {
+        // Its journal, or the second of its name, which a copy of the level had made it take.
+        for name in ["journal", "2.journal"] {
+            brings_back(name);
+        }
+    }
+
+    fn brings_back(name: &str) {
         let old = Yard::new("before the move");
-        let arguments = |yard: &Yard| -> Vec<OsString> {
-            vec![
-                "--journal".into(),
-                yard.journal_in_journals().into_os_string(),
-            ]
-        };
         let (mut host, mut session) = old.start_with(Vec::new()).expect("started");
         let text = "[SetProperty]\nentity = \"yard/well\"\ncomponent = \"Name\"\npath = \"0\"\nvalue = \"old well\"\n";
         step(&mut host, &mut session, "Rename", text);
@@ -2842,7 +2830,9 @@ mod tests {
         let _ = fs::remove_dir_all(&new.directory);
         let whole = level::whole(&old.directory.join("yard.scene"));
         fs::rename(&old.directory, &new.directory).expect("moved");
-        let kept = fs::read_to_string(new.journal_in_journals()).expect("the journal");
+        let brought = new.journal_in_journals().with_extension(name);
+        fs::rename(new.journal_in_journals(), &brought).expect("renamed");
+        let kept = fs::read_to_string(&brought).expect("the journal");
 
         let (mut host, mut session) = new.start_with(Vec::new()).expect("opened from its file");
         assert_eq!(done(&mut host, &mut session), (Vec::new(), 0));
@@ -2856,10 +2846,12 @@ mod tests {
         };
         assert!(told(&session));
         drop(session);
-        let journal = fs::read_to_string(new.journal_in_journals()).expect("the journal");
+        let journal = fs::read_to_string(&brought).expect("the journal");
         assert_eq!(journal, kept, "left as it was");
 
-        let (mut host, mut session) = new.start_with(arguments(&new)).expect("brought back");
+        let (mut host, mut session) = new
+            .start_with(vec!["--journal".into(), brought.into_os_string()])
+            .expect("brought back");
         assert_eq!(
             done(&mut host, &mut session),
             (vec!["Rename".to_owned()], 1)

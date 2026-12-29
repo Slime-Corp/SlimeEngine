@@ -60,6 +60,8 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
   level's files, and the earlier history is gone. ([ADR-0135](../../adr/0135-the-editors-program.md))
 - **It goes on with the same journal once every entry is played.** A recovery that fails leaves it as it was.
   ([ADR-0135](../../adr/0135-the-editors-program.md))
+- **A move that an earlier editor allowed is played again,** though this one refuses it, as an entity taken out of its placement: the
+  steps after it rest on it. The save tells what it leaves out. Refused: `--discard`, which would lose every step.
 - **A save that a crash kept out of the journal counts,** when the files hold what playing the journal gives. The
   journal's mark of a save holds the fingerprint of each file. ([S1b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1b--the-editors-journal),
   [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
@@ -76,7 +78,8 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 
 - **In the user's data directory,** never beside the level: `slime-editor/<the level's asset ID>.journal`. A copy of a
   level keeps its asset ID, so the journal also names the level's file by its whole path, without a link or a `..`:
-  the copy has a journal of its own, `<asset ID>.2.journal` and on, found whichever others are gone.
+  the copy has a journal of its own, `<asset ID>.2.journal` and on, found whichever others are gone. Of several of one level, one that
+  holds steps never saved is taken first, and the person is told of the others that do.
 - **`--journal` names another file,** refused when it is the journal of another level's file, which is there, or of
   another key.
 - **The journal of a level moved or renamed** names a file that is gone. The person is told of what it holds unsaved,

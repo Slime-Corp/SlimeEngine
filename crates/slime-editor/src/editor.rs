@@ -48,6 +48,8 @@ pub struct Editor {
     journaled: Vec<PersistentId>,
     /// How many entries of a journal [`Editor::recover`] played.
     recovered: usize,
+    /// Whether a journal is played again, whose steps may rest on moves refused since.
+    replays: bool,
     /// Where the level stands against its file.
     written: Written,
     /// The gesture under way, its open step, if one is.
@@ -243,6 +245,7 @@ impl Editor {
             journal: None,
             journaled: Vec::new(),
             recovered: 0,
+            replays: false,
             written: Written::default(),
             gesture: None,
             applied: None,
@@ -885,16 +888,8 @@ impl Editor {
                 if !below(entity) || !parent.as_ref().is_some_and(inside) {
                     return out(entity);
                 }
-                // Where a scene file cannot say that it went, and would leave it out.
-                if matches!(command, Command::Reparent { .. })
-                    && world
-                        .find(entity)
-                        .is_some_and(|moved| arrange::held(world, moved))
-                {
-                    return Err(EditError::Held {
-                        index,
-                        entity: entity.clone(),
-                    });
+                if !self.replays {
+                    arrange::not_held(world, index, command)?;
                 }
             }
             Command::Delete { entity } => {
@@ -1458,7 +1453,12 @@ impl Editor {
                 by,
                 selection,
                 commands,
-            } => self.apply_text(world, by, &label, &commands, selection),
+            } => {
+                self.replays = true;
+                let made = self.apply_text(world, by, &label, &commands, selection);
+                self.replays = false;
+                made
+            }
             Entry::Undo(by) => held(self.undo(world, by)?, "undoes"),
             Entry::Redo(by) => held(self.redo(world, by)?, "does again"),
             Entry::Select(selection) => {
@@ -1509,7 +1509,7 @@ fn as_marked(level: &Path, places: &[(String, PathBuf)], files: &[(String, Strin
         let place = place.map(|(_, place)| place.clone());
         let place = place.or_else(|| level::within(directory, path).then(|| directory.join(path)));
         place
-            .and_then(|place| std::fs::read(place).ok())
+            .and_then(|place| slime_files::read(&place, level::MAX_FILE).ok())
             .is_some_and(|bytes| slime_cook::ids::fingerprint(&bytes) == *fingerprint)
     })
 }

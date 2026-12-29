@@ -457,6 +457,37 @@ fn an_entity_that_a_placement_holds_is_not_moved_out_of_it() {
     assert_eq!(editor.done().count(), 0);
 }
 
+/// An earlier version of the editor made such moves: what was never saved after one is not lost.
+#[test]
+fn a_journal_that_moves_an_entity_out_of_a_placement_is_played_again() {
+    let yard = Yard::new("held-before");
+    let (mut world, mut editor) = yard.open();
+    let journal = yard.directory.join("journal");
+    let held = slime_files::HeldFile::hold(journal.clone()).expect("held");
+    editor.keep_journal(&world, held).expect("kept");
+    let out = "[Reparent]\nentity = \"yard/sign\"\nparent = \"yard/well\"\n";
+    let rename = "[SetProperty]\nentity = \"yard/well\"\ncomponent = \"Name\"\npath = \"0\"\nvalue = \"old well\"\n";
+    for (label, command) in [("Out", out), ("Rename", rename)] {
+        let by = Signature::person();
+        editor
+            .apply_text(&mut world, by, label, &[command], None)
+            .expect("made");
+    }
+    let before = read(&journal).replace("yard/sign", "yard/gate/light");
+    let (mut world, mut editor) = yard.recover(&before).expect("played again");
+    assert_eq!(editor.done().count(), 2);
+    let light = world.find(&id("yard/gate/light")).expect("there");
+    assert_eq!(world.parent(light), world.find(&id("yard/well")));
+    let out = out.replace("yard/sign", "yard/porch/light");
+    let again = editor.apply_text(&mut world, Signature::person(), "Out", &[&out], None);
+    assert!(
+        matches!(again, Err(EditError::Held { .. })),
+        "refused still, made now: {again:?}"
+    );
+    let saved = editor.write(&mut world).expect("saved");
+    assert_eq!(saved.left_out.len(), 1, "told: {:?}", saved.left_out);
+}
+
 #[test]
 fn a_command_that_would_change_what_is_not_under_the_level_s_root_is_refused() {
     let yard = Yard::new("outside");
