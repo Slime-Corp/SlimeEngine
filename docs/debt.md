@@ -982,3 +982,44 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **A level's file written by another program leaves the editor with no way on.**
   Writing the level is refused from then on (`Level::write`, `crates/slime-editor/src/level.rs`), so that nothing is lost, but neither version can be chosen in the editor; after a restart, `--discard` alone opens the level, the steps not written set aside.
   An agent that edits files, or a change of branch, is enough. Followed at [M7.17](plan/m7.17.md), with the agent's tile, which asks the person ([ADR-0375](adr/0375-agents-spoken-to-in-the-editor-five-used-as-they-are-any-other-by-acp-the-engines-own-later.md)).
+
+## Left by the audit of Stage 6d
+
+What the audit of 2026-12-29 found and did not correct; what it corrected is in [its record](audits/2026-12-29-stage-6d.md).
+
+- **In the hierarchy, a screen reader hears a button, not the item of a tree.**
+  The row's `TreeItem` has the level and whether it is open, and takes no focus; the button inside it takes the focus and tells neither (`crates/slime-editor/src/hierarchy.rs`). The eye and the lock are read without their entity's name.
+  Followed at the editor's port onto uwui's host, on uwui's [one list](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/1.17-one-list.md).
+- **No key moves a viewport's camera** (WCAG 2.1.1).
+  `view.frame_selection` alone brings it before what is selected, always from the same side. Orbiting, panning and flying need the pointer (`crates/slime-editor/editor.keys.kdl`).
+  Followed at [M6c.L](plan/m6c.l.md).
+- **The operations on a letter alone run anywhere in the editor's window, and cannot be turned off** (WCAG 2.1.4).
+  With Blender's keys, `X` deletes the selection even while a tab has the focus; undoing brings it back. The person chooses between two tables of keys and changes none.
+  Followed at [M6c.L](plan/m6c.l.md).
+- **The help of a component's field shows to the pointer alone, and a reference to an entity is read without its field's name** (`crates/slime-devui/src/values.rs`).
+  Followed at [M6c.5f](plan/m6c.5f.md).
+- **A refused step that added a part keeps the short name that it gave the part** (`World::add_part`, `crates/slime-world/src/parts.rs`).
+  The next part takes another name in this run, but not when the journal is played again. If the editor crashes between writing the level and noting it in its journal, it then says that the level changed apart from it, and asks for `--discard`; the level's file holds everything.
+  Dropping the entry when the refused step is rolled back corrects it. Followed at [M6c.6a3](plan/m6c.6a3.md).
+- **A text from the system's clipboard is read whole, whatever its size** (`crates/slime-platform/src/clipboard.rs`).
+  arboard gives no way to bound it: another program can have the editor hold as much memory as it offers. Followed as the engine moves onto uwui's layer, which reads the clipboard itself and bounds it.
+- **Programs hold the paths of the machine that built them.**
+  `slime-render` holds the directory of its shaders' sources and *Hunna Wood* that of its cooked data (`crates/slime-render/src/shaders.rs`, `games/hunnawood/src/assets.rs`), both from `CARGO_MANIFEST_DIR`: a program given to others tells where it was built.
+  Followed at [M7.4](plan/m7.4.md), and before any program is given out.
+- **A test of the bloom fails on a real graphics card.**
+  `light_beyond_the_largest_half_keeps_its_halo` (`crates/slime-render/tests/bloom.rs`) asks for 0.6 % at most and gets 0.7 % on an RX 9070 XT, under Mesa's RADV; it passes on lavapipe, which the checks use. The tolerance or the shader's precision is to find.
+  Followed at [Stage 9a](ROADMAP.md#stage-9a--production-renderer--010).
+- **A cache of assets past its budget of textures looks for what to drop at each frame.**
+  While what the frame draws holds more than the budget, `AssetCache::keep_within_budgets` lists every mesh's textures again and drops nothing (`crates/slime-render/src/cache.rs`).
+  Followed at [M7.6](plan/m7.6.md), part 2.
+- **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
+  Followed at [M6c.7](plan/m6c.7.md).
+- ***Hunna Wood* reads its cooked materials on the thread that draws.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
+- **Files too long have no plan of their own.**
+  `scripts/lengths.txt` lists them, and they may only shrink. `document.rs` of `slime-world` is cut at [M7.6](plan/m7.6.md), part 4, with saves in parts; its `write_back.rs` and `scene_file.rs` at [M6c.6a3](plan/m6c.6a3.md); `compose.rs` of `slime-serialize` and the editor's `play.rs`, whose `drive` has 359 lines, at [M6c.6b](plan/m6c.6b.md).
+- **Some public functions are called by tests alone.**
+  `read_file`, `read_partial` and `write_partial` of `slime-serialize`, `Gpu::create_index_buffer`, `Placement::override_count` and `World::transforms_are_computed`. Each milestone that touches one removes it, or gives it a caller.
+- **Code written twice.**
+  `footprints`, the weights of a smaller mip level, in `slime-gfx` and `slime-cook` (`src/texture.rs` of each), which `slime-color`, below both, could hold: one corrected alone would give a cooked texture other small levels than one made in code, and no test compares them. The start-up options of two examples; the builder of glTF files of the tests.
+  Followed at [M6c.7](plan/m6c.7.md) for `footprints`, by whoever changes the others.
+- **Sentences of more than a hundred words** remain in the documentation of public items: 41 on the day of the audit. Whoever changes one cuts it.
