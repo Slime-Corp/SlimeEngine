@@ -222,7 +222,7 @@ impl Range {
 
     /// Whether `number`, a 64-bit float, lies within it. A range holds finite numbers only: an
     /// infinity or a `NaN` lies within none, whatever its bounds.
-    fn contains(&self, number: f64) -> bool {
+    pub fn contains(&self, number: f64) -> bool {
         if !number.is_finite() {
             return false;
         }
