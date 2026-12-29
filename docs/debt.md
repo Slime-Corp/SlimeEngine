@@ -51,7 +51,7 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **`slime-mcp`'s connections to a program cannot be cancelled while they wait for its welcome** ([ADR-0274](adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md)).
   `slime_channel::Client::connect` waits up to a minute for the program's welcome, and nothing cancels it; three of the server's connects take it: `start_game`'s, `drive_played_game`'s, and the one that replaces a connection broken.
   A start given up while it connects kills its program only once the welcome came: a program that said where it listens and then never welcomes runs on that minute once `stop_game`, or the call's cancel, gave its start up; the server's other calls answer meanwhile, and a new start runs.
-  The server's end waits for these threads too, as its runtime ends.
+  The server's end kills the program of a start that connects, and leaves the two others at most ten seconds.
   No test gives a start up after its program said where it listens: that needs a program that welcomes late, which the channel's listener cannot be.
   Until the audit of Stage 6d, it waited the 600 s of an answer. Followed at [the port](rules/engine/following.md#the-port), which takes uwui's channel as it is then.
 - **No measure from input to present has agents at work** ([ADR-0252](adr/0252-the-channels-bounds-of-memory-kept-by-its-carrier-until-a-second-one.md)).

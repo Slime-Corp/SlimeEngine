@@ -330,14 +330,12 @@ fn start(
             .map_err(|error| format!("{}\n{}", why(&error), tail(&log.0)))?;
             Ok((launched, log))
         })
-        .and_then(|(mut launched, log)| {
-            match Client::connect(&launched.address, &launched.token, &agent, &server()) {
-                Ok(client) => Ok((launched, client, log)),
-                Err(error) => {
-                    killed(&mut launched.child);
-                    Err(why(&error))
-                }
-            }
+        .and_then(|(launched, log)| {
+            ending::connecting(launched, |address, token| {
+                Client::connect(address, token, &agent, &server())
+            })
+            .map(|(launched, client)| (launched, client, log))
+            .map_err(|error| why(&error))
         });
     let mut state = locked(game);
     if !starting(&state, number) {

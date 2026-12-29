@@ -34,7 +34,7 @@
 112 crates/slime-gfx/src/pipeline.rs create_render_pipeline
 135 crates/slime-gfx/src/texture.rs stage_texture
 143 crates/slime-mcp/src/describe.rs describe
-1136 crates/slime-mcp/src/main.rs
+1134 crates/slime-mcp/src/main.rs
 145 crates/slime-reflect-derive/src/lib.rs expand_enum
 1031 crates/slime-render/src/cache.rs
 1453 crates/slime-render/src/cooked.rs

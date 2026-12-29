@@ -15,6 +15,7 @@ mod session;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -39,8 +40,55 @@ fn the_program_of_the_test() {
     program::run_if_started();
 }
 
+/// Whether every thread of `process` is stopped: the signal is sent before it takes hold.
+#[cfg(target_os = "linux")]
+fn stopped(process: Pid) -> bool {
+    let threads = format!("/proc/{}/task", process.as_raw_nonzero());
+    fs::read_dir(threads).expect("it runs").all(|thread| {
+        let state = fs::read_to_string(thread.expect("a thread").path().join("stat"));
+        state.is_ok_and(|state| state.contains(") T "))
+    })
+}
+
+/// A program that says where it listens, as a game does, then never welcomes the server.
+#[test]
+fn a_server_ended_by_a_signal_kills_a_program_that_never_welcomes_it() {
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("slime-mcp-never-welcomes");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).expect("a directory of the test's own");
+    // A socket's path is a hundred characters at most.
+    let address = std::env::temp_dir().join(format!("silent-{}.sock", std::process::id()));
+    let listener = UnixListener::bind(&address).expect("a place to listen");
+    listener.set_nonblocking(true).expect("asked again");
+    let number = directory.join("number");
+    let script = format!(
+        "echo '{}{}'; echo $$ > '{2}.part'; mv '{2}.part' '{2}'; exec sleep 600",
+        slime_channel::ANNOUNCEMENT,
+        address.display(),
+        number.display()
+    );
+    let (mut session, mut server, _) = Session::start(&directory, "never-welcomes");
+    let command = json!({ "command": ["sh", "-c", script], "timeout_seconds": 60 });
+    session.send_tool("start_game", command);
+    let mut connected = None;
+    until("the server connects", || {
+        connected = listener.accept().ok();
+        connected.is_some()
+    });
+    until("its number", || number.exists());
+    let _ = fs::remove_file(&address);
+    let number = fs::read_to_string(&number).expect("read");
+    let program = Pid::from_raw(number.trim().parse().expect("a number")).expect("a process");
+    kill_process(Pid::from_child(&server), Signal::TERM).expect("sent");
+    until("the server ends", || {
+        server.try_wait().expect("its status").is_some()
+    });
+    until("the program ends", || test_kill_process(program).is_err());
+}
+
 /// A signal repeated at once, as SIGHUP when a terminal closes, counts for one: the game is still given
 /// time to end. A second one kills it: a game that hangs would run on for good.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_second_signal_kills_a_game_that_hangs() {
     let program = std::env::current_exe().expect("the test's program");
@@ -58,7 +106,8 @@ fn a_second_signal_kills_a_game_that_hangs() {
         .and_then(|(_, rest)| rest.split(',').next()?.parse().ok())
         .and_then(Pid::from_raw)
         .unwrap_or_else(|| panic!("no number: {said:?}"));
-    kill_process(game, Signal::STOP).expect("it hangs");
+    kill_process(game, Signal::STOP).expect("sent");
+    until("it hangs", || stopped(game));
     let ended = Pid::from_child(&server);
     kill_process(ended, Signal::HUP).expect("sent");
     std::thread::sleep(Duration::from_millis(50));
