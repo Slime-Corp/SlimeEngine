@@ -122,14 +122,14 @@ zune-jpeg = "0.5.15"
 # its `main` or of its branch `slime-engine`: scripts/check.sh checks both. The engine moves it only for
 # a fix that it needs, until its port (docs/rules/engine/following.md). scripts/with-uwui.sh builds the
 # engine with a copy of uwui instead.
-uwui = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-accesskit = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-agent = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-agent-channel = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-kdl = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-mcp = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-render = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-types = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-accesskit = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-agent = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-agent-channel = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-kdl = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-mcp = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-render = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
+uwui-types = { git = "https://github.com/Slime-Corp/uwui", rev = "7e0fdef40c51f48bb421139b62d95b0285aade48" }
 
 # Workspace crates.
 slime-app = { path = "crates/slime-app" }

@@ -882,7 +882,7 @@ fn icon_texels(fonts: &mut Fonts, rasterizer: &mut GlyphRasterizer, name: &str) 
     let Some(glyph) = layout.runs().iter().flat_map(|run| run.placed()).next() else {
         return texels;
     };
-    let Some(image) = rasterizer.rasterize(fonts, glyph.key) else {
+    let Ok(Some(image)) = rasterizer.rasterize(fonts, glyph.key, ICON_TEXELS) else {
         return texels;
     };
     let GlyphPixels::Coverage(coverage) = &image.pixels else {

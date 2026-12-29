@@ -134,9 +134,9 @@ fn grants_of(program: &str) -> Grants {
         return Grants::for_the_run();
     };
     let path = directory.join(program).join("agent-grants.kdl");
-    Grants::open(path).unwrap_or_else(|error| {
+    Grants::open(path.clone()).unwrap_or_else(|error| {
         tracing::warn!(%error, "the grants of agents are not read, and last this run");
-        Grants::for_the_run()
+        Grants::unread(path)
     })
 }
 

@@ -186,7 +186,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -840,7 +840,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2229,7 +2229,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2769,7 +2769,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3417,7 +3417,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix 1.1.7",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3726,7 +3726,7 @@ dependencies = [
 [[package]]
 name = "uwui"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "fontique",
  "icu_properties",
@@ -3745,7 +3745,7 @@ dependencies = [
 [[package]]
 name = "uwui-accesskit"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "accesskit",
  "tracing",
@@ -3755,7 +3755,7 @@ dependencies = [
 [[package]]
 name = "uwui-agent"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "serde",
  "serde_json",
@@ -3765,7 +3765,7 @@ dependencies = [
 [[package]]
 name = "uwui-agent-channel"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "blake3",
  "getrandom",
@@ -3782,12 +3782,12 @@ dependencies = [
 [[package]]
 name = "uwui-kdl"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 
 [[package]]
 name = "uwui-macros"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3797,7 +3797,7 @@ dependencies = [
 [[package]]
 name = "uwui-mcp"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "base64",
  "png",
@@ -3811,7 +3811,7 @@ dependencies = [
 [[package]]
 name = "uwui-render"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 dependencies = [
  "etagere",
  "thiserror 2.0.24",
@@ -3822,7 +3822,7 @@ dependencies = [
 [[package]]
 name = "uwui-types"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5#33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5"
+source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
 
 [[package]]
 name = "valuable"

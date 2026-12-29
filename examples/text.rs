@@ -123,7 +123,10 @@ fn draw(output: &Path, scale: f32) -> Result<(), String> {
     for layout in &layouts {
         for run in layout.runs() {
             for glyph in run.placed() {
-                if let Some(drawn) = rasterizer.rasterize(&fonts, glyph.key) {
+                let drawn = rasterizer
+                    .rasterize(&fonts, glyph.key, 1024)
+                    .map_err(|error| error.to_string())?;
+                if let Some(drawn) = drawn {
                     let x = margin + glyph.x + drawn.left;
                     let y = top + glyph.y - drawn.top;
                     blend(&mut image, x, y, drawn.width, &drawn.pixels);

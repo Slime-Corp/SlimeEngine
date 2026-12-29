@@ -49,11 +49,11 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Three measures have no baseline in Yuna** ([ADR-0337](adr/0337-yuna-in-westons-place.md)).
   `scripts/start-times.sh`, `scripts/resources.sh` and `slime-mcp`'s `answer` test, run by hand, run in Yuna; the figures in [`measurements.md`](measurements.md) were taken in Weston, and none compares across compositors: their new baselines on the measuring machine are not taken yet ([ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
 - **`slime-mcp`'s connections to a program cannot be cancelled while they wait for its welcome** ([ADR-0274](adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md)).
-  `slime_channel::Client::connect` waits up to 600 s for the program's welcome, its answers' time, and nothing cancels it; three of the server's connects take it: `start_game`'s, `drive_played_game`'s, and the one that replaces a connection broken.
-  A start given up while it connects kills its program only once the welcome came: a program that said where it listens and then never welcomes runs on that long once `stop_game`, or the call's cancel, gave its start up; the server's other calls answer meanwhile, and a new start runs.
+  `slime_channel::Client::connect` waits up to a minute for the program's welcome, and nothing cancels it; three of the server's connects take it: `start_game`'s, `drive_played_game`'s, and the one that replaces a connection broken.
+  A start given up while it connects kills its program only once the welcome came: a program that said where it listens and then never welcomes runs on that minute once `stop_game`, or the call's cancel, gave its start up; the server's other calls answer meanwhile, and a new start runs.
   The server's end waits for these threads too, as its runtime ends.
   No test gives a start up after its program said where it listens: that needs a program that welcomes late, which the channel's listener cannot be.
-  Followed at [M6d.12](plan/m6d.12.md), the stage's audit, which weighs a welcome bounded by a shorter time, for every tool of the channel.
+  Until the audit of Stage 6d, it waited the 600 s of an answer. Followed at [the port](rules/engine/following.md#the-port), which takes uwui's channel as it is then.
 - **No measure from input to present has agents at work** ([ADR-0252](adr/0252-the-channels-bounds-of-memory-kept-by-its-carrier-until-a-second-one.md)).
   `scripts/input-to-present.sh` starts its programs without a channel, and gives no agent: the budget of a frame for the tools' requests is judged by a headless run's frames alone.
   Followed at what uwui does [beside Pluto](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#beside-pluto-what-stage-1-left).
