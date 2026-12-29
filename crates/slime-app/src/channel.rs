@@ -97,6 +97,8 @@ pub(crate) struct DevChannel {
     /// and never before them ([`Editing::proposals_wait`](crate::Editing::proposals_wait)): the
     /// first is the next one checked, and what is left of its session goes behind the others'.
     proposals: VecDeque<Incoming>,
+    /// When the first of `proposals` may be checked, once the simulation rests.
+    proposal_due: Option<Instant>,
     /// The requests that wait for a change, a page of the journal from its end or a proposal's
     /// answer, with `wait`, which the simulation answers ([`Editing::wait`](crate::Editing::wait)):
     /// asked again once each frame's simulation ran ([`DevChannel::answer_waits`]), and not counted
@@ -218,6 +220,7 @@ impl DevChannel {
                 return None;
             }
         };
+        crate::log_lines::keep_from_now();
         let address = listener.address();
         if announce {
             let mut stdout = std::io::stdout().lock();
@@ -262,6 +265,7 @@ impl DevChannel {
             captures: Vec::new(),
             edits: VecDeque::new(),
             proposals: VecDeque::new(),
+            proposal_due: None,
             waits: Vec::new(),
             elements: Waits::default(),
             on_elements: Vec::new(),
@@ -414,6 +418,7 @@ impl DevChannel {
             // The next one runs in a frame of its own, once the simulation takes it.
             if !self.proposals.is_empty() {
                 let next = rules.proposals_wait().unwrap_or_else(Instant::now);
+                self.proposal_due = Some(next);
                 host.context().request_frame_at(next);
             }
         }
@@ -434,6 +439,7 @@ impl DevChannel {
         if let Some(until) = rules.proposals_wait()
             && until > Instant::now()
         {
+            self.proposal_due = Some(until);
             host.context().request_frame_at(until);
             return None;
         }
@@ -862,13 +868,16 @@ impl DevChannel {
 
     /// Whether what a tool asked waits for the next frame: a capture, the steps asked for, a
     /// picking that the presentation answers a frame or more later, an edit that waits for the
-    /// rules, or a request that the last frame's budget left; not a request that waits for a
+    /// rules, a proposal once the simulation's rest is over, for which a hidden window runs no frame
+    /// otherwise, or a request that the last frame's budget left; not a request that waits for a
     /// change, which only a frame that runs for something else can bring.
     pub(crate) fn waiting(&self) -> bool {
         !self.captures.is_empty()
             || !self.steps.is_empty()
             || !self.picks.is_empty()
             || !self.edits.is_empty()
+            || !self.proposals.is_empty()
+                && self.proposal_due.is_some_and(|due| due <= Instant::now())
             || self.listener.waiting()
     }
 
@@ -3826,6 +3835,9 @@ mod tests {
         assert_eq!(bench.channel.proposals.len(), 6);
         assert_eq!(bench.host.shell.take_frame_due(), Some(until));
         assert!(!bench.channel.waiting(), "at rest until then");
+        let over = Instant::now();
+        assert_eq!(bench.channel.proposal_due.replace(over), Some(until));
+        assert!(bench.channel.waiting(), "a hidden window's too, once over");
         let undo = bench.ask(&acts, &Request::Edit { edit: Edit::Undo }, &mut editor);
         assert_eq!(editor.edits, [(acting, Edit::Undo)], "at once");
         drop(undo);

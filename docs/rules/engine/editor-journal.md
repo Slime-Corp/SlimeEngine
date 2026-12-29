@@ -26,9 +26,9 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 - **Nothing is done that it would not hold.** When it cannot be written once a step is made, as on a full disk, the
   step stands and the program stops. ([ADR-0135](../../adr/0135-the-editors-program.md))
 - **Its first line names the version of its format,** and a change of its entries raises it
-  (`Editor::JOURNAL_VERSION`). An earlier version is read, and written again in this one before the editor goes on
-  with it, whole or not at all: when that fails, it stays as it was, and the person is told that nothing is lost. A
-  later version is refused, both named, and left as it is.
+  (`Editor::JOURNAL_VERSION`). An earlier version is read, then written again in this one,
+  whole or not at all: when that fails, the person is told that nothing is lost. A later version is refused, and left as
+  it is.
   ([ADR-0297](../../adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md),
   [ADR-0340](../../adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md),
   [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
