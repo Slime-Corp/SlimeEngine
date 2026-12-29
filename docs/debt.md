@@ -812,7 +812,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   A window's title set while the program runs does not reach its node: `slime-app` keeps the title it opened with.
   Where Windows refuses an event, AccessKit panics ([912](https://github.com/AccessKit/accesskit/issues/912)): the engine's windows, through winit, do not catch it, where uwui's layer does.
   `deny.toml` ignores three advisories of unmaintained crates that the adapter on Linux brings through zbus 5, zvariant, zbus_names and zvariant_derive, which zbus 6 holds: they go once AccessKit's adapter moves to zbus 6.
-  It also ignores a vulnerability of zbus 5, [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), which zbus corrects in 6.9.0 alone: another program of the person's session can cut an application off from its screen readers until it runs again, and do nothing more. It goes the same way, or once zbus corrects its version 5 too, [asked on 2026-12-27](https://github.com/z-galaxy/zbus/issues/2264); each release looks at it again.
   Followed as the engine moves onto uwui's platform layer. What AccessKit's adapters and uwui's meaning lack on every host is in [uwui's debt](https://github.com/Slime-Corp/uwui/blob/main/docs/debt.md).
 - **An editor's journal grows across recoveries** ([ADR-0135](adr/0135-the-editors-program.md)).
   Each recovery goes on with the journal that it recovered; only a start with nothing unwritten begins it anew.
