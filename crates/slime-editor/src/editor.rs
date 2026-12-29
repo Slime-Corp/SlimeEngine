@@ -1215,7 +1215,8 @@ impl Editor {
     /// # Errors
     ///
     /// [`EditError::NoLevel`] if the level's root is not alive in `world`; [`EditError::Write`] if
-    /// the scene cannot be written; [`EditError::Changed`] if a file to write is not the text that
+    /// the scene cannot be written; [`EditError::TooLarge`] if a file would pass what is read of one;
+    /// [`EditError::Changed`] if a file to write is not the text that
     /// the editor read or last wrote, which another program changed since: the editor does not
     /// write over it; [`EditError::Disagrees`] if another file changed so that the level would not
     /// read with it; [`EditError::Unnamed`] if the level's own file changed so that it names one to
@@ -1276,13 +1277,15 @@ impl Editor {
     ///
     /// The journal that the editor goes on with is of this editor's version: one of
     /// version 1 is written there whole under its new version's line, its entries as they were, or
-    /// left as it was when that cannot be done.
+    /// left as it was when that cannot be done. One whose level's file is no longer there is taken as
+    /// that of `file`, moved or renamed since, whose texts are compared all the same, and names it
+    /// from then on.
     ///
     /// # Errors
     ///
     /// [`EditError::LaterJournal`] if `journal` is of a later version than this editor reads;
     /// [`EditError::Journal`] if `journal` is not a journal, does not start with the level's entry,
-    /// or is the journal of another key or of another file; [`EditError::JournalFile`] if `keep`
+    /// or is the journal of another key or of another file, which is there; [`EditError::JournalFile`] if `keep`
     /// cannot be written, every entry played;
     /// [`EditError::Changed`] if the level's file is neither the text that the journal last wrote,
     /// or opened if it wrote none, nor what writing the level played again gives: the file changed
@@ -1325,7 +1328,7 @@ impl Editor {
             )));
         }
         let whole = level::whole(file);
-        if kept_file != whole.display().to_string() {
+        if !journal::may_be_of(&kept_file, &whole) {
             return Err(EditError::Journal(format!(
                 "it is the journal of {kept_file}, not of {}",
                 whole.display()
@@ -1416,7 +1419,7 @@ impl Editor {
         if let Some(keep) = keep {
             // Written whole: the journal, ended by a line's end that a crash of the system may
             // have cut, then the mark lost, so that what follows starts on a line of its own.
-            let mut kept = journal::of_this_version(world, journal, editor.level.id)?;
+            let mut kept = journal::of_this_version(world, journal, editor.level.id, &whole)?;
             if !kept.is_empty() && !kept.ends_with('\n') {
                 kept.push('\n');
             }
@@ -1584,6 +1587,20 @@ pub enum EditError {
     /// The level cannot be written as a scene file.
     #[error("the level cannot be written: {0}")]
     Write(#[source] DocumentError),
+    /// A file of the level would be larger than what is read of one, its comments included: written,
+    /// it could not be opened again.
+    #[error(
+        "{} would not be opened again, and is left as it was: {error}. Take entities or comments \
+         out of it, or move entities to another file of the level",
+        path.display()
+    )]
+    TooLarge {
+        /// The file.
+        path: PathBuf,
+        /// The limit that it passes.
+        #[source]
+        error: ReadError,
+    },
     /// The level's file is not the text that the editor read or last wrote: another program
     /// changed it since, and the editor does not write over it.
     #[error(

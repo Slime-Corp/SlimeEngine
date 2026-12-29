@@ -23,6 +23,7 @@ use slime_channel::{
 };
 
 use crate::program::{Build, Played};
+use crate::shared::CONSOLE_LINES;
 
 /// How long the game may take to say where it listens: a large zone loads before its first frame.
 const START_TIMEOUT: Duration = Duration::from_secs(120);
@@ -127,6 +128,7 @@ type Process = Arc<Mutex<Option<Child>>>;
 pub(crate) struct Player {
     controls: Sender<Input>,
     events: Receiver<Event>,
+    log: Arc<Mutex<Log>>,
     process: Process,
     directory: PathBuf,
 }
@@ -144,7 +146,20 @@ impl Player {
         let (controls, queue) = mpsc::channel();
         let (told, events) = mpsc::channel();
         let process: Process = Arc::new(Mutex::new(None));
+        let log = Arc::new(Mutex::new(Log::default()));
+        let kept = Arc::clone(&log);
         let tell = move |event: Event| {
+            // The log waits apart, bounded, and its event says where it stands among the others.
+            let event = match event {
+                Event::Log(lines) => {
+                    let mut log = kept.lock().unwrap_or_else(PoisonError::into_inner);
+                    if !log.keep(lines) {
+                        return;
+                    }
+                    Event::Log(Vec::new())
+                }
+                event => event,
+            };
             // The editor gone, nothing is told.
             let _ = told.send(event);
             waker.wake();
@@ -159,6 +174,7 @@ impl Player {
         Self {
             controls,
             events,
+            log,
             process,
             directory,
         }
@@ -183,7 +199,14 @@ impl Player {
 
     /// What the threads told since the last call, the oldest first.
     pub(crate) fn events(&self) -> Vec<Event> {
-        self.events.try_iter().collect()
+        let events = self.events.try_iter().map(|event| match event {
+            Event::Log(_) => {
+                let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+                Event::Log(log.take())
+            }
+            event => event,
+        });
+        events.collect()
     }
 
     /// Play's directory, which holds the level's private copy and the save.
@@ -200,6 +223,53 @@ impl Drop for Player {
         let _ = self.controls.send(Input::Gone);
         kill(&self.process);
         let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+/// The lines of the game's log that the editor has not taken yet, the last ones: a game that logs
+/// without end, faster than the editor's frames show it, fills neither its memory nor its frames.
+#[derive(Debug, Default)]
+struct Log {
+    lines: VecDeque<String>,
+    /// The bytes of `lines`.
+    bytes: usize,
+    /// How many lines before them were left out since the last were taken.
+    left_out: u64,
+}
+
+impl Log {
+    /// The most bytes of lines kept, but that the last line is, whatever its length.
+    const MOST: usize = 256 * 1024;
+
+    /// Keeps `lines` after the others, as many of the last as the console shows; whether there were
+    /// none, which the editor has to be told.
+    fn keep(&mut self, lines: Vec<String>) -> bool {
+        let first = self.lines.is_empty();
+        for line in lines {
+            self.bytes += line.len();
+            self.lines.push_back(line);
+            while self.lines.len() > CONSOLE_LINES
+                || self.bytes > Self::MOST && self.lines.len() > 1
+            {
+                let oldest = self.lines.pop_front().unwrap_or_default();
+                self.bytes -= oldest.len();
+                self.left_out += 1;
+            }
+        }
+        first && !self.lines.is_empty()
+    }
+
+    /// The lines kept, after one that says how many were left out, if any.
+    fn take(&mut self) -> Vec<String> {
+        let Self {
+            lines, left_out, ..
+        } = std::mem::take(self);
+        let said = (left_out > 0).then(|| {
+            format!(
+                "({left_out} lines left out here: the game writes them faster than they are shown)"
+            )
+        });
+        said.into_iter().chain(lines).collect()
     }
 }
 
@@ -457,7 +527,7 @@ fn drive(
                         cargo = Some(started);
                     }
                     Err(error) => {
-                        watched.since = SystemTime::now();
+                        watched.look(SystemTime::now());
                         tell(Event::BuildFailed(vec![format!(
                             "cargo did not run: {error}"
                         )]));
@@ -622,7 +692,7 @@ fn drive(
             }
             Err(lines) => {
                 if let Some(sources) = &mut sources {
-                    sources.since = since;
+                    sources.look(since);
                 }
                 tell(Event::BuildFailed(lines));
             }
@@ -737,7 +807,7 @@ fn start(
         let tell = tell.clone();
         let _ = thread::Builder::new()
             .name("play log".to_owned())
-            .spawn(move || read_log(stderr, &tell));
+            .spawn(move || lines_of(stderr).for_each(|line| tell(Event::Log(vec![line]))));
     }
     let (address, token) = (launched.address.clone(), launched.token.clone());
     *process.lock().unwrap_or_else(PoisonError::into_inner) = Some(launched.child);
@@ -878,25 +948,6 @@ fn lines_of(output: impl Read) -> impl Iterator<Item = String> {
         }
         Some(String::from_utf8_lossy(&line).into_owned())
     })
-}
-
-/// Tells the lines that the game writes to its standard error, its log, in batches of those that
-/// come together, until it closes it.
-fn read_log(stderr: impl std::io::Read + Send + 'static, tell: &impl Fn(Event)) {
-    let (lines, batch) = mpsc::channel::<String>();
-    let reader = thread::spawn(move || {
-        for line in lines_of(stderr) {
-            if lines.send(line).is_err() {
-                return;
-            }
-        }
-    });
-    while let Ok(first) = batch.recv() {
-        let mut lines = vec![first];
-        lines.extend(batch.try_iter());
-        tell(Event::Log(lines));
-    }
-    let _ = reader.join();
 }
 
 /// A build of the game's program under way: cargo, which is stopped if it is dropped before it
@@ -1056,11 +1107,13 @@ fn executable(line: &str) -> Option<PathBuf> {
 }
 
 /// The sources of the game's program, as the file of its dependencies that cargo writes beside it
-/// lists them, and when the build that made it started: a source changed since is built again.
+/// lists them, as they were once it ended: a source changed since is built again.
 #[derive(Debug)]
 struct Sources {
-    files: Vec<PathBuf>,
-    since: SystemTime,
+    /// Each with the date and the size that it had, none if it could not be read.
+    files: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
+    /// Whether one was changed while the build ran, which it may not have read.
+    during: bool,
 }
 
 impl Sources {
@@ -1081,17 +1134,40 @@ impl Sources {
             .filter(|file| file.is_file())
             .collect();
         files.extend(manifests);
-        Self { files, since }
+        let mut sources = Self {
+            files: files.into_iter().map(|file| (file, None)).collect(),
+            during: false,
+        };
+        sources.look(since);
+        sources
+    }
+
+    /// Takes the sources as they are now, after a build that started at `since`. A date ahead of the
+    /// clock, as an archive or another machine may give, says nothing of when a source changed: it
+    /// would have it built again for ever.
+    fn look(&mut self, since: SystemTime) {
+        let now = SystemTime::now();
+        self.during = false;
+        for (file, seen) in &mut self.files {
+            *seen = Self::seen(file);
+            self.during |= seen.is_some_and(|(modified, _)| modified > since && modified <= now);
+        }
     }
 
     /// Whether a source changed since the build started; a source that is gone is not counted, so
     /// that a build that fails for it is not run again until another source changes.
     fn changed(&self) -> bool {
-        self.files.iter().any(|file| {
-            fs::metadata(file)
-                .and_then(|metadata| metadata.modified())
-                .is_ok_and(|modified| modified > self.since)
-        })
+        self.during
+            || self.files.iter().any(|(file, seen)| {
+                let now = Self::seen(file);
+                now.is_some() && now != *seen
+            })
+    }
+
+    /// The date and the size of `file`.
+    fn seen(file: &Path) -> Option<(SystemTime, u64)> {
+        let metadata = fs::metadata(file).ok()?;
+        Some((metadata.modified().ok()?, metadata.len()))
     }
 }
 
@@ -1160,6 +1236,34 @@ mod tests {
         let lines: Vec<String> = lines_of(&written[..]).collect();
         let cut = "x".repeat(LINE_MOST as usize);
         assert_eq!(lines, ["one", "\u{fffd}!", "", &cut, "three", "last"]);
+    }
+
+    #[test]
+    fn a_log_that_no_frame_takes_keeps_its_last_lines_and_says_how_many_it_left_out() {
+        let mut log = Log::default();
+        assert!(!log.keep(Vec::new()));
+        assert!(log.keep(vec!["0".to_owned()]), "the first is told of");
+        assert!(!log.keep(vec!["1".to_owned()]), "once");
+        assert_eq!(log.take(), ["0", "1"]);
+        assert!(log.take().is_empty());
+        assert!(
+            log.keep(
+                (0..CONSOLE_LINES + 7)
+                    .map(|line| line.to_string())
+                    .collect()
+            )
+        );
+        let lines = log.take();
+        assert_eq!(lines.len(), CONSOLE_LINES + 1);
+        assert!(lines[0].starts_with("(7 lines left out"), "{}", lines[0]);
+        assert_eq!(lines[1], "7");
+        // Long lines, as many as their bytes let, and the last whatever its length.
+        let long = "x".repeat(Log::MOST / 2);
+        log.keep(vec![long.clone(), long.clone(), long]);
+        assert_eq!(log.take().len(), 3);
+        log.keep(vec!["y".repeat(2 * Log::MOST)]);
+        assert_eq!(log.take().len(), 1);
+        assert_eq!((log.bytes, log.left_out), (0, 0));
     }
 
     #[test]
@@ -1272,12 +1376,31 @@ mod tests {
         )
         .expect("written");
         let later = SystemTime::now() + Duration::from_secs(60);
-        let sources = Sources::of(&program, later);
-        assert_eq!(sources.files, [source.clone(), gone]);
+        let mut sources = Sources::of(&program, later);
+        let files: Vec<&PathBuf> = sources.files.iter().map(|(file, _)| file).collect();
+        assert_eq!(files, [&source, &gone]);
         assert!(
             !sources.changed(),
             "nothing changed since; a source gone not counted"
         );
+        // Dated ahead of the clock: built again once, not for ever.
+        let ahead = |by: u64| {
+            let file = fs::File::options().write(true).open(&source);
+            let date = SystemTime::now() + Duration::from_secs(by);
+            file.and_then(|file| file.set_modified(date))
+                .expect("dated");
+        };
+        ahead(3600);
+        assert!(sources.changed());
+        sources.look(SystemTime::now());
+        assert!(!sources.changed(), "built since");
+        ahead(7200);
+        assert!(sources.changed());
+        fs::write(&source, "fn main() {}\n").expect("written");
+        fs::write(&gone, "").expect("back");
+        sources.look(later);
+        fs::remove_file(&gone).expect("gone again");
+        assert!(!sources.changed());
         assert!(Sources::of(&program, SystemTime::UNIX_EPOCH).changed());
         assert!(
             Sources::of(&directory.join("other"), later)

@@ -76,10 +76,12 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 
 - **In the user's data directory,** never beside the level: `slime-editor/<the level's asset ID>.journal`. A copy of a
   level keeps its asset ID, so the journal also names the level's file by its whole path, without a link or a `..`:
-  the copy has a journal of its own, `<asset ID>.2.journal` and on. ([ADR-0134](../../adr/0134-the-editors-core.md),
-  [ADR-0135](../../adr/0135-the-editors-program.md))
-- **`--journal` names another file,** refused when it is the journal of another level's file or of another key.
-  ([ADR-0135](../../adr/0135-the-editors-program.md))
+  the copy has a journal of its own, `<asset ID>.2.journal` and on, found whichever others are gone.
+- **`--journal` names another file,** refused when it is the journal of another level's file, which is there, or of
+  another key.
+- **The journal of a level moved or renamed** names a file that is gone. The person is told of what it holds unsaved,
+  and brings it back with `--journal`, which gives it to the level where it is now. Refused: taking it unasked, since it
+  may be that of a copy deleted.
 - **One program at a time holds a journal** (`slime_files::HeldFile`): a second editor stops. Two editors of one
   level, each with a journal of its own, both open it; the second to save [is refused](editor-core.md#saving).
   ([ADR-0135](../../adr/0135-the-editors-program.md))

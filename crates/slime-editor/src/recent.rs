@@ -6,6 +6,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::level::as_line;
+
 /// How many levels the list keeps.
 pub(crate) const KEPT: usize = 10;
 
@@ -36,7 +38,7 @@ pub(crate) fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
 }
 
 /// Writes `levels` to `file`, whole or not at all, its directory made if it has none
-/// ([`level::write_whole`](crate::level::write_whole)).
+/// ([`level::write_whole`](crate::level::write_whole)), but one whose path a line cannot hold.
 ///
 /// # Errors
 ///
@@ -44,8 +46,10 @@ pub(crate) fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
 pub(crate) fn write(file: &Path, levels: &[PathBuf]) -> io::Result<()> {
     let mut text = String::new();
     for level in levels {
-        text.push_str(&level.display().to_string());
-        text.push('\n');
+        if let Some(level) = as_line(level) {
+            text.push_str(level);
+            text.push('\n');
+        }
     }
     crate::level::write_whole(file, text.as_bytes())
 }
@@ -77,6 +81,10 @@ mod tests {
                 .count(),
             1
         );
+        // A path that a line cannot hold is left out, rather than read back as two others.
+        let written = [Path::new("/a\n/b.scene"), Path::new("/c.scene")].map(Path::to_owned);
+        write(&file, &written).expect("written");
+        assert_eq!(super::read(&file).expect("read"), written[1..]);
         fs::remove_dir_all(&directory).expect("removed");
     }
 }

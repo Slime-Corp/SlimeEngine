@@ -179,18 +179,24 @@ impl Session {
         }
         let id = level::id_of(level::directory_of(level), level)?;
         let directory = self.journals.as_deref().ok_or(NO_DATA_DIRECTORY)?;
-        Ok(journal_in(directory, &id.to_string(), whole, |file| {
+        let found = journal_in(directory, &id.to_string(), whole, |file| {
             // Read up to a byte that is not UTF-8, which a crash of the system may leave past the
             // first entry: the journal is still found, and opening it refuses it.
             let Ok(bytes) = fs::read(file) else {
-                return Whose::Unknown;
+                return Whose::Unreadable;
             };
             match journal::level_of(world, journal::readable(&bytes)) {
                 Ok(Some((_, file))) => Whose::Level(file),
                 Ok(None) => Whose::Unknown,
-                Err(_) => Whose::Later,
+                Err(_) => Whose::Unreadable,
             }
-        }))
+        });
+        for (of, journal) in found.of_moved {
+            if fs::read(&journal).is_ok_and(|bytes| journal::unwritten(journal::readable(&bytes))) {
+                self.tell(true, moved(&of, &journal));
+            }
+        }
+        Ok(found.journal)
     }
 
     /// Notes that the journal cannot be written, `why`, after a change was made: the program stops.
@@ -279,7 +285,7 @@ impl Session {
                 .map_err(|error| format!("{shown} cannot be set aside: {error}"))?;
             tracing::info!(
                 journal = %aside.display(),
-                "the journal is set aside, and the level opened from its file"
+                "the journal is set aside, for the level to be opened from its file"
             );
         }
         let bytes = match fs::read(&journal) {
@@ -304,7 +310,7 @@ impl Session {
                     .into());
                 }
                 Ok(Some((key, file)))
-                    if key != self.program.key || file != whole.display().to_string() =>
+                    if key != self.program.key || !journal::may_be_of(&file, &whole) =>
                 {
                     return Err(format!(
                         "the journal {shown} is the journal of {file}, not of {}: give the journal \
@@ -1378,7 +1384,11 @@ impl Session {
             self.plays
         ));
         self.plays += 1;
-        fs::create_dir(&directory)?;
+        // The level and the run saved are the person's, where every account of the machine reads.
+        let mut private = fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut private, 0o700);
+        private.create(&directory)?;
         if let Err(error) = write_scenes(&directory, texts) {
             let _ = fs::remove_dir_all(&directory);
             return Err(error.into());
@@ -1850,41 +1860,87 @@ impl Session {
 pub(crate) enum Whose {
     /// The level's of that whole path, as its first entry says.
     Level(String),
-    /// A journal of a later version, whose level this editor cannot read.
-    Later,
-    /// One that cannot be read: another level's, or one torn in its first entry.
+    /// Of a level that this editor cannot tell: a journal of a later version, or a file that the
+    /// system does not let it read.
+    Unreadable,
+    /// One that does not say its level: another file, or one torn in its first entry.
     Unknown,
 }
 
+/// What [`journal_in`] found.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Found {
+    /// The level's journal, or where it goes.
+    pub(crate) journal: PathBuf,
+    /// The levels that are no longer where their journals say, each with its journal.
+    pub(crate) of_moved: Vec<(String, PathBuf)>,
+}
+
+/// What the person is told of `journal`, which holds what the level `of`, no longer there, did not
+/// save. It may be the level open, moved or renamed since, or a copy of it deleted, whose steps would
+/// be another's: the editor cannot tell.
+fn moved(of: &str, journal: &Path) -> String {
+    let journal = journal.display();
+    format!(
+        "{journal} holds steps never saved of {of}, which is no longer there. If this level is that \
+         one, moved or renamed, quit without a change, and start the editor on it with --journal \
+         {journal}, which brings them back; with --discard too, they are given up and set aside"
+    )
+}
+
 /// The journal of the level whose whole path is `whole` and whose asset ID is `id`, in `directory`:
-/// among `<id>.journal`, `<id>.2.journal` and on, up to the first that does not exist, the one that
-/// `whose` says is that level's; else the first of a later version, which may be its own and
-/// whose opening is refused, so that what it holds is not passed by; else that first free name.
-/// One that cannot be read is another level's, and kept. A copy of a level, which has its asset ID,
-/// has a journal of its own so.
+/// among `<id>.journal`, `<id>.2.journal` and on, whichever are missing, the one that `whose` says is
+/// that level's; else the first that cannot be read, which may be its own and
+/// whose opening is refused, so that what it holds is not passed by; else the first free name.
+/// One that says no level is kept. A copy of a level, which has its asset ID, has a journal of its
+/// own so.
 pub(crate) fn journal_in(
     directory: &Path,
     id: &str,
     whole: &Path,
     whose: impl Fn(&Path) -> Whose,
-) -> PathBuf {
-    let whole = whole.display().to_string();
+) -> Found {
     let candidate = |count: u32| match count {
         1 => directory.join(format!("{id}.journal")),
         _ => directory.join(format!("{id}.{count}.journal")),
     };
-    let mut later = None;
-    for journal in (1..).map(candidate) {
-        if fs::symlink_metadata(&journal).is_err() {
-            return later.unwrap_or(journal);
+    let number = |name: &str| {
+        let number = name.strip_prefix(id)?.strip_suffix(".journal")?;
+        match number.strip_prefix('.') {
+            None => number.is_empty().then_some(1),
+            Some(number) => number.parse::<u32>().ok().filter(|&number| number > 1),
         }
+    };
+    let entries = fs::read_dir(directory).into_iter().flatten().flatten();
+    let mut numbers: Vec<u32> = entries
+        .filter_map(|entry| number(entry.file_name().to_str()?))
+        .collect();
+    numbers.sort_unstable();
+    let shown = whole.display().to_string();
+    let (mut own, mut unreadable, mut of_moved) = (None, None, Vec::new());
+    for journal in numbers.iter().map(|&number| candidate(number)) {
         match whose(&journal) {
-            Whose::Level(level) if level == whole => return journal,
-            Whose::Later if later.is_none() => later = Some(journal),
+            Whose::Level(level) if level == shown => {
+                own.get_or_insert(journal);
+            }
+            Whose::Level(level) if journal::may_be_of(&level, whole) => {
+                of_moved.push((level, journal));
+            }
+            Whose::Unreadable => {
+                unreadable.get_or_insert(journal);
+            }
             _ => {}
         }
     }
-    unreachable!("a journal's name is free past every journal")
+    let free = || {
+        let mut names = (1..).map(candidate);
+        let free = names.find(|name| fs::symlink_metadata(name).is_err());
+        free.expect("a name is free past every journal")
+    };
+    Found {
+        journal: own.or(unreadable).unwrap_or_else(free),
+        of_moved,
+    }
 }
 
 /// Who made `step`, and who undid it or did it again last, as the development channel says it: its
@@ -2066,9 +2122,20 @@ impl Simulation for Session {
                 let first = fs::symlink_metadata(file).is_err();
                 match recent::read(file) {
                     Ok(levels) => self.shared.borrow_mut().recent = levels,
-                    Err(error) => {
-                        tracing::warn!(file = %file.display(), %error, "the recent levels cannot be read");
-                    }
+                    // Not written over: set aside, or left as it is.
+                    Err(error) => match slime_files::set_aside(file, "unreadable") {
+                        Ok(aside) => tracing::warn!(
+                            file = %file.display(), %error, aside = %aside.display(),
+                            "the recent levels cannot be read, and are set aside"
+                        ),
+                        Err(_) => {
+                            tracing::warn!(
+                                file = %file.display(), %error,
+                                "the recent levels cannot be read, and are not kept"
+                            );
+                            self.recent = None;
+                        }
+                    },
                 }
                 first
             }
@@ -2850,6 +2917,64 @@ mod tests {
         drop(session);
         // Nothing unwritten: the level opens from its file, its journal anew.
         let (mut host, mut session) = yard.start(&[]).expect("started again");
+        assert_eq!(done(&mut host, &mut session), (Vec::new(), 0));
+    }
+
+    /// The project's folder is moved or renamed after a crash: the journal, found by the level's ID,
+    /// names a file that is no longer there.
+    #[test]
+    fn the_steps_of_a_level_moved_since_are_told_of_and_brought_back_when_asked() {
+        let old = Yard::new("before the move");
+        let arguments = |yard: &Yard| -> Vec<OsString> {
+            vec![
+                "--journal".into(),
+                yard.journal_in_journals().into_os_string(),
+            ]
+        };
+        let (mut host, mut session) = old.start_with(Vec::new()).expect("started");
+        let text = "[SetProperty]\nentity = \"yard/well\"\ncomponent = \"Name\"\npath = \"0\"\nvalue = \"old well\"\n";
+        step(&mut host, &mut session, "Rename", text);
+        host.stop(&mut session);
+        drop(session);
+        let new = Yard {
+            directory: old.directory.with_extension("moved"),
+        };
+        let _ = fs::remove_dir_all(&new.directory);
+        let whole = level::whole(&old.directory.join("yard.scene"));
+        fs::rename(&old.directory, &new.directory).expect("moved");
+        let kept = fs::read_to_string(new.journal_in_journals()).expect("the journal");
+
+        let (mut host, mut session) = new.start_with(Vec::new()).expect("opened from its file");
+        assert_eq!(done(&mut host, &mut session), (Vec::new(), 0));
+        let told = |session: &Session| {
+            let shared = session.shared.borrow();
+            let mut notices = shared.notices.iter();
+            notices.any(|notice| {
+                let named = notice.text.contains(&whole.display().to_string());
+                notice.failure && named && notice.text.contains("--journal")
+            })
+        };
+        assert!(told(&session));
+        drop(session);
+        let journal = fs::read_to_string(new.journal_in_journals()).expect("the journal");
+        assert_eq!(journal, kept, "left as it was");
+
+        let (mut host, mut session) = new.start_with(arguments(&new)).expect("brought back");
+        assert_eq!(
+            done(&mut host, &mut session),
+            (vec!["Rename".to_owned()], 1)
+        );
+        drop(session);
+        // It is this level's from then on: found without being named.
+        let (mut host, mut session) = new.start_with(Vec::new()).expect("found");
+        assert!(!told(&session));
+        assert_eq!(
+            done(&mut host, &mut session),
+            (vec!["Rename".to_owned()], 1)
+        );
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        drop(session);
+        let (mut host, mut session) = new.start_with(Vec::new()).expect("saved");
         assert_eq!(done(&mut host, &mut session), (Vec::new(), 0));
     }
 
@@ -3888,29 +4013,47 @@ mod tests {
         fs::create_dir_all(&directory).expect("a directory");
         // A journal here holds the level it names, or `later`.
         let level_of = |journal: &Path| match fs::read_to_string(journal) {
-            Ok(text) if text == "later" => Whose::Later,
+            Ok(text) if text == "later" => Whose::Unreadable,
             Ok(text) => Whose::Level(text),
             Err(_) => Whose::Unknown,
         };
-        let (a, b, c) = (
-            Path::new("/levels/a/yard.scene"),
-            Path::new("/levels/b/yard.scene"),
-            Path::new("/levels/c/yard.scene"),
-        );
-        let first = journal_in(&directory, "id", a, level_of);
+        let copies = ["a", "b", "c"].map(|copy| directory.join(copy).join("yard.scene"));
+        for copy in &copies {
+            fs::create_dir_all(copy.parent().expect("its folder")).expect("a directory");
+            fs::write(copy, "").expect("written");
+        }
+        let [a, b, c] = &copies;
+        let journal_of = |level: &Path| {
+            let found = journal_in(&directory, "id", level, level_of);
+            assert_eq!(found.of_moved, []);
+            found.journal
+        };
+        let first = journal_of(a);
         assert_eq!(first, directory.join("id.journal"));
-        fs::write(&first, "/levels/a/yard.scene").expect("the journal of a");
-        assert_eq!(journal_in(&directory, "id", a, level_of), first);
-        let second = journal_in(&directory, "id", b, level_of);
+        fs::write(&first, a.display().to_string()).expect("the journal of a");
+        assert_eq!(journal_of(a), first);
+        let second = journal_of(b);
         assert_eq!(second, directory.join("id.2.journal"));
-        fs::write(&second, "/levels/b/yard.scene").expect("the journal of b");
-        assert_eq!(journal_in(&directory, "id", b, level_of), second);
+        fs::write(&second, b.display().to_string()).expect("the journal of b");
+        assert_eq!(journal_of(b), second);
+        // Set aside or deleted, the first leaves its name free, and b's is still b's.
+        fs::remove_file(&first).expect("removed");
+        assert_eq!(journal_of(b), second);
+        assert_eq!(journal_of(c), first);
+        // A copy no longer there may be this level, moved.
+        fs::write(&first, "/levels/gone/yard.scene").expect("the journal of one gone");
+        let found = journal_in(&directory, "id", c, level_of);
+        assert_eq!(found.journal, directory.join("id.3.journal"));
+        assert_eq!(
+            found.of_moved,
+            [("/levels/gone/yard.scene".to_owned(), first.clone())]
+        );
         // A later editor wrote a's journal anew: b still finds its own past it; a level without a
         // journal is given the later one, whose opening refuses it, rather than a name that would
         // pass it by.
         fs::write(&first, "later").expect("a later journal");
-        assert_eq!(journal_in(&directory, "id", b, level_of), second);
-        assert_eq!(journal_in(&directory, "id", c, level_of), first);
+        assert_eq!(journal_of(b), second);
+        assert_eq!(journal_of(c), first);
         fs::remove_dir_all(&directory).expect("removed");
     }
 }

@@ -547,8 +547,16 @@ struct Start {
     version: u64,
 }
 
-/// `journal`, whose entries this editor read, as a journal of this editor's version: as it is if it
-/// is one; one of version 1 or 2, of the level whose asset ID is `scene`, under the version's line,
+/// Whether the journal of the level's file `kept`, as it names it, may be that of the level `whole`: it
+/// is its own, or that file is no longer there, as after its folder was moved or renamed. A folder
+/// that cannot be looked into says nothing.
+pub(crate) fn may_be_of(kept: &str, whole: &Path) -> bool {
+    kept == whole.display().to_string() || matches!(fs::exists(kept), Ok(false))
+}
+
+/// `journal`, whose entries this editor read, as a journal of this editor's version and of the level
+/// `whole`: as it is if it is one; that of a file moved since, under its name now;
+/// one of version 1 or 2, of the level whose asset ID is `scene`, under the version's line,
 /// its level's text in an entry of its own, the entries after it as they were: those of version 1
 /// of unknown authors, as nothing in them says otherwise.
 ///
@@ -559,11 +567,9 @@ pub(crate) fn of_this_version(
     world: &World,
     journal: &str,
     scene: AssetId,
+    whole: &Path,
 ) -> Result<String, EditError> {
     let start = start_of(journal)?;
-    if start.version == Editor::JOURNAL_VERSION {
-        return Ok(journal.to_owned());
-    }
     let rest = &journal[start.at..];
     let end = end_of_first(rest);
     let mut entries = entries(world, &journal[..start.at + end])?.into_iter();
@@ -580,10 +586,18 @@ pub(crate) fn of_this_version(
             "it does not start with the level's entry, `# level`".to_owned(),
         ));
     };
-    for file in &mut files {
-        file.scene = Some(scene);
+    let whole = whole.display().to_string();
+    if start.version == Editor::JOURNAL_VERSION {
+        if file == whole {
+            return Ok(journal.to_owned());
+        }
+    } else {
+        for file in &mut files {
+            file.scene = Some(scene);
+        }
     }
-    Ok(start_with(world, &key, &file, &files)? + &rest[end..])
+    // The entries after it name the files by their paths then, which those of the first give.
+    Ok(start_with(world, &key, &whole, &files)? + &rest[end..])
 }
 
 /// Where the first entry of `entries` ends: at the line that names the next one.

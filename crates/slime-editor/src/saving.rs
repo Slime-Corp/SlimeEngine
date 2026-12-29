@@ -9,9 +9,9 @@
 //! cannot be ended: [`give_up`] puts back what each file held.
 //!
 //! The record is text: the version of its format and how many files it holds, then for each file an
-//! entry, `# file`, that names it, and one for each of its texts, `# before` and `# after`. Each
-//! entry is a document of its own, since one that held every text would pass a document's limits,
-//! which each file is within.
+//! entry, `# file`, that names it, and those of its texts, `# before` and `# after`, a long one in
+//! several entries that follow each other. Each entry is a document of its own, since one that held
+//! every text would pass a document's limits, which each file is within.
 
 use std::fs;
 use std::io;
@@ -21,10 +21,18 @@ use slime_reflect::Reflect;
 use slime_serialize::Mode;
 
 use crate::editor::EditError;
-use crate::level::{directory_of, holds, within, write_over};
+use crate::level::{MAX_FILE, directory_of, holds, within, write_over};
 
 /// The version of the record's format, its first key.
-const VERSION: u64 = 1;
+///
+/// Version 1 gave each text in one entry, which a file near the most that a document holds passed,
+/// its quotes and its line breaks escaped: version 2 cuts it in [`PIECE`]s, an entry each, read one
+/// after the other.
+const VERSION: u64 = 2;
+
+/// The most bytes of a text in an entry: far within a document's limits, were each of them escaped,
+/// or counted as a value.
+const PIECE: usize = slime_serialize::MAX_VALUES / 2;
 
 /// Why a file that another program writes while a save is made is not written over.
 pub(crate) const CHANGED_MEANWHILE: &str = "another program changed it during the save";
@@ -318,7 +326,7 @@ fn carry_out(
     if finished.waiting.is_empty() {
         let forgotten = guard(Operation::Forget(record)).and_then(|()| forget(record));
         if let Err(error) = forgotten
-            && !matches!(text_of(record), Ok(None))
+            && fs::symlink_metadata(record).is_ok()
         {
             finished
                 .waiting
@@ -346,8 +354,12 @@ fn record_of(record: &Path, changes: &[Change]) -> io::Result<String> {
         file_of_level(record, &path).map_err(io::Error::other)?;
         written += &entry("file", &File { path })?;
         for (name, text) in [("before", &change.before), ("after", &change.after)] {
-            if let Some(text) = text {
-                written += &entry(name, &Text { text: text.clone() })?;
+            let mut left = text.as_deref();
+            while let Some(text) = left {
+                let (piece, rest) = text.split_at(text.floor_char_boundary(PIECE));
+                let text = piece.to_owned();
+                written += &entry(name, &Text { text })?;
+                left = Some(rest).filter(|rest| !rest.is_empty());
             }
         }
     }
@@ -379,7 +391,7 @@ fn changes_of(record: &Path, text: &str) -> Result<Vec<Change>, String> {
              the level with the editor that wrote it"
         ));
     }
-    if version != VERSION {
+    if version == 0 {
         return Err(unread(&format_args!("it is of version {version}")));
     }
     let (Start { files, .. }, _) =
@@ -410,7 +422,7 @@ fn changes_of(record: &Path, text: &str) -> Result<Vec<Change>, String> {
         };
         let (Text { text }, _) =
             slime_serialize::read_as(body, Mode::Strict).map_err(|error| unread(&error))?;
-        *place = Some(text);
+        place.get_or_insert_default().push_str(&text);
     }
     if changes.len() as u64 != files {
         return Err(unread(&format_args!(
@@ -438,7 +450,8 @@ fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
 /// that is a link out of it is not read.
 fn text_of_record(record: &Path) -> Result<Option<String>, EditError> {
     if holds(directory_of(record), record) {
-        return text_of(record);
+        // As long as the files that it holds, whose number nothing bounds.
+        return text_within(record, u64::MAX);
     }
     Err(EditError::Record {
         record: record.to_owned(),
@@ -463,9 +476,14 @@ fn from_beside(beside: &Path, file: &Path) -> io::Result<String> {
     Ok(parts.join("/"))
 }
 
-/// The text of the file `path`; none if it is not there.
+/// The text of the file `path`, of a level; none if it is not there.
 pub(crate) fn text_of(path: &Path) -> Result<Option<String>, EditError> {
-    match fs::read_to_string(path) {
+    text_within(path, MAX_FILE)
+}
+
+/// The text of the file `path`, `most` bytes at most; none if it is not there.
+fn text_within(path: &Path, most: u64) -> Result<Option<String>, EditError> {
+    match slime_files::read_text(path, most) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(EditError::Io {
@@ -703,8 +721,8 @@ mod tests {
             (String::new(), "does not read"),
             ("not a record".to_owned(), "does not read"),
             (
-                "version = 2\nmore = []\n".to_owned(),
-                "version 2, later than 1",
+                "version = 3\nmore = []\n".to_owned(),
+                "version 3, later than 2",
             ),
             ("version = 0\nfiles = 0\n".to_owned(), "does not read"),
             ("version = 1\nmore = []\n".to_owned(), "does not read"),
@@ -725,6 +743,49 @@ mod tests {
             assert_eq!(fs::read_to_string(level.record()).expect("left"), text);
         }
         assert_eq!(level.held(), (true, false));
+    }
+
+    /// A text of nothing but quotes and line breaks, each escaped in the record, as long as a file of a
+    /// level may be, and one with letters of several bytes where it is cut.
+    #[test]
+    fn a_save_of_the_longest_files_is_made() {
+        let level = Level::new("longest");
+        let longest = "\"\n".repeat(slime_serialize::MAX_SIZE / 2);
+        let letters = format!("a{}", "é".repeat(PIECE));
+        let changes: Vec<Change> = [("yard.scene", longest), ("parts/north.scene", letters)]
+            .map(|(file, after)| {
+                let file = level.directory.join(file);
+                let before = fs::read_to_string(&file).expect("there");
+                Change {
+                    file,
+                    before: Some(before),
+                    after: Some(after),
+                }
+            })
+            .to_vec();
+        save(&level.file(), &changes, &mut stopped_after(1)).expect("the record alone");
+        let ended = finish(&level.file(), &mut free).expect("finished");
+        assert_eq!((ended.changed.len(), ended.waiting.len()), (2, 0));
+        for Change { file, after, .. } in &changes {
+            assert!(text_of(file).expect("read") == *after, "{}", file.display());
+        }
+    }
+
+    /// What the editor wrote before texts were cut.
+    #[test]
+    fn a_record_of_version_1_is_finished() {
+        let level = Level::new("version-1");
+        let yard = fs::read_to_string(level.file()).expect("there");
+        let record = format!(
+            "version = 1\nfiles = 2\n# file\npath = \"yard.scene\"\n# before\ntext = {yard:?}\n\
+             # after\ntext = \"after\\n\"\n# file\npath = \"new.scene\"\n# after\ntext = \"\"\n"
+        );
+        fs::write(level.record(), record).expect("written");
+        finish(&level.file(), &mut free).expect("finished");
+        assert_eq!(fs::read_to_string(level.file()).expect("there"), "after\n");
+        let new = level.directory.join("new.scene");
+        assert_eq!(fs::read_to_string(new).expect("made"), "");
+        assert!(!level.record().exists());
     }
 
     /// The files of a level that each pass half of what a document holds: one record of one document
