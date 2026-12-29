@@ -3,7 +3,7 @@
 # not use Nix. ADR-0003 explains the policy; bump it on purpose, together with `rust-version` in
 # Cargo.toml.
 [toolchain]
-channel = "1.100.0"
+channel = "1.101.0"
 components = ["clippy", "rustfmt", "rust-src", "rust-analyzer"]
 # The Windows standard library, so that Linux checks also compile the code for Windows
 # (ADR-0015). On Windows, it is the native target.
