@@ -4624,6 +4624,22 @@ mod tests {
             .expect("the stub game runs");
     }
 
+    /// Stopped while it starts, the game is told as stopped, which is no failure.
+    #[test]
+    fn a_stop_while_the_game_starts_is_told_as_one() {
+        let mut yard = Yard::playing("stopped as it starts", Some(stub_command), None);
+        fs::write(yard.directory.join("cooked").join("slow"), "").expect("written");
+        run(&mut yard, "play.start");
+        run(&mut yard, "play.stop");
+        until(&mut yard, "the slow game stops", |yard| {
+            yard.shared.borrow().play == Playing::Stopped
+        });
+        yard.frame();
+        let meaning = yard.model.ui.meaning();
+        let failed = |name: &str| name.contains("did not start");
+        assert!(!meaning.iter().any(|each| failed(&each.name)));
+    }
+
     /// This test program, as the stub game on the cooked data that Play gives.
     fn stub_command(played: &crate::Played<'_>) -> std::process::Command {
         let mut command =

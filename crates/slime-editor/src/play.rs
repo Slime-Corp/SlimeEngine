@@ -5,10 +5,10 @@
 //! answer, hangs or crashes never holds the editor's window, and a game that does not stop when
 //! asked is killed.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -715,11 +715,24 @@ fn start(
         .env(slime_world::PLAY_SCENES_ENV_VAR, directory)
         .stderr(Stdio::piped());
     no_console(&mut command);
-    let mut launched =
-        launch_unless(&mut command, START_TIMEOUT, stopped).map_err(|error| Event::Ended {
-            how: format!("the game did not start: {error}"),
-            cleanly: false,
-        })?;
+    // Asked once more, `stopped` would not say again the stop that it took.
+    let given_up = Cell::new(false);
+    let stopped = || {
+        given_up.set(given_up.get() || stopped());
+        given_up.get()
+    };
+    let mut launched = launch_unless(&mut command, START_TIMEOUT, stopped).map_err(|error| {
+        // Given up as the person asked, which is no failure.
+        let cleanly = given_up.get();
+        Event::Ended {
+            how: if cleanly {
+                "Play was stopped while the game started".to_owned()
+            } else {
+                format!("the game did not start: {error}")
+            },
+            cleanly,
+        }
+    })?;
     if let Some(stderr) = launched.child.stderr.take() {
         let tell = tell.clone();
         let _ = thread::Builder::new()
@@ -839,12 +852,40 @@ fn end(process: &Process, verb: &str, wait: Duration, killed: impl Fn() -> Event
     }
 }
 
+/// The most bytes of one line of a program's that the editor keeps.
+const LINE_MOST: u64 = 64 * 1024;
+
+/// The lines of `output`, a program's, until it closes it: its bytes that are not UTF-8 replaced,
+/// since a driver or a library may write them, and a line past [`LINE_MOST`] cut there.
+fn lines_of(output: impl Read) -> impl Iterator<Item = String> {
+    let mut output = BufReader::new(output);
+    std::iter::from_fn(move || {
+        let mut line = Vec::new();
+        let read = (&mut output)
+            .take(LINE_MOST)
+            .read_until(b'\n', &mut line)
+            .ok()?;
+        if read == 0 {
+            return None;
+        }
+        if line.last() == Some(&b'\n') {
+            line.pop();
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+        } else if read as u64 == LINE_MOST {
+            output.skip_until(b'\n').ok()?;
+        }
+        Some(String::from_utf8_lossy(&line).into_owned())
+    })
+}
+
 /// Tells the lines that the game writes to its standard error, its log, in batches of those that
 /// come together, until it closes it.
 fn read_log(stderr: impl std::io::Read + Send + 'static, tell: &impl Fn(Event)) {
     let (lines, batch) = mpsc::channel::<String>();
     let reader = thread::spawn(move || {
-        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+        for line in lines_of(stderr) {
             if lines.send(line).is_err() {
                 return;
             }
@@ -900,8 +941,7 @@ impl Cargo {
         no_console(&mut command);
         let (since, started) = (SystemTime::now(), Instant::now());
         let mut child = command.spawn()?;
-        let stdout = child.stdout.take().map(BufReader::new);
-        let stderr = child.stderr.take().map(BufReader::new);
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         // The build's end is posted once both outputs closed, by the reader that sees the last
         // close, so that waiting for the readers then never blocks Play's thread.
         let open = Arc::new(AtomicUsize::new(2));
@@ -917,11 +957,7 @@ impl Cargo {
             let (sender, open) = (sender.clone(), Arc::clone(&open));
             thread::spawn(move || {
                 let program = stdout.and_then(|stdout| {
-                    stdout
-                        .lines()
-                        .map_while(Result::ok)
-                        .filter_map(|line| executable(&line))
-                        .last()
+                    lines_of(stdout).filter_map(|line| executable(&line)).last()
                 });
                 closed(&sender, &open);
                 program
@@ -930,9 +966,7 @@ impl Cargo {
         let errors = {
             let sender = sender.clone();
             thread::spawn(move || {
-                let errors = stderr.map_or_else(Vec::new, |stderr| {
-                    stderr.lines().map_while(Result::ok).collect()
-                });
+                let errors = stderr.map_or_else(Vec::new, |stderr| lines_of(stderr).collect());
                 closed(&sender, &open);
                 errors
             })
@@ -1115,6 +1149,17 @@ mod tests {
             pending.borrow().is_empty(),
             "the steps that the level holds dropped"
         );
+    }
+
+    /// A driver or a library may write to the game's standard error what is not text, or without end:
+    /// the console goes on, and the game never waits for a pipe that nobody reads.
+    #[test]
+    fn a_program_s_lines_go_on_past_one_that_is_no_text_or_too_long() {
+        let long = vec![b'x'; 3 * LINE_MOST as usize];
+        let written = [b"one\r\n\xff!\n\n".as_slice(), &long, b"\nthree\nlast"].concat();
+        let lines: Vec<String> = lines_of(&written[..]).collect();
+        let cut = "x".repeat(LINE_MOST as usize);
+        assert_eq!(lines, ["one", "\u{fffd}!", "", &cut, "three", "last"]);
     }
 
     #[test]
