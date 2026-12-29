@@ -139,6 +139,8 @@ pub struct Hierarchy {
     searched: (Tick, Tick),
     /// An entity whose row is to show at the next build, its ancestors unfolded.
     reveal: Option<Entity>,
+    /// Where the last row selected stood, from which the arrows go on once its entity is gone.
+    stood: Option<usize>,
     /// The row last clicked, from which Shift and a click select.
     anchor: Option<Entity>,
     /// The entity whose row holds a field of its name, while it is renamed.
@@ -311,6 +313,9 @@ impl Hierarchy {
         if self.shown.as_ref() != Some(&shown) {
             self.rows_revision += 1;
             self.shown = Some(shown);
+        }
+        if let Some(&entity) = selection.last() {
+            self.stood = self.index_of(entity).or(self.stood);
         }
         let mut built = None;
         ui.build(list, self.rows_revision, |children| {
@@ -622,15 +627,17 @@ impl Hierarchy {
         let current = selection.last().copied();
         let at = current.and_then(|entity| self.index_of(entity));
         let chosen = match operation {
-            Operation::HierarchyPrevious => match at {
-                Some(at) => at.checked_sub(1),
-                None => self.rows.len().checked_sub(1),
-            }
-            .map(|index| self.rows[index].entity),
-            Operation::HierarchyNext => at
-                .map_or(Some(0), |at| (at + 1 < self.rows.len()).then_some(at + 1))
-                .filter(|&index| index < self.rows.len())
+            // Nothing selected, as after a deletion: from where the last one stood, on the row that
+            // took its place, else from an end.
+            Operation::HierarchyPrevious => at
+                .or(self.stood.map(|stood| stood.min(self.rows.len())))
+                .map_or(self.rows.len().checked_sub(1), |at| at.checked_sub(1))
                 .map(|index| self.rows[index].entity),
+            Operation::HierarchyNext => {
+                let last = self.rows.len().saturating_sub(1);
+                let next = at.map_or(self.stood.unwrap_or(0).min(last), |at| at + 1);
+                self.rows.get(next).map(|row| row.entity)
+            }
             Operation::HierarchyFold => {
                 let entity = current?;
                 if self.open.remove(&entity) && self.has_children(entity) {

@@ -235,6 +235,41 @@ fn every_button_shows_the_keyboards_focus_by_its_border() {
     }
 }
 
+/// The border between two panels, which the arrows move once it has the focus.
+#[test]
+fn a_splitter_shows_the_keyboards_focus() {
+    let mut fonts = Fonts::new();
+    look::register_fonts(&mut fonts);
+    let mut ui = Ui::new(fonts);
+    ui.set_style(
+        &[look::style_sheet()],
+        &look::themes(Colors::Dark, Density::Comfortable),
+    )
+    .expect("the look's documents are valid");
+    ui.set_preferences(Preferences {
+        reduced_motion: true,
+        ..Preferences::default()
+    });
+    let size = TargetSize::new([800, 600], 1.0).expect("a size");
+    ui.set_target_size(TargetId::MAIN, size);
+    let root = ui.add_root("main", RootSettings::on(TargetId::MAIN), |s| s);
+    let mut splitter = None;
+    ui.build(root, 0, |children| {
+        children.add("split", Element::container(), |split| {
+            split.add("first", Element::container(), |_| {});
+            splitter = Some(split.add("splitter", Element::splitter(true, 0.5), |_| {}));
+            split.add("second", Element::container(), |_| {});
+        });
+    });
+    ui.frame(TargetId::MAIN);
+    let splitter = splitter.expect("built");
+    let background = |ui: &Ui| ui.style(splitter).expect("styled").paint.background;
+    let before = background(&ui);
+    ui.set_focus(Some(splitter));
+    ui.frame(TargetId::MAIN);
+    assert_ne!(background(&ui), before);
+}
+
 #[test]
 fn a_chosen_tab_takes_the_panels_color_and_the_others_a_quieter_text() {
     let themes = look::themes(Colors::Dark, Density::Comfortable);

@@ -1719,7 +1719,12 @@ impl Model {
                     .named("status");
                 children.add("status", line, |line| {
                     for (key, text) in status {
-                        let label = Element::label(text);
+                        let mut label = Element::label(text);
+                        // A reader says a save, and steps proposed; the row or the figures that
+                        // the person moves on say the rest.
+                        if matches!(key, "unwritten" | "proposals") {
+                            label = label.role(Role::Status);
+                        }
                         line.add(key, label, |_| {});
                     }
                 });
@@ -1920,11 +1925,15 @@ impl Model {
                 let label = label.as_str();
                 let by = step.and_then(ShownStep::by);
                 let by = by.as_deref();
-                let row = match by {
-                    None => Element::button(label),
-                    // One name for a screen reader, which the two texts show.
-                    Some(by) => Element::button("").named(format!("{label}, by {by}")),
-                };
+                // One name for a screen reader, of what the row's texts and its dimmed look show.
+                let mut name = label.to_owned();
+                if let Some(by) = by {
+                    name += &format!(", by {by}");
+                }
+                if undone {
+                    name += ", undone";
+                }
+                let row = Element::button(if by.is_none() { label } else { "" }).named(name);
                 let steps_done = Value::Whole(i64::try_from(count).unwrap_or(i64::MAX));
                 let go = Operation::EditGoToStep.call_with([steps_done]);
                 let mut row = row.class("row").runs(go);
@@ -2163,7 +2172,7 @@ fn play_toolbar(
             BuildMark::BuiltAgain => Some("Built again"),
         };
         if let Some(said) = said {
-            bar.add("build", Element::label(said), |_| {});
+            bar.add("build", Element::label(said).role(Role::Status), |_| {});
         }
     });
     speeds
@@ -5405,6 +5414,23 @@ mod tests {
         click(&mut yard, well);
         yard.frame();
         assert_eq!(selected(&yard), ["well"]);
+        // Deleted: the arrows go on from where it stood, on the row that took its place, not from
+        // the first. An undo brings it back.
+        for key in [NamedKey::Delete, NamedKey::ArrowDown] {
+            yard.key(Key::Named(key), false);
+            for _ in 0..3 {
+                yard.frame();
+            }
+        }
+        assert_eq!(selected(&yard), ["lamp"]);
+        yard.key(Key::Character("z".to_owned()), true);
+        yard.frame();
+        yard.key(Key::Character("z".to_owned()), false);
+        yard.frame();
+        let well = row(&yard, "well");
+        click(&mut yard, well);
+        yard.frame();
+        assert_eq!(selected(&yard), ["well"]);
         // The arrow, the row's focus taking it; the focus follows the selection. The key's
         // operation runs at the window's next frame, and the selection that it asks at the next.
         yard.key(Key::Named(NamedKey::ArrowDown), false);
@@ -5416,7 +5442,7 @@ mod tests {
         // Another shortcut, the row holding the focus: through to the window.
         yard.key(Key::Character("z".to_owned()), true);
         yard.frame();
-        assert_eq!(yard.history().1, ["Grow"], "undone");
+        assert_eq!(yard.history().1, ["Grow", "Delete"], "undone");
         yard.key(Key::Character("z".to_owned()), false);
         yard.frame();
         // F2, then a click elsewhere: the rename given up, the focus left where the click put it.
