@@ -787,13 +787,15 @@ impl GltfFile {
             if before == 0 {
                 warnings.append(&mut told);
             }
+            let components = components(&named(node.name(), "node", node.index()), &typed)?;
             walk.bytes = walk
                 .bytes
                 .saturating_add(size_of::<SceneNode>() + size_of_val(meshes))
                 .saturating_add(node.name().map_or(0, str::len))
                 // As written, each scene reading them again, then as the scene holds them.
                 .saturating_add(node.extras().as_ref().map_or(0, |raw| raw.get().len()))
-                .saturating_add(extras.iter().map(bytes_of).sum());
+                .saturating_add(extras.iter().map(bytes_of).sum())
+                .saturating_add(components.len());
             if walk.bytes > MAX_FILE_SCENES {
                 return refuse(format!(
                     "the file's scenes, up to {name}, take more than {MAX_FILE_SCENES} bytes, the \
@@ -801,8 +803,6 @@ impl GltfFile {
                      custom properties"
                 ));
             }
-            let components = components(&named(node.name(), "node", node.index()), &typed)?;
-            walk.bytes = walk.bytes.saturating_add(components.len());
             let index = u32::try_from(nodes.len()).expect("fewer than 4 billion nodes");
             nodes.push(SceneNode {
                 name: node.name().unwrap_or_default().to_owned(),
