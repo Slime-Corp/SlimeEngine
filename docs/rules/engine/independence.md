@@ -1,0 +1,71 @@
+# What the engine writes itself, and what proves it
+
+Concerns: `Cargo.toml`, `deny.toml`, `docs/dependencies.md`, `crates/slime-assets`, `crates/slime-cook`, `crates/slime-serialize`, `crates/slime-gfx`, `crates/slime-platform`
+
+Which parts of a game engine SlimeEngine writes, which it takes from uwui or keeps for good, and what a part of its own must prove. The owner's
+choice of 2026-12-29: independence, with the highest bar, as for
+[uwui](https://github.com/Slime-Corp/uwui/blob/d23a63001c1dc70536384e9de3b510f62b5a0a20/docs/rules/independence.md), whose rule holds here but for what this page
+changes. The order and the sizes are in [the roadmap](../../ROADMAP.md#the-engines-own-parts); when a new dependency may enter, on
+[its page](dependencies.md#a-new-dependency).
+
+A *part* is what one library does today, or would do for a system to come.
+
+- **A library in use stays until the engine's part has proved itself, whatever the date (owner).** Nothing below forbids its new versions. One not in use yet never enters
+  in the place of what the engine is to write.
+
+## Not built yet
+
+### The boundary
+
+- **One rule for the three programs (owner):** a game as it ships, the editor, and the cooker, `slime-cook`, which turns sources into what a game loads. Refused: the game
+  alone, which left the cooker's formats to others; and everything without exception.
+- **The engine writes (owner):**
+  - *mathematics*: vectors, rotations and transforms, in glam's place, with [the simulation's functions](tasks.md#the-same-bits-on-every-system);
+  - *physics*, [on its own page](physics.md);
+  - *formats*: the reading of TOML and glTF, the writing of KTX2, the identifiers of assets, the compression of textures, and tangents, computed as MikkTSpace does,
+    the method that tools bake normal textures with;
+  - *sound*: the mixer, sounds placed around the head, rooms, and the output to the system's devices;
+  - *animation* whole, the compression of clips and the reading of BVH included;
+  - *gamepads*, wheels and their forces; *paths* for characters; *the network's* messages between a game's machines.
+- **It takes from uwui:** windows and what comes with them ([how](following.md#one-windowing-layer-for-both)), JSON, the log, errors, signals, base64, BLAKE3, randomness,
+  PNG and JPEG, the names of Vulkan's, Direct3D's and the systems' functions.
+- **It keeps for good (owner),** because its own would lower the quality:
+  - *cryptography*, TLS included: a fault there is grave and shows nothing, and those who know it advise against writing one's own;
+  - *the reading of FBX*, by ufbx, in the cooker alone: the format has no specification, and ufbx is tried on thousands of files that nobody else holds;
+  - *the decoding of video*: some 240,000 lines of assembly in dav1d, AV1's. Which codec, a library's or the system's, is chosen at Stage 9b;
+  - *Opus*, if a compressed sound asks for it: no official test judges its encoder, tuned for years;
+  - *compilers of shaders*, naga and DXC, as tools that enter [no shipped game](gpu-layer.md#not-built-yet);
+  - *optional crates of vendors, stores and anti-cheats*;
+  - *what the tools for agents use*: rmcp and tokio; serde and schemars until uwui's JSON serves the development channel. No shipped game holds them;
+  - *the systems' own libraries*, `libc`, `raw-window-handle`, the data of standards and of measured heads for sound.
+- **Decided when their stage is planned:** the machine that runs scripts, OpenUSD, Alembic, OpenEXR, and whatever else the roadmap brings. The question is then this page's: written, taken from uwui, or
+  kept because ours would be worse.
+- **A part that another project of the owner's can use is born in uwui's repository,** in a crate that depends on nothing else there, under MIT OR Apache-2.0. The first
+  that needs it writes it. SlimeEngine is likely first for the log with its spans of time, for gamepads and for the output of sound.
+- **The data layer may name such a crate,** which brings neither uwui's core, nor a window, nor the GPU: the log and errors are used there. The check of `scripts/check.sh`, which refuses every
+  crate of uwui's there, then lists those allowed, one by one.
+- **No type of a library to be replaced crosses a crate's public API.** glam's do today, through `slime-render` and `slime-world`: hence mathematics first.
+
+### The proof
+
+uwui's conditions hold: official tests, comparison on real files, figures at least as good, hostile input; never two ways in the product; the replaced library kept as a reference
+in a workspace apart with its own `Cargo.lock`. What an engine changes:
+
+- **The specification judges, never the replaced library alone,** whose faults would pass for the rule:
+
+  | Part | Judge |
+  |---|---|
+  | glTF | Khronos's validator and sample files |
+  | TOML | the suite `toml-test`, version 1.1, which today's reader takes |
+  | Tangents | MikkTSpace's own code in C, bit for bit |
+  | Textures | a decoder true to Direct3D's specification, then quality at equal time beside the best free encoder |
+  | KTX2 | Khronos's validator |
+  | Physics | [four judges](physics.md#what-judges-it) |
+
+- **The same bits on Linux and Windows** for all that a simulation reads, by [hashes that CI compares](tasks.md#the-same-bits-on-every-system).
+- **The figures** are the [quality bar](../../quality-bar.md)'s, of a frame, a step, a load and cooking, on the owner's machine and on the Steam Deck. A part names the budget that it touches.
+- **The test games run (owner):** their images unchanged, a recorded run played again to the same hash.
+- **Readers of files are fuzzed,** once [M6c.Q4](../../plan/m6c.q4.md) has built what fuzzes; one written sooner is tried on files damaged on purpose.
+- **No stop at a cost (owner).** uwui's part stops at twice what its trial gave; here the work goes to its end. Its first two milestones still give the true cost and the figures beside the
+  library's, told to the owner. A library in use stays until the conditions are met.
+- **uwui's condition on screen readers** has no object here: the engine takes that from uwui.

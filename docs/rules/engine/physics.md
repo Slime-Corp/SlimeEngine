@@ -2,40 +2,46 @@
 
 Concerns: `docs/minutes-of-play.md`, `games/hunnawood`
 
-**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
-
-How bodies will fall, collide and carry each other: the library that the engine uses, what it writes itself, and what a
-game may ask. Nothing of it is built: today a game works out its own collisions. It comes in a crate of its own,
-`slime-physics`: first [the layer over the library](../../plan/m7.5a.md), M7.5a, then
-[physics in a game](../../plan/m7.6.md), M7.8.
+How bodies will fall, collide and carry each other: the engine's own library, `slime-physics`, what judges it, and what a
+game may ask. Nothing of it is built: today a game works out its own collisions. It is written in [five steps](../../plan/m7.5a.md),
+M7.5a, and enters games with [M7.8](../../plan/m7.8.md).
 
 ## Not built yet
 
 ### The library
 
-- **It is Jolt,** a physics library in C++, under the MIT licence, for every game, 2D ones included. A second one is never
-  kept beside it. ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
-- **`slime-physics` alone sees it,** through a thin layer of C++ of the engine's own, not a published binding. No type of
-  Jolt's leaves the crate, and no file holds its state. It runs on the engine's [pool of tasks](tasks.md). The crate's
-  `unsafe` code stays in that layer. ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
-- **Its version is exact, and holds two corrections:** rays lost far from the origin, and a result that could change from
-  run to run. That is commit `cdd8a157201f`, or the release that follows 5.7.0. Its sources are checked, and their licence
-  kept. ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
-- **There is one build of it:** positions in double precision, [the same bits on every
-  system](tasks.md#the-same-bits-on-every-system), the same options everywhere, and one floor of processor on x86-64, which
-  M7.5a names. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md),
-  [ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
-- **What the engine expects of physics is written as its own tests,** on `slime-physics`. They judge each new version of
-  Jolt, and would judge another library.
-  ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
+- **The engine writes it, from now on (owner, 2026-12-29),** for every game, 2D ones included. Refused: Jolt, a library in C++
+  chosen on 2026-12-25 ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md)), which was recommended again,
+  its large step to be measured once more; and Jolt first, ours later, since cars, walkers and blows would then be tuned twice.
+- **`slime-physics` holds it,** on the engine's mathematics and its [pool of tasks](tasks.md) alone: it knows neither the world, nor the
+  renderer. A server and a test run it.
+- **Positions are in double precision, and [the bits the same on every system](tasks.md#the-same-bits-on-every-system),** on one
+  thread as on sixteen. One floor of processor on x86-64, which M7.5a names.
+  ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
+- **Its state can be copied, put back and run on to the same bits,** contacts included. No file holds that state.
+  ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
+- **What no library tried can do is designed in from the first step:** a time, a pull and a "down" of a body's own, blows between bodies of
+  unlike times, walls shared with a second world and held once.
+- **Others' code may be read, and is not copied.** Jolt and Box3D are under the MIT licence: a method learnt there is named in a comment; a line
+  copied would keep its licence.
 
-### What the engine writes itself
+### What judges it
 
-- **What gives a game its character is the engine's own code, not Jolt's,** in the engine or in an official module, an
-  optional crate:
+No official suite of tests was found for physics. So, all four (owner):
+
+- **What calculation gives exactly:** a fall, a bounce, a slope, a spinning body whose axis turns, momentum and energy kept.
+- **The questions of [the trial of 2026-12-25](../../measurements.md#the-questions),** with its limits, those included that Jolt and Rapier missed.
+- **Jolt beside it, as a reference that enters no program:** the same scenes, in a workspace apart, for steadiness and for time. The
+  owner sees the figures at the end of each step.
+- **The faults that Jolt and others have corrected,** read in their notes and their issues, each made a test here: the rare cases that only
+  years of games find, the main risk of this choice.
+
+### What stands above it
+
+- **What gives a game its character is written above `slime-physics`,** in the engine or in an official module, an
+  optional crate, so that a game can change it:
   - the car, its tyres and its engine, on *rays*, lines cast to find what they meet;
   - the person who walks, by *casts*, shapes moved through the world to see what they would meet;
-  - [one body's own time and pull](time.md#faster-slower-alone), and blows between two bodies of unlike times;
   - zones;
   - the order in which contacts and answers are given;
   - what is saved of motion;
@@ -49,9 +55,8 @@ game may ask. Nothing of it is built: today a game works out its own collisions.
 
 ### What a game may ask
 
-- **A simulation uses the exact queries, and sorts their answers.** Jolt's search by boxes alone may give other answers
-  from one run to the next, not another order alone: the boxes widen as bodies move.
-  ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md))
+- **The same question gets the same answers in the same order,** from one run to the next and on every system. A search by boxes alone,
+  whose answers follow how the boxes were widened, is not offered to a simulation.
 - **Shapes that bodies strike can be made, changed and removed** while a game runs.
   ([ADR-0352](../../adr/0352-the-needs-that-no-stage-served-found-by-the-minutes-of-play.md))
 - **A game has the same count of bodies on every machine,** that of the lowest [hardware tier](tiers.md) it supports: no
@@ -65,13 +70,14 @@ game may ask. Nothing of it is built: today a game works out its own collisions.
 
 ### Its figures
 
-- **They are in the [quality bar](../../quality-bar.md#budgets).** M7.5a measures them again, and [may tighten one, never
-  loosen it](promises.md#every-system). The trial held the count of bodies of the handheld tier alone: what is still missed
-  is worked on, then put to the owner.
+- **They are in the [quality bar](../../quality-bar.md#budgets).** M7.5a measures them, and [may tighten one, never
+  loosen it](promises.md#every-system). In the trial, Jolt held the count of bodies of the handheld tier alone: what ours still
+  misses is worked on, then put to the owner.
   ([ADR-0372](../../adr/0372-the-figures-of-physics-sound-and-animation-and-of-light-games.md))
 
 ## See also
 
+- [What the engine writes itself](independence.md), and what proves it
 - [The task pool](tasks.md): physics' place among the systems of a step
 - [What a save holds](saves.md#not-built-yet): a loose body's place and speed
 - [Characters](characters.md): the units, and what a surface is made of

@@ -18,14 +18,14 @@ One page for each topic: what a change must respect, why, and what was refused. 
 
 ## Pages not checked yet
 
-These pages were written from the [ADRs](../adr/README.md), the records of past decisions, and nobody checked them since. **For a topic of this list, the ADRs that the page cites rule, not the page;**
+These pages were written from the [ADRs](../adr/README.md), the records of past decisions, and nobody checked them since. **For a topic of this list, the ADRs that the page cites rule, not the page,** but for a rule that the page dates of 2026-12-29 or later;
 a milestone that touches one checks its page first, ADRs in hand, then takes away the page's note and its name here.
 
 - Written, not reread by another agent: [engine/characters](engine/characters.md), [engine/dependencies](engine/dependencies.md),
   [engine/editor-agents](engine/editor-agents.md), [engine/editor-core](engine/editor-core.md), [engine/editor-journal](engine/editor-journal.md),
   [engine/editor-look](engine/editor-look.md), [engine/editor-play](engine/editor-play.md), [engine/licence](engine/licence.md),
   [engine/light-ahead](engine/light-ahead.md), [engine/lints](engine/lints.md), [engine/market](engine/market.md),
-  [engine/measures](engine/measures.md), [engine/physics](engine/physics.md), [engine/quality-bar](engine/quality-bar.md),
+  [engine/measures](engine/measures.md), [engine/quality-bar](engine/quality-bar.md),
   [engine/stages](engine/stages.md), [engine/tiers](engine/tiers.md), [engine/time](engine/time.md), [engine/windows](engine/windows.md),
   [engine/workspace](engine/workspace.md), [engine/worlds-content](engine/worlds-content.md).
 - Drafts, which their author did not finish: [engine/aims](engine/aims.md), [engine/editor-level](engine/editor-level.md),

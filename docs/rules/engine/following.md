@@ -36,6 +36,8 @@ CI, the editor, `slime-app` or `slime-platform`. How the engine drives uwui, as 
 
 ## Not built yet
 
+- **The data layer may name some of uwui's crates,** those that stand alone, as the log ([why](independence.md#the-boundary)). Until the first, the rule above holds whole. The engine
+  may take one before the port, beside the uwui of its move, since such a crate depends on nothing of uwui's.
 - **uwui on crates.io,** at its [public launch](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/public.md), after its 1.0. Once uwui
   has releases, the commit named is a release's; once they are on crates.io, the engine takes them from there.
 
