@@ -10,7 +10,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use glam::{DAffine3, DVec3, Mat4};
 use slime_assets::{
     AssetId, CookedAssets, CookedMaterial, CookedScene, CookedTexture, LightKind, LoadError,
     SceneLight, TextureEncoding, TextureFilter, TextureSampler, TextureWrap,
@@ -20,6 +19,7 @@ use slime_gfx::{
     AddressMode, Filter, GfxError, Gpu, Sampler, SamplerDescriptor, Texture, TextureFormat,
     UploadRank, Uploader,
 };
+use slime_math::{DAffine3, DVec3, Mat4};
 
 use crate::cache::Priority;
 use crate::error::RenderError;

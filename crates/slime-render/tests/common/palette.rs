@@ -13,7 +13,7 @@ use slime_assets::{
     TextureSampler, TextureWrap,
 };
 use slime_gfx::{Gpu, TextureFormat};
-use slime_render::glam::{DVec3, Mat4, Vec3};
+use slime_math::{DVec3, Mat4, Vec3};
 use slime_render::{
     AssetCache, Camera, DirectionalLight, Instance, Light, MeshData, Renderer, Scene, SceneError,
     ViewDraw,

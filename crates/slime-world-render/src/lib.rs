@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use slime_assets::AssetId;
 use slime_gfx::Gpu;
-use slime_render::glam::{DVec3, Vec3};
+use slime_math::{DVec3, Vec3};
 use slime_render::{
     AssetCache, AssetHandle, DirectionalLight, Environment, Instance, Light, MAX_LIGHTS,
     PointLight, Priority, RenderError, Scene, SceneError, Sky, SpotLight,
@@ -354,11 +354,7 @@ fn shows_in_sky(entity: Entity, world: &World) -> bool {
 }
 
 /// The renderer's light for the world's `light`, at `position`, along `direction`.
-fn placed_light(
-    light: &slime_world::Light,
-    position: slime_render::glam::DVec3,
-    direction: Vec3,
-) -> Light {
+fn placed_light(light: &slime_world::Light, position: slime_math::DVec3, direction: Vec3) -> Light {
     match *light {
         slime_world::Light::Directional {
             color,
@@ -426,7 +422,7 @@ mod threads {
 #[cfg(test)]
 mod tests {
     use slime_color::LinearColor;
-    use slime_render::glam::{DVec3, Quat};
+    use slime_math::{DVec3, Quat};
 
     use super::*;
 

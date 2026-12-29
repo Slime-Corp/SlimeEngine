@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use slime_assets::{AssetId, CookedAssets};
 use slime_color::LinearColor;
 use slime_gfx::{Gpu, RenderTarget};
-use slime_render::glam::{DVec3, Vec3};
+use slime_math::{DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, Light, LoadedScene, RenderError, RenderStats, Renderer,
     Scene, SceneLoad, ShaderSources, Sky, View, ViewDraw,

@@ -285,9 +285,9 @@ pub(crate) fn storage_in_registry(
 mod tests {
     use std::fmt::Debug;
 
-    use glam::{DVec3, Quat, Vec3};
     use slime_assets::{AssetId, Extra};
     use slime_color::LinearColor;
+    use slime_math::{DVec3, Quat, Vec3};
     use slime_reflect::{Kind, Leaf, Problem, Range, Reflect};
 
     use super::*;

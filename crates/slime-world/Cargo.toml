@@ -11,9 +11,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-glam.workspace = true
 slime-assets.workspace = true
 slime-color.workspace = true
+slime-math.workspace = true
 # Every component is reflected, and each world keeps the registry of their types (ADR-0080).
 slime-reflect.workspace = true
 # A world's saves are documents of the engine's serialization (ADR-0087).

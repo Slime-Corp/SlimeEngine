@@ -15,12 +15,12 @@ bevy_mikktspace.workspace = true
 blake3.workspace = true
 block_compression.workspace = true
 gltf.workspace = true
-glam.workspace = true
 png.workspace = true
 slime-assets.workspace = true
 slime-color.workspace = true
 # Cooked data and metadata files are written whole or not at all (ADR-0297).
 slime-files.workspace = true
+slime-math.workspace = true
 # The engine's task pool, on which textures are encoded (ADR-0107).
 slime-tasks.workspace = true
 # Metadata files are read and written through the engine's serialization (ADR-0086).

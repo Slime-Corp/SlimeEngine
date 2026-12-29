@@ -1,6 +1,6 @@
 //! Transforms: where an entity is relative to its parent, and in the world.
 
-use glam::{DAffine3, DMat3, DQuat, DVec3, Quat, Vec3};
+use slime_math::{DAffine3, DMat3, DQuat, DVec3, Quat, Vec3};
 
 use slime_reflect::Reflect;
 
@@ -225,10 +225,8 @@ pub(crate) fn split(matrix: DAffine3, has_children: bool) -> (Transform, bool) {
     }
 }
 
-/// A matrix's scale, rotation and translation, a mirror carried by the scale's `x`, as glam's
-/// `DAffine3::to_scale_rotation_translation` gives them, but for any matrix: glam's assertions
-/// refuse one that flattens an axis, and a shear makes its rotation a quaternion that is not a
-/// unit one. Here the rotation's axes follow the matrix's axes that are not flattened, in order,
+/// A matrix's scale, rotation and translation, a mirror carried by the scale's `x`, for
+/// any matrix, one that flattens an axis or shears too. The rotation's axes follow the matrix's axes that are not flattened, in order,
 /// each made square to those before it, and the flattened ones are completed from them.
 fn decompose(matrix: DAffine3) -> (DVec3, DQuat, DVec3) {
     let columns = [
@@ -242,12 +240,13 @@ fn decompose(matrix: DAffine3) -> (DVec3, DQuat, DVec3) {
     }
     let mut axes: [Option<DVec3>; 3] = [None; 3];
     for index in 0..3 {
-        // A flattened axis divides zero by zero, which `try_normalize` refuses.
+        // A flattened axis divides zero by zero, which `try_normalize` refuses. One that lies along
+        // those before it, of a node turned under a flattened parent, leaves what rounding does.
         let mut axis = columns[index] / scale[index];
         for earlier in axes.iter().flatten() {
             axis -= axis.dot(*earlier) * *earlier;
         }
-        axes[index] = axis.try_normalize();
+        axes[index] = axis.try_normalize().filter(|_| axis.length() > 1e-6);
     }
     let rotation = match axes {
         [Some(x), Some(y), _] => DQuat::from_mat3(&DMat3::from_cols(x, y, x.cross(y))),
@@ -264,7 +263,7 @@ fn decompose(matrix: DAffine3) -> (DVec3, DQuat, DVec3) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::{DMat4, EulerRot};
+    use slime_math::{DMat4, EulerRot};
 
     fn close(a: DAffine3, b: DAffine3) -> bool {
         a.to_cols_array()
@@ -366,6 +365,25 @@ mod tests {
                 close(placed, matrix),
                 "{scale}: {placed:?} against {matrix:?}"
             );
+        }
+    }
+
+    /// Two axes of the child then lie along one line, and rounding alone tells them apart.
+    #[test]
+    fn a_child_turned_under_a_flattened_parent_has_a_rotation() {
+        for flat in [DVec3::new(1.0, 0.0, 1.0), DVec3::new(0.0, 0.0, 1.0)] {
+            for degrees in 0..360 {
+                let parent = DQuat::from_rotation_y(f64::from(degrees).to_radians());
+                for child in [
+                    DQuat::from_rotation_z(90f64.to_radians()),
+                    DQuat::from_euler(EulerRot::YXZ, 0.4, 0.3, 45f64.to_radians()),
+                ] {
+                    let matrix = DAffine3::from_scale_rotation_translation(flat, parent, DVec3::X)
+                        * DAffine3::from_quat(child);
+                    let (transform, _) = split(matrix, false);
+                    assert_eq!(transform.check(), Ok(()), "{flat}, {degrees}°");
+                }
+            }
         }
     }
 

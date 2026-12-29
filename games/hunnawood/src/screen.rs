@@ -11,10 +11,10 @@ use slime_app::uwui::tree::Ui;
 use slime_app::{AppError, Context, Input, Presentation, Reflected, ShownView};
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_gfx::RenderTarget;
+use slime_math::Vec2;
 use slime_platform::Event;
 #[cfg(feature = "development")]
 use slime_platform::{ButtonState, KeyCode, KeyEvent};
-use slime_render::glam::Vec2;
 use slime_render::{Camera, RenderStats, ShaderSources, ShaderWatch, ViewSettings};
 use slime_world::World;
 

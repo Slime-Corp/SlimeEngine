@@ -2,8 +2,8 @@
 //! take (`docs/adr/0087-the-worlds-documents.md`,
 //! `docs/adr/0093-saves-and-hot-reload-with-placements.md`).
 
-use glam::{DVec3, Mat4};
 use slime_assets::{AssetId, CookedScene, SceneNode};
+use slime_math::{DVec3, Mat4};
 use slime_reflect::Reflect;
 use slime_world::{
     Command, Component, DocumentError, Driven, Entity, Hidden, Name, ResolvedScene, SceneLibrary,

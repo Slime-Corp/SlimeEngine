@@ -3,9 +3,9 @@
 
 use std::f32::consts::FRAC_PI_4;
 
-use glam::{DVec3, Vec3};
 use slime_assets::{LightKind, SceneLight};
 use slime_color::LinearColor;
+use slime_math::{DVec3, Vec3};
 
 use crate::bytes::{push_f32s, push_u32s};
 

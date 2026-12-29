@@ -199,8 +199,8 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Cooked bytes are the same from one cook to the next on one platform, not across platforms** (ADR-0071).
   The cooker computes the sRGB curve with the platform's mathematical functions, which may round differently on Linux and Windows.
   Tests compare decoded values across platforms.
-  A table of the curve's values would make the bytes the same everywhere.
-  Followed at [M7.2b2a](plan/m7.2b2a.md).
+  `slime-math`'s `pow` gives the same bits everywhere; `slime-color`, whose curve it is, depends on nothing, and the tangents and the compression of textures, from libraries, are to be compared too.
+  Followed at [I1](plan/i1.md), which writes the tangents.
 - **A cook reads and hashes every source file at every run, and reads every cooked file it reuses**, and cooked files that no source makes any more stay in the output directory (ADR-0071, ADR-0102).
   Nothing records a source's size and time to skip unchanged ones; to measure on *Hunna Wood*'s zone.
   Nothing cleans the output: each change that `slime-cook watch` cooks leaves the files it replaced (ADR-0076).
@@ -780,7 +780,15 @@ names again first, since one of them may have settled it. Once answered, it goes
   No check in CI runs a program on an older processor: `qemu-x86_64 -cpu Nehalem` did on Linux, on 2026-12-29, for a debug build and one for shipping; nothing did on Windows.
   A system that turns AVX off on a recent processor is asked for too, by the code alone.
   On Windows, a game started by a double click shows it in a console that closes at once: a window should say it, once a game is packaged for players.
-  A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, and glam then rounds some rotations otherwise, until its own cargo configuration names the processor.
+  A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, with the same bits, until its own cargo configuration names the processor.
+- **A caster of shadows very far along the sun's direction takes the shadows of nearer ones in its cascade:** from about 300 km under the ground, and 30,000 km towards the sun (found as M7.2b2a closed).
+  A cascade's depths range over all its casters (`CascadeView::view_projection`), and the bias, counted in their last bit, grows with that range: the shadows of what stands lowest go first, those of a box 10 m above the floor at 10,000 km under it.
+  A body that fell through the floor is 300 km down after some four minutes. Its own shadow, that of a small thing farther than 100,000 km, falls beside its place, or nowhere.
+  Leaving out what lies farther from the light's square than any shadow is worth would mend it.
+  Followed at Stage 9a, with large exteriors.
+- **Nothing has run nor measured `slime-math` on ARM** ([the crate](../crates/slime-math/README.md#what-keeps-the-bits-the-same)).
+  Its vector instructions are written for `x86-64` alone; elsewhere the same code computes the numbers one after the other. The same bits are expected there, by the standard, and no golden hash has shown it.
+  Followed when a system on ARM is taken up ([the platforms](rules/engine/tiers.md)).
 - **The lock file holds `blocking` at 1.6.2** ([ADR-0185](adr/0185-rest-checked-in-ci.md)).
   1.7.0, the latest release, keeps an idle thread of its pool waking forever, which would wake the editor at rest through AccessKit's adapter.
   `deny.toml` bans 1.7.0 and later.
@@ -869,8 +877,6 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Between two fixed steps, the children of a turning parent cut the arc's chord while their siblings stay on it** ([M7.8](plan/m7.8.md), part 2).
   A child moved by its parent is drawn in a straight line between its two positions.
   Interpolating through the hierarchy is to decide before skeletal animation turns many hierarchies.
-- **A camera target farther than about 2 × 10¹⁹ m draws nothing, without a message** (found by the audit of version 0.6): `view_from_eye` squares the direction in `f32`.
-  Followed at [M7.2b2a](plan/m7.2b2a.md), the engine's own mathematics.
 - **After a glTF file is moved with its `.meta`, the cooker's cache keeps the old path** (the audit of version 0.6): the manifest names it, and warnings blame tables that are right.
   Followed at [M6c.7](plan/m6c.7.md).
 - **Two `.meta` with one ID, one of them without a source, make the cook stop without saying which is the orphan** (the audit of version 0.6).
@@ -892,7 +898,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   Each system written before these rules is one more to change; meanwhile a simulation reads no clock and no randomness of the system ([ADR-0345](adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)).
   Decided by [ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md) and [ADR-0366](adr/0366-the-same-bits-on-every-system-by-default.md); followed at [M7.2b2](plan/m7.2b2.md) for identities, randomness and order, at [M7.6](plan/m7.6.md) for the cores.
 - **No game's rules are built without the window yet.**
-  *Hunna Wood*'s rules lie in one crate with its view, on `slime-app`: they take `slime_app::error_chain` (`games/hunnawood/src/saves.rs`), `slime_platform::KeyCode` and glam through `slime-render`.
+  *Hunna Wood*'s rules lie in one crate with its view, on `slime-app`: they take `slime_app::error_chain` (`games/hunnawood/src/saves.rs`) and `slime_platform::KeyCode`.
   `slime-sim` runs a simulation without a window, a GPU or uwui; a server of that game, or its replay in CI, would build them all.
   Followed at [M7.4](plan/m7.4.md).
 - **Entities that an editor deletes one by one walk the world once each.**

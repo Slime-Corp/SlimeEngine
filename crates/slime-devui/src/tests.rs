@@ -4,8 +4,8 @@
 
 use slime_color::LinearColor;
 use slime_look::{self as look, Colors, Density};
+use slime_math::{DVec3, Quat, Vec3};
 use slime_reflect::{Path, Reflect, Value};
-use slime_world::glam::{DVec3, Quat, Vec3};
 use slime_world::{Command, Entity, Light, Name, World};
 use uwui::host::{Person, TargetId};
 use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
@@ -770,4 +770,16 @@ fn an_options_box_is_enabled_again_once_it_holds_a_value() {
     editor.build(&mut ui, slot, "pick", &held);
     ui.frame(TargetId::MAIN);
     assert!(!boxed(&ui), "it empties the option");
+}
+
+/// Typed, it leaves no rotation: the command carries what the transform refuses, and nothing stops.
+#[test]
+fn an_angle_typed_beyond_f32_stops_nothing() {
+    let mut bench = Bench::new();
+    let everything = bench.entities[4];
+    bench.panel.select(everything);
+    bench.frame();
+    let turn = bench.find(Role::SpinButton, "turn y").id;
+    assert!(bench.ui.set_value(turn, "1e39"));
+    bench.frame();
 }

@@ -8,8 +8,8 @@
 use std::collections::HashSet;
 use std::f64::consts::TAU;
 
+use slime_math::{DAffine3, DQuat, DVec3, Vec3};
 use slime_reflect::{Path, Reflect};
-use slime_render::glam::{DAffine3, DQuat, DVec3, Vec3};
 use slime_render::{Camera, MeshData, Projection};
 use slime_world::{Command, Entity, GlobalTransform, PersistentId, Transform, World};
 
@@ -703,7 +703,7 @@ fn append(mesh: &mut MeshData, more: MeshData) {
 
 #[cfg(test)]
 mod tests {
-    use slime_render::glam::Quat;
+    use slime_math::Quat;
 
     use super::*;
 

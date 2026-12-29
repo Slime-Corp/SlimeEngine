@@ -1,7 +1,7 @@
 //! Values written as documents and read back: every registered type, floats to their bits, earlier
 //! versions, aliases, and documents that are not ones.
 
-use glam::{DVec3, Quat, Vec3};
+use slime_math::{DVec3, Quat, Vec3};
 use slime_reflect::{Kind, Problem, Range, Reflect, Registry, TypeInfo, Value, diff};
 use slime_serialize::{
     Composer, Document, MAX_DEPTH, MAX_SIZE, MAX_VALUES, Mode, ReadProblem, References, read,

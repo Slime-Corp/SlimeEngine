@@ -19,10 +19,6 @@ mod shaders;
 mod shadow;
 mod shapes;
 
-/// The math crate whose vectors, matrices and quaternions the API uses, re-exported so that
-/// callers use the same version (ADR-0027).
-pub use glam;
-
 pub use cache::{
     AssetCache, AssetHandle, AssetRequests, AssetState, Budgets, CacheReport, DEFAULT_MESH_BUDGET,
     DEFAULT_TEXTURE_BUDGET, KindReport, Priority, Request,

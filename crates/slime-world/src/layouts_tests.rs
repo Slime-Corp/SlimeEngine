@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use glam::DVec3;
 use slime_assets::AssetId;
+use slime_math::DVec3;
 use slime_reflect::{Reflect, Value};
 
 use super::{DocumentError, EARLIEST_LAYOUT, LAYOUT_UPGRADES, LAYOUT_VERSION, LayoutUpgrade};

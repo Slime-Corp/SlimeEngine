@@ -3,8 +3,8 @@
 //! tooltip, and the values that an option or a variant starts at
 //! (`docs/adr/0152-the-dev-overlay-on-the-engines-interface.md`).
 
+use slime_math::{EulerRot, Quat};
 use slime_reflect::{Kind, Path, Range, Reflect, Registry, Value, VariantInfo};
-use slime_world::glam::{EulerRot, Quat};
 use slime_world::{Entity, Name, World};
 
 /// The types whose values are edited whole, on one line: their parts are numbers that mean little
@@ -43,16 +43,28 @@ pub(crate) fn set_edits<T: Reflect>(
     }
 }
 
-/// `rotation`'s angles in degrees, turned about Y, then X, then Z.
+/// `rotation`'s angles in degrees, turned about Y, then X, then Z; zeros for a quaternion that is no
+/// rotation, which a component of a game's may hold.
 pub(crate) fn angles(rotation: Quat) -> [f32; 3] {
-    let (y, x, z) = rotation.to_euler(EulerRot::YXZ);
+    // One written with a few digits is not of length one, and is a rotation still.
+    let squared = rotation.length_squared();
+    if !(squared.is_finite() && squared > 1e-6) {
+        return [0.0; 3];
+    }
+    let (y, x, z) = rotation.normalize().to_euler(EulerRot::YXZ);
     [y, x, z].map(f32::to_degrees)
 }
 
-/// The rotation turned by `angles` in degrees about Y, then X, then Z.
+/// The rotation turned by `angles` in degrees about Y, then X, then Z; not finite for an angle that
+/// is not, which a number typed beyond `f32` gives and a transform refuses.
 pub(crate) fn rotation(angles: [f32; 3]) -> Quat {
     let [y, x, z] = angles.map(f32::to_radians);
-    Quat::from_euler(EulerRot::YXZ, y, x, z).normalize()
+    let turned = Quat::from_euler(EulerRot::YXZ, y, x, z);
+    if turned.is_finite() {
+        turned.normalize()
+    } else {
+        turned
+    }
 }
 
 /// `doc`, documentation as doc comments write it, in Markdown, as the plain text of a tooltip: its
@@ -179,7 +191,7 @@ pub(crate) fn initial(registry: &Registry, ty: &str, range: Option<Range>) -> Op
 pub(crate) mod tests {
     use slime_assets::{AssetId, Extra};
     use slime_color::LinearColor;
-    use slime_world::glam::{DVec3, Vec3};
+    use slime_math::{DVec3, Vec3};
     use slime_world::{Component, Extras, Hidden, Light, Meshes, Transform};
 
     use super::*;
@@ -421,6 +433,22 @@ pub(crate) mod tests {
         assert!(
             turned.angle_between(expected) < 1e-4,
             "about Y, then X, then Z"
+        );
+    }
+
+    #[test]
+    fn what_is_no_rotation_stops_nothing() {
+        assert!(!rotation([f32::INFINITY, 0.0, 0.0]).is_finite());
+        for none in [
+            Quat::from_xyzw(0.0, 0.0, 0.0, 0.0),
+            Quat::from_xyzw(f32::NAN, 0.0, 0.0, 1.0),
+        ] {
+            assert_eq!(angles(none), [0.0; 3]);
+        }
+        let [y, x, z] = angles(Quat::from_xyzw(0.0, 0.707, 0.0, 0.707));
+        assert!(
+            (y - 90.0).abs() < 1e-3 && x == 0.0 && z == 0.0,
+            "{y} {x} {z}"
         );
     }
 }

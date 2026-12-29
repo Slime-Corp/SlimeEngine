@@ -12,7 +12,7 @@ mod settled;
 #[test]
 fn a_view_resized_never_holds_the_targets_of_both_sizes() {
     use slime_gfx::{Gpu, RenderTarget, TextureFormat};
-    use slime_render::glam::{DAffine3, DQuat, DVec3, Vec3};
+    use slime_math::{DAffine3, DQuat, DVec3, Vec3};
     use slime_render::{
         Camera, DirectionalLight, Instance, Light, MaterialData, MeshData, Renderer, Scene, View,
     };

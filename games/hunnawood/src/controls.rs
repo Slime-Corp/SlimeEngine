@@ -5,8 +5,8 @@
 //! layout.
 
 use slime_app::{Action, Controls, Input};
+use slime_math::Vec2;
 use slime_platform::KeyCode;
-use slime_render::glam::Vec2;
 
 use crate::look::TURN_SPEED;
 

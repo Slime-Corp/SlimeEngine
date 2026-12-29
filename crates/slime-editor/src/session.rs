@@ -19,8 +19,8 @@ use slime_channel::{
     StepAuthors, actions, written_in_words,
 };
 use slime_files::HeldFile;
+use slime_math::DVec3;
 use slime_reflect::Reflect;
-use slime_render::glam::DVec3;
 use slime_world::{
     Command, Entity, GlobalTransform, Name, PersistentId, SceneLibrary, Transform, World,
 };

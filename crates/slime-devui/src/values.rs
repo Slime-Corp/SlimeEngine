@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use slime_assets::AssetId;
 use slime_color::LinearColor;
+use slime_math::{DVec3, Quat, Vec3};
 use slime_reflect::{FieldInfo, Kind, Path, Range, Reflect, Registry, Value, VariantInfo};
-use slime_world::glam::{DVec3, Quat, Vec3};
 use slime_world::{Entity, World};
 use uwui::action::{Action, ActionKind, FieldValue};
 use uwui::color::Color;

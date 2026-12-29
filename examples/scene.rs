@@ -59,10 +59,10 @@ use slime_assets::{AssetId, CookedAssets, ManifestWatch};
 use slime_color::LinearColor;
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec, render_figures};
 use slime_gfx::{RenderPassDescriptor, RenderTarget};
+use slime_math::DVec3;
 use slime_platform::{
     ButtonState, Event, KeyCode, KeyEvent, MouseButton, ScrollDelta, WindowConfig,
 };
-use slime_render::glam::DVec3;
 use slime_render::{
     Camera, Material, MaterialValues, RenderStats, Renderer, SceneLoad, ShaderSources, ShaderWatch,
 };

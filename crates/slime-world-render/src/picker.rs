@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use slime_assets::{AssetId, CookedAssets};
-use slime_render::glam::{DVec3, Vec3};
+use slime_math::{DVec3, Vec3};
 use slime_world::{Entity, Meshes, Transform, World};
 
 /// Picks by the CPU: the entity whose mesh a ray meets first, as the world places it at a fraction

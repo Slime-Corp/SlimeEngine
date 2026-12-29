@@ -331,7 +331,7 @@ mod tests {
 
 #[cfg(test)]
 mod runs {
-    use slime_render::glam::Vec2;
+    use slime_math::Vec2;
 
     use super::*;
     use crate::rules::tests::{turned_box, zone};

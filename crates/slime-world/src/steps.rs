@@ -148,7 +148,7 @@ impl World {
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Quat};
+    use slime_math::{DVec3, Quat};
 
     use crate::{Transform, World};
 

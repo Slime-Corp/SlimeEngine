@@ -10,8 +10,8 @@ mod tone_curve;
 
 use slime_color::LinearColor;
 use slime_gfx::{AddressMode, Filter, Gpu, Image, SamplerDescriptor, TextureFormat};
+use slime_math::{DAffine3, DVec3, Vec3};
 use slime_reflect::{Reflect, Registry};
-use slime_render::glam::{DAffine3, DVec3, Vec3};
 use slime_render::{
     AlphaMode, Camera, DebugMode, DirectionalLight, Instance, Light, Material, MaterialData, Mesh,
     MeshData, RenderError, Renderer, SampledTexture, Scene, UnlitData, UnlitValues, ViewDraw,

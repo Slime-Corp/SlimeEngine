@@ -6,7 +6,10 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-[M7.2b2a](plan/m7.2b2a.md), the engine's mathematics: the crate, its measure and the engine built for the oldest processor supported are done; glam's removal is next.
+[M7.5a](plan/m7.5a.md), the engine's physics, begins on `main`: first the pool's work that borrows the caller's data, whose `unsafe` code or library is put to the owner, then
+its first two milestones.
+
+M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
 Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.
 
@@ -18,7 +21,7 @@ Two tracks side by side, a session each:
 
 - The editor and its tools: [O1](plan/o1.md), the editor's state cut by owner; [O2](plan/o2.md), the development channel, a file for each family.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
-  1. [M7.2b2a](plan/m7.2b2a.md), the engine's mathematics; [M7.5a](plan/m7.5a.md), its physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
+  1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [K1](plan/k1.md), a presentation given by the engine; [M7.4](plan/m7.4.md), `games/open-world` in *Hunna Wood*'s
      place; [M7.2b2](plan/m7.2b2.md), the same bits on every system.
   3. Then [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; [M7.6](plan/m7.6.md), the step; [M7.7](plan/m7.7.md), actions and gamepads; [M7.9](plan/m7.9.md),
@@ -27,7 +30,6 @@ Two tracks side by side, a session each:
 
 Beside any of these, each when a session is free:
 
-- After the mathematics: [M7.5a](plan/m7.5a.md)'s first milestones.
 - [I1](plan/i1.md), the engine's own small parts: KTX2, identifiers, tangents, TOML. What follows them is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
 - [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.

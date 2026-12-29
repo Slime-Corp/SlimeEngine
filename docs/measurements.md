@@ -6810,7 +6810,7 @@ Rays cast far from the origin, in double precision, on 20,000 slanted ones for e
 No swept body passed through a wall, at any distance, in any version.
 
 Not said: what `libm` and plain arithmetic cost in time, which
-[M7.2b2a](plan/m7.2b2a.md) measures first; x86-64 on macOS; a graphics
+[M7.2b2a](#m72b2a-slime-math-beside-glam) measures first; x86-64 on macOS; a graphics
 card's results, which no simulation reads.
 
 ## M6d.9a3b3, what a proposal costs
@@ -7386,7 +7386,7 @@ Not measured: a cold start, which needs root; the compositor, the display and th
 
 ## M7.2b2a, `slime-math` beside glam
 
-Commit `a5d127de`, on 2026-12-29, by [`crates/slime-math/reference/measure.sh`](../crates/slime-math/reference/measure.sh).
+Commit `a5d127de`, on 2026-12-29, by the `crates/slime-math/reference/measure.sh` of that commit, which built the engine on each of the two: it went with glam.
 16 logical CPUs (Ryzen 7 7800X3D), linux on x86_64, GPU `AMD Radeon RX 9070 XT (RADV GFX1201)`, `radv Mesa 26.3.3`, release builds, both sides built with `-C target-cpu=x86-64-v3`.
 Quiet machine: the processor was at most 9 % busy for the twelve seconds before the two runs and for those after. The figures are the second run's. For the engine, the first gives the same ratios within 0.04, but for
 `render.instances.10k` at 1280 × 800, where two of `slime-math`'s three turns took 1.94 and 1.98 ms, and the third 1.54.
@@ -7457,3 +7457,16 @@ product of two matrices is inlined and only a part of it is read, it lost them: 
 | `DAffine3` by `DAffine3` | 4.95 ns | 3.34 ns | 0.68 |
 | `DAffine3::inverse` | 5.33 ns | 5.53 ns | 1.04 |
 | `DAffine3` as a `Mat4` | 1.65 ns | 1.66 ns | 1.00 |
+
+### To build, and in debug builds
+
+On the machine while other programs kept it busy, three turns each: orders of size.
+
+| What | glam | `slime-math` |
+|---|---|---|
+| The crate alone, a debug build | 7.4 to 9.6 s | 0.6 to 0.9 s |
+| The crate alone, a release build | 3.8 to 8.8 s | 0.4 to 0.5 s, and 9.2 s once |
+| `slime-render`'s unit tests, a debug build | 3.3 to 5.1 s for 106 | 3.9 to 5.7 s for 108 |
+| `slime-world`'s, 99 | 0.31 to 0.57 s | 0.31 to 0.64 s |
+
+`slime-math` therefore has no `opt-level` of its own in `[profile.dev.package]`: the engine's crates stay unoptimised.

@@ -422,7 +422,7 @@ impl World {
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Quat};
+    use slime_math::{DVec3, Quat};
 
     use super::*;
 
@@ -744,7 +744,7 @@ mod tests {
 mod costs {
     use std::time::{Duration, Instant};
 
-    use glam::DVec3;
+    use slime_math::DVec3;
 
     use super::*;
 

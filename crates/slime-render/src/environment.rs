@@ -11,9 +11,9 @@
 use std::f32::consts::{PI, TAU};
 use std::sync::{Arc, LazyLock};
 
-use glam::{DVec3, Vec3};
 use slime_color::LinearColor;
 use slime_gfx::{GfxError, Gpu, Texture, TextureFormat, f32_to_f16};
+use slime_math::{DVec3, Vec3};
 use slime_tasks::Priority;
 
 use crate::error::RenderError;
@@ -633,7 +633,7 @@ mod tests {
     fn prefiltered_by_quadrature(base: &CubeMap, r: Vec3, roughness: f64) -> Vec3 {
         let alpha2 = roughness.powi(4);
         let r = r.normalize().as_dvec3();
-        let (mut sum, mut weights) = (glam::DVec3::ZERO, 0.0);
+        let (mut sum, mut weights) = (slime_math::DVec3::ZERO, 0.0);
         for face in 0..6 {
             for y in 0..base.size {
                 for x in 0..base.size {
@@ -921,7 +921,7 @@ mod tests {
         let n = n.normalize().as_dvec3();
         let (t, b) = n.any_orthonormal_pair();
         let (rows, columns) = (600, 1200);
-        let mut sum = glam::DVec3::ZERO;
+        let mut sum = slime_math::DVec3::ZERO;
         for i in 0..rows {
             let theta = (i as f64 + 0.5) / rows as f64 * PI / 2.0;
             let (sin, cos) = theta.sin_cos();
@@ -1010,7 +1010,7 @@ mod tests {
         let (theta_nodes, phi_nodes) = (gauss_legendre(160), gauss_legendre(96));
         let alpha = roughness * roughness;
         let alpha2 = alpha * alpha;
-        let v = glam::DVec3::new((1.0 - n_dot_v * n_dot_v).sqrt(), 0.0, n_dot_v);
+        let v = slime_math::DVec3::new((1.0 - n_dot_v * n_dot_v).sqrt(), 0.0, n_dot_v);
         let (mut a, mut b) = (0.0, 0.0);
         for &(x, weight_x) in &theta_nodes {
             let s = 0.5 * (x + 1.0);
@@ -1022,7 +1022,7 @@ mod tests {
             let distribution = alpha2 / (PI * f * f);
             for &(y, weight_y) in &phi_nodes {
                 let phi = PI * (y + 1.0);
-                let h = glam::DVec3::new(sin * phi.cos(), sin * phi.sin(), cos);
+                let h = slime_math::DVec3::new(sin * phi.cos(), sin * phi.sin(), cos);
                 let v_dot_h = v.dot(h);
                 let n_dot_l = 2.0 * v_dot_h * h.z - v.z;
                 if v_dot_h <= 0.0 || n_dot_l <= 0.0 {

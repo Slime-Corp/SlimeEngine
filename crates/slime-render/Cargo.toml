@@ -11,10 +11,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-glam.workspace = true
 slime-assets.workspace = true
 slime-color.workspace = true
 slime-gfx.workspace = true
+slime-math.workspace = true
 # The parameters of each kind of material, described to an editor (ADR-0111), and the views'
 # settings and statistics and the asset cache's report, to tools (ADR-0127, ADR-0128).
 slime-reflect.workspace = true

@@ -3,10 +3,8 @@
 //! ADR-0064); and those of spot lights, the tiles of their atlas and what each sees
 //! (ADR-0058, ADR-0061).
 
-use glam::camera::rh::proj::directx::{orthographic, perspective_infinite_reverse};
-use glam::camera::rh::view::look_to_mat4;
-use glam::{DMat4, DVec3, DVec4, Mat3, Mat4, Vec3};
 use slime_gfx::DepthBias;
+use slime_math::{DMat4, DVec3, DVec4, Mat3, Mat4, Vec3};
 
 use crate::camera::{Camera, Projection};
 use crate::light::{MAX_LIGHTS, SpotLight, unit};
@@ -94,7 +92,7 @@ impl CascadeView {
     /// view, `aspect` and the slice only, not on where the camera looks; its center is moved across
     /// the light to a corner of a texel of a grid fixed in the world, computed in `f64`, so that as
     /// the camera turns and moves, each texel keeps covering the same ground and shadows' edges do
-    /// not shimmer. `None` for a camera that sees nothing (see [`Camera`]).
+    /// not shimmer. `None` for a camera that sees nothing (see [`Camera::view_projection`]).
     pub(crate) fn new(
         direction: Vec3,
         camera: &Camera,
@@ -102,12 +100,15 @@ impl CascadeView {
         near: f32,
         far: f32,
     ) -> Option<Self> {
+        if !(camera.projection(aspect) * camera.view_from_eye()).is_finite() {
+            return None;
+        }
         let (center, radius) = view_sphere(camera, aspect, near, far);
         if !(center.is_finite() && radius.is_finite() && radius > 0.0) {
             return None;
         }
         let texel = 2.0 * radius / f64::from(CASCADE_SIZE);
-        // The light's axes as glam's views have them: x and y across the light, z against it.
+        // The light's axes as a view has them: x and y across the light, z against it.
         let forward = direction.as_dvec3().normalize();
         let x = forward.cross(forward.any_orthogonal_vector()).normalize();
         let y = x.cross(forward);
@@ -166,7 +167,8 @@ impl CascadeView {
     /// its square, and depth, reversed as the camera's (ADR-0047), from 1 to 0 along the light,
     /// from a little before the nearest of `boxes` that reach across the square to a little after
     /// the farthest; padded on each side by half the square's side, or by 1/64 of the range itself
-    /// when that is more, so that rounding does not clip them. The range is then at least as deep
+    /// when that is more, or by a few of the last bits of the depths themselves, which grow with the
+    /// boxes' distance, so that rounding does not clip them. The range is then at least as deep
     /// as the square is wide, so that [`SHADOW_BIAS`], counted in the depths' last bit, outweighs
     /// the rounding of the positions, which grows with the square's size, however close together
     /// the boxes lie along the light (ADR-0065). Without such a box, a range around the square's
@@ -190,9 +192,10 @@ impl CascadeView {
             (nearest, farthest) = (0.0, 0.0);
         }
         let half_side = self.half_side;
-        let pad = half_side.max((nearest - farthest) / 64.0);
-        // The nearest point at depth 1, the farthest at 0: glam's `near` and `far`, swapped.
-        let projection = orthographic(
+        let last_bits = 4.0 * f32::EPSILON * nearest.abs().max(farthest.abs());
+        let pad = half_side.max((nearest - farthest) / 64.0).max(last_bits);
+        // The nearest point at depth 1, the farthest at 0: the projection's `near` and `far`, swapped.
+        let projection = Mat4::orthographic(
             -half_side,
             half_side,
             -half_side,
@@ -206,7 +209,8 @@ impl CascadeView {
 
 /// The sphere around what `camera` sees, its whole image whatever part of it the camera draws, for
 /// an output `aspect` times as wide as it is high, from `near` to `far` along its axis, or to
-/// `near` when `far` is nearer: its center, relative to the eye, and its radius, in f64. It is the
+/// `near` when `far` is nearer: its center, relative to the eye, and its radius, in f64; not
+/// finite for a camera that looks nowhere. It is the
 /// smallest sphere centred on the view's axis that holds the corners of both planes: its radius
 /// depends on the projection, the aspect and the two distances, not on where the camera looks, and
 /// cameras that draw parts of one image share it.
@@ -214,7 +218,7 @@ pub(crate) fn view_sphere(camera: &Camera, aspect: f32, near: f32, far: f32) -> 
     let near = f64::from(near);
     let far = f64::from(far).max(near);
     let aspect = f64::from(camera.whole_aspect(aspect));
-    let forward = (camera.target - camera.eye).normalize();
+    let forward = (camera.target - camera.eye).normalize_or(DVec3::splat(f64::NAN));
     match camera.projection {
         Projection::Perspective { fov_y } => {
             let tan_y = (f64::from(fov_y) / 2.0).tan();
@@ -302,8 +306,8 @@ impl SpotView {
         let axis = unit(light.direction);
         let cone = light.outer_cone_angle.min(SPOT_WIDEST).tan();
         let tan_half = cone * size as f32 / (size - 2 * TILE_MARGIN_TEXELS) as f32;
-        let view = look_to_mat4(position, axis, axis.any_orthonormal_vector());
-        let projection = perspective_infinite_reverse(2.0 * tan_half.atan(), 1.0, SPOT_NEAR);
+        let view = Mat4::look_to(position, axis, axis.any_orthonormal_vector());
+        let projection = Mat4::perspective_infinite_reverse(2.0 * tan_half.atan(), 1.0, SPOT_NEAR);
         Self {
             view_projection: projection * view,
             position,
@@ -344,7 +348,7 @@ impl SpotView {
 mod tests {
     use std::f32::consts::FRAC_PI_2;
 
-    use glam::{Quat, Vec4};
+    use slime_math::{Quat, Vec4};
 
     use super::*;
 
@@ -416,6 +420,45 @@ mod tests {
             }
         }
         points
+    }
+
+    /// A box so far along the light that the square's half side is less than its depth's last bit.
+    #[test]
+    fn a_caster_however_far_along_the_light_lies_in_the_map() {
+        let camera = camera(Vec3::new(0.0, 2.0, 0.0), Vec3::new(0.0, -0.3, -1.0));
+        let cascade =
+            CascadeView::new(Vec3::NEG_Y, &camera, ASPECT, camera.near, 3.0).expect("sees");
+        for height in [1e3, 1e7, 1e8, 1e9, 1e12] {
+            let far = Vec3::new(0.0, height, 0.0);
+            let matrix = cascade.view_projection([cube(far)]);
+            let at = projected(matrix, far);
+            assert!((0.0..=1.0).contains(&at.z), "{height} m: {at}");
+        }
+    }
+
+    #[test]
+    fn a_camera_that_sees_nothing_has_no_cascade() {
+        let good = camera(Vec3::ZERO, Vec3::NEG_Z);
+        let perspective = |fov_y| Camera {
+            projection: Projection::Perspective { fov_y },
+            ..good
+        };
+        let blind = [
+            perspective(0.0),
+            perspective(std::f32::consts::PI),
+            Camera {
+                up: Vec3::ZERO,
+                ..good
+            },
+            Camera {
+                target: good.eye,
+                ..good
+            },
+        ];
+        for camera in blind {
+            let cascade = CascadeView::new(Vec3::NEG_Y, &camera, ASPECT, 0.1, 10.0);
+            assert!(cascade.is_none(), "{camera:?}");
+        }
     }
 
     #[test]
@@ -592,7 +635,7 @@ mod tests {
                 for distance in [near, far] {
                     let depth = f64::from(camera.near) / f64::from(distance);
                     for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-                        let corner = inverse.project_point3(glam::DVec3::new(x, y, depth));
+                        let corner = inverse.project_point3(slime_math::DVec3::new(x, y, depth));
                         largest = largest.max(corner.distance(center));
                     }
                 }

@@ -1,8 +1,8 @@
 //! Scene files placed in worlds: prefabs and their overrides, nesting, references, the changes of a
 //! prefab followed, and files that say something wrong (`docs/adr/0089-scenes-and-prefabs.md`).
 
-use glam::{Mat4, Vec3};
 use slime_assets::{AssetId, CookedScene, SceneNode};
+use slime_math::{Mat4, Vec3};
 use slime_reflect::{Reflect, Value};
 use slime_world::{
     Component, Entity, Hidden, Name, PersistentId, SceneError, SceneLibrary, Transform, Unsaved,
@@ -251,7 +251,7 @@ fn a_prefab_placed_three_times_gives_three_subtrees_equal_to_it_but_where_overri
         .global_transform(entity(&yard, "yard/gate/post"))
         .expect("placed")
         .translation;
-    assert!((moved - glam::DVec3::new(4.0, 1.0, 0.0)).length() < 1e-9);
+    assert!((moved - slime_math::DVec3::new(4.0, 1.0, 0.0)).length() < 1e-9);
     assert!(value(&yard, "yard/shed/light", "Hidden").is_some());
     assert!(value(&yard, "yard/gate/light", "Hidden").is_none());
     assert!(
@@ -529,7 +529,7 @@ fn a_gltf_scene_placed_as_a_prefab_gives_what_spawning_it_alone_gives() {
         .global_transform(entity(&placed, "yard/chapel/door"))
         .expect("placed")
         .translation;
-    assert!((door - glam::DVec3::new(5.0, 0.0, -19.5)).length() < 1e-9);
+    assert!((door - slime_math::DVec3::new(5.0, 0.0, -19.5)).length() < 1e-9);
 }
 
 #[test]
@@ -1055,7 +1055,7 @@ fn a_world_changed_as_an_editor_would_is_written_back_and_spawns_the_same_world(
     edited.insert(hook, Name("hook".to_owned()));
     edited.insert(
         hook,
-        Transform::from_translation(glam::DVec3::new(0.0, 0.5, 0.0)),
+        Transform::from_translation(slime_math::DVec3::new(0.0, 0.5, 0.0)),
     );
     edited
         .set_parent(hook, Some(entity(&edited, "yard/gate/post")))
@@ -1483,7 +1483,7 @@ fn a_rotation_changed_is_written_whole_and_survives_its_prefab_turned() {
     spawn(&mut edited, &mut scenes, YARD, "yard");
     let post = entity(&edited, "yard/gate/post");
     let mut transform = *edited.get::<Transform>(post).expect("held");
-    transform.rotation = glam::Quat::from_rotation_y(0.5);
+    transform.rotation = slime_math::Quat::from_rotation_y(0.5);
     edited.insert(post, transform);
     let (written, _) = written_back(&mut edited, &mut scenes);
     let rotation = transform.rotation;
@@ -2396,7 +2396,7 @@ fn what_resolving_spawning_writing_and_saving_scenes_costs() {
             let placed = world.spawn_placement(&lamp, None).expect("placed");
             world.insert(
                 placed,
-                Transform::from_translation(glam::DVec3::new(f64::from(index), 0.0, 0.0)),
+                Transform::from_translation(slime_math::DVec3::new(f64::from(index), 0.0, 0.0)),
             );
             let first = entity(&world, &format!("created/{}/e0", index + 1));
             world

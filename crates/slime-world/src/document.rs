@@ -2379,8 +2379,8 @@ mod layouts_tests;
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Mat4, Vec3};
     use slime_assets::{AssetId, CookedScene, SceneNode};
+    use slime_math::{DVec3, Mat4, Vec3};
 
     use super::*;
     use crate::{Hidden, Meshes, Name, ResolvedScene, Transform, Unsaved};
@@ -2692,7 +2692,7 @@ stretch = { x = 1.0, y = 1.0, z = 1.0 }
             let well = entity(&world, "yard/well");
             assert_eq!(
                 world.get::<Transform>(well).expect("held").rotation,
-                glam::Quat::IDENTITY,
+                slime_math::Quat::IDENTITY,
                 "unchanged"
             );
         }

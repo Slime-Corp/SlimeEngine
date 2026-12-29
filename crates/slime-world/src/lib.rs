@@ -47,9 +47,6 @@ pub use transform::{GlobalTransform, Transform};
 pub use world::{Component, World};
 pub use write_back::{Written, WrittenPart};
 
-/// The math crate the API uses, re-exported so that callers use the same version.
-pub use glam;
-
 #[cfg(test)]
 mod threads {
     use super::*;

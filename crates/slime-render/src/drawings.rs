@@ -5,12 +5,12 @@
 
 use std::collections::HashSet;
 
-use glam::{DAffine3, DMat3, DQuat, DVec3};
 use slime_color::LinearColor;
 use slime_gfx::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, GfxError, Gpu, StorageBuffer,
     UniformBuffer,
 };
+use slime_math::{DAffine3, DMat3, DQuat, DVec3};
 
 use crate::bytes::push_f32s;
 use crate::renderer::Instance;

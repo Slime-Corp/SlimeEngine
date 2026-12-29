@@ -11,8 +11,8 @@ use slime_assets::{
     Manifest, ManifestEntry, MaterialTexture, TextureEncoding, TextureFilter, TextureSampler,
     TextureWrap,
 };
-use slime_render::glam::DAffine3;
-use slime_render::glam::DVec3;
+use slime_math::DAffine3;
+use slime_math::DVec3;
 use slime_render::{
     AssetCache, Camera, DirectionalLight, Instance, Light, MaterialData, MeshData, Priority,
     Renderer, Scene, Sky, View, ViewDraw,

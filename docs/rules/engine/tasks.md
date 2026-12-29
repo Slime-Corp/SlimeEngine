@@ -69,8 +69,8 @@ At M7.6, part 3. A *system* is a function, the game's or the engine's, that a st
 
 ### The same bits on every system
 
-At [M7.2b2](../../plan/m7.2b2.md), on the mathematics of [M7.2b2a](../../plan/m7.2b2a.md), which measures their cost first: over a tenth of a large step,
-the owner decides again. Until then, the same inputs give the same world on one machine, at any rate of images, but for what
+At [M7.2b2](../../plan/m7.2b2.md), on the engine's own mathematics, [`slime-math`](../../../crates/slime-math/README.md), whose cost over a tenth of a large step
+would have the owner decide again: [measured, it takes less](../../measurements.md#m72b2a-slime-math-beside-glam). Until then, the same inputs give the same world on one machine, at any rate of images, but for what
 follows the images: the late steps that a long frame drops, and when a pause, a speed or a command acts.
 
 - **One version of a game gives the same bits on every system,** whatever the game, with no option. Work whose order is free
@@ -80,8 +80,8 @@ follows the images: the late steps that a long frame drops, and when a pause, a 
   instructions whose results those hashes prove equal. A multiply and an add are one operation (FMA), rounded once, only where the code
   writes so: [every processor supported](tiers.md#the-processor) has it, and one without it would give the same bits, slowly.
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
-- **A lint refuses, in a simulation's code,** the system's functions of mathematics, `glam`'s that call them, a loop over a
-  `HashMap`, a clock and the system's randomness. glam leaves the workspace with [M7.2b2a](../../plan/m7.2b2a.md), and its lint with it. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
+- **A lint refuses, in a simulation's code,** the system's functions of mathematics, a loop over a
+  `HashMap`, a clock and the system's randomness. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **The pool's threads all run under the same floating-point flags,** and [physics](physics.md#the-library) keeps the same
   bits on any count of them. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **Randomness is a function, never a shared generator.** A draw is made from the run's seed and a key that the game gives: by

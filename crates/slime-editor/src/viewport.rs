@@ -14,8 +14,8 @@ use slime_assets::{AssetId, CookedAssets};
 use slime_color::LinearColor;
 use slime_gfx::{AddressMode, Filter, Gpu, RenderTarget, SamplerDescriptor, TextureFormat};
 use slime_look as look;
+use slime_math::{DAffine3, DVec3, Vec2, Vec3};
 use slime_reflect::Reflect;
-use slime_render::glam::{DAffine3, DVec3, Vec2, Vec3};
 use slime_render::{
     AlphaMode, AssetCache, Camera, DrawList, Drawings, Instance, Light, Line, Material, Mesh,
     MeshData, Outline, Pick, RenderError, RenderStats, Renderer, SampledTexture, Scene, UnlitData,
@@ -922,7 +922,7 @@ fn icon_texels(fonts: &mut Fonts, rasterizer: &mut GlyphRasterizer, name: &str) 
 mod tests {
     use std::fs;
 
-    use slime_render::glam::DVec3;
+    use slime_math::DVec3;
     use slime_world::Transform;
 
     use super::*;

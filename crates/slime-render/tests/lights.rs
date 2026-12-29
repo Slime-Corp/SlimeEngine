@@ -27,7 +27,7 @@ use std::f32::consts::PI;
 
 use slime_color::LinearColor;
 use slime_gfx::{FloatImage, Gpu, RenderTarget, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3, Vec3};
+use slime_math::{DAffine3, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Instance, Light, MAX_LIGHTS, Material, MaterialData, Mesh, MeshData,
     PointLight, Renderer, Scene, SpotLight, View, ViewDraw,

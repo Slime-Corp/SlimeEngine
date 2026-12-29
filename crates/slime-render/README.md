@@ -61,7 +61,7 @@ Drawing a red triangle into an offscreen image:
 ```rust
 use slime_color::LinearColor;
 use slime_gfx::{Gpu, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3, Vec3};
+use slime_math::{DAffine3, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Instance, Light, MaterialData, MeshData, RenderError, Renderer, Scene,
     ViewDraw,
@@ -241,8 +241,8 @@ fn main() -> Result<(), RenderError> {
   the light that each light gives a point.
 - `RenderError`: an invalid mesh or material, or a failure of the GPU layer (`GfxError`): a shader
   or pipeline the driver rejects, memory that runs out, or a lost device.
-- `slime_render::glam` re-exports the math crate the API uses (`DVec3`, `DAffine3`, `Vec3`), so
-  that callers use the same version.
+- Its vectors, matrices and rotations are `slime-math`'s (`DVec3`, `DAffine3`, `Vec3`), on which a
+  caller depends itself.
 
 The documentation of each item holds its contracts: what it draws, its limits, its costs and its
 errors.
@@ -272,7 +272,7 @@ errors.
   them (ADR-0127, ADR-0128).
 - `slime-assets`: the cooked data of the asset pipeline, which the renderer turns into its own GPU
   objects (ADR-0069).
-- `glam`: vectors, matrices and quaternions.
+- `slime-math`: vectors, matrices and quaternions.
 - `thiserror`: derives `RenderError`'s `Display` and `Error` implementations.
 - `tracing`: logging.
 

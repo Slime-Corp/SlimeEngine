@@ -218,7 +218,7 @@ fn a_change_touches_the_lines_of_its_entity_alone() {
     let lever = entity(&world, "zone/lever");
     world.insert(
         lever,
-        Transform::from_translation(slime_world::glam::DVec3::new(2.0, 0.0, 0.0)),
+        Transform::from_translation(slime_math::DVec3::new(2.0, 0.0, 0.0)),
     );
     let written = world.write_scene(root).expect("written");
     let [zone, north, south] = texts(&written);
@@ -599,7 +599,7 @@ fn an_id_has_a_bound_that_what_the_world_names_keeps_to() {
     let node = |name: &str| SceneNode {
         name: name.to_owned(),
         parent: None,
-        transform: slime_world::glam::Mat4::IDENTITY.to_cols_array(),
+        transform: slime_math::Mat4::IDENTITY.to_cols_array(),
         meshes: Vec::new(),
         light: None,
         extras: Vec::new(),

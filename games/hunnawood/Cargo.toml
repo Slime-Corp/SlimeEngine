@@ -24,6 +24,7 @@ slime-devui = { workspace = true, optional = true }
 # directory, or set aside when it does not resume (ADR-0297).
 slime-files.workspace = true
 slime-gfx.workspace = true
+slime-math.workspace = true
 slime-platform.workspace = true
 # Describes the game's components, as every component is (ADR-0080).
 slime-reflect.workspace = true

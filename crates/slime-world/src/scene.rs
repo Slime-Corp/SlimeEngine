@@ -547,8 +547,8 @@ fn holds_entity(value: &Value) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use glam::{DAffine3, DVec3, Mat4, Quat, Vec3};
     use slime_assets::{AssetId, CookedScene, Extra, SceneNode};
+    use slime_math::{DAffine3, DVec3, Mat4, Quat, Vec3};
 
     use super::*;
     use crate::{Extras, Meshes};

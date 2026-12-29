@@ -554,7 +554,7 @@ pub(crate) mod tests {
 
     use slime_app::{Action, Host, HostConfig};
 
-    use slime_render::glam::Vec2;
+    use slime_math::Vec2;
 
     use super::*;
     use crate::controls::{FORWARD, RIGHT};

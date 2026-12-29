@@ -5,8 +5,8 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use glam::{DAffine3, Mat4};
 use slime_assets::{AssetId, AssetKind, CookedAssets, CookedScene, LoadError};
+use slime_math::{DAffine3, Mat4};
 use slime_reflect::{Problem, Reflect, Registry, Value};
 use slime_serialize::{Document, Mode, ReadError};
 
@@ -770,7 +770,7 @@ impl ResolvedScene {
             let below_flattened = parent.is_some_and(|parent| flattened[parent]);
             let world = parent_exact * local;
             let matrix = if below_flattened {
-                parent_placed.to_affine(glam::Vec3::ONE).inverse() * world
+                parent_placed.to_affine(slime_math::Vec3::ONE).inverse() * world
             } else {
                 local
             };

@@ -1,8 +1,8 @@
 //! Where the player looks, which the arrow keys turn: the direction that the movement keys move the
 //! hero relative to, and that the camera looks along from behind the hero.
 
+use slime_math::Vec2;
 use slime_reflect::Reflect;
-use slime_render::glam::Vec2;
 use slime_world::Component;
 
 /// How fast the player turns where it looks, in radians per second.

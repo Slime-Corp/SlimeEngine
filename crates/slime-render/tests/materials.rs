@@ -13,8 +13,8 @@ use std::f32::consts::PI;
 
 use slime_color::LinearColor;
 use slime_gfx::{AddressMode, Filter, Gpu, Image, SamplerDescriptor, TextureFormat};
+use slime_math::{DAffine3, DVec3, Vec3};
 use slime_reflect::{Path, Reflect, Registry, Value};
-use slime_render::glam::{DAffine3, DVec3, Vec3};
 use slime_render::{
     AlphaMode, Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData,
     MaterialValues, MeshData, RenderError, Renderer, SampledTexture, Scene, ViewDraw,
