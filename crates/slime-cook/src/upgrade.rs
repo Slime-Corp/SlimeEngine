@@ -73,8 +73,7 @@ pub fn upgrade(root: &Path) -> Result<Vec<Upgraded>, CookError> {
     let mut upgraded = Vec::with_capacity(converted.len());
     for (path, before, after) in converted {
         let kept = keep(&path, &before)?;
-        replace(&path, &before, after.as_bytes())?;
-        upgraded.push(Upgraded { path, kept });
+        upgraded.push(replace(path, kept, &before, after.as_bytes())?);
     }
     Ok(upgraded)
 }
@@ -103,17 +102,24 @@ fn keep(path: &Path, bytes: &[u8]) -> Result<PathBuf, CookError> {
 }
 
 /// Writes `after` to `path`, whole or not at all, in place of `before` alone: another text is one that
-/// an editor saved since, which stays.
-fn replace(path: &Path, before: &[u8], after: &[u8]) -> Result<(), CookError> {
+/// an editor saved since, which stays. It takes where `before` is `kept`, so that a program stopped
+/// at any moment leaves it whole.
+fn replace(
+    path: PathBuf,
+    kept: PathBuf,
+    before: &[u8],
+    after: &[u8],
+) -> Result<Upgraded, CookError> {
     let still = || {
-        if fs::read(path)? == before {
+        if fs::read(&path)? == before {
             return Ok(());
         }
         Err(io::Error::other(
             "another program changed it meanwhile: it is left as it is; upgrade the directory again",
         ))
     };
-    written(path, slime_files::write_if(path, after, still))
+    written(&path, slime_files::write_if(&path, after, still))?;
+    Ok(Upgraded { path, kept })
 }
 
 /// Writes `bytes` to `path`, whole or not at all.
@@ -137,10 +143,18 @@ mod tests {
         let name = format!("slime-cook-replaced-{}.scene", std::process::id());
         let file = std::env::temp_dir().join(name);
         fs::write(&file, "saved since").expect("written");
-        let error = replace(&file, b"as it was", b"converted").expect_err("another's");
+        let replaced = |before| {
+            replace(
+                file.clone(),
+                file.with_extension("kept"),
+                before,
+                b"converted",
+            )
+        };
+        let error = replaced(b"as it was").expect_err("another's");
         assert!(error.to_string().contains("meanwhile"), "{error}");
         assert_eq!(fs::read(&file).expect("read"), b"saved since");
-        replace(&file, b"saved since", b"converted").expect("written");
+        replaced(b"saved since").expect("written");
         assert_eq!(fs::read(&file).expect("read"), b"converted");
         fs::remove_file(&file).expect("removed");
     }

@@ -12,6 +12,13 @@ use crate::beside;
 /// that write the same file at once each write a file of their own.
 static NEXT_PART: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(test)]
+thread_local! {
+    /// The files and the directories that this thread forced to the disk, in their order: no test
+    /// can cut the power to see that they were.
+    pub(crate) static FORCED: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// Writes `bytes` to `path` whole or not at all: `path` holds what it held before, or `bytes`,
 /// never a part of them, when the program is stopped or the power cut half-way.
 ///
@@ -99,7 +106,7 @@ fn written_beside(
     let written = file
         .write_all(bytes)
         // On the disk before the rename, which a file system may otherwise put there first.
-        .and_then(|()| file.sync_all())
+        .and_then(|()| sync_file(&file, &part))
         .and_then(|()| {
             // Windows renames no file that is open.
             drop(file);
@@ -261,8 +268,21 @@ pub(crate) fn make_directories(directory: &Path) -> io::Result<()> {
     }
 }
 
+/// Forces what was written to `file`, whose path is `path`, to the disk.
+#[cfg_attr(
+    not(test),
+    expect(unused_variables, reason = "the tests alone keep the path")
+)]
+fn sync_file(file: &File, path: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    FORCED.with_borrow_mut(|forced| forced.push(path.to_owned()));
+    file.sync_all()
+}
+
 /// Forces `directory`'s names to the disk, where the system allows it ([`write()`]).
 pub(crate) fn sync_directory(directory: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    FORCED.with_borrow_mut(|forced| forced.push(directory.to_owned()));
     match open_directory(directory).and_then(|directory| directory.sync_all()) {
         Err(error)
             if matches!(
@@ -515,6 +535,31 @@ mod tests {
             assert_eq!(io.kind(), io::ErrorKind::PermissionDenied);
         }
         assert_eq!(fs::read(&file).expect("read"), b"after");
+        fs::remove_dir_all(&directory).expect("removed");
+    }
+
+    #[test]
+    fn what_is_told_written_held_or_removed_was_forced_to_the_disk() {
+        let directory = crate::test_directory("forced");
+        let (folder, file) = (directory.join("made"), directory.join("made/file"));
+        FORCED.take();
+        let held = crate::HeldFile::hold(file.clone()).expect("held");
+        assert_eq!(FORCED.take(), [directory.as_path()], "the folder made");
+        write_if(&file, b"text", || {
+            let forced = FORCED.take();
+            assert_eq!(
+                forced.len(),
+                1,
+                "the bytes, before the file takes its place"
+            );
+            assert_eq!(fs::read(&forced[0])?, b"text");
+            Ok(())
+        })
+        .expect("written");
+        assert_eq!(FORCED.take(), [folder.as_path()], "its name");
+        remove(&file).expect("removed");
+        assert_eq!(FORCED.take(), [folder.as_path()], "its end");
+        drop(held);
         fs::remove_dir_all(&directory).expect("removed");
     }
 

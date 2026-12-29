@@ -326,13 +326,19 @@ impl Cooker {
             loop {
                 thread::sleep(WATCH_INTERVAL);
                 let now = files(sources)?;
-                if now != before && now == last {
+                if to_cook_again(&before, &last, &now) {
                     break;
                 }
                 last = now;
             }
         }
     }
+}
+
+/// Whether the files, `now`, are to be cooked again: they differ from those cooked, `before`, and
+/// nobody writes them anymore, since they are as an interval ago, `last`.
+fn to_cook_again<T: PartialEq>(before: &T, last: &T, now: &T) -> bool {
+    now != before && now == last
 }
 
 /// Cooks `sources` into `output` with the engine's cooker: [`Cooker::cook`].
@@ -386,4 +392,21 @@ fn files(directory: &Path) -> Result<Vec<(PathBuf, FileState)>, ScanError> {
             (path, state)
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_cook_again;
+
+    #[test]
+    fn an_export_still_written_is_cooked_once_it_ends() {
+        // The bytes of one file, as each interval finds them: an export writes it in three times.
+        let (before, found) = (1, [1, 3, 5, 9, 9]);
+        let cooked: Vec<bool> = found
+            .windows(2)
+            .map(|pair| to_cook_again(&before, &pair[0], &pair[1]))
+            .collect();
+        assert_eq!(cooked, [false, false, false, true]);
+        assert!(!to_cook_again(&before, &before, &before), "at rest");
+    }
 }
