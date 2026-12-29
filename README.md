@@ -12,7 +12,7 @@ It is free until a game earns 1 M$, with a royalty above, and made first for a s
 
 ## Status
 
-Pre-alpha. The roadmap is cut into *stages*, each ending with a release, and a stage into
+Pre-alpha. The roadmap is cut into *stages*, each ending with a release or with an exit that is judged, and a stage into
 *milestones*, each a change that is checked whole.
 
 - Latest release: 0.6, tag `v0.6.0`, which closed Stage 6b, the engine's interface.

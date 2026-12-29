@@ -50,7 +50,7 @@ in [What SlimeEngine is for](aims.md).
   requests says so. Issues are welcome.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md),
   [ADR-0289](../../adr/0289-a-private-channel-for-vulnerabilities-now-the-rest-when-contributions-open.md))
-- **Every contribution passes the same checks,** a person's or an agent's: the ADRs, the tests, the budgets, the review. The
+- **Every contribution passes the same checks,** a person's or an agent's: the rules, the tests, the budgets, the review. The
   project says openly that agents write most of it.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
 - **A vulnerability is reported privately,** through GitHub's private reporting. [`SECURITY.md`](../../../SECURITY.md) says how,

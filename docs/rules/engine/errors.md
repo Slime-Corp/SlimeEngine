@@ -14,7 +14,8 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
   public functions still return a text: [known debt](../../debt.md).
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md))
 - **`Display` and `Error` are derived with `thiserror`,** but in `slime-reflect` and `slime-files`, which write them by
-  hand: the first is kept to very few dependencies, the second to none.
+  hand: the first is kept to very few dependencies, the second to none. `slime-serialize`'s `ReadError` is by hand too: its
+  message holds the file, the place and the path that are known, a form that the derive cannot give.
   ([ADR-0282](../../adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md),
   [S1a](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1a--safe-files))
 - **A dependency's error type never appears in a public error type.** It is kept as the error's `source()`, as a

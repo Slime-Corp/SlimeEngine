@@ -26,7 +26,7 @@ Every figure says where it comes from:
 
 - `~60`: estimated here, to be replaced by a measure;
 - `400 [1]`: published; the number is that of the [source](#sources), read, not measured by us;
-- *set*: decided already, in the roadmap's [quality bar](quality-bar.md) or an ADR;
+- *set*: decided already, in the [quality bar](quality-bar.md) or a page of rules;
 - *measured*: taken on the engine, in [`measurements.md`](measurements.md), by
   [the trial](measurements.md#m70b-the-trial-of-physics-and-of-the-worlds-copies-ryzen-7-7800x3d) first;
 - *worked out*: arithmetic on the figures beside it.

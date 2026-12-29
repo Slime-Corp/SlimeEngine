@@ -1,7 +1,7 @@
 # slime-channel
 
 The development channel: the link between a running game and the tools that drive it, the
-engine's MCP server, tests, and later the editor
+engine's MCP server, tests, and the editor, which drives the game that it plays
 (`docs/adr/0110-how-the-editor-runs-a-games-code.md`, `docs/adr/0122-the-development-channel.md`).
 
 ## Status
