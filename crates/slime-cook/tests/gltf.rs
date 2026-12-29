@@ -795,10 +795,19 @@ fn a_small_file_that_names_one_thing_many_times_takes_no_more_than_it_holds() {
     let short: Vec<String> = (0..1_400).map(|at| format!(r#""{at}": 1"#)).collect();
     properties.json["nodes"][0]["extras"] = json(&format!("{{ {} }}", short.join(", ")));
     properties.json["scenes"] = list(r#"{ "nodes": [0] }"#, 16_000);
+    // One node of a long name and a typed property, whose component alone goes past the bound: without
+    // it, the scenes take 255 MB.
+    let mut components = Glb::triangle();
+    let node = &mut components.json["nodes"][0];
+    node["name"] = "n".repeat(900_000).into();
+    let note = "a".repeat(100_000);
+    node["extras"] = json(&format!(r#"{{ "slime:test::Note": "\"{note}\"" }}"#));
+    components.json["scenes"] = list(r#"{ "nodes": [0] }"#, 255);
     for (what, mut file) in [
         ("scenes", scenes),
         ("meshes", meshes),
         ("properties", properties),
+        ("components", components),
     ] {
         let error = file.refusal();
         assert!(
