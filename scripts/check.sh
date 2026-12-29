@@ -168,6 +168,9 @@ if runs lint; then
     step "The constants of slime-math are those that its script computes"
     python3 crates/slime-math/tools/tables.py --check
 
+    step "Clippy, for the bench of slime-math beside glam, a workspace apart"
+    cargo clippy --locked --manifest-path crates/slime-math/reference/Cargo.toml --workspace --all-targets -- -D warnings
+
     step "Rustdoc"
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 

@@ -1,6 +1,6 @@
 # How the engine computes: the task pool, a step's systems, the same bits
 
-Concerns: `crates/slime-tasks`
+Concerns: `crates/slime-math`, `crates/slime-tasks`
 
 What runs away from the main thread, how a step of a game will use every core, and how it will give the same result on every
 machine. The pool is `slime-tasks`.

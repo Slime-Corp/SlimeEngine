@@ -75,7 +75,7 @@ fn numbers(from: f64, to: f64) -> Vec<f64> {
         .collect()
 }
 
-/// A function in both types, on numbers from a range, the second argument, if any, the first plus one.
+/// A function in both types, on numbers from a range, the second argument, if any, made from the first or fixed.
 macro_rules! function {
     ($name:literal, $from:literal .. $to:literal, $theirs:expr, $own:expr, $theirs_wide:expr, $own_wide:expr) => {
         let wide = numbers($from, $to);

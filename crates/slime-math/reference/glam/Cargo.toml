@@ -6,7 +6,7 @@ edition = "2024"
 publish = false
 
 [features]
-# The preconditions that glam checks with this one, slime-math checks in every debug build.
+# slime-math has nothing to turn on: it checks its preconditions in every debug build.
 debug-glam-assert = []
 
 [dependencies]

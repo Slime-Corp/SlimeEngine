@@ -7,6 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 here=crates/slime-math/reference
+# The programs are run from where they are built.
+unset CARGO_TARGET_DIR
 
 # In turns, so that what disturbs one library disturbs the other.
 TURNS=3
