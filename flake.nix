@@ -107,6 +107,10 @@
           # Nix still builds with rustc's own linker (ADR-0221). A `RUSTFLAGS` of one's own replaces
           # it.
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+
+          # Without it, Nix's linker writes the checkout's own path, the home folder with it, in what
+          # is built, as a place of its libraries.
+          NIX_NO_SELF_RPATH = "1";
         };
 
         # The default shell and the series of headless compositors that scripts/compositors.sh runs
