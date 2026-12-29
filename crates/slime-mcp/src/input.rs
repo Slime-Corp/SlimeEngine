@@ -10,7 +10,7 @@ pub(crate) fn transport() -> (impl AsyncRead, Stdout) {
 }
 
 /// The server's standard input, read by a thread that the server's end leaves where it waits: tokio's
-/// own is waited for, so that a server ended by a signal would last until its agent wrote or left.
+/// own is waited for, and would hold each end by a signal as long as the runtime waits.
 fn standard_input() -> impl AsyncRead {
     let (input, mut read) = tokio::io::duplex(64 << 10);
     let runtime = tokio::runtime::Handle::current();

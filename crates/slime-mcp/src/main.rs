@@ -17,16 +17,17 @@ mod actions;
 mod command;
 mod describe;
 mod editing;
+mod ending;
 mod game_log;
 mod input;
 mod play;
 mod world;
 
 use std::path::PathBuf;
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, Command};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, Implementation, ServerCapabilities, ServerConfig};
@@ -46,14 +47,11 @@ use uwui_mcp::{
 
 use command::run_to_end;
 use describe::describe;
+use ending::{STOP_TIMEOUT, killed, stopped};
 use game_log::{Log, tail};
 
 /// How long a game is given to say where it listens, by default: `cargo run` may build it first.
 const START_TIMEOUT: Duration = Duration::from_secs(600);
-/// How long a game is given to end once its standard input closed, before it is killed: it ends
-/// at its next frame, which takes tens of seconds for *Hunna Wood*'s zone on a CPU driver such as
-/// CI's lavapipe.
-const STOP_TIMEOUT: Duration = Duration::from_secs(120);
 /// How many bytes of the end of a game's log, or of a command's output, a failure shows.
 const TAIL: u64 = 4096;
 /// The server's version, the workspace's.
@@ -512,47 +510,6 @@ async fn stop_off_thread(game: &Mutex<GameState>, running: Box<Game>) -> Result<
         *state = GameState::Absent;
     }
     said.map_err(|error| format!("the stop's thread failed: {error}"))
-}
-
-/// Stops `running` by closing its standard input, which it reads to its end
-/// (`slime_channel::launch`): it ends as at a termination signal, needing no place in flight, which
-/// long requests may all hold. Killed if it did not end within [`STOP_TIMEOUT`]. An editor ends
-/// with the game that it plays.
-fn stopped(mut running: Game) -> String {
-    let Some(child) = &mut running.child else {
-        let program = running.client.program().to_owned();
-        drop(running);
-        return format!("the server detached from {program}, which runs on");
-    };
-    drop(child.stdin.take());
-    match wait(child, STOP_TIMEOUT) {
-        Some(status) => format!("the game ended: {status}"),
-        None => {
-            killed(child);
-            format!(
-                "the game did not end within {STOP_TIMEOUT:?}, and was killed\n{}",
-                running.log()
-            )
-        }
-    }
-}
-
-/// Kills `child`, and waits for its end, so that it leaves no process behind.
-fn killed(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-/// Waits for `child` to end, at most `timeout`.
-fn wait(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
-    let until = Instant::now() + timeout;
-    while Instant::now() < until {
-        if let Ok(Some(status)) = child.try_wait() {
-            return Some(status);
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    None
 }
 
 impl Carrier for Server {
@@ -1142,8 +1099,7 @@ impl ServerHandler for Server {
     }
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let server = match Server::new() {
         Ok(server) => server,
         Err(taken) => {
@@ -1152,16 +1108,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(1);
         }
     };
-    let service = server.clone().serve(input::transport()).await?;
-    command::end_on_a_signal(service.cancellation_token())?;
-    let served = service.waiting().await;
-    // A game still running is stopped; the thread of a start under way gives it up, and is waited for.
+    ending::run(serve(server))
+}
+
+/// Serves the agent until it leaves or a signal ends the server, then stops a game still running;
+/// gives how long what is still under way may take to end with it.
+async fn serve(server: Server) -> (Duration, Result<(), Box<dyn std::error::Error>>) {
+    let served = async {
+        let service = server.clone().serve(input::transport()).await?;
+        ending::on_a_signal(service.cancellation_token())?;
+        service.waiting().await?;
+        Ok(())
+    };
+    let served = served.await;
     let left = std::mem::replace(&mut *locked(&server.game), GameState::Absent);
-    if let GameState::Running(running) = left {
-        let _ = stopped(*running);
+    match left {
+        GameState::Running(running) => {
+            let _ = stopped(*running);
+        }
+        // Its thread stops it, and kills it at its limit.
+        GameState::Stopping { .. } => return (STOP_TIMEOUT + ending::LEFT, served),
+        // The thread of a start gives it up now, and kills what it started.
+        GameState::Starting { .. } | GameState::Absent => {}
     }
-    served?;
-    Ok(())
+    (ending::LEFT, served)
 }
 
 #[cfg(test)]

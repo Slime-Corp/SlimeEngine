@@ -8,7 +8,6 @@ use std::thread;
 use std::time::Duration;
 
 use rmcp::model::CallToolResult;
-use rmcp::service::RunningServiceCancellationToken;
 use uwui_mcp::{failure, text};
 
 use crate::TAIL;
@@ -36,16 +35,6 @@ impl Drop for Running {
         let _ = child.kill();
         let _ = child.wait();
     }
-}
-
-/// Has the service of `ending` end once the person or the system ends the server by a signal, as when
-/// its agent leaves: what it started is then stopped. cargo, in a group of its own, hears no Ctrl+C.
-pub(crate) fn end_on_a_signal(ending: RunningServiceCancellationToken) -> Result<(), ctrlc::Error> {
-    let ending = Mutex::new(Some(ending));
-    ctrlc::set_handler(move || {
-        let ending = ending.lock().unwrap_or_else(PoisonError::into_inner).take();
-        ending.into_iter().for_each(|ending| ending.cancel());
-    })
 }
 
 /// Runs `command` to its end, and says how it ended, with the end of its output; kills it, with what
