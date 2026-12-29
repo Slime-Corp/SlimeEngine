@@ -465,7 +465,7 @@ fn resume_from(file: &Path, scenes: &mut SceneLibrary) -> Resume {
     }
 }
 
-/// What the start of the program makes of `save_file`: the run that it gives ([`resume_from`]), none
+/// What the start of the program makes of `save_file`: the run that it gives (`resume_from`), none
 /// for a `new` one asked, and the file to save to, no longer this one when its save must be kept.
 pub fn resume_held(
     save_file: Result<HeldFile, String>,
