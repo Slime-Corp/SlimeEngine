@@ -6,8 +6,8 @@ use glam::{DVec3, Mat4};
 use slime_assets::{AssetId, CookedScene, SceneNode};
 use slime_reflect::Reflect;
 use slime_world::{
-    Component, DocumentError, Driven, Entity, Hidden, Name, ResolvedScene, SceneLibrary, Transform,
-    Unsaved, World, WorldError,
+    Command, Component, DocumentError, Driven, Entity, Hidden, Name, ResolvedScene, SceneLibrary,
+    Transform, Unsaved, World, WorldError,
 };
 
 /// What an entity aims at.
@@ -1264,7 +1264,7 @@ fn a_save_that_spawns_a_scene_under_a_long_key_counts_it_in_the_limit() {
 fn a_created_entity_written_into_its_level_then_carried_exists_once() {
     // A run creates a torch under the zone, and the well aims at it; the zone is written back, as
     // an editor saves a level, and the file cooked again; the run is carried into a start made
-    // from the new file, as hot reload does (the audit of 0.4 found the torch there twice).
+    // from the new file, as hot reload does: the torch was there twice once.
     const ZONE: AssetId = AssetId::from_u128(30);
     let mut library = SceneLibrary::new();
     library.insert_file(
@@ -1667,4 +1667,46 @@ fn an_adopted_placement_keeps_the_entity_that_its_level_took_out_of_it() {
         assert_eq!(loaded.parent(entity(&loaded, "level/wick")), Some(light));
         save = loaded.save(&Default::default()).expect("saved");
     }
+}
+
+/// Undoing a deletion brings an entity back for the saves too: a run loaded holds it.
+#[test]
+fn an_entity_deleted_then_restored_is_in_the_run_loaded() {
+    let mut scenes = levels();
+    let mut run = in_town(&mut scenes);
+    let start = "level/start".parse().expect("an identity");
+    let undo = run
+        .apply(&Command::Delete {
+            entity: "level/start".parse().expect("an identity"),
+        })
+        .expect("deleted");
+    assert!(run.find(&start).is_none());
+    run.apply(&undo).expect("restored");
+    let save = run.save(&Default::default()).expect("saved");
+    let mut loaded = in_town(&mut scenes);
+    let told = loaded
+        .load(&save, &mut scenes, &mut |_, _| {})
+        .expect("loaded");
+    assert!(told.set_aside.is_empty(), "{:?}", told.set_aside);
+    assert!(loaded.find(&start).is_some(), "gone from the run:\n{save}");
+}
+
+/// What saves leave out, an effect that hangs under a level's entity, goes with the level.
+#[test]
+fn what_saves_leave_out_goes_with_the_level_that_holds_it() {
+    let mut scenes = levels();
+    let mut run = in_town(&mut scenes);
+    let start = entity(&run, "level/start");
+    let mut under = |unsaved: bool| {
+        let child = run.spawn();
+        run.set_parent(child, Some(start)).expect("under it");
+        if unsaved {
+            run.insert(child, Unsaved);
+        }
+        child
+    };
+    let (effect, kept) = (under(true), under(false));
+    run.unload_scene("level").expect("unloaded");
+    assert!(!run.contains(effect), "the effect goes");
+    assert!(run.contains(kept), "what the run put there stays");
 }

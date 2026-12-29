@@ -766,7 +766,9 @@ impl<'a> Builder<'a> {
     fn reference(&mut self, children: &mut Children<'_>, value: &Value, at: At<'_>) {
         let text = match (Entity::from_value(value), self.world) {
             (Ok(entity), Some(world)) if world.contains(entity) => {
-                let element = Element::button(entity_name(world, entity)).class("link");
+                let held = entity_name(world, entity);
+                let name = format!("{}: {held}", at.name("reference"));
+                let element = Element::button(held).class("link").named(name);
                 let id = children.add("value", element, |_| {});
                 self.record(id, at, Target::Reference(entity));
                 return;

@@ -351,7 +351,9 @@ mod tests {
     fn picks(range: Range, not: f64) -> Vec<f64> {
         [1.0, 0.5, 2.0, 0.25, range.min + 1.0, range.max - 0.125]
             .into_iter()
-            .filter(|&candidate| candidate != not && range.contains(candidate))
+            .filter(|&candidate| {
+                candidate != not && range.holds(slime_reflect::Number::F64(candidate))
+            })
             .collect()
     }
 

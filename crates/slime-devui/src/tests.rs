@@ -358,7 +358,7 @@ fn a_reference_and_a_row_select_their_entity_and_the_filter_keeps_names() {
         .ui
         .meaning()
         .into_iter()
-        .find(|meaning| meaning.name == "door" && meaning.path.contains("field target"))
+        .find(|meaning| meaning.name == "target: door" && meaning.path.contains("field target"))
         .expect("the reference to the door")
         .id;
     bench.click(target);

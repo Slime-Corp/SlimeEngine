@@ -130,6 +130,11 @@ start_compositor() {
                 sway -c "$work/sway.config" >"$log" 2>&1 &
             ;;
         kwin)
+            # Without one, KWin 6.8 takes clients and shows them nothing, saying so to no one.
+            [ -w /dev/udmabuf ] || [ -n "$(find /dev/dri -name 'renderD*' 2>/dev/null)" ] || {
+                echo "KWin draws nothing without a render device: neither /dev/udmabuf nor /dev/dri" >&2
+                exit 1
+            }
             # Its virtual output refreshes at 60 Hz, which neither an option nor a custom mode of
             # its settings changes. `--scale` is lost to the output's settings, which KWin writes
             # at its first start: they are given the scale, and KWin started again.

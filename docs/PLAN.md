@@ -6,18 +6,15 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-Nothing.
+The first two parts of [M7.2b2a](plan/m7.2b2a.md), the engine's mathematics, on the branch `m7.2b2a`.
+
+Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.
 
 A session that takes a milestone writes it here, with its branch; one that stops half-way writes where it stands.
 
 ## What follows
 
-One after the other, the owner's order of 2026-12-28:
-
-1. [M6d.10b](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md): uwui's first stage cut into milestones, in its repository.
-2. [M6d.12](plan/m6d.12.md): the audit that closes Stage 6d.
-
-Then two tracks side by side, a session each:
+Two tracks side by side, a session each:
 
 - The editor and its tools: [O1](plan/o1.md), the editor's state cut by owner; [O2](plan/o2.md), the development channel, a file for each family.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
@@ -30,7 +27,7 @@ Then two tracks side by side, a session each:
 
 Beside any of these, each when a session is free:
 
-- Now, on their branches, since each is a new crate: the first two parts of [M7.2b2a](plan/m7.2b2a.md), the mathematics, then [M7.5a](plan/m7.5a.md)'s first milestones.
+- After the mathematics: [M7.5a](plan/m7.5a.md)'s first milestones.
 - [I1](plan/i1.md), the engine's own small parts: KTX2, identifiers, tangents, TOML. What follows them is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
 - [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.
@@ -51,7 +48,7 @@ Each milestone of the editor's panels ends with an agent's session in `scripts/c
 
 - A track writes to the other's session before it touches a crate that the other works in, and one session at a time edits this file, `docs/ARCHITECTURE.md` and the workspace's `Cargo.toml`.
 - One timed measure at a time, while no other session builds.
-- The radar, what is new outside the project, is read next before 2027-02-13, or before [M6d.12](plan/m6d.12.md) updates the dependencies; last, on [2026-12-13](radar/2026-12-13.md).
+- The radar, what is new outside the project, is read next before 2027-02-28, or at the next stage's audit; last, on [2026-12-29](radar/2026-12-29.md), for uwui too.
 
 ## Waiting for the owner
 

@@ -1266,6 +1266,9 @@ mod tests {
                 },
                 "a failure crosses as an error of the core's, of its code"
             );
+            if let Ok(value) = &outcome {
+                assert_eq!(Engine::reply_size(&reply), uwui_agent::json_size(value));
+            }
             assert_eq!(Reply::read(outcome).expect("read"), reply);
         }
         // A reply of uwui's families crosses as its family writes it.
@@ -1273,20 +1276,60 @@ mod tests {
             width: 4,
             height: 2,
         };
-        let outcome = Reply::Interface {
+        let reply = Reply::Interface {
             reply: image.clone(),
-        }
-        .outcome()
-        .expect("written");
+        };
+        assert_eq!(Engine::reply_size(&reply), uwui_agent::json_size(&image));
+        let outcome = reply.outcome().expect("written");
         assert_eq!(
             outcome.map(uwui_agent::read::<interface::Reply>),
             Ok(Ok(image))
         );
         let ran = actions::Reply::ran(actions::DONE);
-        let outcome = Reply::Actions { reply: ran.clone() }
-            .outcome()
-            .expect("written");
+        let reply = Reply::Actions { reply: ran.clone() };
+        assert_eq!(Engine::reply_size(&reply), uwui_agent::json_size(&ran));
+        let outcome = reply.outcome().expect("written");
         assert_eq!(outcome.map(uwui_agent::read::<actions::Reply>), Ok(Ok(ran)));
+    }
+
+    #[test]
+    fn a_level_written_says_what_its_files_do_not_hold() {
+        let names = |names: &[&str]| {
+            names
+                .iter()
+                .map(|&name| name.to_owned())
+                .collect::<Vec<_>>()
+        };
+        let none: &[String] = &[];
+        assert_eq!(
+            written_in_words(none, none, none, none),
+            ["the level is written, whole"]
+        );
+        assert_eq!(
+            written_in_words(none, &names(&["yard.scene", "zone.scene"]), none, none),
+            ["the level is written, whole: yard.scene, zone.scene"]
+        );
+        for (left_out, waiting, apart, said) in [
+            (
+                names(&["a lamp"]),
+                vec![],
+                vec![],
+                "its files could not hold:\na lamp",
+            ),
+            (
+                vec![],
+                names(&["b", "c"]),
+                vec![],
+                "files that wait to be written:\nb\nc",
+            ),
+            (vec![], vec![], names(&["d"]), "files left as they are:\nd"),
+        ] {
+            assert_eq!(
+                written_in_words(&left_out, none, &waiting, &apart),
+                ["the level is written", said],
+                "what is left is told, and the level is not said whole"
+            );
+        }
     }
 
     #[test]

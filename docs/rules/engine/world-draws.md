@@ -18,7 +18,7 @@ in `slime-world`, the renderer in `slime-render`; the *bridge* between them is `
 - **The sun is given once:** a directional light of the world that says it shows in the sky (`in_sky`). The bridge gives
   it to the sky, as its sun, and to the lights, first among them, so that its shadows are the ones drawn if it casts any.
   If several say so, the first is the sun, and the log says it. The sky's colours come from the game, through the bridge
-  (`FrameBuilder::set_sky`). ([ADR-0084](../../adr/0084-what-the-world-draws.md))
+  (`FrameBuilder::new`). ([ADR-0084](../../adr/0084-what-the-world-draws.md))
 - **The cameras, the exposure and the bloom** are the game's, not the world's.
   ([ADR-0084](../../adr/0084-what-the-world-draws.md))
 

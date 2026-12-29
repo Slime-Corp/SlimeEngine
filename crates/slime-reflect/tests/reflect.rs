@@ -501,6 +501,19 @@ fn a_type_without_a_rust_type_is_registered_checked_and_edited_by_its_descriptio
         Err(RegistryError::UnknownType { .. })
     ));
     assert!(registry.get("script::Orphan").is_none());
+    let unversioned = TypeInfo {
+        name: "script::Unversioned".to_owned(),
+        version: 0,
+        ..registry
+            .get("script::Beacon")
+            .expect("found")
+            .info()
+            .clone()
+    };
+    let error = registry
+        .register_dynamic(unversioned)
+        .expect_err("a version that no value would be read back from");
+    assert!(error.to_string().contains("versions start at 1"), "{error}");
 }
 
 #[test]

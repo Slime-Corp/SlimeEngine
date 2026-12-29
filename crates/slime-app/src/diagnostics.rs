@@ -150,19 +150,16 @@ fn install_subscriber() {
         .log_internal_errors(false)
         // The log's filter is its own, so that the trace holds the spans that the log leaves out.
         .with_filter(filter(&directives));
-    // What the log writes, kept for the tools that read it through the development channel: in a
-    // run that a tool started with a token only, so that another run formats its events once.
+    // What the log writes, kept for the tools that read it through the development channel: from
+    // the start in a run that a tool started with a token, else from when the run listens, so that
+    // another run formats its events once.
     #[cfg(feature = "development")]
-    let kept = std::env::var_os(slime_channel::TOKEN_ENV_VAR)
-        .is_some()
-        .then(|| {
-            tracing_subscriber::fmt::layer()
-                .with_writer(crate::log_lines::Kept)
-                .with_ansi(false)
-                .without_time()
-                .log_internal_errors(false)
-                .with_filter(filter(&directives))
-        });
+    let kept = {
+        if std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_some() {
+            crate::log_lines::keep_from_now();
+        }
+        crate::log_lines::layer(filter(&directives))
+    };
     #[cfg(not(feature = "development"))]
     let kept = None::<tracing_subscriber::layer::Identity>;
     let trace_path = std::env::var_os(TRACE_ENV_VAR).filter(|path| !path.is_empty());

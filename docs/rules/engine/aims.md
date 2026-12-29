@@ -5,7 +5,7 @@ Concerns: `docs/ROADMAP.md`, `docs/minutes-of-play.md`
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
 Whom the engine is made for, which games weigh on its design, when it opens to others and what it owes them. Read it before a
-design, an ADR or a change of direction. What each system must reach is on [another page](promises.md).
+design or a change of direction. What each system must reach is on [another page](promises.md).
 
 ## Whom it is for
 
@@ -19,7 +19,7 @@ design, an ADR or a change of direction. What each system must reach is on [anot
 - **3D comes first, and there is no separate 2D renderer.** The same one draws 2D and stylised games, through pieces that the stages
   add where they are needed, as sprites or crisp sampling for pixel art.
   ([ADR-0052](../../adr/0052-amend-roadmap-before-0-1.md))
-- **The owner decides, alone, until 1.0.** Others propose; the ADRs are the public process.
+- **The owner decides, alone, until 1.0.** Others propose; what is decided is public, in the pages of rules.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
 
 ## The games it is weighed against
@@ -27,8 +27,8 @@ design, an ADR or a change of direction. What each system must reach is on [anot
 - **Three *profiles*, kinds of games, lead the stages:** the realistic open world, stylised action and the 2D game. Each stage is
   planned and checked against them.
   ([ADR-0346](../../adr/0346-three-games-lead-realistic-in-two-views-stylised-action-2d-a-minute-of-play-for-the-others.md))
-- **No design blocks the other profiles,** which the [roadmap](../../ROADMAP.md#vision) lists. Each ADR weighs its design against
-  the three that lead, and says that it does not block the others. Nothing is built for those ahead of time.
+- **No design blocks the other profiles,** which the [roadmap](../../ROADMAP.md#vision) lists. Each design is weighed against
+  the three that lead, and checked not to block the others. Nothing is built for those ahead of time.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
 - **What a profile asks is in its [minute of play](../../minutes-of-play.md).** The minutes are read again when a stage is planned; a
   new kind of game joins the profiles with its own.

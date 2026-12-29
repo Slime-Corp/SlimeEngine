@@ -1453,18 +1453,9 @@ impl Renderer {
     /// files when they change ([`ShaderWatch`](crate::ShaderWatch)).
     ///
     /// It compiles the shaders and makes the pipelines on the calling thread, which waits for the
-    /// driver: the frame that calls it is late by that long. When it made fourteen pipelines from
-    /// four shaders, before the unlit kind and the lines (ADR-0129), which were not measured since:
-    /// in a release build on an RX 6900 XT (RADV), 6.3 ms from unchanged sources. When it made ten,
-    /// before a view could draw without anti-aliasing: there, 7 ms when the driver's cache held
-    /// every shader already, as when the sources come back to shaders that it compiled before, and
-    /// 76 ms when it held none; an edited shader is one that the cache does not hold (ADR-0104),
-    /// which was not measured there. On lavapipe in a release build, 45 ms from unchanged sources
-    /// on a machine of 16 threads; on one of 4 logical CPUs, 55 to 60 ms from unchanged sources and
-    /// 57 to 71 ms after an edit of the scene's shader, over two runs. A debug build takes about
-    /// twice as long, in wgpu's own work. Direct3D 12 compiles the shaders again with DXC for each
-    /// pipeline. The benchmark `render.shaders` of `slime-benches` measures both cases on the
-    /// machine that runs it.
+    /// driver: the frame that calls it is late by that long, which the benchmark `render.shaders`
+    /// measures. A debug build takes longer, in wgpu's own work, and Direct3D 12 compiles the shaders
+    /// again with DXC for each pipeline.
     ///
     /// # Errors
     ///
@@ -1652,7 +1643,7 @@ impl Renderer {
     /// target clears it first, one that draws into a part of it leaves the rest as it was. When the
     /// client outlines instances, the outline is laid over the view's rectangle after it, from a
     /// mask drawn before the resolve ([`Drawings::outline`]); when it draws over the image, a last
-    /// pass lays its lines over the view's rectangle. A render
+    /// pass draws its instances over the view's rectangle, then its lines. A render
     /// graph orders each view's passes, and they are recorded in that order, sixteen to a
     /// submission named after the view and its target (ADR-0041, ADR-0158), one view after the
     /// other; the work runs on the GPU after this method returns.

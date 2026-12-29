@@ -45,6 +45,12 @@ pub enum CookError {
     /// The directory of sources cannot be scanned.
     #[error(transparent)]
     Scan(#[from] ScanError),
+    /// The directory of cooked data is the directory of sources, or lies in it.
+    #[error(
+        "{}: the cooked data cannot go inside the sources, where the next cook would read it as one",
+        .0.display()
+    )]
+    Inside(PathBuf),
     /// Two metadata files hold one ID: the cooker would cook two assets as one.
     #[error("{0}")]
     SameId(Problem),
@@ -226,13 +232,19 @@ impl Cooker {
     ///
     /// # Errors
     ///
-    /// [`CookError::Scan`] if `sources` cannot be scanned, [`CookError::SameId`] if two metadata
-    /// files hold one ID, [`CookError::Import`] if a glTF file cannot be imported,
+    /// [`CookError::Inside`] if `output` is `sources` or lies in it, whose next cook would take what
+    /// this one makes for sources; [`CookError::Scan`] if `sources` cannot be scanned,
+    /// [`CookError::SameId`] if two metadata files hold one ID, [`CookError::Import`] if a glTF file cannot be imported,
     /// [`CookError::Image`] if an image cannot be, [`CookError::Refused`] if an importer refuses
     /// another source, or if an asset needs another that the sources do not make, and
     /// [`CookError::Io`] if a file cannot be read or written. Files cooked before the error stay, and
     /// so does the manifest of the cook before.
     pub fn cook(&self, sources: &Path, output: &Path) -> Result<Cooked, CookError> {
+        if let (Ok(inside), Ok(outside)) = (whole(output), whole(sources))
+            && inside.starts_with(outside)
+        {
+            return Err(CookError::Inside(output.to_owned()));
+        }
         let scan = self.scan(sources, Mode::GiveIds)?;
         let mut result = Cooked::default();
         for problem in scan.problems {
@@ -313,13 +325,40 @@ impl Cooker {
             loop {
                 thread::sleep(WATCH_INTERVAL);
                 let now = files(sources)?;
-                if now != before && now == last {
+                if to_cook_again(&before, &last, &now) {
                     break;
                 }
                 last = now;
             }
         }
     }
+}
+
+/// `directory` by its whole path, links and `..` followed, though its end may not exist yet.
+fn whole(directory: &Path) -> io::Result<PathBuf> {
+    let directory = std::path::absolute(directory)?;
+    match (
+        fs::canonicalize(&directory),
+        directory.parent(),
+        directory.file_name(),
+    ) {
+        (Err(error), Some(above), name) if error.kind() == io::ErrorKind::NotFound => {
+            let mut above = whole(above)?;
+            match name {
+                Some(name) => above.push(name),
+                // `..`, after what does not exist, which is no link.
+                None => _ = above.pop(),
+            }
+            Ok(above)
+        }
+        (found, ..) => found,
+    }
+}
+
+/// Whether the files, `now`, are to be cooked again: they differ from those cooked, `before`, and
+/// nobody writes them anymore, since they are as an interval ago, `last`.
+fn to_cook_again<T: PartialEq>(before: &T, last: &T, now: &T) -> bool {
+    now != before && now == last
 }
 
 /// Cooks `sources` into `output` with the engine's cooker: [`Cooker::cook`].
@@ -373,4 +412,21 @@ fn files(directory: &Path) -> Result<Vec<(PathBuf, FileState)>, ScanError> {
             (path, state)
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_cook_again;
+
+    #[test]
+    fn an_export_still_written_is_cooked_once_it_ends() {
+        // The bytes of one file, as each interval finds them: an export writes it in three times.
+        let (before, found) = (1, [1, 3, 5, 9, 9]);
+        let cooked: Vec<bool> = found
+            .windows(2)
+            .map(|pair| to_cook_again(&before, &pair[0], &pair[1]))
+            .collect();
+        assert_eq!(cooked, [false, false, false, true]);
+        assert!(!to_cook_again(&before, &before, &before), "at rest");
+    }
 }

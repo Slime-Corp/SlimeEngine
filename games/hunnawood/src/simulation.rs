@@ -121,7 +121,7 @@ impl HunnaWood {
         let file = match &self.save_file {
             Ok(file) => file.path(),
             Err(why) => {
-                tracing::warn!("the run is not saved: {why}");
+                tracing::error!("the run is not saved: {why}");
                 return;
             }
         };
@@ -131,7 +131,7 @@ impl HunnaWood {
                 world,
                 &format!("the run is saved to {}", file.display()),
             ),
-            Err(error) => tracing::warn!("the run cannot be saved to {}: {error}", file.display()),
+            Err(error) => tracing::error!("the run cannot be saved to {}: {error}", file.display()),
         }
     }
 
@@ -411,7 +411,7 @@ impl Simulation for HunnaWood {
 }
 
 /// What the save's file gives a run.
-pub enum Resume {
+enum Resume {
     /// The run of the save, resumed in a new game.
     Run(Box<(World, Game)>),
     /// No run: the file holds no save, or held one that is set aside, which the next save does not
@@ -429,7 +429,7 @@ pub enum Resume {
 /// why ([`saves::NotResumed::aside`]): `unreadable`, `earlier-version`, `later-version`,
 /// `other-layout`, `unknown-content`, `unplayable`. What is not a file, a directory or a pipe, is
 /// neither read nor moved.
-pub fn resume_from(file: &Path, scenes: &mut SceneLibrary) -> Resume {
+fn resume_from(file: &Path, scenes: &mut SceneLibrary) -> Resume {
     let shown = file.display();
     match std::fs::metadata(file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -462,6 +462,30 @@ pub fn resume_from(file: &Path, scenes: &mut SceneLibrary) -> Resume {
             Resume::Run(Box::new((world, game)))
         }
         Err(why) => set_aside(file, why.aside(), &why.to_string()),
+    }
+}
+
+/// What the start of the program makes of `save_file`: the run that it gives (`resume_from`), none
+/// for a `new` one asked, and the file to save to, no longer this one when its save must be kept.
+pub fn resume_held(
+    save_file: Result<HeldFile, String>,
+    new: bool,
+    scenes: &mut SceneLibrary,
+) -> (Option<(World, Game)>, Result<HeldFile, String>) {
+    let file = match save_file {
+        Ok(file) => file,
+        Err(why) => {
+            tracing::warn!("no save is resumed, and the run is not saved: {why}");
+            return (None, Err(why));
+        }
+    };
+    if new {
+        return (None, Ok(file));
+    }
+    match resume_from(file.path(), scenes) {
+        Resume::Run(run) => (Some(*run), Ok(file)),
+        Resume::Nothing => (None, Ok(file)),
+        Resume::Keep => (None, Err(kept(file.path()))),
     }
 }
 
@@ -503,7 +527,7 @@ fn set_aside(file: &Path, what: &str, why: &str) -> Resume {
 }
 
 /// Why the run is not saved to `file`, whose save it keeps.
-pub fn kept(file: &Path) -> String {
+fn kept(file: &Path) -> String {
     format!(
         "the save in {} can be neither resumed nor set aside, and is kept as it is; --save names \
          another file",
@@ -747,6 +771,75 @@ pub(crate) mod tests {
         host.frame(&mut rules, Duration::ZERO);
         assert_eq!(hero(&host, &rules), Vec2::ZERO);
         assert!(host.control().refused().is_empty());
+        assert_eq!(saved_hero(&rules), Vec2::ZERO, "F5 wrote it");
+        std::fs::remove_dir_all(&directory).expect("removed");
+    }
+
+    /// Where the hero stands in the run that the save of `rules` holds.
+    fn saved_hero(rules: &HunnaWood) -> Vec2 {
+        let file = rules.save_file.as_ref().expect("a save's file").path();
+        let mut scenes = zone([0.0, 0.0], Vec::new()).scenes();
+        let Resume::Run(run) = resume_from(file, &mut scenes) else {
+            panic!("no run in {}", file.display());
+        };
+        run.1.hero(&run.0).position
+    }
+
+    /// Whatever stops the game saves the run, as the player left it.
+    #[test]
+    fn a_game_stopped_saves_the_run_where_the_hero_stands() {
+        let directory =
+            std::env::temp_dir().join(format!("hunnawood-stopped-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let (mut host, mut rules) = hosted();
+        rules.save_file = Ok(HeldFile::hold(directory.join("save.toml")).expect("held"));
+        host.input_mut().set(FORWARD, 1.0);
+        host.frame(&mut rules, Duration::from_millis(100));
+        let stood = hero(&host, &rules);
+        assert_ne!(stood, Vec2::ZERO);
+        host.stop(&mut rules);
+        assert_eq!(saved_hero(&rules), stood);
+        std::fs::remove_dir_all(&directory).expect("removed");
+    }
+
+    /// A run loaded in a game that starts at night starts again at night.
+    #[test]
+    fn a_run_loaded_starts_again_at_the_time_of_day_of_the_game() {
+        let directory =
+            std::env::temp_dir().join(format!("hunnawood-night-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let file = directory.join("save.toml");
+        let (mut host, mut rules) = hosted();
+        rules.save(host.world(), &file).expect("saved by day");
+        rules.game.set_starts_at_night(true);
+        host.load(&mut rules, &file).expect("loaded");
+        assert!(!rules.game.night(host.world()), "the save's");
+        host.input_mut().set(RESTART, 1.0);
+        host.frame(&mut rules, Duration::ZERO);
+        assert!(rules.game.night(host.world()));
+        std::fs::remove_dir_all(&directory).expect("removed");
+    }
+
+    /// A save that can be neither read nor set aside is written over by nothing, once what held it
+    /// lets it go: neither by the game that starts, nor by one that tried to load it.
+    #[test]
+    fn a_save_that_must_be_kept_is_never_written_over() {
+        let directory = std::env::temp_dir().join(format!("hunnawood-kept-{}", std::process::id()));
+        let file = directory.join("save.toml");
+        std::fs::create_dir_all(&file).expect("a directory in its place");
+        let held = || HeldFile::hold(file.clone()).map_err(|error| error.to_string());
+        let mut scenes = zone([0.0, 0.0], Vec::new()).scenes();
+        let (run, save_file) = resume_held(held(), false, &mut scenes);
+        assert!(run.is_none() && save_file.is_err(), "at the start");
+
+        let (mut host, mut rules) = hosted();
+        rules.save_file = held();
+        assert!(rules.save_file.is_ok());
+        host.input_mut().set(LOAD, 1.0);
+        host.frame(&mut rules, Duration::ZERO);
+        std::fs::remove_dir(&file).expect("let go");
+        host.stop(&mut rules);
+        assert!(!file.exists(), "nothing is saved in its place");
         std::fs::remove_dir_all(&directory).expect("removed");
     }
 

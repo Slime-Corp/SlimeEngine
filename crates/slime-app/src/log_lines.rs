@@ -2,17 +2,52 @@
 
 use std::collections::VecDeque;
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use slime_channel::LogLine;
 use slime_channel::page::{Page, Pager, cut};
+use tracing::{Metadata, Subscriber};
+use tracing_subscriber::filter::{FilterExt as _, LevelFilter, filter_fn};
 use tracing_subscriber::fmt::MakeWriter;
+use tracing_subscriber::layer::Filter;
+use tracing_subscriber::registry::LookupSpan;
+use tracing_subscriber::{EnvFilter, Layer};
 
 /// How many lines are kept: the oldest go first.
 const KEPT: usize = slime_channel::MAX_LOG_LINES;
 
 /// The lines kept, each with its number and whether it was cut, and the number of the last one.
 static LINES: Mutex<(u64, VecDeque<LogLine>)> = Mutex::new((0, VecDeque::new()));
+
+/// Whether the log's lines are kept: only in a run that listens, since each event is then formatted
+/// twice.
+static KEEPING: AtomicBool = AtomicBool::new(false);
+
+/// Keeps the log's lines from now on.
+pub(crate) fn keep_from_now() {
+    if !KEEPING.swap(true, Ordering::Relaxed) {
+        // Each place that logs remembers which layers take its events.
+        tracing::callsite::rebuild_interest_cache();
+    }
+}
+
+/// The layer that keeps the lines that `filter` lets through, while they are kept.
+pub(crate) fn layer<S>(filter: EnvFilter) -> impl Layer<S>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+{
+    // Told on, or the libraries would make each of their most verbose records for it to be dropped.
+    let most = Filter::<S>::max_level_hint(&filter).unwrap_or(LevelFilter::TRACE);
+    let kept = move |of: &Metadata<'_>| *of.level() <= most && KEEPING.load(Ordering::Relaxed);
+    let keeping = filter_fn(kept).with_max_level_hint(most);
+    tracing_subscriber::fmt::layer()
+        .with_writer(Kept)
+        .with_ansi(false)
+        .without_time()
+        .log_internal_errors(false)
+        .with_filter(keeping.and(filter))
+}
 
 /// What a line takes in JSON besides its text, at most: its number, its fields' names, the mark of
 /// a cut and the comma between lines.
@@ -117,8 +152,12 @@ mod tests {
         bytes: 1 << 20,
     };
 
+    /// Held by each test that writes in the run's lines, which the other would read.
+    static WRITES: Mutex<()> = Mutex::new(());
+
     #[test]
     fn the_newest_lines_are_kept_numbered_and_cut() {
+        let _alone = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
         let before = page(0, WHOLE).0.last().map_or(0, |line| line.number);
         // Three bytes a character: the cut falls inside one, and steps back to its start.
         let long = "日".repeat(slime_channel::MAX_LOG_LINE);
@@ -141,6 +180,27 @@ mod tests {
         }
         let (all, partial) = page(0, WHOLE);
         assert_eq!((all.len(), partial), (KEPT, false), "the oldest went");
+    }
+
+    /// In a run that a person started, the log is kept once it listens, from the places that had
+    /// logged before too.
+    #[test]
+    fn the_log_is_kept_once_the_run_listens() {
+        use tracing_subscriber::layer::SubscriberExt as _;
+        let _alone = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
+        let subscriber = tracing_subscriber::registry().with(layer(EnvFilter::new("info")));
+        assert_eq!(subscriber.max_level_hint(), Some(LevelFilter::INFO));
+        tracing::subscriber::with_default(subscriber, || {
+            let log = |line| tracing::info!("{line}");
+            log("told to nobody");
+            keep_from_now();
+            log("told to an agent");
+        });
+        let (kept, _) = page(0, WHOLE);
+        assert!(
+            kept.iter()
+                .any(|line| line.text.ends_with("told to an agent"))
+        );
     }
 
     /// Lines long enough that a page holds a few are read by pages, each after the last given,

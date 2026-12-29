@@ -12,12 +12,11 @@ It is free until a game earns 1 M$, with a royalty above, and made first for a s
 
 ## Status
 
-Pre-alpha. The roadmap is cut into *stages*, each ending with a release, and a stage into
+Pre-alpha. The roadmap is cut into *stages*, each ending with a release or with an exit that is judged, and a stage into
 *milestones*, each a change that is checked whole.
 
 - Latest release: 0.6, tag `v0.6.0`, which closed Stage 6b, the engine's interface.
-- In progress on `main`: the end of Stage 6d, which moved uwui, the engine's UI framework, to [its own repository](https://github.com/Slime-Corp/uwui); then Stage 7, the
-  runtime's systems, and what is left of Stage 6c, the editor. [`docs/PLAN.md`](docs/PLAN.md) says where the work stands, [`docs/ROADMAP.md`](docs/ROADMAP.md) what comes next.
+- In progress on `main`: Stage 7, the runtime's systems, since Stage 6d moved uwui, the engine's UI framework, to [its own repository](https://github.com/Slime-Corp/uwui); and what is left of Stage 6c, the editor. [`docs/PLAN.md`](docs/PLAN.md) says where the work stands, [`docs/ROADMAP.md`](docs/ROADMAP.md) what comes next.
 
 What `main` does today, on Linux (Wayland or X11) and Windows, on x86_64; the editor's window and
 docking came after 0.6, as [`CHANGELOG.md`](CHANGELOG.md) says:
@@ -125,6 +124,7 @@ opt-level = 1
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+trim-paths = "object"
 ```
 
 - `slime-app` runs the game: its rules as a `Simulation`, what the player sees as a `Presentation`.
@@ -139,7 +139,7 @@ codegen-units = 1
   `cargo build --profile shipping --no-default-features`, which leaves both out, as [`games/hunnawood`](games/hunnawood/Cargo.toml) does
   ([`crates/slime-app/README.md`](crates/slime-app/README.md),
   [`crates/slime-devui/README.md`](crates/slime-devui/README.md)).
-- Building needs Rust 1.100 or later and, on Linux, the libraries that
+- Building needs Rust 1.101 or later and, on Linux, the libraries that
   [`CONTRIBUTING.md`](CONTRIBUTING.md#on-linux-without-nix) lists and a [Vulkan
   driver](CONTRIBUTING.md#gpu).
 - On Windows, put DXC's `dxcompiler.dll` beside the game's program, as `scripts/fetch-dxc.sh` does:

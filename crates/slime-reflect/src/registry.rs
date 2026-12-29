@@ -110,12 +110,16 @@ impl Registry {
     /// variant that is also the name or an alias of another beside it, so that data giving it reads
     /// as either, a field or a variant whose name or alias starts with `$`, which documents keep
     /// (`slime-serialize`), a default that is not a value of its type within its field's range, a
-    /// transient field without a default or of a tuple. Nothing is registered then.
+    /// transient field without a default or of a tuple, or version 0, since versions start at 1.
+    /// Nothing is registered then.
     pub fn register_dynamic(&mut self, info: TypeInfo) -> Result<(), RegistryError> {
         let invalid = |reason: String| RegistryError::Invalid {
             ty: info.name.clone(),
             reason,
         };
+        if info.version == 0 {
+            return Err(invalid("version 0: versions start at 1".to_owned()));
+        }
         let unique = |names: Vec<&String>, what: &str| match first_repeated(names) {
             Some(twice) => Err(invalid(format!("two {what} are named `{twice}`"))),
             None => Ok(()),

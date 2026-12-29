@@ -2,9 +2,10 @@
 //! (`docs/adr/0156-the-editors-window-and-its-operations.md`): a file of the user's state
 //! directory, one whole path per line, the last opened first.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+use crate::level::{MAX_FILE, as_line};
 
 /// How many levels the list keeps.
 pub(crate) const KEPT: usize = 10;
@@ -15,7 +16,7 @@ pub(crate) const KEPT: usize = 10;
 ///
 /// When the file exists and cannot be read as text.
 pub(crate) fn read(file: &Path) -> io::Result<Vec<PathBuf>> {
-    match fs::read_to_string(file) {
+    match slime_files::read_text(file, MAX_FILE) {
         Ok(text) => Ok(text
             .lines()
             .filter(|line| !line.is_empty())
@@ -36,7 +37,7 @@ pub(crate) fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
 }
 
 /// Writes `levels` to `file`, whole or not at all, its directory made if it has none
-/// ([`level::write_whole`](crate::level::write_whole)).
+/// ([`level::write_whole`](crate::level::write_whole)), but one whose path a line cannot hold.
 ///
 /// # Errors
 ///
@@ -44,14 +45,18 @@ pub(crate) fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
 pub(crate) fn write(file: &Path, levels: &[PathBuf]) -> io::Result<()> {
     let mut text = String::new();
     for level in levels {
-        text.push_str(&level.display().to_string());
-        text.push('\n');
+        if let Some(level) = as_line(level) {
+            text.push_str(level);
+            text.push('\n');
+        }
     }
     crate::level::write_whole(file, text.as_bytes())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -77,6 +82,10 @@ mod tests {
                 .count(),
             1
         );
+        // A path that a line cannot hold is left out, rather than read back as two others.
+        let written = [Path::new("/a\n/b.scene"), Path::new("/c.scene")].map(Path::to_owned);
+        write(&file, &written).expect("written");
+        assert_eq!(super::read(&file).expect("read"), written[1..]);
         fs::remove_dir_all(&directory).expect("removed");
     }
 }

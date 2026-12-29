@@ -1487,3 +1487,28 @@ fn a_link_put_there_since_the_level_opened_leads_no_save_out() {
     assert!(yard.untouched("yard.scene") && yard.untouched("south.scene"));
     let _ = fs::remove_dir_all(&outside);
 }
+
+/// Past what is read of a file, a level would be written and never opened again.
+#[test]
+fn a_file_that_would_be_too_large_to_open_again_is_not_saved() {
+    let yard = Yard::new("too-large");
+    let comment = format!("# {}\n", "x".repeat(1022));
+    // Its text alone would fit: the journal's, whose line breaks are escaped, would not.
+    let room = slime_serialize::MAX_SIZE - 18 * 1024;
+    let long = comment.repeat(room / comment.len()) + &yard.read("south.scene");
+    fs::write(yard.at("south.scene"), &long).expect("written");
+    let (mut world, mut editor) = yard.open();
+    let name = "n".repeat(2048);
+    rename(&mut world, &mut editor, "yard/pond", &name);
+    rename(&mut world, &mut editor, "yard/well", "old well");
+    let error = editor.write(&mut world).expect_err("refused");
+    assert!(
+        matches!(&error, EditError::TooLarge { path, .. } if *path == yard.at("south.scene")),
+        "{error}"
+    );
+    assert!(yard.read("south.scene") == long, "left as it was");
+    assert!(yard.untouched("yard.scene"), "the save is whole or none");
+    rename(&mut world, &mut editor, "yard/pond", "pool");
+    editor.write(&mut world).expect("it fits");
+    yard.open();
+}

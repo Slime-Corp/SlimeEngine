@@ -2,9 +2,10 @@
 //! a file of the user's state directory, a line per level, its speed in metres per second, a tab
 //! and the level's whole path, the last flown first.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+use crate::level::{MAX_FILE, as_line};
 
 /// How many levels the file keeps.
 pub(crate) const KEPT: usize = 100;
@@ -16,12 +17,13 @@ pub(crate) const KEPT: usize = 100;
 ///
 /// When the file exists and cannot be read as text.
 pub(crate) fn read(file: &Path) -> io::Result<Vec<(PathBuf, f64)>> {
-    match fs::read_to_string(file) {
+    match slime_files::read_text(file, MAX_FILE) {
         Ok(text) => Ok(text
             .lines()
             .filter_map(|line| {
                 let (speed, level) = line.split_once('\t')?;
-                Some((PathBuf::from(level), speed.parse().ok()?))
+                let speed = speed.parse().ok().filter(|speed: &f64| speed.is_finite())?;
+                Some((PathBuf::from(level), speed))
             })
             .take(KEPT)
             .collect()),
@@ -46,7 +48,8 @@ pub(crate) fn flown(speeds: &[(PathBuf, f64)], level: &Path, speed: f64) -> Vec<
         .collect()
 }
 
-/// Writes `speeds` to `file`, whole or not at all, its directory made if it has none.
+/// Writes `speeds` to `file`, whole or not at all, its directory made if it has none, but that of a
+/// level whose path a line cannot hold.
 ///
 /// # Errors
 ///
@@ -54,13 +57,17 @@ pub(crate) fn flown(speeds: &[(PathBuf, f64)], level: &Path, speed: f64) -> Vec<
 pub(crate) fn write(file: &Path, speeds: &[(PathBuf, f64)]) -> io::Result<()> {
     let mut text = String::new();
     for (level, speed) in speeds {
-        text.push_str(&format!("{speed}\t{}\n", level.display()));
+        if let Some(level) = as_line(level) {
+            text.push_str(&format!("{speed}\t{level}\n"));
+        }
     }
     crate::level::write_whole(file, text.as_bytes())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -83,7 +90,7 @@ mod tests {
         );
         assert_eq!(of(&read, Path::new("/levels/zone.scene")), Some(80.0));
         assert_eq!(of(&read, Path::new("/levels/other.scene")), None);
-        fs::write(&file, "fast\t/levels/a.scene\n12\n").expect("written");
+        fs::write(&file, "fast\t/levels/a.scene\n12\nNaN\t/levels/b.scene\n").expect("written");
         assert!(
             super::read(&file).expect("read").is_empty(),
             "lines passed over"

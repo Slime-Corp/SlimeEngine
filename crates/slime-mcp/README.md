@@ -24,8 +24,8 @@ in scripted input yet: an interface is used through its elements' actions.
 - Starts the game that an agent names, with a new token in its environment, and connects to the
   development channel that the game opens, naming to the game the agent, as its MCP client names
   itself, and the server, which the game logs; the game's standard error, its log, goes to a file of
-  the system's temporary directory, which `start_game` names and which stays there once the game
-  ended. A game still running when the agent goes is stopped. An agent's calls go side by side,
+  the system's temporary directory, which `start_game` names, which the user alone reads,
+  and which goes once the game is stopped. A game still running when the agent goes is stopped. An agent's calls go side by side,
   each a request in flight on the one connection (`docs/adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md`).
   Once the connection to a program that it started is lost, the server opens a new one; once the
   one to the game that an editor plays is, it drops it, and the game's tools drive the editor
@@ -47,8 +47,8 @@ in scripted input yet: an interface is used through its elements' actions.
   that serves it now, an editor's to the editor and the others to the game that it plays while the
   game's tools drive it. A call that its agent cancels cancels its request in the program, which
   then does not do it if it had changed nothing yet; one of `start_game` gives the start up, and
-  one of `drive_played_game` leaves the routing as it was; `stop_game`, `cook` and `run_tests` run
-  on to their end.
+  one of `drive_played_game` leaves the routing as it was; `stop_game` runs on to its end;
+  `cook` and `run_tests` are stopped with what they started, but on Windows, where Cargo alone is.
 - Holds its game in one state, starting, running or stopping, numbered by each start, behind a
   lock that no tool holds while it waits: a game that starts, stops or is driven never holds the
   agent's other calls, which answer at once that the game starts or stops. A request that a game

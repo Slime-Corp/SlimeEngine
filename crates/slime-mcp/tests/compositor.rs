@@ -7,11 +7,12 @@
 //! them, through the compositor. The person's keys do it all, since an agent does nothing to a
 //! window while the person types in one of its fields: the session checks that too.
 //!
-//! `scripts/compositors.sh` runs it in each compositor of the series, with `WAYLAND_DEBUG` set, so
-//! that the editor's log holds the protocols that it used: the script reads them there, and this
-//! test tells where the log is. It gives input through `scripts/compositor-input.py`, which the
-//! script serves on the socket that `SLIME_COMPOSITOR_INPUT` names; without it, it makes no round
-//! trip, and says so. It prints what it found, one line each, `clipboard: …`, for the script's report.
+//! `scripts/compositors.sh` runs it in each compositor of the series, with `WAYLAND_DEBUG` set,
+//! so that the editor's log holds the protocols that it used: the script reads them there, in a
+//! copy that this test keeps and names, since the server removes the log with the game. It
+//! gives input through `scripts/compositor-input.py`, which the script serves on the socket
+//! that `SLIME_COMPOSITOR_INPUT` names; without it, it makes no round trip, and says so. It
+//! prints what it found, one line each, `clipboard: …`, for the script's report.
 //!
 //! It needs the example built (`cargo build --example editor`) and the examples' assets cooked, in
 //! the directory that its first argument names, or `target/cooked/examples`. It is not in the
@@ -123,8 +124,7 @@ fn main() {
         .split_once("its log in ")
         .map(|(_, log)| log.trim())
         .unwrap_or_else(|| panic!("no log in {said:?}"));
-    println!("log: {log}");
-    path_of(&mut session, "Label", "all written");
+    path_of(&mut session, "Status", "all written");
 
     if !takes_input {
         println!("clipboard: not run, no input");
@@ -169,6 +169,11 @@ fn main() {
             println!("clipboard: round trip");
         }
     }
+
+    // Before the game stops: its log goes with it.
+    let kept = directory.join("editor.log");
+    fs::copy(log, &kept).expect("the editor's log copied");
+    println!("log: {}", kept.display());
 
     let (stopped, _) = session.tool("stop_game", json!({}));
     assert!(stopped[0].contains("the game ended"), "{stopped:?}");

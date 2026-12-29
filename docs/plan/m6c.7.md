@@ -33,5 +33,5 @@ After the editor's port onto uwui, since it draws panels. After [M6c.6b](m6c.6b.
   them.
 - **By hand.** The browser, its thumbnails and stamping, on Linux; G20, in
   [the list](../checks-by-hand.md).
-- **Debt settled.** G16, G20 with the owner's check, G23, G50 to G52 and G56; the interface's images
+- **Debt settled.** G16, G20 with the owner's check, G50 to G52 and G56; the interface's images
   given by the program.

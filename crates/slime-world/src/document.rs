@@ -29,8 +29,8 @@ const NEXT_CREATED: &str = "next_created";
 /// the run's are numbered.
 const START: &str = "start";
 /// The earliest layout of saves that this program reads: 5, the differences of each entity from
-/// its base (`docs/adr/0125-saves-per-scene.md`). 1 was that of the saves of 0.3, 2 of 0.4, 3 of
-/// those written since P1, 4 of those of M6a.7a: each held what differs from a start world that the
+/// its base (`docs/adr/0125-saves-per-scene.md`). 1 was that of the saves of 0.3, 2 of 0.4, 3 and 4
+/// of versions between 0.4 and 0.5: each held what differs from a start world that the
 /// game made again, and none is read (`docs/adr/0288-saves-migrated-from-their-layout-5-on.md`).
 const EARLIEST_LAYOUT: u64 = 5;
 
@@ -2671,7 +2671,7 @@ stretch = { x = 1.0, y = 1.0, z = 1.0 }
 
     #[test]
     fn a_save_of_an_earlier_layout_is_refused_saying_so() {
-        // As 0.3 wrote it, without a layout; as 0.4, P1 and M6a.7a wrote them, of layouts 2 to 4:
+        // As 0.3 wrote it, without a layout; as 0.4 and the versions after it did, of layouts 2 to 4:
         // differences from a start world made again, which this program no longer reads.
         let old = "next_created = 2\n\n[scenes]\nyard = { name = \"yard\", content = \"0\" }\n\n\
                    [changed.\"yard/well\".Transform]\nrotation = { y = 0.6, w = 0.8 }\n";

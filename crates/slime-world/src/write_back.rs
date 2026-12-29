@@ -27,6 +27,10 @@ use crate::scene_upgrade::HEADED;
 use crate::transform::Transform;
 use crate::world::{Identity, SpawnedScene, World};
 
+mod shape;
+
+use shape::{part_like, shape_union};
+
 /// A scene file written from a world ([`World::write_scene`]), and what it could not hold.
 #[derive(Debug)]
 pub struct Written {
@@ -35,16 +39,24 @@ pub struct Written {
     /// The texts of the level's parts, the other files that hold its entities, in the order in
     /// which its file names them; none for a scene of one file.
     pub parts: Vec<WrittenPart>,
-    /// What the file could not hold as the world has it, each with its entity and why: an entity of
-    /// another scene, or one that a key names ([`World::spawn_keyed`]), left out, with its
-    /// descendants; an entity created outside a scene that holds [`Unsaved`], or is under
-    /// an entity that does, left out; the place, or the order among its siblings, of an entity of a
-    /// placement, which a scene file cannot say; a placement under an entity of its own, written
-    /// under the root; an entity whose place in its prefab is removed; an
-    /// override that no longer fits its prefab and whose value changed since; an entity whose ID a
-    /// file cannot hold, written under another; a root without a `Name` or a `Transform`, which
-    /// spawning gives it; a former identity that another entity has now; and an entity out of the
-    /// subtree that a value refers to, written `""`.
+    /// What the file could not hold as the world has it, each with its entity and why.
+    ///
+    /// Lost, as the file is spawned again without them:
+    /// - an entity of another scene, or one that a key names ([`World::spawn_keyed`]), with its
+    ///   descendants;
+    /// - an entity created outside a scene that holds [`Unsaved`], or is under one that does, with
+    ///   its descendants;
+    /// - an entity whose place in its prefab is removed;
+    /// - a former identity that another entity has now.
+    ///
+    /// Written otherwise than the world has it:
+    /// - an entity of a placement that moved: in its place in the prefab;
+    /// - the order of the children of an entity of a placement: its prefab's, then the file's;
+    /// - a placement under an entity of its own: under the root;
+    /// - an entity whose ID a file cannot hold: under another ID;
+    /// - an entity out of the subtree that a value refers to: `""`, no entity;
+    /// - an override that no longer fits its prefab, and whose value changed since: as it is now;
+    /// - a root without a `Name` or a `Transform`: spawning gives it one.
     pub left_out: Vec<SetAside>,
 }
 
@@ -130,6 +142,20 @@ struct WriteNames {
     assets: HashMap<u128, String>,
     /// The entities that values refer to and that the file does not hold, by their bits.
     outside: RefCell<BTreeSet<u64>>,
+}
+
+impl WriteNames {
+    /// The path of `parent`, under which the entity of ID `id` is written; an error where the file
+    /// does not hold it, since the scene would not be read again.
+    fn parent(&self, id: &str, parent: Entity) -> Result<String, ReflectError> {
+        let path = self.name(parent.to_bits()).filter(|path| !path.is_empty());
+        path.ok_or_else(|| {
+            ReflectError::new(Problem::Invalid(format!(
+                "`{id}` is under an entity that the scene does not hold: the scene would not be \
+                 opened again; move it elsewhere first"
+            )))
+        })
+    }
 }
 
 impl References for WriteNames {
@@ -1094,8 +1120,7 @@ impl World {
                 put(&[PREFAB], text(asset(placement.prefab.id())))?;
             }
             if let Some(parent) = entry.parent {
-                let path = names.name(parent.to_bits()).unwrap_or_default();
-                put(&[PARENT], text(path))?;
+                put(&[PARENT], text(names.parent(id, parent).map_err(write)?))?;
             }
             match former.as_slice() {
                 [] => {}
@@ -1750,54 +1775,6 @@ fn asset_names(used: &[AssetId], level: &LevelFile<'_>) -> Vec<(String, AssetId,
             (name, id, None)
         })
         .collect()
-}
-
-/// The places of `a` and `b`, two parts of values of one type: the fields that either gives, at any
-/// depth.
-fn shape_union(a: &Value, b: &Value) -> Value {
-    match (a, b) {
-        (Value::Struct(a), Value::Struct(b)) => Value::Struct(union_fields(a, b)),
-        (Value::Enum(a_name, a), Value::Enum(b_name, b)) if a_name == b_name => {
-            Value::Enum(a_name.clone(), union_fields(a, b))
-        }
-        (_, b) => b.clone(),
-    }
-}
-
-/// The fields of `a` and of `b`, each the union of both where both give it.
-fn union_fields(a: &[(String, Value)], b: &[(String, Value)]) -> Vec<(String, Value)> {
-    let mut fields = a.to_vec();
-    for (name, value) in b {
-        match fields.iter_mut().find(|(held, _)| held == name) {
-            Some((_, held)) => *held = shape_union(held, value),
-            None => fields.push((name.clone(), value.clone())),
-        }
-    }
-    fields
-}
-
-/// The part of `value` that has the places of `shape`, a part of a value of the same type: each
-/// field that `shape` gives, `value`'s, at any depth; `value` whole where `shape` holds another
-/// variant than `value`, or a value that is not a struct's or a variant's fields.
-fn part_like(value: &Value, shape: &Value) -> Value {
-    let fields_like = |fields: &[(String, Value)], shape: &[(String, Value)]| {
-        shape
-            .iter()
-            .filter_map(|(name, place)| {
-                fields
-                    .iter()
-                    .find(|(held, _)| held == name)
-                    .map(|(_, field)| (name.clone(), part_like(field, place)))
-            })
-            .collect()
-    };
-    match (value, shape) {
-        (Value::Struct(fields), Value::Struct(shape)) => Value::Struct(fields_like(fields, shape)),
-        (Value::Enum(name, fields), Value::Enum(shape_name, shape)) if name == shape_name => {
-            Value::Enum(name.clone(), fields_like(fields, shape))
-        }
-        _ => value.clone(),
-    }
 }
 
 #[cfg(test)]

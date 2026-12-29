@@ -8,7 +8,8 @@ two changes made at once then never meet in one file
   `removed`, `fixed`, `security` and `known-limitations`; the name, in lowercase words joined by
   `-`, says what changed: `added-uwui-desktop-host.md`.
 - **Its text** is the section's entries, each a list's item starting with `- `, written as
-  `CHANGELOG.md`'s are: what a user of the engine sees, and the ADR that decided it.
+  `CHANGELOG.md`'s are: what a user of the engine sees, with a link to its page of
+  rules, if there is one.
 - **Several sections** take several files.
 
 `scripts/check.sh` checks every fragment's name and form. At a release,

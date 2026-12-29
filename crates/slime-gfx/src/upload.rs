@@ -292,8 +292,12 @@ impl Uploader {
         state.allowance = shared.budget;
         state.renewed = now;
         state.framed = Some(now);
+        let waiting = !state.parts.is_empty();
         drop(state);
-        shared.wake.notify_one();
+        // Without copies the thread waits for some, which wake it as they come.
+        if waiting {
+            shared.wake.notify_one();
+        }
     }
 
     /// Creates a texture of `width` × `height` pixels, at `rank`, whose levels `levels` gives, as

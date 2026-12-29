@@ -1,0 +1,2 @@
+- The editor rests when the hierarchy is hidden just after something is typed in its search, where it drew without end.
+- A marquee around thousands of entities, and framing them, no longer stop the editor for half a second.

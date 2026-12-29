@@ -5,6 +5,8 @@
 //! marquee a frame or two later and the CPU's ray Alt and a click at once, and hands the entities
 //! found back here.
 
+use std::collections::HashSet;
+
 use slime_platform::{Modifiers, MouseButton};
 use slime_world::{Entity, World};
 
@@ -124,14 +126,8 @@ pub(crate) fn select(
     selection: &[Entity],
 ) -> Vec<Entity> {
     let placements = || {
-        let mut placements: Vec<Entity> = Vec::new();
-        for &entity in found {
-            let placement = outermost(world, entity);
-            if !placements.contains(&placement) {
-                placements.push(placement);
-            }
-        }
-        placements
+        let placements = found.iter().map(|&entity| outermost(world, entity));
+        each_once(placements)
     };
     match *wanted {
         Wanted::Click { adding: true, .. } => {
@@ -153,17 +149,8 @@ pub(crate) fn select(
             .into_iter()
             .collect(),
         Wanted::Marquee { adding, .. } => {
-            let mut chosen = if adding {
-                selection.to_vec()
-            } else {
-                Vec::new()
-            };
-            for placement in placements() {
-                if !chosen.contains(&placement) {
-                    chosen.push(placement);
-                }
-            }
-            chosen
+            let kept = if adding { selection } else { &[] };
+            each_once(kept.iter().copied().chain(placements()))
         }
         Wanted::Through { .. } => {
             let along = placements();
@@ -177,6 +164,12 @@ pub(crate) fn select(
             along.get(next).copied().into_iter().collect()
         }
     }
+}
+
+/// `entities`, each at the first place where it comes: a marquee finds thousands of them.
+fn each_once(entities: impl Iterator<Item = Entity>) -> Vec<Entity> {
+    let mut seen = HashSet::new();
+    entities.filter(|&entity| seen.insert(entity)).collect()
 }
 
 /// What a click on what draws `picked` selects while `selection` is: the outermost placement that

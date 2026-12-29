@@ -53,6 +53,43 @@ fn a_new_source_file_gets_an_id_in_a_metadata_file_beside_it() {
     assert!(!root.join("README.md.meta").exists());
 }
 
+/// Two programs that cook the same new files at once, as an editor that starts beside
+/// `slime-cook watch`.
+#[test]
+fn two_scans_at_once_give_the_ids_that_the_metadata_files_hold() {
+    let root = directory("at-once");
+    for index in 0..200 {
+        write(&root.join(format!("{index}.png")), "an image");
+    }
+    let start = std::sync::Barrier::new(2);
+    let scanned = || {
+        start.wait();
+        scan(&root, Mode::GiveIds)
+            .expect("the scan succeeds")
+            .sources
+    };
+    let (one, other) = std::thread::scope(|scope| {
+        let other = scope.spawn(scanned);
+        (scanned(), other.join().expect("scanned"))
+    });
+    assert_eq!(one, other);
+    let kept = scan(&root, Mode::Check).expect("the scan succeeds");
+    assert_eq!((kept.sources, kept.problems), (one, Vec::new()));
+}
+
+/// A link is not followed, and what it leads to is another's: it is told, and stays.
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_place_of_a_metadata_file_is_refused_and_stays() {
+    let root = directory("linked");
+    write(&root.join("rock.png"), "an image");
+    let link = root.join("rock.png.meta");
+    std::os::unix::fs::symlink("elsewhere.meta", &link).expect("linked");
+    let error = scan(&root, Mode::GiveIds).expect_err("a link").to_string();
+    assert!(error.contains("rock.png.meta"), "{error}");
+    assert!(link.is_symlink());
+}
+
 #[test]
 fn a_second_scan_writes_nothing_and_finds_the_same_ids() {
     let root = directory("second");

@@ -5,10 +5,10 @@
 //! answer, hangs or crashes never holds the editor's window, and a game that does not stop when
 //! asked is killed.
 
-use std::cell::RefCell;
-use std::collections::{BTreeSet, VecDeque};
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::fs;
-use std::io::{self, BufRead, BufReader};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -23,6 +23,12 @@ use slime_channel::{
 };
 
 use crate::program::{Build, Played};
+
+mod output;
+mod sources;
+
+use output::{Log, lines_of};
+use sources::Sources;
 
 /// How long the game may take to say where it listens: a large zone loads before its first frame.
 const START_TIMEOUT: Duration = Duration::from_secs(120);
@@ -127,6 +133,7 @@ type Process = Arc<Mutex<Option<Child>>>;
 pub(crate) struct Player {
     controls: Sender<Input>,
     events: Receiver<Event>,
+    log: Arc<Mutex<Log>>,
     process: Process,
     directory: PathBuf,
 }
@@ -144,7 +151,20 @@ impl Player {
         let (controls, queue) = mpsc::channel();
         let (told, events) = mpsc::channel();
         let process: Process = Arc::new(Mutex::new(None));
+        let log = Arc::new(Mutex::new(Log::default()));
+        let kept = Arc::clone(&log);
         let tell = move |event: Event| {
+            // The log waits apart, bounded, and its event says where it stands among the others.
+            let event = match event {
+                Event::Log(lines) => {
+                    let mut log = kept.lock().unwrap_or_else(PoisonError::into_inner);
+                    if !log.keep(lines) {
+                        return;
+                    }
+                    Event::Log(Vec::new())
+                }
+                event => event,
+            };
             // The editor gone, nothing is told.
             let _ = told.send(event);
             waker.wake();
@@ -159,6 +179,7 @@ impl Player {
         Self {
             controls,
             events,
+            log,
             process,
             directory,
         }
@@ -183,7 +204,14 @@ impl Player {
 
     /// What the threads told since the last call, the oldest first.
     pub(crate) fn events(&self) -> Vec<Event> {
-        self.events.try_iter().collect()
+        let events = self.events.try_iter().map(|event| match event {
+            Event::Log(_) => {
+                let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+                Event::Log(log.take())
+            }
+            event => event,
+        });
+        events.collect()
     }
 
     /// Play's directory, which holds the level's private copy and the save.
@@ -457,7 +485,7 @@ fn drive(
                         cargo = Some(started);
                     }
                     Err(error) => {
-                        watched.since = SystemTime::now();
+                        watched.look(SystemTime::now());
                         tell(Event::BuildFailed(vec![format!(
                             "cargo did not run: {error}"
                         )]));
@@ -622,7 +650,7 @@ fn drive(
             }
             Err(lines) => {
                 if let Some(sources) = &mut sources {
-                    sources.since = since;
+                    sources.look(since);
                 }
                 tell(Event::BuildFailed(lines));
             }
@@ -698,10 +726,7 @@ fn start(
     let program = built
         .map(|built| started(built, directory, starts))
         .transpose()
-        .map_err(|error| Event::Ended {
-            how: format!("the game's program could not be copied: {error}"),
-            cleanly: false,
-        })?;
+        .map_err(|error| failed(format!("the game's program could not be copied: {error}")))?;
     let save = directory.join("save.toml");
     let played = Played {
         assets: &game.assets,
@@ -715,16 +740,29 @@ fn start(
         .env(slime_world::PLAY_SCENES_ENV_VAR, directory)
         .stderr(Stdio::piped());
     no_console(&mut command);
-    let mut launched =
-        launch_unless(&mut command, START_TIMEOUT, stopped).map_err(|error| Event::Ended {
-            how: format!("the game did not start: {error}"),
-            cleanly: false,
-        })?;
+    // Asked once more, `stopped` would not say again the stop that it took.
+    let given_up = Cell::new(false);
+    let stopped = || {
+        given_up.set(given_up.get() || stopped());
+        given_up.get()
+    };
+    let mut launched = launch_unless(&mut command, START_TIMEOUT, stopped).map_err(|error| {
+        // Given up as the person asked, which is no failure.
+        let cleanly = given_up.get();
+        Event::Ended {
+            how: if cleanly {
+                "Play was stopped while the game started".to_owned()
+            } else {
+                format!("the game did not start: {error}")
+            },
+            cleanly,
+        }
+    })?;
     if let Some(stderr) = launched.child.stderr.take() {
         let tell = tell.clone();
         let _ = thread::Builder::new()
             .name("play log".to_owned())
-            .spawn(move || read_log(stderr, &tell));
+            .spawn(move || lines_of(stderr).for_each(|line| tell(Event::Log(vec![line]))));
     }
     let (address, token) = (launched.address.clone(), launched.token.clone());
     *process.lock().unwrap_or_else(PoisonError::into_inner) = Some(launched.child);
@@ -744,9 +782,8 @@ fn start(
     };
     // A game that crashed as it started, or one that does not answer.
     let unanswered = |error: ChannelError| {
-        end(process, "ended", Duration::from_secs(1), || Event::Ended {
-            how: format!("the game does not answer: {error}"),
-            cleanly: false,
+        end(process, "ended", Duration::from_secs(1), || {
+            failed(format!("the game does not answer: {error}"))
         })
     };
     let client = Client::connect_with(&address, &token.for_the_person(), &editor, &editor, notify)
@@ -757,13 +794,10 @@ fn start(
         .any(|event| event == slime_channel::Event::TIME)
     {
         kill(process);
-        return Err(Event::Ended {
-            how: format!(
-                "the game does not tell how its time stands, `{}`: its engine is not the editor's",
-                slime_channel::Event::TIME
-            ),
-            cleanly: false,
-        });
+        return Err(failed(format!(
+            "the game does not tell how its time stands, `{}`: its engine is not the editor's",
+            slime_channel::Event::TIME
+        )));
     }
     client
         .subscribe(&[slime_channel::Event::TIME])
@@ -773,6 +807,14 @@ fn start(
         token: token.to_string(),
     });
     Ok(client)
+}
+
+/// The end of a game that failed, `how` says how.
+fn failed(how: String) -> Event {
+    Event::Ended {
+        how,
+        cleanly: false,
+    }
 }
 
 /// The program to start for the one that cargo built, `built`: itself, but on Windows, where a copy
@@ -839,25 +881,6 @@ fn end(process: &Process, verb: &str, wait: Duration, killed: impl Fn() -> Event
     }
 }
 
-/// Tells the lines that the game writes to its standard error, its log, in batches of those that
-/// come together, until it closes it.
-fn read_log(stderr: impl std::io::Read + Send + 'static, tell: &impl Fn(Event)) {
-    let (lines, batch) = mpsc::channel::<String>();
-    let reader = thread::spawn(move || {
-        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-            if lines.send(line).is_err() {
-                return;
-            }
-        }
-    });
-    while let Ok(first) = batch.recv() {
-        let mut lines = vec![first];
-        lines.extend(batch.try_iter());
-        tell(Event::Log(lines));
-    }
-    let _ = reader.join();
-}
-
 /// A build of the game's program under way: cargo, which is stopped if it is dropped before it
 /// ends, and the threads that read what it writes.
 struct Cargo {
@@ -900,8 +923,7 @@ impl Cargo {
         no_console(&mut command);
         let (since, started) = (SystemTime::now(), Instant::now());
         let mut child = command.spawn()?;
-        let stdout = child.stdout.take().map(BufReader::new);
-        let stderr = child.stderr.take().map(BufReader::new);
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         // The build's end is posted once both outputs closed, by the reader that sees the last
         // close, so that waiting for the readers then never blocks Play's thread.
         let open = Arc::new(AtomicUsize::new(2));
@@ -917,11 +939,7 @@ impl Cargo {
             let (sender, open) = (sender.clone(), Arc::clone(&open));
             thread::spawn(move || {
                 let program = stdout.and_then(|stdout| {
-                    stdout
-                        .lines()
-                        .map_while(Result::ok)
-                        .filter_map(|line| executable(&line))
-                        .last()
+                    lines_of(stdout).filter_map(|line| executable(&line)).last()
                 });
                 closed(&sender, &open);
                 program
@@ -930,9 +948,7 @@ impl Cargo {
         let errors = {
             let sender = sender.clone();
             thread::spawn(move || {
-                let errors = stderr.map_or_else(Vec::new, |stderr| {
-                    stderr.lines().map_while(Result::ok).collect()
-                });
+                let errors = stderr.map_or_else(Vec::new, |stderr| lines_of(stderr).collect());
                 closed(&sender, &open);
                 errors
             })
@@ -1021,78 +1037,6 @@ fn executable(line: &str) -> Option<PathBuf> {
     message["executable"].as_str().map(PathBuf::from)
 }
 
-/// The sources of the game's program, as the file of its dependencies that cargo writes beside it
-/// lists them, and when the build that made it started: a source changed since is built again.
-#[derive(Debug)]
-struct Sources {
-    files: Vec<PathBuf>,
-    since: SystemTime,
-}
-
-impl Sources {
-    /// The sources of `program`, made by a build that started at `since`, and the manifests and
-    /// locks of cargo above them, which the file of its dependencies does not list: none when that
-    /// file cannot be read.
-    fn of(program: &Path, since: SystemTime) -> Self {
-        let mut files = fs::read_to_string(program.with_extension("d"))
-            .map(|text| listed(&text))
-            .unwrap_or_default();
-        let directories: BTreeSet<&Path> = files
-            .iter()
-            .flat_map(|file| file.ancestors().skip(1))
-            .collect();
-        let manifests: Vec<PathBuf> = directories
-            .into_iter()
-            .flat_map(|directory| ["Cargo.toml", "Cargo.lock"].map(|name| directory.join(name)))
-            .filter(|file| file.is_file())
-            .collect();
-        files.extend(manifests);
-        Self { files, since }
-    }
-
-    /// Whether a source changed since the build started; a source that is gone is not counted, so
-    /// that a build that fails for it is not run again until another source changes.
-    fn changed(&self) -> bool {
-        self.files.iter().any(|file| {
-            fs::metadata(file)
-                .and_then(|metadata| metadata.modified())
-                .is_ok_and(|modified| modified > self.since)
-        })
-    }
-}
-
-/// The files that the file of dependencies `text` lists after each target, `target: a b c`, in
-/// make's notation, a space in a path written `\ `: a target's colon is followed by a space, where
-/// a drive's on Windows is not.
-fn listed(text: &str) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for line in text.lines().filter(|line| !line.starts_with('#')) {
-        let Some((_, list)) = line.split_once(": ") else {
-            continue;
-        };
-        let mut file = String::new();
-        let mut characters = list.chars().peekable();
-        while let Some(character) = characters.next() {
-            match character {
-                '\\' if characters.peek() == Some(&' ') => {
-                    file.push(' ');
-                    characters.next();
-                }
-                ' ' => {
-                    if !file.is_empty() {
-                        files.push(PathBuf::from(std::mem::take(&mut file)));
-                    }
-                }
-                character => file.push(character),
-            }
-        }
-        if !file.is_empty() {
-            files.push(PathBuf::from(file));
-        }
-    }
-    files
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1142,30 +1086,6 @@ mod tests {
     }
 
     #[test]
-    fn the_files_of_dependencies_are_read_as_cargo_writes_them() {
-        let text = "/w/target/debug/world: /w/examples/world.rs /w/crates/a\\ b/src/lib.rs \
-                    /w/README.md\n";
-        assert_eq!(
-            listed(text),
-            [
-                PathBuf::from("/w/examples/world.rs"),
-                PathBuf::from("/w/crates/a b/src/lib.rs"),
-                PathBuf::from("/w/README.md"),
-            ]
-        );
-        // Windows: a drive's colon, and backslashes that separate the parts of a path.
-        let text = "C:\\w\\target\\debug\\game.exe: C:\\w\\src\\main.rs C:\\w\\my\\ game\\lib.rs\n";
-        assert_eq!(
-            listed(text),
-            [
-                PathBuf::from("C:\\w\\src\\main.rs"),
-                PathBuf::from("C:\\w\\my game\\lib.rs"),
-            ]
-        );
-        assert!(listed("# env-dep:A=1\n").is_empty());
-    }
-
-    #[test]
     fn cargo_builds_in_the_profile_of_the_editor_s_program() {
         let profile = |path: &str| profile(Path::new(path));
         assert!(profile("/w/target/debug/hunnawood-editor").is_empty());
@@ -1204,41 +1124,5 @@ mod tests {
             None
         );
         assert_eq!(executable("not a message"), None);
-    }
-
-    #[test]
-    fn a_source_changed_after_the_build_started_is_seen() {
-        let directory =
-            std::env::temp_dir().join(format!("slime-editor-sources-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&directory);
-        fs::create_dir_all(&directory).expect("a directory of the test's own");
-        let source = directory.join("main.rs");
-        fs::write(&source, "fn main() {}\n").expect("written");
-        let program = directory.join("game");
-        let gone = directory.join("gone.rs");
-        fs::write(
-            program.with_extension("d"),
-            format!(
-                "{}: {} {}\n",
-                program.display(),
-                source.display(),
-                gone.display()
-            ),
-        )
-        .expect("written");
-        let later = SystemTime::now() + Duration::from_secs(60);
-        let sources = Sources::of(&program, later);
-        assert_eq!(sources.files, [source.clone(), gone]);
-        assert!(
-            !sources.changed(),
-            "nothing changed since; a source gone not counted"
-        );
-        assert!(Sources::of(&program, SystemTime::UNIX_EPOCH).changed());
-        assert!(
-            Sources::of(&directory.join("other"), later)
-                .files
-                .is_empty()
-        );
-        let _ = fs::remove_dir_all(&directory);
     }
 }

@@ -7311,4 +7311,75 @@ The engine's build, [`scripts/compile-times.sh`](../scripts/compile-times.sh), w
 (`197dcc0e`) alone, on the Ryzen 7 7800X3D, and **disturbed**: other sessions were building, the load average 6 before and 35 after. The workspace from
 nothing took 75.0 s (341 packages), then the game's editor 74.5 s (102); a function's body changed in the game 1.75 s, in `slime-world` for the
 game's editor 3.27 s; the game for shipping from nothing 117.1 s (205). No quiet minute came in the evening to time the commit
-without the copy: nothing says yet what the move changes for whoever builds the engine ([`debt.md`](debt.md#what-is-missing-or-wrong)).
+without the copy: nothing says what the move changes for whoever builds the engine. The build after it was timed on a quiet machine [on 2026-12-29](#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d); the commit before never was, and the comparison is given up.
+
+## M6d.12, every budget measured again, RX 9070 XT and Ryzen 7 7800X3D
+
+On 2026-12-29, for the audit that closes Stage 6d, at `19958abe`, on uwui's `d5b0b2b5`: Linux 7.4.0, Mesa 26.3.3 (RADV), rustc 1.101.0, release
+builds unless said. The machine was at rest, every other session paused. Where nothing else is said, a figure is the median of three runs of
+the benchmarks, and the budget is judged on it times its [calibration ratio](#calibration-rx-9070-xt-and-ryzen-7-7800x3d), or the largest of its
+kind where it has none ([the rule](rules/engine/quality-bar.md#the-machines)).
+
+**The calibration itself was not made again**, though the kernel is a new one. On today's code, the scenes' passes on the GPU take 0.98 to 1.01 times
+what the calibration found: the GPU's speed did not move. The processor's was not told apart from the code's changes.
+
+The GPU's clock at `profile_peak`:
+
+| Measure | Now | Judged | Budget |
+|---|---|---|---|
+| 10 000 cubes at 3840 × 2160, the passes on the GPU; `Renderer::render` | 1.74 ms; 1.92 ms | 1.74 ms; 2.2 ms | 14.2 ms; 11.7 ms, at 60 images a second |
+| 100 000 cubes, the same | 2.47 ms; 14.06 ms | 2.47 ms; 21.4 ms | the same: over, on the CPU |
+| what the interface adds on the GPU, the editor's screen, at 3840 × 2160; 1920 × 1080; 1280 × 800 | 333 µs; 85 µs; 52.0 µs | the same | 500 µs; 250 µs; 50 µs: over by 4 % at the last |
+| the same, the game's menu | 233 µs; 62 µs; 32 µs | the same | the same |
+| the editor's frame after a step, 90th percentile, at 10 000 and 100 000 entities | 0.43 ms, 0.44 ms | 0.50 ms | 1.5 ms, and a ratio of 1.5 |
+| the same on the sample's zone | 0.50 ms | 0.54 ms | 1.5 ms |
+| the hierarchy's search, 100 000 entities, 90th percentile | 5.46 ms | 5.6 ms | 1.5 ms: over |
+| the hierarchy, 100 000 rows, 90th percentile: still; scrolled by a row | 8 µs; 190 µs | 14 µs; 190 µs | 250 µs |
+| its rows made again after a spawn, 90th percentile | 0.82 ms | 1.00 ms | 250 µs: over |
+| the world panel, 100 000 rows, after a rename, 90th percentile | 1.50 ms | 1.71 ms | 250 µs: over |
+| `ui.tree.list.100k`, a frame scrolled | 35.9 µs | 60 µs at most | 250 µs |
+
+Against the calibration's runs, whose code was older: the hierarchy scrolled takes 0.54 times what it took, the editor's frame after a step 0.75, text
+laid out 0.89, `Renderer::render` of 10 000 cubes 0.9. Slower: `world.children` 3.7 times, 225 µs for 10 000 children; the 1 000 lights marked of
+`world.changes.100k` 1.55 times, 21.2 µs; `world.placements` 1.08 and 1.16 times; `render.shaders` 1.14 times. None of the four has a budget.
+So did `Renderer::render` of the zone once loaded, 0.48 ms where the calibration found 0.32, but the clock was at `auto` now and at `profile_peak` then: why is not known.
+Read in the code, not told apart by a measure: `World::set_parent` now also keeps the parent that a save compares with, stamps the structure, and
+sets the flags that a child inherits, looking two storages up; `World::get_mut` now reads the entity's node, scattered in memory, to keep the value that a
+save compares with.
+
+The GPU's clock at `auto`, each program in a headless Yuna:
+
+| Measure | Now | Budget |
+|---|---|---|
+| Start, the editor to its first image, median of 20 | 122.9 ms, 204 ms by the largest ratio | 150 ms: over as judged |
+| the sample's zone drawn whole in the editor | 465 ms | 300 ms: over |
+| *Hunna Wood* to control, its first image at 128.3 ms | 408 ms, 0.68 s by the largest ratio | 1 s |
+| Input to present, the editor, inputs apart: median, 99th percentile | 0.92, 2.54 ms, the last 4.22 ms by the largest ratio | 4.17 ms: over as judged, by 1 % |
+| the editor, in motion | 11.66, 17.15 ms | a refresh and the frame's work: over |
+| *Hunna Wood*, apart; in motion | 0.85, 1.16 ms; 14.18, 14.32 ms | 25 ms |
+| The editor on the zone, at most: resident; video memory | 123.4 MiB; 1 030 MiB | 256 MiB; 1.5 GiB |
+| what 100 undos and redos, then 10 runs of Play, add to it | 0.0 MiB, 0.8 MiB; the heap stays at 24.4 MiB | no growth |
+| *Hunna Wood*, resident; video memory | 137.8 MiB; 1 269 MiB | its tier's |
+| The GPU's power: the desktop before; the editor at rest; *Hunna Wood* at 60 images a second; the desktop just after | 5.1 W; 5.1 W; 61.8 W; 23.1 W | nothing added; 50 W added, on another card: 56.7 W above the desktop before, 38.7 W above it after, so not settled |
+| Play to control, 90th percentile of 5: the zone; 100 000 entities | 0.54 s; 1.14 s, 1.9 s by the largest ratio | 3 s |
+| the zone's loading, its longest frame, the longest of three runs | 2.58 ms | |
+
+The power came from a second run: in the first, the card was just out of `profile_peak`, and the desktop alone drew 39.6 W. In the second, the card had not come back to its rest 30 s after the game: to be taken again after a longer wait.
+
+The first figures of `slime-mcp`'s `answer` test in a headless Yuna, on lavapipe, medians of three passes: `game_state` 16.7 ms, `find_elements`
+17.2 ms, `editor_journal` 16.1 ms, a step to the answer that waited for it 0.67 ms, a press to the interface's 17.3 ms; at once, on no frame,
+`read_report` 0.062 ms and `list_entities` 0.145 ms. They compare with none taken in Weston.
+
+[`scripts/compile-times.sh`](../scripts/compile-times.sh), in debug builds with mold, the first on a quiet machine since uwui left; each step judged by its own ratio:
+
+| Step | Median | Packages compiled | Judged | Budget |
+|---|---|---|---|---|
+| the workspace from nothing | 43.1 s | 281 | 59 s | 3 min |
+| then the game's editor | 22.4 s | 83 | | |
+| a function's body changed in the game | 0.59 s | 1 | 0.8 s, about 1.5 s with Play's time to control but its build | 2 s |
+| a function's body changed in `slime-world`, the game's editor | 1.47 s | 9 | 1.5 s | 10 s |
+| the same, the examples' editor | 1.58 s | 8 | 1.6 s | 10 s |
+| a public function added to `slime-color`, the game's editor | 1.63 s | 15 | | |
+| the game for shipping from nothing | 62.8 s | 206 | 87 s | 10 min |
+
+Not measured: a cold start, which needs root; the compositor, the display and the photon; a tier's machine.

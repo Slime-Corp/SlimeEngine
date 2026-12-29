@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use uwui::dock::{self, Edge, Layout, ReadError, Reading, Target};
 
+use crate::level::MAX_FILE;
 use crate::shared::Notice;
 
 mod before;
@@ -153,7 +154,7 @@ pub(crate) fn before(file: &Path) -> PathBuf {
 /// and never written again, kept as the backup.
 pub(crate) fn kept(file: &Path, default: &LayoutFile) -> Kept {
     let shown = file.display();
-    let found = match std::fs::read(file) {
+    let found = match slime_files::read(file, MAX_FILE) {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(text) => found(file, &text),
             Err(error) => Found::Unreadable(error.to_string()),
@@ -242,7 +243,7 @@ pub(crate) fn kept(file: &Path, default: &LayoutFile) -> Kept {
 fn migrated(file: &Path, default: &LayoutFile) -> Kept {
     let before = before(file);
     let shown = before.display();
-    let text = match std::fs::read(&before) {
+    let text = match slime_files::read(&before, MAX_FILE) {
         Ok(bytes) => String::from_utf8(bytes).map_err(|error| error.to_string()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Kept {

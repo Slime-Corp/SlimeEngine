@@ -1,6 +1,8 @@
 //! Cooked scenes: the nodes of a glTF scene, the meshes and lights they place, and the custom
 //! values they carry.
 
+use std::collections::HashSet;
+
 use crate::AssetId;
 use crate::bytes::{Reader, Writer};
 use crate::error::CookedError;
@@ -177,13 +179,9 @@ impl CookedScene {
 
     /// The cooked meshes its nodes place, each once, in the order they are first placed.
     pub fn needs(&self) -> Vec<AssetId> {
-        let mut needs = Vec::new();
-        for &mesh in self.nodes.iter().flat_map(|node| &node.meshes) {
-            if !needs.contains(&mesh) {
-                needs.push(mesh);
-            }
-        }
-        needs
+        let mut met = HashSet::new();
+        let placed = self.nodes.iter().flat_map(|node| &node.meshes).copied();
+        placed.filter(|&mesh| met.insert(mesh)).collect()
     }
 
     /// The scene's file, which [`CookedScene::from_bytes`] reads back: the format's four bytes,

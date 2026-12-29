@@ -208,11 +208,12 @@ pub(crate) fn middle(world: &World, entities: &[Entity]) -> Option<DVec3> {
     (!origins.is_empty()).then(|| origins.iter().sum::<DVec3>() / origins.len() as f64)
 }
 
-/// Where `entity` of `world` is in the world, as the frame draws it: the world's origin for none,
-/// as for the parent of an entity at the world's root, or one not placed.
+/// Where what is under `entity` of `world` is placed from, as the frame draws it: where `entity` is,
+/// or its nearest ancestor that is placed, as one without a `Transform` counts for none; the world's
+/// origin past the world's root.
 pub(crate) fn placed_at(world: &World, entity: Option<Entity>) -> GlobalTransform {
-    entity
-        .and_then(|entity| world.interpolated_transform(entity, 1.0))
+    std::iter::successors(entity, |&entity| world.parent(entity))
+        .find_map(|entity| world.interpolated_transform(entity, 1.0))
         .unwrap_or(GlobalTransform::IDENTITY)
 }
 

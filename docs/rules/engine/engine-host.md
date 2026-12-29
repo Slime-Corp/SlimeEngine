@@ -58,7 +58,9 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](ht
   not wait for a hidden window to come back.
   ([ADR-0255](../../adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md))
 - **The clipboard is the system's:** written first, then read, so that a paste gives what was just copied. A read is always
-  answered, with no text where the system gives no clipboard.
+  answered, with no text where the system gives no clipboard. The program that copied gives the text, and may be hung: a
+  thread waits for it, and the window 50 ms at most, so that a paste lands in the step of its key. A text that comes
+  seconds later is not pasted.
   ([ADR-0255](../../adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md))
 - **The input method is allowed only while a field takes text,** beside its caret: it takes keys that a game reads. As a field
   starts to take text, it is turned off then on, to end what it composed for the field before.

@@ -7,6 +7,7 @@ use raw_window_handle::{
 };
 use uwui_types::input::CursorShape;
 use winit::dpi::PhysicalPosition;
+use winit::window::ImePurpose;
 
 use crate::Waker;
 
@@ -321,6 +322,16 @@ impl Window {
     /// reads. It is forbidden when the window opens.
     pub fn set_ime_allowed(&self, allowed: bool) {
         self.inner.set_ime_allowed(allowed);
+    }
+
+    /// Tells the input method, before it is allowed, whether what is typed next is `secret`, as a
+    /// password: it then neither learns nor suggests it, where the system lets it be told.
+    pub fn set_ime_secret(&self, secret: bool) {
+        self.inner.set_ime_purpose(if secret {
+            ImePurpose::Password
+        } else {
+            ImePurpose::Normal
+        });
     }
 
     /// Tells the input method where the text being composed lies, the caret's box, in physical

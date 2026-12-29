@@ -7,8 +7,8 @@ or closes one of them.
 
 ## Three examinations
 
-- **A review closes each milestone:** its changes, against [`AGENTS.md`](../../../AGENTS.md), the ADRs and the
-  [quality bar](quality-bar.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
+- **A review closes each milestone:** its changes, against [`AGENTS.md`](../../../AGENTS.md), the
+  [pages of rules](../README.md) that concern it and the [quality bar](quality-bar.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **An audit closes each stage,** in a milestone of its own before the stage's release: the whole engine, in every dimension
   below. A review sees one milestone's changes, not what the milestones do together.
   ([ADR-0177](../../adr/0177-audits-and-releases.md))
@@ -33,8 +33,7 @@ or closes one of them.
 - **The owner decides the fixes that change direction,** one at a time. The others are planned.
   ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **Its record** is `docs/audits/YYYY-MM-DD-<scope>.md`: the scope, the findings, the decisions and what was fixed. What stays
-  open goes to [`debt.md`](../../debt.md). The folder comes with the first such audit, Stage 6d's, at
-  [M6d.12](../../plan/m6d.12.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
+  open goes to [`debt.md`](../../debt.md). ([ADR-0177](../../adr/0177-audits-and-releases.md))
 
 ## A release
 
@@ -51,11 +50,13 @@ or closes one of them.
 ## The radar
 
 - **A reading of the radar** is a session of its own that reads what changed outside the project since the last one, judges
-  each change for the engine, and records its verdicts. It changes no code. uwui's repository keeps a radar of its own,
-  which [M6d.10b](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md) plans.
+  each change for the engine, and records its verdicts. It changes no code. One reading serves this repository and uwui's,
+  whose dependencies and platforms are nearly the same: it is recorded here, and what it asks of uwui goes to uwui's plan or debt. Read
+  apart, the same sources would be read twice.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **When:** at each stage's audit, before the dependencies are updated, and at most two months after the last reading,
-  whichever comes first. It ends by writing the next one's date in [`PLAN.md`](../../PLAN.md)'s *Current*.
+  whichever comes first. It ends by writing the next one's date in [`PLAN.md`](../../PLAN.md)'s *Rules between
+  sessions*.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **It reads primary sources alone,** release notes, changelogs and specifications, each linked in the record.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
@@ -85,7 +86,7 @@ or closes one of them.
   dependency or version still passes [its own rules](dependencies.md).
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **Its record** is a file of `docs/radar`, named by its date: its scope, its sources, its verdicts. A verdict's work goes to its home, which
-  the record links: a milestone's plan, *Ideas waiting for their milestone* in `PLAN.md`, `debt.md`, or an ADR. One for a stage
+  the record links: a milestone's file, a page of rules, or `debt.md`. One for a stage
   not yet planned stays in the record: each stage's planning reads the records since the last stage began.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 

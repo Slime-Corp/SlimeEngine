@@ -842,3 +842,38 @@ fn record(world: &mut World, command: &Command) {
 fn carry_out(world: &mut World, command: &Command) {
     world.carry_out(command).expect("carried out");
 }
+
+/// A scene file cannot say that an entity of a placement went out of it: what is left of one deleted
+/// since is left out, with what is under it. A placement put under an entity that went out of one left
+/// out so would be written under nothing, in a scene that does not open again.
+#[test]
+fn a_scene_is_not_written_with_an_entity_under_one_that_it_leaves_out() {
+    let (mut world, mut scenes, root) = yard();
+    let lamp = scenes.resolve(world.registry(), LAMP).expect("the lamp");
+    let place = |entity: &str, parent: &str| Command::Place {
+        entity: id(entity),
+        parent: Some(id(parent)),
+        rank: None,
+        file: None,
+        prefab: lamp.clone(),
+    };
+    let out = |entity: &str| Command::Reparent {
+        entity: id(entity),
+        parent: Some(id("yard/well")),
+        rank: None,
+        file: None,
+    };
+    for command in [
+        out("yard/gate/post"),
+        Command::Delete {
+            entity: id("yard/gate"),
+        },
+        place("yard/second", "yard/gate/post"),
+        out("yard/second/post"),
+        place("yard/third", "yard/second/post"),
+    ] {
+        world.apply(&command).expect("applied");
+    }
+    let error = world.write_scene(root).expect_err("no file holds the post");
+    assert!(error.to_string().contains("move it elsewhere"), "{error}");
+}

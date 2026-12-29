@@ -50,7 +50,8 @@ agents, `uwui-agent-channel`.
 ## What an agent is kept from
 
 - **While the person is asked about an agent,** by [the prompt](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) in the window, no agent presses a
-  key, takes a capture, minimizes the window, nor changes the world or an editor's level. An editor still changes the game
+  key, takes a capture, minimizes the window, lets a paused world go on, loads another, nor changes the world or an
+  editor's level: the person would click on what moves, or read a consent beside what is no longer there. An editor still changes the game
   that it plays, for the person.
   ([ADR-0333](../../adr/0333-m6d9a3a2c2-cut-in-two-grants-hashed-by-blake3-in-kdl-refuse-first-the-persons-actions-the-hosts.md),
   [ADR-0336](../../adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md),

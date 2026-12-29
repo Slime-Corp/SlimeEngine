@@ -83,6 +83,13 @@ jobs:
       # Mutter's packages first.
       - name: The series' shell
         run: nix develop --no-update-lock-file .#compositors --command true
+      # Since 6.8, KWin draws only with a graphics card or with the kernel's buffers in memory, which a
+      # runner keeps to its administrator.
+      - name: Buffers in memory for KWin
+        if: matrix.compositor == 'kwin'
+        run: |
+          [ -e /dev/udmabuf ] || sudo modprobe udmabuf
+          sudo chmod a+rw /dev/udmabuf
       - name: The series in ${{ matrix.compositor }}
         run: nix develop --no-update-lock-file .#compositors --command scripts/compositors.sh ${{ matrix.compositor }}
       - name: The report in the run's summary
