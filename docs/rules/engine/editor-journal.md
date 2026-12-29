@@ -61,10 +61,11 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 - **It goes on with the same journal once every entry is played.** A recovery that fails leaves it as it was.
   ([ADR-0135](../../adr/0135-the-editors-program.md))
 - **A move that an earlier editor allowed is played again,** though refused now: the steps after it rest on it.
+  The save tells what it leaves out.
 - **A save that a crash kept out of the journal counts,** when the files hold what playing the journal gives. The
   journal's mark of a save holds the fingerprint of each file. ([S1b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1b--the-editors-journal),
   [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
-- **What cannot be played keeps the level from opening,** and the journal as it is, with a message that names
+- **What cannot be played keeps the level from opening,** the journal as it is, with a message that names
   `--discard`: a file that the steps changed and that another program changed too, an entry refused or torn by a
   crash of the machine, a journal that is not text.
   ([ADR-0135](../../adr/0135-the-editors-program.md),
@@ -76,9 +77,9 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 ## Where it lies
 
 - **In the user's data directory,** never beside the level: `slime-editor/<the level's asset ID>.journal`. A copy of a
-  level keeps its asset ID, so the journal also names the level's file by its whole path, without a link or a `..`:
-  the copy has a journal of its own, `<asset ID>.2.journal` and on, found whichever others are gone. Of several of one level, one that
-  holds steps never saved is taken first; the person is told of others.
+  level keeps its asset ID, so the journal also names the level's file by its whole path, no link nor `..`:
+  the copy has a journal of its own, `<asset ID>.2.journal` and on, found whichever others are gone. Of several, one that
+  holds steps never saved is taken first; the person learns of others.
 - **`--journal` names another file,** refused when it is that of another level's file, which is there, or of another key.
 - **The journal of a level moved or renamed** names a file that is gone. The person is told of what it holds unsaved,
   and brings it back with `--journal`. Refused: taking it unasked, since it may be a deleted copy's.
