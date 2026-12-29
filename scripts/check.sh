@@ -370,6 +370,17 @@ if runs lint || [ "$part" = --fast ]; then
         echo "a crate of the workspace depends on the crates above: the engine opens its windows itself"
         exit 1
     fi
+
+    step "slime-platform and slime-gfx do not know each other (docs/ARCHITECTURE.md)"
+    platform_dependencies=$(cargo tree --locked -p slime-platform -e normal,build,dev --target all \
+        --all-features --prefix none)
+    gfx_dependencies=$(cargo tree --locked -p slime-gfx -e normal,build,dev --target all \
+        --all-features --prefix none)
+    if grep '^slime-gfx ' <<< "$platform_dependencies" \
+        || grep '^slime-platform ' <<< "$gfx_dependencies"; then
+        echo "one of the two depends on the other: a window reaches the GPU by raw-window-handle's traits"
+        exit 1
+    fi
 fi
 
 if runs headless; then
