@@ -167,12 +167,17 @@ impl GpuTimer {
                         u64::from_le_bytes(bytes)
                     };
                     for (pass, latest) in self.latest.iter().enumerate() {
-                        latest.set((pass < timed as usize).then(|| {
-                            let (start, end) = (timestamp(16 * pass), timestamp(16 * pass + 8));
-                            let nanoseconds =
-                                end.saturating_sub(start) as f64 * f64::from(self.period);
-                            Duration::from_nanos(nanoseconds as u64)
-                        }));
+                        if pass >= timed as usize {
+                            latest.set(None);
+                            continue;
+                        }
+                        let (start, end) = (timestamp(16 * pass), timestamp(16 * pass + 8));
+                        // A counter of 36 bits, as Intel's, wraps about once an hour: a pass that
+                        // ends before it starts keeps its time before.
+                        if let Some(ticks) = end.checked_sub(start) {
+                            let nanoseconds = ticks as f64 * f64::from(self.period);
+                            latest.set(Some(Duration::from_nanos(nanoseconds as u64)));
+                        }
                     }
                 }
                 // wgpu reports the readback as mapped but refuses to give it: nothing to read.

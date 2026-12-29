@@ -281,11 +281,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   When `Surface::acquire` gives no image, it submits an empty batch, so that wgpu releases the writes a game makes outside `Presentation::render`.
   Without it, 2000 frames of a surface resized to zero, each writing 64 KiB to a uniform buffer, grew the process by about 120 MiB (lavapipe in a headless Weston, 2026-10-13), measured by a program kept out of the repository.
   The `draws-nothing` scenario of `crates/slime-app/tests/windowed_lifecycle.rs` checks frames whose image nothing draws, not frames without an image.
-- **A GPU time can read 0 once when the timestamp counter wraps.**
-  On adapters whose timestamps have 36 valid bits (Intel's Vulkan driver, about once every one to one and a half hours), a timed pass that runs across the wrap ends before it starts.
-  `GpuTimer::latest` then gives 0 for that pass until the next time replaces it.
-  wgpu does not tell how many bits are valid, so the wrapped difference cannot be recovered.
-  Dropping such a sample (`end.checked_sub(start)` in `crates/slime-gfx/src/timer.rs`) is a one-line change if it ever matters.
 - **Every fragment evaluates every light of the scene** (ADR-0037).
   The scene pass has no light culling: its cost grows with the number of lights, and a light's range saves no work.
   About 20 µs per light for 1920 × 1080 fragments on an RX 6900 XT (2026-10-13), 338 µs for 16, the most a scene holds, and 10 to 20 times more on an integrated GPU.
@@ -307,9 +302,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   On 2026-10-22, `a_view_whose_new_size_does_not_fit_keeps_no_targets` failed twice locally and once in CI, run at the window's lower end; it now runs alone in its binary, `slime-render`'s `tests/oversize.rs`.
   On 2026-12-25, beside other sessions that built, it failed 5 times in 26, on `main` as on a branch, the memory available moving by gigabytes while it ran.
   Each of its probes makes a renderer: about 15 s on lavapipe, a minute or more on WARP.
-- **A test of the uploads' ranks races the clock** (`crates/slime-gfx/tests/uploads.rs`).
-  `the_copies_of_the_lowest_rank_go_first_and_a_rank_changes_while_they_wait` raises a rank within the time that a budget lasts: a machine so busy that the thread stops there meanwhile sees another order.
-  Failed once, on 2026-12-24, with thirty tasks at once waiting for the processor. Followed by whoever changes the uploader next: the test should hold the budget itself.
 - **A picking draws all that its view sees, and picking by the CPU ignores masks** ([ADR-0130](adr/0130-picking.md)).
   A picking's pass draws every instance that the view's scene pass draws, not only those of its area, in the frame that it is drawn.
   A view draws one picking per frame.
@@ -435,9 +427,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   It is moved to the world's root, rather than kept with what the world keeps of the scene, as an item dropped in a level would be.
 - **What cannot be applied of what the world kept of a scene unloaded is logged, not reported** (`World::settle`).
   For example when the scene changed since it was unloaded: it is logged at the `warn` level, where a save's load reports it to the game (`Loaded::set_aside`).
-- **`Range::contains` stays public beside `Range::holds`**: two ways to check a number against a range.
-  The first works in `f64`, and only tests' helpers use it.
-  Every check of a field's range uses `Range::holds` (ADR-0101); the helpers can move to it, and `contains` go.
 - **Files stay beside *Hunna Wood*'s save**: `save.toml.lock`, which locks the save while a copy of the game runs, and `save.toml.<process id>.new`, when the game is killed while it writes.
   Neither is read again, nor removed.
 - ***Hunna Wood*'s lock holds a save by its path** (ADR-0101).
@@ -827,18 +816,6 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **A lookup reads Cargo's build directory, whose layout Cargo keeps internal** ([R1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#r1--rust-1100), [ADR-0304](adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md)).
   ADR-0304 asks that a test or script find its programs through Cargo; Windows CI does (`scripts/test-directories.sh`), this one does not.
   Play's `profile` in `slime-editor` reads a test program's profile from `<profile>/build/<package>/<hash>/out/`: Cargo tells no program its own profile; a test fails if the layout moves.
-- **A Windows test that runs without DXC still passes** ([ADR-0066](adr/0066-shipping-dxc-beside-the-programs.md)).
-  Direct3D 12 falls back to FXC with a warning in the log when no `dxcompiler.dll` lies beside the program (`slime-gfx`'s `gpu.rs`).
-  Cargo 1.100 moved the test programs, and the Windows jobs ran on FXC without failing until R1 asked cargo where they are; a check that the tests loaded DXC, as `windows-release` checks its programs, would catch the next move.
-
-## Left by the audit of 0.4
-
-Defects that the audit of 0.4 confirmed and that neither the audit pass nor the foundations pass fixed ([ADR-0097](adr/0097-an-audit-pass-and-a-foundations-pass-before-stage-6.md)).
-Each has its number, its rank on [ADR-0096](adr/0096-the-files-the-engine-reads.md)'s scale and the stage or milestone it waits for.
-G01 to G56 are groups of defects; B1 to B4 performance (the build, the world, the renderer, loading), each finding numbered within its group, B4-F01 for instance; C1 to C7 architecture.
-A test that confirms each is kept outside the repository, and comes in with its fix.
-The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace, the delay from a key to the image shown, nor determinism between Linux and Windows.
-
 - **A mesh that a passing error failed is not tried again** (G16, medium; M6c.7).
   A mesh of an asset cache's request fails alone ([ADR-0128](adr/0128-asset-requests.md)), and is not asked for again until the cooked data changes, even after a passing error such as GPU memory running out.
   A scene's load still fails whole.
@@ -914,17 +891,6 @@ A review of uwui's architecture of 2026-11-17, read-only too, added these:
   When rows added above a rename move its field to the next row, the field built there holds the entity's name for one frame, until the commit of the field that went gives back what the person typed (`crates/slime-editor/src/hierarchy.rs`).
   The text comes back before any key reaches the new field; only the frame shows.
   Followed at uwui's first stage, whose items keyed by what they show keep the field itself ([ADR-0402](adr/0402-an-element-kept-by-the-key-of-what-it-shows-a-persons-text-never-lost.md)).
-- **The engine's host does not tell input methods that a field is secret** ([ADR-0319](adr/0319-m6d9a3a-cut-in-two-a-secret-field-drawn-masked-and-read-by-no-one-typing-kept-as-the-interface-changes.md)).
-  The method may then compose, suggest or learn what is typed there; uwui's desktop host tells it on Wayland, and gives it no such field on Windows. winit's `set_ime_purpose` would tell it there.
-  That the text itself stays in memory is in [uwui's debt](https://github.com/Slime-Corp/uwui/blob/main/docs/debt.md).
-- **`slime-mcp`'s `edit` test fails now and then on a loaded machine.**
-  It asks a read while 600 steps run, and checks that the read is answered first: where the server is late to send it, the steps have all run (`crates/slime-mcp/tests/edit.rs`).
-  On 2026-12-24, at a load of about 30 on 16 threads, 1 run of 11 failed so on `809dd453`, and 1 of 18 on the milestone after it.
-  Followed at M6d.12: the read sent once the game says that its steps started.
-- **`slime-app`'s test of a second signal fails now and then on a loaded machine.**
-  `a_second_signal_ends_a_stuck_process_at_once` (`crates/slime-app/tests/signals.rs`) sends its first signal once the program says that it is ready, in `start`, before the first frame that blocks: one that comes between the two ends the run cleanly.
-  On 2026-12-28 it failed so once in `scripts/check.sh headless`, then 1 run of 240, 40 at a time.
-  Followed at M6d.12: the program tells that its first frame began, and the signal waits for it.
 - **What an agent's levels leave to a played game, and to the tools of `slime-mcp`** ([ADR-0343](adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md), [ADR-0360](adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md)).
   Two sessions of one name are one agent to the game that an editor plays: what the person takes away from one in the editor's mark is taken from both there.
   An agent detached in the editor, then allowed again, enters the game that it plays only once the game is played again.

@@ -175,7 +175,7 @@ fn samples(registry: &Registry, ty: &str, range: Option<Range>) -> Vec<Value> {
     let numbers: Vec<f64> = match range {
         Some(range) => [range.min, range.max, 0.0, 1.0]
             .into_iter()
-            .filter(|&number| range.contains(number))
+            .filter(|&number| range.holds(slime_reflect::Number::F64(number)))
             .collect(),
         None => vec![0.0, -1.5, 1.0e300],
     };

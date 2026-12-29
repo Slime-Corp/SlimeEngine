@@ -119,7 +119,8 @@ impl Shown {
         }
         if let Some(input_method) = outputs.input_method {
             self.allow_ime(window, false);
-            if let InputMethod::On(_) = input_method {
+            if let InputMethod::On(input) = input_method {
+                window.set_ime_secret(input.secret);
                 self.allow_ime(window, true);
             }
         }

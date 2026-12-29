@@ -60,6 +60,7 @@ impl Simulation for Announcer {
     fn update(&mut self, ctx: &mut SimulationContext<'_>, _world: &World) {
         let first = ctx.time().real().index() == 0;
         if self.block_first_frame && first {
+            println!("blocked");
             thread::sleep(Duration::from_secs(30));
         }
         if self.log_in_first_frame && first {
@@ -223,6 +224,9 @@ fn a_second_signal_ends_a_stuck_process_at_once() {
         Stdio::null(),
         &[],
     );
+    // Before the frame that blocks, a signal would end the run cleanly.
+    let told = lines.recv_timeout(TIMEOUT).expect("the first frame begins");
+    assert!(told.contains("blocked"), "{told}");
     send_signal(&child, "INT");
     // Beyond the half second within which a signal only repeats the first.
     thread::sleep(Duration::from_millis(700));

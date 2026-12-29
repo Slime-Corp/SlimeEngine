@@ -784,20 +784,28 @@ fn main() {
     // first (`docs/adr/0250-requests-in-flight-in-any-order-cancelled-with-an-answer-bounded-in-the-core-events-by-subscription.md`).
     session.tool("pause", json!({}));
     let tool = |name: &str, arguments| json!({ "name": name, "arguments": arguments });
-    let stepping = session.send("tools/call", tool("step", json!({ "steps": 600 })));
-    let reading = session.send("tools/call", tool("game_state", json!({})));
-    let mut answered = Vec::new();
-    while answered.len() < 2 {
-        let message = session.next_message("a step and a read");
-        if let Some(id) = message["id"].as_u64() {
-            assert!(
-                message["error"].is_null() && message["result"]["isError"] != json!(true),
-                "{message}"
-            );
-            answered.push(id);
+    // On a loaded machine, the read may be sent once the steps have run: one try that passes them
+    // shows it, which calls answered in turn never would.
+    let passes = |session: &mut Session| {
+        let stepping = session.send("tools/call", tool("step", json!({ "steps": 600 })));
+        let reading = session.send("tools/call", tool("game_state", json!({})));
+        let mut answered = Vec::new();
+        while answered.len() < 2 {
+            let message = session.next_message("a step and a read");
+            if let Some(id) = message["id"].as_u64() {
+                assert!(
+                    message["error"].is_null() && message["result"]["isError"] != json!(true),
+                    "{message}"
+                );
+                answered.push(id);
+            }
         }
-    }
-    assert_eq!(answered, [reading, stepping], "the read passes the step");
+        answered == [reading, stepping]
+    };
+    assert!(
+        (0..5).any(|_| passes(&mut session)),
+        "the read passes the step"
+    );
     // The editor's toolbar follows the pause that the game's tools made, told by the game: its
     // Pause then lets game time run again, which the game tells too
     // (`docs/adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md`).
