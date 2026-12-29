@@ -2,11 +2,10 @@
 //! a file of the user's state directory, a line per level, its speed in metres per second, a tab
 //! and the level's whole path, the last flown first.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::level::as_line;
+use crate::level::{MAX_FILE, as_line};
 
 /// How many levels the file keeps.
 pub(crate) const KEPT: usize = 100;
@@ -18,7 +17,7 @@ pub(crate) const KEPT: usize = 100;
 ///
 /// When the file exists and cannot be read as text.
 pub(crate) fn read(file: &Path) -> io::Result<Vec<(PathBuf, f64)>> {
-    match fs::read_to_string(file) {
+    match slime_files::read_text(file, MAX_FILE) {
         Ok(text) => Ok(text
             .lines()
             .filter_map(|line| {
@@ -67,6 +66,8 @@ pub(crate) fn write(file: &Path, speeds: &[(PathBuf, f64)]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]

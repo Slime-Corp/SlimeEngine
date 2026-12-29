@@ -14,6 +14,9 @@ use crate::scan::scene_files;
 /// which no importer reads.
 const KEPT: &str = "layout-1";
 
+/// The most bytes read of a scene file, as every reader of scenes reads.
+const MOST: u64 = slime_serialize::MAX_SIZE as u64;
+
 /// A scene file that [`upgrade`] converted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Upgraded {
@@ -53,7 +56,7 @@ pub fn upgrade(root: &Path) -> Result<Vec<Upgraded>, CookError> {
             path: path.clone(),
             reason,
         };
-        let before = fs::read(&path).map_err(io)?;
+        let before = slime_files::read(&path, MOST).map_err(io)?;
         if slime_serialize::is_binary(&before) {
             // Cooked: its source is converted, and cooked again.
             continue;
@@ -94,7 +97,7 @@ fn keep(path: &Path, bytes: &[u8]) -> Result<PathBuf, CookError> {
             write(&kept, bytes)?;
             return Ok(kept);
         }
-        if fs::read(&kept).is_ok_and(|held| held == bytes) {
+        if slime_files::read(&kept, MOST).is_ok_and(|held| held == bytes) {
             return Ok(kept);
         }
     }
@@ -111,7 +114,7 @@ fn replace(
     after: &[u8],
 ) -> Result<Upgraded, CookError> {
     let still = || {
-        if fs::read(&path)? == before {
+        if slime_files::read(&path, MOST)? == before {
             return Ok(());
         }
         Err(io::Error::other(

@@ -46,6 +46,7 @@ use uwui::tree::{
 
 use crate::handles::{Drag, Gizmo, Space, Tool};
 use crate::hierarchy::Hierarchy;
+use crate::level::MAX_FILE;
 use crate::operation::{self, BLENDER_SHORTCUTS, GESTURES, Operation, SHORTCUTS};
 use crate::pane::{Bound, Pane};
 use crate::panels::{self, FLOAT, LayoutFile, PANELS, panel_move, title};
@@ -389,7 +390,7 @@ impl Model {
             .borrow()
             .keys
             .as_deref()
-            .and_then(|file| std::fs::read_to_string(file).ok())
+            .and_then(|file| slime_files::read_text(file, MAX_FILE).ok())
             .is_some_and(|chosen| chosen.trim() == BLENDER);
         // The layout kept for the user, or the program's default, and what the user is told. A
         // project's default that cannot be read leaves the layout kept against it alone, and a file

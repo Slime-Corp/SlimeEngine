@@ -240,7 +240,6 @@ impl Cooker {
     /// [`CookError::Io`] if a file cannot be read or written. Files cooked before the error stay, and
     /// so does the manifest of the cook before.
     pub fn cook(&self, sources: &Path, output: &Path) -> Result<Cooked, CookError> {
-        let whole = |directory: &Path| std::path::absolute(directory);
         if let (Ok(inside), Ok(outside)) = (whole(output), whole(sources))
             && inside.starts_with(outside)
         {
@@ -332,6 +331,27 @@ impl Cooker {
                 last = now;
             }
         }
+    }
+}
+
+/// `directory` by its whole path, links and `..` followed, though its end may not exist yet.
+fn whole(directory: &Path) -> io::Result<PathBuf> {
+    let directory = std::path::absolute(directory)?;
+    match (
+        fs::canonicalize(&directory),
+        directory.parent(),
+        directory.file_name(),
+    ) {
+        (Err(error), Some(above), name) if error.kind() == io::ErrorKind::NotFound => {
+            let mut above = whole(above)?;
+            match name {
+                Some(name) => above.push(name),
+                // `..`, after what does not exist, which is no link.
+                None => _ = above.pop(),
+            }
+            Ok(above)
+        }
+        (found, ..) => found,
     }
 }
 

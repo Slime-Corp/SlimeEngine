@@ -11,19 +11,26 @@ use std::path::Path;
 /// # Errors
 ///
 /// The file system's; [`io::ErrorKind::InvalidInput`] for what is not a file;
-/// [`io::ErrorKind::FileTooLarge`] past `most`, of which no more is read.
+/// [`io::ErrorKind::FileTooLarge`] past `most`: nothing is read of a file whose size says so.
 pub fn read(path: &Path, most: u64) -> io::Result<Vec<u8>> {
-    if !fs::metadata(path)?.is_file() {
+    let found = fs::metadata(path)?;
+    if !found.is_file() {
         let why = "it is not a file, but a directory, a pipe or a device";
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    }
+    let too_large = || {
+        let why = format!("it holds more than {most} bytes, the most that is read of it");
+        io::Error::new(io::ErrorKind::FileTooLarge, why)
+    };
+    if found.len() > most {
+        return Err(too_large());
     }
     let mut bytes = Vec::new();
     File::open(path)?
         .take(most.saturating_add(1))
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > most {
-        let why = format!("it holds more than {most} bytes, the most that is read of it");
-        return Err(io::Error::new(io::ErrorKind::FileTooLarge, why));
+        return Err(too_large());
     }
     Ok(bytes)
 }
