@@ -180,6 +180,10 @@ jobs:
         run: |
           { scripts/test-directories.sh ${{ matrix.packages }} --locked; echo target/debug/examples; } |
             xargs -r -d '\n' scripts/fetch-dxc.sh
+          # The documentation's examples run from a directory that nothing names before they run: since
+          # Rust 1.101 they find DXC by Windows' search alone, which reads PATH.
+          scripts/fetch-dxc.sh target/dxc
+          cygpath -w "$PWD/target/dxc" >> "$GITHUB_PATH"
       # The tests run one at a time: WARP's shader compiler crashes the process, now and then, when
       # several threads compile shaders at once, even on separate devices (an access violation in
       # d3d10warp.dll, which no test can catch; seen in other projects too). Without failing fast,
