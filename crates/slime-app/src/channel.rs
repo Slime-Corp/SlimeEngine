@@ -968,7 +968,10 @@ impl DevChannel {
         }
         // While the person is asked, no agent changes what they look at, whichever way it asks; the
         // editor goes on driving the game that it plays, for the person.
-        if changes_an_editor(request) && !incoming.for_the_person() && asks_person(presentation) {
+        if (changes_an_editor(request) || changes_the_world(request))
+            && !incoming.for_the_person()
+            && asks_person(presentation)
+        {
             return failed(ASKS_PERSON);
         }
         match request {
@@ -1086,7 +1089,10 @@ impl DevChannel {
                 if down {
                     self.keys.push(held);
                 }
-                host.hold(code, down);
+                // Another session may hold the same key.
+                if down || !self.keys.iter().any(|(_, key)| *key == code) {
+                    host.hold(code, down);
+                }
                 Reply::Done
             }
             Request::Report { name } => {
@@ -1844,6 +1850,19 @@ fn changes_an_editor(request: &Request) -> bool {
         | Request::Save { .. }
         | Request::Load { .. } => false,
     }
+}
+
+/// Whether `request`, other than those of [`changes_an_editor`], makes the world go on or replaces it,
+/// or changes how it shows.
+fn changes_the_world(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Resume
+            | Request::Step { .. }
+            | Request::Speed { .. }
+            | Request::Load { .. }
+            | Request::SetViewSettings { .. }
+    )
 }
 
 /// Whether what `request` does is for another frame to follow, which a run at rest runs then: game
@@ -3437,6 +3456,7 @@ mod tests {
     fn no_edit_of_an_agent_s_reaches_the_editor_while_the_person_is_asked() {
         let mut bench = Bench::new();
         let (agent, _) = bench.agent("acts", Level::Act);
+        let (every, _) = bench.agent("everything", Level::Everything);
         bench.channel.set_listening(true);
         let mut panel = Panel::new();
         bench.start(&mut Journal, &mut panel);
@@ -3460,7 +3480,12 @@ mod tests {
             value: "\"dry\"".to_owned(),
         };
         let edits = edits.map(|edit| Request::Edit { edit }).into_iter();
-        for request in edits.chain([applied, set]) {
+        let world = [
+            Request::Resume,
+            Request::Step { steps: 1 },
+            Request::Speed { speed: 2.0 },
+        ];
+        for request in edits.chain([applied, set]).chain(world) {
             let sent = agent.send(&request).expect("sent");
             bench.take(&mut Journal, &mut panel);
             match sent.wait() {
@@ -3471,6 +3496,11 @@ mod tests {
                 other => panic!("refused, not {other:?}"),
             }
         }
+        // Nor may one of every right, as the tool that started the program, load another world.
+        let file = "yard.save".to_owned();
+        let load = every.send(&Request::Load { file }).expect("sent");
+        bench.take(&mut Journal, &mut panel);
+        assert!(format!("{:?}", load.wait()).contains("asks the person"));
         // What only reads is answered.
         let read = agent
             .send(&Request::Edit {
@@ -3950,6 +3980,26 @@ mod tests {
         };
         assert_eq!(until - run, 100);
         drop(kept);
+    }
+
+    /// A key that two agents hold stays down as one of them lets it go.
+    #[test]
+    fn a_key_that_another_agent_holds_stays_down() {
+        let mut bench = Bench::new();
+        let held = &mut Held(String::new());
+        let (one, _) = bench.agent("one", Level::Act);
+        let (two, _) = bench.agent("two", Level::Act);
+        let key = || "KeyW".to_owned();
+        for (agent, request, down) in [
+            (&one, Request::Press { key: key() }, true),
+            (&two, Request::Press { key: key() }, true),
+            (&one, Request::Release { key: key() }, true),
+            (&two, Request::Release { key: key() }, false),
+        ] {
+            let sent = bench.ask(agent, &request, held);
+            assert!(matches!(replied(sent), Ok(Reply::Done)));
+            assert_eq!(bench.host.hands.holds(KeyCode::KeyW), down, "{request:?}");
+        }
     }
 
     /// A request whose steps all ran is done, though its agent is lowered before it is
