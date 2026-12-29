@@ -159,11 +159,14 @@ done
 load_after=$(cut -d' ' -f1-3 /proc/loadavg)
 # The flags that reached rustc for Linux, in cargo's order: the first that is set wins, but for
 # Linux's own, which cargo joins to those of `.cargo/config.toml`.
-configured=$(sed -n 's/^rustflags = //p' .cargo/config.toml)
+# An older commit may hold no such file.
+configured=
+[ ! -f .cargo/config.toml ] || configured=$(sed -n 's/^rustflags = //p' .cargo/config.toml)
 configured=${configured:+", with \`$configured\` of the workspace"}
-if [ -n "${CARGO_ENCODED_RUSTFLAGS:-}" ]; then
+# Set but empty, it wins too, and gives no flag.
+if [ -n "${CARGO_ENCODED_RUSTFLAGS+set}" ]; then
     flags="\`CARGO_ENCODED_RUSTFLAGS\` set"
-elif [ -n "${RUSTFLAGS:-}" ]; then
+elif [ -n "${RUSTFLAGS+set}" ]; then
     flags="\`RUSTFLAGS\` \`$RUSTFLAGS\`"
 elif [ -n "${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS:-}" ]; then
     flags="Linux's \`$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS\`$configured"

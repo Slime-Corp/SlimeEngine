@@ -6,7 +6,8 @@
 #   features, in place of the whole lock file, which a dependency of any other crate changes;
 # - the sources and manifests of the workspace's crates among them, taken from the same tree, so
 #   that a crate that the cooker comes to depend on joins the key by itself;
-# - the zone's list of sources, its metadata and scene files, and the toolchain.
+# - the zone's list of sources, its metadata and scene files, the toolchain, and cargo's settings,
+#   which name the processor that the cooker is compiled for.
 #
 # This file alone says what the key holds; each job of CI appends its output to `$GITHUB_OUTPUT`.
 # It needs cargo, git and sha256sum, which the Nix shell and Git for Windows provide.

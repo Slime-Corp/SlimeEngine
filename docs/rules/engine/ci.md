@@ -76,7 +76,7 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   [ADR-0327](../../adr/0327-yunas-build-kept-in-cis-cache-an-exception-to-adr-0228.md))
 - **The cooked zone is kept under a key that holds what makes its bytes,** and nothing else: the machine's system and
   processor, and what `scripts/cooked-zone-key.sh` alone lists, the zone's sources, the cooker's crates, the packages that
-  the cooker is built from and the toolchain. A change of the cooker that the key missed would go unseen: the old files would pass the
+  the cooker is built from, the toolchain and cargo's settings. A change of the cooker that the key missed would go unseen: the old files would pass the
   cooker's checks and be used again.
   ([ADR-0104](../../adr/0104-the-build-ci-and-measurements.md),
   [ADR-0144](../../adr/0144-the-cooked-zones-key-in-ci.md))
