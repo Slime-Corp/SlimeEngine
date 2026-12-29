@@ -41,7 +41,7 @@ pub use picker::{Hit, Picker};
 ///   left out, with a warning that names its entity when it is first left out.
 /// - An entity that holds [`Hidden`](slime_world::Hidden), or one of whose ancestors does
 ///   ([`World::is_hidden`]), is not drawn, nor is its light.
-/// - The sky the game gives ([`FrameBuilder::set_sky`]) is drawn around the first directional light
+/// - The sky the game gives ([`FrameBuilder::new`]) is drawn around the first directional light
 ///   drawn that shows in the sky (`in_sky`), as its sun: that light is given once, to the sky and
 ///   first to the lights, so that its shadows are the ones drawn when it casts any. When several
 ///   show in the sky, the first in the world's order, which destroying entities can change, is the
@@ -151,11 +151,6 @@ impl FrameBuilder {
     /// entity alone, not its descendants, which `hidden` names too to leave them out.
     pub fn set_hidden(&mut self, hidden: HashSet<Entity>) {
         self.hidden = hidden;
-    }
-
-    /// Draws the world around `sky` from the next frame on, as [`FrameBuilder::new`] says.
-    pub fn set_sky(&mut self, sky: Option<Sky>) {
-        self.sky = sky;
     }
 
     /// Drops the sky's environment, a GPU object, which the next frame makes again: what a game does

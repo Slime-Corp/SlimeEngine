@@ -746,7 +746,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   The editor's interface passes its budget on the owner's machine once other programs fill the memory that its GPU, without resizable BAR, lets the CPU map: the canvas's draw then meets [ADR-0041](adr/0041-render-graph.md)'s stall, whose fix is out of Stage 6c ([`measurements.md`](measurements.md#m6cq2b-ryzen-7-5800x-and-rx-6900-xt)).
   That was the RX 6900 XT; the RX 9070 XT lets the CPU map all of its memory, so the stall does not show there, and stays to check with resizable BAR off ([ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
   A frame of the interface standing still allocates, which `benches/counters.txt` counts without a budget, with its bytes.
-  The editor's window does too, and its bytes follow the length of the repository's path: a text that holds a path is made again at each frame, not found yet; `editor.window` counts its allocations alone.
+  The editor's window does too; `editor.window` counts its allocations alone, not yet its bytes, which no longer follow the length of the repository's path.
   The benchmarks' allocator does not run under Miri ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)); nor do `slime-app`'s three calls that read Windows' clocks, of which Miri gives the performance counter and its frequency, not the unbiased interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)): no job of CI runs Miri.
   The benchmarks that load in the background report their longest frame, judged against no figure.
   The hierarchy's search passes the editor's interface's budget; M6c.Q3.
@@ -856,8 +856,6 @@ The audit did not cover NVIDIA and Intel GPUs, X11, a game outside the workspace
   A child moved by its parent is drawn in a straight line between its two positions.
   Interpolating through the hierarchy is to decide before skeletal animation turns many hierarchies.
 - **A camera target farther than about 2 × 10¹⁹ m draws nothing, without a message** (G44, low; later): `view_from_eye` squares the direction in `f32`.
-- **`Registry::register_dynamic` accepts version 0, which the derive refuses** (G48, low; Stage 8): the values are written, then never read back, with a wrong message.
-- **An output directory inside the sources breaks the next cook** (G50, low; M6c.7): cooked glTF scenes take the `.scene` extension of scene files, which the next scan reads as sources.
 - **After a glTF file is moved with its `.meta`, the cooker's cache keeps the old path** (G51, low; M6c.7): the manifest names it, and warnings blame tables that are right.
 - **Two `.meta` with one ID, one of them without a source, make the cook stop without saying which is the orphan** (G52, low; M6c.7).
 - **With `--watch`, after the cooked data is cleaned, a reload that the game refuses leaves it unable to save** (G56, low; M6c.7, with cooking from the editor).

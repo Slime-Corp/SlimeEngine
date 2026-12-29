@@ -8,6 +8,7 @@
 //! `docs/adr/0159-picking-and-the-selection.md`); and the history panel
 //! (`docs/adr/0163-placing-prefabs-and-the-history-panel.md`).
 
+use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -53,7 +54,9 @@ use crate::program::Program;
 use crate::proposal::{self, Draft};
 use crate::proposal_bar::{self, ProposalBar};
 use crate::session::Session;
-use crate::shared::{Asked, BuildMark, Notice, Playing, Request, Shared, ShownStep, origin_of};
+use crate::shared::{
+    Asked, BuildMark, Notice, Playing, Request, Shared, ShownStep, State, origin_of,
+};
 use crate::speeds;
 use crate::viewport::{self, Framing, Level, Marks, Viewport};
 
@@ -359,6 +362,8 @@ pub(crate) struct Model {
     proposal_slot: Option<ElementId>,
     /// The number of the last look whose proposed side the viewports drew whole, with every mesh.
     proposal_drawn: Option<u64>,
+    /// What [`Model::selected_entities`] found last.
+    found: RefCell<Option<Found>>,
     /// The console's box of lines, while it shows and Play has run.
     console_slot: Option<ElementId>,
     /// The entities that what the user hid and locked cover, made again when the world's structure,
@@ -445,6 +450,7 @@ impl Model {
             proposal: ProposalBar::default(),
             proposal_slot: None,
             proposal_drawn: None,
+            found: RefCell::new(None),
             console_slot: None,
             eyes: None,
             hidden: HashSet::new(),
@@ -764,7 +770,7 @@ impl Model {
             .and_then(|pane| pane.drag.as_ref())
             .map(|(drag, _)| drag.part());
         Marks {
-            selection,
+            selection: selection.to_vec(),
             proposed,
             eyes: self.eyes_made,
             wireframe: self.panes.get(pane).is_some_and(|pane| pane.wireframe),
@@ -886,9 +892,28 @@ impl Model {
             .find(|pane| pane.navigation.holds_cursor())
     }
 
+    /// When the hierarchy's search runs, once the typing paused. Never while its panel is hidden,
+    /// which runs none: the frame asked for would ask for another, without end.
+    fn search_due(&self) -> Option<Instant> {
+        self.hierarchy_slot.and_then(|_| self.hierarchy.waits())
+    }
+
     /// The entities that the core says are selected, which `world` holds.
-    pub(crate) fn selected_entities(&self, world: &World) -> Vec<Entity> {
-        model_selection(&self.shared, world)
+    ///
+    /// Looked up once for each change: a frame asks several times, of thousands at times.
+    pub(crate) fn selected_entities(&self, world: &World) -> Rc<[Entity]> {
+        let shared = self.shared.borrow();
+        let of = (shared.revision, world.number(), world.structure());
+        let mut kept = self.found.borrow_mut();
+        match &*kept {
+            Some((made, entities)) if *made == of => Rc::clone(entities),
+            _ => {
+                let selection = shared.selection.iter();
+                let entities: Rc<[Entity]> = selection.filter_map(|id| world.find(id)).collect();
+                *kept = Some((of, Rc::clone(&entities)));
+                entities
+            }
+        }
     }
 
     /// The request that `action` makes, after the menus and the layers that it opens or closes.
@@ -1689,7 +1714,6 @@ impl Model {
     /// Builds the bar of menus, the regions and the status bar again, when what they show changed,
     /// and the dock's panels that show.
     fn build(&mut self) {
-        let status = self.status();
         let mut bar = Vec::new();
         let mut dock_slot = None;
         let panes = self.panes.len();
@@ -1697,6 +1721,11 @@ impl Model {
             let shared = self.shared.borrow();
             (shared.play, shared.build, shared.played)
         };
+        // Made only when the bar is built: this runs at each frame.
+        let viewports_show = self.shows_viewports();
+        let shared = &self.shared;
+        let flight = self.flight;
+        let status = || status(&shared.borrow(), viewports_show, flight);
         self.ui.build(self.root, self.built, |children| {
             let window = Element::container()
                 .style(|s| column(s).grow(1.0).min_height(Dimension::Pixels(0.0)))
@@ -1718,7 +1747,7 @@ impl Model {
                     .class("bar")
                     .named("status");
                 children.add("status", line, |line| {
-                    for (key, text) in status {
+                    for (key, text) in status() {
                         let mut label = Element::label(text);
                         // A reader says a save, and steps proposed; the row or the figures that
                         // the person moves on say the rest.
@@ -2002,42 +2031,6 @@ impl Model {
     /// Whether the panel of the viewports shows, as the dock last built it.
     fn shows_viewports(&self) -> bool {
         self.dock.slot("viewport").is_some()
-    }
-
-    /// The texts of the status bar, each with its key: the level's file, the steps that it does
-    /// not hold, and what is selected.
-    fn status(&self) -> Vec<(&'static str, String)> {
-        let shared = self.shared.borrow();
-        let level = shared.level.as_deref().map_or_else(
-            || "no level".to_owned(),
-            |level| level.display().to_string(),
-        );
-        let mut status = vec![
-            ("level", level),
-            ("unwritten", steps_not_written(shared.unwritten)),
-            (
-                "selected",
-                match shared.selection.len() {
-                    0 => "nothing selected".to_owned(),
-                    1 => "1 entity selected".to_owned(),
-                    count => format!("{count} entities selected"),
-                },
-            ),
-        ];
-        // Said where the viewports do not show, whose foot holds the bar that answers it.
-        if !self.shows_viewports()
-            && let Some(proposal) = &shared.proposal
-        {
-            let text = match proposal.after + 1 {
-                1 => "1 step proposed".to_owned(),
-                count => format!("{count} steps proposed"),
-            };
-            status.push(("proposals", text));
-        }
-        if let Some(speed) = self.flight {
-            status.push(("flying", flying(speed)));
-        }
-        status
     }
 
     /// Frames, in pane `pane`, a sphere around `center` of `radius` metres, the viewport `aspect`
@@ -2559,6 +2552,48 @@ impl Offscreen {
     }
 }
 
+/// The texts of the status bar, each with its key: the level's file, the steps that it does not
+/// hold, and what is selected; the steps proposed, unless `viewports_show`; and the speed of
+/// `flight`, while a camera flies.
+fn status(
+    shared: &State,
+    viewports_show: bool,
+    flight: Option<f64>,
+) -> Vec<(&'static str, String)> {
+    let level = shared.level.as_deref().map_or_else(
+        || "no level".to_owned(),
+        |level| level.display().to_string(),
+    );
+    let mut status = vec![
+        ("level", level),
+        ("unwritten", steps_not_written(shared.unwritten)),
+        (
+            "selected",
+            match shared.selection.len() {
+                0 => "nothing selected".to_owned(),
+                1 => "1 entity selected".to_owned(),
+                count => format!("{count} entities selected"),
+            },
+        ),
+    ];
+    // Said where the viewports do not show, whose foot holds the bar that answers it.
+    if !viewports_show && let Some(proposal) = &shared.proposal {
+        let text = match proposal.after + 1 {
+            1 => "1 step proposed".to_owned(),
+            count => format!("{count} steps proposed"),
+        };
+        status.push(("proposals", text));
+    }
+    if let Some(speed) = flight {
+        status.push(("flying", flying(speed)));
+    }
+    status
+}
+
+/// What [`Model::selected_entities`] found, and when: the revision of what the core shares, the
+/// number of the world and its structure.
+type Found = ((u64, u64, Tick), Rc<[Entity]>);
+
 /// How long [`window_image`] waits at most for the meshes that the level places to load.
 const LOADING: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -2878,7 +2913,7 @@ impl Window {
                 continue;
             };
             if model.panes[index].frame_wanted {
-                match level.bounds(gpu, world, &model_selection(&self.shared, world)) {
+                match level.bounds(gpu, world, &model.selected_entities(world)) {
                     Ok(Framing::Loading) => {}
                     Ok(framing) => {
                         model.panes[index].frame_wanted = false;
@@ -2946,7 +2981,7 @@ impl Window {
         // The look that follows the level, once it rested; the hierarchy's search, once the typing
         // paused.
         let due = self.shared.borrow().draft_due;
-        let waits = due.into_iter().chain(model.hierarchy.waits());
+        let waits = due.into_iter().chain(model.search_due());
         let again = again.into_iter().chain(waits).min();
         if let Some(due) = again {
             ctx.request_frame_at(due);
@@ -2997,16 +3032,6 @@ impl Window {
         let model = self.model.as_ref()?;
         (0..model.panes.len()).find(|&pane| viewport::name(pane) == name)
     }
-}
-
-/// The entities that the core says are selected, which `world` holds.
-fn model_selection(shared: &Shared, world: &World) -> Vec<Entity> {
-    shared
-        .borrow()
-        .selection
-        .iter()
-        .filter_map(|identity| world.find(identity))
-        .collect()
 }
 
 impl Presentation for Window {
@@ -5054,7 +5079,8 @@ mod tests {
             let mut names: Vec<String> = yard
                 .model
                 .selected_entities(world)
-                .into_iter()
+                .iter()
+                .copied()
                 .filter_map(|entity| {
                     world
                         .get::<slime_world::Name>(entity)
@@ -5402,7 +5428,8 @@ mod tests {
             let world = yard.host.world();
             yard.model
                 .selected_entities(world)
-                .into_iter()
+                .iter()
+                .copied()
                 .filter_map(|entity| {
                     world
                         .get::<slime_world::Name>(entity)
@@ -5920,6 +5947,41 @@ mod tests {
             Some(Author::Person),
         );
         assert!(refused.is_err(), "into itself");
+    }
+
+    #[test]
+    fn a_search_typed_as_its_panel_is_hidden_lets_the_window_rest() {
+        let mut yard = Yard::new("hidden-search");
+        yard.model.hierarchy.set_search("well", Instant::now());
+        assert!(yard.model.search_due().is_some(), "once the typing paused");
+        // Behind the tab of the components.
+        run_with(&mut yard, "view.move_panel", &["components", "hierarchy"]);
+        assert!(yard.model.hierarchy_slot.is_none(), "hidden");
+        assert_eq!(yard.model.search_due(), None);
+    }
+
+    #[test]
+    fn what_is_selected_is_looked_up_again_only_once_it_or_the_world_changed() {
+        let mut yard = Yard::new("selected-once");
+        let selected = |yard: &Yard| yard.model.selected_entities(yard.host.world());
+        let none = selected(&yard);
+        assert!(none.is_empty());
+        let well: PersistentId = "yard/well".parse().expect("an identity");
+        let entity = yard.host.world().find(&well).expect("the well");
+        yard.session
+            .handle(
+                yard.host.world_mut(),
+                Request::Select(vec![well]),
+                Some(Author::Person),
+            )
+            .expect("selected");
+        yard.frame();
+        let first = selected(&yard);
+        assert_eq!(*first, [entity]);
+        yard.frame();
+        assert!(Rc::ptr_eq(&first, &selected(&yard)), "nothing changed");
+        assert!(yard.host.world_mut().despawn(entity));
+        assert!(selected(&yard).is_empty(), "it is gone");
     }
 
     /// The layout kept in the user's state directory, written once it stood still, which the next

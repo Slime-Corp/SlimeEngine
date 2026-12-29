@@ -121,7 +121,7 @@ impl HunnaWood {
         let file = match &self.save_file {
             Ok(file) => file.path(),
             Err(why) => {
-                tracing::warn!("the run is not saved: {why}");
+                tracing::error!("the run is not saved: {why}");
                 return;
             }
         };
@@ -131,7 +131,7 @@ impl HunnaWood {
                 world,
                 &format!("the run is saved to {}", file.display()),
             ),
-            Err(error) => tracing::warn!("the run cannot be saved to {}: {error}", file.display()),
+            Err(error) => tracing::error!("the run cannot be saved to {}: {error}", file.display()),
         }
     }
 

@@ -211,24 +211,20 @@ impl Level {
         }
         let selected: HashSet<Entity> = marks.selection.iter().copied().collect();
         // Whether `entity` is selected or lies below what is.
-        let marked = |entity: Entity| {
-            std::iter::successors(Some(entity), |&entity| world.parent(entity))
-                .any(|each| selected.contains(&each))
-        };
+        let marked = |entity: Entity| holders(world, entity, &selected).next().is_some();
         let outline = Outline::default();
         let mut picks = HashSet::new();
         let mut drawing = HashSet::new();
         let instances = scene.instances.iter().chain(&drawings.in_scene.instances);
         for instance in instances {
-            let Some(entity) = Entity::from_bits(instance.pick).filter(|&entity| marked(entity))
-            else {
+            let Some(entity) = Entity::from_bits(instance.pick) else {
                 continue;
             };
-            picks.insert(instance.pick);
-            drawing.extend(
-                std::iter::successors(Some(entity), |&entity| world.parent(entity))
-                    .filter(|each| selected.contains(each)),
-            );
+            let mut above = holders(world, entity, &selected).peekable();
+            if above.peek().is_some() {
+                picks.insert(instance.pick);
+                drawing.extend(above);
+            }
         }
         drawings.outline = Outline {
             picks,
@@ -345,34 +341,34 @@ impl Level {
         world: &World,
         entities: &[Entity],
     ) -> Result<Framing, RenderError> {
-        // Whether `entity` is `below` or lies below it.
-        let under = |entity: Entity, below: Entity| {
-            std::iter::successors(Some(entity), |&entity| world.parent(entity))
-                .any(|each| each == below)
-        };
-        let within = |entity: Entity| {
-            entities.is_empty() || entities.iter().any(|&selected| under(entity, selected))
-        };
         let frame = self.builder.build(world, &mut self.cache, gpu, 1.0)?;
         if frame.loading > 0 {
             return Ok(Framing::Loading);
         }
-        let mut boxes: Vec<(DVec3, DVec3)> = frame
-            .instances
-            .iter()
-            .filter(|instance| Entity::from_bits(instance.pick).is_some_and(within))
-            .map(instance_box)
-            .collect();
+        // One walk up from each instance, whatever the number of entities: a marquee selects
+        // thousands.
+        let wanted: HashSet<Entity> = entities.iter().copied().collect();
+        let mut drawing = HashSet::new();
+        let mut boxes: Vec<(DVec3, DVec3)> = Vec::new();
+        for instance in &frame.instances {
+            let Some(entity) = Entity::from_bits(instance.pick) else {
+                continue;
+            };
+            let mut above = holders(world, entity, &wanted).peekable();
+            if entities.is_empty() || above.peek().is_some() {
+                boxes.push(instance_box(instance));
+                drawing.extend(above);
+            }
+        }
         // The selected entities that draw nothing, a metre around where they stand, but those
         // hidden.
         for &entity in entities
             .iter()
             .filter(|entity| !self.hidden.contains(entity))
         {
-            let draws = frame.instances.iter().any(|instance| {
-                Entity::from_bits(instance.pick).is_some_and(|drawn| under(drawn, entity))
-            });
-            if !draws && let Some(at) = world.interpolated_transform(entity, 1.0) {
+            if !drawing.contains(&entity)
+                && let Some(at) = world.interpolated_transform(entity, 1.0)
+            {
                 boxes.push((at.translation - DVec3::ONE, at.translation + DVec3::ONE));
             }
         }
@@ -385,6 +381,16 @@ impl Level {
             Framing::Sphere((low + high) / 2.0, (high - low).length() / 2.0)
         }))
     }
+}
+
+/// The entities of `among` that `entity` is or lies below, the nearest first.
+fn holders<'a>(
+    world: &'a World,
+    entity: Entity,
+    among: &'a HashSet<Entity>,
+) -> impl Iterator<Item = Entity> + 'a {
+    std::iter::successors(Some(entity), |&entity| world.parent(entity))
+        .filter(|each| among.contains(each))
 }
 
 /// A viewport's view and its image, which the level shared by every viewport is drawn into.
@@ -1002,6 +1008,21 @@ mod tests {
             assert_eq!(picked.at(0, 0), 0, "nothing in an empty world");
         }
         let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn what_an_entity_lies_below_is_found_from_it_up() {
+        let mut world = World::new();
+        let [yard, well, bucket] = [world.spawn(), world.spawn(), world.spawn()];
+        world.set_parent(well, Some(yard)).expect("below the yard");
+        world.set_parent(bucket, Some(well)).expect("in the well");
+        let above = |entity, among: &[Entity]| -> Vec<Entity> {
+            holders(&world, entity, &among.iter().copied().collect()).collect()
+        };
+        assert_eq!(above(bucket, &[yard, bucket]), [bucket, yard]);
+        assert_eq!(above(bucket, &[well]), [well]);
+        assert!(above(yard, &[well, bucket]).is_empty(), "not from it down");
+        assert!(above(bucket, &[]).is_empty());
     }
 
     #[test]

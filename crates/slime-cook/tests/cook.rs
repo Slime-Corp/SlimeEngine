@@ -72,6 +72,24 @@ fn sources(name: &str) -> PathBuf {
 }
 
 #[test]
+fn an_output_inside_the_sources_is_refused_before_anything_is_written() {
+    let sources = sources("inside");
+    let before = files(&sources.join("moss"));
+    for output in [
+        sources.clone(),
+        sources.join("cooked"),
+        sources.join("./moss/../cooked"),
+    ] {
+        let error = cook(&sources, &output).expect_err("inside the sources");
+        assert!(matches!(error, CookError::Inside(_)), "{error}");
+    }
+    assert!(!sources.join("cooked").exists());
+    assert_eq!(files(&sources.join("moss")), before, "no ID given either");
+    // Beside them, whatever its name begins with.
+    cook(&sources, &sources.with_file_name("sources-cooked")).expect("cooked beside");
+}
+
+#[test]
 fn the_same_sources_cook_into_the_same_bytes() {
     let root = sources("same");
     let first = root.with_file_name("first");

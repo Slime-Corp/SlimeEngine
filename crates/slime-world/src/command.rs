@@ -821,12 +821,13 @@ impl Command {
                     value,
                 }
             }
-            _ => Self::Remove {
+            "Remove" => Self::Remove {
                 entity,
                 component: reader
                     .text("component")?
                     .ok_or_else(|| reader.missing("component"))?,
             },
+            _ => unreachable!("`{kind}` is a kind of `KINDS` that nothing reads"),
         })
     }
 }

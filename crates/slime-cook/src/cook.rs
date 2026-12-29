@@ -45,6 +45,12 @@ pub enum CookError {
     /// The directory of sources cannot be scanned.
     #[error(transparent)]
     Scan(#[from] ScanError),
+    /// The directory of cooked data is the directory of sources, or lies in it.
+    #[error(
+        "{}: the cooked data cannot go inside the sources, where the next cook would read it as one",
+        .0.display()
+    )]
+    Inside(PathBuf),
     /// Two metadata files hold one ID: the cooker would cook two assets as one.
     #[error("{0}")]
     SameId(Problem),
@@ -226,13 +232,20 @@ impl Cooker {
     ///
     /// # Errors
     ///
-    /// [`CookError::Scan`] if `sources` cannot be scanned, [`CookError::SameId`] if two metadata
-    /// files hold one ID, [`CookError::Import`] if a glTF file cannot be imported,
+    /// [`CookError::Inside`] if `output` is `sources` or lies in it, whose next cook would take what
+    /// this one makes for sources; [`CookError::Scan`] if `sources` cannot be scanned,
+    /// [`CookError::SameId`] if two metadata files hold one ID, [`CookError::Import`] if a glTF file cannot be imported,
     /// [`CookError::Image`] if an image cannot be, [`CookError::Refused`] if an importer refuses
     /// another source, or if an asset needs another that the sources do not make, and
     /// [`CookError::Io`] if a file cannot be read or written. Files cooked before the error stay, and
     /// so does the manifest of the cook before.
     pub fn cook(&self, sources: &Path, output: &Path) -> Result<Cooked, CookError> {
+        let whole = |directory: &Path| std::path::absolute(directory);
+        if let (Ok(inside), Ok(outside)) = (whole(output), whole(sources))
+            && inside.starts_with(outside)
+        {
+            return Err(CookError::Inside(output.to_owned()));
+        }
         let scan = self.scan(sources, Mode::GiveIds)?;
         let mut result = Cooked::default();
         for problem in scan.problems {
