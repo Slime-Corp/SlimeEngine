@@ -3,7 +3,11 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+/// How far ahead of this machine's clock a source saved during a build may be dated, by the clock of
+/// the machine that holds it.
+const SKEW: Duration = Duration::from_secs(2);
 
 /// The sources of the game's program, as the file of its dependencies that cargo writes beside it
 /// lists them, as they were once it ended: a source changed since is built again.
@@ -41,11 +45,11 @@ impl Sources {
         sources
     }
 
-    /// Takes the sources as they are now, after a build that started at `since`. A date ahead of the
-    /// clock, as an archive or another machine may give, says nothing of when a source changed: it
+    /// Takes the sources as they are now, after a build that started at `since`. A date further ahead
+    /// of the clock than [`SKEW`], as an archive may give, says nothing of when a source changed: it
     /// would have it built again for ever.
     pub(super) fn look(&mut self, since: SystemTime) {
-        let now = SystemTime::now();
+        let now = SystemTime::now() + SKEW;
         self.during = false;
         for (file, seen) in &mut self.files {
             *seen = Self::seen(file);
@@ -104,8 +108,6 @@ fn listed(text: &str) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
 
     #[test]
@@ -173,6 +175,10 @@ mod tests {
         assert!(!sources.changed(), "built since");
         ahead(7200);
         assert!(sources.changed());
+        // Saved as the build ran, on a machine whose clock is a little ahead.
+        ahead(1);
+        sources.look(SystemTime::now());
+        assert!(sources.changed(), "the build may not have read it");
         fs::write(&source, "fn main() {}\n").expect("written");
         fs::write(&gone, "").expect("back");
         sources.look(later);
