@@ -7,9 +7,10 @@ use std::sync::{Mutex, PoisonError};
 
 use slime_channel::LogLine;
 use slime_channel::page::{Page, Pager, cut};
-use tracing::Subscriber;
-use tracing_subscriber::filter::{FilterExt as _, filter_fn};
+use tracing::{Metadata, Subscriber};
+use tracing_subscriber::filter::{FilterExt as _, LevelFilter, filter_fn};
 use tracing_subscriber::fmt::MakeWriter;
+use tracing_subscriber::layer::Filter;
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::{EnvFilter, Layer};
 
@@ -36,12 +37,16 @@ pub(crate) fn layer<S>(filter: EnvFilter) -> impl Layer<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
+    // Told on, or the libraries would make each of their most verbose records for it to be dropped.
+    let most = Filter::<S>::max_level_hint(&filter).unwrap_or(LevelFilter::TRACE);
+    let kept = move |of: &Metadata<'_>| *of.level() <= most && KEEPING.load(Ordering::Relaxed);
+    let keeping = filter_fn(kept).with_max_level_hint(most);
     tracing_subscriber::fmt::layer()
         .with_writer(Kept)
         .with_ansi(false)
         .without_time()
         .log_internal_errors(false)
-        .with_filter(filter_fn(|_| KEEPING.load(Ordering::Relaxed)).and(filter))
+        .with_filter(keeping.and(filter))
 }
 
 /// What a line takes in JSON besides its text, at most: its number, its fields' names, the mark of
@@ -147,8 +152,12 @@ mod tests {
         bytes: 1 << 20,
     };
 
+    /// Held by each test that writes in the run's lines, which the other would read.
+    static WRITES: Mutex<()> = Mutex::new(());
+
     #[test]
     fn the_newest_lines_are_kept_numbered_and_cut() {
+        let _alone = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
         let before = page(0, WHOLE).0.last().map_or(0, |line| line.number);
         // Three bytes a character: the cut falls inside one, and steps back to its start.
         let long = "日".repeat(slime_channel::MAX_LOG_LINE);
@@ -178,7 +187,9 @@ mod tests {
     #[test]
     fn the_log_is_kept_once_the_run_listens() {
         use tracing_subscriber::layer::SubscriberExt as _;
+        let _alone = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
         let subscriber = tracing_subscriber::registry().with(layer(EnvFilter::new("info")));
+        assert_eq!(subscriber.max_level_hint(), Some(LevelFilter::INFO));
         tracing::subscriber::with_default(subscriber, || {
             let log = |line| tracing::info!("{line}");
             log("told to nobody");
