@@ -1,4 +1,4 @@
-# slime-math under glam's name, for `measure.sh` to build the engine on it with no crate changed. It goes with glam.
+# slime-math under glam's name, for `on-slime-math.sh` to build the engine on it with no crate changed. It goes with glam.
 [package]
 name = "glam"
 version = "0.34.99"

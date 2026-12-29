@@ -4,9 +4,6 @@
 #
 #     crates/slime-math/reference/measure.sh
 #     crates/slime-math/reference/measure.sh --build    # only builds the three programs, which can be done before
-#
-# No file of the engine's changes: `glam/` stands for glam by a `[patch]` given on the command line. Cargo.lock follows it while the
-# engine is built so, and is put back at the end; one run at a time.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 here=crates/slime-math/reference
@@ -20,19 +17,8 @@ cargo build --release --locked --manifest-path "$here/Cargo.toml" >&2
 echo "building the engine on glam" >&2
 cargo build --release --locked -p slime-benches >&2
 
-kept_lock=$(mktemp)
-cp Cargo.lock "$kept_lock"
-put_back() {
-    cp "$kept_lock" Cargo.lock
-    rm -f "$kept_lock"
-}
-trap put_back EXIT
-trap 'exit 130' INT TERM
 echo "building the engine on slime-math" >&2
-patched=(--config "patch.crates-io.glam.path='$PWD/$here/glam'")
-# A lockfile keeps the version that it has, until it is asked for the one of the patch.
-cargo update "${patched[@]}" --offline --precise 0.34.99 glam >&2
-cargo build "${patched[@]}" --release --locked --target-dir target/on-slime-math -p slime-benches >&2
+"$here/on-slime-math.sh" build --release -p slime-benches >&2
 [ "${1:-}" != --build ] || exit 0
 
 echo "### The mathematics alone"
