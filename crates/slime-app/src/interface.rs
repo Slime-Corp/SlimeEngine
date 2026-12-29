@@ -295,6 +295,15 @@ mod tests {
 
     use super::*;
 
+    /// Tells its test of each wake.
+    struct Woken(mpsc::Sender<()>);
+
+    impl std::task::Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            let _ = self.0.send(());
+        }
+    }
+
     /// At the clock's zero.
     const ZERO: EventTime = EventTime::received(Instant::ZERO);
 
@@ -410,12 +419,15 @@ mod tests {
             assert!(pastes.answer(&mut ui, long, ZERO));
             assert_eq!(text(&ui).as_deref(), Some(pasted));
         }
-        // One that never answers: answered with none in the end, without a frame that asks.
+        // One that never answers: the window, at rest, is woken and it is answered with none.
+        let (wake, woken) = mpsc::channel();
+        ui.set_waker(Arc::new(Woken(wake)).into());
         let reads = asked(&mut ui);
         let (_never_sent, never) = mpsc::channel::<Option<String>>();
         pastes.ask(&mut ui, &reads, move || never.recv().ok()?, ZERO);
         assert!(!pastes.answer(&mut ui, Duration::ZERO, ZERO));
-        assert!(pastes.answer(&mut ui, long, ZERO));
+        woken.recv_timeout(long).expect("woken");
+        assert!(pastes.answer(&mut ui, Duration::ZERO, ZERO));
         assert_eq!(text(&ui).as_deref(), Some("bc"));
         // No more threads than some wait for programs that never answer.
         let hung: Vec<_> = (0..Pastes::READERS)
