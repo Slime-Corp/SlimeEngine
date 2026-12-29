@@ -80,10 +80,14 @@ fn a_server_ended_by_a_signal_kills_a_program_that_never_welcomes_it() {
     let number = fs::read_to_string(&number).expect("read");
     let program = Pid::from_raw(number.trim().parse().expect("a number")).expect("a process");
     kill_process(Pid::from_child(&server), Signal::TERM).expect("sent");
+    until("the program ends", || test_kill_process(program).is_err());
+    // Killed as the server begins to end, before a second signal could end it: the connection, which
+    // this test holds, keeps the server's start waiting.
+    let status = server.try_wait().expect("its status");
+    assert_eq!(status, None, "the program ends first");
     until("the server ends", || {
         server.try_wait().expect("its status").is_some()
     });
-    until("the program ends", || test_kill_process(program).is_err());
 }
 
 /// A signal repeated at once, as SIGHUP when a terminal closes, counts for one: the game is still given
