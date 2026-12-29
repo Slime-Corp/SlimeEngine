@@ -3727,7 +3727,7 @@ dependencies = [
 [[package]]
 name = "uwui"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "fontique",
  "icu_properties",
@@ -3746,7 +3746,7 @@ dependencies = [
 [[package]]
 name = "uwui-accesskit"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "accesskit",
  "tracing",
@@ -3756,7 +3756,7 @@ dependencies = [
 [[package]]
 name = "uwui-agent"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "serde",
  "serde_json",
@@ -3766,7 +3766,7 @@ dependencies = [
 [[package]]
 name = "uwui-agent-channel"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "blake3",
  "getrandom",
@@ -3783,12 +3783,12 @@ dependencies = [
 [[package]]
 name = "uwui-kdl"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 
 [[package]]
 name = "uwui-macros"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3798,7 +3798,7 @@ dependencies = [
 [[package]]
 name = "uwui-mcp"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "base64",
  "png",
@@ -3812,7 +3812,7 @@ dependencies = [
 [[package]]
 name = "uwui-render"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
  "etagere",
  "thiserror 2.0.24",
@@ -3823,7 +3823,7 @@ dependencies = [
 [[package]]
 name = "uwui-types"
 version = "0.6.0"
-source = "git+https://github.com/Slime-Corp/uwui?rev=7e0fdef40c51f48bb421139b62d95b0285aade48#7e0fdef40c51f48bb421139b62d95b0285aade48"
+source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 
 [[package]]
 name = "valuable"
