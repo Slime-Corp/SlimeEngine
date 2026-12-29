@@ -7315,70 +7315,74 @@ without the copy: nothing says yet what the move changes for whoever builds the 
 
 ## M7.2b2a, `slime-math` beside glam
 
-Commit `3bee8efd`, on 2026-12-29, by [`crates/slime-math/reference/measure.sh`](../crates/slime-math/reference/measure.sh).
+Commit `a5d127de`, on 2026-12-29, by [`crates/slime-math/reference/measure.sh`](../crates/slime-math/reference/measure.sh).
 16 logical CPUs (Ryzen 7 7800X3D), linux on x86_64, GPU `AMD Radeon RX 9070 XT (RADV GFX1201)`, `radv Mesa 26.3.3`, release builds, both sides built with `-C target-cpu=x86-64-v3`.
-Quiet machine: no other builds or games running, load average 2.9 to 3.1 decaying from the preceding build, GPU busy 0 % and 7 % before the run, GPU clock on `auto` (only CPU work is compared; GPU pass times stayed identical within 1 %). Two full runs gave consistent figures; the second run's are below.
+Quiet machine: the processor was at most 9 % busy for the twelve seconds before the two runs and for those after. The figures are the second run's. For the engine, the first gives the same ratios within 0.04, but for
+`render.instances.10k` at 1280 × 800, where two of `slime-math`'s three turns took 1.94 and 1.98 ms, and the third 1.54.
 
 ### The engine's benchmarks (median of 3 interleaved turns, CPU work)
 
-| Benchmark | Measure | glam (3 turns) | `slime-math` (3 turns) | Ratio |
-|---|---|---|---|---|
-| `world.frame.100k` | `FrameBuilder::build`, median of 20 | 11.08 ms (11.09, 11.08, 10.86) | 9.66 ms (9.66, 9.76, 9.65) | 0.87 |
-| `world.transforms.100k` | `World::update_transforms`, median of 20 | 3.35 ms (3.36, 3.35, 3.34) | 3.28 ms (3.28, 3.25, 3.28) | 0.98 |
-| `render.instances.10k` | CPU of `Renderer::render` at 1280 × 800, median of 30 | 1.53 ms (1.53, 1.53, 1.52) | 1.87 ms (1.86, 1.87, 1.87) | 1.22 |
-| `render.instances.10k` | CPU of `Renderer::render` at 1920 × 1080, median of 30 | 1.59 ms (1.59, 1.58, 1.60) | 1.92 ms (1.92, 1.92, 1.91) | 1.21 |
-| `render.instances.10k` | CPU of `Renderer::render` at 3840 × 2160, median of 30 | 1.65 ms (1.65, 1.65, 1.69) | 1.95 ms (1.95, 1.97, 1.95) | 1.18 |
-| `render.unseen.10k` | CPU of `Renderer::render` at 1280 × 800, median of 30 | 1.00 ms (0.995, 0.986, 1.02) | 1.17 ms (1.13, 1.17, 1.18) | 1.18 |
-| `render.unseen.10k` | CPU of `Renderer::render` at 1920 × 1080, median of 30 | 1.05 ms (1.05, 1.05, 1.09) | 1.19 ms (1.19, 1.24, 1.19) | 1.13 |
-| `render.unseen.10k` | CPU of `Renderer::render` at 3840 × 2160, median of 30 | 1.11 ms (1.11, 1.11, 1.09) | 1.22 ms (1.22, 1.22, 1.23) | 1.10 |
-| `render.instances.100k` | CPU of `Renderer::render` at 1280 × 800, median of 8 | 13.68 ms (13.70, 13.68, 13.61) | 15.12 ms (15.35, 15.03, 15.12) | 1.11 |
-| `render.instances.100k` | CPU of `Renderer::render` at 1920 × 1080, median of 8 | 13.94 ms (14.00, 13.89, 13.94) | 15.09 ms (15.09, 15.13, 15.02) | 1.08 |
-| `render.instances.100k` | CPU of `Renderer::render` at 3840 × 2160, median of 8 | 14.24 ms (14.24, 14.33, 13.99) | 15.19 ms (15.19, 15.15, 15.38) | 1.07 |
+"Before" is the ratio at commit `3bee8efd`, before matrices and rotations were multiplied by vector instructions.
 
-`Renderer::render` CPU time crosses the tenth threshold on `render.instances.10k` (+18 to +22 %), `render.unseen.10k` (+10 to +18 %), and `render.instances.100k` at 1280 × 800 (+11 %). Combined with `world.frame.100k`, CPU work for 100 000 instances at 1920 × 1080 is 25.02 ms on glam and 24.75 ms on `slime-math` (0.99). Inspection of the generated code of `slime-render` showed two causes: `CascadeView::in_light_space` loses vectorization and spills registers to the stack when only three rows of `self.view * transform` are used (1 095 bytes vs 702 on glam), and `relative_to` is not inlined and executes scalar FMA multiplications by zero for `DAffine3::from_translation(-origin) * transform`.
+| Benchmark | Measure | glam (3 turns) | `slime-math` (3 turns) | Ratio | Before |
+|---|---|---|---|---|---|
+| `render.instances.10k` | CPU of `Renderer::render` at 1280 × 800, median of 30 | 1.51 ms (1.51 ms, 1.53 ms, 1.51 ms) | 1.49 ms (1.51 ms, 1.49 ms, 1.49 ms) | 0.99 | 1.22 |
+| `render.instances.10k` | CPU of `Renderer::render` at 1920 × 1080, median of 30 | 1.57 ms (1.57 ms, 1.56 ms, 1.59 ms) | 1.57 ms (1.57 ms, 1.60 ms, 1.55 ms) | 1.00 | 1.21 |
+| `render.instances.10k` | CPU of `Renderer::render` at 3840 × 2160, median of 30 | 1.66 ms (1.64 ms, 1.66 ms, 1.66 ms) | 1.67 ms (1.67 ms, 1.69 ms, 1.63 ms) | 1.01 | 1.18 |
+| `render.unseen.10k` | CPU of `Renderer::render` at 1280 × 800, median of 30 | 971.4 µs (971.4 µs, 971.0 µs, 978.3 µs) | 977.5 µs (975.0 µs, 977.5 µs, 988.0 µs) | 1.01 | 1.18 |
+| `render.unseen.10k` | CPU of `Renderer::render` at 1920 × 1080, median of 30 | 1.03 ms (1.08 ms, 1.03 ms, 1.03 ms) | 1.03 ms (1.03 ms, 1.03 ms, 1.03 ms) | 1.00 | 1.13 |
+| `render.unseen.10k` | CPU of `Renderer::render` at 3840 × 2160, median of 30 | 1.08 ms (1.07 ms, 1.08 ms, 1.10 ms) | 1.07 ms (1.07 ms, 1.08 ms, 1.07 ms) | 0.99 | 1.10 |
+| `render.instances.100k` | CPU of `Renderer::render` at 1280 × 800, median of 8 | 13.70 ms (13.64 ms, 13.70 ms, 13.70 ms) | 13.79 ms (13.82 ms, 13.79 ms, 13.69 ms) | 1.01 | 1.11 |
+| `render.instances.100k` | CPU of `Renderer::render` at 1920 × 1080, median of 8 | 13.93 ms (13.93 ms, 14.92 ms, 13.89 ms) | 14.04 ms (14.13 ms, 14.04 ms, 14.03 ms) | 1.01 | 1.08 |
+| `render.instances.100k` | CPU of `Renderer::render` at 3840 × 2160, median of 8 | 14.03 ms (13.86 ms, 14.03 ms, 14.27 ms) | 13.98 ms (13.98 ms, 14.35 ms, 13.92 ms) | 1.00 | 1.07 |
+| `world.frame.100k` | `FrameBuilder::build`, median of 20 | 10.73 ms (10.70 ms, 10.73 ms, 10.76 ms) | 9.42 ms (9.39 ms, 9.42 ms, 9.64 ms) | 0.88 | 0.87 |
+| `world.transforms.100k` | `World::update_transforms` after 1 000 parents moved, median of 20 | 3.31 ms (3.31 ms, 3.29 ms, 3.38 ms) | 3.45 ms (3.47 ms, 3.44 ms, 3.45 ms) | 1.04 | 0.98 |
+
+Before, the renderer took up to 22 % longer than on glam. In a function alone the compiler found the vector instructions by itself; in `CascadeView::in_light_space`, where the
+product of two matrices is inlined and only a part of it is read, it lost them: 1 095 bytes of code against 702 with glam. Written by hand, in `src/lanes.rs`, they stay.
 
 ### The mathematics alone
 
 | What | glam, and the system's functions | `slime-math` | Ratio |
 |---|---|---|---|
-| **A large step, 2,000 bodies** | 2756.55 µs | 2550.59 µs | 0.93 |
-| `sin`, `f32` | 2.29 ns | 2.47 ns | 1.08 |
-| `sin`, `f64` | 6.49 ns | 5.34 ns | 0.82 |
-| `sin_cos`, `f32` | 2.83 ns | 3.27 ns | 1.15 |
-| `sin_cos`, `f64` | 7.76 ns | 6.82 ns | 0.88 |
-| `tan`, `f32` | 4.45 ns | 3.34 ns | 0.75 |
-| `tan`, `f64` | 6.96 ns | 9.34 ns | 1.34 |
-| `asin`, `f32` | 3.71 ns | 5.61 ns | 1.51 |
-| `asin`, `f64` | 3.41 ns | 14.56 ns | 4.28 |
-| `acos`, `f32` | 3.74 ns | 5.50 ns | 1.47 |
-| `acos`, `f64` | 3.57 ns | 15.86 ns | 4.44 |
-| `atan`, `f32` | 4.17 ns | 4.01 ns | 0.96 |
-| `atan`, `f64` | 6.10 ns | 8.14 ns | 1.33 |
-| `atan2`, `f32` | 6.47 ns | 4.68 ns | 0.72 |
-| `atan2`, `f64` | 9.06 ns | 11.81 ns | 1.30 |
-| `exp`, `f32` | 2.00 ns | 1.98 ns | 0.99 |
-| `exp`, `f64` | 3.65 ns | 2.73 ns | 0.75 |
-| `exp2`, `f32` | 2.02 ns | 1.94 ns | 0.96 |
-| `exp2`, `f64` | 2.25 ns | 2.57 ns | 1.14 |
-| `ln`, `f32` | 2.22 ns | 2.39 ns | 1.08 |
-| `ln`, `f64` | 2.95 ns | 5.25 ns | 1.78 |
-| `log2`, `f32` | 2.02 ns | 2.40 ns | 1.19 |
-| `log2`, `f64` | 2.76 ns | 6.67 ns | 2.42 |
-| `log10`, `f32` | 2.67 ns | 2.45 ns | 0.92 |
-| `log10`, `f64` | 5.12 ns | 6.70 ns | 1.31 |
-| `pow`, `f32` | 3.23 ns | 5.34 ns | 1.65 |
-| `pow`, `f64` | 6.97 ns | 10.12 ns | 1.45 |
-| `hypot`, `f32` | 2.21 ns | 1.69 ns | 0.76 |
-| `hypot`, `f64` | 3.45 ns | 3.83 ns | 1.11 |
-| `Vec3`, a sum of cross products | 0.82 ns | 0.87 ns | 1.06 |
-| `Vec3::normalize` | 1.73 ns | 1.73 ns | 1.00 |
-| `Quat` by `Quat` | 0.91 ns | 1.49 ns | 1.63 |
-| `Quat` by `Vec3` | 2.03 ns | 1.98 ns | 0.97 |
-| `Quat::slerp` | 11.31 ns | 27.35 ns | 2.42 |
-| `Mat4` by `Mat4` | 2.63 ns | 1.93 ns | 0.73 |
-| `Mat4` by `Vec4` | 1.02 ns | 0.88 ns | 0.87 |
-| `Mat4::inverse` | 7.58 ns | 8.91 ns | 1.18 |
-| `Mat3::from_quat` | 2.17 ns | 1.99 ns | 0.92 |
-| `DAffine3` by `DAffine3` | 5.21 ns | 3.94 ns | 0.76 |
-| `DAffine3::inverse` | 5.35 ns | 5.11 ns | 0.95 |
-| `DAffine3` as a `Mat4` | 1.71 ns | 1.72 ns | 1.01 |
+| **A large step, 2,000 bodies** | 2781.87 µs | 2538.14 µs | 0.91 |
+| `sin`, `f32` | 2.20 ns | 2.37 ns | 1.07 |
+| `sin`, `f64` | 6.43 ns | 5.25 ns | 0.82 |
+| `sin_cos`, `f32` | 2.84 ns | 3.41 ns | 1.20 |
+| `sin_cos`, `f64` | 7.64 ns | 6.73 ns | 0.88 |
+| `tan`, `f32` | 4.66 ns | 3.29 ns | 0.71 |
+| `tan`, `f64` | 6.89 ns | 9.25 ns | 1.34 |
+| `asin`, `f32` | 3.63 ns | 5.52 ns | 1.52 |
+| `asin`, `f64` | 3.28 ns | 14.47 ns | 4.42 |
+| `acos`, `f32` | 3.66 ns | 5.47 ns | 1.50 |
+| `acos`, `f64` | 3.53 ns | 15.79 ns | 4.48 |
+| `atan`, `f32` | 4.09 ns | 3.98 ns | 0.97 |
+| `atan`, `f64` | 6.05 ns | 8.06 ns | 1.33 |
+| `atan2`, `f32` | 6.43 ns | 4.63 ns | 0.72 |
+| `atan2`, `f64` | 8.99 ns | 11.69 ns | 1.30 |
+| `exp`, `f32` | 2.18 ns | 2.07 ns | 0.95 |
+| `exp`, `f64` | 3.44 ns | 2.76 ns | 0.80 |
+| `exp2`, `f32` | 2.00 ns | 2.07 ns | 1.03 |
+| `exp2`, `f64` | 2.23 ns | 2.63 ns | 1.18 |
+| `ln`, `f32` | 2.00 ns | 2.29 ns | 1.15 |
+| `ln`, `f64` | 3.01 ns | 5.20 ns | 1.73 |
+| `log2`, `f32` | 2.01 ns | 2.53 ns | 1.26 |
+| `log2`, `f64` | 2.84 ns | 6.60 ns | 2.32 |
+| `log10`, `f32` | 2.85 ns | 2.47 ns | 0.87 |
+| `log10`, `f64` | 5.31 ns | 6.60 ns | 1.24 |
+| `pow`, `f32` | 3.47 ns | 5.20 ns | 1.50 |
+| `pow`, `f64` | 6.88 ns | 10.04 ns | 1.46 |
+| `hypot`, `f32` | 1.98 ns | 1.67 ns | 0.84 |
+| `hypot`, `f64` | 3.40 ns | 3.88 ns | 1.14 |
+| `Vec3`, a sum of cross products | 0.87 ns | 0.79 ns | 0.92 |
+| `Vec3::normalize` | 1.71 ns | 1.72 ns | 1.00 |
+| `Quat` by `Quat` | 0.91 ns | 0.94 ns | 1.04 |
+| `Quat` by `Vec3` | 2.01 ns | 1.96 ns | 0.98 |
+| `Quat::slerp` | 11.30 ns | 27.31 ns | 2.42 |
+| `Mat4` by `Mat4` | 2.45 ns | 1.87 ns | 0.76 |
+| `Mat4` by `Vec4` | 1.17 ns | 1.01 ns | 0.87 |
+| `Mat4::inverse` | 7.70 ns | 8.80 ns | 1.14 |
+| `Mat3::from_quat` | 3.94 ns | 3.67 ns | 0.93 |
+| `DAffine3` by `DAffine3` | 4.95 ns | 3.34 ns | 0.68 |
+| `DAffine3::inverse` | 5.33 ns | 5.53 ns | 1.04 |
+| `DAffine3` as a `Mat4` | 1.65 ns | 1.66 ns | 1.00 |
