@@ -91,6 +91,10 @@ pub(crate) struct GivenUp {
     pub(crate) record: Option<PathBuf>,
 }
 
+/// The longest record written, and read, in bytes: 512 MiB, what sixteen files as long as the longest
+/// ([`MAX_FILE`]) hold before and after a save.
+const MAX_RECORD: u64 = 32 * MAX_FILE;
+
 /// The first entry of a record, whose first key any version keeps.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[reflect(name = "Saving")]
@@ -169,7 +173,7 @@ pub(crate) fn save(
         path: record.clone(),
         error,
     };
-    let text = record_of(&record, changes).map_err(failed)?;
+    let text = record_of(&record, changes, MAX_RECORD).map_err(failed)?;
     guard(Operation::Record(&record))
         .and_then(|()| write_over(&record, None, &text))
         .map_err(failed)?;
@@ -336,8 +340,8 @@ fn carry_out(
     finished
 }
 
-/// The text of the record `record` of the save of `changes`.
-fn record_of(record: &Path, changes: &[Change]) -> io::Result<String> {
+/// The text of the record `record` of the save of `changes`, `most` bytes at most.
+fn record_of(record: &Path, changes: &[Change], most: u64) -> io::Result<String> {
     fn entry(name: &str, value: &impl Reflect) -> io::Result<String> {
         let text = slime_serialize::write_as(value);
         let text = text.map_err(|error| io::Error::other(error.to_string()))?;
@@ -353,6 +357,12 @@ fn record_of(record: &Path, changes: &[Change]) -> io::Result<String> {
         // Refused now rather than once the record is there, which could then not be followed.
         file_of_level(record, &path).map_err(io::Error::other)?;
         written += &entry("file", &File { path })?;
+        // As above: a record too long to be read again could not be followed.
+        let texts = [&change.before, &change.after];
+        let held = texts.into_iter().flatten().map(String::len).sum();
+        if written.len().saturating_add(held) as u64 > most {
+            return Err(too_long(most));
+        }
         for (name, text) in [("before", &change.before), ("after", &change.after)] {
             let mut left = text.as_deref();
             while let Some(text) = left {
@@ -363,7 +373,18 @@ fn record_of(record: &Path, changes: &[Change]) -> io::Result<String> {
             }
         }
     }
+    if written.len() as u64 > most {
+        return Err(too_long(most));
+    }
     Ok(written)
+}
+
+/// Why a save whose record would be longer than `most` is refused.
+fn too_long(most: u64) -> io::Error {
+    io::Error::other(format!(
+        "the files that this save changes hold more than {most} bytes, before and after it, the \
+         most that one save writes"
+    ))
 }
 
 /// What the record `text`, in the file `record`, says is to change, or why it cannot be followed.
@@ -450,8 +471,7 @@ fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
 /// that is a link out of it is not read.
 fn text_of_record(record: &Path) -> Result<Option<String>, EditError> {
     if holds(directory_of(record), record) {
-        // As long as the files that it holds, whose number nothing bounds.
-        return text_within(record, u64::MAX);
+        return text_within(record, MAX_RECORD);
     }
     Err(EditError::Record {
         record: record.to_owned(),
@@ -950,6 +970,27 @@ mod tests {
         // The metadata file of the one that stays stays with it.
         assert!(level.directory.join("east.scene.meta").exists());
         assert!(!level.record().exists());
+    }
+
+    /// A record comes with a folder that anyone may have made; and one that could not be read again
+    /// is not written.
+    #[test]
+    fn a_record_too_long_is_neither_read_nor_written() {
+        let level = Level::new("long");
+        let record = level.record();
+        let whole = record_of(&record, &level.changes, MAX_RECORD).expect("short");
+        let long = whole.len() as u64;
+        assert!(record_of(&record, &level.changes, long).is_ok());
+        for most in [long - 1, 8] {
+            let error = record_of(&record, &level.changes, most).expect_err("too long");
+            assert!(error.to_string().contains("this save changes"), "{error}");
+        }
+        // It takes no room on the disk.
+        let file = fs::File::create(&record).expect("made");
+        file.set_len(MAX_RECORD + 1).expect("a size");
+        let error = finish(&level.file(), &mut free).expect_err("refused");
+        assert!(error.to_string().contains("holds more than"), "{error}");
+        assert_eq!(level.held(), (true, false));
     }
 
     #[test]

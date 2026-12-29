@@ -15,6 +15,7 @@ use slime_world::{
 
 use crate::editor::Saved;
 use crate::error::EditError;
+use crate::journal::{self, JournalFile};
 use crate::saving::{self, Change, Guard, text_of};
 
 /// The table of a scene file that holds its entities.
@@ -317,10 +318,22 @@ impl Level {
         }
         let drafts = self.drafts(world)?;
         for Draft { file, changed } in &drafts.files {
-            // The comments kept are not in what the world counted as it wrote.
-            if *changed && let Err(error) = slime_serialize::within_limits(&file.text) {
+            if !changed {
+                continue;
+            }
+            // The comments kept are not in what the world counted as it wrote; and the next journal
+            // starts with the file's text, which it escapes.
+            let read =
+                slime_serialize::within_limits(&file.text).map_err(|error| error.to_string());
+            let kept = JournalFile {
+                scene: Some(file.scene),
+                path: self.path_of(&file.file),
+                text: file.text.clone(),
+            };
+            let kept = || journal::file_entry(world, &kept).map_err(|error| error.to_string());
+            if let Err(why) = read.and_then(|()| kept()) {
                 let path = file.file.clone();
-                return Err(EditError::TooLarge { path, error });
+                return Err(EditError::TooLarge { path, why });
             }
         }
         let mut saved = Saved::default();

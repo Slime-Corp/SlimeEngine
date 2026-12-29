@@ -43,16 +43,15 @@ pub enum EditError {
     /// A file of the level would be larger than what is read of one, its comments included: written,
     /// it could not be opened again.
     #[error(
-        "{} would not be opened again, and is left as it was: {error}. Take entities or comments \
+        "{} would not be opened again, and is left as it was: {why}. Take entities or comments \
          out of it, or move entities to another file of the level",
         path.display()
     )]
     TooLarge {
         /// The file.
         path: PathBuf,
-        /// The limit that it passes.
-        #[source]
-        error: ReadError,
+        /// The limit that it passes, alone or in the journal that the editor would start with it.
+        why: String,
     },
     /// The level's file is not the text that the editor read or last wrote: another program
     /// changed it since, and the editor does not write over it.

@@ -85,8 +85,9 @@ the level inside [the editor's program](editor-program.md).
   [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
 - **All the files are written, or none.** The journal is forced to the disk first, so that no file holds a step that a
   power cut took from it. A save of several files then writes a *record* beside the level, `zone.scene.writing`, of
-  what each held and is to hold; then each file; then removes the record. Without the record, the save failed; once it
-  is there, the save is made: a crash or a refusal of the system only delays it.
+  what each held and is to hold, 512 MiB at most, past which the save is refused; then each file; then removes the
+  record. Without the record, the save failed; once it is there, the save is made: a crash or a refusal of the system
+  only delays it.
   ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
 - **The next save or opening ends a save that was cut.** A file gets its new text only if it still holds the old one.
   If it holds neither, another program wrote it: the opening stops, names it, and changes nothing.

@@ -286,27 +286,36 @@ fn start_with(
     file: &str,
     files: &[JournalFile],
 ) -> Result<String, EditError> {
-    let text = |value: &str| Value::Text(value.to_owned());
-    let entry = |name: &str, keys: Vec<(&str, &str, Value)>| -> Result<String, EditError> {
-        let mut composer = Composer::new(world.registry());
-        for (key, ty, value) in keys {
-            composer.put(&[key], ty, &value).map_err(journal)?;
-        }
-        Ok(format!("# {name}\n{}", composer.finish().map_err(journal)?))
-    };
-    let level = vec![("key", "String", text(key)), ("file", "String", text(file))];
-    let mut start = version_line() + &entry("level", level)?;
+    let level = [("key", key), ("file", file)];
+    let mut start = version_line() + &texts(world, "level", level)?;
     for file in files {
-        let scene = file
-            .scene
-            .map(|scene| ("scene", "String", text(&scene.to_string())));
-        let rest = [
-            ("path", "String", text(&file.path)),
-            ("text", "String", text(&file.text)),
-        ];
-        start.push_str(&entry("file", scene.into_iter().chain(rest).collect())?);
+        start.push_str(&file_entry(world, file)?);
     }
     Ok(start)
+}
+
+/// The entry of a file of the level, which holds its whole text: refused where that text, its quotes
+/// and its line breaks escaped, passes what is read of a document. The level could then not be opened
+/// again with a journal.
+pub(crate) fn file_entry(world: &World, file: &JournalFile) -> Result<String, EditError> {
+    let scene = file.scene.map(|scene| scene.to_string());
+    let scene = scene.as_deref().map(|scene| ("scene", scene));
+    let rest = [("path", file.path.as_str()), ("text", file.text.as_str())];
+    texts(world, "file", scene.into_iter().chain(rest))
+}
+
+/// The entry `name`, whose `keys` each hold a text.
+fn texts<'t>(
+    world: &World,
+    name: &str,
+    keys: impl IntoIterator<Item = (&'t str, &'t str)>,
+) -> Result<String, EditError> {
+    let mut composer = Composer::new(world.registry());
+    for (key, value) in keys {
+        let value = Value::Text(value.to_owned());
+        composer.put(&[key], "String", &value).map_err(journal)?;
+    }
+    Ok(format!("# {name}\n{}", composer.finish().map_err(journal)?))
 }
 
 /// The bytes of `journal`, of this version, before its last entry, when that is a mark `# written`

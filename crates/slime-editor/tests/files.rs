@@ -1493,7 +1493,8 @@ fn a_link_put_there_since_the_level_opened_leads_no_save_out() {
 fn a_file_that_would_be_too_large_to_open_again_is_not_saved() {
     let yard = Yard::new("too-large");
     let comment = format!("# {}\n", "x".repeat(1022));
-    let room = slime_serialize::MAX_SIZE - yard.read("south.scene").len();
+    // Its text alone would fit: the journal's, whose line breaks are escaped, would not.
+    let room = slime_serialize::MAX_SIZE - 18 * 1024;
     let long = comment.repeat(room / comment.len()) + &yard.read("south.scene");
     fs::write(yard.at("south.scene"), &long).expect("written");
     let (mut world, mut editor) = yard.open();
