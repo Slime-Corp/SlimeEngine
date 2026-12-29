@@ -63,7 +63,7 @@ The GPU's floor is in `slime-gfx`, the measures in `slime-benches`.
 
 ## The processor
 
-- **On `x86-64`, it has AVX2 and FMA (owner, 2026-12-29):** compilers' level `x86-64-v3`, Intel's Core since 2013 and every Ryzen.
+- **On `x86-64`, it has AVX2 and FMA (owner, 2026-12-29):** compilers' level `x86-64-v3`, most of Intel's Core since 2013, every Ryzen.
   `.cargo/config.toml` compiles everything for it. Refused: the first `x86-64`, of 2003, for the 5 % of Steam's machines of
   November 2026 without FMA, some Pentium and Celeron of 2020 among them. On ARM64, every processor has FMA.
 - **A program says so plainly on a processor that lacks it,** and stops, by a check of `slime-app`'s before `main`, where such an instruction would end it

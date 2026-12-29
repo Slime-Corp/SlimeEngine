@@ -34,7 +34,7 @@ for crate in "${crates[@]}"; do
     sources+=("crates/$crate/src" "crates/$crate/Cargo.toml" "crates/$crate/build.rs")
 done
 sources+=(games/hunnawood/assets/sources.tsv 'games/hunnawood/assets/zone/**.meta'
-    'games/hunnawood/assets/zone/**.scene' rust-toolchain.toml)
+    'games/hunnawood/assets/zone/**.scene' rust-toolchain.toml .cargo/config.toml)
 
 # The packages, the crates of the workspace named by their versions alone, not by where they lie,
 # which differs from one machine to the next; then each file by its path and its content.

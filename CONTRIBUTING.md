@@ -69,9 +69,10 @@ waits for the level's path typed. Most desktop distributions install them alread
 Without the shell, cargo links with rustc's own lld rather than mold: to build as the shell does,
 install mold and set `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=mold"`.
 cargo keeps apart what it builds with each set of rustc's flags: going from the shell to a build
-without it builds the workspace once more, beside the first. Inside the shell, that variable takes
-the place of a `build.rustflags` of one's own cargo configuration; a `RUSTFLAGS` takes the place
-of both, and of the workspace's flag for [the processor](docs/rules/engine/tiers.md#the-processor), which it must then give: `-C target-cpu=x86-64-v3`.
+without it builds the workspace once more, beside the first. The workspace's flag for
+[the processor](docs/rules/engine/tiers.md#the-processor) takes the place of a `build.rustflags` of
+one's own cargo configuration, whose flags go in a `[target.<triple>]` instead; a `RUSTFLAGS` takes
+the place of them all, and must then give `-C target-cpu=x86-64-v3` too.
 
 ### On Windows
 

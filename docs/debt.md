@@ -778,7 +778,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **The message on a processor without AVX2 is in the programs that link `slime-app`, and tried by hand** ([the rule](rules/engine/tiers.md#the-processor)).
   `slime-cook` and `slime-mcp`, tools of whoever builds the engine, which takes such a processor already, hold no check: the system ends them on their first such instruction.
   No check in CI runs a program on an older processor: `qemu-x86_64 -cpu Nehalem` did on Linux, on 2026-12-29, for a debug build and one for shipping; nothing did on Windows.
-  A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, until its own cargo configuration names the processor.
+  A system that turns AVX off on a recent processor is asked for too, by the code alone.
+  On Windows, a game started by a double click shows it in a console that closes at once: a window should say it, once a game is packaged for players.
+  A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, and glam then rounds some rotations otherwise, until its own cargo configuration names the processor.
 - **The lock file holds `blocking` at 1.6.2** ([ADR-0185](adr/0185-rest-checked-in-ci.md)).
   1.7.0, the latest release, keeps an idle thread of its pool waking forever, which would wake the editor at rest through AccessKit's adapter.
   `deny.toml` bans 1.7.0 and later.
