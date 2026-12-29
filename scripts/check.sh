@@ -77,7 +77,9 @@ serve_input() {
 # The packages that the change not committed yet touches, one a line.
 changed_packages() {
     local file directory
-    { git diff --name-only HEAD; git ls-files --others --exclude-standard; } | while read -r file; do
+    # Without quotes around a name of other letters than ASCII's, which would name no file.
+    { git -c core.quotePath=false diff --name-only HEAD
+      git -c core.quotePath=false ls-files --others --exclude-standard; } | while read -r file; do
         directory=$(dirname "$file")
         while [ "$directory" != . ] && [ ! -f "$directory/Cargo.toml" ]; do
             directory=$(dirname "$directory")

@@ -32,7 +32,9 @@ if [[ ! -f $work/dxcompiler.dll ]]; then
   powershell.exe -NoProfile -Command \
     "Expand-Archive -Force -Path '$work/$archive' -DestinationPath '$work/archive'"
   cp "$work/archive/LICENSE-LLVM.txt" "$work/"
-  cp "$work/archive/bin/x64/dxcompiler.dll" "$work/"
+  # Under another name first, so that a copy cut short is not taken for the library.
+  cp "$work/archive/bin/x64/dxcompiler.dll" "$work/dxcompiler.dll.part"
+  mv "$work/dxcompiler.dll.part" "$work/dxcompiler.dll"
 fi
 for directory in "$@"; do
   mkdir -p "$directory"

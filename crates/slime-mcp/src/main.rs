@@ -14,6 +14,7 @@
 //! (`docs/adr/0274-the-engines-families-typed-on-the-cores-way-a-family-not-served-refused-as-it-is-sent-m6d9a2b-cut-in-two.md`).
 
 mod actions;
+mod command;
 mod describe;
 mod editing;
 mod play;
@@ -22,7 +23,7 @@ mod world;
 use std::fs::File;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::PathBuf;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -43,6 +44,7 @@ use uwui_mcp::{
     Answer, Carrier, Sent, Taken, Tools, Value, agent_of, failure, fault, interface_family, text,
 };
 
+use command::run_to_end;
 use describe::describe;
 
 /// How long a game is given to say where it listens, by default: `cargo run` may build it first.
@@ -152,7 +154,7 @@ struct Game {
     /// the game.
     agent: Named,
     /// The file that holds the game's standard error, its log.
-    log: PathBuf,
+    log: Option<Log>,
     /// Its number, its start's ([`numbered`]), which a new connection to it keeps.
     program: u64,
     /// The game that the program, an editor, plays, while the game's tools drive it
@@ -286,28 +288,45 @@ fn tail(path: &PathBuf) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-/// Runs `command` to its end, and says how it ended, with the end of its output.
-fn run_to_end(command: &mut Command) -> CallToolResult {
-    match command.stdin(Stdio::null()).output() {
-        Ok(output) => {
-            let mut said = String::from_utf8_lossy(&output.stdout).into_owned();
-            said.push_str(&String::from_utf8_lossy(&output.stderr));
-            let start = said.len().saturating_sub(TAIL as usize);
-            let start = (start..said.len())
-                .find(|&at| said.is_char_boundary(at))
-                .unwrap_or(said.len());
-            let message = format!("{}\n{}", output.status, &said[start..]);
-            if output.status.success() {
-                text(message)
-            } else {
-                failure(message)
-            }
-        }
-        Err(error) => failure(format!("cannot run it: {error}")),
+/// The file that a game's log goes to, removed once the game is no longer the server's.
+#[derive(Debug)]
+struct Log(PathBuf);
+
+impl Log {
+    /// A file of its own in the system's temporary directory, which another account of the machine
+    /// can neither have made before nor read.
+    fn create() -> std::io::Result<(Self, File)> {
+        let path = std::env::temp_dir().join(format!(
+            "slime-mcp-{}-{}.log",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_nanos())
+        ));
+        let mut options = File::options();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let file = options.open(&path)?;
+        Ok((Self(path), file))
+    }
+}
+
+impl Drop for Log {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
 impl Game {
+    /// The end of the game's log.
+    fn log(&self) -> String {
+        self.log
+            .as_ref()
+            .map(|log| tail(&log.0))
+            .unwrap_or_default()
+    }
+
     /// How the game ended, with the end of its log, if it has; for a program that the server
     /// attached to, how its session ended, once it did.
     fn ended(&mut self) -> Option<String> {
@@ -319,7 +338,7 @@ impl Game {
             });
         };
         match child.try_wait() {
-            Ok(Some(status)) => Some(format!("the game ended: {status}\n{}", tail(&self.log))),
+            Ok(Some(status)) => Some(format!("the game ended: {status}\n{}", self.log())),
             _ => None,
         }
     }
@@ -339,29 +358,24 @@ fn start(
     timeout: Duration,
     agent: Named,
 ) -> Result<String, String> {
-    let log = std::env::temp_dir().join(format!(
-        "slime-mcp-{}-{}.log",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_nanos())
-    ));
     // Every failure goes on to the state's change below, which ends the start.
     let started = command
         .split_first()
         .ok_or_else(|| "the command is empty: give a program".to_owned())
         .and_then(|(program, arguments)| {
-            let log_file = File::create(&log).map_err(|error| error.to_string())?;
-            launch_unless(
+            let (log, log_file) =
+                Log::create().map_err(|error| format!("the game's log cannot be made: {error}"))?;
+            let launched = launch_unless(
                 Command::new(program).args(arguments).stderr(log_file),
                 timeout,
                 || !starting(&locked(game), number),
             )
-            .map_err(|error| format!("{}\n{}", why(&error), tail(&log)))
+            .map_err(|error| format!("{}\n{}", why(&error), tail(&log.0)))?;
+            Ok((launched, log))
         })
-        .and_then(|mut launched| {
+        .and_then(|(mut launched, log)| {
             match Client::connect(&launched.address, &launched.token, &agent, &server()) {
-                Ok(client) => Ok((launched, client)),
+                Ok(client) => Ok((launched, client, log)),
                 Err(error) => {
                     killed(&mut launched.child);
                     Err(why(&error))
@@ -371,12 +385,12 @@ fn start(
     let mut state = locked(game);
     if !starting(&state, number) {
         drop(state);
-        if let Ok((mut launched, _)) = started {
+        if let Ok((mut launched, ..)) = started {
             killed(&mut launched.child);
         }
         return Err(GIVEN_UP.to_owned());
     }
-    let (launched, client) = match started {
+    let (launched, client, log) = match started {
         Ok(started) => started,
         Err(why) => {
             *state = GameState::Absent;
@@ -388,7 +402,7 @@ fn start(
         client.program(),
         launched.child.id(),
         launched.address,
-        log.display()
+        log.0.display()
     );
     *state = GameState::Running(Box::new(Game {
         child: Some(launched.child),
@@ -396,7 +410,7 @@ fn start(
         address: launched.address,
         token: Some(launched.token),
         agent,
-        log,
+        log: Some(log),
         program: number,
         played: None,
         drives: 0,
@@ -502,7 +516,7 @@ fn attach(
         address,
         token: None,
         agent,
-        log: PathBuf::new(),
+        log: None,
         program: number,
         played: None,
         drives: 0,
@@ -558,7 +572,7 @@ fn stopped(mut running: Game) -> String {
             killed(child);
             format!(
                 "the game did not end within {STOP_TIMEOUT:?}, and was killed\n{}",
-                tail(&running.log)
+                running.log()
             )
         }
     }
@@ -1137,16 +1151,13 @@ impl Server {
     async fn cook(
         &self,
         Parameters(Cook { sources, output }): Parameters<Cook>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        tokio::task::spawn_blocking(move || {
-            run_to_end(
-                Command::new("cargo")
-                    .args(["run", "--release", "-p", "slime-cook", "--", "cook"])
-                    .args([sources, output]),
-            )
-        })
-        .await
-        .map_err(|error| McpError::internal_error(error.to_string(), None))
+        let mut command = Command::new("cargo");
+        command
+            .args(["run", "--release", "-p", "slime-cook", "--", "cook"])
+            .args([sources, output]);
+        Ok(run_to_end(command, context.ct.cancelled()).await)
     }
 
     #[tool(
@@ -1155,12 +1166,11 @@ impl Server {
     async fn run_tests(
         &self,
         Parameters(RunTests { arguments }): Parameters<RunTests>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        tokio::task::spawn_blocking(move || {
-            run_to_end(Command::new("cargo").arg("test").args(arguments))
-        })
-        .await
-        .map_err(|error| McpError::internal_error(error.to_string(), None))
+        let mut command = Command::new("cargo");
+        command.arg("test").args(arguments);
+        Ok(run_to_end(command, context.ct.cancelled()).await)
     }
 }
 

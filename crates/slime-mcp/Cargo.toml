@@ -21,6 +21,10 @@ tokio.workspace = true
 # program's faults as tools' errors (ADR-0269).
 uwui-mcp.workspace = true
 
+# What the server runs is killed with all that it started, by its process group.
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
+
 [dev-dependencies]
 # The sessions' tests read the captures that the server returns: PNG images, in base64.
 base64.workspace = true
