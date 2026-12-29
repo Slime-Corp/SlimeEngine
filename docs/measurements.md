@@ -6810,7 +6810,7 @@ Rays cast far from the origin, in double precision, on 20,000 slanted ones for e
 No swept body passed through a wall, at any distance, in any version.
 
 Not said: what `libm` and plain arithmetic cost in time, which
-[M7.2b2](plan/m7.2b2.md) measures first; x86-64 on macOS; a graphics
+[M7.2b2a](plan/m7.2b2a.md) measures first; x86-64 on macOS; a graphics
 card's results, which no simulation reads.
 
 ## M6d.9a3b3, what a proposal costs

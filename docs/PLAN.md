@@ -30,6 +30,7 @@ Then two tracks side by side, a session each:
 
 Beside any of these, each when a session is free:
 
+- Now, on their branches, since each is a new crate: the first two parts of [M7.2b2a](plan/m7.2b2a.md), the mathematics, then [M7.5a](plan/m7.5a.md)'s first milestones.
 - [I1](plan/i1.md), the engine's own small parts: KTX2, identifiers, tangents, TOML. What follows them is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
 - [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.

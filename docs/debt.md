@@ -185,7 +185,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   The window cannot go fullscreen.
   On Windows, winit 0.30 reports as raw motion the positions that a virtual machine's tablet or a remote desktop gives ([ADR-0157](adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md)).
   M6c.7 brings files dropped on Windows and X11.
-  Fullscreen comes with uwui's desktop host at Stage 6d, gamepads with uwui's first stage ([ADR-0194](adr/0194-stage-6d-uwui-leaving-the-engine.md)).
+  Fullscreen comes with uwui's desktop host at Stage 6d, gamepads at [M7.7](plan/m7.7.md).
   Files dropped on Wayland wait for winit 0.31 ([ADR-0155](adr/0155-the-editors-design.md)).
 - **A compositor that stops answering blocks the engine.**
   Before the first frame, winit waits for the window's first configuration without a timeout: only a second termination signal ends the process.
@@ -956,7 +956,7 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **The pool takes only work that owns its data.**
   `slime_tasks::map` and `run` ask for `'static` work (`crates/slime-tasks/src/lib.rs`): a system that walks the world on every core cannot borrow it there, and would copy it or share it by reference counts.
   M7.0b's trial went round it with `unsafe`: that code, or a library that holds it, belongs in the pool alone, and is put to the owner first ([ADR-0005](adr/0005-lints-and-unsafe-policy.md)).
-  Followed at [M7.6](plan/m7.6.md), part 2 ([ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md)).
+  Followed at [M7.5a](plan/m7.5a.md), whose first milestones need it ([ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md)).
 - **The same inputs do not give the same world on every machine.**
   *Hunna Wood*'s rules work in `f32` on the world's `f64` translations, and transforms compose their rotations in `f32` (`crates/slime-world/src/transform.rs`).
   Followed at [M7.2b2](plan/m7.2b2.md).

@@ -26,7 +26,7 @@ machine. The pool is `slime-tasks`.
 
 ### The pool
 
-At [M7.6](../../plan/m7.6.md), part 2. Until then, a task owns what it reads, the pool lives as
+At [M7.6](../../plan/m7.6.md), part 2, but for work that borrows, which comes first in [physics](../../plan/m7.5a.md). Until then, a task owns what it reads, the pool lives as
 long as the process, and nothing bounds its queues ([known debt](../../debt.md)).
 
 - **It runs work that borrows the caller's data, and tasks that wait for others.** Borrowed work is joined before the borrow
@@ -69,7 +69,7 @@ At M7.6, part 3. A *system* is a function, the game's or the engine's, that a st
 
 ### The same bits on every system
 
-At [M7.2b2](../../plan/m7.2b2.md), once its cost is measured: over a tenth of a large step,
+At [M7.2b2](../../plan/m7.2b2.md), on the mathematics of [M7.2b2a](../../plan/m7.2b2a.md), which measures their cost first: over a tenth of a large step,
 the owner decides again. Until then, the same inputs give the same world on one machine, at any rate of images, but for what
 follows the images: the late steps that a long frame drops, and when a pause, a speed or a command acts.
 

@@ -48,14 +48,14 @@ always called "uwui's" here.
 
 ### The order, up to 0.8
 
-- **Until [Stage 6d](../../ROADMAP.md#stage-6d--uwui-leaves-the-engine) ends,** Stage 7 builds only what stands alone, in new crates, each on
-  its branch, which may be merged since uwui's code moved to its own repository, on 2026-12-28: the engine's mathematics, then its physics. The [shader's three layers](materials.md) are designed beside them.
+- **Until [Stage 6d](../../ROADMAP.md#stage-6d--uwui-leaves-the-engine) ends (2026-12-29),** Stage 7 builds only what stands alone, in new crates, each on
+  its branch, which may be merged since uwui's code moved to its own repository, on 2026-12-28: the crate of the engine's mathematics, then the first milestones of its physics. The [shader's three layers](materials.md) are designed after physics, before anything is skinned.
   ([ADR-0345](../../adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md),
   [ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
 - **Physics comes before the rest of Stage 7 (owner, 2026-12-29):** the engine's mathematics, then [physics written here](physics.md), step by step, and in
   a game as each step allows. Clips, sound, gamepads, cameras, recordings and the trace wait for it; the editor's track does not, nor does what gives games their
   place, below. Refused: physics on a track of its own beside them, which brings 0.8 sooner; and 0.8 without joints.
-- **Beside its first steps, the test game `games/open-world` takes the place of *Hunna Wood*, the sample game.** It is the first item of Stage 6e,
+- **Beside its first steps, the test game `games/open-world` takes the place of *Hunna Wood*, the sample game (2026-12-29).** It is the first item of Stage 6e,
   which measures the market, and comes before Stage 7's systems: none is written in a game that leaves. After physics, they follow in this order:
   the trace, which shows where time goes; the step on every core, the save's file, copies of a run; named actions and gamepads;
   cameras; animation; sound; then what draws an interface, several players, steering wheels, the comparison with Unreal

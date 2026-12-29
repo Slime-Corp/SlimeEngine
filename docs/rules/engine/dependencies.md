@@ -27,7 +27,8 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 - **The owner agrees first.** One decided in advance enters only with the work that first uses it.
   ([ADR-0006](../../adr/0006-dependency-policy.md), [ADR-0155](../../adr/0155-the-editors-design.md))
 - **It never does what [the engine is to write itself](independence.md) (owner, 2026-12-29).** A library already in use stays until the
-  engine's part has proved itself. A new one is for what that page keeps for good, for a tool, or for a test.
+  engine's part has proved itself. A new one is for what that page keeps for good, for a tool, or for a test. One exception: `ash` and
+  `windows`, [for the engine's GPU backends](gpu-layer.md#not-built-yet), until uwui's names of functions.
 - **A crate is then admitted only if:** ([ADR-0006](../../adr/0006-dependency-policy.md))
   - it is maintained and widely used, or small enough for us to maintain;
   - its licence is allowed, and so are those of what it brings;

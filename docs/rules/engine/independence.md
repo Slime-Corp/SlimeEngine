@@ -36,8 +36,8 @@ A *part* is what one library does today, or would do for a system to come.
   - *Opus*, if a compressed sound asks for it: no official test judges its encoder, tuned for years;
   - *compilers of shaders*, naga and DXC, as tools that enter [no shipped game](gpu-layer.md#not-built-yet);
   - *optional crates of vendors, stores and anti-cheats*;
-  - *what the tools for agents use*: rmcp and tokio; serde and schemars until uwui's JSON serves the development channel. No shipped game holds them;
-  - *the systems' own libraries*, `libc`, `raw-window-handle`, the data of standards and of measured heads for sound.
+  - *what the tools for agents use*: rmcp and tokio; serde and schemars until uwui's JSON serves the development channel. No shipped game holds them.
+- **It keeps too, as uwui does,** the systems' own libraries, `libc`, `raw-window-handle` and the data of standards; and, for sound, that of heads measured.
 - **Decided when their stage is planned:** the machine that runs scripts, OpenUSD, Alembic, OpenEXR, and whatever else the roadmap brings. The question is then this page's: written, taken from uwui, or
   kept because ours would be worse.
 - **A part that another project of the owner's can use is born in uwui's repository,** in a crate that depends on nothing else there, under MIT OR Apache-2.0. The first
@@ -64,8 +64,10 @@ in a workspace apart with its own `Cargo.lock`. What an engine changes:
 
 - **The same bits on Linux and Windows** for all that a simulation reads, by [hashes that CI compares](tasks.md#the-same-bits-on-every-system).
 - **The figures** are the [quality bar](../../quality-bar.md)'s, of a frame, a step, a load and cooking, on the owner's machine and on the Steam Deck. A part names the budget that it touches.
-- **The test games run (owner):** their images unchanged, a recorded run played again to the same hash.
+- **The test games run (owner):** their images unchanged, a recorded run played again to the same hash. Until [M7.2b3](../../plan/m7.2b3.md) builds recordings, a script of inputs
+  serves.
 - **Readers of files are fuzzed,** once [M6c.Q4](../../plan/m6c.q4.md) has built what fuzzes; one written sooner is tried on files damaged on purpose.
-- **No stop at a cost (owner).** uwui's part stops at twice what its trial gave; here the work goes to its end. Its first two milestones still give the true cost and the figures beside the
+- **No stop at a cost (owner).** uwui's part stops at twice what its trial gave; here the work goes to its end, however long. What a result costs a program is another matter:
+  a figure missed is still put to the owner. Its first two milestones still give the true cost and the figures beside the
   library's, told to the owner. A library in use stays until the conditions are met.
 - **uwui's condition on screen readers** has no object here: the engine takes that from uwui.

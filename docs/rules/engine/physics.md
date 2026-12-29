@@ -20,7 +20,7 @@ M7.5a, and enters games with [M7.8](../../plan/m7.8.md).
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **Its state can be copied, put back and run on to the same bits,** contacts included. No file holds that state.
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
-- **What no library tried can do is designed in from the first step:** a time, a pull and a "down" of a body's own, blows between bodies of
+- **What no library tried can do is designed in from the first step:** a time and a "down" of a body's own, blows between bodies of
   unlike times, walls shared with a second world and held once.
 - **Others' code may be read, and is not copied.** Jolt and Box3D are under the MIT licence: a method learnt there is named in a comment; a line
   copied would keep its licence.

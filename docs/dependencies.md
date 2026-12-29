@@ -1,7 +1,7 @@
 # Dependencies
 
 Every third-party dependency of the project, with the reason it is used. The policy that admits
-dependencies is [ADR-0006](adr/0006-dependency-policy.md); [`deny.toml`](../deny.toml) enforces its
+dependencies is [a page of rules](rules/engine/dependencies.md), and [another](rules/engine/independence.md) says which the engine is to replace; [`deny.toml`](../deny.toml) enforces its
 license, advisory and source rules. Update this file in the same change that adds, removes or
 repurposes a dependency.
 
