@@ -993,6 +993,9 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **No key moves a viewport's camera** (WCAG 2.1.1).
   `view.frame_selection` alone brings it before what is selected, always from the same side. Orbiting, panning and flying need the pointer (`crates/slime-editor/editor.keys.kdl`).
   Followed at [M6c.L](plan/m6c.l.md).
+- **Some contrasts of the editor's look are under WCAG AA, and a notice's kind shows by a colour alone** (`crates/slime-look/look/editor.style.kdl`).
+  A menu's item that has the keyboard stands on its menu at 1.4 to 1 in the dark theme and 1.2 in the light one, where 3 is asked. In the theme of high contrast, the filled part of a slider or of a progress bar is at 1.08 to 1 on its track. In the light one, links to entities are at 3.1, where 4.5 is asked.
+  Followed at [M6c.L](plan/m6c.l.md), whose themes replace these and whose check of contrasts holds these pairs.
 - **The operations on a letter alone run anywhere in the editor's window, and cannot be turned off** (WCAG 2.1.4).
   With Blender's keys, `X` deletes the selection even while a tab has the focus; undoing brings it back. The person chooses between two tables of keys and changes none.
   Followed at [M6c.L](plan/m6c.l.md).
@@ -1014,7 +1017,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   Followed at [M7.6](plan/m7.6.md), part 2.
 - **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
   Followed at [M6c.7](plan/m6c.7.md).
-- ***Hunna Wood* reads its cooked materials on the thread that draws.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
+- ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
 - **Files too long have no plan of their own.**
   `scripts/lengths.txt` lists them, and they may only shrink. `document.rs` of `slime-world` is cut at [M7.6](plan/m7.6.md), part 4, with saves in parts; its `write_back.rs` and `scene_file.rs` at [M6c.6a3](plan/m6c.6a3.md); `compose.rs` of `slime-serialize` and the editor's `play.rs`, whose `drive` has 359 lines, at [M6c.6b](plan/m6c.6b.md).
 - **Some public functions are called by tests alone.**

@@ -17,7 +17,8 @@
 - **Leaves.** Sizes that move, until uwui has them: a tile opens at once. Fields without an edge, a debt
   accepted ([`debt.md`](../debt.md)).
 - **Done when.** Each theme's contrasts are checked in CI, the pairs of the mock-ups' `tools/contrast.py`,
-  which gains those that it lacks: the edges of fields and of what is chosen, the focus, what is disabled;
+  which gains those that it lacks: the edges of fields and of what is chosen, the focus, a menu's item that has
+  the keyboard, a bar's fill on its track, links, what is disabled;
   image tests of the window in the three themes and the two densities; an agent closes and opens a tile; the
   editor at rest draws nothing, and its interface keeps its budget; CI is green.
 - **How to test.** `cargo test -p slime-editor`; its session in `scripts/check.sh`.
