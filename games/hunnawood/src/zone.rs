@@ -113,6 +113,15 @@ impl Footprint {
         }
     }
 
+    /// Whether its size and its place are finite in `f32`: one that is not stops no one.
+    fn is_finite(&self) -> bool {
+        let size = match self.shape {
+            Shape::Box { half_size, .. } => half_size.is_finite(),
+            Shape::Cylinder { radius } => radius.is_finite(),
+        };
+        size && self.center.is_finite()
+    }
+
     /// Whether `point`, on the ground, lies within `margin` of the footprint, or inside it.
     pub fn covers(&self, point: Vec2, margin: f32) -> bool {
         match self.shape {
@@ -446,6 +455,7 @@ fn footprints(world: &World, mut keep: impl FnMut(Entity) -> bool) -> Vec<Footpr
         .query::<&Collider>()
         .filter(|&(entity, _)| keep(entity))
         .filter_map(|(entity, collider)| Some(Footprint::of(*collider, placed(world, entity)?)))
+        .filter(Footprint::is_finite)
         .collect()
 }
 
@@ -579,13 +589,14 @@ impl Zone {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slime_math::DVec3;
 
     /// Scales that multiply beyond `f32`, which a level's file may hold.
     #[test]
     fn a_collider_at_no_finite_place_stops_no_one() {
         let mut world = World::new();
         let large = Transform {
-            scale: 1e20,
+            scale: 1e15,
             ..Transform::IDENTITY
         };
         let collider = Collider {
@@ -598,7 +609,13 @@ mod tests {
         world.insert(child, collider);
         assert_eq!(colliders(&world).len(), 1, "placed by its own scale alone");
         world.set_parent(child, Some(parent)).expect("no loop");
-        assert!(colliders(&world).is_empty());
+        assert!(colliders(&world).is_empty(), "too large for `f32`");
+        world.set_parent(child, None).expect("no loop");
+        world.insert(
+            child,
+            Transform::from_translation(DVec3::new(1e60, 0.0, 0.0)),
+        );
+        assert!(colliders(&world).is_empty(), "too far for `f32`");
     }
 
     #[test]

@@ -781,6 +781,10 @@ names again first, since one of them may have settled it. Once answered, it goes
   A system that turns AVX off on a recent processor is asked for too, by the code alone.
   On Windows, a game started by a double click shows it in a console that closes at once: a window should say it, once a game is packaged for players.
   A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, with the same bits, until its own cargo configuration names the processor.
+- **A caster of shadows farther than about 30,000 km along the sun's direction takes the shadows of nearer ones in its cascade** (found as M7.2b2a closed).
+  A cascade's depths range over all its casters (`CascadeView::view_projection`): at 100,000 km the bias, counted in their last bit, is worth some 3 m, more than what stands on the ground.
+  Leaving out what lies farther from the light's square than any shadow is worth would mend it.
+  Followed at Stage 9a, with large exteriors.
 - **Nothing has run nor measured `slime-math` on ARM** ([the crate](../crates/slime-math/README.md#what-keeps-the-bits-the-same)).
   Its vector instructions are written for `x86-64` alone; elsewhere the same code computes the numbers one after the other. The same bits are expected there, by the standard, and no golden hash has shown it.
   Followed when a system on ARM is taken up ([the platforms](rules/engine/tiers.md)).

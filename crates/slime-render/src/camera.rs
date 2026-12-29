@@ -110,7 +110,7 @@ impl Camera {
     /// The view matrix: from world space to the camera's space, in `f64`, as world positions are.
     /// A `target` at `eye`, or so near it that the square of their distance rounds to zero, or an
     /// `up` that is zero or parallel to the viewing direction, within a millionth of a radian, gives
-    /// a matrix that is not finite and draws nothing.
+    /// a matrix that is not finite: no instance is drawn, the sky alone.
     pub fn view(&self) -> DMat4 {
         self.view_with_eye_at(self.eye)
     }
@@ -153,8 +153,8 @@ impl Camera {
     /// from 1 at `near` to 0 at the projection's `far`. The whole image's projection is moved and
     /// scaled so that the part fills clip space: parts drawn side by side make the whole image. A
     /// field of view outside (0, π), a height, a part or an `aspect` of no size, a `near` that is
-    /// not positive in perspective or a `far` equal to it gives a matrix that is not finite and
-    /// draws nothing; a negative height, or a `far` before `near`, one that draws nothing usable.
+    /// not positive in perspective or a `far` equal to it gives a matrix that is not finite:
+    /// no instance is drawn, the sky alone; a negative height, or a `far` before `near`, one that draws nothing usable.
     pub fn projection(&self, aspect: f32) -> Mat4 {
         let aspect = self.whole_aspect(aspect);
         let nothing = Mat4::from_cols_array(&[f32::NAN; 16]);

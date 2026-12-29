@@ -46,10 +46,12 @@ pub(crate) fn set_edits<T: Reflect>(
 /// `rotation`'s angles in degrees, turned about Y, then X, then Z; zeros for a quaternion that is no
 /// rotation, which a component of a game's may hold.
 pub(crate) fn angles(rotation: Quat) -> [f32; 3] {
-    if !rotation.is_normalized() {
+    // One written with a few digits is not of length one, and is a rotation still.
+    let squared = rotation.length_squared();
+    if !(squared.is_finite() && squared > 1e-6) {
         return [0.0; 3];
     }
-    let (y, x, z) = rotation.to_euler(EulerRot::YXZ);
+    let (y, x, z) = rotation.normalize().to_euler(EulerRot::YXZ);
     [y, x, z].map(f32::to_degrees)
 }
 
@@ -443,5 +445,10 @@ pub(crate) mod tests {
         ] {
             assert_eq!(angles(none), [0.0; 3]);
         }
+        let [y, x, z] = angles(Quat::from_xyzw(0.0, 0.707, 0.0, 0.707));
+        assert!(
+            (y - 90.0).abs() < 1e-3 && x == 0.0 && z == 0.0,
+            "{y} {x} {z}"
+        );
     }
 }
