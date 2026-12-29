@@ -53,6 +53,10 @@ assert_eq!(place.x, 100_001.0);
 exact results, and as many more as asked. They need Python alone. No code nor table comes from another library: the methods are known
 ones, each named where it is used.
 
+`reference/`, a workspace apart, holds glam, which no crate of the engine's sees through it: its program times this crate beside glam, on a
+large step of a simulation and on each function and type alone, and `reference/measure.sh` adds the engine's own benchmarks, built on each
+of the two. `reference/glam/` is what builds the engine so: this crate under glam's name.
+
 ## Dependencies
 
 None: the standard library alone, at the bottom of the workspace, so that every crate can use it.

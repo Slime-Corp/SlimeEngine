@@ -1,0 +1,13 @@
+# slime-math under glam's name, for `measure.sh` to build the engine on it with no crate changed. It goes with glam.
+[package]
+name = "glam"
+version = "0.34.99"
+edition = "2024"
+publish = false
+
+[features]
+# The preconditions that glam checks with this one, slime-math checks in every debug build.
+debug-glam-assert = []
+
+[dependencies]
+slime-math = { path = "../.." }
