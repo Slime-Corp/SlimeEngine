@@ -1,6 +1,6 @@
 //! What the vectors, rotations and matrices ask of their coordinates.
 
-use std::fmt::{Debug, Display};
+use std::fmt::{self, Debug, Display};
 use std::iter::Sum;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
@@ -151,3 +151,18 @@ macro_rules! real {
 
 real!(f32, 2e-4);
 real!(f64, 1e-9);
+
+/// Writes coordinates, or columns, as `[1, 2, 3]`, each with the precision and the width asked.
+pub(crate) fn write_list(
+    items: &[impl Display],
+    formatter: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    formatter.write_str("[")?;
+    for (rank, item) in items.iter().enumerate() {
+        if rank > 0 {
+            formatter.write_str(", ")?;
+        }
+        item.fmt(formatter)?;
+    }
+    formatter.write_str("]")
+}

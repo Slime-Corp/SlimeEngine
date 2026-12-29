@@ -1,9 +1,10 @@
 //! Matrices of three and four columns: what turns, stretches and moves vectors, which are columns at their right.
 
-use std::ops::{Add, Mul, Neg, Sub};
+use std::fmt::{self, Display};
+use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use crate::quaternion::{EulerRot, Quaternion};
-use crate::real::Real;
+use crate::real::{Real, write_list};
 use crate::vector::{Vector3, Vector4};
 
 /// Three columns of three: a rotation, a scale, a shear, or several.
@@ -89,6 +90,18 @@ impl<T: Real> Matrix3<T> {
         )
     }
 
+    /// The numbers, column after column.
+    #[inline]
+    #[must_use]
+    pub const fn to_cols_array(self) -> [T; 9] {
+        let Self {
+            x_axis: x,
+            y_axis: y,
+            z_axis: z,
+        } = self;
+        [x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z]
+    }
+
     /// The matrix whose columns are this one's rows: a rotation's inverse.
     #[inline]
     #[must_use]
@@ -121,6 +134,13 @@ impl<T: Real> Matrix3<T> {
         let z = self.x_axis.cross(self.y_axis);
         let inverse = T::ONE / self.z_axis.dot(z);
         Self::from_cols(x * inverse, y * inverse, z * inverse).transpose()
+    }
+
+    /// The matrix of the numbers without their signs, which gives how far a box, turned by this one, reaches along each axis.
+    #[inline]
+    #[must_use]
+    pub fn abs(self) -> Self {
+        Self::from_cols(self.x_axis.abs(), self.y_axis.abs(), self.z_axis.abs())
     }
 
     /// Whether every number is finite.
@@ -441,6 +461,21 @@ impl<T: Real> Minors<T> {
     }
 }
 
+/// As its columns, `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]`.
+impl<T: Real> Display for Matrix3<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_list(&[self.x_axis, self.y_axis, self.z_axis], formatter)
+    }
+}
+
+/// As its columns, as a [`Matrix3`] is.
+impl<T: Real> Display for Matrix4<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let columns = [self.x_axis, self.y_axis, self.z_axis, self.w_axis];
+        write_list(&columns, formatter)
+    }
+}
+
 impl<T: Real> Default for Matrix3<T> {
     fn default() -> Self {
         Self::IDENTITY
@@ -513,6 +548,15 @@ impl<T: Real> Mul<T> for Matrix3<T> {
             self.y_axis * number,
             self.z_axis * number,
         )
+    }
+}
+
+impl<T: Real> Div<T> for Matrix3<T> {
+    type Output = Self;
+
+    #[inline]
+    fn div(self, by: T) -> Self {
+        Self::from_cols(self.x_axis / by, self.y_axis / by, self.z_axis / by)
     }
 }
 

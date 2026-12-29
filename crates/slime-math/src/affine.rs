@@ -1,10 +1,11 @@
 //! Transforms: a matrix of three, then a move.
 
+use std::fmt::{self, Display};
 use std::ops::Mul;
 
 use crate::matrix::{Matrix3, Matrix4};
 use crate::quaternion::Quaternion;
-use crate::real::Real;
+use crate::real::{Real, write_list};
 use crate::vector::Vector3;
 
 /// What turns, scales or shears, then moves: a [`Matrix4`] without the last row, which costs less.
@@ -111,6 +112,21 @@ impl<T: Real> Affine<T> {
         }
     }
 
+    /// The numbers, column after column, the move last.
+    #[inline]
+    #[must_use]
+    pub const fn to_cols_array(self) -> [T; 12] {
+        let Matrix3 {
+            x_axis: x,
+            y_axis: y,
+            z_axis: z,
+        } = self.matrix3;
+        let to = self.translation;
+        [
+            x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z, to.x, to.y, to.z,
+        ]
+    }
+
     /// The scale, the rotation and the move that make this transform, where it has no shear and no scale of zero. A mirror is a
     /// scale of x below zero.
     #[inline]
@@ -172,6 +188,18 @@ impl<T: Real> Affine<T> {
     pub fn abs_diff_eq(self, other: Self, most: T) -> bool {
         self.matrix3.abs_diff_eq(other.matrix3, most)
             && self.translation.abs_diff_eq(other.translation, most)
+    }
+}
+
+/// As its matrix's columns, then its move: `[[1, 0, 0], [0, 1, 0], [0, 0, 1], [4, 5, 6]]`.
+impl<T: Real> Display for Affine<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Matrix3 {
+            x_axis,
+            y_axis,
+            z_axis,
+        } = self.matrix3;
+        write_list(&[x_axis, y_axis, z_axis, self.translation], formatter)
     }
 }
 

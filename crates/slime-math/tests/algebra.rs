@@ -335,12 +335,64 @@ fn numbers_keep_their_places_in_memory_and_between_types() {
     assert_eq!(matrix.y_axis, Vec4::new(4.0, 5.0, 6.0, 7.0));
     assert_eq!(matrix.row(1), Vec4::new(1.0, 5.0, 9.0, 13.0));
     assert_eq!(matrix.as_dmat4().as_mat4(), matrix);
+    assert_eq!(
+        Affine3::from_mat4(matrix).to_cols_array(),
+        [
+            0.0, 1.0, 2.0, 4.0, 5.0, 6.0, 8.0, 9.0, 10.0, 12.0, 13.0, 14.0
+        ]
+    );
     assert_eq!(DVec4::W.as_vec4(), Vec4::W);
     assert_eq!(Vec3::from_slice(&numbers[1..]), Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(
+        [Vec2::X, Vec2::ONE].iter().sum::<Vec2>(),
+        Vec2::new(2.0, 1.0)
+    );
     assert_eq!(Quat::from_array([0.0, 0.0, 0.0, 1.0]), Quat::default());
     assert_eq!(Quat::IDENTITY.as_dquat().as_quat(), Quat::IDENTITY);
     assert_eq!(size_of::<Vec3>(), 12);
     assert_eq!(size_of::<Quat>(), 16);
     assert_eq!(size_of::<Mat4>(), 64);
     assert_eq!(size_of::<Affine3>(), 48);
+}
+
+#[test]
+fn numbers_are_written_as_a_person_reads_them() {
+    assert_eq!(Vec2::new(0.1, -2.0).to_string(), "[0.1, -2]");
+    assert_eq!(
+        format!("{:.2}", DVec3::new(1.0, 2.346, -0.5)),
+        "[1.00, 2.35, -0.50]"
+    );
+    assert_eq!(format!("{:.1}", Quat::IDENTITY), "[0.0, 0.0, 0.0, 1.0]");
+    let columns: [f64; 9] = std::array::from_fn(|n| n as f64);
+    let matrix = DMat3::from_cols(
+        DVec3::from_slice(&columns),
+        DVec3::from_slice(&columns[3..]),
+        DVec3::from_slice(&columns[6..]),
+    );
+    assert_eq!(matrix.to_cols_array(), columns);
+    assert_eq!(((matrix * 3.0) / 3.0).to_cols_array(), columns);
+    assert_eq!(matrix.to_string(), "[[0, 1, 2], [3, 4, 5], [6, 7, 8]]");
+    assert_eq!(
+        DAffine3::from_translation(DVec3::new(4.0, 5.0, 6.0)).to_string(),
+        "[[1, 0, 0], [0, 1, 0], [0, 0, 1], [4, 5, 6]]"
+    );
+    assert_eq!(
+        Mat4::IDENTITY.to_string(),
+        "[[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]"
+    );
+}
+
+#[test]
+fn a_box_turned_reaches_as_far_as_its_farthest_corner() {
+    many(|random| {
+        let turn = DMat3::from_quat(random.rotation());
+        let half = random.vector().abs();
+        let mut farthest = DVec3::ZERO;
+        for corner in 0..8 {
+            let side = |bit: i32| if corner & bit == 0 { 1.0 } else { -1.0 };
+            let corner = half * DVec3::new(side(1), side(2), side(4));
+            farthest = farthest.max(turn * corner);
+        }
+        assert!((turn.abs() * half).abs_diff_eq(farthest, NEAR));
+    });
 }

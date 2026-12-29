@@ -1,9 +1,10 @@
 //! Rotations, as quaternions of length one.
 
+use std::fmt::{self, Display};
 use std::ops::{Add, Mul, Neg, Sub};
 
 use crate::matrix::Matrix3;
-use crate::real::Real;
+use crate::real::{Real, write_list};
 use crate::v1::{atan2, hypot, sin_cos};
 use crate::vector::{Vector3, Vector4};
 
@@ -349,6 +350,13 @@ impl<T: Real> Quaternion<T> {
         } else {
             other
         }
+    }
+}
+
+/// As `[x, y, z, w]`.
+impl<T: Real> Display for Quaternion<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_list(&self.to_array(), formatter)
     }
 }
 

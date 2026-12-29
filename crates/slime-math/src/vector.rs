@@ -1,11 +1,12 @@
 //! Vectors of two, three and four coordinates.
 
+use std::fmt::{self, Display};
 use std::iter::Sum;
 use std::ops::{
     Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Neg, Not, Sub, SubAssign,
 };
 
-use crate::real::Real;
+use crate::real::{Real, write_list};
 use crate::v1::{atan2, sin_cos};
 
 /// What a comparison of two vectors gives: an answer for each coordinate.
@@ -357,6 +358,13 @@ macro_rules! vector {
             }
         }
 
+        /// As `[1, 2, 3]`.
+        impl<T: Real> Display for $vector<T> {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write_list(&self.to_array(), formatter)
+            }
+        }
+
         impl<T: Real> Neg for $vector<T> {
             type Output = Self;
 
@@ -376,6 +384,12 @@ macro_rules! vector {
         impl<T: Real> Sum for $vector<T> {
             fn sum<I: Iterator<Item = Self>>(vectors: I) -> Self {
                 vectors.fold(Self::ZERO, Add::add)
+            }
+        }
+
+        impl<'a, T: Real> Sum<&'a Self> for $vector<T> {
+            fn sum<I: Iterator<Item = &'a Self>>(vectors: I) -> Self {
+                vectors.copied().sum()
             }
         }
 
