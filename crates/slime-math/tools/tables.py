@@ -79,10 +79,8 @@ def polynomial(name, what, coefficient, low, high, count, weight):
 
 def trigonometry():
     half_pi = exact.pi() / 2
-    first = Fraction(int(half_pi * 2**32), 2**32)
-    second = Fraction(int((half_pi - first) * 2**65), 2**65)
-    third = Fraction(int((half_pi - first - second) * 2**98), 2**98)
-    rest = half_pi - first - second - third
+    rest = half_pi - Fraction(float(half_pi))
+    rest -= Fraction(float(rest))
     # What is left past a quarter turn's eighth, and a little more: the rounding of the count of quarters.
     top = (exact.pi() / 4 + Fraction(1, 1000)) ** 2
 
@@ -98,16 +96,7 @@ def trigonometry():
     bits = int(2 / exact.pi(1400) * 2**1280)
     words = "".join(f"    {(bits >> (1280 - 64 * (k + 1))) & (2**64 - 1):#018x},\n" for k in range(20))
     return [
-        f"""/// π/2 cut in four: three parts of 33 bits at most, whose product by a count below 2²⁰ is exact, then the rest.
-pub(super) const HALF_PI_PARTS: [f64; 4] = [
-    {double(first)},
-    {double(second)},
-    {double(third)},
-    {double(rest)},
-];
-/// What [`HALF_PI_PARTS`] holds past its first part, in one double, for an `f32`.
-pub(super) const HALF_PI_REST: f64 = {double(half_pi - first)};
-""",
+        f"/// What [`HALF_PI`] leaves of π/2.\npub(super) const HALF_PI_REST: f64 = {double(rest)};\n",
         f"""/// The bits of 2/π after the point, after a word of zeros: 1,280 of them, enough for the largest double.
 pub(super) const TWO_OVER_PI: [u64; 21] = [
     0,

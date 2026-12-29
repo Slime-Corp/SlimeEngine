@@ -88,6 +88,22 @@ fn a_product_does_the_right_side_first() {
     });
 }
 
+/// Exactly, for a turn around an axis: an editor tells by it that a thing is straight.
+#[test]
+fn a_turn_and_its_inverse_leave_no_rotation() {
+    for degrees in 1..360 {
+        let angle = (degrees as f32).to_radians();
+        for turn in [
+            Quat::from_rotation_x(angle),
+            Quat::from_rotation_y(angle),
+            Quat::from_rotation_z(angle),
+        ] {
+            assert_eq!((turn * turn.inverse()).normalize(), Quat::IDENTITY);
+            assert_eq!((turn.inverse() * turn).normalize(), Quat::IDENTITY);
+        }
+    }
+}
+
 #[test]
 fn an_inverse_undoes() {
     many(|random| {

@@ -290,26 +290,26 @@ fn vectors_rotations_and_transforms_give_the_same_bits() {
 
 /// For each function, the hash of its results in `f32`, then in `f64`.
 const FUNCTIONS: &[(&str, u64, u64)] = &[
-    ("sin", 0x7f97_39a3_c981_0831, 0x57eb_d743_0348_3ccb),
-    ("cos", 0x83f7_ec5a_f5c6_c52a, 0x6607_f718_4398_2aa3),
-    ("tan", 0x87c7_ff9b_4245_f7de, 0x2a08_1d71_94e9_819d),
+    ("sin", 0x7f97_39a3_c981_0831, 0x8677_1f54_668f_651c),
+    ("cos", 0x83f7_ec5a_f5c6_c52a, 0x2fa0_cd8e_4706_cf29),
+    ("tan", 0x87c7_ff9b_4245_f7de, 0xaf08_68f5_faf0_36c3),
     ("asin", 0x1b32_4879_d2c6_d317, 0x137e_aecf_0646_7186),
     ("acos", 0x53b3_016b_9226_642e, 0x802c_dd41_436e_b781),
     ("atan", 0x414f_0b08_7f66_10ad, 0xadfb_95d6_e737_442c),
     ("atan2", 0xbad5_ebd2_637c_b249, 0x5186_4a80_441f_5cda),
-    ("exp", 0xb0ed_98f4_ed35_5388, 0x412a_1452_4478_8430),
-    ("exp2", 0xf22d_02fc_58e7_a75a, 0x59b9_05d6_9f73_6a15),
+    ("exp", 0xb0ed_98f4_ed35_5388, 0xde16_4793_13f9_e2d8),
+    ("exp2", 0xf22d_02fc_58e7_a75a, 0x1330_1897_0a54_392b),
     ("ln", 0x4618_c3af_0bb3_cabd, 0x2c3a_6afa_1803_59c5),
     ("log2", 0xb17b_e373_3de8_da3e, 0xd39d_50fa_c3fb_0336),
     ("log10", 0xa642_9256_5acb_b964, 0xc0c4_3afb_9ec1_bd5c),
-    ("pow", 0xda10_5959_5fe2_958b, 0x3718_a46e_f8b8_ff74),
+    ("pow", 0xda10_5959_5fe2_958b, 0x5dd3_218c_99a7_7cbf),
     ("hypot", 0xd498_8d6b_622e_4bf2, 0x81f7_0be1_2170_7565),
     ("powi", 0xd7a2_ff55_8657_48a5, 0x8192_3459_b742_9c22),
 ];
 
 /// The same for what the types compute.
 const TYPES: &[(&str, u64, u64)] = &[
-    ("vectors", 0x4888_5aa4_be16_3646, 0x376a_4126_4e6c_04ee),
-    ("rotations", 0x1972_a54e_143c_7bb2, 0x3cf6_947b_b8eb_182e),
-    ("transforms", 0x5d26_8283_0362_b711, 0x8efc_1787_d058_f6bd),
+    ("vectors", 0x5299_25d0_a3d4_9f7e, 0xd6a1_8789_1b14_ed38),
+    ("rotations", 0xe946_2e83_3524_9900, 0x3735_8f42_cfc1_25de),
+    ("transforms", 0x9eac_f419_be67_2bc2, 0x18eb_5033_b9c9_fc80),
 ];

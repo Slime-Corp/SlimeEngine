@@ -1,14 +1,7 @@
 //! The constants of the functions of version 1. Written by `tools/tables.py`, from their definitions: never edited by hand.
 
-/// π/2 cut in four: three parts of 33 bits at most, whose product by a count below 2²⁰ is exact, then the rest.
-pub(super) const HALF_PI_PARTS: [f64; 4] = [
-    1.5707963267341256,
-    6.077100506303966e-11,
-    2.0222662487111665e-21,
-    8.4784276603689e-32,
-];
-/// What [`HALF_PI_PARTS`] holds past its first part, in one double, for an `f32`.
-pub(super) const HALF_PI_REST: f64 = 6.077100506506192e-11;
+/// What [`HALF_PI`] leaves of π/2.
+pub(super) const HALF_PI_REST: f64 = -1.4973849048591698e-33;
 
 /// The bits of 2/π after the point, after a word of zeros: 1,280 of them, enough for the largest double.
 pub(super) const TWO_OVER_PI: [u64; 21] = [

@@ -376,6 +376,7 @@ impl<T: Real> Mul for Quaternion<T> {
     #[inline]
     fn mul(self, other: Self) -> Self {
         let (a, b) = (self, other);
+        // Each product rounded alone: those of a turn around an axis by its inverse then cancel, and give exactly no rotation.
         Self::from_xyzw(
             a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
             a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,

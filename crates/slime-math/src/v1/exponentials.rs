@@ -4,7 +4,7 @@
 //! takes the exponent of its number apart, and a table brings the mantissa so near 1 that a short polynomial does the
 //! rest. A power is the exponential of a logarithm that keeps two doubles.
 
-use super::double::{Double, halves, nearest_whole, polynomial, power_of_two};
+use super::double::{Double, nearest_whole, polynomial, power_of_two};
 use super::tables::{
     EXPONENTIAL, EXPONENTIAL_F32, FIRST_MANTISSA, LN_2, LN_2_OVER_64, LOGARITHM, LOGARITHM_F32,
     LOGARITHMS, ONE_OVER_LN_2, ONE_OVER_LN_10, POWERS_OF_TWO, STEPS_OF_E,
@@ -57,10 +57,10 @@ pub(super) fn log10_f32(x: f32) -> f32 {
 }
 
 pub(super) fn pow(x: f64, y: f64) -> f64 {
-    let Raised::Of { negative } = Raised::new(x, y) else {
+    let Raised::Of { size, negative } = Raised::new(x, y) else {
         return special_power(x, y);
     };
-    let ln = ln_in_two(x.abs());
+    let ln = ln_in_two(size);
     // Past 2⁶⁴, the result is infinite or zero whatever the digits: no number but 1 has a logarithm below 2⁻⁵³. Below
     // 2⁻⁶⁴, it is 1. Between them, the products below are within range.
     let most = (1_u128 << 64) as f64;
@@ -72,24 +72,24 @@ pub(super) fn pow(x: f64, y: f64) -> f64 {
     let whole = Double::product(ln.high, y);
     let power = exponential(Double {
         high: whole.high,
-        low: whole.low + ln.low * y,
+        low: ln.low.mul_add(y, whole.low),
     });
     if negative { -power } else { power }
 }
 
 pub(super) fn pow_f32(x: f32, y: f32) -> f32 {
     let (wide, exponent) = (f64::from(x), f64::from(y));
-    let Raised::Of { negative } = Raised::new(wide, exponent) else {
+    let Raised::Of { size, negative } = Raised::new(wide, exponent) else {
         return special_power(wide, exponent) as f32;
     };
-    let power = exponential_f32(ln_of_f32(wide.abs()) * exponent);
+    let power = exponential_f32(ln_of_f32(size) * exponent);
     if negative { -power } else { power }
 }
 
 /// Whether a power is worked out by its logarithm.
 enum Raised {
-    /// Yes, of the number without its sign, the result then `negative` or not.
-    Of { negative: bool },
+    /// Yes: that of `size`, the number without its sign, the result then `negative` or not.
+    Of { size: f64, negative: bool },
     /// No: [`special_power`] says what it is.
     Special,
 }
@@ -97,17 +97,38 @@ enum Raised {
 impl Raised {
     #[inline]
     fn new(x: f64, y: f64) -> Self {
-        if !x.is_finite() || !y.is_finite() || x == 0.0 || y == 0.0 || x == 1.0 {
+        if !finite_past_zero(y) {
             return Self::Special;
         }
-        if x > 0.0 {
-            return Self::Of { negative: false };
+        if finite_above_zero(x) && x != 1.0 {
+            return Self::Of {
+                size: x,
+                negative: false,
+            };
         }
-        match parity(y) {
-            Some(odd) => Self::Of { negative: odd },
-            None => Self::Special,
+        if finite_above_zero(-x)
+            && let Some(odd) = parity(y)
+        {
+            return Self::Of {
+                size: -x,
+                negative: odd,
+            };
         }
+        Self::Special
     }
+}
+
+/// Whether a number is finite and above zero. By its bits: from comparisons, the compiler makes a test that some processors
+/// begin only once the call before has ended.
+#[inline]
+fn finite_above_zero(x: f64) -> bool {
+    x.to_bits().wrapping_sub(1) < f64::INFINITY.to_bits() - 1
+}
+
+/// Whether a number is finite, on one side of zero or the other.
+#[inline]
+fn finite_past_zero(x: f64) -> bool {
+    (x.to_bits() << 1).wrapping_sub(1) < (f64::INFINITY.to_bits() << 1) - 1
 }
 
 /// The powers whose result is set by convention, those of the standard IEEE 754.
@@ -165,7 +186,8 @@ fn exponential(x: Double) -> f64 {
         return if x.high > 0.0 { f64::INFINITY } else { 0.0 };
     }
     let (count, steps) = nearest_whole(x.high * STEPS_OF_E);
-    let left = (x.high - count * LN_2_OVER_64.0) - count * LN_2_OVER_64.1;
+    let left = (-count).mul_add(LN_2_OVER_64.0, x.high);
+    let left = (-count).mul_add(LN_2_OVER_64.1, left);
     grown(steps, left + x.low)
 }
 
@@ -173,13 +195,14 @@ fn exponential(x: Double) -> f64 {
 #[inline]
 fn grown(steps: i64, r: f64) -> f64 {
     let (power, missing) = POWERS_OF_TWO[(steps & 63) as usize];
-    let growth = missing + r + r * r * polynomial(&EXPONENTIAL, r);
+    let growth = (r * r).mul_add(polynomial(&EXPONENTIAL, r), missing + r);
+    let result = power.mul_add(growth, power);
     let exponent = steps >> 6;
-    if exponent < -1022 || (exponent == -1022 && power + power * growth < 1.0) {
+    if exponent < -1022 || (exponent == -1022 && result < 1.0) {
         // Among the smallest numbers, below 2⁻¹⁰²², which hold fewer digits: beside 1, a sum is rounded to as many as they do, once.
         let scale = power_of_two(exponent.max(-1080) + 1022);
         let beside = Double::sum_of_ordered(1.0, power * scale);
-        let rounded = beside.high + (beside.low + power * scale * growth);
+        let rounded = beside.high + (power * scale).mul_add(growth, beside.low);
         return (rounded - 1.0) * power_of_two(-1022);
     }
     if exponent > 1024 {
@@ -187,7 +210,7 @@ fn grown(steps: i64, r: f64) -> f64 {
     }
     // In two steps: 2^1024 is out of range, and the largest numbers are a little less.
     let half = exponent >> 1;
-    (power + power * growth) * power_of_two(half) * power_of_two(exponent - half)
+    result * power_of_two(half) * power_of_two(exponent - half)
 }
 
 #[inline]
@@ -196,10 +219,11 @@ fn exponential_f32(x: f64) -> f32 {
         return f32::NAN;
     }
     let (count, steps) = nearest_whole(x.clamp(-200.0, 200.0) * STEPS_OF_E);
-    let r = (x.clamp(-200.0, 200.0) - count * LN_2_OVER_64.0) - count * LN_2_OVER_64.1;
+    let r = (-count).mul_add(LN_2_OVER_64.0, x.clamp(-200.0, 200.0));
+    let r = (-count).mul_add(LN_2_OVER_64.1, r);
     let (power, _) = POWERS_OF_TWO[(steps & 63) as usize];
-    let growth = r + r * r * polynomial(&EXPONENTIAL_F32, r);
-    ((power + power * growth) * power_of_two(steps >> 6)) as f32
+    let growth = (r * r).mul_add(polynomial(&EXPONENTIAL_F32, r), r);
+    (power.mul_add(growth, power) * power_of_two(steps >> 6)) as f32
 }
 
 /// A logarithm rounded once, from the natural one in two doubles.
@@ -237,18 +261,18 @@ fn no_logarithm(x: f64) -> f64 {
 #[inline]
 fn ln_in_two(x: f64) -> Double {
     let (exponent, mantissa, (inverse, high, rest)) = taken_apart(x);
-    // mantissa · inverse = 1 + r, the products exact in two parts.
-    let (mantissa_high, mantissa_low) = halves(mantissa);
-    let r = Double::sum(mantissa_high * inverse - 1.0, mantissa_low * inverse);
+    // mantissa · inverse = 1 + r, exactly.
+    let product = Double::product(mantissa, inverse);
+    let r = Double::sum_of_ordered(product.high - 1.0, product.low);
 
     // exponent · ln 2 − ln(inverse) + r − r²/2, each sum in two doubles, then the polynomial.
     let known = exponent * LN_2.0 + high;
     let first = Double::sum(known, r.high);
     let square = Double::product(r.high, -0.5 * r.high);
     let second = Double::sum(first.high, square.high);
-    let bend = r.high * r.high * r.high * polynomial(&LOGARITHM, r.high);
-    let low = exponent * LN_2.1 + rest + r.low;
-    let low = low + first.low + second.low + (square.low - r.high * r.low) + bend;
+    let low = exponent.mul_add(LN_2.1, rest) + r.low;
+    let low = low + first.low + second.low + (-r.high).mul_add(r.low, square.low);
+    let low = (r.high * r.high * r.high).mul_add(polynomial(&LOGARITHM, r.high), low);
     Double::sum_of_ordered(second.high, low)
 }
 
@@ -256,9 +280,10 @@ fn ln_in_two(x: f64) -> Double {
 #[inline]
 fn ln_of_f32(x: f64) -> f64 {
     let (exponent, mantissa, (inverse, high, rest)) = taken_apart(x);
-    let r = mantissa * inverse - 1.0;
-    let bend = r * r * (-0.5 + r * polynomial(&LOGARITHM_F32, r));
-    (exponent * LN_2.0 + high) + (r + (bend + (exponent * LN_2.1 + rest)))
+    let r = mantissa.mul_add(inverse, -1.0);
+    let bend = r.mul_add(polynomial(&LOGARITHM_F32, r), -0.5);
+    let low = (r * r).mul_add(bend, exponent.mul_add(LN_2.1, rest));
+    exponent.mul_add(LN_2.0, high) + (r + low)
 }
 
 /// `x` as mantissa · 2^exponent, the mantissa from about 0.7 to 1.4, and the row of [`LOGARITHMS`] that serves it.

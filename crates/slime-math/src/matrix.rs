@@ -395,9 +395,9 @@ impl<T: Real> Matrix4<T> {
     #[inline]
     #[must_use]
     pub fn transform_vector3(self, vector: Vector3<T>) -> Vector3<T> {
-        self.x_axis.truncate() * vector.x
-            + self.y_axis.truncate() * vector.y
-            + self.z_axis.truncate() * vector.z
+        let sum = self.x_axis.truncate() * vector.x;
+        let sum = self.y_axis.truncate().times_plus(vector.y, sum);
+        self.z_axis.truncate().times_plus(vector.z, sum)
     }
 
     /// Where the matrix, a projection, brings a point, once divided by the fourth coordinate.
@@ -493,7 +493,9 @@ impl<T: Real> Mul<Vector3<T>> for Matrix3<T> {
 
     #[inline]
     fn mul(self, vector: Vector3<T>) -> Vector3<T> {
-        self.x_axis * vector.x + self.y_axis * vector.y + self.z_axis * vector.z
+        let sum = self.x_axis * vector.x;
+        let sum = self.y_axis.times_plus(vector.y, sum);
+        self.z_axis.times_plus(vector.z, sum)
     }
 }
 
@@ -502,14 +504,15 @@ impl<T: Real> Mul<Vector4<T>> for Matrix4<T> {
 
     #[inline]
     fn mul(self, vector: Vector4<T>) -> Vector4<T> {
-        self.x_axis * vector.x
-            + self.y_axis * vector.y
-            + self.z_axis * vector.z
-            + self.w_axis * vector.w
+        let sum = self.x_axis * vector.x;
+        let sum = self.y_axis.times_plus(vector.y, sum);
+        let sum = self.z_axis.times_plus(vector.z, sum);
+        self.w_axis.times_plus(vector.w, sum)
     }
 }
 
-/// The matrix that does what `other` does, then what `self` does.
+/// The matrix that does what `other` does, then what `self` does. By [`mul_add`](Real::mul_add): a rotation by its transpose is
+/// near the identity, seldom exactly it.
 impl<T: Real> Mul for Matrix3<T> {
     type Output = Self;
 
@@ -523,7 +526,8 @@ impl<T: Real> Mul for Matrix3<T> {
     }
 }
 
-/// The matrix that does what `other` does, then what `self` does.
+/// The matrix that does what `other` does, then what `self` does. By [`mul_add`](Real::mul_add): a rotation by its transpose is
+/// near the identity, seldom exactly it.
 impl<T: Real> Mul for Matrix4<T> {
     type Output = Self;
 

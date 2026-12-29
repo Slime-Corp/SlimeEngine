@@ -7,11 +7,10 @@ use std::f64::consts::{FRAC_2_PI, FRAC_PI_4};
 
 use super::double::{Double, nearest_whole, opposite_if, polynomial};
 use super::tables::{
-    COSINE, COSINE_F32, HALF_PI, HALF_PI_PARTS, HALF_PI_REST, MINUS_SIXTH, SINE, SINE_F32,
-    TWO_OVER_PI,
+    COSINE, COSINE_F32, HALF_PI, HALF_PI_REST, MINUS_SIXTH, SINE, SINE_F32, TWO_OVER_PI,
 };
 
-/// Up to this angle, the count of quarter turns is short enough for its product by a part of π/2 to be exact.
+/// Up to this angle, π/2 in three doubles is exact enough for the count of quarter turns to be taken away.
 const LARGEST_BY_PARTS: f64 = (1_u64 << 20) as f64;
 
 /// Below this, signs aside, an angle is its own sine and its own tangent, and its cosine is 1.
@@ -57,7 +56,7 @@ pub(super) fn tan(x: f64) -> f64 {
         return x;
     }
     let (quarters, angle) = reduce(x);
-    let (sine, cosine) = (sine(angle), cosine(angle));
+    let (sine, cosine) = (sine(angle).normalized(), cosine(angle).normalized());
     // A quarter turn more turns the tangent into minus its inverse.
     let (above, below) = if quarters & 1 == 0 {
         (sine, cosine)
@@ -65,8 +64,9 @@ pub(super) fn tan(x: f64) -> f64 {
         (-cosine, sine)
     };
     let quotient = above.high / below.high;
-    let whole = Double::product(quotient, below.high);
-    let rest = ((above.high - whole.high) - whole.low) + (above.low - quotient * below.low);
+    // What a quotient leaves is exact.
+    let rest =
+        (-quotient).mul_add(below.high, above.high) + (-quotient).mul_add(below.low, above.low);
     quotient + rest / below.high
 }
 
@@ -135,53 +135,71 @@ fn third_or_fourth(quarters: i64) -> u64 {
     (quarters << 62 >> 63) as u64
 }
 
-/// The sine of an angle between −π/4 and π/4, and above [`TINY`]², signs aside.
+/// The sine of an angle between −π/4 and π/4, and above 2⁻⁶², signs aside.
 #[inline]
-fn sine(angle: Double) -> Double {
+fn sine(angle: Double) -> Halfway {
     let (y, tail) = (angle.high, angle.low);
-    let square = y * y;
-    // y³ in two parts, the first exact, since most of the error of a sine is that of its cube: y³ = s³ + (y − s)(y² + ys + s²).
-    let s = first_bits(y);
-    let cube = s * s * s;
-    let rest = (y - s) * (square + y * s + s * s);
-    let small = cube * MINUS_SIXTH.1
-        + rest * MINUS_SIXTH.0
-        + y * square * square * polynomial(&SINE, square)
+    // Most of the error of a sine is that of its cube, here in two doubles.
+    let square = Double::product(y, y);
+    let cube = Double::product(y, square.high);
+    let small = (y * square.high * square.high).mul_add(
+        polynomial(&SINE, square.high),
         // The tail counts for its product by the cosine, 1 − y²/2.
-        + tail * (1.0 - 0.5 * square);
-    Double::sum_of_ordered(y, cube * MINUS_SIXTH.0 + small)
+        tail * (-0.5_f64).mul_add(square.high, 1.0),
+    );
+    let small = cube.high.mul_add(MINUS_SIXTH.1, small);
+    let small = y
+        .mul_add(square.low, cube.low)
+        .mul_add(MINUS_SIXTH.0, small);
+    Halfway {
+        most: y,
+        rest: cube.high.mul_add(MINUS_SIXTH.0, small),
+    }
 }
 
 /// The cosine of an angle between −π/4 and π/4.
 #[inline]
-fn cosine(angle: Double) -> Double {
+fn cosine(angle: Double) -> Halfway {
     let (y, tail) = (angle.high, angle.low);
-    let square = y * y;
-    // 1 − y²/2 in two parts, the first exact: y² = s² + (y − s)(y + s).
-    let s = first_bits(y);
-    let most = 1.0 - 0.5 * (s * s);
-    let correction =
-        square * square * polynomial(&COSINE, square) - 0.5 * (y - s) * (y + s) - y * tail;
-    Double::sum_of_ordered(most, correction)
+    // 1 − y²/2, exactly, in three parts: these two, and what the square leaves.
+    let square = Double::product(y, y);
+    let most = Double::sum_of_ordered(1.0, -0.5 * square.high);
+    let small = (-0.5_f64).mul_add(square.low, most.low) - y * tail;
+    Halfway {
+        most: most.high,
+        rest: (square.high * square.high).mul_add(polynomial(&COSINE, square.high), small),
+    }
 }
 
-/// An angle below 1, signs aside, to the nearest 2⁻¹⁷: 17 bits, whose cube is exact.
-#[inline]
-fn first_bits(y: f64) -> f64 {
-    const SHIFT: f64 = 1.5 * (1_u64 << 35) as f64;
-    (y + SHIFT) - SHIFT
+/// The number `most + rest`, `rest` below an eighth of `most`: what a sine is one rounding before its end.
+#[derive(Clone, Copy)]
+struct Halfway {
+    most: f64,
+    rest: f64,
+}
+
+impl Halfway {
+    #[inline]
+    fn round(self) -> f64 {
+        self.most + self.rest
+    }
+
+    #[inline]
+    fn normalized(self) -> Double {
+        Double::sum_of_ordered(self.most, self.rest)
+    }
 }
 
 #[inline]
 fn sine_f32(y: f64) -> f64 {
     let square = y * y;
-    y + y * (square * polynomial(&SINE_F32, square))
+    y.mul_add(square * polynomial(&SINE_F32, square), y)
 }
 
 #[inline]
 fn cosine_f32(y: f64) -> f64 {
     let square = y * y;
-    1.0 - 0.5 * square + square * square * polynomial(&COSINE_F32, square)
+    square.mul_add(square.mul_add(polynomial(&COSINE_F32, square), -0.5), 1.0)
 }
 
 /// `x` less the nearest count of quarter turns, and that count, but for a multiple of four. Not a number for an `x`
@@ -195,12 +213,12 @@ fn reduce(x: f64) -> (i64, Double) {
         return reduce_large(x);
     }
     let (count, quarters) = nearest_whole(x * FRAC_2_PI);
-    // The three products are exact, and so is the first difference: the two numbers are close.
-    let left = x - count * HALF_PI_PARTS[0];
-    let first = Double::sum(left, -(count * HALF_PI_PARTS[1]));
-    let second = Double::sum(first.high, -(count * HALF_PI_PARTS[2]));
-    let low = (second.low + first.low) - count * HALF_PI_PARTS[3];
-    (quarters, Double::sum_of_ordered(second.high, low))
+    // Exact: x and the product are both multiples of 2⁻⁵³, and what is left is below 1.
+    let left = (-count).mul_add(HALF_PI.0, x);
+    let second = Double::product(count, HALF_PI.1);
+    let angle = Double::sum(left, -second.high);
+    let low = (angle.low - second.low) - count * HALF_PI_REST;
+    (quarters, Double::sum_of_ordered(angle.high, low))
 }
 
 /// As [`reduce`], in one double, whose digits are enough for an `f32`'s result.
@@ -215,10 +233,8 @@ fn reduce_f32(x: f32) -> (i64, f64) {
         return (quarters, angle.high);
     }
     let (count, quarters) = nearest_whole(x * FRAC_2_PI);
-    (
-        quarters,
-        (x - count * HALF_PI_PARTS[0]) - count * HALF_PI_REST,
-    )
+    let left = (-count).mul_add(HALF_PI.0, x);
+    (quarters, (-count).mul_add(HALF_PI.1, left))
 }
 
 /// [`reduce`] for an angle of a million and more: its product by 2/π, of which only the bits that say the place within

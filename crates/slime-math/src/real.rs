@@ -54,6 +54,9 @@ pub trait Real:
     /// The number without its sign.
     #[must_use]
     fn abs(self) -> Self;
+    /// `self · factor + term`, rounded once.
+    #[must_use]
+    fn mul_add(self, factor: Self, term: Self) -> Self;
     /// The square root.
     #[must_use]
     fn sqrt(self) -> Self;
@@ -120,6 +123,10 @@ macro_rules! real {
             #[inline]
             fn abs(self) -> Self {
                 self.abs()
+            }
+            #[inline]
+            fn mul_add(self, factor: Self, term: Self) -> Self {
+                self.mul_add(factor, term)
             }
             #[inline]
             fn sqrt(self) -> Self {

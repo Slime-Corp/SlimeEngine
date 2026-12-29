@@ -6,7 +6,7 @@
 use std::f64::consts::{FRAC_PI_2, PI};
 
 use super::double::{
-    Double, below_zero, halves, nearest_whole, only_if, opposite_if, polynomial, power_of_two,
+    Double, below_zero, nearest_whole, only_if, opposite_if, polynomial, power_of_two,
 };
 use super::tables::{ARC_TANGENT, ARC_TANGENT_F32, ARC_TANGENTS, HALF_PI};
 
@@ -87,12 +87,16 @@ pub(super) fn atan2_f32(y: f32, x: f32) -> f32 {
 
 pub(super) fn asin_f32(x: f32) -> f32 {
     let wide = f64::from(x.abs());
-    (eighth_f32(wide, (1.0 - wide * wide).sqrt()) as f32).copysign(x)
+    (eighth_f32(wide, (-wide).mul_add(wide, 1.0).sqrt()) as f32).copysign(x)
 }
 
 pub(super) fn acos_f32(x: f32) -> f32 {
     let wide = f64::from(x.abs());
-    half_turn_f32((1.0 - wide * wide).sqrt(), wide, below_zero(f64::from(x))) as f32
+    half_turn_f32(
+        (-wide).mul_add(wide, 1.0).sqrt(),
+        wide,
+        below_zero(f64::from(x)),
+    ) as f32
 }
 
 /// The angle, from 0 to π, of a point on an axis or infinitely far.
@@ -114,7 +118,7 @@ fn on_an_axis(up: f64, x: f64) -> f64 {
 #[inline]
 fn other_side(x: f64) -> Double {
     let square = Double::product(x, x);
-    let left = Double::sum(1.0, -square.high);
+    let left = Double::sum_of_ordered(1.0, -square.high);
     Double::sum_of_ordered(left.high, left.low - square.low).root()
 }
 
@@ -149,21 +153,18 @@ fn eighth_in_two(up: Double, across: Double) -> Double {
     let (rise, run) = if steep { (across, up) } else { (up, across) };
     let (nearest, k) = nearest_slope(rise.high, run.high);
 
-    // The tangent of the angle left: (rise − k/16 · run) / (run + k/16 · rise), each product exact in two parts.
-    let (run_high, run_low) = halves(run.high);
-    let above = (rise.high - nearest * run_high) - nearest * run_low;
-    let above_rest = rise.low - nearest * run.low;
-    let (rise_high, rise_low) = halves(rise.high);
-    let lifted = nearest * rise.high;
-    let lifted_rest = (nearest * rise_high - lifted) + nearest * rise_low;
-    let below = Double::sum(run.high, lifted);
-    let below_rest = below.low + lifted_rest + (run.low + nearest * rise.low);
+    // The tangent of the angle left: (rise − k/16 · run) / (run + k/16 · rise), the first difference
+    // exact, since its two sides are close.
+    let above = (-nearest).mul_add(run.high, rise.high);
+    let above_rest = (-nearest).mul_add(run.low, rise.low);
+    let lifted = Double::product(nearest, rise.high);
+    let below = Double::sum_of_ordered(run.high, lifted.high);
+    let below_rest = below.low + lifted.low + nearest.mul_add(rise.low, run.low);
     let tangent = above / below.high;
-    let whole = Double::product(tangent, below.high);
-    let rest = ((above - whole.high) - whole.low) + (above_rest - tangent * below_rest);
+    let rest = (-tangent).mul_add(below.high, above) + (-tangent).mul_add(below_rest, above_rest);
 
     let square = tangent * tangent;
-    let bend = tangent * (square * polynomial(&ARC_TANGENT, square)) + rest / below.high;
+    let bend = (tangent * square).mul_add(polynomial(&ARC_TANGENT, square), rest / below.high);
     let (high, low) = ARC_TANGENTS[k];
     let angle = Double::sum_of_ordered(high, tangent);
     let angle = Double::sum_of_ordered(angle.high, angle.low + (low + bend));
@@ -182,10 +183,10 @@ fn eighth_f32(up: f64, across: f64) -> f64 {
     let rise = if up > across { across } else { up };
     let run = if up > across { up } else { across };
     let (nearest, k) = nearest_slope(rise, run);
-    let tangent = (rise - nearest * run) / (run + nearest * rise);
+    let tangent = (-nearest).mul_add(run, rise) / nearest.mul_add(rise, run);
     let square = tangent * tangent;
     let angle =
-        ARC_TANGENTS[k].0 + (tangent + tangent * (square * polynomial(&ARC_TANGENT_F32, square)));
+        ARC_TANGENTS[k].0 + tangent.mul_add(square * polynomial(&ARC_TANGENT_F32, square), tangent);
     only_if(steep, HALF_PI.0) + opposite_if(steep, angle)
 }
 

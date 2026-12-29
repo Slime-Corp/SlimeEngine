@@ -34,7 +34,10 @@ assert_eq!(place.x, 100_001.0);
 
 - **Plain arithmetic.** `+`, `−`, `×`, `÷`, the square root and the roundings to whole numbers are exactly defined by the standard IEEE 754: any
   processor gives the same. The rest is made of them, in an order that Rust does not change.
-- **No multiply and add in one operation** (FMA): it rounds once where two operations round twice, and an `x86-64` processor may lack it.
+- **A multiply and an add in one operation** (FMA, `mul_add`), rounded once, is as exactly defined, and used only where the code writes it: in the
+  functions, sums of products of vectors and of matrices. Not in the product of two rotations: around one axis, one and its inverse give exactly
+  no rotation. [Every processor supported](../../docs/rules/engine/tiers.md#not-built-yet) has it; built
+  for an older one, as the workspace still is, the crate gives the same bits through a slow function.
 - **What is not a number** is the exception: its bits differ between processors, and are not promised.
 - **In a game's rules,** the standard library's `sin`, `powf`, `powi` and the like are each system's, and `f32::min` and `max` leave the sign of a
   zero open: call this crate's.

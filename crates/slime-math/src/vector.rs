@@ -151,11 +151,14 @@ macro_rules! vector {
                 position
             }
 
-            /// The sum of the products of the coordinates: the cosine of the angle between two vectors of length one.
+            /// The sum of the products of the coordinates: the cosine of the angle between two vectors of length one. The products after
+            /// the first are not rounded before their sum: two vectors square to each other may give a little more or less than 0.
             #[inline]
             #[must_use]
             pub fn dot(self, other: Self) -> T {
-                self.x * other.x $(+ self.$next * other.$next)+
+                let sum = self.x * other.x;
+                $(let sum = self.$next.mul_add(other.$next, sum);)+
+                sum
             }
 
             /// The length.
@@ -616,6 +619,16 @@ impl<T: Real> Vector3<T> {
         )
     }
 
+    /// This vector by a number, plus another vector, each coordinate rounded once.
+    #[inline]
+    pub(crate) fn times_plus(self, factor: T, term: Self) -> Self {
+        Self::new(
+            self.x.mul_add(factor, term.x),
+            self.y.mul_add(factor, term.y),
+            self.z.mul_add(factor, term.z),
+        )
+    }
+
     /// The vector with a fourth coordinate.
     #[inline]
     #[must_use]
@@ -640,6 +653,17 @@ impl<T: Real> Vector4<T> {
     pub const Z: Self = Self::new(T::ZERO, T::ZERO, T::ONE, T::ZERO);
     /// Along the axis w.
     pub const W: Self = Self::new(T::ZERO, T::ZERO, T::ZERO, T::ONE);
+
+    /// This vector by a number, plus another vector, each coordinate rounded once.
+    #[inline]
+    pub(crate) fn times_plus(self, factor: T, term: Self) -> Self {
+        Self::new(
+            self.x.mul_add(factor, term.x),
+            self.y.mul_add(factor, term.y),
+            self.z.mul_add(factor, term.z),
+            self.w.mul_add(factor, term.w),
+        )
+    }
 
     /// The vector without its fourth coordinate.
     #[inline]

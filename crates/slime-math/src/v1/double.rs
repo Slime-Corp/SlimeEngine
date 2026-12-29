@@ -1,4 +1,7 @@
 //! Numbers held in two doubles, where one does not keep enough digits.
+//!
+//! `a.mul_add(b, c)` is `a · b + c` rounded once: it gives what a product lost, exactly, in one more operation. Its bits are the same on
+//! every processor; one that lacks it computes it with a slow function.
 
 /// The number `high + low`, `low` being too small to change `high` when the two are added.
 #[derive(Clone, Copy, Debug)]
@@ -39,21 +42,21 @@ impl Double {
         }
     }
 
-    /// `a · b`, exactly, where neither is above 2⁹⁹⁰ and the product is above 2⁻⁹⁶⁰, or zero.
+    /// `a · b`, exactly, where it is in range and above 2⁻⁹⁶⁰, signs aside, or zero.
     #[inline]
     pub(super) fn product(a: f64, b: f64) -> Self {
         let high = a * b;
-        let (a_high, a_low) = halves(a);
-        let (b_high, b_low) = halves(b);
-        let low = a_low * b_low - (((high - a_high * b_high) - a_low * b_high) - a_high * b_low);
-        Self { high, low }
+        Self {
+            high,
+            low: a.mul_add(b, -high),
+        }
     }
 
     /// The product by `other`, exact to some 2⁻¹⁰⁰ of itself, in [`product`](Self::product)'s range.
     #[inline]
     pub(super) fn times(self, other: Self) -> Self {
         let product = Self::product(self.high, other.high);
-        let low = product.low + (self.high * other.low + self.low * other.high);
+        let low = product.low + self.high.mul_add(other.low, self.low * other.high);
         Self::sum_of_ordered(product.high, low)
     }
 
@@ -61,8 +64,8 @@ impl Double {
     #[inline]
     pub(super) fn root(self) -> Self {
         let root = self.high.sqrt();
-        let again = Self::product(root, root);
-        let rest = ((self.high - again.high) - again.low) + self.low;
+        // What the root's square leaves is exact.
+        let rest = (-root).mul_add(root, self.high) + self.low;
         Self::sum_of_ordered(root, rest / (2.0 * root))
     }
 
@@ -84,21 +87,12 @@ impl std::ops::Neg for Double {
     }
 }
 
-/// `a` as a sum of two numbers of 26 bits, whose products are exact.
-#[inline]
-pub(super) fn halves(a: f64) -> (f64, f64) {
-    const SPLITTER: f64 = ((1_u64 << 27) + 1) as f64;
-    let shifted = a * SPLITTER;
-    let high = shifted - (shifted - a);
-    (high, a - high)
-}
-
 /// The sum of `coefficients[n] · xⁿ`.
 #[inline]
 pub(super) fn polynomial<const N: usize>(coefficients: &[f64; N], x: f64) -> f64 {
     let mut sum = coefficients[N - 1];
     for &coefficient in coefficients[..N - 1].iter().rev() {
-        sum = sum * x + coefficient;
+        sum = sum.mul_add(x, coefficient);
     }
     sum
 }
