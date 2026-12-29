@@ -30,12 +30,19 @@ pub(crate) fn run<T>(
 
 /// Has the service of `ending` end once the person or the system ends the server by a signal, as when
 /// its agent leaves: what it started is then stopped. cargo, in a group of its own, hears no Ctrl+C.
-/// A second signal ends the server at once; a game then ends by itself, its standard input closed.
+/// A second signal, half a second or more after the first, ends the server at once, as it does a
+/// game; a game that runs then ends by itself, its standard input closed.
 pub(crate) fn on_a_signal(ending: RunningServiceCancellationToken) -> Result<(), ctrlc::Error> {
     let mut ending = Some(ending);
+    let mut first = Instant::now();
     ctrlc::set_handler(move || match ending.take() {
-        Some(ending) => ending.cancel(),
-        None => std::process::exit(130),
+        Some(ending) => {
+            first = Instant::now();
+            ending.cancel();
+        }
+        // Sooner, it repeats the first: a terminal that closes sends SIGHUP twice.
+        None if first.elapsed() >= Duration::from_millis(500) => std::process::exit(130),
+        None => {}
     })
 }
 
