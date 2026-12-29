@@ -48,8 +48,11 @@ use crate::{arrange, handles};
 use crate::{journal, level, panels, recent};
 
 mod journals;
+mod play_folder;
 
 use journals::{Whose, journal_in, moved};
+use play_folder::make_private;
+pub(crate) use play_folder::write_scenes;
 
 /// Why the editor answers nothing of its level yet.
 const NOT_OPENED: &str = "the editor has not opened its level";
@@ -1389,11 +1392,7 @@ impl Session {
             self.plays
         ));
         self.plays += 1;
-        // The level and the run saved are the person's, where every account of the machine reads.
-        let mut private = fs::DirBuilder::new();
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut private, 0o700);
-        private.create(&directory)?;
+        make_private(&directory)?;
         if let Err(error) = write_scenes(&directory, texts) {
             let _ = fs::remove_dir_all(&directory);
             return Err(error.into());
@@ -2338,23 +2337,6 @@ impl Editing for Session {
         self.journal_page(cursor.as_deref(), *bytes, page, time_up)
             .map(Some)
     }
-}
-
-/// Writes `texts`, the scene files of a level by their asset IDs, into Play's directory, where the
-/// game reads them in place of its cooked ones: every one beside its place first, so that a disk
-/// without room leaves those of before. One that cannot be renamed then leaves some of each, and
-/// the game is not started, nor told.
-pub(crate) fn write_scenes(directory: &Path, texts: Vec<(AssetId, String)>) -> io::Result<()> {
-    let mut beside = Vec::with_capacity(texts.len());
-    for (id, text) in texts {
-        let file = directory.join(format!("{id}.scene"));
-        let part = directory.join(format!("{id}.scene.part"));
-        fs::write(&part, text)?;
-        beside.push((part, file));
-    }
-    beside
-        .into_iter()
-        .try_for_each(|(part, file)| fs::rename(part, file))
 }
 
 /// The files of the level of `editor`, as `world` has it, as the development channel says them.

@@ -21,7 +21,7 @@
 359 crates/slime-editor/src/play.rs drive
 1061 crates/slime-editor/src/proposal.rs
 110 crates/slime-editor/src/proposal_bar.rs build
-2393 crates/slime-editor/src/session.rs
+2375 crates/slime-editor/src/session.rs
 186 crates/slime-editor/src/session.rs answer
 141 crates/slime-editor/src/session.rs follow_play
 151 crates/slime-editor/src/session.rs open
