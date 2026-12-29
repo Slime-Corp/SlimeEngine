@@ -3,6 +3,7 @@
 pub mod v1;
 
 mod affine;
+mod lanes;
 mod matrix;
 mod quaternion;
 mod real;

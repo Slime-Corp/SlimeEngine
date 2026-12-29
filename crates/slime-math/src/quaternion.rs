@@ -3,6 +3,7 @@
 use std::fmt::{self, Display};
 use std::ops::{Add, Mul, Neg, Sub};
 
+use crate::lanes::Four;
 use crate::matrix::Matrix3;
 use crate::real::{Real, write_list};
 use crate::vector::{Vector3, Vector4};
@@ -375,14 +376,17 @@ impl<T: Real> Mul for Quaternion<T> {
 
     #[inline]
     fn mul(self, other: Self) -> Self {
-        let (a, b) = (self, other);
+        let by = |number: T, lanes: T::Four| T::Four::splat(number).times(lanes);
+        let (plus, minus) = (T::ZERO, -T::ZERO);
+        let xyzw = other.to_vec4().lanes();
+        let zwxy = xyzw.halves_swapped();
+        let (yxwz, wzyx) = (xyzw.pairs_swapped(), zwxy.pairs_swapped());
         // Each product rounded alone: those of a turn around an axis by its inverse then cancel, and give exactly no rotation.
-        Self::from_xyzw(
-            a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-        )
+        let sum = by(self.w, xyzw)
+            .plus(by(self.x, wzyx).flipped_by(T::Four::new([plus, minus, plus, minus])))
+            .plus(by(self.y, zwxy).flipped_by(T::Four::new([plus, plus, minus, minus])))
+            .plus(by(self.z, yxwz).flipped_by(T::Four::new([minus, plus, plus, minus])));
+        Self::from_vec4(Vector4::from_lanes(sum))
     }
 }
 

@@ -4,6 +4,7 @@ use std::fmt::{self, Debug, Display};
 use std::iter::Sum;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
+use crate::lanes::Lanes;
 use crate::v1::Number;
 
 /// The type of a coordinate: `f32` or `f64`, no other.
@@ -11,6 +12,7 @@ use crate::v1::Number;
 /// Its methods give the same bits on every system, those of the standard library that do and, for the others, the crate's own.
 pub trait Real:
     Number
+    + Lanes
     + PartialEq
     + PartialOrd
     + Default

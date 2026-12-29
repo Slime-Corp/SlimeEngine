@@ -3,6 +3,7 @@
 use std::fmt::{self, Display};
 use std::ops::Mul;
 
+use crate::lanes::Four;
 use crate::matrix::{Matrix3, Matrix4};
 use crate::quaternion::Quaternion;
 use crate::real::{Real, write_list};
@@ -155,7 +156,7 @@ impl<T: Real> Affine<T> {
     #[inline]
     #[must_use]
     pub fn transform_point3(self, point: Vector3<T>) -> Vector3<T> {
-        self.matrix3 * point + self.translation
+        Vector3::from_lanes(self.matrix3.turned(point).plus(self.translation.lanes()))
     }
 
     /// What a direction becomes, which is not moved.

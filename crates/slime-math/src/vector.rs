@@ -6,6 +6,7 @@ use std::ops::{
     Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Neg, Not, Sub, SubAssign,
 };
 
+use crate::lanes::Four;
 use crate::real::{Real, write_list};
 use crate::{atan2, sin_cos};
 
@@ -619,14 +620,16 @@ impl<T: Real> Vector3<T> {
         )
     }
 
-    /// This vector by a number, plus another vector, each coordinate rounded once.
+    /// The coordinates, to be computed at once, and a fourth that nothing reads.
     #[inline]
-    pub(crate) fn times_plus(self, factor: T, term: Self) -> Self {
-        Self::new(
-            self.x.mul_add(factor, term.x),
-            self.y.mul_add(factor, term.y),
-            self.z.mul_add(factor, term.z),
-        )
+    pub(crate) fn lanes(self) -> T::Four {
+        self.extend(T::ZERO).lanes()
+    }
+
+    /// The first three numbers of the four.
+    #[inline]
+    pub(crate) fn from_lanes(lanes: T::Four) -> Self {
+        Vector4::from_lanes(lanes).truncate()
     }
 
     /// The vector with a fourth coordinate.
@@ -654,15 +657,16 @@ impl<T: Real> Vector4<T> {
     /// Along the axis w.
     pub const W: Self = Self::new(T::ZERO, T::ZERO, T::ZERO, T::ONE);
 
-    /// This vector by a number, plus another vector, each coordinate rounded once.
+    /// The coordinates, to be computed at once.
     #[inline]
-    pub(crate) fn times_plus(self, factor: T, term: Self) -> Self {
-        Self::new(
-            self.x.mul_add(factor, term.x),
-            self.y.mul_add(factor, term.y),
-            self.z.mul_add(factor, term.z),
-            self.w.mul_add(factor, term.w),
-        )
+    pub(crate) fn lanes(self) -> T::Four {
+        T::Four::new(self.to_array())
+    }
+
+    /// The four numbers, as coordinates.
+    #[inline]
+    pub(crate) fn from_lanes(lanes: T::Four) -> Self {
+        Self::from_array(lanes.to_array())
     }
 
     /// The vector without its fourth coordinate.

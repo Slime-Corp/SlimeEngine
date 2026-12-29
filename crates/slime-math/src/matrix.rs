@@ -3,6 +3,7 @@
 use std::fmt::{self, Display};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
+use crate::lanes::Four;
 use crate::quaternion::{EulerRot, Quaternion};
 use crate::real::{Real, write_list};
 use crate::vector::{Vector3, Vector4};
@@ -141,6 +142,17 @@ impl<T: Real> Matrix3<T> {
     #[must_use]
     pub fn abs(self) -> Self {
         Self::from_cols(self.x_axis.abs(), self.y_axis.abs(), self.z_axis.abs())
+    }
+
+    /// The sum of the columns, each by a coordinate of `vector`.
+    #[inline]
+    pub(crate) fn turned(self, vector: Vector3<T>) -> T::Four {
+        let columns = [
+            self.x_axis.lanes(),
+            self.y_axis.lanes(),
+            self.z_axis.lanes(),
+        ];
+        columns_by(columns, vector)
     }
 
     /// Whether every number is finite.
@@ -388,16 +400,26 @@ impl<T: Real> Matrix4<T> {
     #[inline]
     #[must_use]
     pub fn transform_point3(self, point: Vector3<T>) -> Vector3<T> {
-        self.transform_vector3(point) + self.w_axis.truncate()
+        let moved = self.turned(point).plus(self.w_axis.lanes());
+        Vector3::from_lanes(moved)
     }
 
     /// What the matrix, a transform without projection, makes of a direction, which it does not move.
     #[inline]
     #[must_use]
     pub fn transform_vector3(self, vector: Vector3<T>) -> Vector3<T> {
-        let sum = self.x_axis.truncate() * vector.x;
-        let sum = self.y_axis.truncate().times_plus(vector.y, sum);
-        self.z_axis.truncate().times_plus(vector.z, sum)
+        Vector3::from_lanes(self.turned(vector))
+    }
+
+    /// The sum of the first three columns, each by a coordinate of `vector`.
+    #[inline]
+    fn turned(self, vector: Vector3<T>) -> T::Four {
+        let columns = [
+            self.x_axis.lanes(),
+            self.y_axis.lanes(),
+            self.z_axis.lanes(),
+        ];
+        columns_by(columns, vector)
     }
 
     /// Where the matrix, a projection, brings a point, once divided by the fourth coordinate.
@@ -427,6 +449,15 @@ impl<T: Real> Matrix4<T> {
             && self.z_axis.abs_diff_eq(other.z_axis, most)
             && self.w_axis.abs_diff_eq(other.w_axis, most)
     }
+}
+
+/// The sum of three columns, each by a coordinate of `vector`: what every product by a matrix begins with, in the same order, on which its
+/// last bits depend.
+#[inline]
+fn columns_by<T: Real>([x, y, z]: [T::Four; 3], vector: Vector3<T>) -> T::Four {
+    let sum = x.times(T::Four::splat(vector.x));
+    let sum = y.times_plus(T::Four::splat(vector.y), sum);
+    z.times_plus(T::Four::splat(vector.z), sum)
 }
 
 /// The determinants of the pairs of columns of two rows, each named by its columns.
@@ -493,9 +524,7 @@ impl<T: Real> Mul<Vector3<T>> for Matrix3<T> {
 
     #[inline]
     fn mul(self, vector: Vector3<T>) -> Vector3<T> {
-        let sum = self.x_axis * vector.x;
-        let sum = self.y_axis.times_plus(vector.y, sum);
-        self.z_axis.times_plus(vector.z, sum)
+        Vector3::from_lanes(self.turned(vector))
     }
 }
 
@@ -504,10 +533,8 @@ impl<T: Real> Mul<Vector4<T>> for Matrix4<T> {
 
     #[inline]
     fn mul(self, vector: Vector4<T>) -> Vector4<T> {
-        let sum = self.x_axis * vector.x;
-        let sum = self.y_axis.times_plus(vector.y, sum);
-        let sum = self.z_axis.times_plus(vector.z, sum);
-        self.w_axis.times_plus(vector.w, sum)
+        let sum = self.turned(vector.truncate());
+        Vector4::from_lanes((self.w_axis.lanes()).times_plus(T::Four::splat(vector.w), sum))
     }
 }
 

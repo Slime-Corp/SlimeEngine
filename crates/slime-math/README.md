@@ -38,6 +38,10 @@ assert_eq!(place.x, 100_001.0);
   functions, sums of products of vectors and of matrices. Not in the product of two rotations: around one axis, one and its inverse give exactly
   no rotation. [Every processor supported](../../docs/rules/engine/tiers.md#not-built-yet) has it; built
   for an older one, as the workspace still is, the crate gives the same bits through a slow function.
+- **Four numbers at once.** Products by matrices, of transforms and of rotations use vector instructions of `x86-64`, AVX2 and FMA, where the crate is
+  built for them: each does to every number what plain arithmetic does to one, in the same order. Elsewhere, on ARM or an older processor, the same code
+  computes the numbers one after the other. This is the crate's only `unsafe` code, all of it in `src/lanes.rs`, and the types keep the size and the
+  alignment of their numbers.
 - **What is not a number** is the exception: its bits differ between processors, and are not promised.
 - **In a game's rules,** the standard library's `sin`, `powf`, `powi` and the like are each system's, and `f32::min` and `max` leave the sign of a
   zero open: call this crate's.
@@ -51,7 +55,14 @@ assert_eq!(place.x, 100_001.0);
 | `tests/matrices.rs` | Matrices and transforms, number by number, against the plain formulas | every run |
 | `tests/special.rs` | Zeros, infinities, what is not a number, the smallest and the largest | every run |
 | `tests/algebra.rs` | The laws of geometry, and examples | every run |
+| the tests of `src/lanes.rs` | Each operation on four numbers against the same on each alone, zeros, infinities and what is not a number included. CI runs them without the vector instructions until the workspace is built for the oldest processor supported | every run |
 | `tests/golden.rs` | The hash of the results, the same on Linux and Windows, in debug and release builds | every run, both builds in CI |
+
+To run them with the vector instructions, inside `nix develop`, which gives flags of its own that only `RUSTFLAGS` replaces:
+
+```sh
+RUSTFLAGS="-C target-cpu=x86-64-v3" cargo test -p slime-math --target-dir target/x86-64-v3
+```
 
 `tools/tables.py` computes the constants of the functions from their definitions and writes `src/v1/tables.rs`; `tools/reference.py` writes the
 exact results, and as many more as asked. They need Python alone. No code nor table comes from another library: the methods are known
@@ -69,4 +80,5 @@ None: the standard library alone, at the bottom of the workspace, so that every 
 
 - Depend on any crate, of the engine's or not.
 - Call the standard library's functions whose result a system may choose, those above.
+- Hold `unsafe` code outside `src/lanes.rs`.
 - Move a bit of a version's results once something kept rests on them: `v1`'s documentation says how one changes then.
