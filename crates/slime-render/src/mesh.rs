@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use glam::Vec3;
 use slime_gfx::{
     GfxError, Gpu, IndexBuffer, UploadRank, UploadTarget, Uploader, VertexAttribute, VertexBuffer,
     VertexFormat, VertexLayout,
 };
+use slime_math::Vec3;
 
 use crate::bytes::push_f32s;
 use crate::error::RenderError;

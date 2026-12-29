@@ -46,7 +46,7 @@ use std::time::Duration;
 use cooked::sample;
 use sample_scene::{BLOOM, Bounds, EXPOSURE, SCENE, SKY};
 use slime_gfx::{Gpu, Image, RenderTarget, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3, Vec2};
+use slime_math::{DAffine3, DVec3, Vec2};
 use slime_render::{AssetCache, Camera, Light, RenderStats, Renderer, View, ViewDraw, Viewport};
 use slime_world::{
     Entity, Hidden, Meshes, PersistentId, ResolvedScene, SceneLibrary, Transform, World,

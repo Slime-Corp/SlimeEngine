@@ -30,6 +30,7 @@ slime-devui.workspace = true
 # The window's drawing: the GPU, the renderer of the viewports, and the window's events (ADR-0156);
 # the interface is drawn through slime-app's bridge to uwui (ADR-0244).
 slime-gfx.workspace = true
+slime-math.workspace = true
 slime-platform.workspace = true
 slime-render.workspace = true
 # The values that commands carry, and the comments of a level kept when it is written (ADR-0134).

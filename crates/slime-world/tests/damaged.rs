@@ -8,8 +8,8 @@ mod damage;
 use std::collections::BTreeMap;
 
 use damage::damage;
-use glam::{DVec3, Mat4};
 use slime_assets::{AssetId, CookedScene, SceneNode};
+use slime_math::{DVec3, Mat4};
 use slime_reflect::Reflect;
 use slime_world::{
     Component, Entity, Hidden, Name, ResolvedScene, SceneLibrary, Transform, Unsaved, World,

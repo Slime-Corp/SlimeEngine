@@ -45,7 +45,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::slice;
 
-use glam::Vec3;
 use gltf::Semantic;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::khr_lights_punctual::Kind;
@@ -54,6 +53,7 @@ use slime_assets::{
     AssetId, CookedMaterial, CookedMesh, CookedScene, LightKind, MaterialTexture, SceneLight,
     SceneNode, TextureFilter, TextureSampler, TextureWrap,
 };
+use slime_math::Vec3;
 use slime_reflect::Registry;
 use slime_serialize::{Document, Mode};
 

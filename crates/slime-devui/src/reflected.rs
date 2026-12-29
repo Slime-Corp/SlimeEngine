@@ -3,8 +3,8 @@
 //! tooltip, and the values that an option or a variant starts at
 //! (`docs/adr/0152-the-dev-overlay-on-the-engines-interface.md`).
 
+use slime_math::{EulerRot, Quat};
 use slime_reflect::{Kind, Path, Range, Reflect, Registry, Value, VariantInfo};
-use slime_world::glam::{EulerRot, Quat};
 use slime_world::{Entity, Name, World};
 
 /// The types whose values are edited whole, on one line: their parts are numbers that mean little
@@ -179,7 +179,7 @@ pub(crate) fn initial(registry: &Registry, ty: &str, range: Option<Range>) -> Op
 pub(crate) mod tests {
     use slime_assets::{AssetId, Extra};
     use slime_color::LinearColor;
-    use slime_world::glam::{DVec3, Vec3};
+    use slime_math::{DVec3, Vec3};
     use slime_world::{Component, Extras, Hidden, Light, Meshes, Transform};
 
     use super::*;

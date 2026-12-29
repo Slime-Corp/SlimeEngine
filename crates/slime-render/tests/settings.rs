@@ -8,7 +8,7 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{FloatImage, Gpu, RenderTarget, TextureFormat};
-use slime_render::glam::{DAffine3, DQuat, DVec3, Vec3};
+use slime_math::{DAffine3, DQuat, DVec3, Vec3};
 use slime_render::{
     Camera, DebugMode, DirectionalLight, Environment, Instance, Light, Material, MaterialData,
     Mesh, MeshData, RESIZE_DELAY, RenderStats, Renderer, Scene, Sky, SpotLight, View, ViewDraw,

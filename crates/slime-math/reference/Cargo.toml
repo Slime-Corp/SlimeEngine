@@ -1,7 +1,6 @@
 # slime-math beside glam, the library whose place it takes: a workspace apart, with a lockfile of its own, so that no crate of the
 # engine's sees glam through it (docs/rules/engine/independence.md#the-proof).
 [workspace]
-members = ["glam"]
 
 [package]
 name = "slime-math-reference"

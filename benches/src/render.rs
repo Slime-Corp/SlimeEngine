@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use slime_app::{InterfaceImage, InterfaceRenderer};
 use slime_color::LinearColor;
 use slime_gfx::{GfxError, Gpu, RenderTarget, Texture, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3, Vec3};
+use slime_math::{DAffine3, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData, MeshData,
     RenderStats, Renderer, Scene, ShaderSources, Sky, ViewDraw,

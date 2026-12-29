@@ -1,6 +1,6 @@
 //! Transforms: where an entity is relative to its parent, and in the world.
 
-use glam::{DAffine3, DMat3, DQuat, DVec3, Quat, Vec3};
+use slime_math::{DAffine3, DMat3, DQuat, DVec3, Quat, Vec3};
 
 use slime_reflect::Reflect;
 
@@ -225,10 +225,8 @@ pub(crate) fn split(matrix: DAffine3, has_children: bool) -> (Transform, bool) {
     }
 }
 
-/// A matrix's scale, rotation and translation, a mirror carried by the scale's `x`, as glam's
-/// `DAffine3::to_scale_rotation_translation` gives them, but for any matrix: glam's assertions
-/// refuse one that flattens an axis, and a shear makes its rotation a quaternion that is not a
-/// unit one. Here the rotation's axes follow the matrix's axes that are not flattened, in order,
+/// A matrix's scale, rotation and translation, a mirror carried by the scale's `x`, for
+/// any matrix, one that flattens an axis or shears too. The rotation's axes follow the matrix's axes that are not flattened, in order,
 /// each made square to those before it, and the flattened ones are completed from them.
 fn decompose(matrix: DAffine3) -> (DVec3, DQuat, DVec3) {
     let columns = [
@@ -264,7 +262,7 @@ fn decompose(matrix: DAffine3) -> (DVec3, DQuat, DVec3) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::{DMat4, EulerRot};
+    use slime_math::{DMat4, EulerRot};
 
     fn close(a: DAffine3, b: DAffine3) -> bool {
         a.to_cols_array()

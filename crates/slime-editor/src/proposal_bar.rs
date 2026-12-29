@@ -6,7 +6,7 @@
 //! and none of its buttons takes a click in the half second after what it answers changed
 //! ([`Element::guarded`]).
 
-use slime_render::glam::DVec3;
+use slime_math::DVec3;
 use slime_world::{Entity, World};
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, FieldValue};

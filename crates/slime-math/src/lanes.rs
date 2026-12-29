@@ -119,7 +119,7 @@ mod instructions {
 
             #[expect(
                 unsafe_code,
-                reason = "vector instructions are unsafe to call, and without them the renderer works up to a fifth longer than on glam"
+                reason = "vector instructions are unsafe to call, and without them the renderer works up to a fifth longer"
             )]
             impl Four<$number> for x86::$register {
                 #[inline]

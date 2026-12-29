@@ -10,7 +10,7 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{FloatImage, Gpu, TextureFormat};
-use slime_render::glam::{DAffine3, DQuat, DVec3, Vec3};
+use slime_math::{DAffine3, DQuat, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Instance, Light, MaterialData, MeshData, PointLight, Renderer, Scene,
     ViewDraw,
@@ -50,7 +50,7 @@ fn draw(offset: DVec3) -> FloatImage {
     let floor = DAffine3::from_rotation_x(-std::f64::consts::FRAC_PI_2);
     let leaning = DAffine3::from_scale_rotation_translation(
         DVec3::splat(0.06),
-        DQuat::from_euler(slime_render::glam::EulerRot::XYZ, -1.1, 0.4, 0.2),
+        DQuat::from_euler(slime_math::EulerRot::XYZ, -1.1, 0.4, 0.2),
         DVec3::new(0.015_625, 0.031_25, -0.007_812_5),
     );
     let instances = [

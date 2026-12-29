@@ -945,7 +945,7 @@ mod tests {
                 world.insert(entity, Name(format!("entity {index}")));
                 world.insert(
                     entity,
-                    Transform::from_translation(glam::DVec3::new(f64::from(index), 0.0, 0.0)),
+                    Transform::from_translation(slime_math::DVec3::new(f64::from(index), 0.0, 0.0)),
                 );
                 entity
             })

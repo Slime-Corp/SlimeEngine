@@ -3,7 +3,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use glam::Vec3;
+use slime_math::Vec3;
 
 use crate::mesh::MeshData;
 
@@ -16,7 +16,7 @@ impl MeshData {
     ///
     /// ```
     /// use slime_render::MeshData;
-    /// use slime_render::glam::{Mat4, Vec3};
+    /// use slime_math::{Mat4, Vec3};
     ///
     /// let cube = MeshData::cube();
     /// assert_eq!(cube.indices.len() / 3, 12);
@@ -124,7 +124,7 @@ impl MeshData {
     ///
     /// ```
     /// use slime_render::MeshData;
-    /// use slime_render::glam::{Mat4, Vec3};
+    /// use slime_math::{Mat4, Vec3};
     ///
     /// let square = MeshData::square();
     /// // A floor 10 m on a side, facing +y.
@@ -158,7 +158,7 @@ mod tests {
     /// the image, where v shrinks, as `MeshData::tangents` asks.
     fn check_winding_and_tangents(data: &MeshData) {
         let at = |index: u32| Vec3::from(data.positions[index as usize]);
-        let uv = |index: u32| glam::Vec2::from(data.uvs[index as usize]);
+        let uv = |index: u32| slime_math::Vec2::from(data.uvs[index as usize]);
         for triangle in data.indices.chunks(3) {
             let [a, b, c] = [triangle[0], triangle[1], triangle[2]];
             let face = (at(b) - at(a)).cross(at(c) - at(a));

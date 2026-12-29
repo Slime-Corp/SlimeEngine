@@ -21,6 +21,7 @@ slime-channel.workspace = true
 # Cooks the examples' sample, whose meshes the world's benchmarks place.
 slime-cook.workspace = true
 slime-gfx.workspace = true
+slime-math.workspace = true
 slime-render.workspace = true
 # The dev overlay's world panel on the engine's interface (ADR-0152).
 slime-devui.workspace = true

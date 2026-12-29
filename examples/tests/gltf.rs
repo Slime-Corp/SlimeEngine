@@ -45,7 +45,7 @@ use cooked::{directory, sample};
 use gltf::json::Value;
 use slime_assets::{AssetId, CookedAssets, CookedScene};
 use slime_gfx::{Gpu, Image, TextureFormat};
-use slime_render::glam::{DMat4, Mat4, Quat, Vec3};
+use slime_math::{DMat4, Mat4, Quat, Vec3};
 
 use sample_scene::{BLOOM, EXPOSURE, SCENE, SampleScene};
 use slime_render::Renderer;

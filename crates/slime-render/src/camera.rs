@@ -1,6 +1,8 @@
 //! The camera: where the scene is seen from, and how it is projected.
 
-use glam::{DMat4, DVec3, Mat4, Vec2, Vec3, Vec4};
+use std::f32::consts::PI;
+
+use slime_math::{DMat4, DVec3, Mat4, Vec2, Vec3, Vec4};
 
 /// How a camera projects what it sees onto its image (ADR-0111).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,11 +70,6 @@ impl Default for ImagePart {
 /// orthographic ([`Projection`]), drawing its whole image or a part of it ([`ImagePart`]).
 ///
 /// World space is right-handed with +Y up, as in glTF; the camera looks down its own −Z axis.
-///
-/// A camera that [`view`](Self::view) or [`projection`](Self::projection) says draws nothing can
-/// panic inside glam instead when glam's assertions are on: its `glam-assert` feature, or
-/// `debug-glam-assert` in a debug build. A game that enables either on the glam it shares with
-/// the engine, the version [`crate::glam`] re-exports, enables it in the engine too.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     /// Where the camera is, in world space, in metres: `f64`, as positions in the world are
@@ -113,23 +110,33 @@ impl Default for Camera {
 impl Camera {
     /// The view matrix: from world space to the camera's space, in `f64`, as world positions are.
     /// A `target` at `eye`, or so near it that the square of their distance rounds to zero, or an
-    /// `up` that is zero, parallel to the viewing direction or of an extreme length (see
-    /// [`up`](Self::up)), gives a matrix that is not finite and draws nothing.
-    ///
-    /// # Panics
-    ///
-    /// Inside glam, for those cameras, when glam's assertions are on (see [`Camera`]).
+    /// `up` that is zero or parallel to the viewing direction, gives a matrix that is not finite
+    /// and draws nothing.
     pub fn view(&self) -> DMat4 {
-        // glam asks for an `up` of length one, and asserts it when its assertions are on.
-        glam::dcamera::rh::view::look_at_mat4(self.eye, self.target, self.up.as_dvec3().normalize())
+        self.view_with_eye_at(self.eye)
     }
 
     /// The view matrix from world space moved by −[`eye`](Self::eye), the space in which the
-    /// renderer draws (ADR-0048): the rotation of [`view`](Self::view) alone. The direction from
-    /// the eye to the target is computed in `f64`, so that a camera far from the origin keeps it.
+    /// renderer draws (ADR-0048): the rotation of [`view`](Self::view) alone, computed in `f64`, so
+    /// that a camera far from the origin, or from its target, keeps it.
     pub(crate) fn view_from_eye(&self) -> Mat4 {
-        let direction = (self.target - self.eye).as_vec3();
-        glam::camera::rh::view::look_at_mat4(Vec3::ZERO, direction, self.up.normalize())
+        self.view_with_eye_at(DVec3::ZERO).as_mat4()
+    }
+
+    /// The view matrix of a camera at `eye` that looks where this one does, not finite where this
+    /// one looks nowhere.
+    fn view_with_eye_at(&self, eye: DVec3) -> DMat4 {
+        let axes = || {
+            let direction = (self.target - self.eye).try_normalize()?;
+            let up = self.up.as_dvec3().try_normalize()?;
+            // Parallel, they leave no direction for the image's right.
+            direction.cross(up).try_normalize()?;
+            Some((direction, up))
+        };
+        axes().map_or(
+            DMat4::from_cols_array(&[f64::NAN; 16]),
+            |(direction, up)| DMat4::look_to(eye, direction, up),
+        )
     }
 
     /// The aspect of the camera's whole image when its [`part`](Self::part) is drawn into an output
@@ -146,26 +153,22 @@ impl Camera {
     /// keep about the same relative precision at every distance. Orthographic, it falls linearly
     /// from 1 at `near` to 0 at the projection's `far`. The whole image's projection is moved and
     /// scaled so that the part fills clip space: parts drawn side by side make the whole image. A
-    /// field of view outside (0, π), a height or a part of no size, a `near` that is not positive
-    /// or a `far` not beyond it gives a matrix that draws nothing usable.
-    ///
-    /// # Panics
-    ///
-    /// Inside glam, when glam's assertions are on (see [`Camera`]): in perspective, for a field of
-    /// view outside (0, π), a `near` that is not positive, or an `aspect` of zero; orthographic,
-    /// for a height or an `aspect` of zero, or a `far` equal to `near`.
+    /// field of view outside (0, π), a height, a part or an `aspect` of no size, a `near` that is
+    /// not positive or a `far` not beyond it gives a matrix that draws nothing usable.
     pub fn projection(&self, aspect: f32) -> Mat4 {
         let aspect = self.whole_aspect(aspect);
         let whole = match self.projection {
-            Projection::Perspective { fov_y } => {
-                glam::camera::rh::proj::directx::perspective_infinite_reverse(
-                    fov_y, aspect, self.near,
-                )
+            Projection::Perspective { fov_y }
+                if fov_y > 0.0 && fov_y < PI && aspect > 0.0 && self.near > 0.0 =>
+            {
+                Mat4::perspective_infinite_reverse(fov_y, aspect, self.near)
             }
-            Projection::Orthographic { height, far } => {
+            Projection::Orthographic { height, far }
+                if height * aspect != 0.0 && far != self.near =>
+            {
                 let (half_height, half_width) = (height / 2.0, height / 2.0 * aspect);
                 // Its far and near planes given in each other's place: depth reversed.
-                glam::camera::rh::proj::directx::orthographic(
+                Mat4::orthographic(
                     -half_width,
                     half_width,
                     -half_height,
@@ -174,6 +177,7 @@ impl Camera {
                     self.near,
                 )
             }
+            _ => Mat4::from_cols_array(&[f32::NAN; 16]),
         };
         // The part's center and size in clip space, +Y up where the part's y runs down.
         let ImagePart {
@@ -195,10 +199,6 @@ impl Camera {
 
     /// The projection times the view: from world space to clip space, in `f64` as
     /// [`view`](Self::view) is.
-    ///
-    /// # Panics
-    ///
-    /// As [`view`](Self::view) and [`projection`](Self::projection) do.
     pub fn view_projection(&self, aspect: f32) -> DMat4 {
         self.projection(aspect).as_dmat4() * self.view()
     }
@@ -210,10 +210,6 @@ impl Camera {
     /// direction, in world space: what picking by the CPU casts (ADR-0130). In perspective, every
     /// ray starts near the eye; orthographic, they run side by side along the camera's axis. A
     /// camera whose matrices draw nothing usable gives a ray that is not finite.
-    ///
-    /// # Panics
-    ///
-    /// As [`projection`](Self::projection) does.
     #[must_use]
     pub fn ray(&self, aspect: f32, point: Vec2) -> (DVec3, DVec3) {
         // Relative to the eye, as the renderer draws (ADR-0048); depth reversed, the near plane at
@@ -224,7 +220,9 @@ impl Camera {
         let farther = inverse.project_point3(on_screen.extend(0.5));
         (
             self.eye + near.as_dvec3(),
-            (farther - near).as_dvec3().normalize(),
+            (farther - near)
+                .as_dvec3()
+                .normalize_or(DVec3::splat(f64::NAN)),
         )
     }
 
@@ -422,19 +420,85 @@ mod tests {
         assert!(up.y > 0.0 && up.x.abs() < 1e-6, "{up}");
     }
 
-    /// glam's `look_at_mat4` asks for an `up` of length one and asserts it when glam's assertions
-    /// are on; with them off, it ignores the length. This test can therefore fail only with them
-    /// on, as in `cargo test -p slime-render --features glam/debug-glam-assert`, which
-    /// `scripts/check.sh` runs.
     #[test]
     fn the_length_of_up_does_not_change_the_view() {
         let unit = Camera::default().view();
-        for length in [2.0, 1e-3] {
+        for length in [2.0, 1e-3, 1e-30, 1e30] {
             let camera = Camera {
                 up: Vec3::Y * length,
                 ..Camera::default()
             };
             assert!(camera.view().abs_diff_eq(unit, 1e-6), "length {length}");
+        }
+    }
+
+    /// The renderer's view keeps the direction of a target whose distance has a square beyond `f32`.
+    #[test]
+    fn a_camera_looks_at_a_target_however_far() {
+        let at = |distance: f64| Camera {
+            target: DVec3::new(3.0, 4.0, -12.0) * distance,
+            eye: DVec3::ZERO,
+            ..Camera::default()
+        };
+        let near = at(1.0).view_from_eye();
+        for distance in [1e18, 1e25, 1e100] {
+            let far = at(distance).view_from_eye();
+            assert!(far.abs_diff_eq(near, 1e-6), "{distance}: {far}");
+        }
+    }
+
+    /// Cameras that a game's or a tool's data may hold: they draw nothing, and stop nothing.
+    #[test]
+    fn a_camera_that_looks_nowhere_has_matrices_that_are_not_finite() {
+        let good = Camera::default();
+        let nowhere = [
+            Camera {
+                target: good.eye,
+                ..good
+            },
+            Camera {
+                eye: DVec3::splat(f64::NAN),
+                ..good
+            },
+            Camera {
+                up: Vec3::ZERO,
+                ..good
+            },
+            Camera {
+                up: Vec3::Z,
+                ..good
+            },
+        ];
+        for camera in nowhere {
+            assert!(!camera.view().is_finite(), "{camera:?}");
+            assert!(!camera.view_from_eye().is_finite(), "{camera:?}");
+            let (_, along) = camera.ray(1.0, Vec2::splat(0.5));
+            assert!(!along.is_finite(), "{camera:?}");
+        }
+        let perspective = |fov_y, near| Camera {
+            projection: Projection::Perspective { fov_y },
+            near,
+            ..good
+        };
+        let orthographic = |height, far| Camera {
+            projection: Projection::Orthographic { height, far },
+            ..good
+        };
+        for (camera, aspect) in [
+            (perspective(0.0, 0.1), 1.0),
+            (perspective(PI, 0.1), 1.0),
+            (perspective(f32::NAN, 0.1), 1.0),
+            (perspective(1.0, 0.0), 1.0),
+            (perspective(1.0, -1.0), 1.0),
+            (good, 0.0),
+            (good, f32::NAN),
+            (orthographic(0.0, 9.0), 1.0),
+            (orthographic(4.0, 9.0), 0.0),
+            (orthographic(4.0, good.near), 1.0),
+        ] {
+            assert!(!camera.projection(aspect).is_finite(), "{camera:?}");
+            let (_, along) = camera.ray(aspect, Vec2::splat(0.5));
+            assert!(!along.is_finite(), "{camera:?}");
         }
     }
 

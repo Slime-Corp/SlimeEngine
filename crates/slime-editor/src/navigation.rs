@@ -7,8 +7,8 @@
 
 use std::time::{Duration, Instant};
 
+use slime_math::DVec3;
 use slime_platform::{KeyCode, MouseButton};
-use slime_render::glam::DVec3;
 use slime_render::{Camera, Projection};
 
 use crate::picking::DRAG;

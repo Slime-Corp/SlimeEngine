@@ -20,7 +20,7 @@ use std::time::Duration;
 use settled::draw_settled;
 use slime_color::LinearColor;
 use slime_gfx::{Gpu, Image, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3, Mat4, Vec3, Vec4};
+use slime_math::{DAffine3, DVec3, Mat4, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData, Mesh, MeshData,
     RenderStats, Renderer, Scene, Sky, View,
@@ -333,9 +333,8 @@ fn instances_beyond_the_first_size_of_the_values_buffer_are_drawn_where_they_are
     );
     // A hundred instances, more than the 64 that the buffer of their values starts with: all but
     // the last are flattened to a point, so the center is lit only if the last one, whose values
-    // are in the grown buffer, gets its own transform. Built column by column: `Mat4::from_scale`
-    // asserts, when glam's assertions are on, that the scale is not zero.
-    let point = Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::W);
+    // are in the grown buffer, gets its own transform.
+    let point = Mat4::from_scale(Vec3::ZERO);
     let mut transforms = vec![point; 99];
     transforms.push(Mat4::IDENTITY);
     let (red, stats) = setup.center_of(&transforms, (SIZE, SIZE));

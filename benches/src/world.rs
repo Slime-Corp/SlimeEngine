@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use slime_assets::{AssetId, CookedScene, SceneNode};
 use slime_color::LinearColor;
-use slime_render::glam::{DVec3, Mat4, Quat, Vec3};
+use slime_math::{DVec3, Mat4, Quat, Vec3};
 use slime_render::{AssetCache, Renderer};
 use slime_world::{
     Command, Entity, Light, Meshes, Name, PersistentId, ResolvedScene, SceneLibrary, Transform,

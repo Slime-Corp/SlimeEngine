@@ -36,7 +36,7 @@ attributes.
 ## Where types are described and registered
 
 - **A type is described in the crate that defines it.** `slime-reflect` describes by hand the standard library's types
-  that the engine uses, glam's, and [the engine's colour](colour.md); it depends on glam, `slime-color` and its derive,
+  that the engine uses, `slime-math`'s, and [the engine's colour](colour.md); it depends on `slime-math`, `slime-color` and its derive,
   nothing else. ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
   [ADR-0241](../../adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md))
 - **A program registers its types itself:** no code runs before `main` to do it. Registering a type registers those of

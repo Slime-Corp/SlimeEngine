@@ -17,7 +17,7 @@ use slime_gfx::{
     Filter, FloatImage, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
     RenderTarget, SamplerDescriptor, ShaderStages, TextureFormat,
 };
-use slime_render::glam::{DAffine3, DQuat, DVec3, Vec3};
+use slime_math::{DAffine3, DQuat, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, ImagePart, Instance, Light, Material, MaterialData,
     Mesh, MeshData, Projection, Renderer, Scene, Sky, SpotLight, View, ViewDraw, Viewport,

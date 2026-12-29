@@ -18,7 +18,7 @@ use slime_app::AppError;
 use slime_assets::{AssetId, AssetKind, CookedAssets};
 use slime_color::LinearColor;
 use slime_gfx::{Gpu, RenderTarget, TextureFormat};
-use slime_render::glam::Vec3;
+use slime_math::Vec3;
 use slime_render::{
     AssetCache, AssetHandle, CacheReport, Camera, MaterialValues, Priority, RenderError,
     RenderStats, Renderer, Scene, ShaderSources, Sky, ViewDraw, ViewSettings,
@@ -524,7 +524,7 @@ mod tests {
         world.insert(fire, Flickers { intensity: 20.0 });
         let drawn = |intensity| {
             slime_render::Light::Point(slime_render::PointLight {
-                position: slime_render::glam::DVec3::ZERO,
+                position: slime_math::DVec3::ZERO,
                 color: LinearColor::WHITE,
                 intensity,
                 range: None,

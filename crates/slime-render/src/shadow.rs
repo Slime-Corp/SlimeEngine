@@ -3,10 +3,8 @@
 //! ADR-0064); and those of spot lights, the tiles of their atlas and what each sees
 //! (ADR-0058, ADR-0061).
 
-use glam::camera::rh::proj::directx::{orthographic, perspective_infinite_reverse};
-use glam::camera::rh::view::look_to_mat4;
-use glam::{DMat4, DVec3, DVec4, Mat3, Mat4, Vec3};
 use slime_gfx::DepthBias;
+use slime_math::{DMat4, DVec3, DVec4, Mat3, Mat4, Vec3};
 
 use crate::camera::{Camera, Projection};
 use crate::light::{MAX_LIGHTS, SpotLight, unit};
@@ -107,7 +105,7 @@ impl CascadeView {
             return None;
         }
         let texel = 2.0 * radius / f64::from(CASCADE_SIZE);
-        // The light's axes as glam's views have them: x and y across the light, z against it.
+        // The light's axes as a view has them: x and y across the light, z against it.
         let forward = direction.as_dvec3().normalize();
         let x = forward.cross(forward.any_orthogonal_vector()).normalize();
         let y = x.cross(forward);
@@ -191,8 +189,8 @@ impl CascadeView {
         }
         let half_side = self.half_side;
         let pad = half_side.max((nearest - farthest) / 64.0);
-        // The nearest point at depth 1, the farthest at 0: glam's `near` and `far`, swapped.
-        let projection = orthographic(
+        // The nearest point at depth 1, the farthest at 0: the projection's `near` and `far`, swapped.
+        let projection = Mat4::orthographic(
             -half_side,
             half_side,
             -half_side,
@@ -206,7 +204,8 @@ impl CascadeView {
 
 /// The sphere around what `camera` sees, its whole image whatever part of it the camera draws, for
 /// an output `aspect` times as wide as it is high, from `near` to `far` along its axis, or to
-/// `near` when `far` is nearer: its center, relative to the eye, and its radius, in f64. It is the
+/// `near` when `far` is nearer: its center, relative to the eye, and its radius, in f64; not
+/// finite for a camera that looks nowhere. It is the
 /// smallest sphere centred on the view's axis that holds the corners of both planes: its radius
 /// depends on the projection, the aspect and the two distances, not on where the camera looks, and
 /// cameras that draw parts of one image share it.
@@ -214,7 +213,7 @@ pub(crate) fn view_sphere(camera: &Camera, aspect: f32, near: f32, far: f32) -> 
     let near = f64::from(near);
     let far = f64::from(far).max(near);
     let aspect = f64::from(camera.whole_aspect(aspect));
-    let forward = (camera.target - camera.eye).normalize();
+    let forward = (camera.target - camera.eye).normalize_or(DVec3::splat(f64::NAN));
     match camera.projection {
         Projection::Perspective { fov_y } => {
             let tan_y = (f64::from(fov_y) / 2.0).tan();
@@ -302,8 +301,8 @@ impl SpotView {
         let axis = unit(light.direction);
         let cone = light.outer_cone_angle.min(SPOT_WIDEST).tan();
         let tan_half = cone * size as f32 / (size - 2 * TILE_MARGIN_TEXELS) as f32;
-        let view = look_to_mat4(position, axis, axis.any_orthonormal_vector());
-        let projection = perspective_infinite_reverse(2.0 * tan_half.atan(), 1.0, SPOT_NEAR);
+        let view = Mat4::look_to(position, axis, axis.any_orthonormal_vector());
+        let projection = Mat4::perspective_infinite_reverse(2.0 * tan_half.atan(), 1.0, SPOT_NEAR);
         Self {
             view_projection: projection * view,
             position,
@@ -344,7 +343,7 @@ impl SpotView {
 mod tests {
     use std::f32::consts::FRAC_PI_2;
 
-    use glam::{Quat, Vec4};
+    use slime_math::{Quat, Vec4};
 
     use super::*;
 
@@ -592,7 +591,7 @@ mod tests {
                 for distance in [near, far] {
                     let depth = f64::from(camera.near) / f64::from(distance);
                     for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-                        let corner = inverse.project_point3(glam::DVec3::new(x, y, depth));
+                        let corner = inverse.project_point3(slime_math::DVec3::new(x, y, depth));
                         largest = largest.max(corner.distance(center));
                     }
                 }

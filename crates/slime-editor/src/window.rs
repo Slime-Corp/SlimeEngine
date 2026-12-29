@@ -24,8 +24,8 @@ use slime_channel::Author;
 use slime_devui::WorldPanel;
 use slime_gfx::{Gpu, Image, RenderPassDescriptor, RenderTarget, TextureFormat};
 use slime_look::{self as look, Colors, Density};
+use slime_math::{DVec3, Vec2};
 use slime_platform::{ColorScheme, DialogId, Event, FileChoice};
-use slime_render::glam::{DVec3, Vec2};
 use slime_render::{DebugMode, Pick, RenderError, Renderer};
 use slime_world::{Entity, Tick, World};
 use uwui::Rect;
@@ -3964,9 +3964,9 @@ mod tests {
             slime_world::Transform {
                 translation,
                 rotation: if quarter {
-                    slime_world::glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
+                    slime_math::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
                 } else {
-                    slime_world::glam::Quat::IDENTITY
+                    slime_math::Quat::IDENTITY
                 },
                 scale,
                 ..slime_world::Transform::IDENTITY

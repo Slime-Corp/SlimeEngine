@@ -1,8 +1,8 @@
 //! The camera, behind the hero and a little above, looking where the player looks ([`Look`]),
 //! which the arrow keys turn.
 
+use slime_math::{Vec2, Vec3};
 use slime_render::Camera;
-use slime_render::glam::{Vec2, Vec3};
 
 use crate::look::Look;
 use crate::zone::Footprint;

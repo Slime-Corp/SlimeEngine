@@ -59,9 +59,9 @@ each gives back the command that undoes it, a deletion restored under the same i
 ## Entry points
 
 ```rust
+use slime_math::DVec3;
 use slime_reflect::{Reflect, Value};
 use slime_world::{Component, Transform, World};
-use slime_world::glam::DVec3;
 
 #[derive(Clone, Reflect)]
 #[reflect(name = "demo::Velocity")]
@@ -219,14 +219,14 @@ assert_eq!(world.get::<Velocity>(cart).expect("held").0, 5.0);
   as saves see them (`docs/adr/0093-saves-and-hot-reload-with-placements.md`,
   `docs/adr/0125-saves-per-scene.md`). `World::insert_component_value` and `remove_component_value`
   attach and detach a component by its type's name, as loading a save does.
-- `slime_world::glam` re-exports the math crate the API uses, so that callers use the same version.
+- Its places and rotations are `slime-math`'s, on which a caller depends itself.
 
 The rustdoc holds the contracts: what panics, what each query visits, what each operation costs.
 
 ## Dependencies
 
 - `slime-assets`: the cooked scenes it spawns, and the asset IDs that name scenes.
-- `glam`: vectors, rotations and matrices; `DVec3` for positions.
+- `slime-math`: vectors, rotations and matrices; `DVec3` for positions.
 - `slime-color`: the colors of its lights.
 - `slime-reflect`: every component is reflected, and each world keeps the registry of their types.
 - `slime-serialize`: the text of saves and of scene files.

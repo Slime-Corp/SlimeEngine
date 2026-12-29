@@ -12,7 +12,7 @@ use slime_color::LinearColor;
 use slime_gfx::{
     AddressMode, Filter, GfxError, Gpu, Sampler, SamplerDescriptor, Texture, TextureFormat,
 };
-use slime_render::glam::{DAffine3, DVec3};
+use slime_math::{DAffine3, DVec3};
 use slime_render::{
     AlphaMode, Camera, Instance, MaterialData, Mesh, MeshData, Pick, Picked, RenderError, Renderer,
     SampledTexture, Scene, UnlitData, View, ViewDraw, ViewSettings, Viewport,

@@ -25,7 +25,7 @@ use slime_assets::{
 };
 use slime_color::LinearColor;
 use slime_gfx::{GfxError, Gpu, TextureFormat};
-use slime_render::glam::{DVec3, Vec3};
+use slime_math::{DVec3, Vec3};
 use slime_render::{
     AssetCache, Camera, Light, LoadedScene, MaterialValues, MeshData, Priority, RenderError,
     Renderer, Scene, SceneError, ViewDraw, scene_lights,

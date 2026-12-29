@@ -12,6 +12,8 @@ A *part* is what one library does today, or would do for a system to come.
 
 - **A library in use stays until the engine's part has proved itself, whatever the date (owner).** Nothing below forbids its new versions. One not in use yet never enters
   in the place of what the engine is to write.
+- **The engine writes its mathematics,** [`slime-math`](../../../crates/slime-math/README.md). glam, whose place it took, is named by the bench beside the crate alone, a workspace
+  apart. Checked by `deny.toml`, which bans it from the engine's.
 
 ## Not built yet
 
@@ -20,7 +22,6 @@ A *part* is what one library does today, or would do for a system to come.
 - **One rule for the three programs (owner):** a game as it ships, the editor, and the cooker, `slime-cook`, which turns sources into what a game loads. Refused: the game
   alone, which left the cooker's formats to others; and everything without exception.
 - **The engine writes (owner):**
-  - *mathematics*: vectors, rotations and transforms, in glam's place, with [the simulation's functions](tasks.md#the-same-bits-on-every-system);
   - *physics*, [on its own page](physics.md);
   - *formats*: the reading of TOML and glTF, the writing of KTX2, the identifiers of assets, the compression of textures, and tangents, computed as MikkTSpace does,
     the method that tools bake normal textures with;
@@ -44,7 +45,7 @@ A *part* is what one library does today, or would do for a system to come.
   that needs it writes it. SlimeEngine is likely first for the log with its spans of time, for gamepads and for the output of sound.
 - **The data layer may name such a crate,** which brings neither uwui's core, nor a window, nor the GPU: the log and errors are used there. The check of `scripts/check.sh`, which refuses every
   crate of uwui's there, then lists those allowed, one by one.
-- **No type of a library to be replaced crosses a crate's public API.** glam's do today, through `slime-render` and `slime-world`: hence mathematics first.
+- **No type of a library to be replaced crosses a crate's public API.**
 
 ### The proof
 

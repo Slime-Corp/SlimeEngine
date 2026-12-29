@@ -7,8 +7,8 @@
 
 use std::f64::consts::PI;
 
+use slime_math::DVec3;
 use slime_render::Camera;
-use slime_render::glam::DVec3;
 
 /// The smoothest surface the shader shades.
 const MIN_ROUGHNESS: f64 = 0.045;

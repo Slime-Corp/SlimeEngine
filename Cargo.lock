@@ -1131,12 +1131,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glam"
-version = "0.34.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
-
-[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1282,6 +1276,7 @@ dependencies = [
  "slime-devui",
  "slime-files",
  "slime-gfx",
+ "slime-math",
  "slime-platform",
  "slime-reflect",
  "slime-render",
@@ -3014,6 +3009,7 @@ dependencies = [
  "slime-editor",
  "slime-gfx",
  "slime-look",
+ "slime-math",
  "slime-render",
  "slime-world",
  "slime-world-render",
@@ -3043,12 +3039,12 @@ dependencies = [
  "bevy_mikktspace",
  "blake3",
  "block_compression",
- "glam",
  "gltf",
  "png",
  "slime-assets",
  "slime-color",
  "slime-files",
+ "slime-math",
  "slime-reflect",
  "slime-serialize",
  "slime-tasks",
@@ -3068,6 +3064,7 @@ dependencies = [
  "slime-color",
  "slime-gfx",
  "slime-look",
+ "slime-math",
  "slime-reflect",
  "slime-render",
  "slime-world",
@@ -3088,6 +3085,7 @@ dependencies = [
  "slime-files",
  "slime-gfx",
  "slime-look",
+ "slime-math",
  "slime-platform",
  "slime-reflect",
  "slime-render",
@@ -3113,6 +3111,7 @@ dependencies = [
  "slime-editor",
  "slime-gfx",
  "slime-look",
+ "slime-math",
  "slime-platform",
  "slime-reflect",
  "slime-render",
@@ -3188,8 +3187,8 @@ dependencies = [
 name = "slime-reflect"
 version = "0.6.0"
 dependencies = [
- "glam",
  "slime-color",
+ "slime-math",
  "slime-reflect-derive",
 ]
 
@@ -3206,10 +3205,10 @@ dependencies = [
 name = "slime-render"
 version = "0.6.0"
 dependencies = [
- "glam",
  "slime-assets",
  "slime-color",
  "slime-gfx",
+ "slime-math",
  "slime-reflect",
  "slime-tasks",
  "thiserror 2.0.24",
@@ -3220,7 +3219,7 @@ dependencies = [
 name = "slime-serialize"
 version = "0.6.0"
 dependencies = [
- "glam",
+ "slime-math",
  "slime-reflect",
  "thiserror 2.0.24",
  "toml_edit",
@@ -3244,9 +3243,9 @@ version = "0.6.0"
 name = "slime-world"
 version = "0.6.0"
 dependencies = [
- "glam",
  "slime-assets",
  "slime-color",
+ "slime-math",
  "slime-reflect",
  "slime-serialize",
  "thiserror 2.0.24",
@@ -3260,6 +3259,7 @@ dependencies = [
  "slime-assets",
  "slime-color",
  "slime-gfx",
+ "slime-math",
  "slime-render",
  "slime-world",
  "tracing",

@@ -2,8 +2,8 @@
 //! example and the tests `tests/gltf.rs` and `tests/world.rs` share it; its unit tests run in
 //! those tests.
 
+use slime_math::{DVec3, Vec3};
 use slime_render::Camera;
-use slime_render::glam::{DVec3, Vec3};
 
 /// A camera at `distance` from `target`, looking at it, turned by `yaw` around the vertical axis
 /// (0 looks from +Z) and raised by `pitch` above it (0 is level with it), both in radians, for a

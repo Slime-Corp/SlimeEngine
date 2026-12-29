@@ -22,7 +22,7 @@ use slime_assets::{
     TextureWrap,
 };
 use slime_gfx::{Gpu, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3};
+use slime_math::{DAffine3, DVec3};
 use slime_render::{
     AssetCache, AssetHandle, AssetState, Budgets, Instance, MeshData, Priority, Renderer,
     SceneError,

@@ -28,7 +28,7 @@ use slime_gfx::{
     AddressMode, Filter, FloatImage, Gpu, RenderTarget, Sampler, SamplerDescriptor, Texture,
     TextureFormat,
 };
-use slime_render::glam::{DAffine3, DVec3, Mat4, Quat, Vec3, Vec4};
+use slime_math::{DAffine3, DVec3, Mat4, Quat, Vec3, Vec4};
 use slime_render::{
     AlphaMode, Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData,
     Mesh, MeshData, Renderer, SampledTexture, Scene, Sky, View, ViewDraw,
@@ -46,8 +46,7 @@ const WHITE: Surface = Surface {
     metallic: 0.0,
     roughness: 1.0,
 };
-/// A transform that flattens what it places to a point. Built column by column:
-/// `Mat4::from_scale` asserts, when glam's assertions are on, that the scale is not zero.
+/// A transform that flattens what it places to a point.
 const POINT: Mat4 = Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::W);
 /// A normal texture's texel tilted by about 30° towards the tangent: (0.498, 0.004, 0.867) once
 /// decoded and normalized.

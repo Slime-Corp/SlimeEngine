@@ -6810,7 +6810,7 @@ Rays cast far from the origin, in double precision, on 20,000 slanted ones for e
 No swept body passed through a wall, at any distance, in any version.
 
 Not said: what `libm` and plain arithmetic cost in time, which
-[M7.2b2a](plan/m7.2b2a.md) measures first; x86-64 on macOS; a graphics
+[M7.2b2a](#m72b2a-slime-math-beside-glam) measures first; x86-64 on macOS; a graphics
 card's results, which no simulation reads.
 
 ## M6d.9a3b3, what a proposal costs
@@ -7386,7 +7386,7 @@ Not measured: a cold start, which needs root; the compositor, the display and th
 
 ## M7.2b2a, `slime-math` beside glam
 
-Commit `a5d127de`, on 2026-12-29, by [`crates/slime-math/reference/measure.sh`](../crates/slime-math/reference/measure.sh).
+Commit `a5d127de`, on 2026-12-29, by the `crates/slime-math/reference/measure.sh` of that commit, which built the engine on each of the two: it went with glam.
 16 logical CPUs (Ryzen 7 7800X3D), linux on x86_64, GPU `AMD Radeon RX 9070 XT (RADV GFX1201)`, `radv Mesa 26.3.3`, release builds, both sides built with `-C target-cpu=x86-64-v3`.
 Quiet machine: the processor was at most 9 % busy for the twelve seconds before the two runs and for those after. The figures are the second run's. For the engine, the first gives the same ratios within 0.04, but for
 `render.instances.10k` at 1280 × 800, where two of `slime-math`'s three turns took 1.94 and 1.98 ms, and the third 1.54.

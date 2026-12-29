@@ -18,7 +18,7 @@ mod tone_curve;
 
 use slime_color::LinearColor;
 use slime_gfx::{FloatImage, Gpu, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3};
+use slime_math::{DAffine3, DVec3};
 use slime_render::{
     AlphaMode, Camera, DrawList, Drawings, Instance, Line, MaterialData, Mesh, MeshData, Renderer,
     Scene, UnlitData, View, ViewDraw, ViewSettings, Viewport,

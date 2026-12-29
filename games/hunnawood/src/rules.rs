@@ -7,8 +7,8 @@
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
+use slime_math::{DVec3, Quat, Vec2, Vec3};
 use slime_reflect::Reflect;
-use slime_render::glam::{DVec3, Quat, Vec2, Vec3};
 use slime_world::{Component, Entity, Hidden, PersistentId, SceneLibrary, Transform, World};
 
 use crate::look::Look;
@@ -429,8 +429,8 @@ fn push_out(mut position: Vec2, radius: f32, colliders: &[Footprint]) -> Vec2 {
 #[cfg(test)]
 pub(crate) mod tests {
     use slime_assets::{CookedScene, SceneLight, SceneNode};
+    use slime_math::Mat4;
     use slime_reflect::{Kind, Leaf, Range, Registry, Value};
-    use slime_render::glam::Mat4;
     use slime_world::Component;
 
     use super::*;

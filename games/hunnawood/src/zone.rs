@@ -12,8 +12,8 @@
 
 use std::f32::consts::PI;
 
+use slime_math::{DAffine3, Vec2, Vec3};
 use slime_reflect::Reflect;
-use slime_render::glam::{DAffine3, Vec2, Vec3};
 use slime_world::{Component, Entity, PersistentId, SceneLibrary, Transform, World};
 
 /// The key that the zone's scene is spawned under: the first part of its entities' persistent
@@ -549,10 +549,10 @@ impl Zone {
     }
 
     /// Where the hero starts, and which way it faces there, of length 1: along its start's −Z
-    /// axis, on the ground.
+    /// axis, on the ground, or the world's −Z where that axis is upright.
     pub fn start(&self, world: &World) -> (Vec2, Vec2) {
         let at = world.global_transform(self.start).unwrap_or_default();
-        let facing = ground(at.rotation * Vec3::NEG_Z).normalize();
+        let facing = ground(at.rotation * Vec3::NEG_Z).normalize_or(Vec2::NEG_Y);
         (ground(at.translation.as_vec3()), facing)
     }
 
@@ -701,7 +701,7 @@ pub(crate) mod cooked {
     use std::collections::{HashMap, HashSet, VecDeque};
 
     use slime_assets::{AssetId, AssetKind, CookedAssets, CookedScene};
-    use slime_render::glam::Vec2;
+    use slime_math::Vec2;
     use slime_world::{Hidden, Light, Meshes, PersistentId, SceneLibrary, World};
 
     use super::{Footprint, SAME_WITHIN, Shape, TimeOfDay, Zone, descends};
@@ -761,7 +761,7 @@ pub(crate) mod cooked {
                     && !colliders.iter().any(|c| c.covers(p, HERO_RADIUS))
             };
             let mut reached = vec![false; columns * rows];
-            let start = ((start - origin) / CELL).as_uvec2();
+            let start = (start - origin) / CELL;
             let (sc, sr) = (start.x as usize, start.y as usize);
             assert!(free(center(sc, sr)), "the start is not free");
             let mut queue = VecDeque::from([(sc, sr)]);
@@ -926,7 +926,7 @@ pub(crate) mod cooked {
     #[test]
     #[ignore = "needs the cooked zone (scripts/check.sh runs it)"]
     fn the_cooked_zone_spawns_the_land_as_its_file_places_it_and_six_lanterns() {
-        use slime_render::glam::{DMat4, Mat4};
+        use slime_math::{DMat4, Mat4};
         use slime_world::Transform;
 
         let (assets, _) = zone();
@@ -988,7 +988,7 @@ pub(crate) mod cooked {
                 continue;
             };
             let at = world.global_transform(light).expect("placed").translation;
-            let was = slime_render::glam::DVec3::from_array(was);
+            let was = slime_math::DVec3::from_array(was);
             assert!(
                 at.abs_diff_eq(was, 1e-4),
                 "lantern {lantern}: {at}, where 0.3 had {was}"

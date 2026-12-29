@@ -28,9 +28,6 @@ blake3 = { version = "1.8.7", features = ["pure"] }
 block_compression = { version = "0.10.1", default-features = false, features = ["bc15", "bc7"] }
 # `termination` also handles SIGTERM and SIGHUP, not only SIGINT.
 ctrlc = { version = "3.5.2", features = ["termination"] }
-# Vectors, matrices and quaternions for the renderer; its types are part of slime-render's API
-# (ADR-0027).
-glam = "0.34.1"
 # Writes the KTX2 files that hold cooked textures (ADR-0069); slime-assets reads them with a reader
 # of its own, which checks a file before it copies its levels (ADR-0102).
 ktx2 = "0.5.0"
@@ -142,6 +139,7 @@ slime-editor = { path = "crates/slime-editor" }
 slime-files = { path = "crates/slime-files" }
 slime-gfx = { path = "crates/slime-gfx" }
 slime-look = { path = "crates/slime-look" }
+slime-math = { path = "crates/slime-math" }
 slime-platform = { path = "crates/slime-platform" }
 slime-reflect = { path = "crates/slime-reflect" }
 slime-reflect-derive = { path = "crates/slime-reflect-derive" }

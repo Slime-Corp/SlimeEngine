@@ -9,13 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
 
 [[package]]
-name = "glam"
-version = "0.34.99"
-dependencies = [
- "slime-math",
-]
-
-[[package]]
 name = "slime-math"
 version = "0.6.0"
 
@@ -23,6 +16,6 @@ version = "0.6.0"
 name = "slime-math-reference"
 version = "0.0.0"
 dependencies = [
- "glam 0.34.4",
+ "glam",
  "slime-math",
 ]

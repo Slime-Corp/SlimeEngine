@@ -398,10 +398,6 @@ if runs headless; then
     # listen in the script's own, which CI's runners may lack, and which keeps their sockets apart
     # from the developer's.
     XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --workspace --locked
-    # glam checks the preconditions of its functions only when its assertions are on, which a game
-    # that turns them on also turns on in the engine (feature unification): the renderer and the
-    # world must keep them.
-    VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p slime-render -p slime-world --features glam/debug-glam-assert
 
     step "The engine's mathematics give in a release build the bits of a debug one (docs/rules/engine/tasks.md)"
     cargo test --locked --release -p slime-math

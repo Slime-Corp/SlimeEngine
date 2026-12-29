@@ -31,7 +31,7 @@ use std::f32::consts::PI;
 
 use slime_color::LinearColor;
 use slime_gfx::{FloatImage, Gpu, RenderTarget, TextureFormat};
-use slime_render::glam::{DAffine3, DVec3, EulerRot, Mat4, Vec3};
+use slime_math::{DAffine3, DVec3, EulerRot, Mat4, Vec3};
 use slime_render::{
     AlphaMode, Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData,
     Mesh, MeshData, PointLight, Projection, RenderStats, Renderer, Scene, Sky, View, ViewDraw,
@@ -242,7 +242,7 @@ fn shadowed_along(u: f64, (from, to): (f64, f64)) -> f64 {
 }
 
 /// The axes of the shadow map of a light travelling along `direction`, across it, as the renderer
-/// takes them: the x and y of glam's view along the light.
+/// takes them: the x and y of a view along the light.
 fn light_axes(direction: Vec3) -> [DVec3; 2] {
     let forward = direction.as_dvec3().normalize();
     let x = forward.cross(forward.any_orthogonal_vector()).normalize();

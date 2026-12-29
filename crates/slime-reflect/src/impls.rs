@@ -1,10 +1,10 @@
-//! Reflection for the standard types the engine uses, for glam's and for `slime-color`'s
-//! `LinearColor`: by hand, here, where the trait is.
+//! Reflection for the standard types the engine uses, for `slime-math`'s and for
+//! `slime-color`'s `LinearColor`: by hand, here, where the trait is.
 
 use std::time::Duration;
 
-use glam::{DVec3, Quat, Vec3};
 use slime_color::LinearColor;
+use slime_math::{DVec3, Quat, Vec3};
 
 use crate::error::{Problem, ReflectError};
 use crate::info::{FieldInfo, Kind, Number, Range, TypeInfo};
@@ -359,7 +359,7 @@ impl<A: Reflect, B: Reflect> Reflect for (A, B) {
     }
 }
 
-/// glam's vectors and quaternions: structs of their coordinates.
+/// The vectors and quaternions of `slime-math`: structs of their coordinates.
 macro_rules! coordinates {
     ($ty:ty, $name:literal, $number:ty, $doc:literal, $($axis:ident),+) => {
         impl Reflect for $ty {
@@ -486,7 +486,7 @@ mod tests {
     }
 
     #[test]
-    fn the_standard_types_and_glam_s_round_trip() {
+    fn the_standard_types_and_the_engine_s_round_trip() {
         round_trip(true);
         round_trip(-5_i8);
         round_trip(i64::MIN);

@@ -9,7 +9,7 @@ mod tone_curve;
 
 use slime_color::LinearColor;
 use slime_gfx::{FloatImage, Gpu, RenderTarget, TextureFormat};
-use slime_render::glam::{DVec3, Vec3};
+use slime_math::{DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, Light, Projection, RenderStats, Renderer, Scene, Sky,
     ViewDraw,

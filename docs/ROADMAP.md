@@ -394,7 +394,7 @@ part correct them. The project made some 250 milestones in its first 77 days.
 
 | When | What the engine writes | Size |
 |---|---|---|
-| First of Stage 7 | [mathematics](plan/m7.2b2a.md), in glam's place | 3 to 5 |
+| First of Stage 7 | [mathematics](../crates/slime-math/README.md), in glam's place: done | 1 |
 | Then, before the rest of Stage 7 | [physics](plan/m7.5a.md), in five steps | 50 to 120 |
 | Beside, when a session is free | [KTX2, identifiers, tangents, TOML](plan/i1.md) | 4 to 8 |
 | The rest of Stage 7 | the log and its spans of time, gamepads, the output of sound: in uwui's repository, for the owner's other projects too | 8 to 16 |

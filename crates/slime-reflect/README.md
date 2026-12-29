@@ -19,9 +19,9 @@ them.
   finite numbers, units, and a check of the rules between fields, which refuses the values that
   break them. The standard types the engine
   uses (booleans, integers, floats, `String`, `Option`, `Vec`, arrays, pairs, `Duration`, in
-  seconds), glam's `Vec3`, `DVec3` and `Quat`, and `slime-color`'s `LinearColor` are described
+  seconds), `slime-math`'s `Vec3`, `DVec3` and `Quat`, and `slime-color`'s `LinearColor` are described
   here, by hand, with the helpers of `support`: the orphan rule allows it nowhere else, and
-  `slime-color` depends on nothing
+  `slime-math` and `slime-color` depend on nothing
   ([ADR-0241](../../docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md)).
   `tests/reference/linear_color.txt` keeps `LinearColor`'s description and values as its derive
   gave them, which scenes and the dev overlay read.
@@ -78,7 +78,7 @@ and the errors, which name the path of the part at fault.
 
 ## Dependencies
 
-`glam` and `slime-color`, whose types it describes, and `slime-reflect-derive`, its derive macro,
+`slime-math` and `slime-color`, whose types it describes, and `slime-reflect-derive`, its derive macro,
 which it re-exports. No other crate of the engine: those that own a value type depend on it.
 
 ## Must not

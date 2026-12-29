@@ -6,8 +6,8 @@ do, and that a run can be played again elsewhere.
 
 ## Status
 
-Complete for what the engine asks of glam, whose place it is to take; no crate uses it yet
-([the milestone](../../docs/plan/m7.2b2a.md)). Computed on `x86-64` alone so far, on Linux and Windows.
+Every crate, game and tool of the workspace that needs vectors or rotations uses it. Computed on `x86-64` alone so far, on Linux and
+Windows.
 
 ## Entry points
 
@@ -64,9 +64,13 @@ assert_eq!(place.x, 100_001.0);
 exact results, and as many more as asked. They need Python alone. No code nor table comes from another library: the methods are known
 ones, each named where it is used.
 
-`reference/`, a workspace apart, holds glam, which no crate of the engine's sees through it: its program times this crate beside glam, on a
-large step of a simulation and on each function and type alone, and `reference/measure.sh` adds the engine's own benchmarks, built on each
-of the two. `reference/on-slime-math.sh` runs a cargo command, such as the engine's tests, with this crate in glam's place.
+`reference/`, a workspace apart, holds glam, the library whose place this crate took, which no crate of the engine's sees through it: its program
+times the two on a large step of a simulation and on each function and type alone. On a quiet machine, from the repository's root, whose
+configuration builds both for the oldest processor supported:
+
+```sh
+cargo run --release --locked --manifest-path crates/slime-math/reference/Cargo.toml --target-dir target/slime-math-reference
+```
 
 ## Dependencies
 

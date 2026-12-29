@@ -11,7 +11,7 @@ repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/eng
 
 - **Vocabulary, depending on nothing:** `slime-color` (the engine's one colour type), `slime-tasks` (the
   thread pool), `slime-files` (the user's files kept safe), `slime-math` (functions, vectors and rotations, the same bits on every
-  system), which nothing uses yet: it takes [glam's place](plan/m7.2b2a.md).
+  system).
 - **Data, without a screen:** `slime-reflect` describes types at run time, by the macros of `slime-reflect-derive`; `slime-serialize` writes and reads their values;
   `slime-assets` reads cooked data by ID; `slime-world` keeps a game's entities, components and hierarchy.
 - **uwui, of which the engine uses:** `uwui` (elements, layout, styles, text), `uwui-render` (the canvas's shader and its parts, which

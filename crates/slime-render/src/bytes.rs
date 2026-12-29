@@ -1,6 +1,6 @@
 //! Packing values for the GPU: little-endian bytes, laid out as the shaders declare.
 
-use glam::{Mat3, Mat4};
+use slime_math::{Mat3, Mat4};
 
 /// Appends `values` as little-endian 32-bit floats.
 pub(crate) fn push_f32s(bytes: &mut Vec<u8>, values: &[f32]) {
@@ -42,7 +42,7 @@ mod tests {
         let mut bytes = Vec::new();
         push_mat4(
             &mut bytes,
-            Mat4::from_translation(glam::Vec3::new(1.0, 2.0, 3.0)),
+            Mat4::from_translation(slime_math::Vec3::new(1.0, 2.0, 3.0)),
         );
         assert_eq!(bytes.len(), 64);
         // The translation is the fourth column: floats 12, 13 and 14.
@@ -56,9 +56,9 @@ mod tests {
         push_mat3(
             &mut bytes,
             Mat3::from_cols(
-                glam::Vec3::new(1.0, 2.0, 3.0),
-                glam::Vec3::new(4.0, 5.0, 6.0),
-                glam::Vec3::new(7.0, 8.0, 9.0),
+                slime_math::Vec3::new(1.0, 2.0, 3.0),
+                slime_math::Vec3::new(4.0, 5.0, 6.0),
+                slime_math::Vec3::new(7.0, 8.0, 9.0),
             ),
         );
         assert_eq!(bytes.len(), 48);

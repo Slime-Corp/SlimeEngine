@@ -25,6 +25,7 @@ slime-devui.workspace = true
 # The editor's program, which the `editor` example runs on the yard (ADR-0135).
 slime-editor.workspace = true
 slime-gfx.workspace = true
+slime-math.workspace = true
 slime-platform.workspace = true
 # The component that the `interface` example's world counts its presses in (ADR-0143).
 slime-reflect.workspace = true

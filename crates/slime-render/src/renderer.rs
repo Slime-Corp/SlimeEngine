@@ -11,7 +11,6 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use glam::{DAffine3, DMat4, DVec3, Mat3, Mat4, Vec3, Vec4};
 use slime_assets::CookedTexture;
 use slime_gfx::{
     AddressMode, BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource,
@@ -20,6 +19,7 @@ use slime_gfx::{
     RenderPipeline, RenderPipelineDescriptor, RenderTarget, Sampler, SamplerDescriptor,
     ShaderModule, ShaderStages, StorageBuffer, Texture, TextureFormat, UniformBuffer, Uploader,
 };
+use slime_math::{DAffine3, DMat4, DVec3, Mat3, Mat4, Vec3, Vec4};
 
 use slime_color::LinearColor;
 use slime_reflect::{Reflect, Registry};
@@ -1695,9 +1695,6 @@ impl Renderer {
     /// along an axis, where the shader's 32-bit floats no longer measure it, is left out of every
     /// view, with a warning that names it by its index in the scene's lights when it is first left
     /// out; the [`MAX_LIGHTS`] drawn are the first of the others.
-    ///
-    /// With glam's assertions on (see [`Camera`]), also for a camera that would otherwise draw
-    /// nothing usable, as [`Camera::view_projection`] does.
     pub fn render(
         &mut self,
         gpu: &Gpu,
@@ -4380,7 +4377,7 @@ fn batches(keys: impl Iterator<Item = u128>, values_of: &[u32], list: &mut Vec<u
 mod tests {
     use std::ptr;
 
-    use glam::{EulerRot, Quat, Vec4};
+    use slime_math::{EulerRot, Quat, Vec4};
 
     use super::*;
 
@@ -5144,7 +5141,7 @@ mod tests {
             let white = renderer
                 .create_material(&gpu, "white", &MaterialData::default())
                 .expect("the GPU has memory for it");
-            let flat = glam::DQuat::from_rotation_x(-std::f64::consts::FRAC_PI_2);
+            let flat = slime_math::DQuat::from_rotation_x(-std::f64::consts::FRAC_PI_2);
             let mut scene = Scene::new(vec![
                 Instance::new(
                     &square,
