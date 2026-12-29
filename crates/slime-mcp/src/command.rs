@@ -8,6 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use rmcp::model::CallToolResult;
+use rmcp::service::RunningServiceCancellationToken;
 use uwui_mcp::{failure, text};
 
 use crate::TAIL;
@@ -17,24 +18,34 @@ type Tail = Arc<Mutex<VecDeque<u8>>>;
 
 /// A command that runs, killed as it is dropped with what it started: a call that its agent cancels,
 /// or that the server's end leaves, drops it.
-struct Running(Arc<Mutex<Child>>);
+struct Running(Arc<Mutex<Option<Child>>>);
 
 impl Drop for Running {
     fn drop(&mut self) {
         let mut child = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if !matches!(child.try_wait(), Ok(None)) {
+        let Some(child) = &mut *child else {
             return;
-        }
-        // cargo's tests are its children, which its own end leaves running. It is not waited for yet,
-        // so its number is still its own.
+        };
+        // cargo's tests are its children, which its own end leaves running, its outputs held. It is
+        // not waited for yet, ended or not, so its number is still its own.
         #[cfg(unix)]
         let _ = rustix::process::kill_process_group(
-            rustix::process::Pid::from_child(&child),
+            rustix::process::Pid::from_child(child),
             rustix::process::Signal::KILL,
         );
         let _ = child.kill();
         let _ = child.wait();
     }
+}
+
+/// Has the service of `ending` end once the person or the system ends the server by a signal, as when
+/// its agent leaves: what it started is then stopped. cargo, in a group of its own, hears no Ctrl+C.
+pub(crate) fn end_on_a_signal(ending: RunningServiceCancellationToken) -> Result<(), ctrlc::Error> {
+    let ending = Mutex::new(Some(ending));
+    ctrlc::set_handler(move || {
+        let ending = ending.lock().unwrap_or_else(PoisonError::into_inner).take();
+        ending.into_iter().for_each(|ending| ending.cancel());
+    })
 }
 
 /// Runs `command` to its end, and says how it ended, with the end of its output; kills it, with what
@@ -55,7 +66,7 @@ pub(crate) async fn run_to_end(
         Err(error) => return failure(format!("cannot run it: {error}")),
     };
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
-    let running = Running(Arc::new(Mutex::new(child)));
+    let running = Running(Arc::new(Mutex::new(Some(child))));
     let child = Arc::clone(&running.0);
     let ended = tokio::task::spawn_blocking(move || {
         let written = Tail::default();
@@ -79,17 +90,18 @@ pub(crate) async fn run_to_end(
     }
 }
 
-/// How `child`, which closed its outputs, ended, once it did, left free meanwhile to be killed.
-fn status(child: &Mutex<Child>) -> std::io::Result<ExitStatus> {
+/// How `child`, which closed its outputs, ended, once it did, left free meanwhile to be killed; it is
+/// taken then, as its number may become another's.
+fn status(child: &Mutex<Option<Child>>) -> std::io::Result<ExitStatus> {
     loop {
-        let ended = child
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .try_wait()?;
-        match ended {
-            Some(status) => return Ok(status),
-            None => thread::sleep(Duration::from_millis(20)),
+        let mut held = child.lock().unwrap_or_else(PoisonError::into_inner);
+        let running = held.as_mut().expect("taken here alone");
+        if let Some(status) = running.try_wait()? {
+            *held = None;
+            return Ok(status);
         }
+        drop(held);
+        thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -141,13 +153,19 @@ mod tests {
         assert!(said.len() < 3 * TAIL as usize, "{} bytes", said.len());
     }
 
-    /// Its own children too, as cargo's tests, and at once.
+    /// Its own children too, as cargo's tests, and at once, whether it waits for them or ended.
     #[test]
     fn a_command_given_up_is_killed_with_what_it_started() {
-        let file = std::env::temp_dir().join(format!("slime-mcp-command-{}", std::process::id()));
+        given_up("wait", "wait");
+        given_up("ended", "exit 0");
+    }
+
+    fn given_up(name: &str, last: &str) {
+        let file = format!("slime-mcp-command-{name}-{}", std::process::id());
+        let file = std::env::temp_dir().join(file);
         let _ = std::fs::remove_file(&file);
         let script = format!(
-            "sleep 600 & echo $! > '{0}.part'; mv '{0}.part' '{0}'; wait",
+            "sleep 600 & echo $! > '{0}.part'; mv '{0}.part' '{0}'; {last}",
             file.display()
         );
         let started = {
@@ -162,9 +180,11 @@ mod tests {
                 std::task::Poll::Pending
             })
         };
+        let asked = std::time::Instant::now();
         // The runtime ends once its blocking thread does, which reads the outputs that the child holds.
         let said = run(&script, started);
         assert!(said.contains("given up"), "{said}");
+        assert!(asked.elapsed() < Duration::from_secs(60), "{name}: held");
         let child: i32 = std::fs::read_to_string(&file)
             .expect("written")
             .trim()
