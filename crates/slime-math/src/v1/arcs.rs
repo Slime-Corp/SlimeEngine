@@ -5,7 +5,9 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use super::double::{Double, halves, polynomial, power_of_two};
+use super::double::{
+    Double, below_zero, halves, nearest_whole, only_if, opposite_if, polynomial, power_of_two,
+};
 use super::tables::{ARC_TANGENT, ARC_TANGENT_F32, ARC_TANGENTS, HALF_PI};
 
 /// Below this, signs aside, a sine or a tangent is its angle.
@@ -78,7 +80,7 @@ pub(super) fn atan2_f32(y: f32, x: f32) -> f32 {
     let angle = if up == 0.0 || across == 0.0 || across.is_infinite() || up.is_infinite() {
         on_an_axis(up, f64::from(x))
     } else {
-        half_turn_f32(up, across, x < 0.0)
+        half_turn_f32(up, across, below_zero(f64::from(x)))
     };
     (angle as f32).copysign(y)
 }
@@ -90,7 +92,7 @@ pub(super) fn asin_f32(x: f32) -> f32 {
 
 pub(super) fn acos_f32(x: f32) -> f32 {
     let wide = f64::from(x.abs());
-    half_turn_f32((1.0 - wide * wide).sqrt(), wide, x < 0.0) as f32
+    half_turn_f32((1.0 - wide * wide).sqrt(), wide, below_zero(f64::from(x))) as f32
 }
 
 /// The angle, from 0 to π, of a point on an axis or infinitely far.
@@ -127,10 +129,10 @@ fn half_turn(up: Double, across: Double, behind: bool) -> f64 {
     from.high + (from.low + (2.0 * HALF_PI.1 - angle.low))
 }
 
+/// As [`half_turn`], `behind` a mask.
 #[inline]
-fn half_turn_f32(up: f64, across: f64, behind: bool) -> f64 {
-    let angle = eighth_f32(up, across);
-    if behind { PI - angle } else { angle }
+fn half_turn_f32(up: f64, across: f64, behind: u64) -> f64 {
+    only_if(behind, PI) + opposite_if(behind, eighth_f32(up, across))
 }
 
 /// The angle of a point of the first quarter turn, from 0 to π/2, rounded.
@@ -175,21 +177,23 @@ fn eighth_in_two(up: Double, across: Double) -> Double {
 
 #[inline]
 fn eighth_f32(up: f64, across: f64) -> f64 {
-    let steep = up > across;
-    let (rise, run) = if steep { (across, up) } else { (up, across) };
+    let steep = below_zero(across - up);
+    // Each chosen alone, which takes no branch, as one choice of both would.
+    let rise = if up > across { across } else { up };
+    let run = if up > across { up } else { across };
     let (nearest, k) = nearest_slope(rise, run);
     let tangent = (rise - nearest * run) / (run + nearest * rise);
     let square = tangent * tangent;
     let angle =
         ARC_TANGENTS[k].0 + (tangent + tangent * (square * polynomial(&ARC_TANGENT_F32, square)));
-    if steep { HALF_PI.0 - angle } else { angle }
+    only_if(steep, HALF_PI.0) + opposite_if(steep, angle)
 }
 
-/// The nearest k/16 to a slope from 0 to 1, and k: 0 for what is not a number, which the angle then is not either.
+/// The nearest k/16 to a slope from 0 to 1, and k. A slope that is not a number gives neither, and the angle then is not one either.
 #[inline]
 fn nearest_slope(rise: f64, run: f64) -> (f64, usize) {
-    let k = ((rise / run * 16.0 + 0.5) as usize).min(16);
-    (k as f64 / 16.0, k)
+    let (count, k) = nearest_whole(rise / run * 16.0);
+    (count / 16.0, (k as usize).min(16))
 }
 
 /// The exponent of a number above zero, one of the smallest ones' too.

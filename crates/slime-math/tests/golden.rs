@@ -311,6 +311,6 @@ const FUNCTIONS: &[(&str, u64, u64)] = &[
 /// The same for what the types compute.
 const TYPES: &[(&str, u64, u64)] = &[
     ("vectors", 0x240d_205b_a81c_b1ce, 0x4b37_1884_54b2_d9cd),
-    ("rotations", 0x4df7_7965_eb48_d566, 0x6b67_0781_e06f_b3e4),
+    ("rotations", 0xcf91_f9ed_dcd4_efe1, 0x3f1f_7824_9dbe_fc34),
     ("transforms", 0x5d26_8283_0362_b711, 0x47a6_0ef5_c13c_71ae),
 ];

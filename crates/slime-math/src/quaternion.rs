@@ -4,7 +4,7 @@ use std::ops::{Add, Mul, Neg, Sub};
 
 use crate::matrix::Matrix3;
 use crate::real::Real;
-use crate::v1::{atan2, hypot, sin, sin_cos};
+use crate::v1::{atan2, hypot, sin_cos};
 use crate::vector::{Vector3, Vector4};
 
 /// A rotation, when its length is one: around the axis (x, y, z), by the angle whose half has the cosine w. The product of two
@@ -334,8 +334,11 @@ impl<T: Real> Quaternion<T> {
             return self.lerp(other, share);
         }
         let angle = T::TWO * atan2(apart, (self + other).length());
-        let inverse = T::ONE / sin(angle);
-        self * (sin(angle * (T::ONE - share)) * inverse) + other * (sin(angle * share) * inverse)
+        // The shares are sin((1 − share) · angle) and sin(share · angle), by sin(angle), the first written with the second's.
+        let (sine, cosine) = sin_cos(angle);
+        let (part_sine, part_cosine) = sin_cos(angle * share);
+        let of_other = part_sine / sine;
+        self * (part_cosine - cosine * of_other) + other * of_other
     }
 
     /// `other`, or its opposite, which is the same rotation, whichever is nearer.

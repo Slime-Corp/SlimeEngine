@@ -5,7 +5,7 @@
 
 use std::f64::consts::{FRAC_2_PI, FRAC_PI_4};
 
-use super::double::{Double, nearest_whole, polynomial};
+use super::double::{Double, nearest_whole, opposite_if, polynomial};
 use super::tables::{
     COSINE, COSINE_F32, HALF_PI, HALF_PI_PARTS, HALF_PI_REST, SINE, SINE_F32, TWO_OVER_PI,
 };
@@ -79,7 +79,7 @@ pub(super) fn sin_f32(x: f32) -> f32 {
     } else {
         cosine_f32(angle)
     };
-    (if quarters & 2 == 0 { value } else { -value }) as f32
+    opposite_if(third_or_fourth(quarters), value) as f32
 }
 
 pub(super) fn cos_f32(x: f32) -> f32 {
@@ -89,11 +89,7 @@ pub(super) fn cos_f32(x: f32) -> f32 {
     } else {
         sine_f32(angle)
     };
-    (if (quarters + 1) & 2 == 0 {
-        value
-    } else {
-        -value
-    }) as f32
+    opposite_if(third_or_fourth(quarters + 1), value) as f32
 }
 
 pub(super) fn sin_cos_f32(x: f32) -> (f32, f32) {
@@ -121,12 +117,21 @@ pub(super) fn tan_f32(x: f32) -> f32 {
 /// The sine and the cosine of an angle, from those of the angle less that many quarter turns.
 #[inline]
 fn turn(quarters: i64, sine: f64, cosine: f64) -> (f64, f64) {
-    match quarters & 3 {
-        0 => (sine, cosine),
-        1 => (cosine, -sine),
-        2 => (-sine, -cosine),
-        _ => (-cosine, sine),
-    }
+    let (sine, cosine) = if quarters & 1 == 0 {
+        (sine, cosine)
+    } else {
+        (cosine, sine)
+    };
+    (
+        opposite_if(third_or_fourth(quarters), sine),
+        opposite_if(third_or_fourth(quarters + 1), cosine),
+    )
+}
+
+/// Every bit 1 where the count of quarter turns is 2 or 3 past whole turns: where a sine is below zero.
+#[inline]
+fn third_or_fourth(quarters: i64) -> u64 {
+    (quarters << 62 >> 63) as u64
 }
 
 /// The sine of an angle between −π/4 and π/4, and above [`TINY`]², signs aside.

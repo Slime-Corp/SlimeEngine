@@ -118,3 +118,24 @@ pub(super) fn nearest_whole(x: f64) -> (f64, i64) {
 pub(super) fn power_of_two(by: i64) -> f64 {
     f64::from_bits(((by + 1023) as u64) << 52)
 }
+
+/// Every bit 1 for a number below zero, −0 among them, and every bit 0 for another.
+///
+/// Such a mask, in [`only_if`] and [`opposite_if`], chooses without a branch, which a processor would guess wrong one time in two. The
+/// compiler makes a branch of an `if` between numbers, and of a mask made from a `bool`.
+#[inline]
+pub(super) fn below_zero(x: f64) -> u64 {
+    (x.to_bits() as i64 >> 63) as u64
+}
+
+/// `x` where the mask is 1, and 0 where it is 0.
+#[inline]
+pub(super) fn only_if(mask: u64, x: f64) -> f64 {
+    f64::from_bits(x.to_bits() & mask)
+}
+
+/// The opposite of `x` where the mask is 1, and `x` where it is 0.
+#[inline]
+pub(super) fn opposite_if(mask: u64, x: f64) -> f64 {
+    f64::from_bits(x.to_bits() ^ (mask & 1 << 63))
+}
