@@ -3,6 +3,11 @@
 //! pointer's shape and the input method, and the system's clipboard to write and read
 //! (`docs/adr/0145-text-edited.md`, `docs/adr/0249-the-hosts-api-its-items-and-their-table.md`).
 
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant};
+
 use slime_platform::{Clipboard, CursorShape, Event, Pointer, Window};
 use uwui::host::{self, Input, InputMethod, ReadId, TargetId};
 use uwui::time::EventTime;
@@ -82,6 +87,7 @@ pub(crate) struct Shown {
     /// clipboard went through them, so that the compositors' series reads whether the engine has
     /// one in each: none where the system gives none, which the log tells once.
     clipboard: Option<Option<Clipboard>>,
+    pastes: Pastes,
 }
 
 impl Shown {
@@ -89,13 +95,14 @@ impl Shown {
     /// pointer's shape; the input method forbidden, or forbidden then allowed as a field's input
     /// starts, which is meant to end what it composed for the field before, though no input
     /// method was checked with it yet; the caret's box, beside which it places its window; the
-    /// text written on the system's clipboard, then each read of it answered at once, with none
+    /// text written on the system's clipboard, then each read of it answered, at once but for one
+    /// that a slow program holds up ([`Pastes`]), with none
     /// where the system gives no clipboard. Without an interface, the arrow and the input method
     /// forbidden. The run shows them after each frame, an image drawn or not, and right after
     /// each event that the interface took, so that a paste lands in the step of its key, which
     /// macOS is expected to let a program read without asking the person, not yet checked. Gives
-    /// whether it answered a read, whose paste the next frame shows. The input method is not
-    /// told that a field is a secret, which winit 0.30 could tell on Wayland (`docs/debt.md`).
+    /// whether it answered a read, whose paste the next frame shows. The input method is told when
+    /// the field is a secret.
     pub(crate) fn show(&mut self, window: &Window, ui: Option<&mut Ui>, time: EventTime) -> bool {
         let Some(ui) = ui else {
             if std::mem::take(&mut self.by_interface) {
@@ -112,7 +119,8 @@ impl Shown {
         }
         if let Some(input_method) = outputs.input_method {
             self.allow_ime(window, false);
-            if let InputMethod::On(_) = input_method {
+            if let InputMethod::On(input) = input_method {
+                window.set_ime_secret(input.secret);
                 self.allow_ime(window, true);
             }
         }
@@ -122,8 +130,9 @@ impl Shown {
         self.serve_clipboard(ui, outputs.clipboard_write, &outputs.clipboard_reads, time)
     }
 
-    /// Writes `write` on the system's clipboard, then answers each of `reads` at `time`, so that
-    /// a read asked after a write reads it; gives whether it answered any.
+    /// Writes `write` on the system's clipboard, then answers `reads` at `time`, so that
+    /// a read asked after a write reads it, and those asked before whose text came; gives whether it
+    /// answered any.
     fn serve_clipboard(
         &mut self,
         ui: &mut Ui,
@@ -131,26 +140,17 @@ impl Shown {
         reads: &[ReadId],
         time: EventTime,
     ) -> bool {
-        if write.is_none() && reads.is_empty() {
-            return false;
-        }
-        let mut clipboard = self.clipboard();
-        if let (Some(text), Some(clipboard)) = (write, clipboard.as_mut()) {
+        if let (Some(text), Some(clipboard)) = (write, self.clipboard()) {
             clipboard.set_text(&text);
         }
-        // Read once for every read that waits: they asked the same clipboard in the same step.
-        let text = match reads {
-            [] => None,
-            _ => clipboard.and_then(|clipboard| clipboard.text()),
-        };
-        for &read in reads {
-            let answer = Input::ClipboardText {
-                read,
-                text: text.as_deref(),
-            };
-            let _ = ui.event(host::Event::new(TargetId::MAIN, time, answer));
+        if reads.is_empty() {
+            return self.pastes.answer(ui, Duration::ZERO, time);
         }
-        !reads.is_empty()
+        let there = self.clipboard().is_some();
+        // Another than the window's own, which a read held up would keep from being written.
+        let read = move || there.then(Clipboard::open)?.ok()?.text();
+        let given_up = self.pastes.ask(ui, reads, read, time);
+        self.pastes.answer(ui, Pastes::AT_ONCE, time) || given_up
     }
 
     /// The system's clipboard, opened the first time; none where the system gives none.
@@ -175,6 +175,113 @@ impl Shown {
     }
 }
 
+/// The reads of the system's clipboard under way. The program that copied gives its text itself, and
+/// may be hung or stopped: each read runs on a thread of its own, so that the window never waits for
+/// that program but for a moment, in which nearly every paste lands in the step of its key.
+#[derive(Debug, Default)]
+struct Pastes {
+    /// The last ones asked.
+    waiting: Option<Waiting>,
+    /// Held by each thread that reads.
+    readers: Arc<()>,
+}
+
+/// Reads of the clipboard that wait for its text.
+#[derive(Debug)]
+struct Waiting {
+    reads: Vec<ReadId>,
+    text: Receiver<Option<String>>,
+    asked: Instant,
+}
+
+impl Pastes {
+    /// How long the window waits for the text.
+    const AT_ONCE: Duration = Duration::from_millis(50);
+
+    /// How long after it was asked a text is still pasted: later, the person does something else.
+    const LATEST: Duration = Duration::from_secs(5);
+
+    /// The most threads that read at once, each held up by a program: past them, a paste gives nothing.
+    const READERS: usize = 4;
+
+    /// Has `read` read the clipboard for all of `reads`, which asked it in the same step, in place of
+    /// those that wait still, which are answered with none; whether there were any.
+    fn ask(
+        &mut self,
+        ui: &mut Ui,
+        reads: &[ReadId],
+        read: impl FnOnce() -> Option<String> + Send + 'static,
+        time: EventTime,
+    ) -> bool {
+        let before = self.waiting.take();
+        for &read in before.iter().flat_map(|before| &before.reads) {
+            give(ui, read, None, time);
+        }
+        // Dropped without a thread, it is answered with none.
+        let (sender, text) = mpsc::channel();
+        if Arc::strong_count(&self.readers) <= Self::READERS {
+            let (reader, waker) = (Arc::clone(&self.readers), ui.waker().clone());
+            let (read_text, text_read) = mpsc::channel();
+            let started = thread::Builder::new()
+                .name("clipboard".to_owned())
+                .spawn(move || {
+                    let _ = read_text.send(read());
+                    drop(reader);
+                })
+                .and_then(|_| {
+                    // Another waits for that one, which may be held for good: a window at rest is
+                    // woken for the answer all the same.
+                    thread::Builder::new()
+                        .name("clipboard wait".to_owned())
+                        .spawn(move || {
+                            let _ =
+                                sender.send(text_read.recv_timeout(Self::LATEST).ok().flatten());
+                            waker.wake();
+                        })
+                });
+            if let Err(error) = started {
+                tracing::warn!(%error, "nothing is pasted: no thread can read the clipboard");
+            }
+        } else {
+            tracing::warn!("nothing is pasted: the programs that copied do not answer");
+        }
+        self.waiting = Some(Waiting {
+            reads: reads.to_vec(),
+            text,
+            asked: Instant::now(),
+        });
+        before.is_some()
+    }
+
+    /// Answers the reads that wait, at `time`, once their text comes within `wait`, or none after
+    /// [`Self::LATEST`]; whether it did.
+    fn answer(&mut self, ui: &mut Ui, wait: Duration, time: EventTime) -> bool {
+        let Some(waiting) = &self.waiting else {
+            return false;
+        };
+        let text = match waiting.text.recv_timeout(wait) {
+            Ok(text) => text.filter(|_| waiting.asked.elapsed() < Self::LATEST),
+            Err(RecvTimeoutError::Timeout) => return false,
+            Err(RecvTimeoutError::Disconnected) => None,
+        };
+        for read in self
+            .waiting
+            .take()
+            .into_iter()
+            .flat_map(|waiting| waiting.reads)
+        {
+            give(ui, read, text.as_deref(), time);
+        }
+        true
+    }
+}
+
+/// Answers `read` of `ui` with `text`.
+fn give(ui: &mut Ui, read: ReadId, text: Option<&str>, time: EventTime) {
+    let answer = Input::ClipboardText { read, text };
+    let _ = ui.event(host::Event::new(TargetId::MAIN, time, answer));
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -187,6 +294,15 @@ mod tests {
     use uwui::tree::{Element, ElementId, RootSettings};
 
     use super::*;
+
+    /// Tells its test of each wake.
+    struct Woken(mpsc::Sender<()>);
+
+    impl std::task::Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            let _ = self.0.send(());
+        }
+    }
 
     /// At the clock's zero.
     const ZERO: EventTime = EventTime::received(Instant::ZERO);
@@ -253,6 +369,80 @@ mod tests {
         assert!(input.give(&mut ui, &press(ButtonState::Released), ZERO));
         assert!(input.give(&mut ui, &typed("w"), ZERO));
         assert!(!input.give(&mut ui, &Event::Focused(true), ZERO));
+    }
+
+    /// The program that copied may be hung, or stopped in a terminal: the window goes on, a later
+    /// paste is that of what is copied then, and what comes too late is not pasted.
+    #[test]
+    fn a_paste_that_a_program_holds_up_never_holds_the_window() {
+        let (mut ui, field, _) = interface();
+        let mut input = WindowInput::default();
+        input.give(&mut ui, &Event::CursorMoved { x: 10.0, y: 10.0 }, ZERO);
+        input.give(&mut ui, &press(ButtonState::Pressed), ZERO);
+        input.give(&mut ui, &press(ButtonState::Released), ZERO);
+        let mut asked = |ui: &mut Ui| {
+            let modifiers = |control| {
+                let mut modifiers = slime_platform::Modifiers::default();
+                modifiers.control = control;
+                Event::ModifiersChanged(modifiers)
+            };
+            input.give(ui, &modifiers(true), ZERO);
+            let mut paste = typed("v");
+            if let Event::Key(key) = &mut paste {
+                key.physical = KeyCode::KeyV;
+                key.text = None;
+            }
+            input.give(ui, &paste, ZERO);
+            input.give(ui, &modifiers(false), ZERO);
+            ui.outputs(TargetId::MAIN).clipboard_reads
+        };
+        let text = |ui: &Ui| ui.field_text(field).map(str::to_owned);
+        let long = Duration::from_secs(20);
+        let mut pastes = Pastes::default();
+        let reads = asked(&mut ui);
+        assert_eq!(reads.len(), 1);
+        // Held until the end of the test.
+        let (_hung, never) = mpsc::channel::<Option<String>>();
+        assert!(!pastes.ask(&mut ui, &reads, move || never.recv().ok()?, ZERO));
+        assert!(!pastes.answer(&mut ui, Duration::from_millis(1), ZERO));
+        // Another program's copy, pasted meanwhile.
+        let reads = asked(&mut ui);
+        assert!(pastes.ask(&mut ui, &reads, || Some("b".to_owned()), ZERO));
+        assert!(pastes.answer(&mut ui, long, ZERO));
+        assert_eq!(text(&ui).as_deref(), Some("b"));
+        // One that answers late, but not too late, then too late.
+        for (late, pasted) in [(Duration::ZERO, "bc"), (Pastes::LATEST, "bc")] {
+            let reads = asked(&mut ui);
+            pastes.ask(&mut ui, &reads, || Some("c".to_owned()), ZERO);
+            let waiting = pastes.waiting.as_mut().expect("asked");
+            waiting.asked = waiting.asked.checked_sub(late).expect("a time");
+            assert!(pastes.answer(&mut ui, long, ZERO));
+            assert_eq!(text(&ui).as_deref(), Some(pasted));
+        }
+        // One that never answers: the window, at rest, is woken and it is answered with none.
+        let (wake, woken) = mpsc::channel();
+        ui.set_waker(Arc::new(Woken(wake)).into());
+        let reads = asked(&mut ui);
+        let (_never_sent, never) = mpsc::channel::<Option<String>>();
+        pastes.ask(&mut ui, &reads, move || never.recv().ok()?, ZERO);
+        assert!(!pastes.answer(&mut ui, Duration::ZERO, ZERO));
+        woken.recv_timeout(long).expect("woken");
+        assert!(pastes.answer(&mut ui, Duration::ZERO, ZERO));
+        assert_eq!(text(&ui).as_deref(), Some("bc"));
+        // No more threads than some wait for programs that never answer.
+        let hung: Vec<_> = (0..Pastes::READERS)
+            .map(|_| {
+                let (hung, never) = mpsc::channel::<Option<String>>();
+                let reads = asked(&mut ui);
+                pastes.ask(&mut ui, &reads, move || never.recv().ok()?, ZERO);
+                hung
+            })
+            .collect();
+        let reads = asked(&mut ui);
+        pastes.ask(&mut ui, &reads, || Some("d".to_owned()), ZERO);
+        assert!(pastes.answer(&mut ui, long, ZERO), "answered, with none");
+        assert_eq!(text(&ui).as_deref(), Some("bc"));
+        drop(hung);
     }
 
     /// The window's focus reaches the interface before the releases that the platform makes as it

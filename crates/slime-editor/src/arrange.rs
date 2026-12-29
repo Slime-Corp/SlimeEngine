@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use slime_world::{Command, Entity, World};
 
+use crate::error::EditError;
 use crate::handles;
 
 /// Where an entity moves among a parent's children: before one of them, after one, or last.
@@ -58,10 +59,26 @@ pub(crate) fn refusal(world: &World, entity: Entity, parent: Entity, spot: Spot)
 }
 
 /// Whether a placement holds `entity` of `world`, but for its root.
-fn held(world: &World, entity: Entity) -> bool {
+pub(crate) fn held(world: &World, entity: Entity) -> bool {
     world
         .placement_root(entity)
         .is_some_and(|root| root != entity)
+}
+
+/// Refuses `command`, the step's `index`, where it moves an entity that a placement holds: a scene file
+/// cannot say that it went, and would leave it out.
+pub(crate) fn not_held(world: &World, index: usize, command: &Command) -> Result<(), EditError> {
+    match command {
+        Command::Reparent { entity, .. }
+            if world.find(entity).is_some_and(|moved| held(world, moved)) =>
+        {
+            Err(EditError::Held {
+                index,
+                entity: entity.clone(),
+            })
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Whether `parent` is the root of a level of several files, each of whose children is in the file

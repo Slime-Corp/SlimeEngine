@@ -35,6 +35,9 @@ use crate::editing::Rules;
 use crate::game::{PickAnswer, PickSlot, Presentation, Reflected, ShownView};
 use crate::log_lines;
 
+mod requests;
+use requests::{asks_a_frame, changes_an_editor, changes_what_shows, edited, is_capture, waits};
+
 /// How many frames the measurements of the frames' times cover.
 const FRAMES_MEASURED: usize = 120;
 
@@ -97,6 +100,8 @@ pub(crate) struct DevChannel {
     /// and never before them ([`Editing::proposals_wait`](crate::Editing::proposals_wait)): the
     /// first is the next one checked, and what is left of its session goes behind the others'.
     proposals: VecDeque<Incoming>,
+    /// When the first of `proposals` may be checked, once the simulation rests.
+    proposal_due: Option<Instant>,
     /// The requests that wait for a change, a page of the journal from its end or a proposal's
     /// answer, with `wait`, which the simulation answers ([`Editing::wait`](crate::Editing::wait)):
     /// asked again once each frame's simulation ran ([`DevChannel::answer_waits`]), and not counted
@@ -129,9 +134,9 @@ fn grants_of(program: &str) -> Grants {
         return Grants::for_the_run();
     };
     let path = directory.join(program).join("agent-grants.kdl");
-    Grants::open(path).unwrap_or_else(|error| {
+    Grants::open(path.clone()).unwrap_or_else(|error| {
         tracing::warn!(%error, "the grants of agents are not read, and last this run");
-        Grants::for_the_run()
+        Grants::unread(path)
     })
 }
 
@@ -218,6 +223,7 @@ impl DevChannel {
                 return None;
             }
         };
+        crate::log_lines::keep_from_now();
         let address = listener.address();
         if announce {
             let mut stdout = std::io::stdout().lock();
@@ -262,6 +268,7 @@ impl DevChannel {
             captures: Vec::new(),
             edits: VecDeque::new(),
             proposals: VecDeque::new(),
+            proposal_due: None,
             waits: Vec::new(),
             elements: Waits::default(),
             on_elements: Vec::new(),
@@ -414,8 +421,26 @@ impl DevChannel {
             // The next one runs in a frame of its own, once the simulation takes it.
             if !self.proposals.is_empty() {
                 let next = rules.proposals_wait().unwrap_or_else(Instant::now);
-                host.context().request_frame_at(next);
+                self.check_next_at(next, host);
             }
+        }
+    }
+
+    /// Has the next proposal checked `at`, in a frame of its own.
+    fn check_next_at(&mut self, at: Instant, host: &mut AppHost) {
+        self.proposal_due = Some(at);
+        host.context().request_frame_at(at);
+    }
+
+    /// Holds the key `code` down for the agent of the session numbered `session`, or lets go of it:
+    /// it stays down while another session holds it.
+    fn hold_key(&mut self, host: &mut AppHost, session: u64, code: KeyCode, down: bool) {
+        self.keys.retain(|key| *key != (session, code));
+        if down {
+            self.keys.push((session, code));
+        }
+        if down || !self.keys.iter().any(|(_, key)| *key == code) {
+            host.hold(code, down);
         }
     }
 
@@ -434,7 +459,7 @@ impl DevChannel {
         if let Some(until) = rules.proposals_wait()
             && until > Instant::now()
         {
-            host.context().request_frame_at(until);
+            self.check_next_at(until, host);
             return None;
         }
         let next = self.proposals.pop_front()?;
@@ -483,7 +508,7 @@ impl DevChannel {
             let refused = not_allowed(incoming.request().asks(), incoming.level());
             incoming.answer(Reply::from(refused));
         };
-        // One that its tool cancelled is answered as such, by the tick.
+        // One that its tool cancelled is answered as such by `answer`.
         for line in [&mut self.edits, &mut self.proposals] {
             for incoming in std::mem::take(line) {
                 if incoming.cancelled() || allowed(&incoming) {
@@ -862,13 +887,16 @@ impl DevChannel {
 
     /// Whether what a tool asked waits for the next frame: a capture, the steps asked for, a
     /// picking that the presentation answers a frame or more later, an edit that waits for the
-    /// rules, or a request that the last frame's budget left; not a request that waits for a
+    /// rules, a proposal once the simulation's rest is over, for which a hidden window runs no frame
+    /// otherwise, or a request that the last frame's budget left; not a request that waits for a
     /// change, which only a frame that runs for something else can bring.
     pub(crate) fn waiting(&self) -> bool {
         !self.captures.is_empty()
             || !self.steps.is_empty()
             || !self.picks.is_empty()
             || !self.edits.is_empty()
+            || !self.proposals.is_empty()
+                && self.proposal_due.is_some_and(|due| due <= Instant::now())
             || self.listener.waiting()
     }
 
@@ -968,7 +996,7 @@ impl DevChannel {
         }
         // While the person is asked, no agent changes what they look at, whichever way it asks; the
         // editor goes on driving the game that it plays, for the person.
-        if changes_an_editor(request) && !incoming.for_the_person() && asks_person(presentation) {
+        if changes_what_shows(request) && !incoming.for_the_person() && asks_person(presentation) {
             return failed(ASKS_PERSON);
         }
         match request {
@@ -1081,12 +1109,7 @@ impl DevChannel {
                     ));
                 };
                 let down = matches!(request, Request::Press { .. });
-                let held = (incoming.session(), code);
-                self.keys.retain(|key| *key != held);
-                if down {
-                    self.keys.push(held);
-                }
-                host.hold(code, down);
+                self.hold_key(host, incoming.session(), code, down);
                 Reply::Done
             }
             Request::Report { name } => {
@@ -1307,30 +1330,6 @@ fn author(incoming: &Incoming) -> Author {
     Author::Agent(incoming.agent().clone())
 }
 
-/// What `edit` does to an editor, as the log says it: none when it only reads.
-fn edited(edit: &Edit) -> Option<String> {
-    Some(match edit {
-        Edit::Step { commands, .. } => format!("made a step of {} commands", commands.len()),
-        Edit::Undo => "undid a step".to_owned(),
-        Edit::Redo => "did a step again".to_owned(),
-        Edit::Select { selection } => format!("selected {} entities", selection.len()),
-        Edit::Write => "wrote the level".to_owned(),
-        Edit::Propose { commands, .. } => {
-            format!("proposed a step of {} commands", commands.len())
-        }
-        Edit::History | Edit::Journal { .. } | Edit::Played | Edit::Proposal { .. } => return None,
-    })
-}
-
-/// Whether `edit` waits for a change rather than being answered at once: a page of the journal or a
-/// proposal with `wait`, which [`Editing::wait`](crate::Editing::wait) answers.
-fn waits(edit: &Edit) -> bool {
-    matches!(
-        edit,
-        Edit::Journal { wait: true, .. } | Edit::Proposal { wait: true, .. }
-    )
-}
-
 /// The reply of what [`Editing::wait`](crate::Editing::wait) answered: none while it waits, a
 /// refusal saying why it cannot answer.
 fn waited(answered: Result<Option<Reply>, crate::AppError>) -> Option<Reply> {
@@ -1430,17 +1429,6 @@ fn set_view_settings(
 /// Why a request on the interface fails in a game that has none.
 const NO_INTERFACE: &str = "the game has no interface that tools read: its presentation gives \
                             none, or it runs without a window";
-
-/// Whether `request` is a capture, which waits for the frame's image in a windowed run.
-fn is_capture(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Capture { .. }
-            | Request::Interface {
-                request: interface::Request::CaptureElement { .. }
-            }
-    )
-}
 
 /// What `presentation`'s interface answers to `request` of the agent of the session numbered
 /// `agent`, as uwui answers its family
@@ -1811,70 +1799,6 @@ fn read_value(
         Some(inner) => read(ty, text)
             .or_else(|_| read(&inner, text).map(|value| Value::Option(Some(Box::new(value))))),
         None => read(ty, text),
-    }
-}
-
-/// Whether `request` changes an editor's level or what it selects, which waits while its simulation
-/// says so ([`Editing::edits_wait`](crate::Editing::edits_wait)): an editor's requests, but those
-/// that only read, and the values set and commands applied, which an editor makes steps of.
-fn changes_an_editor(request: &Request) -> bool {
-    match request {
-        Request::Edit { edit } => edited(edit).is_some(),
-        Request::SetProperty { .. } | Request::Apply { .. } => true,
-        // What an editor's action changes is known once it ran: each waits.
-        Request::Actions { request } => request.asks() != Level::Look,
-        Request::State
-        | Request::Pause
-        | Request::Resume
-        | Request::Step { .. }
-        | Request::Speed { .. }
-        | Request::Stop
-        | Request::Minimize
-        | Request::LimitAgent { .. }
-        | Request::Entities { .. }
-        | Request::Entity { .. }
-        | Request::Press { .. }
-        | Request::Release { .. }
-        | Request::Report { .. }
-        | Request::SetViewSettings { .. }
-        | Request::Capture { .. }
-        | Request::Interface { .. }
-        | Request::Pick { .. }
-        | Request::Logs { .. }
-        | Request::Save { .. }
-        | Request::Load { .. } => false,
-    }
-}
-
-/// Whether what `request` does is for another frame to follow, which a run at rest runs then: game
-/// time, whose steps are the next frame's, and what the updates, which ran before the tools' turn,
-/// read, the world and the interface.
-fn asks_a_frame(request: &Request) -> bool {
-    match request {
-        Request::Pause
-        | Request::Resume
-        | Request::Step { .. }
-        | Request::Speed { .. }
-        | Request::Load { .. } => true,
-        Request::Interface { request } => request.asks() != Level::Look,
-        Request::Edit { .. }
-        | Request::SetProperty { .. }
-        | Request::Apply { .. }
-        | Request::Actions { .. } => changes_an_editor(request),
-        Request::State
-        | Request::Stop
-        | Request::Minimize
-        | Request::LimitAgent { .. }
-        | Request::Entities { .. }
-        | Request::Entity { .. }
-        | Request::Press { .. }
-        | Request::Release { .. }
-        | Request::Report { .. }
-        | Request::SetViewSettings { .. }
-        | Request::Capture { .. }
-        | Request::Pick { .. }
-        | Request::Logs { .. }
-        | Request::Save { .. } => false,
     }
 }
 
@@ -3437,6 +3361,7 @@ mod tests {
     fn no_edit_of_an_agent_s_reaches_the_editor_while_the_person_is_asked() {
         let mut bench = Bench::new();
         let (agent, _) = bench.agent("acts", Level::Act);
+        let (every, _) = bench.agent("everything", Level::Everything);
         bench.channel.set_listening(true);
         let mut panel = Panel::new();
         bench.start(&mut Journal, &mut panel);
@@ -3460,7 +3385,12 @@ mod tests {
             value: "\"dry\"".to_owned(),
         };
         let edits = edits.map(|edit| Request::Edit { edit }).into_iter();
-        for request in edits.chain([applied, set]) {
+        let world = [
+            Request::Resume,
+            Request::Step { steps: 1 },
+            Request::Speed { speed: 2.0 },
+        ];
+        for request in edits.chain([applied, set]).chain(world) {
             let sent = agent.send(&request).expect("sent");
             bench.take(&mut Journal, &mut panel);
             match sent.wait() {
@@ -3471,6 +3401,11 @@ mod tests {
                 other => panic!("refused, not {other:?}"),
             }
         }
+        // Nor may one of every right, as the tool that started the program, load another world.
+        let file = "yard.save".to_owned();
+        let load = every.send(&Request::Load { file }).expect("sent");
+        bench.take(&mut Journal, &mut panel);
+        assert!(format!("{:?}", load.wait()).contains("asks the person"));
         // What only reads is answered.
         let read = agent
             .send(&Request::Edit {
@@ -3796,6 +3731,9 @@ mod tests {
         assert_eq!(bench.channel.proposals.len(), 6);
         assert_eq!(bench.host.shell.take_frame_due(), Some(until));
         assert!(!bench.channel.waiting(), "at rest until then");
+        let over = Instant::now();
+        assert_eq!(bench.channel.proposal_due.replace(over), Some(until));
+        assert!(bench.channel.waiting(), "a hidden window's too, once over");
         let undo = bench.ask(&acts, &Request::Edit { edit: Edit::Undo }, &mut editor);
         assert_eq!(editor.edits, [(acting, Edit::Undo)], "at once");
         drop(undo);
@@ -3950,6 +3888,26 @@ mod tests {
         };
         assert_eq!(until - run, 100);
         drop(kept);
+    }
+
+    /// A key that two agents hold stays down as one of them lets it go.
+    #[test]
+    fn a_key_that_another_agent_holds_stays_down() {
+        let mut bench = Bench::new();
+        let held = &mut Held(String::new());
+        let (one, _) = bench.agent("one", Level::Act);
+        let (two, _) = bench.agent("two", Level::Act);
+        let key = || "KeyW".to_owned();
+        for (agent, request, down) in [
+            (&one, Request::Press { key: key() }, true),
+            (&two, Request::Press { key: key() }, true),
+            (&one, Request::Release { key: key() }, true),
+            (&two, Request::Release { key: key() }, false),
+        ] {
+            let sent = bench.ask(agent, &request, held);
+            assert!(matches!(replied(sent), Ok(Reply::Done)));
+            assert_eq!(bench.host.hands.holds(KeyCode::KeyW), down, "{request:?}");
+        }
     }
 
     /// A request whose steps all ran is done, though its agent is lowered before it is

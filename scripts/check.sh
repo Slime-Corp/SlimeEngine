@@ -77,7 +77,9 @@ serve_input() {
 # The packages that the change not committed yet touches, one a line.
 changed_packages() {
     local file directory
-    { git diff --name-only HEAD; git ls-files --others --exclude-standard; } | while read -r file; do
+    # Without quotes around a name of other letters than ASCII's, which would name no file.
+    { git -c core.quotePath=false diff --name-only HEAD
+      git -c core.quotePath=false ls-files --others --exclude-standard; } | while read -r file; do
         directory=$(dirname "$file")
         while [ "$directory" != . ] && [ ! -f "$directory/Cargo.toml" ]; do
             directory=$(dirname "$directory")
@@ -372,6 +374,17 @@ if runs lint || [ "$part" = --fast ]; then
         --prefix none)
     if grep -E '^uwui-(desktop|windowing) ' <<< "$engine_dependencies"; then
         echo "a crate of the workspace depends on the crates above: the engine opens its windows itself"
+        exit 1
+    fi
+
+    step "slime-platform and slime-gfx do not know each other (docs/ARCHITECTURE.md)"
+    platform_dependencies=$(cargo tree --locked -p slime-platform -e normal,build,dev --target all \
+        --all-features --prefix none)
+    gfx_dependencies=$(cargo tree --locked -p slime-gfx -e normal,build,dev --target all \
+        --all-features --prefix none)
+    if grep '^slime-gfx ' <<< "$platform_dependencies" \
+        || grep '^slime-platform ' <<< "$gfx_dependencies"; then
+        echo "one of the two depends on the other: a window reaches the GPU by raw-window-handle's traits"
         exit 1
     fi
 fi

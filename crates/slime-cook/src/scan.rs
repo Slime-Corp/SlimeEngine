@@ -138,7 +138,8 @@ pub enum ScanError {
 /// metadata files, and reads the ID of each source file from its metadata file. A source file without
 /// one gets a new random ID, written into a new metadata file, whole or not at all, through a file
 /// beside it that is renamed, in [`Mode::GiveIds`]; in [`Mode::Check`], nothing is written. Every
-/// other file is left alone, and symbolic links are not followed.
+/// other file is left alone, and symbolic links are not followed. Two scans at once give one ID: that
+/// of the metadata file written first.
 ///
 /// A second scan in [`Mode::GiveIds`] writes nothing more and finds the same IDs. A source file
 /// moved or renamed with its metadata file keeps its ID. The scan reports, as [`Problem`]s, a
@@ -147,7 +148,8 @@ pub enum ScanError {
 ///
 /// # Errors
 ///
-/// [`ScanError::Io`] if a directory or a file cannot be read, or a metadata file cannot be written;
+/// [`ScanError::Io`] if a directory or a file cannot be read, or a metadata file cannot be written, as
+/// where a link has its place;
 /// [`ScanError::Metadata`] if a metadata file is not one, as [`crate::metadata::read`] says.
 pub fn scan(root: &Path, mode: Mode) -> Result<Scan, ScanError> {
     Cooker::new().scan(root, mode)
@@ -171,14 +173,7 @@ pub(crate) fn scan_for(
     let mut ids: HashMap<PathBuf, AssetId> = HashMap::new();
     let mut holders: HashMap<AssetId, PathBuf> = HashMap::new();
     for path in metadata_files {
-        let text = fs::read_to_string(&path).map_err(|source| ScanError::Io {
-            path: path.clone(),
-            source,
-        })?;
-        let id = metadata::read(&text).map_err(|source| ScanError::Metadata {
-            path: path.clone(),
-            source,
-        })?;
+        let id = id_in(&path)?;
         if let Some(first) = holders.get(&id) {
             result.problems.push(Problem::SameId {
                 id,
@@ -204,27 +199,56 @@ pub(crate) fn scan_for(
     for path in sources {
         let id = match ids.get(&path) {
             Some(&id) => id,
-            None if mode == Mode::Check => {
-                result.problems.push(Problem::NoMetadata { source: path });
-                continue;
-            }
             None => {
-                let id = new_asset_id();
-                let metadata = metadata_path(&path);
-                slime_files::write(&metadata, metadata::write(id).as_bytes()).map_err(
+                let (metadata, id) = (metadata_path(&path), new_asset_id());
+                if mode == Mode::Check {
+                    // It may be there under a name that differs by case, where the system ignores it.
+                    if metadata.is_file() && !metadata.is_symlink() {
+                        let id = id_in(&metadata)?;
+                        result.sources.push(Source { path, id });
+                    } else {
+                        result.problems.push(Problem::NoMetadata { source: path });
+                    }
+                    continue;
+                }
+                match slime_files::write_new(&metadata, metadata::write(id).as_bytes()) {
+                    Ok(()) => {
+                        result.created.push(metadata);
+                        id
+                    }
+                    // Another scan gave the source its ID meanwhile.
+                    Err(error)
+                        if error.io_error().kind() == io::ErrorKind::AlreadyExists
+                            && !metadata.is_symlink() =>
+                    {
+                        id_in(&metadata)?
+                    }
                     // Refused whole, as the cooker's own files are (`cook::write`).
-                    |error| ScanError::Io {
-                        path: metadata.clone(),
-                        source: error.into(),
-                    },
-                )?;
-                result.created.push(metadata);
-                id
+                    Err(error) => {
+                        return Err(ScanError::Io {
+                            path: metadata,
+                            source: error.into(),
+                        });
+                    }
+                }
             }
         };
         result.sources.push(Source { path, id });
     }
     Ok(result)
+}
+
+/// The ID that the metadata file `metadata` holds.
+fn id_in(metadata: &Path) -> Result<AssetId, ScanError> {
+    let text = slime_files::read_text(metadata, slime_serialize::MAX_SIZE as u64);
+    let text = text.map_err(|source| ScanError::Io {
+        path: metadata.to_owned(),
+        source,
+    })?;
+    metadata::read(&text).map_err(|source| ScanError::Metadata {
+        path: metadata.to_owned(),
+        source,
+    })
 }
 
 /// The path of the metadata file of the source file `source`: its name followed by `.meta`.

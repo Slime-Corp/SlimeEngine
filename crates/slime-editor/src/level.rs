@@ -13,7 +13,9 @@ use slime_world::{
     PersistentId, SceneError, SceneLibrary, SceneOutline, SetAside, World, upgrade_scene,
 };
 
-use crate::editor::{EditError, Saved};
+use crate::editor::Saved;
+use crate::error::EditError;
+use crate::journal::{self, JournalFile};
 use crate::saving::{self, Change, Guard, text_of};
 
 /// The table of a scene file that holds its entities.
@@ -315,6 +317,25 @@ impl Level {
             });
         }
         let drafts = self.drafts(world)?;
+        for Draft { file, changed } in &drafts.files {
+            if !changed {
+                continue;
+            }
+            // The comments kept are not in what the world counted as it wrote; and the next journal
+            // starts with the file's text, which it escapes.
+            let read =
+                slime_serialize::within_limits(&file.text).map_err(|error| error.to_string());
+            let kept = JournalFile {
+                scene: Some(file.scene),
+                path: self.path_of(&file.file),
+                text: file.text.clone(),
+            };
+            let kept = || journal::file_entry(world, &kept).map_err(|error| error.to_string());
+            if let Err(why) = read.and_then(|()| kept()) {
+                let path = file.file.clone();
+                return Err(EditError::TooLarge { path, why });
+            }
+        }
         let mut saved = Saved::default();
         let changes = self.changes(&drafts, &mut saved)?;
         if !saved.apart.is_empty() {
@@ -733,7 +754,7 @@ pub(crate) fn level_of_part(sources: Option<&Path>, file: &Path) -> Option<PathB
     let written = id.to_string();
     let names_it = |level: &PathBuf| {
         // A file that does not hold the ID, which most do not, is not read further.
-        fs::read_to_string(level).is_ok_and(|text| {
+        slime_files::read_text(level, MAX_FILE).is_ok_and(|text| {
             text.contains(&written)
                 && slime_world::outline("", &text)
                     .is_ok_and(|outline| outline.parts.iter().any(|part| part.scene == id))
@@ -812,9 +833,20 @@ pub(crate) fn whole(file: &Path) -> PathBuf {
     fs::canonicalize(file).unwrap_or_else(|_| file.to_owned())
 }
 
-/// The text of the file `path`.
+/// The most bytes that the editor reads of a level's file, or of a metadata file: what a document
+/// holds.
+pub(crate) const MAX_FILE: u64 = slime_serialize::MAX_SIZE as u64;
+
+/// `path` on a line of a list that the user's state directory keeps; none for one that a line cannot
+/// hold, which would be read back as others.
+pub(crate) fn as_line(path: &Path) -> Option<&str> {
+    path.to_str().filter(|path| !path.contains(['\n', '\r']))
+}
+
+/// The text of the file `path`, of a level or a metadata file, a file and [`MAX_FILE`] at most: a
+/// level's folder may come from someone else.
 pub(crate) fn read(path: &Path) -> Result<String, EditError> {
-    fs::read_to_string(path).map_err(|error| EditError::Io {
+    slime_files::read_text(path, MAX_FILE).map_err(|error| EditError::Io {
         path: path.to_owned(),
         error,
     })

@@ -13,6 +13,11 @@
     # fetch, and with its own rust-overlay, so that it raises its toolchain apart from this
     # project's. Pinned by its revision, so that `nix flake update` leaves it; raised in a commit of
     # its own. CI keeps the build (.github/actions/nix-shell, ADR-0327).
+    #
+    # Past https://github.com/Slime-Corp/Yuna/pull/64, a window alone fills the output less gaps, where it
+    # took the left half: raising the pin past it, run check.sh's windowed and game parts, measure both
+    # sides of scripts/input-to-present.sh again (its window is twice as wide), and correct the comment of
+    # `give` in scripts/compositor-input.py. What runs with `--floating` does not change.
     yuna = {
       url = "github:Slime-Corp/Yuna/0b0d52ee21455174be6e9ddec513cff44ad4184b";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -107,6 +112,10 @@
           # Nix still builds with rustc's own linker (ADR-0221). A `RUSTFLAGS` of one's own replaces
           # it.
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
+
+          # Without it, Nix's linker writes the checkout's own path, the home folder with it, in what
+          # is built, as a place of its libraries.
+          NIX_NO_SELF_RPATH = "1";
         };
 
         # The default shell and the series of headless compositors that scripts/compositors.sh runs

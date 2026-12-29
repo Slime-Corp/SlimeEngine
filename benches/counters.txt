@@ -9,7 +9,7 @@ devui.world_panel.100k	elements visited by a frame standing still	114
 devui.world_panel.100k	items of a frame standing still	75
 editor.documents	allocations of reading the editor's default layout	49
 editor.documents	allocations of reading the editor's tables of shortcuts	324
-editor.documents	allocations of reading the look's documents	3689
+editor.documents	allocations of reading the look's documents	3699
 editor.hierarchy.100k	allocations of a frame standing still	18
 editor.hierarchy.100k	allocations of a pointer's move to another row	0
 editor.hierarchy.100k	allocations of the waits' check after a frame scrolled by a row	4
@@ -27,15 +27,15 @@ editor.hierarchy.100k	elements that the waits read after a pointer's move to ano
 editor.hierarchy.100k	elements that the waits read after an entity renamed	2
 editor.hierarchy.100k	elements visited by a frame standing still	638
 editor.hierarchy.100k	items of a frame standing still	141
-editor.window.entities	allocations of a frame standing still, 100k	70
-editor.window.entities	allocations of a frame standing still, 10k	70
+editor.window.entities	allocations of a frame standing still, 100k	63
+editor.window.entities	allocations of a frame standing still, 10k	63
 editor.window.entities	elements visited by a frame standing still, 100k	496
 editor.window.entities	elements visited by a frame standing still, 10k	496
 editor.window.entities	elements, 100k	248
 editor.window.entities	elements, 10k	248
 editor.window.entities	items of a frame standing still, 100k	193
 editor.window.entities	items of a frame standing still, 10k	193
-editor.window.zone	allocations of a frame standing still	68
+editor.window.zone	allocations of a frame standing still	61
 editor.window.zone	elements	152
 editor.window.zone	elements visited by a frame standing still	304
 editor.window.zone	items of a frame standing still	137

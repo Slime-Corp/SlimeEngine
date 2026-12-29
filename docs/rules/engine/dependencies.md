@@ -36,7 +36,7 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
   - its types stay out of the engine's public API, unless that is what it is for, as `raw-window-handle`;
   - the time it takes to compile is acceptable for what it brings.
 - **It is recorded in [`docs/dependencies.md`](../../dependencies.md):** who uses it, why, the alternative considered, its licence. One
-  that shapes the architecture, as a windowing library, gets an ADR too. ([ADR-0006](../../adr/0006-dependency-policy.md))
+  that shapes the architecture, as a windowing library, is the owner's decision, told on its topic's page too. ([ADR-0006](../../adr/0006-dependency-policy.md))
 - **Its version is declared once,** in `[workspace.dependencies]` of the root `Cargo.toml`, and inherited, so that the workspace uses
   one version of each. `Cargo.lock` is committed. ([ADR-0004](../../adr/0004-workspace-layout-and-crate-naming.md))
 - **A version published less than three days ago is not chosen,** neither for a new crate nor by `cargo update`; those that

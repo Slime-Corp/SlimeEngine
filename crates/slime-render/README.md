@@ -38,8 +38,8 @@ over the others, without sorting them by depth, and does not yet blend physicall
 - Orders and records each view's passes with a render graph (`src/graph.rs`, private;
   `docs/adr/0041-render-graph.md`): each pass declares the targets it draws into and the ones it
   samples, the graph orders the passes by them, creates the targets that live for one frame at the
-  size the view draws at, or a fraction of it, and records the passes in order, four to a
-  submission. The graph is the renderer's own: games that draw with `slime-gfx` order their passes
+  size the view draws at, or a fraction of it, and records the passes in order, several
+  to a submission. The graph is the renderer's own: games that draw with `slime-gfx` order their passes
   themselves.
 - Is built on `slime-gfx`'s engine-owned types only: it does not use wgpu
   (`docs/adr/0027-the-render-crate.md`).

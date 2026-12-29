@@ -12,8 +12,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs::File;
-use std::io::{self, Read as _};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use slime_serialize::MAX_SIZE;
@@ -265,26 +264,10 @@ pub fn reload(
 ///
 /// # Errors
 ///
-/// As the file system's operations; [`io::ErrorKind::InvalidData`] when the file is not text, or is
-/// larger than a save.
+/// As the file system's operations; [`io::ErrorKind::InvalidData`] when the file is not text,
+/// [`io::ErrorKind::FileTooLarge`] when it is larger than a save.
 pub fn read(file: &Path) -> io::Result<String> {
-    let too_large = || {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("it is larger than a save, which holds at most {MAX_SIZE} bytes"),
-        )
-    };
-    let opened = File::open(file)?;
-    if opened.metadata()?.len() > MAX_SIZE as u64 {
-        return Err(too_large());
-    }
-    let mut text = String::new();
-    // Bounded all the same, should the file grow while it is read.
-    opened.take(MAX_SIZE as u64 + 1).read_to_string(&mut text)?;
-    if text.len() > MAX_SIZE {
-        return Err(too_large());
-    }
-    Ok(text)
+    slime_files::read_text(file, MAX_SIZE as u64)
 }
 
 #[cfg(test)]
@@ -308,7 +291,7 @@ mod tests {
         assert_eq!(read(&file).expect("read"), "a = 1\n");
         std::fs::write(&file, vec![b' '; MAX_SIZE + 1]).expect("written");
         let error = read(&file).expect_err("larger than a save");
-        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        assert_eq!(error.kind(), io::ErrorKind::FileTooLarge, "{error}");
         std::fs::write(&file, [0xff, 0xfe]).expect("written");
         assert_eq!(
             read(&file).expect_err("not text").kind(),

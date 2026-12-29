@@ -23,12 +23,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, merged into zbus 6; only AccessKit's adapter on Linux uses it, through zbus 5" },
-    # A vulnerability of zbus, corrected in 6.9.0 alone, which AccessKit's adapter on Linux does not
-    # take yet. A program of the same session that may send messages to an application can cut it
-    # off from screen readers until it runs again: AccessKit's adapter is all that speaks through
-    # zbus here. It reads nothing and runs nothing. Accepted by the owner on 2026-12-27; remove this
-    # once AccessKit's adapter moves to zbus 6, or zbus 5 is corrected (docs/debt.md).
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5, whose fix is in zbus 6 alone; only AccessKit's adapter on Linux uses it, and loses its screen readers at worst" },
 ]
 
 [licenses]
@@ -61,7 +55,7 @@ wildcards = "deny"
 allow-wildcard-paths = true
 deny = [
     # Its idle threads wake every 500 ms forever; 1.6.2's end (docs/adr/0185-rest-checked-in-ci.md).
-    { crate = "blocking@>=1.7.0", reason = "an idle thread of its pool wakes the editor at rest; held at 1.6.2 (docs/debt.md)" },
+    { crate = "blocking:>=1.7.0", reason = "an idle thread of its pool wakes the editor at rest; held at 1.6.2 (docs/debt.md)" },
 ]
 
 [sources]

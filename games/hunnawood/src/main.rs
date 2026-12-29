@@ -28,7 +28,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use hunnawood::saves;
-use hunnawood::simulation::{Resume, kept, log_run, resume_from};
+use hunnawood::simulation::{log_run, resume_held};
 use hunnawood::{HunnaWood, Screen, assets, controls};
 use slime_app::AppConfig;
 use slime_assets::{CookedAssets, ManifestWatch};
@@ -76,7 +76,7 @@ fn main() -> ExitCode {
     // The layout of the new game's zone, which a save resumed in it was made on: what the run's
     // saves say.
     let layout = game.zone().layout(&world);
-    let mut save_file = options
+    let save_file = options
         .save
         .clone()
         .or_else(saves::default_file)
@@ -84,19 +84,10 @@ fn main() -> ExitCode {
             "the environment gives no data directory, and --save names no file".to_owned()
         })
         .and_then(|file| HeldFile::hold(file).map_err(|error| error.to_string()));
-    let resumed = match &save_file {
-        Ok(file) if !options.new => resume_from(file.path(), &mut scenes),
-        Ok(_) => Resume::Nothing,
-        Err(why) => {
-            tracing::warn!("no save is resumed, and the run is not saved: {why}");
-            Resume::Nothing
-        }
-    };
-    let new_run = !matches!(resumed, Resume::Run(..));
-    match resumed {
-        Resume::Run(run) => (world, game) = *run,
-        Resume::Nothing => {}
-        Resume::Keep => save_file = save_file.and_then(|file| Err(kept(file.path()))),
+    let (resumed, save_file) = resume_held(save_file, options.new, &mut scenes);
+    let new_run = resumed.is_none();
+    if let Some(run) = resumed {
+        (world, game) = run;
     }
     game.set_starts_at_night(options.night);
     if new_run {

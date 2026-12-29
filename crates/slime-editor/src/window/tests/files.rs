@@ -199,3 +199,14 @@ fn play_s_directory_holds_every_file_of_the_level() {
         );
     }
 }
+
+/// The person is told of what a save could not put in the files, which no undo nor journal brings
+/// back once the editor closes.
+#[test]
+fn a_save_tells_what_the_files_do_not_hold() {
+    let mut yard = Yard::new("left out");
+    yard.commands(&["[Remove]\nentity = \"yard\"\ncomponent = \"Name\"\n"]);
+    run(&mut yard, "file.save");
+    yard.frame();
+    assert!(yard.shows("its files do not hold yard, Name"));
+}

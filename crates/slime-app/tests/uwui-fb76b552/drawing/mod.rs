@@ -110,7 +110,7 @@ pub fn reference(fonts: &Fonts, layout: &TextLayout, origin: [i32; 2]) -> Vec<f3
     let mut rasterizer = GlyphRasterizer::new();
     for run in layout.runs() {
         for glyph in run.placed() {
-            let Some(image) = rasterizer.rasterize(fonts, glyph.key) else {
+            let Ok(Some(image)) = rasterizer.rasterize(fonts, glyph.key, 1024) else {
                 continue;
             };
             let (left, top) = (
@@ -222,7 +222,7 @@ pub fn crowding(fonts: &mut Fonts) -> [Arc<TextLayout>; 2] {
             .map(|glyph| glyph.key)
             .collect();
         keys.into_iter()
-            .filter_map(|key| rasterizer.rasterize(fonts, key))
+            .filter_map(|key| rasterizer.rasterize(fonts, key, 1024).ok()?)
             .map(|image| u64::from((image.width + 2) * (image.height + 2)))
             .sum::<u64>()
     };

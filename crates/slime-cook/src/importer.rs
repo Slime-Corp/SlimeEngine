@@ -293,25 +293,33 @@ impl Cooking<'_> {
 }
 
 impl Source {
-    /// The file's bytes.
+    /// The file's bytes, 4 GiB at most, as a binary glTF file may hold.
     ///
     /// # Errors
     ///
-    /// [`CookError::Io`] if it cannot be read.
+    /// [`CookError::Io`] if it cannot be read, is longer, or is a pipe or a device.
     pub fn read(&self) -> Result<Vec<u8>, CookError> {
-        fs::read(&self.path).map_err(|source| CookError::Io {
+        self.within(u64::from(u32::MAX))
+    }
+
+    /// The file's text, as long at most as a document that the engine reads
+    /// ([`slime_serialize::MAX_SIZE`]).
+    ///
+    /// # Errors
+    ///
+    /// [`CookError::Io`] if it cannot be read, is longer, or is a pipe or a device, and
+    /// [`CookError::Refused`] if it is not UTF-8.
+    pub fn text(&self) -> Result<String, CookError> {
+        String::from_utf8(self.within(slime_serialize::MAX_SIZE as u64)?)
+            .map_err(|_| self.refused("not UTF-8 text"))
+    }
+
+    /// The file's bytes, `most` at most.
+    fn within(&self, most: u64) -> Result<Vec<u8>, CookError> {
+        slime_files::read(&self.path, most).map_err(|source| CookError::Io {
             path: self.path.clone(),
             source,
         })
-    }
-
-    /// The file's text.
-    ///
-    /// # Errors
-    ///
-    /// [`CookError::Io`] if it cannot be read, and [`CookError::Refused`] if it is not UTF-8.
-    pub fn text(&self) -> Result<String, CookError> {
-        String::from_utf8(self.read()?).map_err(|_| self.refused("not UTF-8 text"))
     }
 
     /// The error of a source that cannot be cooked for `reason`, which says what is wrong and, where

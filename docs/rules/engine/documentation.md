@@ -25,6 +25,9 @@ What a change must do to the documents, and where a fact goes. For whoever write
 | `docs/checks-by-hand.md` | what the owner alone can check | a milestone adds one; one is made |
 | `docs/measurements.md` | how each figure was measured, by milestone and machine | something is measured |
 | `docs/minutes-of-play.md`, `docs/uwui-needs.md`, `docs/compositors.md` | what each kind of game asks of the engine; what the engine asks of uwui; what each compositor gives | that does |
+| `docs/audits/`, `docs/radar/` | a stage's audit; a reading of what is new outside: history, by date | never |
+| `docs/mockups/` | what the editor is to look like | the owner decides so |
+| `SECURITY.md` | how a vulnerability is reported | that does |
 | `docs/dependencies.md` | each dependency and tool: users, reason, alternative, licence | one is added, removed or repurposed |
 | `changelog.d/` | what users see change, gathered into `CHANGELOG.md` at a release | at each such change |
 | `CONTRIBUTING.md` | the environment, the commands, how a change is made and reviewed | these do |

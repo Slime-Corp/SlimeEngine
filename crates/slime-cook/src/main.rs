@@ -41,11 +41,11 @@ fn main() -> ExitCode {
     let command = arguments.next();
     let directories: Vec<PathBuf> = arguments.map(PathBuf::from).collect();
     let succeeded = match (command.as_ref().and_then(|c| c.to_str()), &directories[..]) {
-        (Some("scan"), [_, ..]) => directories.iter().all(|d| run_scan(d, Mode::GiveIds)),
-        (Some("check"), [_, ..]) => directories.iter().all(|d| run_scan(d, Mode::Check)),
+        (Some("scan"), [_, ..]) => each(&directories, |d| run_scan(d, Mode::GiveIds)),
+        (Some("check"), [_, ..]) => each(&directories, |d| run_scan(d, Mode::Check)),
         (Some("cook"), [sources, output]) => run_cook(sources, output),
         (Some("watch"), [sources, output]) => run_watch(sources, output),
-        (Some("upgrade"), [_, ..]) => directories.iter().all(|d| run_upgrade(d)),
+        (Some("upgrade"), [_, ..]) => each(&directories, run_upgrade),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -56,6 +56,12 @@ fn main() -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// Whether `run` succeeds in all of `directories`: a failure in one keeps none of the others from it.
+fn each(directories: &[PathBuf], run: impl Fn(&Path) -> bool) -> bool {
+    let failed = directories.iter().filter(|directory| !run(directory));
+    failed.count() == 0
 }
 
 /// Scans `directory` in `mode`, prints what it wrote and found, and returns whether it found

@@ -72,6 +72,51 @@ fn sources(name: &str) -> PathBuf {
 }
 
 #[test]
+fn an_output_inside_the_sources_is_refused_before_anything_is_written() {
+    let sources = sources("inside");
+    let before = files(&sources.join("moss"));
+    for output in [
+        sources.clone(),
+        sources.join("cooked"),
+        sources.join("./moss/../cooked"),
+        sources.join("missing/../cooked"),
+    ] {
+        let error = cook(&sources, &output).expect_err("inside the sources");
+        assert!(matches!(error, CookError::Inside(_)), "{error}");
+    }
+    let named = sources.join("moss/..");
+    let error = cook(&named, &sources.join("cooked")).expect_err("inside the sources");
+    assert!(matches!(error, CookError::Inside(_)), "{error}");
+    assert!(!sources.join("cooked").exists());
+    assert_eq!(files(&sources.join("moss")), before, "no ID given either");
+    // Beside them, whatever its name begins with.
+    cook(&sources, &sources.with_file_name("sources-cooked")).expect("cooked beside");
+    cook(&sources, &sources.join("../cooked")).expect("cooked beside, as `../cooked` within them");
+}
+
+/// Where names differ by case alone, a metadata file so named is its source's.
+#[cfg(windows)]
+#[test]
+fn a_metadata_file_named_in_another_case_gives_its_id() {
+    let root = directory("case").join("sources");
+    png(&root.join("Rock.png"), 4, 4, 1);
+    let id = "id = \"00000000-0000-0000-0000-0000000000ca\"\n";
+    fs::write(root.join("rock.png.meta"), id).expect("written");
+    cook(&root, &root.with_file_name("cooked")).expect("cooked");
+    assert_eq!(
+        fs::read_to_string(root.join("rock.png.meta")).expect("read"),
+        id
+    );
+    let metadata = files(&root)
+        .into_keys()
+        .filter(|file| file.ends_with(".meta"));
+    assert_eq!(metadata.count(), 1);
+    let checked = scan(&root, slime_cook::Mode::Check).expect("scanned");
+    assert_eq!(checked.problems, []);
+    assert_eq!(checked.sources.len(), 1);
+}
+
+#[test]
 fn the_same_sources_cook_into_the_same_bytes() {
     let root = sources("same");
     let first = root.with_file_name("first");
@@ -168,6 +213,30 @@ fn two_images_that_share_an_id_are_refused() {
     fs::copy(root.join("rock.png.meta"), root.join("copy.png.meta")).expect("copied");
     let error = cook(&root, &root.with_file_name("cooked")).expect_err("refused");
     assert!(matches!(error, CookError::SameId(_)), "{error:?}");
+}
+
+#[test]
+fn a_source_longer_than_what_is_read_is_refused_before_it_is_read() {
+    let root = directory("huge").join("sources");
+    // It takes no room on the disk.
+    let huge = |name: &str, bytes: u64| {
+        source(&root, name, YARD, b"");
+        let file = fs::File::options().write(true).open(root.join(name));
+        file.expect("opened").set_len(bytes).expect("a size");
+        let error = cook(&root, &root.with_file_name("cooked")).expect_err("refused");
+        let error = error.to_string();
+        assert!(
+            error.contains(name) && error.contains("more than"),
+            "{error}"
+        );
+    };
+    huge("huge.scene", slime_serialize::MAX_SIZE as u64 + 1);
+    let error = slime_cook::upgrade(&root).expect_err("refused").to_string();
+    assert!(error.contains("more than"), "{error}");
+    fs::remove_dir_all(&root).expect("removed");
+    // Elsewhere, it would take its room.
+    #[cfg(unix)]
+    huge("huge.png", (4 << 30) + 1);
 }
 
 #[test]

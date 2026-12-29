@@ -35,13 +35,14 @@
 //! that glTF forbids; a typed property without a type's name, whose value is not a boolean, a
 //! number or a text of one line that holds one value in the engine's notation; meshes larger than
 //! the GPU takes, and files whose meshes together pass [`MAX_FILE_VERTICES`] or
-//! [`MAX_FILE_INDICES`], checked before their vertices are copied. It warns about, and leaves out:
-//! animations, skins, cameras, vertex colors, and the extensions a file uses that it does not read.
+//! [`MAX_FILE_INDICES`], checked before their vertices are copied. So that a small file cannot ask
+//! for gigabytes by naming one thing many times, it refuses two buffers of the same bytes, embedded
+//! images that together take more bytes than the buffers hold, and scenes that together pass
+//! [`MAX_FILE_SCENES`]. It warns about, and leaves out: animations, skins, cameras, vertex colors,
+//! and the extensions a file uses that it does not read.
 
-use std::collections::HashMap;
-use std::fs::{self, File};
-use std::io::{self, Read};
-use std::path::{Component, Path, PathBuf};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::slice;
 
 use glam::Vec3;
@@ -50,15 +51,24 @@ use gltf::accessor::{DataType, Dimensions};
 use gltf::khr_lights_punctual::Kind;
 use gltf::texture::{MagFilter, MinFilter, WrappingMode};
 use slime_assets::{
-    AssetId, CookedMaterial, CookedMesh, CookedScene, Extra, LightKind, MaterialTexture,
-    SceneLight, SceneNode, TextureFilter, TextureSampler, TextureWrap,
+    AssetId, CookedMaterial, CookedMesh, CookedScene, LightKind, MaterialTexture, SceneLight,
+    SceneNode, TextureFilter, TextureSampler, TextureWrap,
 };
 use slime_reflect::Registry;
 use slime_serialize::{Document, Mode};
 
-use crate::ids::{SubAssetKind, default_material_id, sub_asset_ids, texture_id};
+use crate::ids::{SubAssetId, SubAssetKind, default_material_id, sub_asset_ids, texture_id};
 use crate::image::ImageKind;
 use crate::texture::TextureRole;
+
+mod extras;
+mod files;
+mod names;
+
+use extras::{bytes_of, extras};
+pub(crate) use files::lexical;
+use files::{data_uri, decode_uri, read_buffer};
+use names::{full_name, named, primitive_label, warn_about_names};
 
 /// The most vertices one mesh takes: those of 48 bytes that the GPU's largest buffer holds at
 /// the engine's floor of limits, 256 MiB, as every GPU the engine opens does.
@@ -71,6 +81,10 @@ pub const MAX_MESH_INDICES: usize = 67_108_864;
 pub const MAX_FILE_VERTICES: usize = 16 * 1024 * 1024;
 /// The most indices all the meshes of one file take together, 256 MiB of them.
 pub const MAX_FILE_INDICES: usize = 64 * 1024 * 1024;
+/// The most bytes all the scenes of one file take together in memory, 256 MiB, more than a million
+/// nodes: each scene holds its own copy of its nodes, and each node the list of its meshes, so that a
+/// few kilobytes, which place the same nodes in many scenes, could take gigabytes.
+pub const MAX_FILE_SCENES: usize = 256 * 1024 * 1024;
 
 /// What starts the name of a node's custom property that holds one of its typed components, before
 /// the name of the component's type: `slime:hunnawood::Collider`.
@@ -139,78 +153,6 @@ pub struct Imported {
     pub warnings: Vec<String>,
 }
 
-/// `path` with its `.` and `..` components resolved, without asking the file system.
-pub(crate) fn lexical(path: &Path) -> PathBuf {
-    let mut resolved = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !resolved.pop() {
-                    resolved.push("..");
-                }
-            }
-            other => resolved.push(other),
-        }
-    }
-    resolved
-}
-
-/// `uri`, a relative URI, with its `%XX` escapes decoded, as glTF writes paths with spaces.
-fn decode_uri(uri: &str) -> String {
-    let bytes = uri.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let hex = bytes
-            .get(index + 1..index + 3)
-            .and_then(|digits| std::str::from_utf8(digits).ok())
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok());
-        match (bytes[index], hex) {
-            (b'%', Some(byte)) => {
-                decoded.push(byte);
-                index += 3;
-            }
-            (byte, _) => {
-                decoded.push(byte);
-                index += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&decoded).into_owned()
-}
-
-/// The refusal of `name`, a buffer or an image given as a data URI, which can hold megabytes of
-/// text and is therefore not quoted.
-fn data_uri(name: &str) -> ImportError {
-    ImportError(format!(
-        "{name} is given as a data URI, which the importer does not decode"
-    ))
-}
-
-/// The first `length` bytes of the buffer file `file`, which must be a file inside `sources`; or
-/// why it cannot be read.
-fn read_buffer(file: &Path, sources: &Path, length: usize) -> Result<Vec<u8>, String> {
-    let cannot = |error: io::Error| format!("cannot be read: {error}");
-    let canonical = fs::canonicalize(file).map_err(cannot)?;
-    if !canonical.starts_with(fs::canonicalize(sources).map_err(cannot)?) {
-        return Err("is outside the directory of sources".to_owned());
-    }
-    if !fs::metadata(&canonical).map_err(cannot)?.is_file() {
-        return Err("is not a file".to_owned());
-    }
-    let mut bytes = Vec::new();
-    File::open(&canonical)
-        .and_then(|opened| opened.take(length as u64).read_to_end(&mut bytes))
-        .map_err(cannot)?;
-    Ok(bytes)
-}
-
-/// A name for messages: the object's own, or its kind and index.
-fn named(name: Option<&str>, kind: &str, index: usize) -> String {
-    name.map_or_else(|| format!("{kind} {index}"), str::to_owned)
-}
-
 impl GltfFile {
     /// Opens the glTF file `path`, whose bytes are `bytes`, inside the directory of sources
     /// `sources`: parses and validates it, and reads its buffers, from its binary chunk or from the
@@ -221,7 +163,8 @@ impl GltfFile {
     /// # Errors
     ///
     /// [`ImportError`] if the file is not valid glTF, or a buffer cannot be read: it is outside
-    /// `sources`, is not a file, or holds fewer bytes than the file declares.
+    /// `sources`, is not a file, holds fewer bytes than the file declares, or is another buffer's
+    /// too.
     pub fn open(path: &Path, bytes: &[u8], sources: &Path) -> Result<Self, ImportError> {
         // The `gltf` crate subtracts the header's 12 bytes from the length a GLB header declares
         // without checking it first, an overflow that panics in debug builds.
@@ -238,24 +181,28 @@ impl GltfFile {
         let not_valid = |error| ImportError(format!("the file is not valid glTF: {error}"));
         let gltf::Gltf {
             document: unvalidated,
-            blob,
+            mut blob,
         } = gltf::Gltf::from_slice_without_validation(bytes).map_err(not_valid)?;
         check_positions_exist(unvalidated.as_json())?;
         let document = gltf::Document::from_json(unvalidated.into_json()).map_err(not_valid)?;
         let directory = lexical(path.parent().unwrap_or(Path::new("")));
         let mut buffers = Vec::new();
+        let mut read = HashSet::new();
         for buffer in document.buffers() {
             let name = named(buffer.name(), "buffer", buffer.index());
             let bytes = match buffer.source() {
-                gltf::buffer::Source::Bin => blob.clone().ok_or_else(|| {
-                    ImportError(format!("{name} is the binary chunk, which the file lacks"))
+                // glTF gives the chunk to the first buffer alone.
+                gltf::buffer::Source::Bin => blob.take().ok_or_else(|| {
+                    ImportError(format!(
+                        "{name} is the binary chunk, which the file lacks or another buffer is"
+                    ))
                 })?,
                 gltf::buffer::Source::Uri(uri) if uri.starts_with("data:") => {
                     return Err(data_uri(&name));
                 }
                 gltf::buffer::Source::Uri(uri) => {
                     let file = lexical(&directory.join(decode_uri(uri)));
-                    read_buffer(&file, sources, buffer.length()).map_err(|reason| {
+                    read_buffer(&file, sources, buffer.length(), &mut read).map_err(|reason| {
                         ImportError(format!("{name}, the file `{}`, {reason}", file.display()))
                     })?
                 }
@@ -311,14 +258,14 @@ impl GltfFile {
         // Every image's ID: embedded ones are sub-assets of the file, files beside it sources.
         let image_names: Vec<Option<&str>> = document.images().map(|image| image.name()).collect();
         let image_sub_ids = sub_asset_ids(file, SubAssetKind::Image, &image_names);
-        warn_about_names("images", &image_names, &mut imported.warnings);
+        warn_about_names("images", &image_sub_ids, &mut imported.warnings);
 
         let material_names: Vec<Option<&str>> = document
             .materials()
             .map(|material| material.name())
             .collect();
         let material_ids = sub_asset_ids(file, SubAssetKind::Material, &material_names);
-        warn_about_names("materials", &material_names, &mut imported.warnings);
+        warn_about_names("materials", &material_ids, &mut imported.warnings);
         let mut embedded: HashMap<usize, EmbeddedImage> = HashMap::new();
         for (material, id) in document.materials().zip(&material_ids) {
             let cooked = self.material(
@@ -336,7 +283,7 @@ impl GltfFile {
 
         let mesh_names: Vec<Option<&str>> = document.meshes().map(|mesh| mesh.name()).collect();
         let mesh_ids = sub_asset_ids(file, SubAssetKind::Mesh, &mesh_names);
-        warn_about_names("meshes", &mesh_names, &mut imported.warnings);
+        warn_about_names("meshes", &mesh_ids, &mut imported.warnings);
         check_sizes(document)?;
         let mut needs_default = false;
         let mut primitive_ids = Vec::new();
@@ -352,11 +299,7 @@ impl GltfFile {
                         default_material_id(file)
                     }
                 };
-                let label = format!(
-                    "{} primitive {}",
-                    named(mesh.name(), "mesh", mesh.index()),
-                    primitive.index()
-                );
+                let label = primitive_label(&mesh, &primitive);
                 let cooked = self.primitive(&primitive, label, material)?;
                 imported.meshes.push((id.id, cooked));
                 own.push(id.id);
@@ -375,13 +318,17 @@ impl GltfFile {
             .default_scene()
             .or_else(|| document.scenes().next())
             .map(|scene| scene.index());
+        let mut walk = Walk {
+            reached: vec![0; document.nodes().len()],
+            bytes: 0,
+        };
         for (scene, id) in document.scenes().zip(&scene_ids) {
             let id = if Some(scene.index()) == default_scene {
                 file
             } else {
                 id.id
             };
-            let cooked = self.scene(&scene, &primitive_ids, &mut imported.warnings)?;
+            let cooked = self.scene(&scene, &primitive_ids, &mut walk, &mut imported.warnings)?;
             imported.scenes.push((id, cooked));
         }
         Ok(imported)
@@ -444,7 +391,7 @@ impl GltfFile {
     fn material(
         &self,
         material: &gltf::Material<'_>,
-        image_sub_ids: &[crate::ids::SubAssetId],
+        image_sub_ids: &[SubAssetId],
         image_ids: &HashMap<PathBuf, AssetId>,
         embedded: &mut HashMap<usize, EmbeddedImage>,
         imported: &mut Imported,
@@ -518,7 +465,7 @@ impl GltfFile {
             emissive_texture,
         ] = textures;
         let cooked = CookedMaterial {
-            name,
+            name: material.name().map_or(name, str::to_owned),
             base_color: pbr.base_color_factor(),
             base_color_texture,
             metallic: pbr.metallic_factor(),
@@ -553,7 +500,7 @@ impl GltfFile {
         &self,
         image: gltf::Image<'_>,
         role: TextureRole,
-        image_sub_ids: &[crate::ids::SubAssetId],
+        image_sub_ids: &[SubAssetId],
         image_ids: &HashMap<PathBuf, AssetId>,
         embedded: &mut HashMap<usize, EmbeddedImage>,
         imported: &mut Imported,
@@ -594,6 +541,14 @@ impl GltfFile {
                     .checked_add(view.length())
                     .and_then(|end| buffer.get(view.offset()..end))
                     .ok_or_else(|| ImportError(format!("{name} lies outside its buffer")))?;
+                let held: usize = self.buffers.iter().map(Vec::len).sum();
+                let taken: usize = embedded.values().map(|image| image.bytes.len()).sum();
+                if bytes.len() > held - taken {
+                    return refuse(format!(
+                        "the file's images, up to {name}, take more bytes than its buffers hold: \
+                         several are the same bytes, which one image gives to them all"
+                    ));
+                }
                 let id = image_sub_ids[image.index()].id;
                 embedded.insert(
                     image.index(),
@@ -792,16 +747,20 @@ impl GltfFile {
         &self,
         scene: &gltf::Scene<'_>,
         primitive_ids: &[Vec<AssetId>],
+        walk: &mut Walk,
         warnings: &mut Vec<String>,
     ) -> Result<CookedScene, ImportError> {
+        let name = named(scene.name(), "scene", scene.index());
         let mut nodes = Vec::new();
-        let mut reached = vec![false; self.document.nodes().len()];
         // The nodes left to walk, the next one last, each with its parent's index.
         let mut stack: Vec<(gltf::Node<'_>, Option<u32>)> =
             scene.nodes().map(|node| (node, None)).collect();
         stack.reverse();
         while let Some((node, parent)) = stack.pop() {
-            if std::mem::replace(&mut reached[node.index()], true) {
+            // Counted from 1: 0 is for a node that no scene reached yet.
+            let number = scene.index() + 1;
+            let before = std::mem::replace(&mut walk.reached[node.index()], number);
+            if before == number {
                 return refuse(format!(
                     "node {} is reached twice: the node hierarchy must be a set of trees",
                     node.index()
@@ -819,17 +778,37 @@ impl GltfFile {
                     node.index()
                 ));
             }
-            let (extras, typed) = extras(&node, warnings);
+            let meshes = node
+                .mesh()
+                .map_or(&[][..], |mesh| &primitive_ids[mesh.index()]);
+            // What another scene warned of already is not told again.
+            let mut told = Vec::new();
+            let (extras, typed) = extras(&node, &mut told);
+            if before == 0 {
+                warnings.append(&mut told);
+            }
             let components = components(&named(node.name(), "node", node.index()), &typed)?;
+            walk.bytes = walk
+                .bytes
+                .saturating_add(size_of::<SceneNode>() + size_of_val(meshes))
+                .saturating_add(node.name().map_or(0, str::len))
+                // As written, each scene reading them again, then as the scene holds them.
+                .saturating_add(node.extras().as_ref().map_or(0, |raw| raw.get().len()))
+                .saturating_add(extras.iter().map(bytes_of).sum())
+                .saturating_add(components.len());
+            if walk.bytes > MAX_FILE_SCENES {
+                return refuse(format!(
+                    "the file's scenes, up to {name}, take more than {MAX_FILE_SCENES} bytes, the \
+                     most that a file's take: they place too many nodes, or nodes of too many meshes or \
+                     custom properties"
+                ));
+            }
             let index = u32::try_from(nodes.len()).expect("fewer than 4 billion nodes");
             nodes.push(SceneNode {
                 name: node.name().unwrap_or_default().to_owned(),
                 parent,
                 transform,
-                meshes: node
-                    .mesh()
-                    .map(|mesh| primitive_ids[mesh.index()].clone())
-                    .unwrap_or_default(),
+                meshes: meshes.to_vec(),
                 light: node
                     .light()
                     .map(|light| read_light(&light, node.index()))
@@ -843,10 +822,18 @@ impl GltfFile {
             stack[children..].reverse();
         }
         Ok(CookedScene {
-            name: named(scene.name(), "scene", scene.index()),
+            name: full_name(scene.name(), "scene", scene.index()),
             nodes,
         })
     }
+}
+
+/// What the walks through the scenes of a file share.
+struct Walk {
+    /// For each node of the file, the last scene that reached it, counted from 1; 0 for none.
+    reached: Vec<usize>,
+    /// The bytes that the scenes walked take, held to [`MAX_FILE_SCENES`].
+    bytes: usize,
 }
 
 /// Refuses a file whose meshes are larger than the importer takes, one by one or together, from
@@ -856,11 +843,7 @@ fn check_sizes(document: &gltf::Document) -> Result<(), ImportError> {
     let (mut vertices, mut indices) = (0, 0);
     for mesh in document.meshes() {
         for primitive in mesh.primitives() {
-            let label = format!(
-                "{} primitive {}",
-                named(mesh.name(), "mesh", mesh.index()),
-                primitive.index()
-            );
+            let label = primitive_label(&mesh, &primitive);
             let positions = primitive
                 .get(&Semantic::Positions)
                 .map_or(0, |accessor| accessor.count());
@@ -891,25 +874,6 @@ fn check_sizes(document: &gltf::Document) -> Result<(), ImportError> {
         }
     }
     Ok(())
-}
-
-/// Warns about the `names` of the `what` of a file that are missing or repeated: those take their
-/// index in their IDs, which change when objects are added or removed before them.
-fn warn_about_names(what: &str, names: &[Option<&str>], warnings: &mut Vec<String>) {
-    let by_index = names
-        .iter()
-        .filter(|name| {
-            name.is_none_or(|name| {
-                name.is_empty() || names.iter().filter(|other| **other == Some(name)).count() > 1
-            })
-        })
-        .count();
-    if by_index > 0 {
-        warnings.push(format!(
-            "{by_index} {what} of the file have no name of their own: their IDs follow their \
-             order in the file, and change when {what} are added or removed before them"
-        ));
-    }
 }
 
 /// Checks that the positions of every primitive of `json`, a file not validated yet, name an
@@ -1258,59 +1222,6 @@ fn read_light(
     })
 }
 
-/// Custom values of a node, by name.
-type Extras = Vec<(String, Extra)>;
-
-/// Custom values of a node whose names start with [`TYPED_PROPERTY`], by name, as they are.
-type Typed = Vec<(String, gltf::json::Value)>;
-
-/// The custom values of `node`, its `extras`: an object of booleans, numbers and texts, by name,
-/// other values left out with a warning; then, apart, the values of those whose names start with
-/// [`TYPED_PROPERTY`], whatever they are.
-fn extras(node: &gltf::Node<'_>, warnings: &mut Vec<String>) -> (Extras, Typed) {
-    let Some(raw) = node.extras() else {
-        return (Vec::new(), Vec::new());
-    };
-    let label = named(node.name(), "node", node.index());
-    let value: gltf::json::Value = match gltf::json::deserialize::from_str(raw.get()) {
-        Ok(value) => value,
-        Err(error) => {
-            warnings.push(format!("{label}'s extras cannot be read: {error}"));
-            return (Vec::new(), Vec::new());
-        }
-    };
-    let gltf::json::Value::Object(object) = value else {
-        warnings.push(format!(
-            "{label}'s extras are not an object of named values: left out"
-        ));
-        return (Vec::new(), Vec::new());
-    };
-    let mut extras = Vec::new();
-    let mut typed = Vec::new();
-    for (name, value) in object {
-        if name.starts_with(TYPED_PROPERTY) {
-            typed.push((name, value));
-            continue;
-        }
-        let extra = match value {
-            gltf::json::Value::Bool(value) => Extra::Bool(value),
-            gltf::json::Value::Number(number) => match number.as_f64() {
-                Some(value) => Extra::Number(value),
-                None => continue,
-            },
-            gltf::json::Value::String(value) => Extra::Text(value),
-            _ => {
-                warnings.push(format!(
-                    "{label}'s extra `{name}` is not a boolean, a number or a text: left out"
-                ));
-                continue;
-            }
-        };
-        extras.push((name, extra));
-    }
-    (extras, typed)
-}
-
 /// The typed components of the node `label`, its properties `typed` named [`TYPED_PROPERTY`] and a
 /// type's name, each a text that holds one value in the engine's notation, as a scene file writes a
 /// component's, or a boolean or a number, the value of a tuple struct of one field: the binary
@@ -1382,17 +1293,6 @@ fn components(label: &str, typed: &[(String, gltf::json::Value)]) -> Result<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn uris_are_decoded_and_paths_resolved() {
-        assert_eq!(decode_uri("rock%20face.png"), "rock face.png");
-        assert_eq!(decode_uri("100%"), "100%");
-        assert_eq!(
-            lexical(Path::new("a/b/../c/./d.png")),
-            PathBuf::from("a/c/d.png")
-        );
-        assert_eq!(lexical(Path::new("../x.bin")), PathBuf::from("../x.bin"));
-    }
 
     #[test]
     fn primitives_that_share_attributes_keep_only_their_own_vertices() {

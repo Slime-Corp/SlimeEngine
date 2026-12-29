@@ -8,7 +8,7 @@ resolver = "3"
 version = "0.6.0"
 edition = "2024"
 # Equal to the toolchain pinned in rust-toolchain.toml (ADR-0003).
-rust-version = "1.100"
+rust-version = "1.101"
 license-file = "LICENSE.md"
 publish = false
 
@@ -122,14 +122,14 @@ zune-jpeg = "0.5.15"
 # its `main` or of its branch `slime-engine`: scripts/check.sh checks both. The engine moves it only for
 # a fix that it needs, until its port (docs/rules/engine/following.md). scripts/with-uwui.sh builds the
 # engine with a copy of uwui instead.
-uwui = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-accesskit = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-agent = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-agent-channel = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-kdl = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-mcp = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-render = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
-uwui-types = { git = "https://github.com/Slime-Corp/uwui", rev = "33f09623b26a0ffe01495c9dc09fcc2d0e9ae4f5" }
+uwui = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-accesskit = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-agent = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-agent-channel = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-kdl = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-mcp = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-render = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
+uwui-types = { git = "https://github.com/Slime-Corp/uwui", rev = "d5b0b2b573c744ade87a518b7fe7655d72657037" }
 
 # Workspace crates.
 slime-app = { path = "crates/slime-app" }
@@ -189,6 +189,8 @@ debug = true
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+# A panic's place names no folder of the machine that built the game.
+trim-paths = "object"
 
 [workspace.lints.rust]
 missing_docs = "warn"

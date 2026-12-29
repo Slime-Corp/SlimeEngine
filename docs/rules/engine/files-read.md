@@ -36,7 +36,7 @@ back. It concerns every crate that reads a file from outside the program, and wh
   ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
 - **It is bounded by the file's size.** Before it allocates, it bounds the memory that the file can make it take, and its
   time, linear in that size. A limit on the file's size or on its count of entities is not enough: a small file can ask for
-  gigabytes. Two readers still take more time than that ([known debt](../../debt.md)).
+  gigabytes. One reader still takes more time than that ([known debt](../../debt.md)).
   ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
 - **It comes with its tests of damaged input,** through the helper that the engine's crates share,
   `crates/slime-assets/tests/common/damage.rs`: a valid file cut at every byte, each byte changed, copies changed at random
@@ -68,7 +68,8 @@ back. It concerns every crate that reads a file from outside the program, and wh
   ([ADR-0297](../../adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md))
 - **What it holds:** `write`, which forces a file beside the old one to the disk, renames it, then syncs the directory where
   the system allows it; `HeldFile`, a file that one program at a time holds; `set_aside`, which renames a file that does
-  not read, never over another; the user's data and state directories. Its rustdoc says what each system guarantees.
+  not read, never over another; `write_new`, which never replaces a file; `read` and `read_text`, which take a file alone,
+  never a pipe, up to a bound; the user's data and state directories. Its rustdoc says what each system guarantees.
   ([ADR-0297](../../adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md))
 - **The cooker writes all its files this way,** the cooked ones and the metadata files.
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))

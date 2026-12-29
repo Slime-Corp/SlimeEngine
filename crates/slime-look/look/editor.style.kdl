@@ -300,6 +300,11 @@ splitter-hovered {
     paint background=$hover
 }
 
+splitter-focused {
+    select kind=Splitter { states FocusVisible }
+    paint background=$focus
+}
+
 splitter-pressed {
     select kind=Splitter { states Pressed }
     paint background=$accent_soft

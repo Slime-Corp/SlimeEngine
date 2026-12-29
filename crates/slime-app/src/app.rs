@@ -693,9 +693,10 @@ mod tests {
     /// it says it no longer listens.
     #[test]
     fn the_program_turns_listening_on_and_off_while_it_runs() {
-        if cfg!(target_os = "linux") && std::env::var_os("XDG_RUNTIME_DIR").is_none() {
-            return;
-        }
+        assert!(
+            !cfg!(target_os = "linux") || std::env::var_os("XDG_RUNTIME_DIR").is_some(),
+            "the channel's sockets go in XDG_RUNTIME_DIR, which is not set"
+        );
         let config = AppConfig::default();
         let mut host = AppHost::new(&config);
         let mut frames = Frames::new(&config, &host);

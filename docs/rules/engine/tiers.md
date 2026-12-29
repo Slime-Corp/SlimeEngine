@@ -64,7 +64,7 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
 ## Not built yet
 
 - **On `x86-64`, the processor has AVX2 and FMA (owner, 2026-12-29):** the level `x86-64-v3` of compilers, Intel's Core since 2013 and
-  every Ryzen. The whole engine is compiled for it once the audit [M6d.12](../../plan/m6d.12.md) is done, and a program says so plainly
+  every Ryzen. The whole engine is compiled for it at [M7.2b2a](../../plan/m7.2b2a.md), and a program says so plainly
   on a processor that lacks it. Refused: the first `x86-64`, of 2003, which every build held to until then, for the 5 % of Steam's
   machines of November 2026 without FMA, some Pentium and Celeron of 2020 among them. On ARM64, every processor has FMA.
 - **A GPU has *mesh shaders* (owner, 2026-12-29),** which make a mesh's triangles by groups, so that a group out of sight costs little:

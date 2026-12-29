@@ -99,7 +99,8 @@ for what, values in times.items():
           f"of {len(values)} runs, from {min(values):.1f} to {max(values):.1f} ms")
 first = times.get("the first image is presented")
 if launch and first:
-    launched = json.load(open(launch, encoding="utf-8"))["results"][0]["mean"] * 1000
+    runs = json.load(open(launch, encoding="utf-8"))["results"][0]["measurements"]
+    launched = statistics.mean(run["time_wall_clock"]["value"] for run in runs) * 1000
     print(f"  the launch, a run of --help: mean {launched:.1f} ms")
     print(f"  start, to the first image: {statistics.median(first) + launched:.1f} ms")
 EOF

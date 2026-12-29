@@ -47,7 +47,7 @@ The games the engine is weighed against, as profiles (ADR-0098). The games playe
 - A game of stealth, or one whose systems all react to each other, where enemies see by the light (ADR-0346).
 - A game of life and making: players create characters, build, decorate and share (ADR-0346).
 
-Three profiles lead the stages: the realistic open world, stylised action and the 2D game. Each stage is planned and checked against them; for the others, each ADR checks that its design does not block them, read against the *minute of play* written for each in `docs/minutes-of-play.md` (ADR-0346). Each leading profile has a small *test game*, a game made only to drive and check the engine, grown only by what the stage in progress needs: `games/open-world`, a realistic slice played in the first and the third person, changed at any moment, with a car simulated finely; `games/stylised`; `games/metroidvania`, a game in 2D. The competitive shooter's, `games/arena`, comes with Stage 10b. The 2D game has a free public demo right after Stage 7, at Stage 7b, and is the first game sold on the engine, around Stage 9b, which proves the chain from the store to updates: its code public, its content private (ADR-0346).
+Three profiles lead the stages: the realistic open world, stylised action and the 2D game. Each stage is planned and checked against them; for the others, each design is checked not to block them, read against the *minute of play* written for each in `docs/minutes-of-play.md` (ADR-0346). Each leading profile has a small *test game*, a game made only to drive and check the engine, grown only by what the stage in progress needs: `games/open-world`, a realistic slice played in the first and the third person, changed at any moment, with a car simulated finely; `games/stylised`; `games/metroidvania`, a game in 2D. The competitive shooter's, `games/arena`, comes with Stage 10b. The 2D game has a free public demo right after Stage 7, at Stage 7b, and is the first game sold on the engine, around Stage 9b, which proves the chain from the store to updates: its code public, its content private (ADR-0346).
 
 A system lives at one of three levels: the engine; an *official module*, an optional crate born in a game and extracted when a second needs it; or the game (ADR-0348).
 
@@ -60,7 +60,7 @@ Each style aims at the best rendering possible: realistic, anime, painted or han
 1. **Dependency order beats feature appeal.** A system is built when what it depends on is solid.
 2. **Measure before optimising.** No custom containers or allocators without data showing the need.
 3. **No abstraction without a second concrete use.**
-4. **Every stage ends with its test games grown and run.** An engine that is never used to build something drifts. The sample is *Hunna Wood* until uwui's move; the test games of the [vision](ROADMAP.md#vision) then take its place, one per profile that leads the stages, each grown only by what its stage needs (ADR-0345, ADR-0346).
+4. **Every stage ends with its test games grown and run.** An engine that is never used to build something drifts. The sample is *Hunna Wood* until [M7.4](plan/m7.4.md); the test games of the [vision](ROADMAP.md#vision) then take its place, one per profile that leads the stages, each grown only by what its stage needs (ADR-0345, ADR-0346).
 5. **Headless is a normal configuration.** The engine must run without window, renderer or audio. This is what makes CI tests and dedicated servers possible.
 6. **Instrumented from day one.** Profiling spans and GPU markers are added as systems are written, not retrofitted.
 7. **The engine writes its own base,** as uwui and Yuna do, but for a short list where its own would be worse; a library stays until the engine's part is at least as good ([the rule](rules/engine/independence.md), the owner, 2026-12-29).
@@ -123,7 +123,7 @@ the system's notice of files changed.
 before (ADR-0194).
 
 How an application is written, uwui's documents, canvas and host, its desktop host on Linux and Windows, and its core for agents are built. uwui builds and passes its tests without a file
-of the engine's; its repository holds its code, which the engine takes by one exact commit since 2026-12-28. Left: [uwui's Stage 1 planned](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md), and [the audit](plan/m6d.12.md). The rest of macOS waits for uwui's 1.0
+of the engine's; its repository holds its code, which the engine takes by one exact commit since 2026-12-28. [uwui's Stage 1 is planned](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#stage-1). [Its audit](audits/2026-12-29-stage-6d.md) closed the stage on 2026-12-29. The rest of macOS waits for uwui's 1.0
 (ADR-0353). The stage has no release of its own: it is released with 0.7.
 
 **Exit.** uwui's code is in its repository, its CI green on Linux, Windows and macOS and its builds for the web and Android; the engine depends on it, the editor's and the game's
@@ -145,7 +145,7 @@ In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/m
 - The rivals' editors on the same level, and their compiling
 - The first figures of each, in `docs/measurements.md`, each measure on the owner's games and account after the owner's consent (ADR-0215)
 
-The stage runs beside Stage 7: its first item right after uwui's move, before Stage 7's systems, so that none is written into a game that leaves; its tools and figures before Stage 7's criteria are judged (ADR-0345). It has no release of its own.
+The stage runs beside Stage 7: its first item, [M7.4](plan/m7.4.md), beside the first steps of physics, so that no other system is written into a game that leaves; its tools and figures before Stage 7's criteria are judged (ADR-0345). It has no release of its own.
 
 **Exit.** `games/open-world` holds every check, benchmark and measure that *Hunna Wood* held, and they pass; *Hunna Wood* lives in its own repository; each tool above has measured its rivals, their first figures in `docs/measurements.md`.
 

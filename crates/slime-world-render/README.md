@@ -67,8 +67,7 @@ fn draw(
   whose `scene(near)` is the renderer's `Scene`, its lights the nearest to a point that the game
   gives first when they are more than the renderer draws, with how many meshes still load and each
   mesh that failed since the last frame, with why.
-- `FrameBuilder::set_sky` draws the world around another sky from the next frame on, and
-  `FrameBuilder::release` drops the environment when the device is lost.
+- `FrameBuilder::release` drops the environment when the device is lost.
 - `FrameBuilder::set_hidden` and `Picker::set_hidden` leave entities out of the frames, and out of
   the casts and the boxes, besides those that `Hidden` hides: the editor's, which its user hid
   (`docs/adr/0169-the-eye-and-the-lock.md`).

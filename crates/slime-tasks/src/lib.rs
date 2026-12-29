@@ -245,16 +245,24 @@ mod tests {
     #[test]
     fn a_frame_task_finds_a_thread_while_background_tasks_fill_the_pool() {
         let pool = Pool::start(3);
-        let release = Arc::new(Barrier::new(pool.background_threads + 1));
-        // More background tasks than the pool has threads, each waiting for the test: twice what
-        // background tasks may hold at once.
-        for _ in 0..2 * pool.background_threads {
-            let release = Arc::clone(&release);
+        // More background tasks than the pool has threads, each waiting for the test: they hold
+        // every thread but one.
+        let release = Arc::new(Barrier::new(3));
+        let (start, started) = mpsc::channel();
+        for _ in 0..4 {
+            let (release, start) = (Arc::clone(&release), start.clone());
             pool.run(
                 Priority::Background,
                 Box::new(move || {
+                    start.send(()).expect("the test waits");
                     release.wait();
                 }),
+            );
+        }
+        for _ in 0..2 {
+            assert!(
+                started.recv_timeout(PATIENCE).is_ok(),
+                "background tasks take every thread but one"
             );
         }
         let (ran, frame_ran) = mpsc::channel();

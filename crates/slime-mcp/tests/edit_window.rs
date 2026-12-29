@@ -156,7 +156,7 @@ fn main() {
             ],
         }),
     );
-    let status = path_of(&mut session, "Label", "1 step not written");
+    let status = path_of(&mut session, "Status", "1 step not written");
     assert!(status.starts_with("editor/window/status/"), "{status}");
     let (said, _) = session.tool("run_action", json!({ "name": "edit.undo" }));
     assert!(said[0].ends_with(", made by you"), "{said:?}");
@@ -172,7 +172,7 @@ fn main() {
         "Light the yard, by agent edit-window",
     );
     // Undone, the level is its file again.
-    path_of(&mut session, "Label", "all written");
+    path_of(&mut session, "Status", "all written");
     // A row of the hierarchy dropped before another, as an agent drops it, by the paths of the
     // row's name and of the other row: one step, undone.
     let dragged = path_of(&mut session, "TreeItem", "lamp 2");
@@ -183,7 +183,7 @@ fn main() {
         &format!("{dragged}/content/name"),
         json!({ "onto": onto, "at": 0.1 }),
     );
-    path_of(&mut session, "Label", "1 step not written");
+    path_of(&mut session, "Status", "1 step not written");
     let (said, _) = session.tool("editor_history", json!({}));
     // The agent's, which acted through the interface.
     assert!(
@@ -193,7 +193,7 @@ fn main() {
     );
     let (said, _) = session.tool("run_action", json!({ "name": "edit.undo" }));
     assert!(said[0].ends_with(", made by you"), "{said:?}");
-    path_of(&mut session, "Label", "all written");
+    path_of(&mut session, "Status", "all written");
     // The window's operations run in the window: the palette, found by its field.
     let (said, _) = session.tool("run_action", json!({ "name": "view.palette" }));
     assert!(said[0].starts_with("given"), "{said:?}");
@@ -218,7 +218,7 @@ fn main() {
         said[0].contains("steps that the level's file does not hold: 0;"),
         "the menu's Save wrote the level: {said:?}"
     );
-    path_of(&mut session, "Label", "all written");
+    path_of(&mut session, "Status", "all written");
     // The viewport, captured by its name once the yard's meshes have loaded, which the editor
     // draws again only when what it shows changes: the frames of a menu opened and closed leave
     // it as it is; framing a lamp draws it again, closer.

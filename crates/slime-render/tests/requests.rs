@@ -16,11 +16,16 @@ use std::fs;
 use std::sync::Arc;
 
 use palette::{COLORS, center_of, palette, palette_meshes, settle, whiten_the_second_texture};
-use slime_assets::{AssetId, CookedAssets, LoadError, MANIFEST_FILE, Manifest};
+use slime_assets::{
+    AssetId, AssetKind, CookedAssets, CookedMaterial, CookedMesh, CookedTexture, LoadError,
+    MANIFEST_FILE, Manifest, MaterialTexture, TextureEncoding, TextureFilter, TextureSampler,
+    TextureWrap,
+};
 use slime_gfx::{Gpu, TextureFormat};
 use slime_render::glam::{DAffine3, DVec3};
 use slime_render::{
-    AssetCache, AssetHandle, AssetState, Budgets, Instance, Priority, Renderer, SceneError,
+    AssetCache, AssetHandle, AssetState, Budgets, Instance, MeshData, Priority, Renderer,
+    SceneError,
 };
 
 fn gpu() -> Gpu {
@@ -315,6 +320,90 @@ fn a_request_s_meshes_stay_while_a_handle_holds_them() {
     assert_eq!(report.handles, [0; 3]);
     assert_eq!((report.textures.bytes, report.textures.dropped), (0, 3));
     assert_eq!(report.meshes.dropped, 6);
+}
+
+/// The two textures of a material go together, and count for both: the next mesh stays once they bring
+/// the cache within its budget.
+#[test]
+fn a_material_of_two_textures_dropped_counts_for_both() {
+    let gpu = gpu();
+    let directory = palette::directory("two-textures");
+    let id = |kind: u128, index: usize| AssetId::from_u128(kind * 100 + index as u128);
+    let square = MeshData::square();
+    let mut assets: Vec<palette::Written> = Vec::new();
+    for index in 0..2 {
+        let textures = [2 * index, 2 * index + 1].map(|index| id(1, index));
+        for texture in textures {
+            let cooked = CookedTexture {
+                width: 4,
+                height: 1,
+                encoding: TextureEncoding::Rgba8Srgb,
+                levels: vec![vec![255; 16]],
+            };
+            let file = format!("{texture}.ktx2");
+            assets.push((texture, AssetKind::TEXTURE, file, cooked.to_ktx2(), vec![]));
+        }
+        let [base, emissive] = textures.map(|texture| {
+            Some(MaterialTexture {
+                texture,
+                sampler: TextureSampler {
+                    mag_filter: TextureFilter::Nearest,
+                    min_filter: TextureFilter::Nearest,
+                    wrap_u: TextureWrap::ClampToEdge,
+                    wrap_v: TextureWrap::ClampToEdge,
+                },
+            })
+        });
+        let material = CookedMaterial {
+            base_color_texture: base,
+            emissive_texture: emissive,
+            ..CookedMaterial::default()
+        };
+        assets.push((
+            id(2, index),
+            AssetKind::MATERIAL,
+            format!("{index}.material"),
+            material.to_bytes(),
+            textures.to_vec(),
+        ));
+        let mesh = CookedMesh {
+            name: format!("square {index}"),
+            material: id(2, index),
+            positions: square.positions.clone(),
+            normals: square.normals.clone(),
+            uvs: square.uvs.clone(),
+            tangents: square.tangents.clone(),
+            indices: square.indices.clone(),
+            bounds: [[-0.5, -0.5, 0.0], [0.5, 0.5, 0.0]],
+        };
+        assets.push((
+            id(3, index),
+            AssetKind::MESH,
+            format!("{index}.mesh"),
+            mesh.to_bytes(),
+            vec![id(2, index)],
+        ));
+    }
+    palette::write(&directory, assets);
+    let renderer = Renderer::new(&gpu, TextureFormat::Rgba8UnormSrgb).expect("the renderer");
+    let cooked = CookedAssets::open(&directory).expect("the manifest is read");
+    let mut cache = AssetCache::new(&renderer, cooked);
+    let request = cache.request(&gpu, [id(3, 0), id(3, 1)], Priority::Now);
+    assert!(settle(&mut cache, &gpu).is_empty());
+    // The first is let go of a frame before the second.
+    let mut handles = request.into_handles();
+    for _ in 0..2 {
+        handles.remove(0);
+        cache.poll(&gpu);
+    }
+    assert_eq!(cache.report().textures.bytes, 4 * 16);
+    cache.set_budgets(Budgets {
+        textures: 2 * 16,
+        ..cache.budgets()
+    });
+    cache.poll(&gpu);
+    let kept = [0, 1].map(|index| cache.mesh(id(3, index)).is_some());
+    assert_eq!(kept, [false, true]);
 }
 
 /// Past the textures' budget, the cache drops the releasable textures least recently held first,

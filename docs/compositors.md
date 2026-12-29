@@ -17,8 +17,9 @@ nix develop .#compositors -c scripts/compositors.sh yuna|sway|kwin|mutter|x11
 
 Each run writes its report, the compositor's protocols as `wayland-info` lists them, and its logs to
 `target/compositors/<compositor>/`. KWin and Mutter draw with Mesa on the CPU, as on CI's runners,
-which have no GPU; on a machine that has one, Mutter still opens it to allocate its buffers. CI's
-runs set the table.
+which have no GPU; on a machine that has one, Mutter still opens it to allocate its buffers. Since
+6.8, KWin draws nothing without a graphics card or `/dev/udmabuf`, the kernel's buffers in memory,
+which CI's workflow opens to it. CI's runs set the table.
 
 ## What each gives, and what the engine does there
 
@@ -26,7 +27,7 @@ A cell that starts with "—" is not observed: what it says comes from elsewhere
 
 | | Yuna | sway | KWin | Mutter | X11 (Xvfb) |
 |---|---|---|---|---|---|
-| Version | — 0.1.0 | — 1.12 | — 6.7.5 | — 50.4 | — 21.1.24 |
+| Version | — 0.1.0 | — 1.12 | — 6.8.4 | — 51.1 | — 21.1.25 |
 | Input | — wlroots' virtual pointer and keyboard | — wlroots' virtual pointer and keyboard | — libei | — libei | — XTest |
 | Backend | wayland | wayland | wayland | wayland | x11 |
 | Output's refresh | 240 Hz | 240 Hz | 60 Hz | 240 Hz | — none |

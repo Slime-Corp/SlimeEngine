@@ -2,6 +2,7 @@
 
 mod arrange;
 mod editor;
+mod error;
 mod eyes;
 mod handles;
 mod hierarchy;
@@ -27,7 +28,8 @@ mod speeds;
 mod viewport;
 mod window;
 
-pub use editor::{EditError, Editor, Saved};
+pub use editor::{Editor, Saved};
+pub use error::EditError;
 pub use hierarchy::{Hierarchy, SEARCH_PAUSE};
 pub use history::{HISTORY_BUDGET, HistoryStep};
 pub use operation::{BLENDER_SHORTCUTS, Changes, GESTURES, Operation, SHORTCUTS, actions};

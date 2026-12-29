@@ -11,7 +11,9 @@ use gltf::json::Value;
 use slime_assets::{
     AssetId, CookedAssets, Extra, LightKind, TextureEncoding, TextureFilter, TextureWrap,
 };
-use slime_cook::gltf_import::{GltfFile, Imported, MAX_FILE_VERTICES, MAX_MESH_VERTICES};
+use slime_cook::gltf_import::{
+    GltfFile, Imported, MAX_FILE_SCENES, MAX_FILE_VERTICES, MAX_MESH_VERTICES,
+};
 use slime_cook::ids::{SubAssetKind, default_material_id, sub_asset_ids, texture_id};
 use slime_cook::texture::TextureRole;
 use slime_cook::{CookError, Mode, cook, scan};
@@ -342,12 +344,10 @@ fn extras_arrive_as_written_and_other_values_are_left_out() {
             ("solid".to_owned(), Extra::Bool(true)),
         ]
     );
-    let left_out = imported
-        .warnings
-        .iter()
-        .filter(|warning| warning.contains("is not a boolean, a number or a text"))
-        .count();
-    assert_eq!(left_out, 2, "{:?}", imported.warnings);
+    let left_out = "are left out: `list`, `none`";
+    let told = |warning: &&String| warning.contains(left_out);
+    let told = imported.warnings.iter().filter(told).count();
+    assert_eq!(told, 1, "{:?}", imported.warnings);
 }
 
 #[test]
@@ -747,6 +747,97 @@ fn meshes_larger_than_the_gpu_takes_are_refused_before_they_are_copied() {
     );
 }
 
+/// Several files of a few kilobytes, each of which names one thing many times: none makes the
+/// importer copy it as many times.
+#[test]
+fn a_small_file_that_names_one_thing_many_times_takes_no_more_than_it_holds() {
+    let list = |item: &str, count: usize| json(&format!("[{}]", vec![item; count].join(", ")));
+
+    // The binary chunk is the first buffer's alone.
+    let mut buffers = Glb::triangle();
+    let chunk = buffers.json["buffers"][0].clone();
+    push(&mut buffers.json["buffers"], chunk);
+    let error = buffers.refusal();
+    assert!(error.contains("or another buffer is"), "{error}");
+
+    // Two images of the same bytes, which take more than the buffer holds.
+    let mut images = Glb::triangle()
+        .with_image(&png(64, 64))
+        .with_material(r#"{ "normalTexture": { "index": 0 }, "emissiveTexture": { "index": 1 } }"#);
+    let image = images.json["images"][0].clone();
+    push(&mut images.json["images"], image);
+    images.json["textures"] = json(r#"[{ "source": 0 }, { "source": 1 }]"#);
+    let error = images.refusal();
+    assert!(
+        error.contains("take more bytes than its buffers"),
+        "{error}"
+    );
+
+    // The same nodes in many scenes, and nodes of the same many meshes.
+    let mut scenes = Glb::triangle();
+    scenes.json["nodes"] = list(r#"{ "mesh": 0 }"#, 2_000);
+    let nodes: Vec<String> = (0..2_000).map(|node| node.to_string()).collect();
+    let scene = format!(r#"{{ "nodes": [{}] }}"#, nodes.join(", "));
+    scenes.json["scenes"] = list(&scene, 1_500);
+    let mut meshes = Glb::triangle();
+    let primitive = r#"{ "attributes": { "POSITION": 0 } }"#;
+    meshes.json["meshes"][0]["primitives"] = list(primitive, 5_000);
+    meshes.json["nodes"] = list(r#"{ "mesh": 0 }"#, 5_000);
+    meshes.json["scenes"][0]["nodes"] = json(&format!(
+        "[{}]",
+        (0..5_000)
+            .map(|node| node.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+    // One node of many short custom properties, in many scenes: a few bytes each in the file.
+    let mut properties = Glb::triangle();
+    let short: Vec<String> = (0..1_400).map(|at| format!(r#""{at}": 1"#)).collect();
+    properties.json["nodes"][0]["extras"] = json(&format!("{{ {} }}", short.join(", ")));
+    properties.json["scenes"] = list(r#"{ "nodes": [0] }"#, 16_000);
+    // One node of a long name and a typed property, whose component alone goes past the bound: without
+    // it, the scenes take 255 MB.
+    let mut components = Glb::triangle();
+    let node = &mut components.json["nodes"][0];
+    node["name"] = "n".repeat(900_000).into();
+    let note = "a".repeat(100_000);
+    node["extras"] = json(&format!(r#"{{ "slime:test::Note": "\"{note}\"" }}"#));
+    components.json["scenes"] = list(r#"{ "nodes": [0] }"#, 255);
+    for (what, mut file) in [
+        ("scenes", scenes),
+        ("meshes", meshes),
+        ("properties", properties),
+        ("components", components),
+    ] {
+        let error = file.refusal();
+        assert!(
+            error.contains(&MAX_FILE_SCENES.to_string()),
+            "{what}: {error}"
+        );
+    }
+
+    // A long name, which each primitive of the mesh would copy.
+    let mut name = Glb::triangle();
+    name.json["meshes"][0]["name"] = "é".repeat(100_000).into();
+    name.json["meshes"][0]["primitives"] = list(primitive, 3);
+    let imported = name.import().expect("imported");
+    let label = format!("{}… primitive 2", "é".repeat(128));
+    assert_eq!(imported.meshes[2].1.name, label);
+}
+
+/// A node that several scenes place tells once what is left out of it.
+#[test]
+fn a_node_of_several_scenes_is_warned_about_once() {
+    let mut file = Glb::triangle();
+    file.json["nodes"][0]["extras"] = json(r#"{ "none": null }"#);
+    let scene = file.json["scenes"][0].clone();
+    push(&mut file.json["scenes"], scene);
+    let imported = file.import().expect("imported");
+    assert_eq!(imported.scenes.len(), 2);
+    let told = |warning: &&String| warning.contains("`none`");
+    assert_eq!(imported.warnings.iter().filter(told).count(), 1);
+}
+
 #[test]
 fn node_hierarchies_that_are_not_trees_are_refused() {
     let mut shared = Glb::triangle();
@@ -921,6 +1012,18 @@ fn a_gltf_file_reads_its_buffers_from_files_inside_its_sources_only() {
         let message = error.to_string();
         assert!(message.contains(expected), "{uri}: {message}");
     }
+    // Nor two buffers of one file, however each names it, which would be read as many times.
+    let buffers = original.find("\"buffers\"").expect("its buffers");
+    let start = buffers + original[buffers..].find('{').expect("a buffer");
+    let end = start + original[start..].find('}').expect("its end") + 1;
+    let again = original[start..end].replace("triangle.bin", "./triangle.bin");
+    let twice = format!("{}, {again}{}", &original[..end], &original[end..]);
+    fs::write(&gltf, twice).expect("written");
+    let error = cook(&sources, &root.join("cooked")).expect_err("twice");
+    assert!(
+        error.to_string().contains("of another buffer too"),
+        "{error}"
+    );
     // A buffer file longer than the file declares is read up to its length.
     fs::write(&gltf, &original).expect("written");
     let mut longer = fs::read(sources.join("triangle.bin")).expect("read");
