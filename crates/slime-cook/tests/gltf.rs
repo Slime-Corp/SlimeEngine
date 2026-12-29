@@ -790,7 +790,16 @@ fn a_small_file_that_names_one_thing_many_times_takes_no_more_than_it_holds() {
             .collect::<Vec<_>>()
             .join(", ")
     ));
-    for (what, mut file) in [("scenes", scenes), ("meshes", meshes)] {
+    // One node of many short custom properties, in many scenes: a few bytes each in the file.
+    let mut properties = Glb::triangle();
+    let short: Vec<String> = (0..1_400).map(|at| format!(r#""{at}": 1"#)).collect();
+    properties.json["nodes"][0]["extras"] = json(&format!("{{ {} }}", short.join(", ")));
+    properties.json["scenes"] = list(r#"{ "nodes": [0] }"#, 16_000);
+    for (what, mut file) in [
+        ("scenes", scenes),
+        ("meshes", meshes),
+        ("properties", properties),
+    ] {
         let error = file.refusal();
         assert!(
             error.contains(&MAX_FILE_SCENES.to_string()),

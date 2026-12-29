@@ -51,8 +51,8 @@ use gltf::accessor::{DataType, Dimensions};
 use gltf::khr_lights_punctual::Kind;
 use gltf::texture::{MagFilter, MinFilter, WrappingMode};
 use slime_assets::{
-    AssetId, CookedMaterial, CookedMesh, CookedScene, Extra, LightKind, MaterialTexture,
-    SceneLight, SceneNode, TextureFilter, TextureSampler, TextureWrap,
+    AssetId, CookedMaterial, CookedMesh, CookedScene, LightKind, MaterialTexture, SceneLight,
+    SceneNode, TextureFilter, TextureSampler, TextureWrap,
 };
 use slime_reflect::Registry;
 use slime_serialize::{Document, Mode};
@@ -61,9 +61,11 @@ use crate::ids::{SubAssetId, SubAssetKind, default_material_id, sub_asset_ids, t
 use crate::image::ImageKind;
 use crate::texture::TextureRole;
 
+mod extras;
 mod files;
 mod names;
 
+use extras::{bytes_of, extras};
 pub(crate) use files::lexical;
 use files::{data_uri, decode_uri, read_buffer};
 use names::{full_name, named, primitive_label, warn_about_names};
@@ -779,23 +781,26 @@ impl GltfFile {
             let meshes = node
                 .mesh()
                 .map_or(&[][..], |mesh| &primitive_ids[mesh.index()]);
-            walk.bytes = walk
-                .bytes
-                .saturating_add(size_of::<SceneNode>())
-                .saturating_add(node.name().map_or(0, str::len))
-                .saturating_add(size_of_val(meshes))
-                .saturating_add(node.extras().as_ref().map_or(0, |raw| raw.get().len()));
-            if walk.bytes > MAX_FILE_SCENES {
-                return refuse(format!(
-                    "the file's scenes, up to {name}, take more than {MAX_FILE_SCENES} bytes, the \
-                     most that a file's take: they place too many nodes, or nodes of too many meshes"
-                ));
-            }
             // What another scene warned of already is not told again.
             let mut told = Vec::new();
             let (extras, typed) = extras(&node, &mut told);
             if before == 0 {
                 warnings.append(&mut told);
+            }
+            walk.bytes = walk
+                .bytes
+                .saturating_add(size_of::<SceneNode>())
+                .saturating_add(node.name().map_or(0, str::len))
+                .saturating_add(size_of_val(meshes))
+                // As written, each scene reading them again, then as the scene holds them.
+                .saturating_add(node.extras().as_ref().map_or(0, |raw| raw.get().len()))
+                .saturating_add(extras.iter().map(bytes_of).sum());
+            if walk.bytes > MAX_FILE_SCENES {
+                return refuse(format!(
+                    "the file's scenes, up to {name}, take more than {MAX_FILE_SCENES} bytes, the \
+                     most that a file's take: they place too many nodes, or nodes of too many meshes or \
+                     custom properties"
+                ));
             }
             let components = components(&named(node.name(), "node", node.index()), &typed)?;
             let index = u32::try_from(nodes.len()).expect("fewer than 4 billion nodes");
@@ -1215,64 +1220,6 @@ fn read_light(
         range: read.range.filter(|_| kind != LightKind::Directional),
         ..read
     })
-}
-
-/// Custom values of a node, by name.
-type Extras = Vec<(String, Extra)>;
-
-/// Custom values of a node whose names start with [`TYPED_PROPERTY`], by name, as they are.
-type Typed = Vec<(String, gltf::json::Value)>;
-
-/// The custom values of `node`, its `extras`: an object of booleans, numbers and texts, by name,
-/// other values left out with a warning; then, apart, the values of those whose names start with
-/// [`TYPED_PROPERTY`], whatever they are.
-fn extras(node: &gltf::Node<'_>, warnings: &mut Vec<String>) -> (Extras, Typed) {
-    let Some(raw) = node.extras() else {
-        return (Vec::new(), Vec::new());
-    };
-    let label = named(node.name(), "node", node.index());
-    let value: gltf::json::Value = match gltf::json::deserialize::from_str(raw.get()) {
-        Ok(value) => value,
-        Err(error) => {
-            warnings.push(format!("{label}'s extras cannot be read: {error}"));
-            return (Vec::new(), Vec::new());
-        }
-    };
-    let gltf::json::Value::Object(object) = value else {
-        warnings.push(format!(
-            "{label}'s extras are not an object of named values: left out"
-        ));
-        return (Vec::new(), Vec::new());
-    };
-    let mut extras = Vec::new();
-    let mut typed = Vec::new();
-    let mut left_out = Vec::new();
-    for (name, value) in object {
-        if name.starts_with(TYPED_PROPERTY) {
-            typed.push((name, value));
-            continue;
-        }
-        let extra = match value {
-            gltf::json::Value::Bool(value) => Extra::Bool(value),
-            gltf::json::Value::Number(number) => match number.as_f64() {
-                Some(value) => Extra::Number(value),
-                None => continue,
-            },
-            gltf::json::Value::String(value) => Extra::Text(value),
-            _ => {
-                left_out.push(format!("`{name}`"));
-                continue;
-            }
-        };
-        extras.push((name, extra));
-    }
-    if !left_out.is_empty() {
-        warnings.push(format!(
-            "{label}'s extras that are not booleans, numbers or texts are left out: {}",
-            left_out.join(", ")
-        ));
-    }
-    (extras, typed)
 }
 
 /// The typed components of the node `label`, its properties `typed` named [`TYPED_PROPERTY`] and a
