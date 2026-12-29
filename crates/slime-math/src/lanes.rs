@@ -8,7 +8,8 @@ use crate::real::Real;
 
 /// What a [`Real`] has besides what its documentation shows: the four of it that are computed at once.
 pub trait Lanes: Sized {
-    /// Four numbers of this type.
+    /// Four numbers of this type. Not for a crate's users: which type it is depends on the processor that the build is for.
+    #[doc(hidden)]
     type Four: Four<Self>;
 }
 

@@ -88,7 +88,7 @@ fn a_product_does_the_right_side_first() {
     });
 }
 
-/// Exactly, for a turn around an axis: an editor tells by it that a thing is straight.
+/// Exactly, for a turn around x, y or z: an editor tells by it that a thing is straight.
 #[test]
 fn a_turn_and_its_inverse_leave_no_rotation() {
     for degrees in 1..360 {

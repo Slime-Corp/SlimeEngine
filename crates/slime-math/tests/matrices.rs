@@ -2,7 +2,7 @@
 //! left out or put in another's place shows.
 
 use slime_math::{
-    Affine3, DAffine3, DMat3, DMat4, DQuat, DVec3, DVec4, EulerRot, Mat3, Mat4, Vec3,
+    Affine3, DAffine3, DMat3, DMat4, DQuat, DVec3, DVec4, EulerRot, Mat3, Mat4, Quat, Vec3, Vec4,
 };
 
 const NEAR: f64 = 1e-12;
@@ -176,3 +176,153 @@ fn both_types_do_the_same() {
     );
     assert!((narrow.matrix3 * narrow.matrix3.inverse()).abs_diff_eq(Mat3::IDENTITY, 1e-6));
 }
+
+/// Products against the plain formulas, in the order that the crate promises, to the last bit: on numbers taken among zeros of both signs,
+/// infinities, the smallest, the largest and plain ones, so that a sum begun or ordered otherwise shows.
+macro_rules! products_to_the_last_bit {
+    ($test:ident, $number:ident, $matrix3:ident, $matrix4:ident, $affine:ident, $rotation:ident, $three:ident, $four:ident) => {
+        #[test]
+        fn $test() {
+            const NUMBERS: [$number; 16] = [
+                0.0,
+                -0.0,
+                0.0,
+                -0.0,
+                1.0,
+                -1.0,
+                0.1,
+                -0.7,
+                3.3,
+                -12.9,
+                1.0 + $number::EPSILON,
+                $number::MIN_POSITIVE,
+                -$number::MIN_POSITIVE * $number::EPSILON,
+                $number::MAX,
+                $number::INFINITY,
+                $number::NEG_INFINITY,
+            ];
+            let mut state = 1_u64;
+            let mut next = || {
+                state = state.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(1);
+                NUMBERS[(state >> 60) as usize]
+            };
+            // Bits, any two that are not numbers counting as the same.
+            let same = |name: &str, found: &[$number], expected: &[$number]| {
+                let same = |(a, b): (&$number, &$number)| {
+                    a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+                };
+                assert_eq!(found.len(), expected.len(), "{name}");
+                assert!(
+                    found.iter().zip(expected).all(same),
+                    "{name}: {found:?} for {expected:?}"
+                );
+            };
+            // The sum of the columns of `size` numbers of `matrix`, each by a number of `vector`.
+            let by = |matrix: &[$number], size: usize, vector: &[$number]| -> Vec<$number> {
+                (0..size)
+                    .map(|row| {
+                        let first = matrix[row] * vector[0];
+                        (1..vector.len()).fold(first, |sum, column| {
+                            matrix[column * size + row].mul_add(vector[column], sum)
+                        })
+                    })
+                    .collect()
+            };
+            let each = |matrix: &[$number], size: usize, others: &[$number]| -> Vec<$number> {
+                (others.chunks(size))
+                    .flat_map(|other| by(matrix, size, other))
+                    .collect()
+            };
+            for _ in 0..20_000 {
+                let (a, b): ([$number; 16], [$number; 16]) = (
+                    std::array::from_fn(|_| next()),
+                    std::array::from_fn(|_| next()),
+                );
+                let (m, n) = ($matrix4::from_cols_array(&a), $matrix4::from_cols_array(&b));
+                same("Mat4 by Mat4", &(m * n).to_cols_array(), &each(&a, 4, &b));
+                let v = $four::new(b[0], b[1], b[2], b[3]);
+                same("Mat4 by Vec4", &(m * v).to_array(), &by(&a, 4, &b[..4]));
+
+                let v = v.truncate();
+                let turned = by(&a, 4, &b[..3]);
+                same(
+                    "Mat4, a direction",
+                    &m.transform_vector3(v).to_array(),
+                    &turned[..3],
+                );
+                let moved: Vec<_> = (0..3).map(|row| turned[row] + a[12 + row]).collect();
+                same("Mat4, a point", &m.transform_point3(v).to_array(), &moved);
+
+                let three = |a: &[$number]| {
+                    let column = |n: usize| $three::new(a[n], a[n + 1], a[n + 2]);
+                    (
+                        $matrix3::from_cols(column(0), column(3), column(6)),
+                        column(9),
+                    )
+                };
+                let ((p, to), (q, from)) = (three(&a), three(&b));
+                same(
+                    "Mat3 by Vec3",
+                    &(p * v).to_array(),
+                    &by(&a[..9], 3, &b[..3]),
+                );
+                same(
+                    "Mat3 by Mat3",
+                    &(p * q).to_cols_array(),
+                    &each(&a[..9], 3, &b[..9]),
+                );
+
+                let (first, second) = (
+                    $affine {
+                        matrix3: p,
+                        translation: to,
+                    },
+                    $affine {
+                        matrix3: q,
+                        translation: from,
+                    },
+                );
+                let mut expected = each(&a[..9], 3, &b[..12]);
+                (0..3).for_each(|row| expected[9 + row] += a[9 + row]);
+                same(
+                    "Affine3 by Affine3",
+                    &(first * second).to_cols_array(),
+                    &expected,
+                );
+
+                let ([ax, ay, az, aw], [bx, by, bz, bw]) =
+                    ([a[0], a[1], a[2], a[3]], [b[0], b[1], b[2], b[3]]);
+                let turn =
+                    $rotation::from_xyzw(ax, ay, az, aw) * $rotation::from_xyzw(bx, by, bz, bw);
+                let expected = [
+                    aw * bx + ax * bw + ay * bz - az * by,
+                    aw * by - ax * bz + ay * bw + az * bx,
+                    aw * bz + ax * by - ay * bx + az * bw,
+                    aw * bw - ax * bx - ay * by - az * bz,
+                ];
+                same("Quat by Quat", &turn.to_array(), &expected);
+            }
+        }
+    };
+}
+
+products_to_the_last_bit!(
+    products_are_the_plain_formulas_to_the_last_bit_in_f32,
+    f32,
+    Mat3,
+    Mat4,
+    Affine3,
+    Quat,
+    Vec3,
+    Vec4
+);
+products_to_the_last_bit!(
+    products_are_the_plain_formulas_to_the_last_bit_in_f64,
+    f64,
+    DMat3,
+    DMat4,
+    DAffine3,
+    DQuat,
+    DVec3,
+    DVec4
+);

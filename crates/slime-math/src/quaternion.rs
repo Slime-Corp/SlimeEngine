@@ -381,7 +381,7 @@ impl<T: Real> Mul for Quaternion<T> {
         let xyzw = other.to_vec4().lanes();
         let zwxy = xyzw.halves_swapped();
         let (yxwz, wzyx) = (xyzw.pairs_swapped(), zwxy.pairs_swapped());
-        // Each product rounded alone: those of a turn around an axis by its inverse then cancel, and give exactly no rotation.
+        // Each product rounded alone: those of a turn around x, y or z by its inverse then cancel, and give exactly no rotation.
         let sum = by(self.w, xyzw)
             .plus(by(self.x, wzyx).flipped_by(T::Four::new([plus, minus, plus, minus])))
             .plus(by(self.y, zwxy).flipped_by(T::Four::new([plus, plus, minus, minus])))

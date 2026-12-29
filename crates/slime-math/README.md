@@ -35,7 +35,7 @@ assert_eq!(place.x, 100_001.0);
 - **Plain arithmetic.** `+`, `−`, `×`, `÷`, the square root and the roundings to whole numbers are exactly defined by the standard IEEE 754: any
   processor gives the same. The rest is made of them, in an order that Rust does not change.
 - **A multiply and an add in one operation** (FMA, `mul_add`), rounded once, is as exactly defined, and used only where the code writes it: in the
-  functions, sums of products of vectors and of matrices. Not in the product of two rotations: around one axis, one and its inverse give exactly
+  functions, sums of products of vectors and of matrices. Not in the product of two rotations: a turn around x, y or z and its inverse give exactly
   no rotation. [Every processor supported](../../docs/rules/engine/tiers.md#not-built-yet) has it; built
   for an older one, as the workspace still is, the crate gives the same bits through a slow function.
 - **Four numbers at once.** Products by matrices, of transforms and of rotations use vector instructions of `x86-64`, AVX2 and FMA, where the crate is
@@ -52,13 +52,14 @@ assert_eq!(place.x, 100_001.0);
 |---|---|---|
 | `tests/reference.rs` | Each function against exact results, but `sin_cos`, held to `sin` and `cos`, which `tools/exact.py` computes on whole numbers | every run |
 | `tests/exhaustive.rs` | Each function of one number, on every `f32` there is | by hand |
-| `tests/matrices.rs` | Matrices and transforms, number by number, against the plain formulas | every run |
+| `tests/matrices.rs` | Matrices and transforms, number by number, against the plain formulas, to the last bit for the products, zeros of both signs and infinities included | every run |
 | `tests/special.rs` | Zeros, infinities, what is not a number, the smallest and the largest | every run |
 | `tests/algebra.rs` | The laws of geometry, and examples | every run |
-| the tests of `src/lanes.rs` | Each operation on four numbers against the same on each alone, zeros, infinities and what is not a number included. CI runs them without the vector instructions until the workspace is built for the oldest processor supported | every run |
+| the tests of `src/lanes.rs` | Each operation on four numbers against the same on each alone, zeros, infinities and what is not a number included | every run |
 | `tests/golden.rs` | The hash of the results, the same on Linux and Windows, in debug and release builds | every run, both builds in CI |
 
-To run them with the vector instructions, inside `nix develop`, which gives flags of its own that only `RUSTFLAGS` replaces:
+Until the workspace is built for the oldest processor supported, neither CI nor `scripts/check.sh` compiles the vector instructions. After a change of
+`src/lanes.rs`, check them by hand, inside `nix develop`, whose own flags only `RUSTFLAGS` replaces, and the same with `cargo clippy --all-targets`:
 
 ```sh
 RUSTFLAGS="-C target-cpu=x86-64-v3" cargo test -p slime-math --target-dir target/x86-64-v3
