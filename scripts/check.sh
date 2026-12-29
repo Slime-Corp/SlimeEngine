@@ -167,6 +167,12 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test compositor --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
+    step "The constants of slime-math are those that its script computes"
+    python3 crates/slime-math/tools/tables.py --check
+
+    step "Clippy, for the bench of slime-math beside glam, a workspace apart"
+    cargo clippy --locked --manifest-path crates/slime-math/reference/Cargo.toml --workspace --all-targets -- -D warnings
+
     step "Rustdoc"
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
@@ -348,7 +354,7 @@ if runs lint || [ "$part" = --fast ]; then
     # The engine runs headless: these crates are what a server or a tool without a window builds.
     # Every edge but tests', on every platform and with every feature; the tree is read first, so
     # that a failure of cargo stops the check rather than passing it.
-    data_dependencies=$(cargo tree --locked -p slime-files -p slime-color -p slime-reflect \
+    data_dependencies=$(cargo tree --locked -p slime-files -p slime-color -p slime-math -p slime-reflect \
         -p slime-serialize -p slime-assets -p slime-world -e normal,build \
         --target all --all-features --prefix none)
     # The simulation's host names no key, whose types are uwui's (ADR-0407): an input is
@@ -396,6 +402,9 @@ if runs headless; then
     # that turns them on also turns on in the engine (feature unification): the renderer and the
     # world must keep them.
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p slime-render -p slime-world --features glam/debug-glam-assert
+
+    step "The engine's mathematics give in a release build the bits of a debug one (docs/rules/engine/tasks.md)"
+    cargo test --locked --release -p slime-math
 
     step "Source assets (each with a metadata file of its own, ADR-0069)"
     cargo run --locked -p slime-cook -- check examples/assets

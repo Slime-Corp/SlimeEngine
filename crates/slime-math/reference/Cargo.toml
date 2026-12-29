@@ -1,0 +1,17 @@
+# slime-math beside glam, the library whose place it takes: a workspace apart, with a lockfile of its own, so that no crate of the
+# engine's sees glam through it (docs/rules/engine/independence.md#the-proof).
+[workspace]
+members = ["glam"]
+
+[package]
+name = "slime-math-reference"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+glam = "0.34.1"
+slime-math = { path = ".." }
+
+# As the engine's benchmarks are built.
+[profile.release]

@@ -223,7 +223,7 @@ The stage is in three parts, split when it is planned, the foundations first, be
 
 The foundations:
 
-- Compute shaders and indirect draws in the GPU layer (ADR-0115); the GPU's floor raised for every tier ([open](ROADMAP.md#open-decisions))
+- Compute shaders and indirect draws in the GPU layer (ADR-0115); the GPU's floor raised for every tier ([open](ROADMAP.md#open-decisions)), with mesh shaders, which [every GPU supported has](rules/engine/tiers.md#not-built-yet)
 - The shader in three layers, joined by a system of shader modules ([open](ROADMAP.md#open-decisions)); the editor's views and the interfaces of games drawn with materials follow them
 - The render graph open to games, in the stage's first milestone: passes that a game registers; buffers and compute in the graph; a size drawn apart from the size shown; targets kept from one frame to the next; a model of resources ready to drive explicit barriers and the aliasing of memory on the native backends (ADR-0216)
 - The sky computed on the GPU, which a game may replace
@@ -309,7 +309,7 @@ Stage 9c is added by ADR-0098: the rendering of the games of the [vision](ROADMA
 **Goal.** Give the renderer the features of the GPU that wgpu lacks or holds as experimental.
 
 - The Vulkan and Direct3D 12 backends behind the engine-owned API of `slime-gfx`, written before the editor's port onto uwui (ADR-0400)
-- Work on several queues of the GPU in parallel, mesh shaders, resources without a declaration per binding, explicit memory, upscalers and frame generation, the vendors' tools for latency and GPU crashes
+- Work on several queues of the GPU in parallel, resources without a declaration per binding, explicit memory, upscalers and frame generation, the vendors' tools for latency and GPU crashes
 - The enthusiast tier's top rung, path tracing in real time, here unless Stage 9a brought it ([quality bar](quality-bar.md), ADR-0216)
 - The vendors' accelerations for learned models, DLSS and XeSS as optional crates (ADR-0216)
 

@@ -1,6 +1,6 @@
 # How the engine computes: the task pool, a step's systems, the same bits
 
-Concerns: `crates/slime-tasks`
+Concerns: `crates/slime-math`, `crates/slime-tasks`
 
 What runs away from the main thread, how a step of a game will use every core, and how it will give the same result on every
 machine. The pool is `slime-tasks`.
@@ -77,7 +77,8 @@ follows the images: the late steps that a long frame drops, and when a pause, a 
   runs in the phases of the image alone. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **The engine keeps its own functions of mathematics,** sine to power, for the simulation and the game's rules, with *golden
   hashes*, those of the results expected, that CI compares on each system. Vectors and rotations use plain arithmetic, or
-  instructions whose results those hashes prove equal. No multiply and add is contracted into one operation unless written so.
+  instructions whose results those hashes prove equal. A multiply and an add are one operation (FMA), rounded once, only where the code
+  writes so: [every processor supported](tiers.md#not-built-yet) has it, and one without it would give the same bits, slowly.
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **A lint refuses, in a simulation's code,** the system's functions of mathematics, `glam`'s that call them, a loop over a
   `HashMap`, a clock and the system's randomness. glam leaves the workspace with [M7.2b2a](../../plan/m7.2b2a.md), and its lint with it. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
