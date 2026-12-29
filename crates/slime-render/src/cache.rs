@@ -968,14 +968,15 @@ impl AssetCache {
                 if over == 0 {
                     break;
                 }
-                let Some((_, made)) = self.textures.get(&texture) else {
+                // One gone already went with another texture of its material.
+                if !self.textures.contains_key(&texture) {
                     continue;
-                };
-                over = over.saturating_sub(made.bytes());
+                }
                 for id in &meshes {
                     self.meshes.remove(id);
                 }
                 self.drop_unused();
+                over = self.texture_bytes().saturating_sub(self.budgets.textures);
             }
         }
         // What went with what was dropped is counted too: the textures of a page's meshes.
