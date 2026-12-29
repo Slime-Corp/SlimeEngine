@@ -853,9 +853,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   A mesh of an asset cache's request fails alone ([ADR-0128](adr/0128-asset-requests.md)), and is not asked for again until the cooked data changes, even after a passing error such as GPU memory running out.
   A scene's load still fails whole.
   Trying a passing error again is to decide with the editor's asset browser.
-- **On Windows, a `.meta` whose name differs from its source's by case only loses its ID** ([M6c.7](plan/m6c.7.md)): the next cook writes a new one, and what refers to the asset is refused.
-  The scan matches the two files by the file system's rule, which ignores case on NTFS, then looks the ID up by the exact path.
-  On a hosted machine on 2026-12-24, one cook changed the ID, `scene.glb`'s; the cooks after it kept the new one, and `slime-cook watch` rested, where the audit expected a new ID at each.
 - **The world's storage keeps 4 MB per component type and per million slots, and gives nothing back after destruction** (Stage 10a).
   Each type keeps an index of 4 bytes per slot up to the highest slot that held it.
   Neither the index, the nodes nor the slots shrink ([ADR-0082](adr/0082-the-worlds-storage-and-handles.md)).
@@ -999,7 +996,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **The operations on a letter alone run anywhere in the editor's window, and cannot be turned off** (WCAG 2.1.4).
   With Blender's keys, `X` deletes the selection even while a tab has the focus; undoing brings it back. The person chooses between two tables of keys and changes none.
   Followed at [M6c.L](plan/m6c.l.md).
-- **The help of a component's field shows to the pointer alone, and a reference to an entity is read without its field's name** (`crates/slime-devui/src/values.rs`).
+- **The help of a component's field shows to the pointer alone** (`crates/slime-devui/src/values.rs`).
   Followed at [M6c.5f](plan/m6c.5f.md).
 - **A refused step that added a part keeps the short name that it gave the part** (`World::add_part`, `crates/slime-world/src/parts.rs`).
   The next part takes another name in this run, but not when the journal is played again. If the editor crashes between writing the level and noting it in its journal, it then says that the level changed apart from it, and asks for `--discard`; the level's file holds everything.
