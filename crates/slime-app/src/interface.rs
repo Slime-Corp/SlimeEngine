@@ -101,8 +101,8 @@ impl Shown {
     /// forbidden. The run shows them after each frame, an image drawn or not, and right after
     /// each event that the interface took, so that a paste lands in the step of its key, which
     /// macOS is expected to let a program read without asking the person, not yet checked. Gives
-    /// whether it answered a read, whose paste the next frame shows. The input method is not
-    /// told that a field is a secret, which winit 0.30 could tell on Wayland (`docs/debt.md`).
+    /// whether it answered a read, whose paste the next frame shows. The input method is told when
+    /// the field is a secret.
     pub(crate) fn show(&mut self, window: &Window, ui: Option<&mut Ui>, time: EventTime) -> bool {
         let Some(ui) = ui else {
             if std::mem::take(&mut self.by_interface) {
@@ -242,14 +242,18 @@ impl Pastes {
         before.is_some()
     }
 
-    /// Answers the reads that wait, at `time`, once their text comes within `wait`; whether it did.
+    /// Answers the reads that wait, at `time`, once their text comes within `wait`, or with none past
+    /// [`Self::LATEST`]; whether it did.
     fn answer(&mut self, ui: &mut Ui, wait: Duration, time: EventTime) -> bool {
         let Some(waiting) = &self.waiting else {
             return false;
         };
         let text = match waiting.text.recv_timeout(wait) {
             Ok(text) => text.filter(|_| waiting.asked.elapsed() < Self::LATEST),
-            Err(RecvTimeoutError::Timeout) => return false,
+            Err(RecvTimeoutError::Timeout) if waiting.asked.elapsed() < Self::LATEST => {
+                return false;
+            }
+            Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => None,
         };
         for read in self
@@ -398,6 +402,15 @@ mod tests {
             assert!(pastes.answer(&mut ui, long, ZERO));
             assert_eq!(text(&ui).as_deref(), Some(pasted));
         }
+        // One that never answers: answered with none in the end.
+        let reads = asked(&mut ui);
+        let (_never_sent, never) = mpsc::channel::<Option<String>>();
+        pastes.ask(&mut ui, &reads, move || never.recv().ok()?, ZERO);
+        assert!(!pastes.answer(&mut ui, Duration::ZERO, ZERO));
+        let waiting = pastes.waiting.as_mut().expect("asked");
+        waiting.asked = waiting.asked.checked_sub(Pastes::LATEST).expect("a time");
+        assert!(pastes.answer(&mut ui, Duration::ZERO, ZERO));
+        assert!(pastes.waiting.is_none());
         // No more threads than some wait for programs that never answer.
         let hung: Vec<_> = (0..Pastes::READERS)
             .map(|_| {

@@ -191,8 +191,8 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
   `docs/adr/0251-the-engines-host-clock-and-its-times.md`); after each frame, an image drawn or
   not, and right after each event that the interface took, the run does what the interface's
   outputs ask (`Ui::outputs`): the pointer's shape, the input method allowed while one of its
-  fields takes text, a text written on the system's clipboard, then each read of it answered at
-  once (`docs/adr/0145-text-edited.md`,
+  fields takes text, a text written on the system's clipboard, then each read of it answered,
+  at once unless the program that copied is slow or hung (`docs/adr/0145-text-edited.md`,
   `docs/adr/0253-input-as-the-hosts-events-each-targets-outputs-m6d5c-cut-in-three.md`,
   `docs/adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md`); and,
   with the `accessibility` feature, screen readers get
