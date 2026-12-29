@@ -6,6 +6,9 @@ pub(super) fn hypot(x: f64, y: f64) -> f64 {
     if x.is_infinite() || y.is_infinite() {
         return f64::INFINITY;
     }
+    if x.is_nan() || y.is_nan() {
+        return f64::NAN;
+    }
     let largest = if x.abs() > y.abs() { x.abs() } else { y.abs() };
     // Squares neither infinite nor short of digits: otherwise, both numbers are brought within that range, exactly.
     if largest == 0.0 {

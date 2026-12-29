@@ -5,8 +5,8 @@ use std::ops::{Add, Mul, Neg, Sub};
 
 use crate::matrix::Matrix3;
 use crate::real::{Real, write_list};
-use crate::v1::{atan2, hypot, sin_cos};
 use crate::vector::{Vector3, Vector4};
+use crate::{atan2, hypot, sin_cos};
 
 /// A rotation, when its length is one: around the axis (x, y, z), by the angle whose half has the cosine w. The product of two
 /// does the second, then the first, as with matrices.
@@ -85,30 +85,20 @@ impl<T: Real> Quaternion<T> {
         Self::from_xyzw(x, y, z, cosine)
     }
 
-    /// The rotation around a vector, by its length in radians: a spin by the time it lasts.
+    /// The rotation around a vector, by its length in radians, which must be finite: a spin by the time it lasts.
     #[inline]
     #[must_use]
+    #[track_caller]
     pub fn from_scaled_axis(vector: Vector3<T>) -> Self {
-        let angle = vector.length();
-        if angle > T::ZERO {
-            Self::from_axis_angle(vector * (T::ONE / angle), angle)
-        } else {
+        let (axis, angle) = vector.direction_and_length();
+        debug_assert!(
+            vector.is_finite() && angle.is_finite(),
+            "not a turn: {vector:?}"
+        );
+        if angle == T::ZERO {
             Self::IDENTITY
-        }
-    }
-
-    /// The vector that [`from_scaled_axis`](Self::from_scaled_axis) makes this rotation from, π long at most.
-    #[inline]
-    #[must_use]
-    pub fn to_scaled_axis(self) -> Vector3<T> {
-        // The same rotation as its opposite, whose angle is the shorter one where w is above zero.
-        let Self { x, y, z, w } = if self.w < T::ZERO { -self } else { self };
-        let axis = Vector3::new(x, y, z);
-        let sine = axis.length();
-        if sine > T::ZERO {
-            axis * (T::TWO * atan2(sine, w) / sine)
         } else {
-            Vector3::ZERO
+            Self::from_axis_angle(axis, angle)
         }
     }
 
@@ -181,12 +171,17 @@ impl<T: Real> Quaternion<T> {
     /// method, "Converting a Rotation Matrix to a Quaternion": the largest of the four numbers is found first.
     #[inline]
     #[must_use]
+    #[track_caller]
     pub fn from_mat3(matrix: &Matrix3<T>) -> Self {
         let Matrix3 {
             x_axis: x,
             y_axis: y,
             z_axis: z,
         } = *matrix;
+        debug_assert!(
+            x.is_normalized() && y.is_normalized() && z.is_normalized(),
+            "not a rotation: {matrix:?}"
+        );
         let (numbers, largest) = if z.z <= T::ZERO {
             if y.y <= x.x {
                 let largest = T::ONE - z.z + (x.x - y.y);
@@ -245,13 +240,6 @@ impl<T: Real> Quaternion<T> {
     #[track_caller]
     pub fn inverse(self) -> Self {
         debug_assert!(self.is_normalized(), "not a rotation: {self:?}");
-        self.conjugate()
-    }
-
-    /// The quaternion with the opposite axis.
-    #[inline]
-    #[must_use]
-    pub fn conjugate(self) -> Self {
         Self::from_xyzw(-self.x, -self.y, -self.z, self.w)
     }
 
@@ -320,14 +308,24 @@ impl<T: Real> Quaternion<T> {
     /// its speed varies a little on the way, unlike [`slerp`](Self::slerp)'s, for much less.
     #[inline]
     #[must_use]
+    #[track_caller]
     pub fn lerp(self, other: Self, share: T) -> Self {
+        debug_assert!(
+            self.is_normalized() && other.is_normalized(),
+            "not rotations: {self:?}, {other:?}"
+        );
         let other = self.nearer(other);
         (self * (T::ONE - share) + other * share).normalize()
     }
 
     /// The rotation at the share `share` of the way to `other`, the shorter way round, at an even speed.
     #[must_use]
+    #[track_caller]
     pub fn slerp(self, other: Self, share: T) -> Self {
+        debug_assert!(
+            self.is_normalized() && other.is_normalized(),
+            "not rotations: {self:?}, {other:?}"
+        );
         let other = self.nearer(other);
         let apart = (self - other).length();
         if apart * apart <= T::EPSILON {

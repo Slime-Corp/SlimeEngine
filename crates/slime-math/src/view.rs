@@ -3,7 +3,7 @@
 
 use crate::matrix::Matrix4;
 use crate::real::Real;
-use crate::v1::tan;
+use crate::tan;
 use crate::vector::{Vector3, Vector4};
 
 impl<T: Real> Matrix4<T> {

@@ -7,7 +7,7 @@ use std::ops::{
 };
 
 use crate::real::{Real, write_list};
-use crate::v1::{atan2, sin_cos};
+use crate::{atan2, sin_cos};
 
 /// What a comparison of two vectors gives: an answer for each coordinate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -36,6 +36,13 @@ impl<const N: usize> Not for Mask<N> {
     fn not(self) -> Self {
         Self(self.0.map(|yes| !yes))
     }
+}
+
+/// Whether the square of a length is one that the type holds with all its digits: a smaller one has lost some, and a larger one is
+/// infinite.
+#[inline]
+fn holds_its_digits<T: Real>(squared: T) -> bool {
+    squared >= T::MIN_POSITIVE && squared.is_finite()
 }
 
 /// Writes a vector's type, with all that does not depend on how many coordinates it has: its axes and their ranks, then
@@ -181,24 +188,42 @@ macro_rules! vector {
 
             /// The vector of length one in the same direction.
             ///
-            /// The vector must have one: a debug build stops on a length that is zero, infinite or not a number, or whose
-            /// square is. [`try_normalize`](Self::try_normalize) tells such a vector.
+            /// The vector must have one: a debug build stops where [`try_normalize`](Self::try_normalize) gives nothing.
             #[inline]
             #[must_use]
             #[track_caller]
             pub fn normalize(self) -> Self {
-                let normalized = self * (T::ONE / self.length());
-                debug_assert!(normalized.is_finite(), "no direction: {self:?}");
-                normalized
+                let squared = self.length_squared();
+                debug_assert!(holds_its_digits(squared), "no direction: {self:?}");
+                self * (T::ONE / squared.sqrt())
             }
 
-            /// The vector of length one in the same direction, or nothing if the length is zero, infinite or not a number, or
-            /// its square is.
+            /// The vector of length one in the same direction, or nothing if there is none or if it would not be exact: where the
+            /// square of the length is zero, infinite, not a number, or so small that the type holds it with fewer digits.
             #[inline]
             #[must_use]
             pub fn try_normalize(self) -> Option<Self> {
-                let inverse = T::ONE / self.length();
-                (inverse.is_finite() && inverse > T::ZERO).then(|| self * inverse)
+                let squared = self.length_squared();
+                holds_its_digits(squared).then(|| self * (T::ONE / squared.sqrt()))
+            }
+
+            /// The vector of length one in the same direction, and the length, of any finite vector; one of zeros has neither, and
+            /// is given back with 0.
+            #[inline]
+            pub(crate) fn direction_and_length(self) -> (Self, T) {
+                let squared = self.length_squared();
+                if holds_its_digits(squared) {
+                    let length = squared.sqrt();
+                    return (self * (T::ONE / length), length);
+                }
+                // The square is out of range, not the vector: brought near 1 first, by its largest coordinate.
+                let largest = self.abs().max_element();
+                if largest == T::ZERO {
+                    return (self, largest);
+                }
+                let near = self / largest;
+                let length = near.length();
+                (near * (T::ONE / length), length * largest)
             }
 
             /// The vector of length one in the same direction, or `otherwise` where [`try_normalize`](Self::try_normalize)
@@ -224,16 +249,14 @@ macro_rules! vector {
                 (self.length_squared() - T::ONE).abs() <= T::UNIT_TOLERANCE
             }
 
-            /// The vector itself, or shortened to `most` if it is longer.
+            /// The vector itself, or shortened to `most`, which is not below zero, if it is longer.
             #[inline]
             #[must_use]
+            #[track_caller]
             pub fn clamp_length_max(self, most: T) -> Self {
-                let squared = self.length_squared();
-                if squared > most * most {
-                    self * (most / squared.sqrt())
-                } else {
-                    self
-                }
+                debug_assert!(most >= T::ZERO, "not a length: {most:?}");
+                let (direction, length) = self.direction_and_length();
+                if length > most { direction * most } else { self }
             }
 
             /// Whether every coordinate is finite.
@@ -334,13 +357,6 @@ macro_rules! vector {
             #[must_use]
             pub fn cmple(self, other: Self) -> Mask<$count> {
                 Mask([$(self.$axis <= other.$axis),+])
-            }
-
-            /// Whether each coordinate is above the other's.
-            #[inline]
-            #[must_use]
-            pub fn cmpgt(self, other: Self) -> Mask<$count> {
-                Mask([$(self.$axis > other.$axis),+])
             }
 
             /// Whether each coordinate is not below the other's.
@@ -510,21 +526,6 @@ impl<T: Real> Vector2<T> {
         )
     }
 
-    /// The vector turned by a quarter turn from the axis x towards the axis y.
-    #[inline]
-    #[must_use]
-    pub fn perp(self) -> Self {
-        Self::new(-self.y, self.x)
-    }
-
-    /// The area of the parallelogram of the two vectors, above zero if `other` is less than half a turn from `self`, from the
-    /// axis x towards the axis y, and below zero on the other side.
-    #[inline]
-    #[must_use]
-    pub fn perp_dot(self, other: Self) -> T {
-        self.x * other.y - self.y * other.x
-    }
-
     /// The vector with a third coordinate.
     #[inline]
     #[must_use]
@@ -558,11 +559,15 @@ impl<T: Real> Vector3<T> {
         )
     }
 
-    /// The angle between two vectors that are not zero, from 0 to π, exact for close directions too.
+    /// The angle between two vectors of any length but zero, from 0 to π, exact for close directions too.
     #[inline]
     #[must_use]
     pub fn angle_between(self, other: Self) -> T {
-        atan2(self.cross(other).length(), self.dot(other))
+        let (one, two) = (
+            self.direction_and_length().0,
+            other.direction_and_length().0,
+        );
+        atan2(one.cross(two).length(), one.dot(two))
     }
 
     /// A vector square to this one, which is not zero. Its length may be any but zero.

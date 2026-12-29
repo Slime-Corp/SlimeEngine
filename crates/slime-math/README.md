@@ -45,6 +45,7 @@ assert_eq!(place.x, 100_001.0);
 |---|---|---|
 | `tests/reference.rs` | Each function against exact results, which `tools/exact.py` computes on whole numbers | every run |
 | `tests/exhaustive.rs` | Each function of one number, on every `f32` there is | by hand |
+| `tests/matrices.rs` | Matrices and transforms, number by number, against the plain formulas | every run |
 | `tests/special.rs` | Zeros, infinities, what is not a number, the smallest and the largest | every run |
 | `tests/algebra.rs` | The laws of geometry, and examples | every run |
 | `tests/golden.rs` | The hash of the results, the same on Linux and Windows, in debug and release builds | every run, both builds in CI |

@@ -19,6 +19,10 @@ fn compare(name: &str, narrow: fn(f32) -> f32, wide: fn(f64) -> f64) {
                             continue;
                         }
                         missed += 1;
+                        if found.is_infinite() || nearest.is_infinite() {
+                            worst = (f64::INFINITY, x);
+                            continue;
+                        }
                         let unit = f64::from(f32::from_bits((nearest.abs().to_bits()).max(1)))
                             - f64::from(f32::from_bits((nearest.abs().to_bits()).max(1) - 1));
                         let error = ((f64::from(found) - exact) / unit).abs();

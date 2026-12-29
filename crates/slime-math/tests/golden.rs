@@ -207,7 +207,7 @@ fn of_vectors<T: Bits>() -> u64 {
             a.angle_between(b),
         ]);
         let (a, b) = (a.truncate(), b.extend(share));
-        hash.write(&(Vector2::from_angle(share).rotate(a) + a.perp()).to_array());
+        hash.write(&(Vector2::from_angle(share).rotate(a) + Vector2::new(-a.y, a.x)).to_array());
         hash.write(&(b.normalize() * b.dot(Vector4::ONE)).to_array());
     }
     hash.0
@@ -232,7 +232,6 @@ fn of_rotations<T: Bits>() -> u64 {
             hash.write(&rotation.to_array());
         }
         hash.write(&(a * vector).to_array());
-        hash.write(&a.to_scaled_axis().to_array());
         hash.write(&[a.angle_between(b), a.dot(b)]);
         for order in [EulerRot::XYZ, EulerRot::YXZ] {
             let (first, second, third) = a.to_euler(order);
@@ -310,7 +309,7 @@ const FUNCTIONS: &[(&str, u64, u64)] = &[
 
 /// The same for what the types compute.
 const TYPES: &[(&str, u64, u64)] = &[
-    ("vectors", 0x240d_205b_a81c_b1ce, 0x4b37_1884_54b2_d9cd),
-    ("rotations", 0xcf91_f9ed_dcd4_efe1, 0x3f1f_7824_9dbe_fc34),
+    ("vectors", 0x4888_5aa4_be16_3646, 0x6784_5501_80f2_86a6),
+    ("rotations", 0x1972_a54e_143c_7bb2, 0x1b8a_2001_b834_3f47),
     ("transforms", 0x5d26_8283_0362_b711, 0x47a6_0ef5_c13c_71ae),
 ];

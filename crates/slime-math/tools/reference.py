@@ -4,8 +4,8 @@
     crates/slime-math/tools/reference.py                              writes the files that the tests read
     crates/slime-math/tools/reference.py --count 20000 --to <folder>  writes many more cases, which SLIME_MATH_REFERENCE names to the tests
 
-One file for each function and type. A line holds the bits of the arguments, then those of the exact result in two doubles, the second
-what the first leaves.
+One file for each function and type. A line holds the bits of the arguments, then those of the nearest double to the exact result, and of what
+it leaves, in units in the last place of the type.
 """
 
 import argparse
@@ -14,7 +14,7 @@ import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
-from math import inf
+from math import frexp, inf
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -22,6 +22,7 @@ import exact  # noqa: E402
 
 FOLDER = Path(__file__).resolve().parent.parent / "tests/reference"
 LARGEST = {"f32": 127, "f64": 1023}
+DIGITS = {"f32": 23, "f64": 52}
 SMALLEST = {"f32": -149, "f64": -1074}
 
 
@@ -42,11 +43,14 @@ def any_size(rng, low, high):
 
 def angles(rng, kind):
     """Angles of every size, and the numbers nearest to a multiple of a quarter turn, where most digits cancel."""
-    way = rng.randrange(4)
+    way = rng.randrange(5)
     if way == 0:
         return (rng.uniform(-10, 10),)
     if way == 1:
         return (any_size(rng, -30, 20),)
+    if way == 4:
+        # Near an odd count of eighths of a turn, where the polynomials are at their worst.
+        return ((rng.randint(-1000, 1000) + 0.5) * float(exact.pi()) / 2 + rng.uniform(-0.05, 0.05),)
     if way == 2:
         return (any_size(rng, SMALLEST[kind] // 2, LARGEST[kind]),)
     return (float(round(2 ** rng.uniform(0, 30 if kind == "f64" else 12)) * exact.pi() / 2),)
@@ -73,8 +77,12 @@ def points(rng, kind):
 
 
 def exponents(rng, kind):
-    if rng.randrange(4) == 0:
+    way = rng.randrange(4)
+    if way == 0:
         return (any_size(rng, -40, 3),)
+    if way == 1:
+        # Where the results begin to hold fewer digits.
+        return (rng.uniform(-712, -704) if kind == "f64" else rng.uniform(-90, -85),)
     return (rng.uniform(-745, 709) if kind == "f64" else rng.uniform(-103, 88),)
 
 
@@ -96,7 +104,10 @@ def powers(rng, kind):
     x = above_zero(rng, kind)[0]
     if held(x, kind) in (0, 1):
         return (3.0, 7.0)
-    most = (700 if kind == "f64" else 85) / abs(float(exact.log(Fraction(held(x, kind)))))
+    ln = float(exact.log(Fraction(held(x, kind))))
+    most = (700 if kind == "f64" else 85) / abs(ln)
+    if rng.randrange(4) == 0:
+        return (x, exponents(rng, kind)[0] / ln)
     if rng.randrange(3) == 0 and most > 2:
         return (rng.choice((-1, 1)) * x, float(round(rng.uniform(-1, 1) * min(most, 300))))
     return (x, rng.uniform(-1, 1) * most)
@@ -104,6 +115,10 @@ def powers(rng, kind):
 
 def signed_power(x, y):
     return exact.power(abs(x), y) * (-1 if x < 0 and y % 2 == 1 else 1)
+
+
+def whole_powers(rng, kind):
+    return (rng.uniform(-3, 3), float(rng.randint(-16, 16)))
 
 
 FUNCTIONS = {
@@ -120,6 +135,7 @@ FUNCTIONS = {
     "log2": (above_zero, exact.log2),
     "log10": (above_zero, exact.log10),
     "pow": (powers, signed_power),
+    "powi": (whole_powers, lambda x, n: x ** int(n)),
     "hypot": (points, exact.hypot),
 }
 
@@ -144,7 +160,9 @@ def lines(name, kind, count):
             continue
         if held(high, kind) in (0, inf, -inf):
             continue
-        low = float(result - Fraction(high))
+        # What is past `high`, in units: the smallest numbers have none smaller to hold it.
+        unit = max(frexp(high)[1] - 1 - DIGITS[kind], SMALLEST[kind])
+        low = float((result - Fraction(high)) / Fraction(2) ** unit)
         written.append(" ".join([*(bits(x, kind) for x in arguments), bits(high, "f64"), bits(low, "f64")]) + "\n")
     return "".join(written)
 

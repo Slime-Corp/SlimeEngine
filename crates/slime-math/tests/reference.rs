@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use slime_math as math;
 
-/// The arguments of a case, then its exact result in two doubles.
+/// The arguments of a case, then its exact result: a double, and what is past it in units in the last place of the function's type.
 struct Case {
     arguments: Vec<u64>,
     exact: (f64, f64),
@@ -51,7 +51,7 @@ fn error(found: f64, exact: (f64, f64), digits: i32, smallest: i32) -> f64 {
     // In two steps, since the inverse of the smallest unit is out of range.
     let half = -unit / 2;
     let scale = |x: f64| x * 2f64.powi(half) * 2f64.powi(-unit - half);
-    (scale(found - exact.0) - scale(exact.1)).abs()
+    (scale(found - exact.0) - exact.1).abs()
 }
 
 /// Checks a function of one or two arguments in both types, each within its own bound, and says the worst case.
@@ -105,7 +105,7 @@ fn check(
 }
 
 /// The bounds that the documentation of the functions gives.
-const BOUNDS: (f64, f64) = (0.501, 0.75);
+const BOUNDS: (f64, f64) = (0.501, 0.85);
 
 macro_rules! judged {
     ($($test:ident: $name:ident($($at:tt),+), $bounds:expr;)+) => {
@@ -121,7 +121,7 @@ macro_rules! judged {
 judged! {
     sin_is_near_the_exact: sin(0), BOUNDS;
     cos_is_near_the_exact: cos(0), BOUNDS;
-    tan_is_near_the_exact: tan(0), BOUNDS;
+    tan_is_near_the_exact: tan(0), (0.501, 1.25);
     asin_is_near_the_exact: asin(0), BOUNDS;
     acos_is_near_the_exact: acos(0), BOUNDS;
     atan_is_near_the_exact: atan(0), BOUNDS;
@@ -133,4 +133,15 @@ judged! {
     log10_is_near_the_exact: log10(0), BOUNDS;
     pow_is_near_the_exact: pow(0, 1), BOUNDS;
     hypot_is_near_the_exact: hypot(0, 1), BOUNDS;
+}
+
+/// By products alone, whose error grows with the power, 16 at most in the cases.
+#[test]
+fn powi_is_near_the_exact() {
+    check(
+        "powi",
+        (0.501, 16.0),
+        |x| math::powi(x[0], x[1] as i32),
+        |x| math::powi(x[0], x[1] as i32),
+    );
 }

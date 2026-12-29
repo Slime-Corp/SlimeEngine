@@ -45,6 +45,8 @@ pub trait Real:
     const NEG_INFINITY: Self;
     /// The distance from 1 to the next number.
     const EPSILON: Self;
+    /// The smallest number above zero with all its digits.
+    const MIN_POSITIVE: Self;
     /// How far from 1 the squared length of a vector *of length one* may be: what a few roundings in `f32` leave, in `f64` too, whose
     /// rotations and directions are often `f32` ones made wider.
     const UNIT_TOLERANCE: Self;
@@ -112,6 +114,7 @@ macro_rules! real {
             const INFINITY: Self = Self::INFINITY;
             const NEG_INFINITY: Self = Self::NEG_INFINITY;
             const EPSILON: Self = Self::EPSILON;
+            const MIN_POSITIVE: Self = Self::MIN_POSITIVE;
             const UNIT_TOLERANCE: Self = $unit_tolerance;
 
             #[inline]

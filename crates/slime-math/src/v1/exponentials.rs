@@ -175,18 +175,19 @@ fn grown(steps: i64, r: f64) -> f64 {
     let (power, missing) = POWERS_OF_TWO[(steps & 63) as usize];
     let growth = missing + r + r * r * polynomial(&EXPONENTIAL, r);
     let exponent = steps >> 6;
-    if exponent < -1021 {
-        // Among the smallest numbers, which hold fewer digits: beside 1, a sum is rounded to as many as they do, once.
+    if exponent < -1022 || (exponent == -1022 && power + power * growth < 1.0) {
+        // Among the smallest numbers, below 2⁻¹⁰²², which hold fewer digits: beside 1, a sum is rounded to as many as they do, once.
         let scale = power_of_two(exponent.max(-1080) + 1022);
         let beside = Double::sum_of_ordered(1.0, power * scale);
         let rounded = beside.high + (beside.low + power * scale * growth);
         return (rounded - 1.0) * power_of_two(-1022);
     }
-    // The largest numbers are a little less than 2^1024, which is itself out of range: hence two steps.
     if exponent > 1024 {
         return f64::INFINITY;
     }
-    (power + power * growth) * power_of_two(exponent - 1) * 2.0
+    // In two steps: 2^1024 is out of range, and the largest numbers are a little less.
+    let half = exponent >> 1;
+    (power + power * growth) * power_of_two(half) * power_of_two(exponent - half)
 }
 
 #[inline]

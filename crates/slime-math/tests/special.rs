@@ -257,6 +257,7 @@ fn functions_of_two_numbers_hold_their_edges() {
                 (NAN, -INF, INF),
                 (NAN, 1.0, NAN),
                 (0.0, NAN, NAN),
+                (NAN, 0.0, NAN),
                 (3e30, 4e30, 5e30),
             ],
         ),
@@ -292,6 +293,9 @@ fn the_smallest_and_the_largest_numbers_are_not_lost() {
     assert_eq!(math::hypot(f64::MAX, f64::MAX), INF);
     assert_eq!(math::exp2(-1074.0), least);
     assert_eq!(math::exp2(-1076.0), 0.0);
+    assert_eq!(math::exp2(-1022.0), f64::MIN_POSITIVE);
+    assert_eq!(math::exp2(1023.0), 2f64.powi(1023));
+    assert_eq!(math::exp2(1024.0), INF);
     assert_eq!(math::log2(least), -1074.0);
     assert_eq!(math::log2(f32::from_bits(1)), -149.0);
     assert_eq!(math::atan2(least, f64::MAX), 0.0);

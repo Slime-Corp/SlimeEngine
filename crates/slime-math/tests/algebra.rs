@@ -1,6 +1,6 @@
 //! What the types compute, judged by the laws of geometry and by examples worked out by hand.
 
-use std::f64::consts::{FRAC_PI_2, PI};
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 use slime_math::{
     Affine3, DAffine3, DMat3, DMat4, DQuat, DVec2, DVec3, DVec4, EulerRot, Mat4, Quat, Real, Vec2,
@@ -61,8 +61,6 @@ fn axes_turn_the_right_way() {
             .rotate(DVec2::from_angle(0.4))
             .abs_diff_eq(DVec2::from_angle(0.7), NEAR)
     );
-    assert_eq!(DVec2::X.perp(), DVec2::Y);
-    assert_eq!(DVec2::X.perp_dot(DVec2::Y), 1.0);
 }
 
 #[test]
@@ -146,8 +144,12 @@ fn a_rotation_comes_back_from_its_other_forms() {
         let rotation = random.rotation();
         let same = |other: DQuat| other.angle_between(rotation) < 1e-14;
         assert!(same(DQuat::from_mat3(&DMat3::from_quat(rotation))));
-        assert!(same(DQuat::from_scaled_axis(rotation.to_scaled_axis())));
-        assert!(rotation.to_scaled_axis().length() <= PI + NEAR);
+        let (axis, angle) = (random.vector().normalize(), random.number().abs() * PI);
+        assert!(
+            DQuat::from_scaled_axis(axis * angle)
+                .angle_between(DQuat::from_axis_angle(axis, angle))
+                < 1e-14
+        );
         for order in [EulerRot::XYZ, EulerRot::YXZ] {
             let (first, second, third) = rotation.to_euler(order);
             assert!(DQuat::from_euler(order, first, second, third).angle_between(rotation) < 1e-13);
@@ -162,7 +164,7 @@ fn a_rotation_comes_back_from_its_other_forms() {
             let rotation = DQuat::from_axis_angle(axis, angle);
             assert!(DQuat::from_mat3(&DMat3::from_quat(rotation)).angle_between(rotation) < 1e-14);
             assert!(
-                rotation.to_scaled_axis().abs_diff_eq(axis * angle, 1e-15),
+                DQuat::from_scaled_axis(axis * angle).abs_diff_eq(rotation, 1e-15),
                 "{axis:?} {angle}"
             );
         }
@@ -233,6 +235,47 @@ fn a_length_is_found_or_said_to_be_missing() {
     assert_eq!((DVec3::X * 5.0).clamp_length_max(2.0), DVec3::X * 2.0);
     assert_eq!(DVec3::X.clamp_length_max(2.0), DVec3::X);
     assert_eq!(DVec3::X.angle_between(DVec3::Y * 3.0), FRAC_PI_2);
+    assert!(!DVec3::ZERO.is_normalized() && !(DVec3::X * 1.01).is_normalized());
+    assert_eq!(
+        DVec3::new(1.0, 5.0, 2.0).distance_squared(DVec3::new(1.0, 2.0, 6.0)),
+        25.0
+    );
+}
+
+/// Where the square of a length is out of the type's range, and the length is not.
+#[test]
+fn very_long_and_very_short_vectors_keep_their_direction() {
+    for size in [1e-37, 4e-23, 1e-21, 1e-12, 1.0, 1e10, 1e20, 1e37_f32] {
+        let (x, y) = (Vec3::X * size, Vec3::Y * size);
+        assert!(
+            (x.angle_between(y) - FRAC_PI_2 as f32).abs() < 1e-6,
+            "{size}"
+        );
+        assert!(
+            (x.angle_between(x + y) - FRAC_PI_4 as f32).abs() < 1e-6,
+            "{size}"
+        );
+        let turned = Quat::from_scaled_axis(x);
+        assert!(
+            turned.abs_diff_eq(Quat::from_rotation_x(size), 1e-6),
+            "{size}"
+        );
+        let shortened = (x + y).clamp_length_max(size) / size;
+        assert!((shortened.length() - 1.0).abs() < 1e-6, "{size}");
+        assert!(x.clamp_length_max(size * 2.0) == x, "{size}");
+    }
+    assert_eq!((Vec3::X * 1e20).clamp_length_max(5.0), Vec3::X * 5.0);
+    for size in [1e-23, 1e-20, 1e20_f32] {
+        assert_eq!((Vec3::X * size).try_normalize(), None, "{size}");
+    }
+    assert_eq!((Vec3::X * 1e-18).try_normalize(), Some(Vec3::X));
+
+    // A spin that dies away.
+    let mut spin = Vec3::new(1.0, 2.0, 3.0);
+    for _ in 0..12_000 {
+        spin *= 0.99;
+        assert!(Quat::from_scaled_axis(spin).is_normalized());
+    }
 }
 
 #[test]
@@ -240,6 +283,61 @@ fn a_length_is_found_or_said_to_be_missing() {
 #[should_panic(expected = "no direction")]
 fn a_vector_without_a_direction_stops_a_debug_build() {
     let _ = DVec3::ZERO.normalize();
+}
+
+/// What a debug build refuses, each case alone.
+#[test]
+#[cfg(debug_assertions)]
+fn a_precondition_not_kept_stops_a_debug_build() {
+    type Case = (&'static str, fn(DVec3, DQuat, DQuat));
+    let (long, twice) = (DVec3::X * 1.5, DQuat::IDENTITY * 2.0);
+    let turn = DQuat::IDENTITY;
+    let refused: [Case; 14] = [
+        ("too long to have a square", |_, _, _| {
+            _ = (Vec3::X * 1e30).normalize()
+        }),
+        ("a range the wrong way", |long, _, _| {
+            _ = long.clamp(DVec3::ONE, DVec3::ZERO)
+        }),
+        ("a length below zero", |long, _, _| {
+            _ = long.clamp_length_max(-1.0)
+        }),
+        ("axes from a long vector", |long, _, _| {
+            _ = long.any_orthonormal_pair()
+        }),
+        ("a long axis", |long, _, _| {
+            _ = DQuat::from_axis_angle(long, 1.0)
+        }),
+        ("a turn without end", |_, _, _| {
+            _ = DQuat::from_scaled_axis(DVec3::INFINITY)
+        }),
+        ("a turn that is no number", |_, _, _| {
+            _ = DQuat::from_scaled_axis(DVec3::new(f64::NAN, 0.0, 0.0))
+        }),
+        ("an arc from a long vector", |long, _, _| {
+            _ = DQuat::from_rotation_arc(long, DVec3::Y)
+        }),
+        ("a stretched matrix as a turn", |_, _, _| {
+            _ = DQuat::from_mat3(&DMat3::from_diagonal(DVec3::new(1.0, 2.0, 1.0)))
+        }),
+        ("a long turn's inverse", |_, twice, _| _ = twice.inverse()),
+        ("a vector by a long turn", |long, twice, _| _ = twice * long),
+        ("on the way from a long turn", |_, twice, turn| {
+            _ = twice.lerp(turn, 0.5)
+        }),
+        ("on the way to a long turn", |_, twice, turn| {
+            _ = turn.slerp(twice, 0.5)
+        }),
+        ("a camera with a long direction", |long, _, _| {
+            _ = DMat4::look_to(DVec3::ZERO, long, DVec3::Y)
+        }),
+    ];
+    for (what, case) in refused {
+        assert!(
+            std::panic::catch_unwind(|| case(long, twice, turn)).is_err(),
+            "{what}"
+        );
+    }
 }
 
 #[test]
@@ -256,11 +354,14 @@ fn coordinates_are_compared_and_chosen_one_by_one() {
         (-3.0, 5.0, 1)
     );
     assert!(!a.cmplt(b).all() && a.cmplt(b).any() && a.cmple(b).0 == [true, false, true]);
-    assert!((!a.cmpgt(b)).0 == [true, false, true] && a.cmpge(b).0 == [false, true, true]);
+    assert!((!a.cmple(b)).0 == [false, true, false] && a.cmpge(b).0 == [false, true, true]);
     assert_eq!(Vec3::select(a.cmplt(b), a, Vec3::ZERO), Vec3::X);
     assert_eq!(Vec3::new(1.5, -1.5, 2.0).fract(), Vec3::new(0.5, -0.5, 0.0));
     assert_eq!(Vec2::new(1.5, -1.5).floor(), Vec2::new(1.0, -2.0));
     assert_eq!(Vec2::new(1.5, -1.5).ceil(), Vec2::new(2.0, -1.0));
+    assert_eq!(Vec2::new(2.0, -3.0).ceil(), Vec2::new(2.0, -3.0));
+    assert_eq!(Vec2::new(2.5, -0.5).signum(), Vec2::new(1.0, -1.0));
+    assert_eq!(Vec3::new(1.0, 5.0, 5.0).max_position(), 1);
     let mut vector = Vec4::new(1.0, 2.0, 3.0, 4.0);
     vector[3] += vector[0];
     vector *= 2.0;

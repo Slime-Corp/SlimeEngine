@@ -8,7 +8,8 @@
 //!
 //! Each function takes an `f32` or an `f64` and gives the same type. The error is counted in *units in the last place*,
 //! the distance between two neighbouring numbers of that type: half a unit is the least that rounding leaves. It is within
-//! 0.501 for an `f32` and 0.75 for an `f64`, unless the function says otherwise. What is not a number gives what is not one,
+//! 0.501 for an `f32` and 0.85 for an `f64`, unless the function says otherwise: no case tried has passed it, among them every `f32`
+//! for the functions of one number, and tens of millions of angles in `f64`. What is not a number gives what is not one,
 //! whose bits are not promised: processors differ there.
 
 mod arcs;
@@ -252,7 +253,8 @@ pub fn sin_cos<T: Number>(x: T) -> (T, T) {
     T::sin_cos(x)
 }
 
-/// The tangent of an angle in radians, however large; not a number for an infinite one.
+/// The tangent of an angle in radians, however large; not a number for an infinite one. Within 1.25 units in the last place for an
+/// `f64`.
 #[inline]
 #[must_use]
 pub fn tan<T: Number>(x: T) -> T {
@@ -339,8 +341,12 @@ pub fn hypot<T: Number>(x: T, y: T) -> T {
     T::hypot(x, y)
 }
 
-/// `x` to a whole power, by products alone: faster than [`pow`] for a small one, exact where every product is, and
-/// within half a unit more for each product otherwise. 1 for the power 0.
+/// `x` to a whole power, by products alone: faster than [`pow`] for a small one, and exact where every product is.
+/// 1 for the power 0.
+///
+/// The products are made in `f64`, whose error grows with the power: within `n` units in the last place of an `f64`, past which
+/// [`pow`] is nearer. A power below zero is the inverse of the power above, and so 0 where that one is out of range, though
+/// [`pow`] may still give one of the smallest numbers.
 #[inline]
 #[must_use]
 pub fn powi<T: Number>(x: T, n: i32) -> T {

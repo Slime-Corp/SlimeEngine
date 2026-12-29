@@ -131,6 +131,7 @@ impl<T: Real> Affine<T> {
     /// scale of x below zero.
     #[inline]
     #[must_use]
+    #[track_caller]
     pub fn to_scale_rotation_translation(self) -> (Vector3<T>, Quaternion<T>, Vector3<T>) {
         let Matrix3 {
             x_axis: x,
@@ -164,7 +165,7 @@ impl<T: Real> Affine<T> {
         self.matrix3 * vector
     }
 
-    /// The transform that undoes this one, which must not flatten: its numbers are not numbers otherwise.
+    /// The transform that undoes this one, which must not flatten: its numbers are infinite, or not numbers, otherwise.
     #[inline]
     #[must_use]
     pub fn inverse(self) -> Self {
