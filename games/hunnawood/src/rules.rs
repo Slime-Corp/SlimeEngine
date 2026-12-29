@@ -1093,6 +1093,16 @@ pub(crate) mod tests {
         let (mut world, game) = play(&mut library(narrow.scene()), false);
         game.step(&mut world, Vec2::X, STEP);
         assert_eq!(game.hero(&world).position, Vec2::ZERO);
+        // Bounds at no finite place, by scales that multiply beyond `f32`.
+        let (bounds, parent) = (game.zone().bounds, world.spawn());
+        let large = Transform {
+            scale: 1e20,
+            ..Transform::IDENTITY
+        };
+        world.insert(parent, large);
+        world.insert(bounds, large);
+        world.set_parent(bounds, Some(parent)).expect("no loop");
+        assert_eq!(game.zone().half_size(&world), Vec2::ZERO);
     }
 
     #[test]

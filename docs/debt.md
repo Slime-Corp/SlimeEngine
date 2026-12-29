@@ -781,8 +781,9 @@ names again first, since one of them may have settled it. Once answered, it goes
   A system that turns AVX off on a recent processor is asked for too, by the code alone.
   On Windows, a game started by a double click shows it in a console that closes at once: a window should say it, once a game is packaged for players.
   A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, with the same bits, until its own cargo configuration names the processor.
-- **A caster of shadows farther than about 30,000 km along the sun's direction takes the shadows of nearer ones in its cascade** (found as M7.2b2a closed).
-  A cascade's depths range over all its casters (`CascadeView::view_projection`): at 100,000 km the bias, counted in their last bit, is worth some 3 m, more than what stands on the ground.
+- **A caster of shadows very far along the sun's direction takes the shadows of nearer ones in its cascade:** from about 300 km under the ground, and 30,000 km towards the sun (found as M7.2b2a closed).
+  A cascade's depths range over all its casters (`CascadeView::view_projection`), and the bias, counted in their last bit, grows with that range: the shadows of what stands lowest go first, those of a box 10 m above the floor at 10,000 km under it.
+  A body that fell through the floor is 300 km down after some four minutes. Its own shadow, that of a small thing farther than 100,000 km, falls beside its place, or nowhere.
   Leaving out what lies farther from the light's square than any shadow is worth would mend it.
   Followed at Stage 9a, with large exteriors.
 - **Nothing has run nor measured `slime-math` on ARM** ([the crate](../crates/slime-math/README.md#what-keeps-the-bits-the-same)).
