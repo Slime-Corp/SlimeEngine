@@ -3155,6 +3155,7 @@ dependencies = [
  "base64",
  "png",
  "rmcp",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "slime-channel",
