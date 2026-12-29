@@ -47,6 +47,9 @@ fn error(found: f64, exact: (f64, f64), digits: i32, smallest: i32) -> f64 {
     } else {
         ((size.to_bits() >> 52) as i32) - 1023
     };
+    // A result a little below a power of two, which `exact.0` is rounded to, has the smaller unit of what is below.
+    let below = size.to_bits() << 12 == 0 && exact.1 * exact.0 < 0.0;
+    let exponent = exponent - i32::from(below);
     let unit = (exponent - digits).max(smallest);
     // In two steps, since the inverse of the smallest unit is out of range.
     let half = -unit / 2;
@@ -105,7 +108,7 @@ fn check(
 }
 
 /// The bounds that the documentation of the functions gives.
-const BOUNDS: (f64, f64) = (0.501, 0.85);
+const BOUNDS: (f64, f64) = (0.501, 0.75);
 
 macro_rules! judged {
     ($($test:ident: $name:ident($($at:tt),+), $bounds:expr;)+) => {
@@ -121,7 +124,7 @@ macro_rules! judged {
 judged! {
     sin_is_near_the_exact: sin(0), BOUNDS;
     cos_is_near_the_exact: cos(0), BOUNDS;
-    tan_is_near_the_exact: tan(0), (0.501, 1.25);
+    tan_is_near_the_exact: tan(0), BOUNDS;
     asin_is_near_the_exact: asin(0), BOUNDS;
     acos_is_near_the_exact: acos(0), BOUNDS;
     atan_is_near_the_exact: atan(0), BOUNDS;

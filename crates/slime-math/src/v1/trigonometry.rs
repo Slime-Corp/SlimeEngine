@@ -7,7 +7,8 @@ use std::f64::consts::{FRAC_2_PI, FRAC_PI_4};
 
 use super::double::{Double, nearest_whole, opposite_if, polynomial};
 use super::tables::{
-    COSINE, COSINE_F32, HALF_PI, HALF_PI_PARTS, HALF_PI_REST, SINE, SINE_F32, TWO_OVER_PI,
+    COSINE, COSINE_F32, HALF_PI, HALF_PI_PARTS, HALF_PI_REST, MINUS_SIXTH, SINE, SINE_F32,
+    TWO_OVER_PI,
 };
 
 /// Up to this angle, the count of quarter turns is short enough for its product by a part of π/2 to be exact.
@@ -139,9 +140,16 @@ fn third_or_fourth(quarters: i64) -> u64 {
 fn sine(angle: Double) -> Double {
     let (y, tail) = (angle.high, angle.low);
     let square = y * y;
-    // The tail counts for its product by the cosine, 1 − y²/2.
-    let correction = y * (square * polynomial(&SINE, square)) + tail * (1.0 - 0.5 * square);
-    Double::sum_of_ordered(y, correction)
+    // y³ in two parts, the first exact, since most of the error of a sine is that of its cube: y³ = s³ + (y − s)(y² + ys + s²).
+    let s = first_bits(y);
+    let cube = s * s * s;
+    let rest = (y - s) * (square + y * s + s * s);
+    let small = cube * MINUS_SIXTH.1
+        + rest * MINUS_SIXTH.0
+        + y * square * square * polynomial(&SINE, square)
+        // The tail counts for its product by the cosine, 1 − y²/2.
+        + tail * (1.0 - 0.5 * square);
+    Double::sum_of_ordered(y, cube * MINUS_SIXTH.0 + small)
 }
 
 /// The cosine of an angle between −π/4 and π/4.
@@ -149,11 +157,19 @@ fn sine(angle: Double) -> Double {
 fn cosine(angle: Double) -> Double {
     let (y, tail) = (angle.high, angle.low);
     let square = y * y;
-    let half = 0.5 * square;
-    let most = 1.0 - half;
+    // 1 − y²/2 in two parts, the first exact: y² = s² + (y − s)(y + s).
+    let s = first_bits(y);
+    let most = 1.0 - 0.5 * (s * s);
     let correction =
-        ((1.0 - most) - half) + (square * square * polynomial(&COSINE, square) - y * tail);
+        square * square * polynomial(&COSINE, square) - 0.5 * (y - s) * (y + s) - y * tail;
     Double::sum_of_ordered(most, correction)
+}
+
+/// An angle below 1, signs aside, to the nearest 2⁻¹⁷: 17 bits, whose cube is exact.
+#[inline]
+fn first_bits(y: f64) -> f64 {
+    const SHIFT: f64 = 1.5 * (1_u64 << 35) as f64;
+    (y + SHIFT) - SHIFT
 }
 
 #[inline]

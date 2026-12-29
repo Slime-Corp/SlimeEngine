@@ -302,6 +302,8 @@ fn the_smallest_and_the_largest_numbers_are_not_lost() {
     assert_eq!(math::atan2(f64::MAX, least), FRAC_PI_2);
     assert_eq!(math::atan2(least, least), FRAC_PI_4);
     assert_eq!(math::pow(least, 1.0), least);
+    // The number nearest to 1, 2⁻⁵³ below, to the power 2⁶³: e^-1024.
+    assert_eq!(math::pow(1.0_f64.next_down(), 2f64.powi(63)), 0.0);
     assert_eq!(math::pow(f64::MAX, 1.0), f64::MAX);
     assert_eq!(math::pow(1.0 + f64::EPSILON, f64::MAX), INF);
     assert_eq!(math::pow(1.0 + f64::EPSILON, 1e-300), 1.0);
@@ -344,5 +346,30 @@ fn a_sine_and_a_cosine_asked_at_once_are_those_asked_apart() {
         assert_eq!(math::sin_cos(x), (math::sin(x), math::cos(x)));
         let x = x as f32;
         assert_eq!(math::sin_cos(x), (math::sin(x), math::cos(x)));
+    }
+    for x in [
+        0.0,
+        -0.0,
+        1e-300,
+        1e-9,
+        1e7,
+        -1e22,
+        1e300,
+        f64::MAX,
+        INF,
+        -INF,
+        NAN,
+    ] {
+        let (sine, cosine) = math::sin_cos(x);
+        assert!(
+            same(sine, math::sin(x)) && same(cosine, math::cos(x)),
+            "{x}"
+        );
+        let x = x as f32;
+        let (sine, cosine) = math::sin_cos(x);
+        assert!(
+            same(sine.into(), math::sin(x).into()) && same(cosine.into(), math::cos(x).into()),
+            "{x}"
+        );
     }
 }

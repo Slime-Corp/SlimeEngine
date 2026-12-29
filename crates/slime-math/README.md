@@ -25,7 +25,7 @@ let place = DVec3::new(100_000.0, 0.0, 2.0) + Vec3::X.as_dvec3();
 assert_eq!(place.x, 100_001.0);
 ```
 
-- `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `exp2`, `ln`, `log2`, `log10`, `pow`, `powi`, `hypot`: the latest version of
+- `sin`, `cos`, `sin_cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `exp2`, `ln`, `log2`, `log10`, `pow`, `powi`, `hypot`: the latest version of
   the functions. `v1` is the first, whose documentation gives their error and says what a version promises.
 - `Vec2` to `Vec4`, `Quat`, `Mat3`, `Mat4`, `Affine3` in `f32`; `DVec2` to `DVec4`, `DQuat`, `DMat3`, `DMat4`, `DAffine3` in `f64`. Each pair is
   one generic type, `Vector3<T>` for `Vec3` and `DVec3`.
@@ -43,7 +43,7 @@ assert_eq!(place.x, 100_001.0);
 
 | By | What | When |
 |---|---|---|
-| `tests/reference.rs` | Each function against exact results, which `tools/exact.py` computes on whole numbers | every run |
+| `tests/reference.rs` | Each function against exact results, but `sin_cos`, held to `sin` and `cos`, which `tools/exact.py` computes on whole numbers | every run |
 | `tests/exhaustive.rs` | Each function of one number, on every `f32` there is | by hand |
 | `tests/matrices.rs` | Matrices and transforms, number by number, against the plain formulas | every run |
 | `tests/special.rs` | Zeros, infinities, what is not a number, the smallest and the largest | every run |

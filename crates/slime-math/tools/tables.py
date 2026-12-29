@@ -89,6 +89,9 @@ def trigonometry():
     def sine(k):
         return Fraction((-1) ** (k + 1), factorial(2 * k + 3))
 
+    def sine_past_cube(k):
+        return Fraction((-1) ** k, factorial(2 * k + 5))
+
     def cosine(k):
         return Fraction((-1) ** k, factorial(2 * k + 4))
 
@@ -110,9 +113,10 @@ pub(super) const TWO_OVER_PI: [u64; 21] = [
     0,
 {words}];
 """,
-        polynomial("SINE", "(sin(√z) / √z − 1) / z, for z up to (π/4)².", sine, Fraction(0), top, 7, lambda z: z),
+        f"/// −1/6 in two doubles, by which the cube of an angle counts in its sine.\npub(super) const MINUS_SIXTH: (f64, f64) = {pair(Fraction(-1, 6))};\n",
+        polynomial("SINE", "(sin(√z) / √z − 1 + z/6) / z², for z up to (π/4)².", sine_past_cube, Fraction(0), top, 6, lambda z: z * z),
         polynomial("COSINE", "(cos(√z) − 1 + z/2) / z², for z up to (π/4)².", cosine, Fraction(0), top, 6, lambda z: z * z * Fraction(10, 7)),
-        polynomial("SINE_F32", "As [`SINE`], for an `f32`.", sine, Fraction(0), top, 4, lambda z: z),
+        polynomial("SINE_F32", "(sin(√z) / √z − 1) / z, for z up to (π/4)², for an `f32`.", sine, Fraction(0), top, 4, lambda z: z),
         polynomial("COSINE_F32", "As [`COSINE`], for an `f32`.", cosine, Fraction(0), top, 4, lambda z: z * z * Fraction(10, 7)),
     ]
 

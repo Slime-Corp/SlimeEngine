@@ -161,7 +161,9 @@ def lines(name, kind, count):
         if held(high, kind) in (0, inf, -inf):
             continue
         # What is past `high`, in units: the smallest numbers have none smaller to hold it.
-        unit = max(frexp(high)[1] - 1 - DIGITS[kind], SMALLEST[kind])
+        # A result a little below a power of two, which `high` is rounded to, has the smaller unit of what is below.
+        below = abs(frexp(high)[0]) == 0.5 and abs(result) < abs(Fraction(high))
+        unit = max(frexp(high)[1] - 1 - below - DIGITS[kind], SMALLEST[kind])
         low = float((result - Fraction(high)) / Fraction(2) ** unit)
         written.append(" ".join([*(bits(x, kind) for x in arguments), bits(high, "f64"), bits(low, "f64")]) + "\n")
     return "".join(written)

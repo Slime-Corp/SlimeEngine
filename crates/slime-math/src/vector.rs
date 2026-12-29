@@ -331,7 +331,8 @@ macro_rules! vector {
                 self.max(least).min(most)
             }
 
-            /// The point at the share `share` of the way to `other`: exactly `self` at 0 and `other` at 1, and past them outside.
+            /// The point at the share `share` of the way to `other`: `self` at 0 and `other` at 1, exactly but for the sign
+            /// of a zero, and past them outside.
             #[inline]
             #[must_use]
             pub fn lerp(self, other: Self, share: T) -> Self {
@@ -562,7 +563,12 @@ impl<T: Real> Vector3<T> {
     /// The angle between two vectors of any length but zero, from 0 to π, exact for close directions too.
     #[inline]
     #[must_use]
+    #[track_caller]
     pub fn angle_between(self, other: Self) -> T {
+        debug_assert!(
+            self != Self::ZERO && other != Self::ZERO,
+            "no direction: {self:?}, {other:?}"
+        );
         let (one, two) = (
             self.direction_and_length().0,
             other.direction_and_length().0,

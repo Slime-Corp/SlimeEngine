@@ -8,7 +8,7 @@
 //!
 //! Each function takes an `f32` or an `f64` and gives the same type. The error is counted in *units in the last place*,
 //! the distance between two neighbouring numbers of that type: half a unit is the least that rounding leaves. It is within
-//! 0.501 for an `f32` and 0.85 for an `f64`, unless the function says otherwise: no case tried has passed it, among them every `f32`
+//! 0.501 for an `f32` and 0.75 for an `f64`, unless the function says otherwise: no case tried has passed it, among them every `f32`
 //! for the functions of one number, and tens of millions of angles in `f64`. What is not a number gives what is not one,
 //! whose bits are not promised: processors differ there.
 
@@ -253,8 +253,7 @@ pub fn sin_cos<T: Number>(x: T) -> (T, T) {
     T::sin_cos(x)
 }
 
-/// The tangent of an angle in radians, however large; not a number for an infinite one. Within 1.25 units in the last place for an
-/// `f64`.
+/// The tangent of an angle in radians, however large; not a number for an infinite one.
 #[inline]
 #[must_use]
 pub fn tan<T: Number>(x: T) -> T {

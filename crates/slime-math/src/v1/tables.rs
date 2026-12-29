@@ -35,16 +35,18 @@ pub(super) const TWO_OVER_PI: [u64; 21] = [
     0xf0cfbc209af4361d,
 ];
 
-/// (sin(√z) / √z − 1) / z, for z up to (π/4)².
-/// Within 2^-57 of the function, relative to it.
-pub(super) const SINE: [f64; 7] = [
-    -0.16666666666666666,
-    0.008333333333333331,
-    -0.00019841269841265003,
-    2.7557319219291695e-06,
-    -2.5052106215978872e-08,
-    1.6058529011960858e-10,
-    -7.586543634101903e-13,
+/// −1/6 in two doubles, by which the cube of an angle counts in its sine.
+pub(super) const MINUS_SIXTH: (f64, f64) = (-0.16666666666666666, -9.25185853854297e-18);
+
+/// (sin(√z) / √z − 1 + z/6) / z², for z up to (π/4)².
+/// Within 2^-64 of the function, relative to it.
+pub(super) const SINE: [f64; 6] = [
+    0.008333333333333333,
+    -0.00019841269841268952,
+    2.755731922230812e-06,
+    -2.505210722759018e-08,
+    1.6058682570932698e-10,
+    -7.595180169478307e-13,
 ];
 
 /// (cos(√z) − 1 + z/2) / z², for z up to (π/4)².
@@ -58,7 +60,7 @@ pub(super) const COSINE: [f64; 6] = [
     -1.1382408754153254e-11,
 ];
 
-/// As [`SINE`], for an `f32`.
+/// (sin(√z) / √z − 1) / z, for z up to (π/4)², for an `f32`.
 /// Within 2^-35 of the function, relative to it.
 pub(super) const SINE_F32: [f64; 4] = [
     -0.16666666663826582,

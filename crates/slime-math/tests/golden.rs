@@ -290,9 +290,9 @@ fn vectors_rotations_and_transforms_give_the_same_bits() {
 
 /// For each function, the hash of its results in `f32`, then in `f64`.
 const FUNCTIONS: &[(&str, u64, u64)] = &[
-    ("sin", 0x7f97_39a3_c981_0831, 0x99e7_ea8e_626b_9ffc),
-    ("cos", 0x83f7_ec5a_f5c6_c52a, 0x32a5_5fb3_ef1f_2f57),
-    ("tan", 0x87c7_ff9b_4245_f7de, 0xf8c8_0a23_3a88_ca40),
+    ("sin", 0x7f97_39a3_c981_0831, 0x57eb_d743_0348_3ccb),
+    ("cos", 0x83f7_ec5a_f5c6_c52a, 0x6607_f718_4398_2aa3),
+    ("tan", 0x87c7_ff9b_4245_f7de, 0x2a08_1d71_94e9_819d),
     ("asin", 0x1b32_4879_d2c6_d317, 0x137e_aecf_0646_7186),
     ("acos", 0x53b3_016b_9226_642e, 0x802c_dd41_436e_b781),
     ("atan", 0x414f_0b08_7f66_10ad, 0xadfb_95d6_e737_442c),
@@ -309,7 +309,7 @@ const FUNCTIONS: &[(&str, u64, u64)] = &[
 
 /// The same for what the types compute.
 const TYPES: &[(&str, u64, u64)] = &[
-    ("vectors", 0x4888_5aa4_be16_3646, 0x6784_5501_80f2_86a6),
-    ("rotations", 0x1972_a54e_143c_7bb2, 0x1b8a_2001_b834_3f47),
-    ("transforms", 0x5d26_8283_0362_b711, 0x47a6_0ef5_c13c_71ae),
+    ("vectors", 0x4888_5aa4_be16_3646, 0x376a_4126_4e6c_04ee),
+    ("rotations", 0x1972_a54e_143c_7bb2, 0x3cf6_947b_b8eb_182e),
+    ("transforms", 0x5d26_8283_0362_b711, 0x8efc_1787_d058_f6bd),
 ];

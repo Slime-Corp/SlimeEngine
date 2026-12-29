@@ -293,7 +293,7 @@ fn a_precondition_not_kept_stops_a_debug_build() {
     type Case = (&'static str, fn(DVec3, DQuat, DQuat));
     let (long, twice) = (DVec3::X * 1.5, DQuat::IDENTITY * 2.0);
     let turn = DQuat::IDENTITY;
-    let refused: [Case; 14] = [
+    let refused: [Case; 20] = [
         ("too long to have a square", |_, _, _| {
             _ = (Vec3::X * 1e30).normalize()
         }),
@@ -328,6 +328,24 @@ fn a_precondition_not_kept_stops_a_debug_build() {
         }),
         ("on the way to a long turn", |_, twice, turn| {
             _ = turn.slerp(twice, 0.5)
+        }),
+        ("an angle from nothing", |long, _, _| {
+            _ = long.angle_between(DVec3::ZERO)
+        }),
+        ("an angle from a long turn", |_, twice, turn| {
+            _ = turn.angle_between(twice)
+        }),
+        ("a view as wide as half a turn", |_, _, _| {
+            _ = DMat4::perspective_infinite_reverse(PI, 1.0, 0.1)
+        }),
+        ("a view on no width", |_, _, _| {
+            _ = DMat4::perspective_infinite_reverse(1.0, 0.0, 0.1)
+        }),
+        ("a view from the eye itself", |_, _, _| {
+            _ = DMat4::perspective_infinite_reverse(1.0, 1.0, 0.0)
+        }),
+        ("a box without depth", |_, _, _| {
+            _ = DMat4::orthographic(-1.0, 1.0, -1.0, 1.0, 5.0, 5.0)
         }),
         ("a camera with a long direction", |long, _, _| {
             _ = DMat4::look_to(DVec3::ZERO, long, DVec3::Y)

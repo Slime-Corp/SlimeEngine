@@ -297,7 +297,12 @@ impl<T: Real> Quaternion<T> {
     /// The angle of the rotation that goes from one to the other, from 0 to π, exact for close ones too.
     #[inline]
     #[must_use]
+    #[track_caller]
     pub fn angle_between(self, other: Self) -> T {
+        debug_assert!(
+            self.is_normalized() && other.is_normalized(),
+            "not rotations: {self:?}, {other:?}"
+        );
         // Two quaternions are apart by half the angle between their rotations; that angle's own half has for tangent the ratio
         // of their difference to their sum.
         let (apart, along) = ((self - other).length(), (self + other).length());

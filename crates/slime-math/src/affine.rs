@@ -165,7 +165,7 @@ impl<T: Real> Affine<T> {
         self.matrix3 * vector
     }
 
-    /// The transform that undoes this one, which must not flatten: its numbers are infinite, or not numbers, otherwise.
+    /// The transform that undoes this one. Where this one flattens, none does, and the numbers are infinite or not numbers.
     #[inline]
     #[must_use]
     pub fn inverse(self) -> Self {

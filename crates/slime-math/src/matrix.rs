@@ -125,7 +125,7 @@ impl<T: Real> Matrix3<T> {
         self.z_axis.dot(self.x_axis.cross(self.y_axis))
     }
 
-    /// The matrix that undoes this one, whose determinant must not be zero: its numbers are infinite, or not numbers, otherwise.
+    /// The matrix that undoes this one. Where the determinant is zero, none does, and the numbers are infinite or not numbers.
     #[inline]
     #[must_use]
     pub fn inverse(self) -> Self {
@@ -332,7 +332,7 @@ impl<T: Real> Matrix4<T> {
         above.determinant_with(&below)
     }
 
-    /// The matrix that undoes this one, whose determinant must not be zero: its numbers are infinite, or not numbers, otherwise.
+    /// The matrix that undoes this one. Where the determinant is zero, none does, and the numbers are infinite or not numbers.
     #[inline]
     #[must_use]
     pub fn inverse(self) -> Self {
