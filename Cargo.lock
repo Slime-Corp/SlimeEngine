@@ -3243,6 +3243,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "slime-math"
+version = "0.6.0"
+
+[[package]]
 name = "slime-mcp"
 version = "0.6.0"
 dependencies = [

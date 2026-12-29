@@ -10,7 +10,8 @@ would. uwui, the library of user interfaces that all of them draw with, comes fr
 repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/engine/following.md). From the bottom up:
 
 - **Vocabulary, depending on nothing:** `slime-color` (the engine's one colour type), `slime-tasks` (the
-  thread pool), `slime-files` (the user's files kept safe).
+  thread pool), `slime-files` (the user's files kept safe), `slime-math` (functions, vectors and rotations, the same bits on every
+  system), which nothing uses yet: it takes [glam's place](plan/m7.2b2a.md).
 - **Data, without a screen:** `slime-reflect` describes types at run time; `slime-serialize` writes and reads their values;
   `slime-assets` reads cooked data by ID; `slime-world` keeps a game's entities, components and hierarchy.
 - **Drawing:** `slime-gfx`, the only engine crate that uses wgpu; `slime-render`, the renderer, on its types; `slime-world-render`, the
