@@ -111,6 +111,9 @@ fn a_metadata_file_named_in_another_case_gives_its_id() {
         .into_keys()
         .filter(|file| file.ends_with(".meta"));
     assert_eq!(metadata.count(), 1);
+    let checked = scan(&root, slime_cook::Mode::Check).expect("scanned");
+    assert_eq!(checked.problems, []);
+    assert_eq!(checked.sources.len(), 1);
 }
 
 #[test]
@@ -231,6 +234,8 @@ fn a_source_longer_than_what_is_read_is_refused_before_it_is_read() {
     let error = slime_cook::upgrade(&root).expect_err("refused").to_string();
     assert!(error.contains("more than"), "{error}");
     fs::remove_dir_all(&root).expect("removed");
+    // Elsewhere, it would take its room.
+    #[cfg(unix)]
     huge("huge.png", (4 << 30) + 1);
 }
 

@@ -199,12 +199,18 @@ pub(crate) fn scan_for(
     for path in sources {
         let id = match ids.get(&path) {
             Some(&id) => id,
-            None if mode == Mode::Check => {
-                result.problems.push(Problem::NoMetadata { source: path });
-                continue;
-            }
             None => {
                 let (metadata, id) = (metadata_path(&path), new_asset_id());
+                if mode == Mode::Check {
+                    // It may be there under a name that differs by case, where the system ignores it.
+                    if metadata.is_file() && !metadata.is_symlink() {
+                        let id = id_in(&metadata)?;
+                        result.sources.push(Source { path, id });
+                    } else {
+                        result.problems.push(Problem::NoMetadata { source: path });
+                    }
+                    continue;
+                }
                 match slime_files::write_new(&metadata, metadata::write(id).as_bytes()) {
                     Ok(()) => {
                         result.created.push(metadata);
