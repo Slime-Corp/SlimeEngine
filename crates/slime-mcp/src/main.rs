@@ -18,10 +18,10 @@ mod command;
 mod describe;
 mod editing;
 mod game_log;
+mod input;
 mod play;
 mod world;
 
-use std::io::BufRead as _;
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -40,7 +40,6 @@ use slime_channel::{
     Address, ChannelError, Client, EDITING, Edit, Keys, Level, Named, Refusal, Reply, Token, find,
     launch_unless, why,
 };
-use tokio::io::{AsyncRead, AsyncWriteExt as _};
 use uwui_mcp::{
     Answer, Carrier, Sent, Taken, Tools, Value, agent_of, failure, fault, interface_family, text,
 };
@@ -1143,29 +1142,6 @@ impl ServerHandler for Server {
     }
 }
 
-/// The server's standard input, read by a thread that the server's end leaves where it waits: tokio's
-/// own is waited for, so that a server ended by a signal would last until its agent wrote or left.
-fn standard_input() -> impl AsyncRead {
-    let (input, mut read) = tokio::io::duplex(64 << 10);
-    let runtime = tokio::runtime::Handle::current();
-    std::thread::spawn(move || {
-        let mut stdin = std::io::stdin().lock();
-        loop {
-            let read_now = match stdin.fill_buf() {
-                Ok([]) => return,
-                Ok(bytes) => match runtime.block_on(read.write_all(bytes)) {
-                    Ok(()) => bytes.len(),
-                    Err(_) => return,
-                },
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => 0,
-                Err(_) => return,
-            };
-            stdin.consume(read_now);
-        }
-    });
-    input
-}
-
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let server = match Server::new() {
@@ -1176,12 +1152,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(1);
         }
     };
-    let transport = (standard_input(), tokio::io::stdout());
-    let service = server.clone().serve(transport).await?;
+    let service = server.clone().serve(input::transport()).await?;
     command::end_on_a_signal(service.cancellation_token())?;
     let served = service.waiting().await;
-    // The agent is gone, or the service failed: a game still running is stopped as `stop_game` does; a
-    // start under way is given up, its thread killing what it started; the runtime waits for both.
+    // A game still running is stopped; the thread of a start under way gives it up, and is waited for.
     let left = std::mem::replace(&mut *locked(&server.game), GameState::Absent);
     if let GameState::Running(running) = left {
         let _ = stopped(*running);
