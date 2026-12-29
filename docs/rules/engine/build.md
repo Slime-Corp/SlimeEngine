@@ -32,8 +32,10 @@ Nix development shell in `flake.nix`, and whoever makes a game outside this repo
 
 - **mold, a faster linker, links what is built for Linux in the Nix shell,** CI's Linux jobs included. The shell sets it, not
   `.cargo/config.toml`, so that whoever builds without Nix keeps rustc's own linker and needs nothing more. A `RUSTFLAGS` of one's own
-  replaces the shell's flags. Windows keeps Microsoft's linker.
+  replaces the shell's flags, and the processor's below. Windows keeps Microsoft's linker.
   ([ADR-0221](../../adr/0221-compiling-within-its-budgets.md))
+- **Everything is compiled for [the oldest processor supported](tiers.md#the-processor),** by `.cargo/config.toml`, for the engine's workspace and
+  whatever is built in it. A flag for one system alone goes in `CARGO_TARGET_<triple>_RUSTFLAGS`, which cargo joins to it.
 - **An editor and the game that its *Play* button builds share one set of features,** so that a change of an engine crate is compiled
   once. A game and its editor, each a package of its own, do so already. The examples' editor builds its game, `world`, with `--workspace`,
   as `cargo run --example editor` builds the editor. ([ADR-0221](../../adr/0221-compiling-within-its-budgets.md))

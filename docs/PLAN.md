@@ -6,7 +6,7 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-[M7.2b2a](plan/m7.2b2a.md), the engine's mathematics: the crate and its measure are done; the engine built for the oldest processor supported, then glam's removal, are next.
+[M7.2b2a](plan/m7.2b2a.md), the engine's mathematics: the crate, its measure and the engine built for the oldest processor supported are done; glam's removal is next.
 
 Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.
 

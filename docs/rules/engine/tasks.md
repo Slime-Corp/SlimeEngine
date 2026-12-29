@@ -78,7 +78,7 @@ follows the images: the late steps that a long frame drops, and when a pause, a 
 - **The engine keeps its own functions of mathematics,** sine to power, for the simulation and the game's rules, with *golden
   hashes*, those of the results expected, that CI compares on each system. Vectors and rotations use plain arithmetic, or
   instructions whose results those hashes prove equal. A multiply and an add are one operation (FMA), rounded once, only where the code
-  writes so: [every processor supported](tiers.md#not-built-yet) has it, and one without it would give the same bits, slowly.
+  writes so: [every processor supported](tiers.md#the-processor) has it, and one without it would give the same bits, slowly.
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **A lint refuses, in a simulation's code,** the system's functions of mathematics, `glam`'s that call them, a loop over a
   `HashMap`, a clock and the system's randomness. glam leaves the workspace with [M7.2b2a](../../plan/m7.2b2a.md), and its lint with it. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))

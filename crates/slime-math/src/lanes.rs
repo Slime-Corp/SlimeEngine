@@ -95,7 +95,7 @@ impl<T: Real> Four<T> for [T; 4] {
     }
 }
 
-// The oldest processor supported (docs/rules/engine/tiers.md) has them all; the workspace is not built for it yet.
+// The oldest processor supported (docs/rules/engine/tiers.md) has them all, and the workspace is built for it.
 #[cfg(all(
     target_arch = "x86_64",
     target_feature = "avx2",

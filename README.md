@@ -18,7 +18,7 @@ Pre-alpha. The roadmap is cut into *stages*, each ending with a release or with 
 - Latest release: 0.6, tag `v0.6.0`, which closed Stage 6b, the engine's interface.
 - In progress on `main`: Stage 7, the runtime's systems, since Stage 6d moved uwui, the engine's UI framework, to [its own repository](https://github.com/Slime-Corp/uwui); and what is left of Stage 6c, the editor. [`docs/PLAN.md`](docs/PLAN.md) says where the work stands, [`docs/ROADMAP.md`](docs/ROADMAP.md) what comes next.
 
-What `main` does today, on Linux (Wayland or X11) and Windows, on x86_64; the editor's window and
+What `main` does today, on Linux (Wayland or X11) and Windows, on x86_64 with AVX2 and FMA (most of Intel's Core since 2013, every AMD Ryzen); the editor's window and
 docking came after 0.6, as [`CHANGELOG.md`](CHANGELOG.md) says:
 
 - **Platform.** Programs run headless or in a window, with keyboard and mouse input, a fixed-step

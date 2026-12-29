@@ -1,12 +1,12 @@
 # Hardware tiers, the processor's floor and the GPU's
 
-Concerns: `crates/slime-gfx/src/gpu.rs`, `benches`
+Concerns: `crates/slime-gfx/src/gpu.rs`, `crates/slime-app/src/processor.rs`, `.cargo/config.toml`, `benches`
 
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
 Which machines the engine is designed and measured for, and what a processor and a GPU must offer for a program to start. A *hardware
 tier* is a class of machines, with the budgets that a game holds on it. No part of the engine reads a tier yet.
-The floor is in `slime-gfx`, the measures in `slime-benches`.
+The GPU's floor is in `slime-gfx`, the measures in `slime-benches`.
 
 ## The tiers
 
@@ -61,12 +61,16 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
 - **One floor for every tier,** and Vulkan, Direct3D 12 or Metal required. No renderer on OpenGL: it would be a second path
   to keep alike, for hardware that is going. ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 
+## The processor
+
+- **On `x86-64`, it has AVX2 and FMA (owner, 2026-12-29):** compilers' level `x86-64-v3`, most of Intel's Core since 2013, every Ryzen.
+  `.cargo/config.toml` compiles everything for it. Refused: the first `x86-64`, of 2003, for the 5 % of Steam's machines of
+  November 2026 without FMA, some Pentium and Celeron of 2020 among them. On ARM64, every processor has FMA.
+- **A program says so plainly on a processor that lacks it,** and stops, by a check of `slime-app`'s before `main`, where such an instruction would end it
+  without a word.
+
 ## Not built yet
 
-- **On `x86-64`, the processor has AVX2 and FMA (owner, 2026-12-29):** the level `x86-64-v3` of compilers, Intel's Core since 2013 and
-  every Ryzen. The whole engine is compiled for it at [M7.2b2a](../../plan/m7.2b2a.md), and a program says so plainly
-  on a processor that lacks it. Refused: the first `x86-64`, of 2003, which every build held to until then, for the 5 % of Steam's
-  machines of November 2026 without FMA, some Pentium and Celeron of 2020 among them. On ARM64, every processor has FMA.
 - **A GPU has *mesh shaders* (owner, 2026-12-29),** which make a mesh's triangles by groups, so that a group out of sight costs little:
   NVIDIA's from the GTX 16, AMD's from the RX 6000, the Steam Deck's, Intel's Arc. One way of drawing geometry is then written and
   tested. A GPU without them is refused once [the engine's own backends](gpu-layer.md#not-built-yet) draw: wgpu holds them as

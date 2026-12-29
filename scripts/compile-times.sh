@@ -20,7 +20,8 @@
 # than ADR-0221, is measured in release instead, and the table says so. Run it on a machine at rest,
 # in the development shell; the header says the load before and after. cargo's environment is
 # cleared of the settings that would change what it builds, but the flags of rustc, which the
-# header names: `RUSTFLAGS`, for one, tries another linker.
+# header names: `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS`, for one, tries another linker. A
+# `RUSTFLAGS` would also replace the processor that `.cargo/config.toml` names.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -156,15 +157,21 @@ for _ in $(seq "$shipping_runs"); do
 done
 
 load_after=$(cut -d' ' -f1-3 /proc/loadavg)
-# The flags that reached rustc for Linux, in cargo's order: the first that is set wins.
-if [ -n "${CARGO_ENCODED_RUSTFLAGS:-}" ]; then
+# The flags that reached rustc for Linux, in cargo's order: the first that is set wins, but for
+# Linux's own, which cargo joins to those of `.cargo/config.toml`.
+# An older commit may hold no such file.
+configured=
+[ ! -f .cargo/config.toml ] || configured=$(sed -n 's/^rustflags = //p' .cargo/config.toml)
+configured=${configured:+", with \`$configured\` of the workspace"}
+# Set but empty, it wins too, and gives no flag.
+if [ -n "${CARGO_ENCODED_RUSTFLAGS+set}" ]; then
     flags="\`CARGO_ENCODED_RUSTFLAGS\` set"
-elif [ -n "${RUSTFLAGS:-}" ]; then
+elif [ -n "${RUSTFLAGS+set}" ]; then
     flags="\`RUSTFLAGS\` \`$RUSTFLAGS\`"
 elif [ -n "${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS:-}" ]; then
-    flags="Linux's \`$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS\`"
+    flags="Linux's \`$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS\`$configured"
 else
-    flags="no flags of rustc set"
+    flags="no flags of rustc set$configured"
 fi
 cat <<EOF
 Commit $commit, on $(date +%F): $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //'),

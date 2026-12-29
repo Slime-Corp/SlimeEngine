@@ -405,6 +405,8 @@ if runs headless; then
 
     step "The engine's mathematics give in a release build the bits of a debug one (docs/rules/engine/tasks.md)"
     cargo test --locked --release -p slime-math
+    # Without the vector instructions, as on ARM: numbers one after the other, the same bits.
+    RUSTFLAGS="-C target-cpu=x86-64" cargo test --locked -p slime-math --target-dir target/any-x86-64
 
     step "Source assets (each with a metadata file of its own, ADR-0069)"
     cargo run --locked -p slime-cook -- check examples/assets
