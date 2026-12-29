@@ -235,7 +235,8 @@ fn a_length_is_found_or_said_to_be_missing() {
     assert_eq!((DVec3::X * 5.0).clamp_length_max(2.0), DVec3::X * 2.0);
     assert_eq!(DVec3::X.clamp_length_max(2.0), DVec3::X);
     assert_eq!(DVec3::X.angle_between(DVec3::Y * 3.0), FRAC_PI_2);
-    assert!(!DVec3::ZERO.is_normalized() && !(DVec3::X * 1.01).is_normalized());
+    assert!(!DVec3::ZERO.is_normalized() && !(DVec3::X * 1.001).is_normalized());
+    assert!((Vec3::X * 1.00001).is_normalized() && !(Vec3::X * 1.001).is_normalized());
     assert_eq!(
         DVec3::new(1.0, 5.0, 2.0).distance_squared(DVec3::new(1.0, 2.0, 6.0)),
         25.0
