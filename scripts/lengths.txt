@@ -38,7 +38,7 @@
 145 crates/slime-reflect-derive/src/lib.rs expand_enum
 1031 crates/slime-render/src/cache.rs
 1453 crates/slime-render/src/cooked.rs
-4378 crates/slime-render/src/renderer.rs
+4375 crates/slime-render/src/renderer.rs
 132 crates/slime-render/src/renderer.rs build_frame
 206 crates/slime-render/src/renderer.rs declare_frame
 267 crates/slime-render/src/renderer.rs new
