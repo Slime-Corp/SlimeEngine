@@ -41,7 +41,7 @@ Nix development shell in `flake.nix`, and whoever makes a game outside this repo
 ## A game shipped
 
 - **It is built with `cargo build --profile shipping -p <game> --no-default-features`:** release's profile, each program optimised whole,
-  across its crates (`lto = "fat"`, `codegen-units = 1`). The programs that CI publishes stay release builds.
+  across its crates (`lto = "fat"`, `codegen-units = 1`), its panics naming no folder of the machine that built it (`trim-paths = "object"`). The programs that CI publishes stay release builds.
   ([ADR-0221](../../adr/0221-compiling-within-its-budgets.md))
 - **A game outside the workspace writes these profiles in its own manifest,** `dev`'s settings and `shipping`, as the
   [`README`](../../../README.md#using-slimeengine-in-a-game) shows. The engine's crates are dependencies there, optimised with the

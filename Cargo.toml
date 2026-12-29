@@ -189,6 +189,8 @@ debug = true
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+# A panic's place names no folder of the machine that built the game.
+trim-paths = "object"
 
 [workspace.lints.rust]
 missing_docs = "warn"

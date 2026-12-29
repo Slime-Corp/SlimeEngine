@@ -125,6 +125,7 @@ opt-level = 1
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+trim-paths = "object"
 ```
 
 - `slime-app` runs the game: its rules as a `Simulation`, what the player sees as a `Presentation`.

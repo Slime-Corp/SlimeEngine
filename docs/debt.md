@@ -1007,7 +1007,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **A text from the system's clipboard is read whole, whatever its size** (`crates/slime-platform/src/clipboard.rs`).
   arboard gives no way to bound it: another program can have the editor hold as much memory as it offers. Followed as the engine moves onto uwui's layer, which reads the clipboard itself and bounds it.
 - **Programs hold the paths of the machine that built them.**
-  `slime-render` holds the directory of its shaders' sources and *Hunna Wood* that of its cooked data (`crates/slime-render/src/shaders.rs`, `games/hunnawood/src/assets.rs`), both from `CARGO_MANIFEST_DIR`: a program given to others tells where it was built.
+  `slime-render` holds the directory of its shaders' sources and *Hunna Wood* that of its cooked data (`crates/slime-render/src/shaders.rs`, `games/hunnawood/src/assets.rs`), both from `CARGO_MANIFEST_DIR`, which the shipping profile's `trim-paths` leaves as it is: a program given to others tells where it was built.
   Followed at [M7.4](plan/m7.4.md), and before any program is given out.
 - **A test of the bloom fails on a real graphics card.**
   `light_beyond_the_largest_half_keeps_its_halo` (`crates/slime-render/tests/bloom.rs`) asks for 0.6 % at most and gets 0.7 % on an RX 9070 XT, under Mesa's RADV; it passes on lavapipe, which the checks use. The tolerance or the shader's precision is to find.
