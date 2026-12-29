@@ -433,10 +433,11 @@ pub fn descends(world: &World, entity: Entity, ancestor: Entity) -> bool {
     false
 }
 
-/// Where the world places `entity`, its stretch included, if it has a transform.
+/// Where the world places `entity`, its stretch included, if it has a transform and lies at a finite
+/// place, which scales one in another may leave.
 fn placed(world: &World, entity: Entity) -> Option<DAffine3> {
     let stretch = world.get::<Transform>(entity)?.stretch;
-    Some(world.global_transform(entity)?.to_affine(stretch))
+    Some(world.global_transform(entity)?.to_affine(stretch)).filter(|at| at.is_finite())
 }
 
 /// The footprints of the colliders in `world`, in its order, those that `keep` keeps.
@@ -578,6 +579,27 @@ impl Zone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Scales that multiply beyond `f32`, which a level's file may hold.
+    #[test]
+    fn a_collider_at_no_finite_place_stops_no_one() {
+        let mut world = World::new();
+        let large = Transform {
+            scale: 1e20,
+            ..Transform::IDENTITY
+        };
+        let collider = Collider {
+            kind: ColliderKind::Box,
+            height: 1.0,
+        };
+        let (parent, child) = (world.spawn(), world.spawn());
+        world.insert(parent, large);
+        world.insert(child, large);
+        world.insert(child, collider);
+        assert_eq!(colliders(&world).len(), 1, "placed by its own scale alone");
+        world.set_parent(child, Some(parent)).expect("no loop");
+        assert!(colliders(&world).is_empty());
+    }
 
     #[test]
     fn a_turned_box_covers_its_turned_footprint() {

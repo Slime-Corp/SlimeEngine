@@ -404,7 +404,7 @@ part correct them. The project made some 250 milestones in its first 77 days.
 | Stage 9b | characters' paths, Recast as a reference | 10 to 25 |
 | As uwui has them | windows at its port; BLAKE3, base64, signals; images and the systems' names, which it plans after its 1.0 | with each move to a newer uwui |
 
-That is 87 to 202 milestones, of which physics is more than half. 0.8 comes later by the first two lines and part of the fourth; 0.7, which waits for the port, by 1 to 3. The engine's 1.0 does not wait
+That is 85 to 198 milestones, of which physics is more than half. 0.8 comes later by the first two lines and part of the fourth; 0.7, which waits for the port, by 1 to 3. The engine's 1.0 does not wait
 for uwui's last parts, fonts and images among them: a release names the libraries that it still holds.
 
 ## Rivals

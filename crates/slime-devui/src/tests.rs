@@ -771,3 +771,15 @@ fn an_options_box_is_enabled_again_once_it_holds_a_value() {
     ui.frame(TargetId::MAIN);
     assert!(!boxed(&ui), "it empties the option");
 }
+
+/// Typed, it leaves no rotation: the command carries what the transform refuses, and nothing stops.
+#[test]
+fn an_angle_typed_beyond_f32_stops_nothing() {
+    let mut bench = Bench::new();
+    let everything = bench.entities[4];
+    bench.panel.select(everything);
+    bench.frame();
+    let turn = bench.find(Role::SpinButton, "turn y").id;
+    assert!(bench.ui.set_value(turn, "1e39"));
+    bench.frame();
+}

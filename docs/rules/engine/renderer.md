@@ -19,8 +19,9 @@ scene, the shadows, the sky.
   does not depend on it; a program makes its renderer itself. ([ADR-0027](../../adr/0027-the-render-crate.md))
 - **`slime-math` gives the vectors, matrices and quaternions,** in the API too. A crate, a game or a tool that names them
   depends on `slime-math` itself: no crate gives it again, so that a type has one path.
-- **A camera that looks nowhere,** or whose projection has no size, draws nothing: its matrices are not finite, and it stops
-  no program, in a debug build either, where `slime-math` stops on what is not a direction. Checked by the tests of `camera.rs`.
+- **A camera that looks nowhere,** or whose projection has no size, draws no instance and no shadow of the
+  sun: its matrices are not finite, and it stops no program, in a debug build either, where `slime-math` stops on what is not
+  a direction. Checked by the tests of `camera.rs` and `shadow.rs`.
 - **Data gives an error, a caller's bug a panic.** A mesh that cannot be drawn, which may come from a file, returns
   `RenderError::InvalidMesh`, and a failure of the GPU layer `RenderError::Gfx`. A misuse of the renderer, such as a
   target of another format than its own, panics. ([ADR-0027](../../adr/0027-the-render-crate.md))

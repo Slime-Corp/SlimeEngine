@@ -43,16 +43,26 @@ pub(crate) fn set_edits<T: Reflect>(
     }
 }
 
-/// `rotation`'s angles in degrees, turned about Y, then X, then Z.
+/// `rotation`'s angles in degrees, turned about Y, then X, then Z; zeros for a quaternion that is no
+/// rotation, which a component of a game's may hold.
 pub(crate) fn angles(rotation: Quat) -> [f32; 3] {
+    if !rotation.is_normalized() {
+        return [0.0; 3];
+    }
     let (y, x, z) = rotation.to_euler(EulerRot::YXZ);
     [y, x, z].map(f32::to_degrees)
 }
 
-/// The rotation turned by `angles` in degrees about Y, then X, then Z.
+/// The rotation turned by `angles` in degrees about Y, then X, then Z; not finite for an angle that
+/// is not, which a number typed beyond `f32` gives and a transform refuses.
 pub(crate) fn rotation(angles: [f32; 3]) -> Quat {
     let [y, x, z] = angles.map(f32::to_radians);
-    Quat::from_euler(EulerRot::YXZ, y, x, z).normalize()
+    let turned = Quat::from_euler(EulerRot::YXZ, y, x, z);
+    if turned.is_finite() {
+        turned.normalize()
+    } else {
+        turned
+    }
 }
 
 /// `doc`, documentation as doc comments write it, in Markdown, as the plain text of a tooltip: its
@@ -422,5 +432,16 @@ pub(crate) mod tests {
             turned.angle_between(expected) < 1e-4,
             "about Y, then X, then Z"
         );
+    }
+
+    #[test]
+    fn what_is_no_rotation_stops_nothing() {
+        assert!(!rotation([f32::INFINITY, 0.0, 0.0]).is_finite());
+        for none in [
+            Quat::from_xyzw(0.0, 0.0, 0.0, 0.0),
+            Quat::from_xyzw(f32::NAN, 0.0, 0.0, 1.0),
+        ] {
+            assert_eq!(angles(none), [0.0; 3]);
+        }
     }
 }

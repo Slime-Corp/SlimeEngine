@@ -77,8 +77,7 @@ pub struct Camera {
     pub eye: DVec3,
     /// The point it looks at, which must differ from `eye`.
     pub target: DVec3,
-    /// Which way is up, usually [`Vec3::Y`]. Its length does not matter, short of one so small or
-    /// so large that its square rounds to zero or overflows in `f32`, but it must not be zero or
+    /// Which way is up, usually [`Vec3::Y`]. Its length does not matter, but it must not be zero or
     /// parallel to the viewing direction.
     pub up: Vec3,
     /// How it projects what it sees.
@@ -110,8 +109,8 @@ impl Default for Camera {
 impl Camera {
     /// The view matrix: from world space to the camera's space, in `f64`, as world positions are.
     /// A `target` at `eye`, or so near it that the square of their distance rounds to zero, or an
-    /// `up` that is zero or parallel to the viewing direction, gives a matrix that is not finite
-    /// and draws nothing.
+    /// `up` that is zero or parallel to the viewing direction, within a millionth of a radian, gives
+    /// a matrix that is not finite and draws nothing.
     pub fn view(&self) -> DMat4 {
         self.view_with_eye_at(self.eye)
     }
@@ -129,9 +128,9 @@ impl Camera {
         let axes = || {
             let direction = (self.target - self.eye).try_normalize()?;
             let up = self.up.as_dvec3().try_normalize()?;
-            // Parallel, they leave no direction for the image's right.
-            direction.cross(up).try_normalize()?;
-            Some((direction, up))
+            // Parallel, they leave no direction for the image's right, or one that the rounding of
+            // `up` alone gives.
+            (direction.cross(up).length() > 1e-6).then_some((direction, up))
         };
         axes().map_or(
             DMat4::from_cols_array(&[f64::NAN; 16]),
@@ -154,30 +153,35 @@ impl Camera {
     /// from 1 at `near` to 0 at the projection's `far`. The whole image's projection is moved and
     /// scaled so that the part fills clip space: parts drawn side by side make the whole image. A
     /// field of view outside (0, π), a height, a part or an `aspect` of no size, a `near` that is
-    /// not positive or a `far` not beyond it gives a matrix that draws nothing usable.
+    /// not positive in perspective or a `far` equal to it gives a matrix that is not finite and
+    /// draws nothing; a negative height, or a `far` before `near`, one that draws nothing usable.
     pub fn projection(&self, aspect: f32) -> Mat4 {
         let aspect = self.whole_aspect(aspect);
+        let nothing = Mat4::from_cols_array(&[f32::NAN; 16]);
         let whole = match self.projection {
-            Projection::Perspective { fov_y }
-                if fov_y > 0.0 && fov_y < PI && aspect > 0.0 && self.near > 0.0 =>
-            {
-                Mat4::perspective_infinite_reverse(fov_y, aspect, self.near)
+            Projection::Perspective { fov_y } => {
+                if fov_y > 0.0 && fov_y < PI && aspect > 0.0 && self.near > 0.0 {
+                    Mat4::perspective_infinite_reverse(fov_y, aspect, self.near)
+                } else {
+                    nothing
+                }
             }
-            Projection::Orthographic { height, far }
-                if height * aspect != 0.0 && far != self.near =>
-            {
+            Projection::Orthographic { height, far } => {
                 let (half_height, half_width) = (height / 2.0, height / 2.0 * aspect);
-                // Its far and near planes given in each other's place: depth reversed.
-                Mat4::orthographic(
-                    -half_width,
-                    half_width,
-                    -half_height,
-                    half_height,
-                    far,
-                    self.near,
-                )
+                if half_height == 0.0 || half_width == 0.0 || far == self.near {
+                    nothing
+                } else {
+                    // Its far and near planes given in each other's place: depth reversed.
+                    Mat4::orthographic(
+                        -half_width,
+                        half_width,
+                        -half_height,
+                        half_height,
+                        far,
+                        self.near,
+                    )
+                }
             }
-            _ => Mat4::from_cols_array(&[f32::NAN; 16]),
         };
         // The part's center and size in clip space, +Y up where the part's y runs down.
         let ImagePart {
@@ -209,7 +213,7 @@ impl Camera {
     /// width, (y + 0.5) / height). Returns where the ray starts, on the near plane, and its unit
     /// direction, in world space: what picking by the CPU casts (ADR-0130). In perspective, every
     /// ray starts near the eye; orthographic, they run side by side along the camera's axis. A
-    /// camera whose matrices draw nothing usable gives a ray that is not finite.
+    /// camera whose matrices are not finite gives a ray that is not.
     #[must_use]
     pub fn ray(&self, aspect: f32, point: Vec2) -> (DVec3, DVec3) {
         // Relative to the eye, as the renderer draws (ADR-0048); depth reversed, the near plane at
@@ -232,7 +236,7 @@ impl Camera {
     pub(crate) fn orthographic_backward(&self) -> Option<Vec3> {
         match self.projection {
             Projection::Orthographic { .. } => {
-                Some((self.eye - self.target).as_vec3().normalize_or_zero())
+                Some((self.eye - self.target).normalize_or_zero().as_vec3())
             }
             Projection::Perspective { .. } => None,
         }
@@ -444,6 +448,18 @@ mod tests {
         for distance in [1e18, 1e25, 1e100] {
             let far = at(distance).view_from_eye();
             assert!(far.abs_diff_eq(near, 1e-6), "{distance}: {far}");
+            let along = Camera {
+                projection: Projection::Orthographic {
+                    height: 4.0,
+                    far: 9.0,
+                },
+                ..at(distance)
+            };
+            let backward = along.orthographic_backward().expect("orthographic");
+            assert!(
+                backward.abs_diff_eq(Vec3::new(-3.0, -4.0, 12.0) / 13.0, 1e-6),
+                "{distance}: {backward}"
+            );
         }
     }
 
@@ -466,6 +482,13 @@ mod tests {
             },
             Camera {
                 up: Vec3::Z,
+                ..good
+            },
+            // Off the axes, where the rounding of `up` leaves it beside the direction.
+            Camera {
+                eye: DVec3::ZERO,
+                target: DVec3::new(0.3, 1.11, 0.63),
+                up: Vec3::new(0.1, 0.37, 0.21),
                 ..good
             },
         ];
@@ -493,6 +516,9 @@ mod tests {
             (good, 0.0),
             (good, f32::NAN),
             (orthographic(0.0, 9.0), 1.0),
+            // Heights whose half, or half width, rounds to zero.
+            (orthographic(1e-45, 9.0), 1.0),
+            (orthographic(1e-30, 9.0), 1e-15),
             (orthographic(4.0, 9.0), 0.0),
             (orthographic(4.0, good.near), 1.0),
         ] {

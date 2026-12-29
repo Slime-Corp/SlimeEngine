@@ -349,7 +349,8 @@ impl Game {
     /// (`Game::show_run`).
     pub fn step(&self, world: &mut World, direction: Vec2, step: f32) {
         let colliders = colliders(world);
-        let inside = self.zone.half_size(world) - HERO_RADIUS;
+        // A zone narrower than the hero holds it at its middle.
+        let inside = (self.zone.half_size(world) - HERO_RADIUS).max(Vec2::ZERO);
         let mut hero = self.hero(world);
         let travel = direction.clamp_length_max(1.0) * HERO_SPEED * step;
         // In moves of at most half the radius, so that no move carries the hero past a corner or
@@ -1080,6 +1081,18 @@ pub(crate) mod tests {
         let (mut world, game) = play(&mut library(scene), true);
         game.look_along_hero(&mut world);
         (world, game)
+    }
+
+    /// Its bounds' scale is a level's, which may be anything finite.
+    #[test]
+    fn a_zone_narrower_than_the_hero_holds_it_at_its_middle() {
+        let narrow = Plan {
+            half_size: Vec2::splat(0.1),
+            ..zone([0.0, 0.0], Vec::new())
+        };
+        let (mut world, game) = play(&mut library(narrow.scene()), false);
+        game.step(&mut world, Vec2::X, STEP);
+        assert_eq!(game.hero(&world).position, Vec2::ZERO);
     }
 
     #[test]

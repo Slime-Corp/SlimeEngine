@@ -7457,3 +7457,16 @@ product of two matrices is inlined and only a part of it is read, it lost them: 
 | `DAffine3` by `DAffine3` | 4.95 ns | 3.34 ns | 0.68 |
 | `DAffine3::inverse` | 5.33 ns | 5.53 ns | 1.04 |
 | `DAffine3` as a `Mat4` | 1.65 ns | 1.66 ns | 1.00 |
+
+### To build, and in debug builds
+
+On the machine while other programs kept it busy, three turns each: orders of size.
+
+| What | glam | `slime-math` |
+|---|---|---|
+| The crate alone, a debug build | 7.4 to 9.6 s | 0.6 to 0.9 s |
+| The crate alone, a release build | 3.8 to 8.8 s | 0.4 to 0.5 s, and 9.2 s once |
+| `slime-render`'s unit tests, a debug build | 3.3 to 5.1 s for 106 | 3.9 to 5.7 s for 108 |
+| `slime-world`'s, 99 | 0.31 to 0.57 s | 0.31 to 0.64 s |
+
+`slime-math` therefore has no `opt-level` of its own in `[profile.dev.package]`: the engine's crates stay unoptimised.
