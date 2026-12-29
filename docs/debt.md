@@ -996,6 +996,8 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **The operations on a letter alone run anywhere in the editor's window, and cannot be turned off** (WCAG 2.1.4).
   With Blender's keys, `X` deletes the selection even while a tab has the focus; undoing brings it back. The person chooses between two tables of keys and changes none.
   Followed at [M6c.L](plan/m6c.l.md).
+- **Two tests of the channel fail now and then on a loaded machine** (`together`, `crates/slime-app/src/channel.rs`), some 5 % of the runs of `an_agent_that_leaves_after_time_ran_and_paused_again`.
+  They sleep 300 ms for the listener's thread to read three requests, since the listener does not say how many wait. Followed when that code next changes.
 - **The help of a component's field shows to the pointer alone** (`crates/slime-devui/src/values.rs`).
   Followed at [M6c.5f](plan/m6c.5f.md).
 - **A refused step that added a part keeps the short name that it gave the part** (`World::add_part`, `crates/slime-world/src/parts.rs`).
