@@ -3025,7 +3025,7 @@ its margin 2 min 24 s; on `32b3f0b`, before the review's changes, it took 17 min
 The canvas's *layouts*, the ways it hands its items to its shaders, drawn by the prototype of
 [ADR-0243](adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md), at
 [`744dce3`](https://github.com/Slime-Corp/SlimeEngine/tree/744dce3373481e0ee054e665165a0fc5b4fc4faf/crates/canvas-prototype)
-on the branch `m6d4a-prototype`, on 2026-11-12. S is today's storage buffer, each fragment reading
+on a branch since deleted, on 2026-11-12. S is today's storage buffer, each fragment reading
 its whole item; S2 the same buffer, fields read one by one; T a texture read by index, fields one
 by one; I instances, one format for each kind. 30 frames of each layout after 10 of warm-up, the
 layouts in turn frame by frame, each frame waited for; medians, in µs. The *passes* are the GPU
@@ -3400,7 +3400,7 @@ changed with `slime-serialize`; the agent's session that drives the game, `drive
 
 On 2026-11-12, on an AMD Ryzen 7 5800X, in a release build, single runs, the CPU's load not
 recorded: the throwaway prototype of [ADR-0249](adr/0249-the-hosts-api-its-items-and-their-table.md),
-branch `m6d5a-prototype` at `9e48a0e`, its test `cost_over_a_field_of_4000_bytes`
+at [`9e48a0e`](https://github.com/Slime-Corp/SlimeEngine/commit/9e48a0ebbaa0e3d85a8cdcf193c14b297cada026), on a branch since deleted, its test `cost_over_a_field_of_4000_bytes`
 (`cargo test -p uwui --release --test host_prototype -- --ignored --nocapture`). A single-line field
 holds 4,000 bytes, 2,590 characters; the host asks its questions as an input method would.
 
