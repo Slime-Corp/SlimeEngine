@@ -1026,3 +1026,8 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   `footprints`, the weights of a smaller mip level, in `slime-gfx` and `slime-cook` (`src/texture.rs` of each), which `slime-color`, below both, could hold: one corrected alone would give a cooked texture other small levels than one made in code, and no test compares them. The start-up options of two examples; the builder of glTF files of the tests.
   Followed at [M6c.7](plan/m6c.7.md) for `footprints`, by whoever changes the others.
 - **Sentences of more than a hundred words** remain in the documentation of public items: 41 on the day of the audit. Whoever changes one cuts it.
+- **Some promises are held by no test**, as mutants made by hand showed; the code keeps them today.
+  That the editor's journal is on the disk before its level is saved (`journal.rs`, `sync_data`); that the scenes a watched game cannot play leave it as it was (`take_assets`, `games/hunnawood/src/simulation.rs`);
+  the ID of the default material, on which references rest (`crates/slime-cook/src/ids.rs`); that a link to nothing is not written over (`aside.rs` of `slime-files`, `upgrade.rs` of `slime-cook`).
+  The first is followed at [M6c.Q4](plan/m6c.q4.md), the second at [M7.4](plan/m7.4.md), the others by whoever changes these files.
+- **No tool finds a line that could be dropped without a test failing.** `cargo-mutants` changes operators and bodies, never drops a lone statement: the calls that force a file to the disk were found by hand. The render crates, `slime-tasks`, `slime-mcp` and `slime-channel` were not tried so. Followed at the next stage's audit.
