@@ -1095,6 +1095,15 @@ impl World {
             }
             if let Some(parent) = entry.parent {
                 let path = names.name(parent.to_bits()).unwrap_or_default();
+                if path.is_empty() {
+                    let reason = format!(
+                        "`{id}` is under an entity that the scene does not hold: the scene would \
+                         not be opened again; move it elsewhere first"
+                    );
+                    return Err(DocumentError::Write(ReflectError::new(Problem::Invalid(
+                        reason,
+                    ))));
+                }
                 put(&[PARENT], text(path))?;
             }
             match former.as_slice() {

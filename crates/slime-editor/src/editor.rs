@@ -12,6 +12,7 @@ use slime_world::{
     SceneLibrary, SetAside, World, WorldError, upgrade_scene,
 };
 
+use crate::arrange;
 use crate::history::{Held, History, HistoryStep, Step};
 use crate::journal::{self, Entry, Journal, JournalFile};
 use crate::level::{self, Level, LevelFile};
@@ -866,8 +867,8 @@ impl Editor {
 
     /// Refuses `command`, the step's `index`, if it would change what is not under the level's
     /// root: an entity of another level, the root itself deleted or moved, or an entity put at the
-    /// world's root; and a file that the level cannot have beside its own, or one taken out of it,
-    /// which undoing alone does.
+    /// world's root; an entity that a placement holds, moved; and a file that the level cannot have
+    /// beside its own, or one taken out of it, which undoing alone does.
     fn check(&self, world: &World, index: usize, command: &Command) -> Result<(), EditError> {
         let inside = |id: &PersistentId| id.parts()[0] == self.level.key;
         let below = |id: &PersistentId| inside(id) && id.parts().len() > 1;
@@ -883,6 +884,17 @@ impl Editor {
             | Command::Reparent { entity, parent, .. } => {
                 if !below(entity) || !parent.as_ref().is_some_and(inside) {
                     return out(entity);
+                }
+                // Where a scene file cannot say that it went, and would leave it out.
+                if matches!(command, Command::Reparent { .. })
+                    && world
+                        .find(entity)
+                        .is_some_and(|moved| arrange::held(world, moved))
+                {
+                    return Err(EditError::Held {
+                        index,
+                        entity: entity.clone(),
+                    });
                 }
             }
             Command::Delete { entity } => {
@@ -1713,6 +1725,15 @@ pub enum EditError {
          changes what is under it"
     )]
     OutOfLevel {
+        /// The command's index in the step, from 0.
+        index: usize,
+        /// The entity that the command names.
+        entity: PersistentId,
+    },
+    /// A command of a step would move an entity that a placement holds, other than its root: a scene
+    /// file holds a placement as its prefab, and cannot say that one of its entities went elsewhere.
+    #[error("command {index}: `{entity}` belongs to a placement, out of which it cannot be moved")]
+    Held {
         /// The command's index in the step, from 0.
         index: usize,
         /// The entity that the command names.

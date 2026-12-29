@@ -58,7 +58,7 @@ pub(crate) fn refusal(world: &World, entity: Entity, parent: Entity, spot: Spot)
 }
 
 /// Whether a placement holds `entity` of `world`, but for its root.
-fn held(world: &World, entity: Entity) -> bool {
+pub(crate) fn held(world: &World, entity: Entity) -> bool {
     world
         .placement_root(entity)
         .is_some_and(|root| root != entity)

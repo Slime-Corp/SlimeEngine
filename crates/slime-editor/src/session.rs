@@ -1193,8 +1193,8 @@ impl Session {
         Ok(commands)
     }
 
-    /// The reply to a writing of the level that did `saved`, whose files that wait, or that another
-    /// program changed, the person is told of too.
+    /// The reply to a writing of the level that did `saved`: the person is told too of what its files
+    /// do not hold, of those that wait, and of those that another program changed.
     fn written(&self, saved: Saved) -> Reply {
         let left_out = saved
             .left_out
@@ -1224,6 +1224,16 @@ impl Session {
                 )
             })
             .collect();
+        if let Some(first) = left_out.first() {
+            let more = match left_out.len() - 1 {
+                0 => String::new(),
+                more => format!(", and {more} more"),
+            };
+            self.tell(
+                true,
+                format!("The level is written, but its files do not hold {first}{more}"),
+            );
+        }
         for said in &waiting {
             self.tell(true, said.clone());
         }
@@ -1231,7 +1241,7 @@ impl Session {
             self.tell(false, said.clone());
         }
         Reply::Written {
-            left_out: left_out.collect(),
+            left_out,
             files: saved
                 .files
                 .iter()

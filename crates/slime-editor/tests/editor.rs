@@ -435,6 +435,28 @@ fn a_step_refused_half_way_leaves_the_level_as_it_was() {
     assert_eq!((editor.done().count(), editor.selection().len()), (0, 0));
 }
 
+/// A scene file holds a placement as its prefab: it could not say that one of its entities went
+/// elsewhere, and what is put under it later would be in no file.
+#[test]
+fn an_entity_that_a_placement_holds_is_not_moved_out_of_it() {
+    let yard = Yard::new("held");
+    let (mut world, mut editor) = yard.open();
+    let before = level(&mut world, &editor);
+    let refused = editor.apply_text(
+        &mut world,
+        Signature::person(),
+        "Out",
+        &["[Reparent]\nentity = \"yard/gate/light\"\nparent = \"yard/well\"\n"],
+        None,
+    );
+    assert!(
+        matches!(&refused, Err(EditError::Held { index: 0, entity }) if *entity == id("yard/gate/light")),
+        "{refused:?}"
+    );
+    assert_eq!(level(&mut world, &editor), before);
+    assert_eq!(editor.done().count(), 0);
+}
+
 #[test]
 fn a_command_that_would_change_what_is_not_under_the_level_s_root_is_refused() {
     let yard = Yard::new("outside");

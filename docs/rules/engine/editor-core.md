@@ -20,8 +20,8 @@ the level inside [the editor's program](editor-program.md).
   [persistent identity](identities.md),** never by handle: an entity created again has a new handle.
   ([ADR-0109](../../adr/0109-stable-references-and-undo.md), [ADR-0134](../../adr/0134-the-editors-core.md))
 - **Only what is under the level's root changes.** The core refuses a command on an entity that is not the level's,
-  one that deletes or moves the root, and one that leaves an entity without a parent.
-  ([ADR-0134](../../adr/0134-the-editors-core.md))
+  one that deletes or moves the root, one that leaves an entity without a parent, and one that moves an entity out of
+  its placement, which no scene file can say. ([ADR-0134](../../adr/0134-the-editors-core.md))
 
 ## Undo
 
