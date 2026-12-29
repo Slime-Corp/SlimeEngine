@@ -124,7 +124,7 @@ fn main() {
         .map(|(_, log)| log.trim())
         .unwrap_or_else(|| panic!("no log in {said:?}"));
     println!("log: {log}");
-    path_of(&mut session, "Label", "all written");
+    path_of(&mut session, "Status", "all written");
 
     if !takes_input {
         println!("clipboard: not run, no input");
