@@ -176,8 +176,9 @@ mod tests {
         ahead(7200);
         assert!(sources.changed());
         // Saved as the build ran, on a machine whose clock is a little ahead.
+        let since = SystemTime::now();
         ahead(1);
-        sources.look(SystemTime::now());
+        sources.look(since);
         assert!(sources.changed(), "the build may not have read it");
         fs::write(&source, "fn main() {}\n").expect("written");
         fs::write(&gone, "").expect("back");

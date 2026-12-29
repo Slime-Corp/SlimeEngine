@@ -471,7 +471,17 @@ fn file_of_level(record: &Path, path: &str) -> Result<PathBuf, String> {
 /// that is a link out of it is not read.
 fn text_of_record(record: &Path) -> Result<Option<String>, EditError> {
     if holds(directory_of(record), record) {
-        return text_within(record, MAX_RECORD);
+        return match text_within(record, MAX_RECORD) {
+            Err(EditError::Io { error, .. }) if error.kind() == io::ErrorKind::FileTooLarge => {
+                Err(EditError::Record {
+                    record: record.to_owned(),
+                    reason: format!(
+                        "{error}. The level opens as its files are once the record is moved away"
+                    ),
+                })
+            }
+            read => read,
+        };
     }
     Err(EditError::Record {
         record: record.to_owned(),
