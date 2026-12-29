@@ -1,32 +1,32 @@
 # The Rust files and functions too long when scripts/lengths.py came, with their lengths in lines, which may only fall.
 # `scripts/lengths.py --write` lowers them. No line is added, but for one that follows what moved.
-1911 crates/slime-app/src/channel.rs
+1835 crates/slime-app/src/channel.rs
 128 crates/slime-app/src/channel.rs answer
-250 crates/slime-app/src/channel.rs reply
+245 crates/slime-app/src/channel.rs reply
 159 crates/slime-app/src/drawing/canvas.rs draw
 108 crates/slime-app/src/drawing/canvas.rs new
 1067 crates/slime-app/src/windowed.rs
-1382 crates/slime-cook/src/gltf_import.rs
+1346 crates/slime-cook/src/gltf_import.rs
 104 crates/slime-cook/src/gltf_import.rs material
 157 crates/slime-cook/src/gltf_import.rs primitive
 124 crates/slime-cook/src/importer/gltf.rs cook_file
-1780 crates/slime-editor/src/editor.rs
+1557 crates/slime-editor/src/editor.rs
 136 crates/slime-editor/src/editor.rs recover
-1046 crates/slime-editor/src/hierarchy.rs
+1002 crates/slime-editor/src/hierarchy.rs
 126 crates/slime-editor/src/hierarchy.rs act
-164 crates/slime-editor/src/hierarchy.rs build
+153 crates/slime-editor/src/hierarchy.rs build
 142 crates/slime-editor/src/hierarchy.rs build_row
 172 crates/slime-editor/src/journal.rs entries
-1095 crates/slime-editor/src/play.rs
+1039 crates/slime-editor/src/play.rs
 359 crates/slime-editor/src/play.rs drive
 1061 crates/slime-editor/src/proposal.rs
 110 crates/slime-editor/src/proposal_bar.rs build
-2397 crates/slime-editor/src/session.rs
+2393 crates/slime-editor/src/session.rs
 186 crates/slime-editor/src/session.rs answer
 141 crates/slime-editor/src/session.rs follow_play
 151 crates/slime-editor/src/session.rs open
 158 crates/slime-editor/src/session.rs run_operation
-3264 crates/slime-editor/src/window.rs
+3244 crates/slime-editor/src/window.rs
 153 crates/slime-editor/src/window.rs open_menu
 147 crates/slime-editor/src/window.rs prepare_viewports
 147 crates/slime-editor/src/window.rs run_window_operations
@@ -34,11 +34,11 @@
 112 crates/slime-gfx/src/pipeline.rs create_render_pipeline
 135 crates/slime-gfx/src/texture.rs stage_texture
 143 crates/slime-mcp/src/describe.rs describe
-1198 crates/slime-mcp/src/main.rs
+1166 crates/slime-mcp/src/main.rs
 145 crates/slime-reflect-derive/src/lib.rs expand_enum
-1033 crates/slime-render/src/cache.rs
+1031 crates/slime-render/src/cache.rs
 1453 crates/slime-render/src/cooked.rs
-4387 crates/slime-render/src/renderer.rs
+4378 crates/slime-render/src/renderer.rs
 132 crates/slime-render/src/renderer.rs build_frame
 206 crates/slime-render/src/renderer.rs declare_frame
 267 crates/slime-render/src/renderer.rs new
@@ -47,14 +47,14 @@
 635 crates/slime-render/src/renderer.rs prepare
 239 crates/slime-render/src/renderer.rs record
 128 crates/slime-render/src/renderer.rs render
-1164 crates/slime-serialize/src/compose.rs
+1098 crates/slime-serialize/src/compose.rs
 116 crates/slime-serialize/src/document.rs fields
 196 crates/slime-serialize/src/document.rs value
 125 crates/slime-serialize/src/document.rs value
 110 crates/slime-world-render/src/lib.rs build
-1120 crates/slime-world/src/command.rs
+1119 crates/slime-world/src/command.rs
 157 crates/slime-world/src/command.rs apply
-176 crates/slime-world/src/command.rs read_with
+175 crates/slime-world/src/command.rs read_with
 110 crates/slime-world/src/command.rs write
 108 crates/slime-world/src/copying.rs gather
 103 crates/slime-world/src/deletion.rs restore
@@ -69,9 +69,9 @@
 156 crates/slime-world/src/scene_file.rs layout
 141 crates/slime-world/src/scene_file.rs outline
 117 crates/slime-world/src/scene_file.rs resolve
-1802 crates/slime-world/src/write_back.rs
+1779 crates/slime-world/src/write_back.rs
 156 crates/slime-world/src/write_back.rs compose
-128 crates/slime-world/src/write_back.rs file_text
+127 crates/slime-world/src/write_back.rs file_text
 257 crates/slime-world/src/write_back.rs overrides_of
 1236 examples/common/widgets_panel.rs
 146 examples/common/widgets_panel.rs handle_actions

@@ -35,6 +35,9 @@ use crate::editing::Rules;
 use crate::game::{PickAnswer, PickSlot, Presentation, Reflected, ShownView};
 use crate::log_lines;
 
+mod requests;
+use requests::{asks_a_frame, changes_an_editor, changes_what_shows, edited, is_capture, waits};
+
 /// How many frames the measurements of the frames' times cover.
 const FRAMES_MEASURED: usize = 120;
 
@@ -418,9 +421,26 @@ impl DevChannel {
             // The next one runs in a frame of its own, once the simulation takes it.
             if !self.proposals.is_empty() {
                 let next = rules.proposals_wait().unwrap_or_else(Instant::now);
-                self.proposal_due = Some(next);
-                host.context().request_frame_at(next);
+                self.check_next_at(next, host);
             }
+        }
+    }
+
+    /// Has the next proposal checked `at`, in a frame of its own.
+    fn check_next_at(&mut self, at: Instant, host: &mut AppHost) {
+        self.proposal_due = Some(at);
+        host.context().request_frame_at(at);
+    }
+
+    /// Holds the key `code` down for the agent of the session numbered `session`, or lets go of it:
+    /// it stays down while another session holds it.
+    fn hold_key(&mut self, host: &mut AppHost, session: u64, code: KeyCode, down: bool) {
+        self.keys.retain(|key| *key != (session, code));
+        if down {
+            self.keys.push((session, code));
+        }
+        if down || !self.keys.iter().any(|(_, key)| *key == code) {
+            host.hold(code, down);
         }
     }
 
@@ -439,8 +459,7 @@ impl DevChannel {
         if let Some(until) = rules.proposals_wait()
             && until > Instant::now()
         {
-            self.proposal_due = Some(until);
-            host.context().request_frame_at(until);
+            self.check_next_at(until, host);
             return None;
         }
         let next = self.proposals.pop_front()?;
@@ -489,7 +508,7 @@ impl DevChannel {
             let refused = not_allowed(incoming.request().asks(), incoming.level());
             incoming.answer(Reply::from(refused));
         };
-        // One that its tool cancelled is answered as such, by the tick.
+        // One that its tool cancelled is answered as such by `answer`.
         for line in [&mut self.edits, &mut self.proposals] {
             for incoming in std::mem::take(line) {
                 if incoming.cancelled() || allowed(&incoming) {
@@ -977,10 +996,7 @@ impl DevChannel {
         }
         // While the person is asked, no agent changes what they look at, whichever way it asks; the
         // editor goes on driving the game that it plays, for the person.
-        if (changes_an_editor(request) || changes_the_world(request))
-            && !incoming.for_the_person()
-            && asks_person(presentation)
-        {
+        if changes_what_shows(request) && !incoming.for_the_person() && asks_person(presentation) {
             return failed(ASKS_PERSON);
         }
         match request {
@@ -1093,15 +1109,7 @@ impl DevChannel {
                     ));
                 };
                 let down = matches!(request, Request::Press { .. });
-                let held = (incoming.session(), code);
-                self.keys.retain(|key| *key != held);
-                if down {
-                    self.keys.push(held);
-                }
-                // Another session may hold the same key.
-                if down || !self.keys.iter().any(|(_, key)| *key == code) {
-                    host.hold(code, down);
-                }
+                self.hold_key(host, incoming.session(), code, down);
                 Reply::Done
             }
             Request::Report { name } => {
@@ -1322,30 +1330,6 @@ fn author(incoming: &Incoming) -> Author {
     Author::Agent(incoming.agent().clone())
 }
 
-/// What `edit` does to an editor, as the log says it: none when it only reads.
-fn edited(edit: &Edit) -> Option<String> {
-    Some(match edit {
-        Edit::Step { commands, .. } => format!("made a step of {} commands", commands.len()),
-        Edit::Undo => "undid a step".to_owned(),
-        Edit::Redo => "did a step again".to_owned(),
-        Edit::Select { selection } => format!("selected {} entities", selection.len()),
-        Edit::Write => "wrote the level".to_owned(),
-        Edit::Propose { commands, .. } => {
-            format!("proposed a step of {} commands", commands.len())
-        }
-        Edit::History | Edit::Journal { .. } | Edit::Played | Edit::Proposal { .. } => return None,
-    })
-}
-
-/// Whether `edit` waits for a change rather than being answered at once: a page of the journal or a
-/// proposal with `wait`, which [`Editing::wait`](crate::Editing::wait) answers.
-fn waits(edit: &Edit) -> bool {
-    matches!(
-        edit,
-        Edit::Journal { wait: true, .. } | Edit::Proposal { wait: true, .. }
-    )
-}
-
 /// The reply of what [`Editing::wait`](crate::Editing::wait) answered: none while it waits, a
 /// refusal saying why it cannot answer.
 fn waited(answered: Result<Option<Reply>, crate::AppError>) -> Option<Reply> {
@@ -1445,17 +1429,6 @@ fn set_view_settings(
 /// Why a request on the interface fails in a game that has none.
 const NO_INTERFACE: &str = "the game has no interface that tools read: its presentation gives \
                             none, or it runs without a window";
-
-/// Whether `request` is a capture, which waits for the frame's image in a windowed run.
-fn is_capture(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Capture { .. }
-            | Request::Interface {
-                request: interface::Request::CaptureElement { .. }
-            }
-    )
-}
 
 /// What `presentation`'s interface answers to `request` of the agent of the session numbered
 /// `agent`, as uwui answers its family
@@ -1826,83 +1799,6 @@ fn read_value(
         Some(inner) => read(ty, text)
             .or_else(|_| read(&inner, text).map(|value| Value::Option(Some(Box::new(value))))),
         None => read(ty, text),
-    }
-}
-
-/// Whether `request` changes an editor's level or what it selects, which waits while its simulation
-/// says so ([`Editing::edits_wait`](crate::Editing::edits_wait)): an editor's requests, but those
-/// that only read, and the values set and commands applied, which an editor makes steps of.
-fn changes_an_editor(request: &Request) -> bool {
-    match request {
-        Request::Edit { edit } => edited(edit).is_some(),
-        Request::SetProperty { .. } | Request::Apply { .. } => true,
-        // What an editor's action changes is known once it ran: each waits.
-        Request::Actions { request } => request.asks() != Level::Look,
-        Request::State
-        | Request::Pause
-        | Request::Resume
-        | Request::Step { .. }
-        | Request::Speed { .. }
-        | Request::Stop
-        | Request::Minimize
-        | Request::LimitAgent { .. }
-        | Request::Entities { .. }
-        | Request::Entity { .. }
-        | Request::Press { .. }
-        | Request::Release { .. }
-        | Request::Report { .. }
-        | Request::SetViewSettings { .. }
-        | Request::Capture { .. }
-        | Request::Interface { .. }
-        | Request::Pick { .. }
-        | Request::Logs { .. }
-        | Request::Save { .. }
-        | Request::Load { .. } => false,
-    }
-}
-
-/// Whether `request`, other than those of [`changes_an_editor`], makes the world go on or replaces it,
-/// or changes how it shows.
-fn changes_the_world(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Resume
-            | Request::Step { .. }
-            | Request::Speed { .. }
-            | Request::Load { .. }
-            | Request::SetViewSettings { .. }
-    )
-}
-
-/// Whether what `request` does is for another frame to follow, which a run at rest runs then: game
-/// time, whose steps are the next frame's, and what the updates, which ran before the tools' turn,
-/// read, the world and the interface.
-fn asks_a_frame(request: &Request) -> bool {
-    match request {
-        Request::Pause
-        | Request::Resume
-        | Request::Step { .. }
-        | Request::Speed { .. }
-        | Request::Load { .. } => true,
-        Request::Interface { request } => request.asks() != Level::Look,
-        Request::Edit { .. }
-        | Request::SetProperty { .. }
-        | Request::Apply { .. }
-        | Request::Actions { .. } => changes_an_editor(request),
-        Request::State
-        | Request::Stop
-        | Request::Minimize
-        | Request::LimitAgent { .. }
-        | Request::Entities { .. }
-        | Request::Entity { .. }
-        | Request::Press { .. }
-        | Request::Release { .. }
-        | Request::Report { .. }
-        | Request::SetViewSettings { .. }
-        | Request::Capture { .. }
-        | Request::Pick { .. }
-        | Request::Logs { .. }
-        | Request::Save { .. } => false,
     }
 }
 

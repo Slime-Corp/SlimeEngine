@@ -42,9 +42,7 @@
 //! and the extensions a file uses that it does not read.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File};
-use std::io::{self, Read};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::slice;
 
 use glam::Vec3;
@@ -63,6 +61,13 @@ use crate::ids::{SubAssetId, SubAssetKind, default_material_id, sub_asset_ids, t
 use crate::image::ImageKind;
 use crate::texture::TextureRole;
 
+mod files;
+mod names;
+
+pub(crate) use files::lexical;
+use files::{data_uri, decode_uri, read_buffer};
+use names::{full_name, named, primitive_label, warn_about_names};
+
 /// The most vertices one mesh takes: those of 48 bytes that the GPU's largest buffer holds at
 /// the engine's floor of limits, 256 MiB, as every GPU the engine opens does.
 pub const MAX_MESH_VERTICES: usize = 5_592_405;
@@ -78,10 +83,6 @@ pub const MAX_FILE_INDICES: usize = 64 * 1024 * 1024;
 /// nodes: each scene holds its own copy of its nodes, and each node the list of its meshes, so that a
 /// few kilobytes, which place the same nodes in many scenes, could take gigabytes.
 pub const MAX_FILE_SCENES: usize = 256 * 1024 * 1024;
-
-/// The most characters of an object's name that a message, or the label of a mesh, holds: a name of
-/// megabytes would be copied into that of each primitive.
-const MAX_SHOWN_NAME: usize = 128;
 
 /// What starts the name of a node's custom property that holds one of its typed components, before
 /// the name of the component's type: `slime:hunnawood::Collider`.
@@ -148,103 +149,6 @@ pub struct Imported {
     pub external: Vec<(AssetId, TextureRole)>,
     /// What the file has that the importer leaves out.
     pub warnings: Vec<String>,
-}
-
-/// `path` with its `.` and `..` components resolved, without asking the file system.
-pub(crate) fn lexical(path: &Path) -> PathBuf {
-    let mut resolved = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !resolved.pop() {
-                    resolved.push("..");
-                }
-            }
-            other => resolved.push(other),
-        }
-    }
-    resolved
-}
-
-/// `uri`, a relative URI, with its `%XX` escapes decoded, as glTF writes paths with spaces.
-fn decode_uri(uri: &str) -> String {
-    let bytes = uri.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let hex = bytes
-            .get(index + 1..index + 3)
-            .and_then(|digits| std::str::from_utf8(digits).ok())
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok());
-        match (bytes[index], hex) {
-            (b'%', Some(byte)) => {
-                decoded.push(byte);
-                index += 3;
-            }
-            (byte, _) => {
-                decoded.push(byte);
-                index += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&decoded).into_owned()
-}
-
-/// The refusal of `name`, a buffer or an image given as a data URI, which can hold megabytes of
-/// text and is therefore not quoted.
-fn data_uri(name: &str) -> ImportError {
-    ImportError(format!(
-        "{name} is given as a data URI, which the importer does not decode"
-    ))
-}
-
-/// The first `length` bytes of the buffer file `file`, which must be a file inside `sources`, and
-/// none of those `read` already, to which it is added; or why it cannot be read.
-fn read_buffer(
-    file: &Path,
-    sources: &Path,
-    length: usize,
-    read: &mut HashSet<PathBuf>,
-) -> Result<Vec<u8>, String> {
-    let cannot = |error: io::Error| format!("cannot be read: {error}");
-    let canonical = fs::canonicalize(file).map_err(cannot)?;
-    if !canonical.starts_with(fs::canonicalize(sources).map_err(cannot)?) {
-        return Err("is outside the directory of sources".to_owned());
-    }
-    if !fs::metadata(&canonical).map_err(cannot)?.is_file() {
-        return Err("is not a file".to_owned());
-    }
-    let mut bytes = Vec::new();
-    File::open(&canonical)
-        .and_then(|opened| opened.take(length as u64).read_to_end(&mut bytes))
-        .map_err(cannot)?;
-    if !read.insert(canonical) {
-        return Err("is that of another buffer too: write them as one".to_owned());
-    }
-    Ok(bytes)
-}
-
-/// The object's own name, or its kind and index.
-fn full_name(name: Option<&str>, kind: &str, index: usize) -> String {
-    name.map_or_else(|| format!("{kind} {index}"), str::to_owned)
-}
-
-/// A name for messages: the object's own, cut at [`MAX_SHOWN_NAME`], or its kind and index.
-fn named(name: Option<&str>, kind: &str, index: usize) -> String {
-    match name.and_then(|name| Some((name, name.char_indices().nth(MAX_SHOWN_NAME)?.0))) {
-        Some((name, end)) => format!("{}…", &name[..end]),
-        None => full_name(name, kind, index),
-    }
-}
-
-/// The label of `primitive` of `mesh`, in messages and in the cooked mesh.
-fn primitive_label(mesh: &gltf::Mesh<'_>, primitive: &gltf::Primitive<'_>) -> String {
-    format!(
-        "{} primitive {}",
-        named(mesh.name(), "mesh", mesh.index()),
-        primitive.index()
-    )
 }
 
 impl GltfFile {
@@ -490,8 +394,7 @@ impl GltfFile {
         embedded: &mut HashMap<usize, EmbeddedImage>,
         imported: &mut Imported,
     ) -> Result<CookedMaterial, ImportError> {
-        let index = material.index().unwrap_or(0);
-        let name = named(material.name(), "material", index);
+        let name = named(material.name(), "material", material.index().unwrap_or(0));
         let pbr = material.pbr_metallic_roughness();
         let slots: [Slot<'_>; 5] = [
             (
@@ -560,7 +463,7 @@ impl GltfFile {
             emissive_texture,
         ] = textures;
         let cooked = CookedMaterial {
-            name: full_name(material.name(), "material", index),
+            name: material.name().map_or(name, str::to_owned),
             base_color: pbr.base_color_factor(),
             base_color_texture,
             metallic: pbr.metallic_factor(),
@@ -966,18 +869,6 @@ fn check_sizes(document: &gltf::Document) -> Result<(), ImportError> {
         }
     }
     Ok(())
-}
-
-/// Warns about the `what` of a file, of IDs `ids`, whose names are missing or repeated: those take
-/// their index in their IDs, which change when objects are added or removed before them.
-fn warn_about_names(what: &str, ids: &[SubAssetId], warnings: &mut Vec<String>) {
-    let by_index = ids.iter().filter(|id| id.by_index).count();
-    if by_index > 0 {
-        warnings.push(format!(
-            "{by_index} {what} of the file have no name of their own: their IDs follow their \
-             order in the file, and change when {what} are added or removed before them"
-        ));
-    }
 }
 
 /// Checks that the positions of every primitive of `json`, a file not validated yet, name an
@@ -1455,17 +1346,6 @@ fn components(label: &str, typed: &[(String, gltf::json::Value)]) -> Result<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn uris_are_decoded_and_paths_resolved() {
-        assert_eq!(decode_uri("rock%20face.png"), "rock face.png");
-        assert_eq!(decode_uri("100%"), "100%");
-        assert_eq!(
-            lexical(Path::new("a/b/../c/./d.png")),
-            PathBuf::from("a/c/d.png")
-        );
-        assert_eq!(lexical(Path::new("../x.bin")), PathBuf::from("../x.bin"));
-    }
 
     #[test]
     fn primitives_that_share_attributes_keep_only_their_own_vertices() {

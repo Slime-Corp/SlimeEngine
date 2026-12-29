@@ -13,7 +13,8 @@ use slime_world::{
     PersistentId, SceneError, SceneLibrary, SceneOutline, SetAside, World, upgrade_scene,
 };
 
-use crate::editor::{EditError, Saved};
+use crate::editor::Saved;
+use crate::error::EditError;
 use crate::saving::{self, Change, Guard, text_of};
 
 /// The table of a scene file that holds its entities.

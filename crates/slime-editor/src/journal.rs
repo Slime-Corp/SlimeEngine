@@ -19,7 +19,8 @@ use slime_reflect::{ReflectError, Value};
 use slime_serialize::{Composer, Document, Mode};
 use slime_world::{PersistentId, World};
 
-use crate::editor::{EditError, Editor};
+use crate::editor::Editor;
+use crate::error::EditError;
 use crate::level::Level;
 use crate::signature::Signature;
 

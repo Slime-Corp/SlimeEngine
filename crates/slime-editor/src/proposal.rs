@@ -13,8 +13,8 @@ use slime_channel::Agent;
 use slime_reflect::Value;
 use slime_world::{Command, Entity, PersistentId, SceneLibrary, Tick, World};
 
-use crate::editor::{EditError, Editor};
 use crate::history::Held;
+use crate::{EditError, Editor};
 
 /// The most characters of a proposal's title, and of the agent's words.
 pub(crate) const MAX_TITLE: usize = 120;

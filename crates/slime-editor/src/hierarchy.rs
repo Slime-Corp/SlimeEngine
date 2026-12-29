@@ -15,9 +15,12 @@ use uwui::tree::{Element, ElementId, Role, Ui};
 
 use crate::arrange::{self, Spot};
 use crate::eyes::Eyes;
-use crate::handles;
 use crate::operation::Operation;
 use crate::shared::Request;
+
+mod dropping;
+
+use dropping::{Place, dragged, drop_spot};
 
 /// The height of a row, in logical pixels.
 const ROW_HEIGHT: f32 = 22.0;
@@ -43,39 +46,6 @@ struct Row {
     entity: Entity,
     depth: usize,
     children: bool,
-}
-
-/// Where what is dropped on a row goes: before its entity, among its siblings, after it, or into
-/// it, as its last children (`docs/adr/0168-rearranging-the-hierarchy.md`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Place {
-    Before,
-    After,
-    Into,
-}
-
-impl Place {
-    /// The place of a drop `at` a row's height from its top, 0, to its bottom, 1: its top quarter
-    /// before, its bottom quarter after, between into.
-    fn at(at: f32) -> Self {
-        if at < 0.25 {
-            Self::Before
-        } else if at > 0.75 {
-            Self::After
-        } else {
-            Self::Into
-        }
-    }
-
-    /// The parent under which what is dropped on `target`'s row goes, and its spot among the
-    /// parent's children; none before or after a root.
-    fn spot(self, world: &World, target: Entity) -> Option<(Entity, Spot)> {
-        Some(match self {
-            Self::Before => (world.parent(target)?, Spot::Before(target)),
-            Self::After => (world.parent(target)?, Spot::After(target)),
-            Self::Into => (target, Spot::Last),
-        })
-    }
 }
 
 /// How a row shows: whether a field renames its entity, whether the search found it, whether its
@@ -282,26 +252,7 @@ impl Hierarchy {
         let Some(list) = self.list else {
             return;
         };
-        let dragging = ui.dragging();
-        if dragging.is_none() {
-            // The row of its element shows another entity next, perhaps.
-            self.dragged = None;
-        }
-        let drop = dragging.and_then(|dragging| {
-            let source = self.source_of(dragging.source)?;
-            let target = self.entity_of(dragging.target?)?;
-            let place = Place::at(dragging.at);
-            let asked = (source, target, place, world.structure(), selection.to_vec());
-            let spot = match &self.drop_spot {
-                Some((before, spot)) if *before == asked => *spot,
-                _ => {
-                    let spot = drop_spot(world, &dragged(world, source, selection), target, place);
-                    self.drop_spot = Some((asked, spot));
-                    spot
-                }
-            };
-            spot.map(|_| (target, place))
-        });
+        let drop = self.dropping(ui, world, selection);
         let shown = Shown {
             rows: self.made_rows,
             names: world.names(),
@@ -385,6 +336,35 @@ impl Hierarchy {
         }
     }
 
+    /// The row on which what is dragged would drop now, and at which place, if it may go there.
+    fn dropping(
+        &mut self,
+        ui: &Ui,
+        world: &World,
+        selection: &[Entity],
+    ) -> Option<(Entity, Place)> {
+        let dragging = ui.dragging();
+        if dragging.is_none() {
+            // The row of its element shows another entity next, perhaps.
+            self.dragged = None;
+        }
+        dragging.and_then(|dragging| {
+            let source = self.source_of(dragging.source)?;
+            let target = self.entity_of(dragging.target?)?;
+            let place = Place::at(dragging.at);
+            let asked = (source, target, place, world.structure(), selection.to_vec());
+            let spot = match &self.drop_spot {
+                Some((before, spot)) if *before == asked => *spot,
+                _ => {
+                    let spot = drop_spot(world, &dragged(world, source, selection), target, place);
+                    self.drop_spot = Some((asked, spot));
+                    spot
+                }
+            };
+            spot.map(|_| (target, place))
+        })
+    }
+
     /// Ends the rename, what it kept with it.
     fn end_rename(&mut self) {
         self.renaming = None;
@@ -457,7 +437,6 @@ impl Hierarchy {
                 else {
                     return true;
                 };
-                self.dragged = None;
                 let request = self.dropped(world, selection, source, target, Place::at(at));
                 requests.extend(request.map(|request| (action.origin, request)));
                 return false;
@@ -553,6 +532,7 @@ impl Hierarchy {
         target: Entity,
         place: Place,
     ) -> Option<Request> {
+        self.dragged = None;
         let dragged = arrange::tree_order(world, &dragged(world, source, selection));
         let (parent, first) = drop_spot(world, &dragged, target, place)?;
         // In their order: each after the one before it, when they go after the target.
@@ -888,43 +868,6 @@ fn build_row(
         name: name_element.unwrap_or(element),
         eye: eye_elements,
     }
-}
-
-/// What a drag of `source`'s row carries, `selection` selected: the outermost of what is selected
-/// below the level's root, as the operations move it, when the row is selected; its entity alone
-/// otherwise.
-fn dragged(world: &World, source: Entity, selection: &[Entity]) -> Vec<Entity> {
-    if selection.contains(&source) {
-        handles::outermost_below_root(world, selection)
-    } else {
-        vec![source]
-    }
-}
-
-/// Where `dragged`, what a drag carries, goes once dropped at `place` in `target`'s row: the parent
-/// and the first one's spot among its children, or none where one of them may not go
-/// ([`arrange::refusal`]). Dropped before or after one of its own, it goes where that one stands,
-/// before the first of its siblings after it that the drag does not carry.
-fn drop_spot(
-    world: &World,
-    dragged: &[Entity],
-    target: Entity,
-    place: Place,
-) -> Option<(Entity, Spot)> {
-    let (parent, mut spot) = place.spot(world, target)?;
-    if place != Place::Into && dragged.contains(&target) {
-        let carried: HashSet<Entity> = dragged.iter().copied().collect();
-        spot = world
-            .children(parent)
-            .skip_while(|&child| child != target)
-            .find(|child| !carried.contains(child))
-            .map_or(Spot::Last, Spot::Before);
-    }
-    let allowed = !dragged.is_empty()
-        && dragged
-            .iter()
-            .all(|&entity| arrange::refusal(world, entity, parent, spot).is_none());
-    allowed.then_some((parent, spot))
 }
 
 /// The world's roots: its entities without a parent, in the world's order.

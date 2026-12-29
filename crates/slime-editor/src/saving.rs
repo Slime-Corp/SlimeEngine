@@ -20,7 +20,7 @@ use std::path::{Component, Path, PathBuf};
 use slime_reflect::Reflect;
 use slime_serialize::Mode;
 
-use crate::editor::EditError;
+use crate::error::EditError;
 use crate::level::{MAX_FILE, directory_of, holds, within, write_over};
 
 /// The version of the record's format, its first key.

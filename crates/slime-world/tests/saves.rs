@@ -1264,7 +1264,7 @@ fn a_save_that_spawns_a_scene_under_a_long_key_counts_it_in_the_limit() {
 fn a_created_entity_written_into_its_level_then_carried_exists_once() {
     // A run creates a torch under the zone, and the well aims at it; the zone is written back, as
     // an editor saves a level, and the file cooked again; the run is carried into a start made
-    // from the new file, as hot reload does (the audit of 0.4 found the torch there twice).
+    // from the new file, as hot reload does: the torch was there twice once.
     const ZONE: AssetId = AssetId::from_u128(30);
     let mut library = SceneLibrary::new();
     library.insert_file(

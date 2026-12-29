@@ -731,11 +731,13 @@ impl Command {
                 None => file,
             })
         };
+        let component = |reader: &mut Reader<'_, '_>| -> Result<_, CommandTextError> {
+            let component = reader.text("component")?;
+            component.ok_or_else(|| reader.missing("component"))
+        };
         Ok(match kind {
             "SetProperty" => {
-                let component = reader
-                    .text("component")?
-                    .ok_or_else(|| reader.missing("component"))?;
+                let component = component(&mut reader)?;
                 let path: Path = reader
                     .text("path")?
                     .unwrap_or_default()
@@ -809,9 +811,7 @@ impl Command {
                 file: reader.text("file")?,
             },
             "Insert" => {
-                let component = reader
-                    .text("component")?
-                    .ok_or_else(|| reader.missing("component"))?;
+                let component = component(&mut reader)?;
                 let value = reader
                     .value("value", &component)?
                     .ok_or_else(|| reader.missing("value"))?;
@@ -823,9 +823,7 @@ impl Command {
             }
             "Remove" => Self::Remove {
                 entity,
-                component: reader
-                    .text("component")?
-                    .ok_or_else(|| reader.missing("component"))?,
+                component: component(&mut reader)?,
             },
             _ => unreachable!("`{kind}` is a kind of `KINDS` that nothing reads"),
         })

@@ -247,7 +247,7 @@ impl<P: Presentation> WindowedDriver<'_, '_, P> {
             self.end_hold(now);
         }
         // The interface shows the frame at its start: the engine reads no time of presentation
-        // yet (M6d.7).
+        // yet.
         let shown = self.clock.now();
         let target_size = self.target_size();
         if let Some(ui) = self.presentation.ui() {
@@ -745,7 +745,7 @@ impl<P: Presentation> WindowedDriver<'_, '_, P> {
         // The loop left a wait: whether the machine slept meanwhile. The host's clock counted it,
         // so that what the interface waits for is due on time; the loop's waits end late by the
         // sleep's length, on a clock that stops during a suspend on Linux and as relative waits
-        // that do not count one on Windows (M6d.7).
+        // that do not count one on Windows.
         let suspended = self.clock.take_suspended();
         if suspended >= SUSPEND_TOLD {
             tracing::info!(?suspended, "the system was suspended");

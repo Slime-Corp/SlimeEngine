@@ -959,12 +959,9 @@ impl AssetCache {
                     *used = (*used).max(cached.used);
                 }
             }
-            let mut releasable: Vec<(AssetId, Vec<AssetId>, u64)> = readers
-                .into_iter()
-                .map(|(texture, (meshes, used))| (texture, meshes, used))
-                .collect();
-            releasable.sort_by_key(|&(texture, _, used)| (used, texture));
-            for (texture, meshes, _) in releasable {
+            let mut releasable: Vec<(AssetId, (Vec<AssetId>, u64))> = readers.into_iter().collect();
+            releasable.sort_by_key(|&(texture, (_, used))| (used, texture));
+            for (texture, (meshes, _)) in releasable {
                 if over == 0 {
                     break;
                 }

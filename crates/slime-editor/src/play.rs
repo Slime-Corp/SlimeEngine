@@ -6,9 +6,9 @@
 //! asked is killed.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
 use std::fs;
-use std::io::{self, BufRead, BufReader, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -23,7 +23,12 @@ use slime_channel::{
 };
 
 use crate::program::{Build, Played};
-use crate::shared::CONSOLE_LINES;
+
+mod output;
+mod sources;
+
+use output::{Log, lines_of};
+use sources::Sources;
 
 /// How long the game may take to say where it listens: a large zone loads before its first frame.
 const START_TIMEOUT: Duration = Duration::from_secs(120);
@@ -223,53 +228,6 @@ impl Drop for Player {
         let _ = self.controls.send(Input::Gone);
         kill(&self.process);
         let _ = fs::remove_dir_all(&self.directory);
-    }
-}
-
-/// The lines of the game's log that the editor has not taken yet, the last ones: a game that logs
-/// without end, faster than the editor's frames show it, fills neither its memory nor its frames.
-#[derive(Debug, Default)]
-struct Log {
-    lines: VecDeque<String>,
-    /// The bytes of `lines`.
-    bytes: usize,
-    /// How many lines before them were left out since the last were taken.
-    left_out: u64,
-}
-
-impl Log {
-    /// The most bytes of lines kept, but that the last line is, whatever its length.
-    const MOST: usize = 256 * 1024;
-
-    /// Keeps `lines` after the others, as many of the last as the console shows; whether there were
-    /// none, which the editor has to be told.
-    fn keep(&mut self, lines: Vec<String>) -> bool {
-        let first = self.lines.is_empty();
-        for line in lines {
-            self.bytes += line.len();
-            self.lines.push_back(line);
-            while self.lines.len() > CONSOLE_LINES
-                || self.bytes > Self::MOST && self.lines.len() > 1
-            {
-                let oldest = self.lines.pop_front().unwrap_or_default();
-                self.bytes -= oldest.len();
-                self.left_out += 1;
-            }
-        }
-        first && !self.lines.is_empty()
-    }
-
-    /// The lines kept, after one that says how many were left out, if any.
-    fn take(&mut self) -> Vec<String> {
-        let Self {
-            lines, left_out, ..
-        } = std::mem::take(self);
-        let said = (left_out > 0).then(|| {
-            format!(
-                "({left_out} lines left out here: the game writes them faster than they are shown)"
-            )
-        });
-        said.into_iter().chain(lines).collect()
     }
 }
 
@@ -768,10 +726,7 @@ fn start(
     let program = built
         .map(|built| started(built, directory, starts))
         .transpose()
-        .map_err(|error| Event::Ended {
-            how: format!("the game's program could not be copied: {error}"),
-            cleanly: false,
-        })?;
+        .map_err(|error| failed(format!("the game's program could not be copied: {error}")))?;
     let save = directory.join("save.toml");
     let played = Played {
         assets: &game.assets,
@@ -827,9 +782,8 @@ fn start(
     };
     // A game that crashed as it started, or one that does not answer.
     let unanswered = |error: ChannelError| {
-        end(process, "ended", Duration::from_secs(1), || Event::Ended {
-            how: format!("the game does not answer: {error}"),
-            cleanly: false,
+        end(process, "ended", Duration::from_secs(1), || {
+            failed(format!("the game does not answer: {error}"))
         })
     };
     let client = Client::connect_with(&address, &token.for_the_person(), &editor, &editor, notify)
@@ -840,13 +794,10 @@ fn start(
         .any(|event| event == slime_channel::Event::TIME)
     {
         kill(process);
-        return Err(Event::Ended {
-            how: format!(
-                "the game does not tell how its time stands, `{}`: its engine is not the editor's",
-                slime_channel::Event::TIME
-            ),
-            cleanly: false,
-        });
+        return Err(failed(format!(
+            "the game does not tell how its time stands, `{}`: its engine is not the editor's",
+            slime_channel::Event::TIME
+        )));
     }
     client
         .subscribe(&[slime_channel::Event::TIME])
@@ -856,6 +807,14 @@ fn start(
         token: token.to_string(),
     });
     Ok(client)
+}
+
+/// The end of a game that failed, `how` says how.
+fn failed(how: String) -> Event {
+    Event::Ended {
+        how,
+        cleanly: false,
+    }
 }
 
 /// The program to start for the one that cargo built, `built`: itself, but on Windows, where a copy
@@ -920,34 +879,6 @@ fn end(process: &Process, verb: &str, wait: Duration, killed: impl Fn() -> Event
         }
         thread::sleep(Duration::from_millis(20));
     }
-}
-
-/// The most bytes of one line of a program's that the editor keeps.
-const LINE_MOST: u64 = 64 * 1024;
-
-/// The lines of `output`, a program's, until it closes it: its bytes that are not UTF-8 replaced,
-/// since a driver or a library may write them, and a line past [`LINE_MOST`] cut there.
-fn lines_of(output: impl Read) -> impl Iterator<Item = String> {
-    let mut output = BufReader::new(output);
-    std::iter::from_fn(move || {
-        let mut line = Vec::new();
-        let read = (&mut output)
-            .take(LINE_MOST)
-            .read_until(b'\n', &mut line)
-            .ok()?;
-        if read == 0 {
-            return None;
-        }
-        if line.last() == Some(&b'\n') {
-            line.pop();
-            if line.last() == Some(&b'\r') {
-                line.pop();
-            }
-        } else if read as u64 == LINE_MOST {
-            output.skip_until(b'\n').ok()?;
-        }
-        Some(String::from_utf8_lossy(&line).into_owned())
-    })
 }
 
 /// A build of the game's program under way: cargo, which is stopped if it is dropped before it
@@ -1106,103 +1037,6 @@ fn executable(line: &str) -> Option<PathBuf> {
     message["executable"].as_str().map(PathBuf::from)
 }
 
-/// The sources of the game's program, as the file of its dependencies that cargo writes beside it
-/// lists them, as they were once it ended: a source changed since is built again.
-#[derive(Debug)]
-struct Sources {
-    /// Each with the date and the size that it had, none if it could not be read.
-    files: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
-    /// Whether one was changed while the build ran, which it may not have read.
-    during: bool,
-}
-
-impl Sources {
-    /// The sources of `program`, made by a build that started at `since`, and the manifests and
-    /// locks of cargo above them, which the file of its dependencies does not list: none when that
-    /// file cannot be read.
-    fn of(program: &Path, since: SystemTime) -> Self {
-        let mut files = fs::read_to_string(program.with_extension("d"))
-            .map(|text| listed(&text))
-            .unwrap_or_default();
-        let directories: BTreeSet<&Path> = files
-            .iter()
-            .flat_map(|file| file.ancestors().skip(1))
-            .collect();
-        let manifests: Vec<PathBuf> = directories
-            .into_iter()
-            .flat_map(|directory| ["Cargo.toml", "Cargo.lock"].map(|name| directory.join(name)))
-            .filter(|file| file.is_file())
-            .collect();
-        files.extend(manifests);
-        let mut sources = Self {
-            files: files.into_iter().map(|file| (file, None)).collect(),
-            during: false,
-        };
-        sources.look(since);
-        sources
-    }
-
-    /// Takes the sources as they are now, after a build that started at `since`. A date ahead of the
-    /// clock, as an archive or another machine may give, says nothing of when a source changed: it
-    /// would have it built again for ever.
-    fn look(&mut self, since: SystemTime) {
-        let now = SystemTime::now();
-        self.during = false;
-        for (file, seen) in &mut self.files {
-            *seen = Self::seen(file);
-            self.during |= seen.is_some_and(|(modified, _)| modified > since && modified <= now);
-        }
-    }
-
-    /// Whether a source changed since the build started; a source that is gone is not counted, so
-    /// that a build that fails for it is not run again until another source changes.
-    fn changed(&self) -> bool {
-        self.during
-            || self.files.iter().any(|(file, seen)| {
-                let now = Self::seen(file);
-                now.is_some() && now != *seen
-            })
-    }
-
-    /// The date and the size of `file`.
-    fn seen(file: &Path) -> Option<(SystemTime, u64)> {
-        let metadata = fs::metadata(file).ok()?;
-        Some((metadata.modified().ok()?, metadata.len()))
-    }
-}
-
-/// The files that the file of dependencies `text` lists after each target, `target: a b c`, in
-/// make's notation, a space in a path written `\ `: a target's colon is followed by a space, where
-/// a drive's on Windows is not.
-fn listed(text: &str) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for line in text.lines().filter(|line| !line.starts_with('#')) {
-        let Some((_, list)) = line.split_once(": ") else {
-            continue;
-        };
-        let mut file = String::new();
-        let mut characters = list.chars().peekable();
-        while let Some(character) = characters.next() {
-            match character {
-                '\\' if characters.peek() == Some(&' ') => {
-                    file.push(' ');
-                    characters.next();
-                }
-                ' ' => {
-                    if !file.is_empty() {
-                        files.push(PathBuf::from(std::mem::take(&mut file)));
-                    }
-                }
-                character => file.push(character),
-            }
-        }
-        if !file.is_empty() {
-            files.push(PathBuf::from(file));
-        }
-    }
-    files
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1227,45 +1061,6 @@ mod tests {
         );
     }
 
-    /// A driver or a library may write to the game's standard error what is not text, or without end:
-    /// the console goes on, and the game never waits for a pipe that nobody reads.
-    #[test]
-    fn a_program_s_lines_go_on_past_one_that_is_no_text_or_too_long() {
-        let long = vec![b'x'; 3 * LINE_MOST as usize];
-        let written = [b"one\r\n\xff!\n\n".as_slice(), &long, b"\nthree\nlast"].concat();
-        let lines: Vec<String> = lines_of(&written[..]).collect();
-        let cut = "x".repeat(LINE_MOST as usize);
-        assert_eq!(lines, ["one", "\u{fffd}!", "", &cut, "three", "last"]);
-    }
-
-    #[test]
-    fn a_log_that_no_frame_takes_keeps_its_last_lines_and_says_how_many_it_left_out() {
-        let mut log = Log::default();
-        assert!(!log.keep(Vec::new()));
-        assert!(log.keep(vec!["0".to_owned()]), "the first is told of");
-        assert!(!log.keep(vec!["1".to_owned()]), "once");
-        assert_eq!(log.take(), ["0", "1"]);
-        assert!(log.take().is_empty());
-        assert!(
-            log.keep(
-                (0..CONSOLE_LINES + 7)
-                    .map(|line| line.to_string())
-                    .collect()
-            )
-        );
-        let lines = log.take();
-        assert_eq!(lines.len(), CONSOLE_LINES + 1);
-        assert!(lines[0].starts_with("(7 lines left out"), "{}", lines[0]);
-        assert_eq!(lines[1], "7");
-        // Long lines, as many as their bytes let, and the last whatever its length.
-        let long = "x".repeat(Log::MOST / 2);
-        log.keep(vec![long.clone(), long.clone(), long]);
-        assert_eq!(log.take().len(), 3);
-        log.keep(vec!["y".repeat(2 * Log::MOST)]);
-        assert_eq!(log.take().len(), 1);
-        assert_eq!((log.bytes, log.left_out), (0, 0));
-    }
-
     #[test]
     fn what_a_start_or_a_build_before_tells_is_dropped() {
         let time = GameTime {
@@ -1288,30 +1083,6 @@ mod tests {
         assert!(!built(3).current(1, None), "a build already seen to end");
         assert!(Input::Gone.current(5, None));
         assert!(Input::Control(Control::Stop).current(5, None));
-    }
-
-    #[test]
-    fn the_files_of_dependencies_are_read_as_cargo_writes_them() {
-        let text = "/w/target/debug/world: /w/examples/world.rs /w/crates/a\\ b/src/lib.rs \
-                    /w/README.md\n";
-        assert_eq!(
-            listed(text),
-            [
-                PathBuf::from("/w/examples/world.rs"),
-                PathBuf::from("/w/crates/a b/src/lib.rs"),
-                PathBuf::from("/w/README.md"),
-            ]
-        );
-        // Windows: a drive's colon, and backslashes that separate the parts of a path.
-        let text = "C:\\w\\target\\debug\\game.exe: C:\\w\\src\\main.rs C:\\w\\my\\ game\\lib.rs\n";
-        assert_eq!(
-            listed(text),
-            [
-                PathBuf::from("C:\\w\\src\\main.rs"),
-                PathBuf::from("C:\\w\\my game\\lib.rs"),
-            ]
-        );
-        assert!(listed("# env-dep:A=1\n").is_empty());
     }
 
     #[test]
@@ -1353,60 +1124,5 @@ mod tests {
             None
         );
         assert_eq!(executable("not a message"), None);
-    }
-
-    #[test]
-    fn a_source_changed_after_the_build_started_is_seen() {
-        let directory =
-            std::env::temp_dir().join(format!("slime-editor-sources-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&directory);
-        fs::create_dir_all(&directory).expect("a directory of the test's own");
-        let source = directory.join("main.rs");
-        fs::write(&source, "fn main() {}\n").expect("written");
-        let program = directory.join("game");
-        let gone = directory.join("gone.rs");
-        fs::write(
-            program.with_extension("d"),
-            format!(
-                "{}: {} {}\n",
-                program.display(),
-                source.display(),
-                gone.display()
-            ),
-        )
-        .expect("written");
-        let later = SystemTime::now() + Duration::from_secs(60);
-        let mut sources = Sources::of(&program, later);
-        let files: Vec<&PathBuf> = sources.files.iter().map(|(file, _)| file).collect();
-        assert_eq!(files, [&source, &gone]);
-        assert!(
-            !sources.changed(),
-            "nothing changed since; a source gone not counted"
-        );
-        // Dated ahead of the clock: built again once, not for ever.
-        let ahead = |by: u64| {
-            let file = fs::File::options().write(true).open(&source);
-            let date = SystemTime::now() + Duration::from_secs(by);
-            file.and_then(|file| file.set_modified(date))
-                .expect("dated");
-        };
-        ahead(3600);
-        assert!(sources.changed());
-        sources.look(SystemTime::now());
-        assert!(!sources.changed(), "built since");
-        ahead(7200);
-        assert!(sources.changed());
-        fs::write(&source, "fn main() {}\n").expect("written");
-        fs::write(&gone, "").expect("back");
-        sources.look(later);
-        fs::remove_file(&gone).expect("gone again");
-        assert!(!sources.changed());
-        assert!(Sources::of(&program, SystemTime::UNIX_EPOCH).changed());
-        assert!(
-            Sources::of(&directory.join("other"), later)
-                .files
-                .is_empty()
-        );
-        let _ = fs::remove_dir_all(&directory);
     }
 }
