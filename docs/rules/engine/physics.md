@@ -16,7 +16,7 @@ M7.5a, and enters games with [M7.8](../../plan/m7.8.md).
 - **`slime-physics` holds it,** on the engine's mathematics and its [pool of tasks](tasks.md) alone: it knows neither the world, nor the
   renderer. A server and a test run it.
 - **Positions are in double precision, and [the bits the same on every system](tasks.md#the-same-bits-on-every-system),** on one
-  thread as on sixteen. One floor of processor on x86-64, which M7.5a names.
+  thread as on sixteen. [One floor of processor](tiers.md#not-built-yet) on `x86-64`.
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **Its state can be copied, put back and run on to the same bits,** contacts included. No file holds that state.
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))

@@ -1,10 +1,10 @@
-# Hardware tiers and the GPU's floor
+# Hardware tiers, the processor's floor and the GPU's
 
 Concerns: `crates/slime-gfx/src/gpu.rs`, `benches`
 
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
-Which machines the engine is designed and measured for, and what a GPU must offer for a program to start. A *hardware
+Which machines the engine is designed and measured for, and what a processor and a GPU must offer for a program to start. A *hardware
 tier* is a class of machines, with the budgets that a game holds on it. No part of the engine reads a tier yet.
 The floor is in `slime-gfx`, the measures in `slime-benches`.
 
@@ -63,16 +63,23 @@ The floor is in `slime-gfx`, the measures in `slime-benches`.
 
 ## Not built yet
 
+- **On `x86-64`, the processor has AVX2 and FMA (owner, 2026-12-29):** the level `x86-64-v3` of compilers, Intel's Core since 2013 and
+  every Ryzen. The whole engine is compiled for it once the audit [M6d.12](../../plan/m6d.12.md) is done, and a program says so plainly
+  on a processor that lacks it. Refused: the first `x86-64`, of 2003, which every build held to until then, for the 5 % of Steam's
+  machines of November 2026 without FMA, some Pentium and Celeron of 2020 among them. On ARM64, every processor has FMA.
+- **A GPU has *mesh shaders* (owner, 2026-12-29),** which make a mesh's triangles by groups, so that a group out of sight costs little:
+  NVIDIA's from the GTX 16, AMD's from the RX 6000, the Steam Deck's, Intel's Arc. One way of drawing geometry is then written and
+  tested. A GPU without them is refused once [the engine's own backends](gpu-layer.md#not-built-yet) draw: wgpu holds them as
+  experimental. Lavapipe has them, and so has Microsoft's package of WARP; that of CI's Windows machines is to be checked. Refused:
+  an Intel HD 520 of 2015, promised until then for light games; and Stage 9a's measures first, though about one machine of Steam's
+  in six lacks them.
 - **The floor rises for every tier** as [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010) starts: materials in
   a table read by index, textures in arrays, meshes readable as storage buffers, 16-bit floats and subgroups in shaders. It
   is measured on the Steam Deck, on RADV, the driver of AMD's GPUs on Linux, on WARP and on lavapipe.
   ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
-- **A *minimal* tier, for 2D and light games,** below the handheld one, which stays the floor of realistic 3D: hardware of
-  about 2015 that has Vulkan, of the class of an Intel HD 520. The owner's laptop, of that class, is
-  measured on the raised floor before [M7.5d](../../plan/m7.5d.md); the tier's memory
-  and power are then named too, so that anyone can reproduce its budgets.
-  ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md),
-  [ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
+- **A *minimal* tier, for 2D and light games,** below the handheld one, which stays the floor of realistic 3D. Its machine, its
+  memory and its power are named at Stage 9a, among those whose small GPU has mesh shaders.
+  ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
 - **Light games have rates of their own,** judged on their test games: in 2D, 60 frames a second on the minimal tier; in
   stylised 3D, 60 on the handheld one, 120 on the modest one, and 120 at 3840 × 2160 on the high one.
   ([ADR-0372](../../adr/0372-the-figures-of-physics-sound-and-animation-and-of-light-games.md))

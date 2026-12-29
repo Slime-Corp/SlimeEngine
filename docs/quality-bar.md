@@ -18,7 +18,7 @@ Three tiers, each with a reference machine (ADR-0114, ADR-0138); a game picks th
 
 - The resolution shown counts; the resolution drawn is free, the image judged by measure, against the reference path tracer and for its stability (ADR-0215).
 - An enthusiast tier, the class of an RTX 4090, at 3840 × 2160, its top rung path tracing in real time, which shares its code with the reference path tracer (ADR-0216); it comes with the stage that brings path tracing in real time, Stage 9a or Stage 9c.
-- A minimal tier, below the handheld one, for 2D and light games: hardware of about 2015 that has Vulkan, of the class of an Intel HD 520, as the owner's very modest laptop; no renderer on OpenGL (ADR-0216). The handheld tier stays the floor of realistic 3D.
+- A minimal tier, below the handheld one, for 2D and light games, its machine named at Stage 9a, above [the GPU's floor](rules/engine/tiers.md#not-built-yet); no renderer on OpenGL (ADR-0216). The handheld tier stays the floor of realistic 3D.
 - Realistic games offer a mode of performance at 120 frames a second, 8.3 ms, beside the mode of quality above: on the high tier at 3840 × 2160, and on the modest tier at 1920 × 1080 (ADR-0208, ADR-0215).
 - The editor aims at the high tier at 240 frames a second: 4.17 ms a frame. It stays comfortable on the modest tier, its 3D views lightened, its interface never (ADR-0209).
 - Before Stage 7's criteria are judged, runners of CI at the owner's, on the Steam Deck and on a desktop GPU, measure what is measured by hand today (ADR-0207, ADR-0220).
