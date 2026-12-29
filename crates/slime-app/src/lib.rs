@@ -16,6 +16,12 @@ mod host_clock;
 mod interface;
 #[cfg(feature = "development")]
 mod log_lines;
+#[cfg(all(
+    any(target_os = "linux", windows),
+    target_arch = "x86_64",
+    target_feature = "avx2"
+))]
+mod processor;
 mod runs;
 mod signal;
 mod trace;

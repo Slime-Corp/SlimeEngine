@@ -9,8 +9,8 @@ cd "$(dirname "$0")/../../.."
 here=crates/slime-math/reference
 # The programs are run from where they are built.
 unset CARGO_TARGET_DIR
-# Everything for the oldest processor supported (docs/rules/engine/tiers.md), as the engine is to be built: without it, slime-math calls a
-# slow function for each multiply and add in one. A folder of its own, so that the workspace's own build stays.
+# Everything for the oldest processor supported (docs/rules/engine/tiers.md), as the engine is built, whatever the flags of one's own.
+# A folder of its own, so that the workspace's own build stays.
 export RUSTFLAGS="-C target-cpu=x86-64-v3"
 built=target/x86-64-v3
 

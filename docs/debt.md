@@ -775,6 +775,10 @@ names again first, since one of them may have settled it. Once answered, it goes
   The readers of files are not fuzzed, and a crash leaves no report; M6c.Q4 ([ADR-0176](adr/0176-fuzzing-and-crash-reports.md)).
   `slime-app`'s diagnostics log a panic through a hook (`crates/slime-app/src/diagnostics.rs`), and ADR-0176 plans the report as that hook's alone: it would miss crashes that are not panics, and nothing counts the hours of use without a crash that [ADR-0215](adr/0215-the-engine-measured-against-the-market.md) asks; M6c.Q4 takes both ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
   Packages are neither signed nor built reproducibly, until Stage 11 ([ADR-0177](adr/0177-audits-and-releases.md)).
+- **The message on a processor without AVX2 is in the programs that link `slime-app`, and tried by hand** ([the rule](rules/engine/tiers.md#the-processor)).
+  `slime-cook` and `slime-mcp`, tools of whoever builds the engine, which takes such a processor already, hold no check: the system ends them on their first such instruction.
+  No check in CI runs a program on an older processor: `qemu-x86_64 -cpu Nehalem` did on Linux, on 2026-12-29, for a debug build and one for shipping; nothing did on Windows.
+  A game built outside the engine's workspace takes no flag from it: it runs on any `x86-64`, slower, until its own cargo configuration names the processor.
 - **The lock file holds `blocking` at 1.6.2** ([ADR-0185](adr/0185-rest-checked-in-ci.md)).
   1.7.0, the latest release, keeps an idle thread of its pool waking forever, which would wake the editor at rest through AccessKit's adapter.
   `deny.toml` bans 1.7.0 and later.

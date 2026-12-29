@@ -13,7 +13,8 @@ the development, but binding for every contributor, and on the [pages of rules](
 ## Development environment
 
 The engine supports Linux and Windows, both on x86_64
-([ADR-0015](docs/adr/0015-platforms-and-ci.md)); macOS comes later
+([ADR-0015](docs/adr/0015-platforms-and-ci.md)), on a processor with AVX2 and FMA, which building it needs too
+([why](docs/rules/engine/tiers.md#the-processor)); macOS comes later
 ([ADR-0014](docs/adr/0014-amend-roadmap-for-stage-2-and-windows.md)).
 Development happens mostly on Linux, with Nix.
 
@@ -70,7 +71,7 @@ install mold and set `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-a
 cargo keeps apart what it builds with each set of rustc's flags: going from the shell to a build
 without it builds the workspace once more, beside the first. Inside the shell, that variable takes
 the place of a `build.rustflags` of one's own cargo configuration; a `RUSTFLAGS` takes the place
-of both.
+of both, and of the workspace's flag for [the processor](docs/rules/engine/tiers.md#the-processor), which it must then give: `-C target-cpu=x86-64-v3`.
 
 ### On Windows
 

@@ -27,6 +27,8 @@ missing is listed in `docs/debt.md`, the known debt.
   input and the commands queued for it: decides when a frame runs and how much time it represents.
 - Turns the window's keys and mouse buttons into the values of the game's *actions*, by a table that
   the game gives (`Controls`): the simulation never sees a key.
+- Ends the program with a plain message, before `main`, on a processor older than
+  [those it is built for](../../docs/rules/engine/tiers.md#the-processor).
 - Runs with or without a window. Running without one (headless) is a normal configuration, which
   automated tests use. This crate builds the window, the GPU and uwui all the same: a server or a
   tool that must not builds `slime-sim`, and drives a host itself.

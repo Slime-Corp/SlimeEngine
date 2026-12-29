@@ -36,8 +36,8 @@ assert_eq!(place.x, 100_001.0);
   processor gives the same. The rest is made of them, in an order that Rust does not change.
 - **A multiply and an add in one operation** (FMA, `mul_add`), rounded once, is as exactly defined, and used only where the code writes it: in the
   functions, sums of products of vectors and of matrices. Not in the product of two rotations: a turn around x, y or z and its inverse give exactly
-  no rotation. [Every processor supported](../../docs/rules/engine/tiers.md#not-built-yet) has it; built
-  for an older one, as the workspace still is, the crate gives the same bits through a slow function.
+  no rotation. [Every processor supported](../../docs/rules/engine/tiers.md#the-processor) has it; built
+  for an older one, the crate gives the same bits through a slow function.
 - **Four numbers at once.** Products by matrices, of transforms and of rotations use vector instructions of `x86-64`, AVX2 and FMA, where the crate is
   built for them: each does to every number what plain arithmetic does to one, in the same order. Elsewhere, on ARM or an older processor, the same code
   computes the numbers one after the other. This is the crate's only `unsafe` code, all of it in `src/lanes.rs`, and the types keep the size and the
@@ -58,12 +58,7 @@ assert_eq!(place.x, 100_001.0);
 | the tests of `src/lanes.rs` | Each operation on four numbers against the same on each alone, zeros, infinities and what is not a number included | every run |
 | `tests/golden.rs` | The hash of the results, the same on Linux and Windows, in debug and release builds | every run, both builds in CI |
 
-Until the workspace is built for the oldest processor supported, neither CI nor `scripts/check.sh` compiles the vector instructions. After a change of
-`src/lanes.rs`, check them by hand, inside `nix develop`, whose own flags only `RUSTFLAGS` replaces, and the same with `cargo clippy --all-targets`:
-
-```sh
-RUSTFLAGS="-C target-cpu=x86-64-v3" cargo test -p slime-math --target-dir target/x86-64-v3
-```
+`scripts/check.sh` runs them with the vector instructions, as the workspace is built, and once without, for any `x86-64`: no processor of ARM's runs them yet.
 
 `tools/tables.py` computes the constants of the functions from their definitions and writes `src/v1/tables.rs`; `tools/reference.py` writes the
 exact results, and as many more as asked. They need Python alone. No code nor table comes from another library: the methods are known

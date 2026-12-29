@@ -1,5 +1,11 @@
 # Cargo's settings for everyone who builds the workspace, CI included.
 
+# The oldest processor supported (docs/rules/engine/tiers.md): AVX2 and FMA. In a table of its own,
+# whose flags cargo joins to those of `CARGO_TARGET_<triple>_RUSTFLAGS`, which the Nix shell sets;
+# a `RUSTFLAGS` replaces both, and must then name the processor itself.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["-C", "target-cpu=x86-64-v3"]
+
 [registry]
 # A version of a crate published less than three days ago is not chosen when Cargo resolves the
 # dependencies, by `cargo update` or a new dependency; the versions that Cargo.lock holds stay

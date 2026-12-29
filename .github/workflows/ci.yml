@@ -262,13 +262,14 @@ jobs:
     # without the Visual C++ Redistributable (a fresh install, Windows Sandbox). How shipped games
     # link it is decided with their packaging (Stage 9b). The cooker is built the same way, so that
     # it shares the programs' build.
+    # Joined to the flags of `.cargo/config.toml`, which a `RUSTFLAGS` would replace.
     env:
-      RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
-      # Clippy builds nothing that the release build shares; RUSTFLAGS does not change its lints.
+      # Clippy builds nothing that the release build shares; the flags do not change its lints.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # The bits of the engine's mathematics, which the debug build's tests compare in `windows (tests)`.
