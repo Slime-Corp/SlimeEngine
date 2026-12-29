@@ -51,8 +51,9 @@ or closes one of them.
 ## The radar
 
 - **A reading of the radar** is a session of its own that reads what changed outside the project since the last one, judges
-  each change for the engine, and records its verdicts. It changes no code. uwui's repository keeps a radar of its own,
-  which [M6d.10b](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md) plans.
+  each change for the engine, and records its verdicts. It changes no code. One reading serves this repository and uwui's,
+  whose dependencies and platforms are nearly the same: it is recorded here, and what it asks of uwui goes to uwui's plan or debt. Read
+  apart, the same sources would be read twice.
   ([ADR-0323](../../adr/0323-a-radar-of-what-is-new-read-at-each-stages-audit-and-at-most-two-months-apart.md))
 - **When:** at each stage's audit, before the dependencies are updated, and at most two months after the last reading,
   whichever comes first. It ends by writing the next one's date in [`PLAN.md`](../../PLAN.md)'s *Current*.

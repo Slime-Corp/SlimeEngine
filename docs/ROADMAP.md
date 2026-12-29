@@ -123,7 +123,7 @@ the system's notice of files changed.
 before (ADR-0194).
 
 How an application is written, uwui's documents, canvas and host, its desktop host on Linux and Windows, and its core for agents are built. uwui builds and passes its tests without a file
-of the engine's; its repository holds its code, which the engine takes by one exact commit since 2026-12-28. Left: [uwui's Stage 1 planned](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md), and [the audit](plan/m6d.12.md). The rest of macOS waits for uwui's 1.0
+of the engine's; its repository holds its code, which the engine takes by one exact commit since 2026-12-28. [uwui's Stage 1 is planned](https://github.com/Slime-Corp/uwui/blob/main/docs/PLAN.md#stage-1). Left: [the audit](plan/m6d.12.md). The rest of macOS waits for uwui's 1.0
 (ADR-0353). The stage has no release of its own: it is released with 0.7.
 
 **Exit.** uwui's code is in its repository, its CI green on Linux, Windows and macOS and its builds for the web and Android; the engine depends on it, the editor's and the game's

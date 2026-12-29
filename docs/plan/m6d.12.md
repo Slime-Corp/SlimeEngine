@@ -1,6 +1,6 @@
 # M6d.12 — The audit of Stage 6d
 
-After [M6d.10b](https://github.com/Slime-Corp/uwui/blob/main/docs/plan/m6d.10b.md), the last of Stage 6d.
+The last of Stage 6d. Its record is begun: [the audit of 2026-12-29](../audits/2026-12-29-stage-6d.md).
 
 - **Goal.** Both repositories examined in every dimension before Stage 6d closes.
 - **Delivers.** As [ADR-0177](../adr/0177-audits-and-releases.md) decides: its scope, a reviewing agent
