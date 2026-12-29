@@ -396,3 +396,14 @@ fn a_box_turned_reaches_as_far_as_its_farthest_corner() {
         assert!((turn.abs() * half).abs_diff_eq(farthest, NEAR));
     });
 }
+
+#[test]
+fn a_rotation_made_wider_is_still_one() {
+    many(|random| {
+        let narrow = random.rotation().as_quat();
+        let direction = random.vector().as_vec3().normalize();
+        assert!(narrow.as_dquat().is_normalized() && direction.as_dvec3().is_normalized());
+        let turned = narrow.as_dquat() * direction.as_dvec3();
+        assert!(turned.as_vec3().abs_diff_eq(narrow * direction, 1e-6));
+    });
+}

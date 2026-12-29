@@ -55,7 +55,7 @@ ones, each named where it is used.
 
 `reference/`, a workspace apart, holds glam, which no crate of the engine's sees through it: its program times this crate beside glam, on a
 large step of a simulation and on each function and type alone, and `reference/measure.sh` adds the engine's own benchmarks, built on each
-of the two. `reference/glam/` is what builds the engine so: this crate under glam's name.
+of the two. `reference/on-slime-math.sh` runs a cargo command, such as the engine's tests, with this crate in glam's place.
 
 ## Dependencies
 

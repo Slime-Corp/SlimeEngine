@@ -45,7 +45,8 @@ pub trait Real:
     const NEG_INFINITY: Self;
     /// The distance from 1 to the next number.
     const EPSILON: Self;
-    /// How far from 1 the squared length of a vector *of length one* may be: what a few roundings leave.
+    /// How far from 1 the squared length of a vector *of length one* may be: what a few roundings in `f32` leave, in `f64` too, whose
+    /// rotations and directions are often `f32` ones made wider.
     const UNIT_TOLERANCE: Self;
 
     /// The number without its sign.
@@ -150,7 +151,7 @@ macro_rules! real {
 }
 
 real!(f32, 2e-4);
-real!(f64, 1e-9);
+real!(f64, 2e-4);
 
 /// Writes coordinates, or columns, as `[1, 2, 3]`, each with the precision and the width asked.
 pub(crate) fn write_list(
