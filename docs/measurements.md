@@ -7470,3 +7470,73 @@ On the machine while other programs kept it busy, three turns each: orders of si
 | `slime-world`'s, 99 | 0.31 to 0.57 s | 0.31 to 0.64 s |
 
 `slime-math` therefore has no `opt-level` of its own in `[profile.dev.package]`: the engine's crates stay unoptimised.
+
+## M7.5a2, `slime-physics` beside Jolt, Ryzen 7 7800X3D
+
+Commit `ee66d5b8`, on 2026-12-30, with rustc 1.101.0 and GCC 16.2.0, Linux 7.4.0. The program is
+[`crates/slime-physics/reference`](../crates/slime-physics/README.md#beside-jolt), which runs the same scenes on this crate and on Jolt 5.7.0,
+its newest release that day. The machine was quiet: other programs took less than half a core in each run that was kept, a desktop at rest among them.
+
+How to read it:
+
+- Microseconds, usual / worst: the median of a run's steps and their 99th percentile, each the median of three rounds in which the two took turns. *Made* is the first
+  90 steps, in which the heaps fall and settle; *settled*, the 600 that follow, every body kept awake.
+- The *large* world is the trial's: 20,000 bodies, of which 2,000 move, in heaps of five. Boxes alone, where a third of the trial's were balls. The trial
+  had put its walls through its heaps, by mistake: here they stand between.
+- 4 threads are held to 4 cores, 6 to 6; 8 have the processor's 8 cores, 16 its 16 threads.
+- *Double* holds positions as `slime-physics` does and gives the same bits on every machine; *single* gives the same bits too; *usual* is Jolt as it is built unless told
+  otherwise: single precision, bits that follow the machine, and the instruction FMA, which the two others do without and `slime-physics` uses.
+- Neither copy holds what never moves.
+- A limit is given for a Ryzen 7 5800X: 1.1 ms, physics' half of a large step, are 663 µs here, by the trial's ratio of 1.66, the sternest of the calibration's.
+
+The large world:
+
+| Library | Threads | Settled | Made | Copy | Put back |
+|---|---|---|---|---|---|
+| slime-physics | 1 | 1,602 / 1,894 | 1,868 / 2,432 | 10.1 / 14.6 | 10.2 / 14.3 |
+| slime-physics | 4 | 577 / 686 | 680 / 842 | 10.6 / 14.7 | 14.6 / 19.8 |
+| slime-physics | 6 | 442 / 535 | 529 / 730 | 10.6 / 15.2 | 15.0 / 19.5 |
+| slime-physics | 8 | 415 / 533 | 501 / 684 | 10.7 / 15.3 | 15.2 / 19.0 |
+| slime-physics | 16 | 334 / 618 | 448 / 948 | 12.0 / 16.6 | 16.0 / 25.0 |
+| Jolt, double | 1 | 2,022 / 2,384 | 2,396 / 3,685 | 388 / 432 | 485 / 552 |
+| Jolt, double | 4 | 752 / 796 | 800 / 1,080 | 376 / 409 | 494 / 555 |
+| Jolt, double | 6 | 556 / 640 | 575 / 751 | 379 / 444 | 499 / 593 |
+| Jolt, double | 8 | 459 / 507 | 478 / 624 | 375 / 469 | 501 / 703 |
+| Jolt, double | 16 | 338 / 403 | 346 / 460 | 420 / 464 | 553 / 647 |
+| Jolt, single | 1 | 1,988 / 2,234 | 2,459 / 3,649 | 362 / 392 | 480 / 567 |
+| Jolt, single | 4 | 742 / 792 | 790 / 1,062 | 373 / 432 | 489 / 559 |
+| Jolt, single | 8 | 452 / 484 | 468 / 606 | 376 / 465 | 502 / 672 |
+| Jolt, usual | 1 | 1,787 / 2,140 | 2,205 / 3,304 | 361 / 397 | 476 / 561 |
+| Jolt, usual | 4 | 682 / 774 | 726 / 979 | 372 / 445 | 488 / 597 |
+| Jolt, usual | 8 | 425 / 470 | 444 / 604 | 376 / 462 | 498 / 587 |
+
+The other scenes, `slime-physics` above, Jolt in double precision below:
+
+| Scene | When | 1 thread | 4 cores | 6 cores | 8 threads |
+|---|---|---|---|---|---|
+| The same, 1,500 in motion | settled | 1,229 / 1,566<br>1,511 / 1,801 | 453 / 530<br>574 / 606 | 335 / 406<br>425 / 484 | 324 / 416<br>357 / 390 |
+| The same, 1,500 in motion | made | 1,416 / 1,795<br>1,871 / 2,775 | 521 / 685<br>607 / 816 | 400 / 573<br>445 / 573 | 394 / 594<br>368 / 481 |
+| The same, 900 in motion | settled | 773 / 842<br>957 / 1,049 | 283 / 331<br>346 / 370 | 214 / 261<br>259 / 272 | 222 / 287<br>222 / 238 |
+| The same, 900 in motion | made | 819 / 1,063<br>1,045 / 1,613 | 324 / 465<br>361 / 494 | 256 / 369<br>268 / 349 | 265 / 388<br>225 / 299 |
+| 1,000 loose bodies in that world | settled | 870 / 950<br>1,070 / 1,181 | 308 / 360<br>378 / 402 | 233 / 286<br>284 / 299 | 238 / 308<br>240 / 258 |
+| 1,000 loose bodies in that world | made | 919 / 1,194<br>1,165 / 1,798 | 355 / 496<br>396 / 554 | 275 / 404<br>295 / 387 | 284 / 416<br>246 / 313 |
+| 2,000 in one pit, a single heap | settled | 2,188 / 2,941<br>2,277 / 3,020 | 742 / 1,043<br>821 / 937 | 616 / 826<br>597 / 671 | 588 / 871<br>502 / 583 |
+| 2,000 in one pit, a single heap | made | 2,739 / 3,915<br>3,206 / 4,473 | 1,057 / 1,501<br>963 / 1,263 | 843 / 1,248<br>689 / 882 | 838 / 1,559<br>580 / 742 |
+| 2,000 that spin and fall from 300 m, then land | as they land | 583 / 3,422<br>498 / 7,979 | 241 / 1,362<br>303 / 2,168 | 202 / 1,051<br>286 / 1,494 | 236 / 925<br>278 / 1,236 |
+| 2,000 that spin and fall from 300 m, then land | in the air | 511 / 623<br>468 / 561 | 202 / 272<br>297 / 382 | 170 / 238<br>281 / 404 | 176 / 250<br>269 / 383 |
+| 20 on a floor | settled | 21.3 / 24.7<br>19.1 / 23.2 | 21.3 / 27.1<br>24.4 / 30.9 | 21.3 / 25.7<br>26.8 / 34.2 | 21.3 / 25.0<br>27.8 / 35.0 |
+| 20 on a floor | made | 21.4 / 32.3<br>21.6 / 40.0 | 21.5 / 32.3<br>26.6 / 49.7 | 21.5 / 32.3<br>28.9 / 59.6 | 21.4 / 32.3<br>30.2 / 53.0 |
+
+What it says:
+
+- **The budget's three counts pass once settled,** at worst: 900 in motion on four cores take 50 % of the 663 µs, 1,500 on eight threads 63 %, 2,000 on eight threads 80 %. The first two pass as they are made too;
+  2,000 made at once are over by 3 % at worst. On four cores, which no tier asks, 2,000 are over at worst by 3 % settled and 27 % made. A single heap of 2,000 is over at worst on every count of threads.
+- **1,000 loose bodies pass on every core,** 416 µs at worst for 480, where both libraries of the trial were over.
+- **Settled, a step takes a fifth less than Jolt's on one to six cores,** and a tenth less on eight threads, at the same precision and with the same bits everywhere. Beside Jolt as it is usually built, 10 to 15 % less, then 2 %.
+- **Jolt gains more from many threads:** 4.4 times on eight, 3.9 here. On eight threads its worst steps are shorter, and so are its usual ones where fewer bodies move or heaps are made; at sixteen the two are level, Jolt better
+  at worst. In a single great heap it is ahead from six cores on. With 900 or 1,000 bodies, eight threads give nothing over six here.
+- **A copy takes 11 µs, where Jolt's takes 375,** and is put back in 15 µs, for 500.
+- **Bodies in the air** cost 9 % more than Jolt's on one thread, and a third less on eight.
+- **Heaps that lose a box within 10 s,** of 3,200: 10 here, 1 with Jolt.
+
+The two milestones, this one and the boxes that pile before it, took one day: some 4,000 lines of Rust, their unit tests among them, and 1,550 of other tests.

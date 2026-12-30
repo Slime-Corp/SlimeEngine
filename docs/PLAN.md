@@ -6,9 +6,9 @@ What is in progress, then what follows, in order. Each milestone to come has its
 
 ## In progress
 
-[M7.5a](plan/m7.5a.md), the engine's physics: the pool's shared work borrows the caller's data since 2026-12-30. Its first milestone, boxes that pile, is done
-the same day: [`slime-physics`](../crates/slime-physics/README.md). The second, M7.5a2, 2,000 bodies on several cores beside Jolt, is taken
-on the branch `m7.5a2-bodies-on-several-cores`.
+[M7.5a](plan/m7.5a.md), the engine's physics: boxes that pile, then 2,000 of them on every core beside Jolt, are done since 2026-12-30:
+[`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in seven milestones. The first, M7.5a3, balls and capsules, is taken on the branch
+`m7.5a3-balls-and-capsules`.
 
 [M7.4](plan/m7.4.md), the first test game, is framed since 2026-12-30: [a game of its own](rules/engine/test-game-open-world.md), no longer today's forest. Its first part, M7.4a, the game in plain
 blocks, is taken on the branch `m7.4-open-world`.
