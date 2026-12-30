@@ -504,13 +504,10 @@ names again first, since one of them may have settled it. Once answered, it goes
   The rules take the scenes, and the presentation the rest, each by its own watch: changing them together asks the rules to wait for the renderer, which a run without a window does not have.
   It shows for a few frames, while a developer edits.
   Not followed yet.
-- **The dev overlay's panels of the views and of the world are put together twice,** in *Hunna Wood* and in the example `world`.
-  A game that copies the first is the third.
-  Followed at [M7.4](plan/m7.4.md), which writes that game.
-- **The tests that edit every leaf of every component are written twice** (ADR-0085): once in `slime-world` for its components, once in *Hunna Wood* for the game's.
-  They are about fifty lines that choose another value for a leaf.
-  One copy would need a test-support crate, or a feature of `slime-world` that only tests enable; neither is worth it yet.
-  Followed at [M7.4](plan/m7.4.md).
+- **The open world's one line of text wears the tools' look** (`games/open-world/src/line.rs`): its build for shipping holds `slime-look` and its fonts, which a game's should not.
+  Followed at [M7.13](plan/m7.13.md), which draws the game's own interface.
+- ***Hunna Wood* keeps its own copy of two things now written once:** the dev overlay's panels (`slime_devui::WithPanels`), and the test that edits every leaf of every component (`slime_world::testing`).
+  It leaves the repository at [M7.4](plan/m7.4.md), part c, with both.
 - **Rough metals reflect the sky with multiple scattering compensated, the lights without** (ADR-0039, as the Khronos glTF Sample Viewer).
   A white metal of roughness 1 reflects all of a uniform sky.
   Its lights keep glTF's single-scattering BRDF, under which it would reflect 31 % of that sky.
@@ -924,10 +921,6 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   [ADR-0208](adr/0208-the-engines-promises-and-systems.md) promises a simulation that runs in parallel and replays bit for bit, its randomness seeded by the engine.
   Each system written before these rules is one more to change; meanwhile a simulation reads no clock and no randomness of the system ([ADR-0345](adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)).
   Decided by [ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md) and [ADR-0366](adr/0366-the-same-bits-on-every-system-by-default.md); followed at [M7.2b2](plan/m7.2b2.md) for identities, randomness and order, at [M7.6](plan/m7.6.md) for the cores.
-- **No game's rules are built without the window yet.**
-  *Hunna Wood*'s rules lie in one crate with its view, on `slime-app`: they take `slime_app::error_chain` (`games/hunnawood/src/saves.rs`) and `slime_platform::KeyCode`.
-  `slime-sim` runs a simulation without a window, a GPU or uwui; a server of that game, or its replay in CI, would build them all.
-  Followed at [M7.4](plan/m7.4.md).
 - **Entities that an editor deletes one by one walk the world once each.**
   Once a component type may refer to an entity, each deletion that can be undone looks for who refers to it among every entity (`crates/slime-world/src/deletion.rs`): 4,096 of them took 9.9 s in a world of 100,000, on a loaded machine.
   A run's deletions record nothing to undo, and walk nothing (`World::carry_out`). One walk could serve all the deletions of a step of the editor's.
@@ -1040,8 +1033,8 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **A text from the system's clipboard is read whole, whatever its size** (`crates/slime-platform/src/clipboard.rs`).
   arboard gives no way to bound it: another program can have the editor hold as much memory as it offers. Followed as the engine moves onto uwui's layer, which reads the clipboard itself and bounds it.
 - **Programs hold the paths of the machine that built them.**
-  `slime-render` holds the directory of its shaders' sources and *Hunna Wood* that of its cooked data (`crates/slime-render/src/shaders.rs`, `games/hunnawood/src/assets.rs`), both from `CARGO_MANIFEST_DIR`, which the shipping profile's `trim-paths` leaves as it is: a program given to others tells where it was built.
-  Followed at [M7.4](plan/m7.4.md), and before any program is given out.
+  `slime-render` holds the directory of its shaders' sources (`crates/slime-render/src/shaders.rs`), which every program takes with it, from `CARGO_MANIFEST_DIR`, which the shipping profile's `trim-paths` leaves as it is: a program given to others tells where it was built. *Hunna Wood* holds that of its cooked data too, until it leaves.
+  Followed before any program is given out.
 - **A test of the bloom fails on a real graphics card.**
   `light_beyond_the_largest_half_keeps_its_halo` (`crates/slime-render/tests/bloom.rs`) asks for 0.6 % at most and gets 0.7 % on an RX 9070 XT, under Mesa's RADV; it passes on lavapipe, which the checks use. The tolerance or the shader's precision is to find.
   Followed at [Stage 9a](ROADMAP.md#stage-9a--production-renderer--010).
@@ -1050,7 +1043,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   Followed at [M7.6](plan/m7.6.md), part 2.
 - **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session/opening.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
   Followed at [M6c.7](plan/m6c.7.md).
-- ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
+- ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** `games/open-world`, which replaces it at [M7.4](plan/m7.4.md), does neither.
 - **Emptying a parent, and marking scattered values, cost more than they did** (`World::set_parent`, `World::get_mut`): 22 ns a child where it was 6, 21 ns a light where it was 14 ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
   What they do for saves since is the cause, as the code reads; no measure tells its parts apart. No budget holds them, and no frame was seen to suffer.
   Followed at [M7.6](plan/m7.6.md), part 5, which makes identities compact in memory.
@@ -1063,7 +1056,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   Followed at [M6c.7](plan/m6c.7.md) for `footprints`, by whoever changes the others.
 - **Sentences of more than a hundred words** remain in the documentation of public items: 41 on the day of the audit. Whoever changes one cuts it.
 - **Some promises are held by no test**, as mutants made by hand showed; the code keeps them today.
-  That the editor's journal is on the disk before its level is saved (`journal.rs`, `sync_data`); that the scenes a watched game cannot play leave it as it was (`take_assets`, `games/hunnawood/src/simulation.rs`);
+  That the editor's journal is on the disk before its level is saved (`journal.rs`, `sync_data`); that the scenes a watched game cannot play leave it as it was, in *Hunna Wood* alone (`take_assets`, `games/hunnawood/src/simulation.rs`);
   the ID of the default material, on which references rest (`crates/slime-cook/src/ids.rs`); that a link to nothing is not written over (`aside.rs` of `slime-files`, `upgrade.rs` of `slime-cook`).
-  The first is followed at [M6c.Q4](plan/m6c.q4.md), the second at [M7.4](plan/m7.4.md), the others by whoever changes these files.
+  The first is followed at [M6c.Q4](plan/m6c.q4.md), the second leaves with that game at [M7.4](plan/m7.4.md), the others by whoever changes these files.
 - **No tool finds a line that could be dropped without a test failing.** `cargo-mutants` changes operators and bodies, never drops a lone statement: the calls that force a file to the disk were found by hand. The render crates, `slime-tasks`, `slime-mcp` and `slime-channel` were not tried so. Followed at the next stage's audit.

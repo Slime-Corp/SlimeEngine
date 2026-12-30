@@ -2190,6 +2190,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "open-world"
+version = "0.6.0"
+dependencies = [
+ "open-world-rules",
+ "slime-app",
+ "slime-assets",
+ "slime-color",
+ "slime-devui",
+ "slime-gfx",
+ "slime-look",
+ "slime-math",
+ "slime-platform",
+ "slime-presentation",
+ "slime-render",
+ "slime-world",
+]
+
+[[package]]
+name = "open-world-editor"
+version = "0.6.0"
+dependencies = [
+ "open-world",
+ "open-world-rules",
+ "slime-editor",
+]
+
+[[package]]
+name = "open-world-rules"
+version = "0.6.0"
+dependencies = [
+ "slime-assets",
+ "slime-cook",
+ "slime-files",
+ "slime-math",
+ "slime-reflect",
+ "slime-serialize",
+ "slime-sim",
+ "slime-world",
+ "thiserror 2.0.24",
+ "tracing",
+]
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"

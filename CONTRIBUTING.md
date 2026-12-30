@@ -129,6 +129,10 @@ cargo build --profile shipping -p hunnawood --no-default-features  # the game bu
 cargo run --example editor -- --level <a copy of a level> --journal <file>  # the editor's window on the examples' yard (ADR-0135, ADR-0156); --headless without a window
 cargo run --example editor -- --journal <file> --output <file.png>  # the editor's window drawn into an image, without a window
 cargo run -p hunnawood-editor -- --level <a copy of the zone> --journal <file>  # the game's editor on its zone, Play building and running `hunnawood` (games/hunnawood-editor/README.md)
+scripts/fetch-assets.sh --game open-world                 # fetch the test game's pieces (games/open-world/README.md)
+blender --background --factory-startup --python games/open-world/place/build_pieces.py  # rebuild them (same README)
+cargo run -p open-world -- --new --save <file>            # play the test game, once cooked (same README)
+cargo run -p open-world-editor -- --level <a copy of the place> --journal <file>  # its editor (games/open-world-editor/README.md)
 cargo run --example text -- --output <file.png>           # the interface's text in several writing systems, rasterized by the CPU (ADR-0136)
 cargo run --example interface -- --output <file.png>      # an interface built as a tree of elements, styled by a theme: text, boxes, images, a view (ADR-0140, ADR-0141)
 cargo run --example widgets -- --output <file.png>        # the widgets of a panel in the editor's look: check boxes, sliders, sections, tabs, two panels, scroll bars (ADR-0148), menus, a list to choose from, tooltips, a floating panel (ADR-0150), rich fields, notifications, the palette of commands (ADR-0151), a color well (ADR-0152)

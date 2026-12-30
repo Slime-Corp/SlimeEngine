@@ -1,18 +1,29 @@
 #!/usr/bin/env bash
-# Fetches the source assets of Hunna Wood that games/hunnawood/assets/sources.tsv lists
-# (docs/adr/0070-the-sample-games-source-assets.md) into games/hunnawood/assets/: each file from
-# its mirror, or from where it was published if the mirror fails, checked against its SHA-256.
-# A file already there with the right SHA-256 is not downloaded again. With PREFIX arguments, only
-# the files whose path starts with one of them are fetched, for example:
-#   scripts/fetch-assets.sh              # everything, the sources of the zone's Blender script too
-#   scripts/fetch-assets.sh zone/        # what the cooker cooks
+# Fetches the source assets of a game of the workspace that its assets/sources.tsv lists
+# (docs/rules/engine/cooking.md) into its assets/: each file from its mirror, or from where it was
+# published if the mirror fails, checked against its SHA-256. A file already there with the right
+# SHA-256 is not downloaded again. The game is Hunna Wood, games/hunnawood, unless `--game` names
+# another folder of games/. With PREFIX arguments, only the files whose path starts with one of them
+# are fetched, for example:
+#   scripts/fetch-assets.sh                     # everything, the sources of the zone's Blender script too
+#   scripts/fetch-assets.sh zone/               # what the cooker cooks
+#   scripts/fetch-assets.sh --game open-world   # the pieces of the open world's place
 # Before fetching anything, it checks the whole list, and refuses an asset under another licence
 # than CC0-1.0. It needs curl and sha256sum, which Git for Windows provides too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-assets=games/hunnawood/assets
+game=hunnawood
+if [[ ${1:-} == --game ]]; then
+  game=${2:?--game needs the name of a folder of games/}
+  shift 2
+fi
+assets=games/$game/assets
 list=$assets/sources.tsv
+[[ -f $list ]] || {
+  echo "$list does not exist: no source asset of $game is listed" >&2
+  exit 1
+}
 
 fail() {
   echo "$list:$1: $2" >&2

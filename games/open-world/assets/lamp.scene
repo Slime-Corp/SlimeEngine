@@ -1,0 +1,54 @@
+# A lamp on a mast, its arm towards +x: it burns at night, while the station has power.
+
+layout = 2
+
+[assets]
+lamp_bulb_lit = { id = "3c89cc5e-2900-423e-80c7-5f1963dd1e7a", path = "pieces/lamp_bulb_lit.glb" }
+lamp_bulb_out = { id = "80315179-7bb2-4ce6-8342-3318f5a79351", path = "pieces/lamp_bulb_out.glb" }
+lamp_head = { id = "2cb17b77-f87d-4d14-981b-abbc5806bf50", path = "pieces/lamp_head.glb" }
+lamp_mast = { id = "1e79d229-5c6f-4888-83f1-a0022f9bde38", path = "pieces/lamp_mast.glb" }
+
+[entities.mast]
+prefab = "lamp_mast"
+
+[entities.mast.added."."]
+"open_world::Collider" = { Cylinder = { radius = 0.1, height = 6.5 } }
+
+[entities.head]
+prefab = "lamp_head"
+
+[entities.head.changed.".".Transform]
+translation = { x = 1.4, y = 6.43, z = 0.0 }
+
+[entities.lit]
+prefab = "lamp_bulb_lit"
+
+[entities.lit.changed.".".Transform]
+translation = { x = 1.4, y = 6.43, z = 0.0 }
+
+[entities.lit.added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities.out]
+prefab = "lamp_bulb_out"
+
+[entities.out.changed.".".Transform]
+translation = { x = 1.4, y = 6.43, z = 0.0 }
+
+[entities.out.added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities.light.components.Transform]
+translation = { x = 1.4, y = 6.23, z = 0.0 }
+rotation = { x = -0.7071068, y = 0.0, z = 0.0, w = 0.7071068 }
+
+[entities.light.components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities.light.components.Light.Spot]
+color = { r = 1.0, g = 0.72, b = 0.42, a = 1.0 }
+intensity = 450.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = true

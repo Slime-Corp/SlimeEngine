@@ -1,0 +1,10 @@
+# The person that the player plays, a plain figure whose front is +z. Where the place puts it is where a
+# run starts, and where it looks is where the player does.
+
+layout = 2
+
+[assets]
+person = { id = "c1a35d36-3afe-4a7b-8305-70e0eb2ff7aa", path = "pieces/person.glb" }
+
+[entities.body]
+prefab = "person"

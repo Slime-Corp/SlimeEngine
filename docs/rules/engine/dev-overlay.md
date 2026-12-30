@@ -10,7 +10,7 @@ and `scene`.
 
 - **It is a tool, in development builds only.** A game takes `slime-devui` behind its feature `development`, as the
   [development channel](engine-channel.md). Its build for shipping holds neither the panel that edits the world, nor the editor's
-  look and fonts that the overlay wears: `scripts/check.sh` checks it on *Hunna Wood*. Statistics for players belong to the
+  look and fonts that the overlay wears, but for [one line of the open world's](../../debt.md): `scripts/check.sh` checks it on *Hunna Wood*. Statistics for players belong to the
   game's own interface. ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md))
 - **A program that shows a world gets every panel by one line,** `WithPanels` around its own [`Show`](presentation.md): the panels,
   their keys and what they change are written once. *Hunna Wood* keeps a copy of its own until it leaves.

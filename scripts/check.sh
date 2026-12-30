@@ -150,6 +150,7 @@ if runs lint; then
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p open-world --no-default-features --all-targets -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
@@ -167,6 +168,7 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test answer --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test compositor --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p open-world --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
     step "The constants of slime-math are those that its script computes"
     python3 crates/slime-math/tools/tables.py --check
@@ -221,6 +223,14 @@ if runs lint || [ "$part" = --fast ]; then
         done
         grep -q -F "\`$crate\`" LICENSE.md || {
             echo "LICENSE.md does not name $crate among the crates under MIT OR Apache-2.0"
+            exit 1
+        }
+    done
+    # A test game under MIT-0 holds that licence's text, which goes with its code wherever it is copied.
+    for manifest in games/*/Cargo.toml; do
+        grep -q '^license = "MIT-0"$' "$manifest" || continue
+        [ -f "$(dirname "$manifest")/LICENSE-MIT-0" ] || {
+            echo "$(dirname "$manifest") is under MIT-0 but holds no LICENSE-MIT-0"
             exit 1
         }
     done
@@ -365,6 +375,25 @@ if runs lint || [ "$part" = --fast ]; then
     if grep -E "^($window_and_gpu|uwui[a-z-]*|slime-(gfx|platform|render|app)) " \
         <<< "$data_dependencies"$'\n'"$simulation_dependencies"; then
         echo "the engine's data layer or the simulation's host depends on the crates above: they build without the GPU, the window or uwui"
+        exit 1
+    fi
+
+    step "The rules of the open-world test game build without a window, the GPU, sound or uwui (docs/rules/engine/test-game-open-world.md)"
+    # What a server, a replay or a test of the game builds. Its program holds a window, the GPU and uwui,
+    # so the search must find them there, or it would pass on any crate. No crate of the engine plays
+    # sound yet: the names of the usual ones stand for it until then.
+    not_in_rules="^($window_and_gpu|uwui[a-z-]*|cpal|rodio|kira|alsa(-sys)?|coreaudio[a-z-]*|slime-(gfx|platform|render|world-render|presentation|app|devui|look|channel|audio|sound)) "
+    program_dependencies=$(cargo tree --locked -p open-world -e normal,build --target all --all-features --prefix none)
+    found_in_program=$(grep -E "$not_in_rules" <<< "$program_dependencies" || true)
+    for held in winit wgpu uwui; do
+        grep -q "^$held " <<< "$found_in_program" || {
+            echo "the search does not find $held in the game's program: it would pass on any rules"
+            exit 1
+        }
+    done
+    rules_dependencies=$(cargo tree --locked -p open-world-rules -e normal,build --target all --all-features --prefix none)
+    if grep -E "$not_in_rules" <<< "$rules_dependencies"; then
+        echo "the rules of open-world depend on the crates above: they build without a window, the GPU, sound or uwui"
         exit 1
     fi
 
@@ -656,6 +685,11 @@ if runs game; then
     env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$runtime" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test edit_zone
 
+    step "The open world's pieces, fetched, checked and cooked"
+    scripts/fetch-assets.sh --game open-world
+    cargo run --locked -p slime-cook -- check games/open-world/assets
+    cargo run --locked --release -p slime-cook -- cook games/open-world/assets target/cooked/open-world
+
     step "The benchmarks' counters and ratios, on lavapipe (ADR-0186)"
     # Each scenario that gives counters runs once, its ratios of times in whole series, and its
     # counters must equal those that benches/counters.txt records; the zone's apart, which only
@@ -692,6 +726,28 @@ if runs game; then
         { cat "$runtime/yuna_game.log"; exit 1; }
     grep -q "the run resumes from" "$runtime/resumed.log" ||
         { echo "the game did not resume the run of its save"; exit 1; }
+    # The open world: a new run by night, whose device is lost after its first frame of the place, saved as
+    # it stops; that run resumed; a new one by day. Then its editor, on a copy of the place, with a
+    # journal of its own.
+    open_world() {
+        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+            VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+            timeout -k 10 300 cargo run --locked -p open-world -- --save "$runtime/open-world.toml" "$@" 2>&1 |
+            tee "$runtime/open-world.log" ||
+            { cat "$runtime/yuna_game.log"; exit 1; }
+    }
+    cargo build --locked -p open-world -p open-world-editor
+    open_world --new --frames 2 --lose-device-at 1
+    open_world --frames 1
+    grep -q "the run resumes from" "$runtime/open-world.log" ||
+        { echo "the open world did not resume its run"; exit 1; }
+    open_world --new --day --frames 1
+    cp games/open-world/assets/place.scene games/open-world/assets/place.scene.meta "$runtime/"
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+        WAYLAND_DISPLAY="$yuna_game" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 300 cargo run --locked -p open-world-editor -- --level "$runtime/place.scene" \
+        --journal "$runtime/place.journal" --frames 3 ||
+        { cat "$runtime/yuna_game.log"; exit 1; }
     # And driven by an agent's session through the MCP server, which starts it with a token and
     # connects to its development channel: pauses it, draws its view without shadows, steps it,
     # reads and changes the hero, walks it with a scripted key, saves its run and loads it back, uses

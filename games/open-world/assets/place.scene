@@ -1,0 +1,1156 @@
+# The open world's place: a mountain station in an old quarry, beside a pass road, in plain blocks
+# (`docs/rules/engine/test-game-open-world.md`). x goes to the east, z to the south, in metres. The road
+# passes to the west of the yard; it leaves by a gorge at each end, the north one closed by a rockfall, the
+# south one by a gate. The station has no power: the fuse lies by the rockfall.
+#
+# Each piece is a file of `pieces`, which `games/open-world/place/build_pieces.py` makes; this file says where
+# each stands, and is its own source.
+
+layout = 2
+
+[assets]
+bench = { id = "63b5a96d-e43f-4f33-959b-247ab29d3849", path = "pieces/bench.glb" }
+canopy_post = { id = "254639e0-3860-4712-b150-9998d93dfe57", path = "pieces/canopy_post.glb" }
+canopy_roof = { id = "38ef5a63-b599-43df-811e-a082841b65f3", path = "pieces/canopy_roof.glb" }
+car = { id = "65c98cff-ba11-4cd0-a07b-6176e3a133c7", path = "pieces/car.glb" }
+ceiling_lamp = { id = "37c89d9e-1863-4aa6-a152-3a02dd300596", path = "ceiling_lamp.scene" }
+cliff_a = { id = "77ac83e1-bdb4-4298-bbc3-a8736746df4b", path = "pieces/cliff_a.glb" }
+cliff_b = { id = "f1c82b68-12a4-4d63-b519-68133e855971", path = "pieces/cliff_b.glb" }
+cliff_c = { id = "596ad8b2-15e1-400c-b337-c7a2de64519a", path = "pieces/cliff_c.glb" }
+drum = { id = "eb7daeb8-40e2-4acd-b33c-d334fa5bc735", path = "pieces/drum.glb" }
+fallen_rock_a = { id = "df607279-c837-4b99-a397-5fe3815f9073", path = "pieces/fallen_rock_a.glb" }
+fallen_rock_b = { id = "38a9fcbe-d9ab-42df-8be7-c52fa39fe8b5", path = "pieces/fallen_rock_b.glb" }
+fallen_rock_c = { id = "652d5e22-c5bd-4577-a8bb-81cd2e79dad3", path = "pieces/fallen_rock_c.glb" }
+fallen_rock_d = { id = "ce5e8a9b-72ae-44bd-85e0-9812898669a0", path = "pieces/fallen_rock_d.glb" }
+fallen_rock_e = { id = "dfdf5148-0bb1-4c8d-99c7-b1146a57d31d", path = "pieces/fallen_rock_e.glb" }
+fuse = { id = "6f243335-4241-43b8-b8a7-d10f9c182e1b", path = "pieces/fuse.glb" }
+gantry = { id = "82946b10-424d-4543-ae6a-37613dfd362d", path = "gantry.scene" }
+ground = { id = "8a74b9c9-0507-4286-a4d1-c5461a32b21f", path = "pieces/ground.glb" }
+high_cliff_a = { id = "babd8108-ec67-435f-86eb-93991263d132", path = "pieces/high_cliff_a.glb" }
+high_cliff_b = { id = "c54d7b7b-d87e-499f-a065-69a74db41348", path = "pieces/high_cliff_b.glb" }
+lamp = { id = "2386377b-c901-4e13-9a85-08d20dcdc1f9", path = "lamp.scene" }
+panel = { id = "5864d904-fbd3-417f-a63f-92005f1d4a93", path = "panel.scene" }
+person = { id = "0a7c68a5-01c4-4c6c-a378-7544ede5869f", path = "person.scene" }
+pump = { id = "a2910eaa-9064-4e06-8c3d-7fec04b1c8a8", path = "pump.scene" }
+ramp = { id = "f407980a-b3c7-40a4-b477-21057a7a301e", path = "pieces/ramp.glb" }
+road = { id = "3a443a81-2a95-44ea-81ab-0e32121c46c3", path = "pieces/road.glb" }
+road_gate = { id = "b12d97f0-a91b-4ede-a97b-828ebba49476", path = "pieces/road_gate.glb" }
+shelf = { id = "8b7bcb5f-bf22-49b7-82bf-fec040d3cf60", path = "pieces/shelf.glb" }
+tool_crate = { id = "deb254cf-4e19-4480-a08f-c089e65a350e", path = "pieces/tool_crate.glb" }
+workbench = { id = "1c5ab83e-92d5-46dd-8779-b3baba3328c8", path = "pieces/workbench.glb" }
+workshop_beam = { id = "4c161927-e6f1-42fe-82df-37f29728f18d", path = "pieces/workshop_beam.glb" }
+workshop_floor = { id = "dc428ab3-2921-466d-987f-af7d5bf8a982", path = "pieces/workshop_floor.glb" }
+workshop_post = { id = "a2ebf48e-7393-4759-ae0c-02dc85d72ace", path = "pieces/workshop_post.glb" }
+workshop_roof = { id = "4eb334bc-e001-4656-a91e-d316ead7b68a", path = "pieces/workshop_roof.glb" }
+workshop_wall = { id = "c3d9cdde-ff97-4c2a-b010-dd5e03be540f", path = "pieces/workshop_wall.glb" }
+yard = { id = "a627845d-0c63-463d-b2e7-ce532f3dff5b", path = "pieces/yard.glb" }
+
+# The station's state, which the game changes.
+[entities.station.components]
+"open_world::Station" = { time = "Night", power = false, fuse = "Lost" }
+"open_world::Notice" = {}
+
+# The ground that one may walk.
+[entities.bounds.components.Transform]
+translation = { x = 8.0, y = 0.0, z = -14.0 }
+
+[entities.bounds.components]
+"open_world::Bounds" = { half_x = 32.0, half_z = 52.0 }
+
+[entities.sun.components.Transform]
+rotation = { x = -0.3104999, y = 0.2843229, z = 0.0979002, w = 0.9017571 }
+
+[entities.sun.components]
+"open_world::ShownWhen" = "Day"
+
+[entities.sun.components.Light.Directional]
+color = { r = 1.0, g = 0.93, b = 0.82, a = 1.0 }
+illuminance = 60000.0
+casts_shadows = true
+in_sky = true
+
+[entities.moon.components.Transform]
+rotation = { x = -0.3814692, y = -0.1992337, z = -0.0845697, w = 0.8986852 }
+
+[entities.moon.components]
+"open_world::ShownWhen" = "Night"
+
+[entities.moon.components.Light.Directional]
+color = { r = 0.62, g = 0.74, b = 1.0, a = 1.0 }
+illuminance = 0.8
+casts_shadows = true
+in_sky = true
+
+[entities.ground]
+prefab = "ground"
+
+[entities.road]
+prefab = "road"
+
+[entities.yard]
+prefab = "yard"
+
+[entities.yard.changed.".".Transform]
+translation = { x = 9.0, y = 0.0, z = -8.0 }
+
+# The workshop, open to the south.
+[entities."workshop floor"]
+prefab = "workshop_floor"
+
+[entities."workshop floor".changed.".".Transform]
+translation = { x = 17.0, y = 0.0, z = -16.0 }
+
+[entities."workshop post 1"]
+prefab = "workshop_post"
+
+[entities."workshop post 1".changed.".".Transform]
+translation = { x = 10.0, y = 0.0, z = -11.5 }
+
+[entities."workshop post 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.13, half_z = 0.13, height = 5.0 } }
+
+[entities."workshop post 2"]
+prefab = "workshop_post"
+
+[entities."workshop post 2".changed.".".Transform]
+translation = { x = 10.0, y = 0.0, z = -20.5 }
+
+[entities."workshop post 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.13, half_z = 0.13, height = 5.0 } }
+
+[entities."workshop post 3"]
+prefab = "workshop_post"
+
+[entities."workshop post 3".changed.".".Transform]
+translation = { x = 17.0, y = 0.0, z = -11.5 }
+
+[entities."workshop post 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.13, half_z = 0.13, height = 5.0 } }
+
+[entities."workshop post 4"]
+prefab = "workshop_post"
+
+[entities."workshop post 4".changed.".".Transform]
+translation = { x = 17.0, y = 0.0, z = -20.5 }
+
+[entities."workshop post 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.13, half_z = 0.13, height = 5.0 } }
+
+[entities."workshop post 5"]
+prefab = "workshop_post"
+
+[entities."workshop post 5".changed.".".Transform]
+translation = { x = 24.0, y = 0.0, z = -11.5 }
+
+[entities."workshop post 5".added."."]
+"open_world::Collider" = { Box = { half_x = 0.13, half_z = 0.13, height = 5.0 } }
+
+[entities."workshop post 6"]
+prefab = "workshop_post"
+
+[entities."workshop post 6".changed.".".Transform]
+translation = { x = 24.0, y = 0.0, z = -20.5 }
+
+[entities."workshop post 6".added."."]
+"open_world::Collider" = { Box = { half_x = 0.13, half_z = 0.13, height = 5.0 } }
+
+[entities."workshop beam 1"]
+prefab = "workshop_beam"
+
+[entities."workshop beam 1".changed.".".Transform]
+translation = { x = 10.0, y = 5.0, z = -16.0 }
+
+[entities."workshop beam 2"]
+prefab = "workshop_beam"
+
+[entities."workshop beam 2".changed.".".Transform]
+translation = { x = 17.0, y = 5.0, z = -16.0 }
+
+[entities."workshop beam 3"]
+prefab = "workshop_beam"
+
+[entities."workshop beam 3".changed.".".Transform]
+translation = { x = 24.0, y = 5.0, z = -16.0 }
+
+[entities."workshop roof"]
+prefab = "workshop_roof"
+
+[entities."workshop roof".changed.".".Transform]
+translation = { x = 17.0, y = 5.3, z = -16.0 }
+
+[entities."workshop wall"]
+prefab = "workshop_wall"
+
+[entities."workshop wall".changed.".".Transform]
+translation = { x = 17.0, y = 0.0, z = -20.7 }
+
+[entities."workshop wall".added."."]
+"open_world::Collider" = { Box = { half_x = 7.5, half_z = 0.06, height = 3.2 } }
+
+[entities."workshop lamp 1"]
+prefab = "ceiling_lamp"
+
+[entities."workshop lamp 1".changed.".".Transform]
+translation = { x = 13.0, y = 5.3, z = -15.0 }
+
+[entities."workshop lamp 2"]
+prefab = "ceiling_lamp"
+
+[entities."workshop lamp 2".changed.".".Transform]
+translation = { x = 21.0, y = 5.3, z = -15.0 }
+
+[entities.workbench]
+prefab = "workbench"
+
+[entities.workbench.changed.".".Transform]
+translation = { x = 21.5, y = 0.0, z = -20.1 }
+
+[entities.workbench.added."."]
+"open_world::Collider" = { Box = { half_x = 2.0, half_z = 0.4, height = 0.92 } }
+
+[entities.shelf]
+prefab = "shelf"
+
+[entities.shelf.changed.".".Transform]
+translation = { x = 14.5, y = 0.0, z = -20.2 }
+
+[entities.shelf.added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.35, height = 2.0 } }
+
+[entities.panel]
+prefab = "panel"
+
+[entities.panel.changed.".".Transform]
+translation = { x = 11.0, y = 0.0, z = -20.4 }
+
+[entities.gantry]
+prefab = "gantry"
+
+[entities.gantry.changed.".".Transform]
+translation = { x = 30.0, y = 0.0, z = -27.0 }
+
+# The canopy and its pumps, beside the road.
+[entities."canopy roof"]
+prefab = "canopy_roof"
+
+[entities."canopy roof".changed.".".Transform]
+translation = { x = -2.0, y = 4.1, z = -9.0 }
+
+[entities."canopy post 1"]
+prefab = "canopy_post"
+
+[entities."canopy post 1".changed.".".Transform]
+translation = { x = -2.0, y = 0.0, z = -6.0 }
+
+[entities."canopy post 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.18, half_z = 0.18, height = 4.1 } }
+
+[entities."pump 1"]
+prefab = "pump"
+
+[entities."pump 1".changed.".".Transform]
+translation = { x = -2.0, y = 0.0, z = -7.4 }
+
+[entities."canopy lamp 1"]
+prefab = "ceiling_lamp"
+
+[entities."canopy lamp 1".changed.".".Transform]
+translation = { x = -2.9, y = 4.05, z = -6.8 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."canopy post 2"]
+prefab = "canopy_post"
+
+[entities."canopy post 2".changed.".".Transform]
+translation = { x = -2.0, y = 0.0, z = -12.0 }
+
+[entities."canopy post 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.18, half_z = 0.18, height = 4.1 } }
+
+[entities."pump 2"]
+prefab = "pump"
+
+[entities."pump 2".changed.".".Transform]
+translation = { x = -2.0, y = 0.0, z = -13.4 }
+
+[entities."canopy lamp 2"]
+prefab = "ceiling_lamp"
+
+[entities."canopy lamp 2".changed.".".Transform]
+translation = { x = -2.9, y = 4.05, z = -12.8 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."lamp 1"]
+prefab = "lamp"
+
+[entities."lamp 1".changed.".".Transform]
+translation = { x = 5.0, y = 0.0, z = -3.0 }
+
+[entities."lamp 2"]
+prefab = "lamp"
+
+[entities."lamp 2".changed.".".Transform]
+translation = { x = -9.6, y = 0.0, z = -26.0 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+# What stands around.
+[entities.car]
+prefab = "car"
+
+[entities.car.changed.".".Transform]
+translation = { x = 2.6, y = 0.0, z = -6.0 }
+rotation = { x = 0.0, y = 0.2164396, z = 0.0, w = 0.9762960 }
+
+[entities.car.added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 2.25, height = 1.9 } }
+
+[entities.bench]
+prefab = "bench"
+
+[entities.bench.changed.".".Transform]
+translation = { x = 9.0, y = 0.0, z = -1.2 }
+
+[entities.bench.added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.21, height = 0.48 } }
+"open_world::Use" = "Rest"
+
+[entities."drum 1"]
+prefab = "drum"
+
+[entities."drum 1".changed.".".Transform]
+translation = { x = 24.5, y = 0.0, z = -5.5 }
+
+[entities."drum 1".added."."]
+"open_world::Collider" = { Cylinder = { radius = 0.32, height = 0.9 } }
+
+[entities."drum 2"]
+prefab = "drum"
+
+[entities."drum 2".changed.".".Transform]
+translation = { x = 25.3, y = 0.0, z = -6.0 }
+
+[entities."drum 2".added."."]
+"open_world::Collider" = { Cylinder = { radius = 0.32, height = 0.9 } }
+
+[entities."drum 3"]
+prefab = "drum"
+
+[entities."drum 3".changed.".".Transform]
+translation = { x = 24.7, y = 0.0, z = -6.3 }
+
+[entities."drum 3".added."."]
+"open_world::Collider" = { Cylinder = { radius = 0.32, height = 0.9 } }
+
+[entities.ramp]
+prefab = "ramp"
+
+[entities.ramp.changed.".".Transform]
+translation = { x = 37.0, y = 0.0, z = 4.0 }
+
+[entities.ramp.added."."]
+"open_world::Collider" = { Box = { half_x = 3.0, half_z = 12.0, height = 4.0 } }
+
+[entities."tool crate"]
+prefab = "tool_crate"
+
+[entities."tool crate".changed.".".Transform]
+translation = { x = -9.4, y = 0.0, z = -52.3 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."tool crate".added."."]
+"open_world::Collider" = { Box = { half_x = 0.35, half_z = 0.2, height = 0.3 } }
+
+[entities.fuse]
+prefab = "fuse"
+
+[entities.fuse.changed.".".Transform]
+translation = { x = -10.2, y = 0.0, z = -51.8 }
+
+[entities.fuse.added."."]
+"open_world::ShownWhen" = "FuseLost"
+"open_world::Use" = "Fuse"
+
+# The rockfall that closes the gorge to the north.
+[entities."fallen rock 1"]
+prefab = "fallen_rock_b"
+
+[entities."fallen rock 1".changed.".".Transform]
+translation = { x = -12.317, y = 0.0, z = -59.0 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+
+[entities."fallen rock 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.6, half_z = 2.0, height = 2.6 } }
+
+[entities."fallen rock 2"]
+prefab = "fallen_rock_d"
+
+[entities."fallen rock 2".changed.".".Transform]
+translation = { x = -6.952, y = 0.0, z = -61.0 }
+rotation = { x = 0.0, y = -0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."fallen rock 2".added."."]
+"open_world::Collider" = { Box = { half_x = 1.35, half_z = 1.65, height = 2.2 } }
+
+[entities."fallen rock 3"]
+prefab = "fallen_rock_a"
+
+[entities."fallen rock 3".changed.".".Transform]
+translation = { x = -4.742, y = 0.0, z = -59.5 }
+rotation = { x = 0.0, y = 0.3420201, z = 0.0, w = 0.9396926 }
+
+[entities."fallen rock 3".added."."]
+"open_world::Collider" = { Box = { half_x = 1.25, half_z = 1.5, height = 2.0 } }
+
+[entities."fallen rock 4"]
+prefab = "fallen_rock_c"
+
+[entities."fallen rock 4".changed.".".Transform]
+translation = { x = -7.464, y = 0.0, z = -62.5 }
+rotation = { x = 0.0, y = 0.6087614, z = 0.0, w = 0.7933533 }
+
+[entities."fallen rock 4".added."."]
+"open_world::Collider" = { Box = { half_x = 1.05, half_z = 1.25, height = 1.7 } }
+
+[entities."fallen rock 5"]
+prefab = "fallen_rock_d"
+
+[entities."fallen rock 5".changed.".".Transform]
+translation = { x = -0.704, y = 0.0, z = -62.0 }
+rotation = { x = 0.0, y = 0.1305262, z = 0.0, w = 0.9914449 }
+
+[entities."fallen rock 5".added."."]
+"open_world::Collider" = { Box = { half_x = 1.35, half_z = 1.65, height = 2.2 } }
+
+[entities."fallen rock 6"]
+prefab = "fallen_rock_e"
+
+[entities."fallen rock 6".changed.".".Transform]
+translation = { x = -7.91, y = 0.0, z = -57.6 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."fallen rock 6".added."."]
+"open_world::Collider" = { Box = { half_x = 0.55, half_z = 0.65, height = 0.8 } }
+
+[entities."fallen rock 7"]
+prefab = "fallen_rock_a"
+
+[entities."fallen rock 7".changed.".".Transform]
+translation = { x = -11.264, y = 0.0, z = -62.5 }
+rotation = { x = 0.0, y = -0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."fallen rock 7".added."."]
+"open_world::Collider" = { Box = { half_x = 1.25, half_z = 1.5, height = 2.0 } }
+
+# The gate that closes the road to the south.
+[entities.gate]
+prefab = "road_gate"
+
+[entities.gate.changed.".".Transform]
+translation = { x = -15.348, y = 0.0, z = 34.0 }
+rotation = { x = 0.0, y = -0.0859891, z = 0.0, w = 0.9962961 }
+
+[entities.gate.added."."]
+"open_world::Collider" = { Box = { half_x = 4.15, half_z = 0.12, height = 1.3 } }
+
+[entities."gate rock 1"]
+prefab = "fallen_rock_c"
+
+[entities."gate rock 1".changed.".".Transform]
+translation = { x = -20.748, y = 0.0, z = 34.3 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."gate rock 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.05, half_z = 1.25, height = 1.7 } }
+
+[entities."gate rock 2"]
+prefab = "fallen_rock_a"
+
+[entities."gate rock 2".changed.".".Transform]
+translation = { x = -9.848, y = 0.0, z = 34.2 }
+rotation = { x = 0.0, y = -0.1305262, z = 0.0, w = 0.9914449 }
+
+[entities."gate rock 2".added."."]
+"open_world::Collider" = { Box = { half_x = 1.25, half_z = 1.5, height = 2.0 } }
+
+# The quarry's walls, which close the view, from their foot up.
+[entities."cliff 1"]
+prefab = "cliff_a"
+
+[entities."cliff 1".changed.".".Transform]
+translation = { x = 55.0, y = 0.0, z = -18.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cliff 1".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 2"]
+prefab = "cliff_b"
+
+[entities."cliff 2".changed.".".Transform]
+translation = { x = 53.109, y = 0.0, z = -31.76 }
+rotation = { x = 0.0, y = -0.6042364, z = 0.0, w = 0.7968051 }
+
+[entities."cliff 2".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 3"]
+prefab = "cliff_c"
+
+[entities."cliff 3".changed.".".Transform]
+translation = { x = 47.575, y = 0.0, z = -44.499 }
+rotation = { x = 0.0, y = -0.4901102, z = 0.0, w = 0.8716605 }
+
+[entities."cliff 3".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 4"]
+prefab = "cliff_a"
+
+[entities."cliff 4".changed.".".Transform]
+translation = { x = 38.81, y = 0.0, z = -55.273 }
+rotation = { x = 0.0, y = -0.3668542, z = 0.0, w = 0.9302784 }
+
+[entities."cliff 4".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 5"]
+prefab = "cliff_b"
+
+[entities."cliff 5".changed.".".Transform]
+translation = { x = 27.463, y = 0.0, z = -63.282 }
+rotation = { x = 0.0, y = -0.2367644, z = 0.0, w = 0.9715671 }
+
+[entities."cliff 5".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 6"]
+prefab = "cliff_c"
+
+[entities."cliff 6".changed.".".Transform]
+translation = { x = 14.376, y = 0.0, z = -67.933 }
+rotation = { x = 0.0, y = -0.1022641, z = 0.0, w = 0.9947573 }
+
+[entities."cliff 6".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 7"]
+prefab = "cliff_c"
+
+[entities."cliff 7".changed.".".Transform]
+translation = { x = -25.411, y = 0.0, z = -59.665 }
+rotation = { x = 0.0, y = 0.3025146, z = 0.0, w = 0.9531448 }
+
+[entities."cliff 7".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 8"]
+prefab = "cliff_a"
+
+[entities."cliff 8".changed.".".Transform]
+translation = { x = -35.561, y = 0.0, z = -50.185 }
+rotation = { x = 0.0, y = 0.4294834, z = 0.0, w = 0.9030747 }
+
+[entities."cliff 8".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 9"]
+prefab = "cliff_b"
+
+[entities."cliff 9".changed.".".Transform]
+translation = { x = -42.778, y = 0.0, z = -38.318 }
+rotation = { x = 0.0, y = 0.5484519, z = 0.0, w = 0.8361821 }
+
+[entities."cliff 9".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 10"]
+prefab = "cliff_c"
+
+[entities."cliff 10".changed.".".Transform]
+translation = { x = -46.525, y = 0.0, z = -24.944 }
+rotation = { x = 0.0, y = 0.6572037, z = 0.0, w = 0.7537130 }
+
+[entities."cliff 10".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 11"]
+prefab = "cliff_a"
+
+[entities."cliff 11".changed.".".Transform]
+translation = { x = -46.525, y = 0.0, z = -11.056 }
+rotation = { x = 0.0, y = 0.7537130, z = 0.0, w = 0.6572037 }
+
+[entities."cliff 11".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 12"]
+prefab = "cliff_b"
+
+[entities."cliff 12".changed.".".Transform]
+translation = { x = -42.778, y = 0.0, z = 2.318 }
+rotation = { x = 0.0, y = 0.8361821, z = 0.0, w = 0.5484519 }
+
+[entities."cliff 12".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 13"]
+prefab = "cliff_c"
+
+[entities."cliff 13".changed.".".Transform]
+translation = { x = -35.561, y = 0.0, z = 14.185 }
+rotation = { x = 0.0, y = 0.9030747, z = 0.0, w = 0.4294834 }
+
+[entities."cliff 13".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 14"]
+prefab = "cliff_c"
+
+[entities."cliff 14".changed.".".Transform]
+translation = { x = 0.52, y = 0.0, z = 32.881 }
+rotation = { x = 0.0, y = 0.9994170, z = 0.0, w = 0.0341411 }
+
+[entities."cliff 14".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 15"]
+prefab = "cliff_a"
+
+[entities."cliff 15".changed.".".Transform]
+translation = { x = 14.376, y = 0.0, z = 31.933 }
+rotation = { x = 0.0, y = 0.9947573, z = 0.0, w = -0.1022641 }
+
+[entities."cliff 15".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 16"]
+prefab = "cliff_b"
+
+[entities."cliff 16".changed.".".Transform]
+translation = { x = 27.463, y = 0.0, z = 27.282 }
+rotation = { x = 0.0, y = 0.9715671, z = 0.0, w = -0.2367644 }
+
+[entities."cliff 16".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 17"]
+prefab = "cliff_c"
+
+[entities."cliff 17".changed.".".Transform]
+translation = { x = 38.81, y = 0.0, z = 19.273 }
+rotation = { x = 0.0, y = 0.9302784, z = 0.0, w = -0.3668542 }
+
+[entities."cliff 17".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 18"]
+prefab = "cliff_a"
+
+[entities."cliff 18".changed.".".Transform]
+translation = { x = 47.575, y = 0.0, z = 8.499 }
+rotation = { x = 0.0, y = 0.8716605, z = 0.0, w = -0.4901102 }
+
+[entities."cliff 18".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 19"]
+prefab = "cliff_b"
+
+[entities."cliff 19".changed.".".Transform]
+translation = { x = 53.109, y = 0.0, z = -4.24 }
+rotation = { x = 0.0, y = 0.7968051, z = 0.0, w = -0.6042364 }
+
+[entities."cliff 19".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 20"]
+prefab = "cliff_b"
+
+[entities."cliff 20".changed.".".Transform]
+translation = { x = -18.136, y = 0.0, z = -64.053 }
+rotation = { x = 0.0, y = 0.4631066, z = 0.0, w = 0.8863026 }
+
+[entities."cliff 20".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 21"]
+prefab = "cliff_c"
+
+[entities."cliff 21".changed.".".Transform]
+translation = { x = -0.733, y = 0.0, z = -51.947 }
+rotation = { x = 0.0, y = -0.8863026, z = 0.0, w = 0.4631066 }
+
+[entities."cliff 21".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 22"]
+prefab = "cliff_a"
+
+[entities."cliff 22".changed.".".Transform]
+translation = { x = -8.553, y = 0.0, z = -74.835 }
+rotation = { x = 0.0, y = 0.3630875, z = 0.0, w = 0.9317550 }
+
+[entities."cliff 22".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 23"]
+prefab = "cliff_b"
+
+[entities."cliff 23".changed.".".Transform]
+translation = { x = 5.792, y = 0.0, z = -59.225 }
+rotation = { x = 0.0, y = -0.9317550, z = 0.0, w = 0.3630875 }
+
+[entities."cliff 23".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 24"]
+prefab = "cliff_c"
+
+[entities."cliff 24".changed.".".Transform]
+translation = { x = 1.797, y = 0.0, z = -83.123 }
+rotation = { x = 0.0, y = 0.3032799, z = 0.0, w = 0.9529015 }
+
+[entities."cliff 24".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 25"]
+prefab = "cliff_a"
+
+[entities."cliff 25".changed.".".Transform]
+translation = { x = 14.05, y = 0.0, z = -65.823 }
+rotation = { x = 0.0, y = -0.9529015, z = 0.0, w = 0.3032799 }
+
+[entities."cliff 25".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 26"]
+prefab = "cliff_b"
+
+[entities."cliff 26".changed.".".Transform]
+translation = { x = 12.377, y = 0.0, z = -89.951 }
+rotation = { x = 0.0, y = 0.2642006, z = 0.0, w = 0.9644677 }
+
+[entities."cliff 26".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 27"]
+prefab = "cliff_c"
+
+[entities."cliff 27".changed.".".Transform]
+translation = { x = 23.181, y = 0.0, z = -71.71 }
+rotation = { x = 0.0, y = -0.9644677, z = 0.0, w = 0.2642006 }
+
+[entities."cliff 27".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 28"]
+prefab = "cliff_a"
+
+[entities."cliff 28".changed.".".Transform]
+translation = { x = 23.054, y = 0.0, z = -95.85 }
+rotation = { x = 0.0, y = 0.2365475, z = 0.0, w = 0.9716199 }
+
+[entities."cliff 28".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 29"]
+prefab = "cliff_b"
+
+[entities."cliff 29".changed.".".Transform]
+translation = { x = 32.799, y = 0.0, z = -77.023 }
+rotation = { x = 0.0, y = -0.9716199, z = 0.0, w = 0.2365475 }
+
+[entities."cliff 29".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 30"]
+prefab = "cliff_c"
+
+[entities."cliff 30".changed.".".Transform]
+translation = { x = 33.784, y = 0.0, z = -101.106 }
+rotation = { x = 0.0, y = 0.2157998, z = 0.0, w = 0.9764376 }
+
+[entities."cliff 30".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 31"]
+prefab = "cliff_a"
+
+[entities."cliff 31".changed.".".Transform]
+translation = { x = 42.718, y = 0.0, z = -81.88 }
+rotation = { x = 0.0, y = -0.9764376, z = 0.0, w = 0.2157998 }
+
+[entities."cliff 31".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 32"]
+prefab = "cliff_b"
+
+[entities."cliff 32".changed.".".Transform]
+translation = { x = 44.548, y = 0.0, z = -105.884 }
+rotation = { x = 0.0, y = 0.1995501, z = 0.0, w = 0.9798876 }
+
+[entities."cliff 32".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 33"]
+prefab = "cliff_c"
+
+[entities."cliff 33".changed.".".Transform]
+translation = { x = 52.839, y = 0.0, z = -86.373 }
+rotation = { x = 0.0, y = -0.9798876, z = 0.0, w = 0.1995501 }
+
+[entities."cliff 33".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 34"]
+prefab = "cliff_a"
+
+[entities."cliff 34".changed.".".Transform]
+translation = { x = -65.74, y = 0.0, z = 66.519 }
+rotation = { x = 0.0, y = 0.2297529, z = 0.0, w = 0.9732490 }
+
+[entities."cliff 34".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 35"]
+prefab = "cliff_b"
+
+[entities."cliff 35".changed.".".Transform]
+translation = { x = -56.26, y = 0.0, z = 85.481 }
+rotation = { x = 0.0, y = -0.9732490, z = 0.0, w = 0.2297529 }
+
+[entities."cliff 35".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 36"]
+prefab = "cliff_c"
+
+[entities."cliff 36".changed.".".Transform]
+translation = { x = -56.866, y = 0.0, z = 61.832 }
+rotation = { x = 0.0, y = 0.2524354, z = 0.0, w = 0.9676138 }
+
+[entities."cliff 36".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 37"]
+prefab = "cliff_a"
+
+[entities."cliff 37".changed.".".Transform]
+translation = { x = -46.509, y = 0.0, z = 80.33 }
+rotation = { x = 0.0, y = -0.9676138, z = 0.0, w = 0.2524354 }
+
+[entities."cliff 37".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 38"]
+prefab = "cliff_b"
+
+[entities."cliff 38".changed.".".Transform]
+translation = { x = -48.457, y = 0.0, z = 56.796 }
+rotation = { x = 0.0, y = 0.2822318, z = 0.0, w = 0.9593462 }
+
+[entities."cliff 38".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 39"]
+prefab = "cliff_c"
+
+[entities."cliff 39".changed.".".Transform]
+translation = { x = -36.977, y = 0.0, z = 74.618 }
+rotation = { x = 0.0, y = -0.9593462, z = 0.0, w = 0.2822318 }
+
+[entities."cliff 39".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 40"]
+prefab = "cliff_a"
+
+[entities."cliff 40".changed.".".Transform]
+translation = { x = -40.724, y = 0.0, z = 51.364 }
+rotation = { x = 0.0, y = 0.3231553, z = 0.0, w = 0.9463459 }
+
+[entities."cliff 40".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 41"]
+prefab = "cliff_b"
+
+[entities."cliff 41".changed.".".Transform]
+translation = { x = -27.758, y = 0.0, z = 68.136 }
+rotation = { x = 0.0, y = -0.9463459, z = 0.0, w = 0.3231553 }
+
+[entities."cliff 41".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 42"]
+prefab = "cliff_c"
+
+[entities."cliff 42".changed.".".Transform]
+translation = { x = -34.014, y = 0.0, z = 45.523 }
+rotation = { x = 0.0, y = 0.3824597, z = 0.0, w = 0.9239722 }
+
+[entities."cliff 42".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 43"]
+prefab = "cliff_a"
+
+[entities."cliff 43".changed.".".Transform]
+translation = { x = -19.031, y = 0.0, z = 60.521 }
+rotation = { x = 0.0, y = -0.9239722, z = 0.0, w = 0.3824597 }
+
+[entities."cliff 43".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 44"]
+prefab = "cliff_b"
+
+[entities."cliff 44".changed.".".Transform]
+translation = { x = -28.889, y = 0.0, z = 39.391 }
+rotation = { x = 0.0, y = 0.4729934, z = 0.0, w = 0.8810660 }
+
+[entities."cliff 44".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 45"]
+prefab = "cliff_c"
+
+[entities."cliff 45".changed.".".Transform]
+translation = { x = -11.219, y = 0.0, z = 51.105 }
+rotation = { x = 0.0, y = -0.8810660, z = 0.0, w = 0.4729934 }
+
+[entities."cliff 45".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 46"]
+prefab = "cliff_a"
+
+[entities."cliff 46".changed.".".Transform]
+translation = { x = -26.052, y = 0.0, z = 33.371 }
+rotation = { x = 0.0, y = 0.6101005, z = 0.0, w = 0.7923240 }
+
+[entities."cliff 46".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 47"]
+prefab = "cliff_b"
+
+[entities."cliff 47".changed.".".Transform]
+translation = { x = -5.555, y = 0.0, z = 38.789 }
+rotation = { x = 0.0, y = -0.7923240, z = 0.0, w = 0.6101005 }
+
+[entities."cliff 47".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 48"]
+prefab = "cliff_c"
+
+[entities."cliff 48".changed.".".Transform]
+translation = { x = -25.6, y = 0.0, z = 25.445 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cliff 48".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 49"]
+prefab = "cliff_a"
+
+[entities."cliff 49".changed.".".Transform]
+translation = { x = -4.4, y = 0.0, z = 25.445 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cliff 49".added."."]
+"open_world::Collider" = { Box = { half_x = 6.4, half_z = 4.6, height = 8.0 } }
+
+[entities."cliff 50"]
+prefab = "high_cliff_a"
+
+[entities."cliff 50".changed.".".Transform]
+translation = { x = 65.0, y = 0.0, z = -18.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cliff 51"]
+prefab = "high_cliff_b"
+
+[entities."cliff 51".changed.".".Transform]
+translation = { x = 58.013, y = 0.0, z = -46.348 }
+rotation = { x = 0.0, y = -0.5173378, z = 0.0, w = 0.8557813 }
+
+[entities."cliff 52"]
+prefab = "high_cliff_a"
+
+[entities."cliff 52".changed.".".Transform]
+translation = { x = 38.652, y = 0.0, z = -68.202 }
+rotation = { x = 0.0, y = -0.2975031, z = 0.0, w = 0.9547209 }
+
+[entities."cliff 53"]
+prefab = "high_cliff_b"
+
+[entities."cliff 53".changed.".".Transform]
+translation = { x = -41.659, y = 0.0, z = -58.45 }
+rotation = { x = 0.0, y = 0.4104128, z = 0.0, w = 0.9118998 }
+
+[entities."cliff 54"]
+prefab = "high_cliff_a"
+
+[entities."cliff 54".changed.".".Transform]
+translation = { x = -55.227, y = 0.0, z = -32.598 }
+rotation = { x = 0.0, y = 0.6167189, z = 0.0, w = 0.7871835 }
+
+[entities."cliff 55"]
+prefab = "high_cliff_b"
+
+[entities."cliff 55".changed.".".Transform]
+translation = { x = -55.227, y = 0.0, z = -3.402 }
+rotation = { x = 0.0, y = 0.7871835, z = 0.0, w = 0.6167189 }
+
+[entities."cliff 56"]
+prefab = "high_cliff_a"
+
+[entities."cliff 56".changed.".".Transform]
+translation = { x = -41.659, y = 0.0, z = 22.45 }
+rotation = { x = 0.0, y = 0.9118998, z = 0.0, w = 0.4104128 }
+
+[entities."cliff 57"]
+prefab = "high_cliff_a"
+
+[entities."cliff 57".changed.".".Transform]
+translation = { x = 11.353, y = 0.0, z = 42.555 }
+rotation = { x = 0.0, y = 0.9981756, z = 0.0, w = -0.0603785 }
+
+[entities."cliff 58"]
+prefab = "high_cliff_b"
+
+[entities."cliff 58".changed.".".Transform]
+translation = { x = 38.652, y = 0.0, z = 32.202 }
+rotation = { x = 0.0, y = 0.9547209, z = 0.0, w = -0.2975031 }
+
+[entities."cliff 59"]
+prefab = "high_cliff_a"
+
+[entities."cliff 59".changed.".".Transform]
+translation = { x = 58.013, y = 0.0, z = 10.348 }
+rotation = { x = 0.0, y = 0.8557813, z = 0.0, w = -0.5173378 }
+
+[entities."cliff 60"]
+prefab = "high_cliff_a"
+
+[entities."cliff 60".changed.".".Transform]
+translation = { x = 76.964, y = 11.0, z = -30.341 }
+rotation = { x = 0.0, y = -0.6454577, z = 0.0, w = 0.7637960 }
+
+[entities."cliff 61"]
+prefab = "high_cliff_b"
+
+[entities."cliff 61".changed.".".Transform]
+translation = { x = 65.636, y = 11.0, z = -58.951 }
+rotation = { x = 0.0, y = -0.4725508, z = 0.0, w = 0.8813035 }
+
+[entities."cliff 62"]
+prefab = "high_cliff_a"
+
+[entities."cliff 62".changed.".".Transform]
+translation = { x = -15.9, y = 11.0, z = -89.274 }
+rotation = { x = 0.0, y = 0.1357156, z = 0.0, w = 0.9907478 }
+
+[entities."cliff 63"]
+prefab = "high_cliff_b"
+
+[entities."cliff 63".changed.".".Transform]
+translation = { x = -43.169, y = 11.0, z = -75.018 }
+rotation = { x = 0.0, y = 0.3387379, z = 0.0, w = 0.9408808 }
+
+[entities."cliff 64"]
+prefab = "high_cliff_a"
+
+[entities."cliff 64".changed.".".Transform]
+translation = { x = -62.283, y = 11.0, z = -50.903 }
+rotation = { x = 0.0, y = 0.5269558, z = 0.0, w = 0.8498927 }
+
+[entities."cliff 65"]
+prefab = "high_cliff_b"
+
+[entities."cliff 65".changed.".".Transform]
+translation = { x = -69.935, y = 11.0, z = -21.099 }
+rotation = { x = 0.0, y = 0.6921432, z = 0.0, w = 0.7217602 }
+
+[entities."cliff 66"]
+prefab = "high_cliff_a"
+
+[entities."cliff 66".changed.".".Transform]
+translation = { x = -64.803, y = 11.0, z = 9.241 }
+rotation = { x = 0.0, y = 0.8270806, z = 0.0, w = 0.5620834 }
+
+[entities."cliff 67"]
+prefab = "high_cliff_b"
+
+[entities."cliff 67".changed.".".Transform]
+translation = { x = -47.775, y = 11.0, z = 34.871 }
+rotation = { x = 0.0, y = 0.9258706, z = 0.0, w = 0.3778408 }
+
+[entities."cliff 68"]
+prefab = "high_cliff_b"
+
+[entities."cliff 68".changed.".".Transform]
+translation = { x = 8.646, y = 11.0, z = 55.854 }
+rotation = { x = 0.0, y = 0.9995066, z = 0.0, w = -0.0314108 }
+
+[entities."cliff 69"]
+prefab = "high_cliff_a"
+
+[entities."cliff 69".changed.".".Transform]
+translation = { x = 38.284, y = 11.0, z = 47.579 }
+rotation = { x = 0.0, y = 0.9711343, z = 0.0, w = -0.2385335 }
+
+[entities."cliff 70"]
+prefab = "high_cliff_b"
+
+[entities."cliff 70".changed.".".Transform]
+translation = { x = 61.993, y = 11.0, z = 27.965 }
+rotation = { x = 0.0, y = 0.9003188, z = 0.0, w = -0.4352311 }
+
+[entities."cliff 71"]
+prefab = "high_cliff_a"
+
+[entities."cliff 71".changed.".".Transform]
+translation = { x = 75.675, y = 11.0, z = 0.403 }
+rotation = { x = 0.0, y = 0.7901550, z = 0.0, w = -0.6129071 }
+
+[entities."cliff 72"]
+prefab = "high_cliff_a"
+
+[entities."cliff 72".changed.".".Transform]
+translation = { x = -10.826, y = 0.0, z = -80.0 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = 0.8660254 }
+
+[entities."cliff 73"]
+prefab = "high_cliff_a"
+
+[entities."cliff 73".changed.".".Transform]
+translation = { x = -4.696, y = 0.0, z = 58.0 }
+rotation = { x = 0.0, y = -0.8660254, z = 0.0, w = 0.5000000 }
+
+[entities."cliff 74"]
+prefab = "high_cliff_a"
+
+[entities."cliff 74".changed.".".Transform]
+translation = { x = 64.391, y = 0.0, z = -112.0 }
+rotation = { x = 0.0, y = -0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."cliff 75"]
+prefab = "high_cliff_a"
+
+[entities."cliff 75".changed.".".Transform]
+translation = { x = -67.348, y = 0.0, z = 88.0 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = 0.1736482 }
+
+[entities.person]
+prefab = "person"
+
+[entities.person.changed.".".Transform]
+translation = { x = 8.4, y = 0.0, z = -4.0 }
+
+[entities.person.added."."]
+"open_world::Person" = { speed = 3.2, radius = 0.3, height = 1.8, reach = 1.5 }
+"open_world::Look" = { yaw = 0.0 }

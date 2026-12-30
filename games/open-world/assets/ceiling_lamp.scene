@@ -1,0 +1,38 @@
+# A lamp that hangs under a roof, from its origin: it burns at night, while the station has power.
+
+layout = 2
+
+[assets]
+lamp_bulb_lit = { id = "3c89cc5e-2900-423e-80c7-5f1963dd1e7a", path = "pieces/lamp_bulb_lit.glb" }
+lamp_bulb_out = { id = "80315179-7bb2-4ce6-8342-3318f5a79351", path = "pieces/lamp_bulb_out.glb" }
+lamp_head = { id = "2cb17b77-f87d-4d14-981b-abbc5806bf50", path = "pieces/lamp_head.glb" }
+
+[entities.head]
+prefab = "lamp_head"
+
+[entities.lit]
+prefab = "lamp_bulb_lit"
+
+[entities.lit.added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities.out]
+prefab = "lamp_bulb_out"
+
+[entities.out.added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities.light.components.Transform]
+translation = { x = 0.0, y = -0.2, z = 0.0 }
+rotation = { x = -0.7071068, y = 0.0, z = 0.0, w = 0.7071068 }
+
+[entities.light.components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities.light.components.Light.Spot]
+color = { r = 1.0, g = 0.72, b = 0.42, a = 1.0 }
+intensity = 350.0
+range = 14.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = true

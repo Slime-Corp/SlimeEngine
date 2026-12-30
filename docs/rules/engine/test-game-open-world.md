@@ -1,15 +1,25 @@
 # The test game of the realistic open world
 
-Concerns: `games/hunnawood`, `docs/plan/m7.4.md`, `docs/plan/checkpoint-b.md`
+Concerns: `games/open-world`, `games/open-world-rules`, `games/open-world-editor`, `games/hunnawood`, `docs/plan/m7.4.md`, `docs/plan/checkpoint-b.md`
 
-What the first test game is, how its art is made and what judges it. It replaces *Hunna Wood*, the sample game, at [M7.4](../../plan/m7.4.md). Why the engine has
-test games: [What SlimeEngine is for](aims.md#not-built-yet).
+What the first test game is, how its art is made and what judges it. It stands in plain blocks, and replaces *Hunna Wood*, the sample game, at the end of
+[M7.4](../../plan/m7.4.md); until then *Hunna Wood* holds the checks and the measures. Why the engine has test games: [What SlimeEngine is for](aims.md#not-built-yet).
 
-## Not built yet
+## Its code
 
-`games/open-world`, its rules in `games/open-world-rules` and its editor in `games/open-world-editor` come with M7.4. Until then *Hunna Wood* holds the checks and the measures.
+- **Its rules are a crate of their own, `games/open-world-rules` (owner, 2026-12-28),** which builds without a window, a GPU, sound or uwui, so that a server, a replay or a test runs them alone.
+  `scripts/check.sh` refuses such a dependency.
+- **What the renderer tells the rules, as how lit a place is, enters a step as a recorded value,** as the player's inputs do: two machines do not draw the same image, and would play two games.
+  Nothing does yet.
+- **The station's state has one home, the component `Station`.** What depends on it, a lamp that burns, a thing that is used, says so by a component in the scene file: another lamp or another hoist
+  changes no code.
+- **A test plays the real place, step by step, from a seed, and asks the world after each step** (`tests/played.rs`): a game that reaches its end may have broken its rules on the way. The same inputs give the
+  same bits.
+- **A run goes on in a place that changed since its save.** Refused: *Hunna Wood*'s way, which sets such a save aside; while the place is being made, every change would end every run.
+- **Each piece is a file of its own, which the scene file places.** A finished one takes its block's file and keeps its asset ID, so that nothing is placed again. Refused: the place in one mesh, which
+  [the editor](../../plan/m6c.7.md) could not arrange.
 
-### The game
+## The game
 
 - **It is not a copy of *Hunna Wood* (owner, 2026-12-30):** a place thought for the engine, which looks like nothing of that game. Refused: today's forest under another name.
 - **Its place is a mountain station in an old quarry, beside a pass road (owner, 2026-12-30):** a yard, a canopy and its pumps, an open workshop, a gantry with its hoist, ramps. The quarry's
@@ -22,6 +32,10 @@ test games: [What SlimeEngine is for](aims.md#not-built-yet).
   the engine: blocks lifted, the car driven, the road cleared.
 - **An opponent comes with the animations, never before (owner, 2026-12-30),** at [M7.10](../../plan/m7.10.md) at the soonest. Refused: one from the first version, which would glide like a statue; and none at
   all, since no other test game tries realistic fighting.
+
+## Not built yet
+
+The place stands in plain blocks; its art comes with [M7.4](../../plan/m7.4.md).
 
 ### Its art
 
