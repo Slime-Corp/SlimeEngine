@@ -1,0 +1,15 @@
+# Club bar: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+club_bar = { id = "4a38b7db-d644-4e4e-920b-94d2e6c54353", path = "pieces/club_bar.glb" }
+
+[entities.mesh]
+prefab = "club_bar"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.05 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 2.8, half_z = 0.35, height = 1.1 } }

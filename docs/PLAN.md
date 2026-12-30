@@ -10,8 +10,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 [`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in seven milestones. The first, M7.5a3, balls and capsules, is taken on the branch
 `m7.5a3-balls-and-capsules`.
 
-[M7.4](plan/m7.4.md), the first test game, is framed since 2026-12-30: [a game of its own](rules/engine/test-game-open-world.md), no longer today's forest. Its first part, M7.4a, the game in plain
-blocks, is taken on the branch `m7.4-open-world`.
+M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-open-world.md), [`games/open-world`](../games/open-world/README.md), is played in a whole place, whose look the owner accepted. M7.4b,
+[one corner near to a photograph](plan/m7.4.md), is being modelled since that day, outside the repository. **The runtime's and the editor's next milestones wait until the owner finds the whole place finished, not this corner alone, then says which comes first (owner, 2026-12-30).**
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
@@ -32,8 +32,8 @@ Two tracks side by side, a session each:
 - The editor and its tools: [O3](plan/o3.md), the development channel in a windowed run, tested, taken on the branch `o3-windowed-channel`.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
-  2. Beside physics' first steps, what a game needs to receive it: [M7.4](plan/m7.4.md), `games/open-world`, in plain blocks first; [M7.2b2](plan/m7.2b2.md), the same bits
-     on every system, once those blocks are there; [M7.5d1](plan/m7.5d1.md), the surface's layers, which begins with a framing; then the rest of M7.4, the place finished and *Hunna Wood* gone.
+  2. Beside physics' first steps, what a game needs to receive it: [M7.2b2](plan/m7.2b2.md), the same bits
+     on every system, on `games/open-world`; [M7.5d1](plan/m7.5d1.md), the surface's layers, which begins with a framing; then the rest of [M7.4](plan/m7.4.md), the place within budgets of its own and *Hunna Wood* gone.
      Meanwhile the car takes shape in Blender.
   3. Then [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; [M7.6](plan/m7.6.md), the step; [M7.7](plan/m7.7.md), actions and gamepads; [M7.9](plan/m7.9.md),
      cameras; [M7.5b](plan/m7.5b.md), clips; [M7.5d](plan/m7.5d.md), the shader's three layers, a design session; [M7.10](plan/m7.10.md), animation; [M7.5c](plan/m7.5c.md), sound's

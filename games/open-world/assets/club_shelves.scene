@@ -1,0 +1,15 @@
+# Club shelves: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+club_shelves = { id = "b6272b76-f719-4fdc-bd17-1c71b3a21b20", path = "pieces/club_shelves.glb" }
+
+[entities.mesh]
+prefab = "club_shelves"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.18 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 2.7, half_z = 0.18, height = 2.4 } }

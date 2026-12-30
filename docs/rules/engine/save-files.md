@@ -1,6 +1,6 @@
 # A save's file, and what an update keeps
 
-Concerns: `crates/slime-world/src/document.rs`, `games/hunnawood/src/saves.rs`, `crates/slime-files`
+Concerns: `crates/slime-world/src/document.rs`, `games/hunnawood/src/saves.rs`, `games/open-world-rules/src/saves.rs`, `crates/slime-files`
 
 How a save's file is versioned, written and refused, and what an update of a game must never break. It concerns whoever
 changes the format of saves in `slime-world`, or makes a game that saves. What a save holds of a run is in [What a save
@@ -49,6 +49,15 @@ The rules of the sample game, `games/hunnawood`:
   Until the game's first release, it may be made again: when the zone's layout changes, in the commit that changes it.
   ([ADR-0088](../../adr/0088-saving-and-resuming-a-run.md),
   [ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
+
+## The open world's save
+
+`games/open-world` follows the same rules, in a folder of its own, but for three:
+
+- **A save is resumed whatever changed in the place since,** [as it is being made](test-game-open-world.md#its-code).
+- **Its save kept as a fixture,** `games/open-world-rules/fixtures/save.toml`, is resumed and its run finished by a test (`tests/played.rs`). As such a save is resumed whatever changed, it is never made again.
+- **A run that cannot be saved says so on the screen,** and the program ends in an error if that is still so as it stops: a player who
+  reads no log must know.
 
 ## The user's data
 

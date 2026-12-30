@@ -19,13 +19,16 @@ What this notice does not cover:
   made to be copied into games, without conditions
   ([ADR-0219](docs/adr/0219-test-games-in-place-of-hunna-wood.md)). Their assets keep the licences
   that `examples/assets/` records.
+- **The test games**, in `games/open-world`, `games/open-world-rules` and `games/open-world-editor`, are
+  licensed under MIT-0 too, as the file `LICENSE-MIT-0` of each says.
 - **What was published before this notice keeps its licence.** The commits published from
   2026-11-05 up to the commit that adds this notice are under MIT OR Apache-2.0; the releases up to
   `v0.6.0`, and the commits before 2026-11-05, under the Mozilla Public License 2.0. The history of
   the repository holds those terms.
 - **The work of others** keeps its own licence: the dependencies, listed in
   [`docs/dependencies.md`](docs/dependencies.md); the fonts and icons, beside their files; the
-  sample game's assets, in [`games/hunnawood/assets/sources.tsv`](games/hunnawood/assets/sources.tsv).
+  games' assets, in [`games/hunnawood/assets/sources.tsv`](games/hunnawood/assets/sources.tsv) and
+  [`games/open-world/assets/sources.tsv`](games/open-world/assets/sources.tsv).
 - **The engine's logo** has terms of its own: [`docs/logo/README.md`](docs/logo/README.md).
 
 Contributions of code are not accepted before 0.14; from then, under a contributor licence

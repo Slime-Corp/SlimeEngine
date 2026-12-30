@@ -1,0 +1,15 @@
+# Cart fallen: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_cart_fallen = { id = "3f871bac-2362-47c8-8227-5f510df67820", path = "pieces/st_cart_fallen.glb" }
+
+[entities.mesh]
+prefab = "st_cart_fallen"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.3 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.4, half_z = 0.6, height = 0.6 } }

@@ -1,0 +1,33 @@
+# Rear records: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_rear_records = { id = "08ce199c-9a78-47b5-a36e-00a55ae76d78", path = "pieces/st_rear_records.glb" }
+
+[entities.mesh]
+prefab = "st_rear_records"
+
+[entities."body 1".components.Transform]
+translation = { x = -1.12, y = 0.0, z = -13.455 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.75, half_z = 0.4, height = 0.12 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 0.04, y = 0.0, z = -13.635 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.06, half_z = 0.06, height = 1.0 } }
+
+[entities."body 3".components.Transform]
+translation = { x = -0.76, y = 0.0, z = -13.635 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.06, half_z = 0.06, height = 1.0 } }
+
+[entities."body 4".components.Transform]
+translation = { x = 3.04, y = 0.0, z = -13.785 }
+
+[entities."body 4".components]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.45, height = 0.9 } }

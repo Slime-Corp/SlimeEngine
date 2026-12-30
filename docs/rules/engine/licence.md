@@ -38,8 +38,9 @@ in [What SlimeEngine is for](aims.md).
   ([ADR-0270](../../adr/0270-uwuis-desktop-host-on-a-windowing-layer-of-its-own-cut-by-platform-m6d7-cut-in-six.md),
   [ADR-0317](../../adr/0317-m6d7c-cut-in-three-windows-on-windows-sys-its-frames-on-the-displays-vertical-blank-direct3d-12-by-default.md),
   [ADR-0321](../../adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md))
-- **The examples are under MIT-0,** a licence without conditions, since users copy their code into their games. *Hunna Wood*, the
-  sample game in `games/hunnawood`, is not: its code is under the engine's licence, its assets under CC0-1.0.
+- **The examples and the test games are under MIT-0,** a licence without conditions, since users copy their code into their games.
+  Each test game's crate holds its licence file from its creation, as `scripts/check.sh` checks. *Hunna Wood*, the sample game in
+  `games/hunnawood`, is not: its code is under the engine's licence, its assets under CC0-1.0.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 - **The engine's crates are not published on crates.io,** nor are their names kept there: a game takes the engine through git.
   ([ADR-0290](../../adr/0290-uwuis-crate-names-kept-on-crates-io-once-m6d10-names-them.md))
@@ -76,10 +77,9 @@ It takes the notice's place by version 0.14, at [Stage 11](../../ROADMAP.md#stag
   without enough of a person's work in it.
   ([ADR-0214](../../adr/0214-the-engine-under-a-licence-of-its-own-with-a-royalty.md))
 
-### Test games and templates
+### Templates of games
 
-- **Their code is under MIT-0, as the examples'.** Each test game holds its licence file from its creation, `games/open-world` the
-  first, at [M7.4](../../plan/m7.4.md); the templates of games come at Stage 11.
+- **Their code is under MIT-0, as the examples' and the test games'.** They come at Stage 11.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 
 ### With version 0.14

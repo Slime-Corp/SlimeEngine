@@ -5,7 +5,7 @@ code's documentation; each crate's role, dependencies and entry points, in its R
 
 ## Parts
 
-A Rust workspace holds the engine (crates `slime-*`), its tools, and a game, examples and benchmarks that use the engine as any client
+A Rust workspace holds the engine (crates `slime-*`), its tools, and games, examples and benchmarks that use the engine as any client
 would. uwui, the library of user interfaces that all of them draw with, comes from [its own
 repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/engine/following.md). From the bottom up:
 
@@ -37,7 +37,7 @@ Dependencies point one way, down the list above, without a cycle. `cargo tree -p
 `scripts/check.sh lint` holds what matters most:
 
 - No crate depends on uwui's desktop host, `uwui-desktop`, nor on its layer, `uwui-windowing`.
-- The data layer and `slime-sim` build without the GPU, a window or uwui.
+- The data layer, `slime-sim` and the rules of `games/open-world` build without the GPU, a window or uwui.
 - `slime-gfx` alone depends on wgpu, and `slime-platform` alone on winit. `slime-app`'s bridge and the engine's tests alone reach wgpu's
   types, through `slime-gfx`'s door.
 - `slime-platform` and `slime-gfx` do not know each other: a window reaches the GPU as `raw-window-handle`'s traits.

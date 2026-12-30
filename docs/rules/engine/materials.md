@@ -76,7 +76,7 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
   ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md),
   [ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 - **The surface comes first (owner, 2026-12-30),** at [M7.5d1](../../plan/m7.5d1.md): *matters*, materials laid one over another on a surface, as metal, paint, rust and dust, each tiling, with masks that belong to
-  one piece and cost little memory. [The test game](test-game-open-world.md) needs it before its place is dressed. Refused: a set of textures for each piece, about 64 MiB at 4K (computed), of
+  one piece and cost little memory. [The test game](test-game-open-world-art.md) shares its matters between its pieces already, one on each surface, and waits for these layers to give each piece wear of its own. Refused: a set of textures for each piece, about 64 MiB at 4K (computed), of
   which the handheld tier's 4 GB hold 64.
 - **What these layers must allow:** a surface with clear coat, anisotropy, sheen, transmission and thin film; and, from
   every layer, the position at the previous frame, for motion vectors. Stage 9a brings these surfaces.

@@ -41,7 +41,11 @@ it. What each edits, and its limits, are in their rustdoc.
 
 ## Entry points
 
-A presentation makes an `Overlay`, adds its panels, gives the overlay's interface to its host,
+A program that shows a world through `slime-presentation` gives it `WithPanels::new(show)` in the
+place of its own `Show`: the statistics, the views' settings, the speed of game time and the world
+panel, with their keys, in one line. The `world` example and `games/open-world` do.
+
+Any other presentation makes an `Overlay`, adds its panels, gives the overlay's interface to its host,
 builds the panels that are open as it extracts its frame, and draws them after its view:
 
 ```rust,no_run
@@ -125,11 +129,10 @@ impl Presentation for Statistics {
   program sends to its host (`slime_app::Control::send`). The host hands each refusal back
   (`slime_app::Control::refused`), which the program gives the panel with `WorldPanel::refused`.
   The panel keeps the entity selected by its identity too, and finds it again when a load or a hot
-  reload replaced the world. `games/hunnawood` and the `world` example show it on F2.
+  reload replaced the world.
 - `ValueEditor::build(&mut ui, slot, label, &value)`: the editors of a value outside a world, in a
   slot; `ValueEditor::apply(&actions, &mut value)` sets the value as their actions ask, within its
-  fields' ranges. `games/hunnawood`'s overlay, on F1, and the `world` example's panel of the views,
-  on F3, edit their views' settings (`slime_render::ViewSettings`) with it.
+  fields' ranges, as the statistics edit a view's settings (`slime_render::ViewSettings`).
 
 ## Dependencies
 
@@ -139,6 +142,8 @@ impl Presentation for Statistics {
   draws the panels.
 - `slime-render`: the statistics of a frame that the panels show.
 - `slime-gfx`: the GPU and the target drawn over.
+- `slime-presentation`, `slime-platform` and `slime-world-render`: what a game shows of its world,
+  which `WithPanels` lies over, and the keys that pause its time.
 - `slime-world` and `slime-reflect`: the world that the world panel lists, and the reflection it
   edits its components and other values through.
 - `slime-assets` and `slime-color`: the asset IDs and the colors that the world panel shows as

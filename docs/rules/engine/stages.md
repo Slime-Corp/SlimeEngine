@@ -49,14 +49,14 @@ always called "uwui's" here.
 ### The order, up to 0.8
 
 - **The [shader's three layers](materials.md) are designed after physics,** before anything is skinned, but for the surface's (owner, 2026-12-30): its layers of matter
-  come beside physics, at [M7.5d1](../../plan/m7.5d1.md), before [the test game](test-game-open-world.md) is dressed.
+  come beside physics, at [M7.5d1](../../plan/m7.5d1.md), before [the test game](test-game-open-world-art.md)'s pieces wear each in its own way.
   ([ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
 - **Physics comes before the rest of Stage 7 (owner, 2026-12-29):** the engine's mathematics, then [physics written here](physics.md), step by step, and in
   a game as each step allows. Clips, sound, gamepads, cameras, recordings and the trace wait for it; the editor's track does not, nor does what gives games their
   place, below. Refused: physics on a track of its own beside them, which brings 0.8 sooner; and 0.8 without joints.
 - **Beside its first steps, the test game `games/open-world` takes the place of *Hunna Wood*, the sample game (2026-12-29).** It is the first item of Stage 6e,
   which measures the market, and comes before Stage 7's systems: none is written in a game that leaves.
-  [Its rules, in plain blocks](../../plan/m7.4.md), are enough to receive them; *Hunna Wood* leaves once the place is finished (owner, 2026-12-30). After physics, they follow in this order:
+  [Its rules and its place](test-game-open-world.md), there since 2026-12-30, are enough to receive them; *Hunna Wood* leaves once the place is finished (owner, 2026-12-30). After physics, they follow in this order:
   the trace, which shows where time goes; the step on every core, the save's file, copies of a run; named actions and gamepads;
   cameras; animation; sound; then what draws an interface, several players, steering wheels, the comparison with Unreal
   and the audit.

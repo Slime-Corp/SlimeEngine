@@ -1,0 +1,26 @@
+# A vending machine, its front towards +z: it burns while the station has power, by day too.
+
+layout = 2
+
+[assets]
+vending_front_lit = { id = "decb7795-0e83-49cf-bc09-56375317a385", path = "pieces/vending_front_lit.glb" }
+vending_front_out = { id = "d08772a0-1428-47a9-87b5-70ca8471aa7e", path = "pieces/vending_front_out.glb" }
+vending_machine = { id = "2ea3ae6c-08b3-4f4e-b778-0879b8adda4a", path = "pieces/vending_machine.glb" }
+
+[entities.body]
+prefab = "vending_machine"
+
+[entities.body.added."."]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.4, height = 1.85 } }
+
+[entities.lit]
+prefab = "vending_front_lit"
+
+[entities.lit.added."."]
+"open_world::ShownWhen" = "PowerOn"
+
+[entities.out]
+prefab = "vending_front_out"
+
+[entities.out.added."."]
+"open_world::ShownWhen" = "PowerOff"

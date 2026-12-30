@@ -153,6 +153,8 @@ slime-world-render = { path = "crates/slime-world-render" }
 # The sample game's library, which its editor package links (ADR-0110).
 hunnawood = { path = "games/hunnawood" }
 hunnawood-editor = { path = "games/hunnawood-editor" }
+open-world = { path = "games/open-world" }
+open-world-rules = { path = "games/open-world-rules" }
 
 # Debug builds keep the tables that give a backtrace's frames their function, file and line, not the
 # rest of their debug information, which only a debugger reads

@@ -1,0 +1,5182 @@
+# Ledger Street, the day after the storm.
+
+layout = 2
+
+[assets]
+air_post = { id = "7e8a6c26-024d-4ff9-86ed-ab66a6bf505c", path = "pieces/air_post.glb" }
+bench = { id = "63b5a96d-e43f-4f33-959b-247ab29d3849", path = "pieces/bench.glb" }
+bin = { id = "4d917428-94b4-4ec9-a2cb-b1a1cbb873be", path = "pieces/bin.glb" }
+box_stack = { id = "8344e588-9414-4cd9-b620-11c059f56f84", path = "pieces/box_stack.glb" }
+bush_a = { id = "58aeb997-e6fa-4a5d-b017-dcf5e065283f", path = "pieces/bush_a.glb" }
+bush_b = { id = "8d76115b-f7d0-430e-a713-30c1d7f9fbb0", path = "pieces/bush_b.glb" }
+bush_c = { id = "420ba622-b8a6-48ef-b3ff-62a903763171", path = "pieces/bush_c.glb" }
+car_lift = { id = "a0106d0d-e9b5-40dd-9fbe-0c2724ed2b42", path = "pieces/car_lift.glb" }
+cone = { id = "baec5051-76be-4ea0-8ea2-342ee57b2c97", path = "pieces/cone.glb" }
+container = { id = "8bdf2a90-4fda-4a9e-82b0-f95b0e7add20", path = "pieces/container.glb" }
+conveyor = { id = "664593c2-c9f3-45ae-90ad-ce0a01a9773d", path = "pieces/conveyor.glb" }
+drum = { id = "eb7daeb8-40e2-4acd-b33c-d334fa5bc735", path = "pieces/drum.glb" }
+engine_stand = { id = "0969c0ce-cb91-4aac-bb29-96305944369f", path = "pieces/engine_stand.glb" }
+excavator = { id = "876ada0b-c4cd-4853-8ba9-071d8d34dd19", path = "pieces/excavator.glb" }
+fuse = { id = "6f243335-4241-43b8-b8a7-d10f9c182e1b", path = "pieces/fuse.glb" }
+gantry = { id = "82946b10-424d-4543-ae6a-37613dfd362d", path = "gantry.scene" }
+grass_a = { id = "d431f279-eb13-4811-9244-65c626977214", path = "pieces/grass_a.glb" }
+grass_b = { id = "f1a76bd4-7e58-4792-923f-330991b0f046", path = "pieces/grass_b.glb" }
+grass_c = { id = "d4192d37-9b5a-46d0-92fc-93504f989f2c", path = "pieces/grass_c.glb" }
+gravel_heap = { id = "8a6ba813-e250-48c6-8893-cf3a2037915a", path = "pieces/gravel_heap.glb" }
+hopper = { id = "1be6fbae-02e0-4cf7-b1a6-4711b5928805", path = "pieces/hopper.glb" }
+lamp_bulb_lit = { id = "3c89cc5e-2900-423e-80c7-5f1963dd1e7a", path = "pieces/lamp_bulb_lit.glb" }
+lamp_bulb_out = { id = "80315179-7bb2-4ce6-8342-3318f5a79351", path = "pieces/lamp_bulb_out.glb" }
+lamp_head = { id = "2cb17b77-f87d-4d14-981b-abbc5806bf50", path = "pieces/lamp_head.glb" }
+litter_a = { id = "9ace3925-563b-4897-90eb-a705afb7408c", path = "pieces/litter_a.glb" }
+litter_b = { id = "f807d5dd-df0d-4ced-b77f-b3bf5be7a63c", path = "pieces/litter_b.glb" }
+litter_c = { id = "a7406eb7-848c-4977-aeb0-f170954e1f3d", path = "pieces/litter_c.glb" }
+loaded_pallet = { id = "38e12543-abc7-4f55-9083-13962a477223", path = "pieces/loaded_pallet.glb" }
+oil_cans = { id = "28bb6c36-36ef-4580-bce7-977862df50ec", path = "pieces/oil_cans.glb" }
+pallet = { id = "617e6769-cdd7-4a1d-b1fd-f2ba10abb20d", path = "pieces/pallet.glb" }
+person = { id = "0a7c68a5-01c4-4c6c-a378-7544ede5869f", path = "person.scene" }
+phone_post = { id = "5f36a453-b69e-4aad-b4b4-14ce6f69c0fc", path = "pieces/phone_post.glb" }
+picnic_table = { id = "3ac8d7af-d616-4ea7-842c-00abf443aa51", path = "pieces/picnic_table.glb" }
+planter = { id = "1be2751f-5e94-4f4a-ab54-fbcc9e3506f3", path = "pieces/planter.glb" }
+power_wires = { id = "700563e9-6a68-4402-a5cf-6aeb28b8e342", path = "pieces/power_wires.glb" }
+service_wire = { id = "1bcd0ad8-5e36-44db-a9f2-6484080b8d0b", path = "pieces/service_wire.glb" }
+st_ads = { id = "b4937160-8580-43fa-b659-85841a0e0884", path = "pieces/st_ads.glb" }
+st_banner = { id = "6d7f6e04-058a-4c3d-8f90-7ba9e81692eb", path = "pieces/st_banner.glb" }
+st_barrel = { id = "2f41c318-11d6-4b77-be98-5cb4a0c2d7f9", path = "pieces/st_barrel.glb" }
+st_bench_loan = { id = "4da5b4c5-195a-47b7-af51-f3859eeede0c", path = "pieces/st_bench_loan.glb" }
+st_bench_sal = { id = "211df3d8-6a82-4977-8203-8b0716bd6b68", path = "pieces/st_bench_sal.glb" }
+st_billboard = { id = "5b67260c-9de2-480a-9623-ec86856739ca", path = "pieces/st_billboard.glb" }
+st_blade = { id = "86666384-3b4c-4f03-875e-93754f07a3be", path = "pieces/st_blade.glb" }
+st_blade_tubes_lit = { id = "8e6ae351-8a9f-438b-b371-3429e45c9b99", path = "pieces/st_blade_tubes_lit.glb" }
+st_blade_tubes_out = { id = "3251e276-a510-4366-a0ee-e77c69b691ce", path = "pieces/st_blade_tubes_out.glb" }
+st_board_diner = { id = "e6c97eb5-028c-4519-b548-35af20d30665", path = "pieces/st_board_diner.glb" }
+st_board_wings = { id = "7b7b5d8b-ca40-41aa-97c9-16f02ffba26a", path = "pieces/st_board_wings.glb" }
+st_bollard = { id = "96f5ffd4-e152-4fd4-a088-0156f91c2ade", path = "pieces/st_bollard.glb" }
+st_canopy = { id = "08fd693e-bf99-4f98-9b22-68813f4215cb", path = "pieces/st_canopy.glb" }
+st_canopy_tubes_lit = { id = "2a94f542-d7ae-438b-a74e-e95599911c21", path = "pieces/st_canopy_tubes_lit.glb" }
+st_canopy_tubes_out = { id = "802da599-b2e1-43d1-8227-502263e75c8a", path = "pieces/st_canopy_tubes_out.glb" }
+st_car_bus = { id = "bb9ecf22-c218-423b-ba44-6e6977edca13", path = "pieces/st_car_bus.glb" }
+st_car_cover = { id = "15c21aa5-48dd-4a8a-bdda-d96163b1d152", path = "pieces/st_car_cover.glb" }
+st_car_finned = { id = "d575fafe-7e93-4d8b-bfac-ca2966b5a9d5", path = "pieces/st_car_finned.glb" }
+st_car_moving = { id = "c75a56a3-9cc5-4773-b6aa-78eba4e293f2", path = "pieces/st_car_moving.glb" }
+st_car_muscle = { id = "2b295070-1778-48ab-8440-5c7ca4909c45", path = "pieces/st_car_muscle.glb" }
+st_car_muscle_blue = { id = "b3f0d14e-54cb-4c73-a587-ee7ee3ebe0a7", path = "pieces/st_car_muscle_blue.glb" }
+st_car_old = { id = "51fd99f7-6fd8-4e07-9225-0e17c9d01b3b", path = "pieces/st_car_old.glb" }
+st_car_pickup = { id = "f8a5cfa0-11a0-43d1-8353-510734d421c0", path = "pieces/st_car_pickup.glb" }
+st_car_pickup_white = { id = "c13f33e1-17ef-49e9-9b93-c864146d11ff", path = "pieces/st_car_pickup_white.glb" }
+st_car_police = { id = "a7065917-c0bf-40f4-b9f0-319a892457b9", path = "pieces/st_car_police.glb" }
+st_car_power = { id = "eb686177-127a-4c8b-aa5c-40a9fc925ec2", path = "pieces/st_car_power.glb" }
+st_car_sedan = { id = "4fa29992-7903-4113-ac83-1524bafde72e", path = "pieces/st_car_sedan.glb" }
+st_car_suv = { id = "69484e99-c46d-431e-9b36-3d7252ea5510", path = "pieces/st_car_suv.glb" }
+st_car_taxi = { id = "bfe913b3-2351-4587-9e31-b1f7ff0273b2", path = "pieces/st_car_taxi.glb" }
+st_car_van = { id = "fbb74117-46ff-4c4f-8a7d-9d8c4578bb23", path = "pieces/st_car_van.glb" }
+st_car_wagon = { id = "307f489d-30f9-4faa-b157-708321c20882", path = "pieces/st_car_wagon.glb" }
+st_cart = { id = "0d67082f-5641-4285-b848-98582a7e7da7", path = "pieces/st_cart.glb" }
+st_cart_blue = { id = "ca5ec9ad-8b43-4de3-80ae-00083f8b6737", path = "pieces/st_cart_blue.glb" }
+st_cart_fallen = { id = "0e309ffe-cdbf-4ba3-8ae3-3e26cf4a8509", path = "st_cart_fallen.scene" }
+st_cart_green = { id = "511c72f2-7ff8-4e99-a757-b150d282567b", path = "pieces/st_cart_green.glb" }
+st_cart_tipped = { id = "14cfbf70-7c1f-479c-975b-75690e45003a", path = "pieces/st_cart_tipped.glb" }
+st_cash = { id = "5613bac2-e963-408b-8354-c502e75cb081", path = "pieces/st_cash.glb" }
+st_chain_link = { id = "ab33e97d-41a2-4359-aba9-1d3629a99215", path = "pieces/st_chain_link.glb" }
+st_city_downtown_day = { id = "58a089e7-4af8-4c4e-8936-4cdcf223e638", path = "pieces/st_city_downtown_day.glb" }
+st_city_downtown_night = { id = "27ea5044-7a65-4c46-ac21-6f14743f086d", path = "pieces/st_city_downtown_night.glb" }
+st_city_highway_day = { id = "a1192956-bd34-4c1a-a560-46ed27eb59d1", path = "pieces/st_city_highway_day.glb" }
+st_city_highway_night = { id = "71bb0c0e-05e8-4e08-9893-f7d188e932c1", path = "pieces/st_city_highway_night.glb" }
+st_city_land_day = { id = "fc1f8254-8e51-4b59-ae53-9e71b7fab5e2", path = "pieces/st_city_land_day.glb" }
+st_city_land_night = { id = "6100792d-0615-41da-9a84-80d40ce77ac3", path = "pieces/st_city_land_night.glb" }
+st_city_lane_day = { id = "ed4ee9c9-1393-44f6-a858-d882b54c6c9c", path = "pieces/st_city_lane_day.glb" }
+st_city_lane_night = { id = "b3988239-aa5b-4176-baaf-34f1483fb259", path = "pieces/st_city_lane_night.glb" }
+st_city_low_day = { id = "d6b383c3-15cb-4f6b-b2a1-c70457cee7a5", path = "pieces/st_city_low_day.glb" }
+st_city_low_night = { id = "20329b7d-a228-4f91-9d60-c96f91f65e72", path = "pieces/st_city_low_night.glb" }
+st_city_near_day = { id = "6afe4719-8f8f-4e5f-8a83-4cd1406af4e1", path = "pieces/st_city_near_day.glb" }
+st_city_near_night = { id = "17a90b18-c783-42ce-883e-6c6edca50414", path = "pieces/st_city_near_night.glb" }
+st_city_rim_day = { id = "430d403d-0b3f-461a-932d-e46fcde6c893", path = "pieces/st_city_rim_day.glb" }
+st_city_rim_night = { id = "de61faf7-b502-40ef-b0e2-9a54d49ca738", path = "pieces/st_city_rim_night.glb" }
+st_closed_road = { id = "0364764f-2d31-4355-a232-d750f98f0358", path = "pieces/st_closed_road.glb" }
+st_club = { id = "26f159f2-6413-4089-92c7-c431038cc001", path = "st_club.scene" }
+st_club_tubes_lit = { id = "c083aa59-6dc7-4405-9e52-b487bd2358d2", path = "pieces/st_club_tubes_lit.glb" }
+st_club_tubes_out = { id = "66804552-d7b9-4917-8e5a-72e151798080", path = "pieces/st_club_tubes_out.glb" }
+st_cone = { id = "8a8ec0b2-f46e-4b0c-a1ca-3b4480d1e7a4", path = "pieces/st_cone.glb" }
+st_cone_tubes_lit = { id = "5f65ea16-5c2d-4a1f-af4f-ceb1d8f5f5f7", path = "pieces/st_cone_tubes_lit.glb" }
+st_cone_tubes_out = { id = "d5715a71-1b23-4564-8d05-b01c2f0d56d5", path = "pieces/st_cone_tubes_out.glb" }
+st_corner = { id = "2f2c9a50-7b26-45be-8d98-042849992cd4", path = "st_corner.scene" }
+st_crossbuck = { id = "2e3b3f24-8802-4566-a342-d3ba0f9ce2b3", path = "st_crossbuck.scene" }
+st_diner = { id = "f44588fb-1149-42f8-a39c-5df7edcaafc6", path = "st_diner.scene" }
+st_diner_tubes_lit = { id = "920195f3-1ebf-43ef-91a5-b8758be0e50a", path = "pieces/st_diner_tubes_lit.glb" }
+st_diner_tubes_out = { id = "8656030d-6cf9-414b-baf5-a4cd91c48f98", path = "pieces/st_diner_tubes_out.glb" }
+st_drift = { id = "99107b5c-6dca-46f5-8996-6e4ac7104ba0", path = "pieces/st_drift.glb" }
+st_dumpster = { id = "d66d75d6-4108-4d46-b88c-e2598ad287c9", path = "pieces/st_dumpster.glb" }
+st_fallen_plane = { id = "6cf3167f-d3b3-4116-9ccd-f24f20475352", path = "st_fallen_plane.scene" }
+st_fire_escape = { id = "d274f04f-68f7-4325-83d1-d843a54f5cb0", path = "pieces/st_fire_escape.glb" }
+st_flag = { id = "7a70b378-9f12-41a9-834a-1d55f5d06d22", path = "pieces/st_flag.glb" }
+st_flyers = { id = "95a3255f-7b1b-4358-be4b-51e37b91431e", path = "pieces/st_flyers.glb" }
+st_front_club = { id = "fb2831a5-46ab-47a0-893e-613d62e231fc", path = "pieces/st_front_club.glb" }
+st_front_corner = { id = "d2cb6014-fb7b-44b2-a39e-3c97b5fd6822", path = "st_front_corner.scene" }
+st_front_diner = { id = "006b506c-cc1f-4e09-850a-7b309f48685b", path = "st_front_diner.scene" }
+st_front_garage = { id = "989f79b2-ee36-483b-b543-57355305fef1", path = "pieces/st_front_garage.glb" }
+st_front_laundry = { id = "90a1a57f-7403-4d91-adb0-c31bb06eb687", path = "pieces/st_front_laundry.glb" }
+st_front_motel = { id = "1f55a755-fca9-49d3-8cd5-f43b140c3e29", path = "pieces/st_front_motel.glb" }
+st_front_pawn = { id = "a018e6cd-6e16-4002-943e-b57814a53c3d", path = "pieces/st_front_pawn.glb" }
+st_front_records = { id = "b9d66200-3b0d-4b53-9977-f3106fe4d1f4", path = "pieces/st_front_records.glb" }
+st_front_shop = { id = "19248f1f-5912-4dd1-8e8e-39db2a61f59a", path = "st_front_shop.scene" }
+st_front_wings = { id = "e0b0e290-9471-4ce6-839a-b331c0cf90c5", path = "st_front_wings.scene" }
+st_fuel = { id = "aaa5dd74-0e39-4e31-b35f-5c7fb450d761", path = "pieces/st_fuel.glb" }
+st_fuel_digits_lit = { id = "d4dc12a1-9185-46b8-93d8-7f3922a0b4ab", path = "pieces/st_fuel_digits_lit.glb" }
+st_fuel_digits_out = { id = "ba6ce9ad-3a2d-4125-b471-4666d758e76f", path = "pieces/st_fuel_digits_out.glb" }
+st_garage = { id = "9d8b4341-b4be-47ba-a774-ce42680ae344", path = "st_garage.scene" }
+st_garage_words_lit = { id = "0ad6f6be-ea6d-4f9c-85fa-522ffa916c3b", path = "pieces/st_garage_words_lit.glb" }
+st_garage_words_out = { id = "35e35f4f-5c46-4358-b23c-9d914b3c04c5", path = "pieces/st_garage_words_out.glb" }
+st_gate = { id = "0430edd4-8a4b-4793-88d9-25c5b2d2caa6", path = "pieces/st_gate.glb" }
+st_ghost_sign = { id = "96fff566-4378-4ea2-b252-9965133e9d2c", path = "pieces/st_ghost_sign.glb" }
+st_grate = { id = "376ccbc5-1355-4b8e-90cf-28a897756f8e", path = "pieces/st_grate.glb" }
+st_grease_bin = { id = "602fd12c-c2ec-46cb-abeb-53f0aa024d7c", path = "pieces/st_grease_bin.glb" }
+st_ground = { id = "9fda8539-750a-441e-9865-9175ccc39f19", path = "pieces/st_ground.glb" }
+st_guests = { id = "f40ad3ce-07d7-4a69-b53a-fda6f8fa59f5", path = "st_guests.scene" }
+st_hoop = { id = "3804f3a5-1470-4b25-a8e4-60d7537b7870", path = "pieces/st_hoop.glb" }
+st_hydrant = { id = "78ea2122-55d6-4fa2-bda3-65fbd026691a", path = "pieces/st_hydrant.glb" }
+st_ice = { id = "6db4c083-ed1d-45fb-aee1-a9fa7db14eb0", path = "pieces/st_ice.glb" }
+st_kudzu_pole = { id = "5f4c98e5-5d4d-4249-851f-02f369d5857a", path = "pieces/st_kudzu_pole.glb" }
+st_lamp_post = { id = "aec110e2-fefa-4608-83f1-a26018742f16", path = "pieces/st_lamp_post.glb" }
+st_lane_ground = { id = "12b97556-20fa-440b-8f1b-086c941a509a", path = "pieces/st_lane_ground.glb" }
+st_laundry = { id = "b5340e8c-2ca8-4ae1-9078-22c28a146d11", path = "st_laundry.scene" }
+st_laundry_sign = { id = "ed33ad0c-4239-44a7-8280-50499200a343", path = "pieces/st_laundry_sign.glb" }
+st_laundry_tubes_lit = { id = "46293a70-0ac3-438c-b8d4-7551bc259f64", path = "pieces/st_laundry_tubes_lit.glb" }
+st_laundry_tubes_out = { id = "641c2213-239e-4232-8138-4ff04f3d4f5c", path = "pieces/st_laundry_tubes_out.glb" }
+st_lawyer = { id = "6928005a-a1ef-44c7-86c7-eb22f977c236", path = "st_lawyer.scene" }
+st_leaves_a = { id = "519638e1-51a7-4c5b-8737-327be8ae0357", path = "pieces/st_leaves_a.glb" }
+st_leaves_b = { id = "fe7600bc-c5f1-4501-bba4-4ec060e93c72", path = "pieces/st_leaves_b.glb" }
+st_leaves_bloom = { id = "8f6d758f-07e6-45d1-932a-77ed2b3f2b33", path = "pieces/st_leaves_bloom.glb" }
+st_leaves_c = { id = "65b53757-8fe8-4496-9cc7-126849349dd7", path = "pieces/st_leaves_c.glb" }
+st_leaves_gutter = { id = "416aa510-0f0c-481d-afc0-1b252909daa6", path = "pieces/st_leaves_gutter.glb" }
+st_level_crossing = { id = "d7b320ec-b16e-45f1-b057-7b02a883b2ac", path = "pieces/st_level_crossing.glb" }
+st_locust_a = { id = "3436ca15-9331-42fa-ae71-fcf6d8494557", path = "pieces/st_locust_a.glb" }
+st_locust_b = { id = "9c8cb7a5-12a1-4e0e-aa2e-12bc517a8313", path = "pieces/st_locust_b.glb" }
+st_locust_c = { id = "cf68f9ba-cfca-474b-baf7-c80e1aa93410", path = "pieces/st_locust_c.glb" }
+st_loose_wire = { id = "bf733832-be9f-4587-be11-f97a95cf111d", path = "pieces/st_loose_wire.glb" }
+st_mailbox = { id = "af977230-c41d-470d-9fa5-22b81e67ed74", path = "pieces/st_mailbox.glb" }
+st_meter = { id = "4bf9f51a-b52f-4d8d-a81a-bbdef1588acd", path = "pieces/st_meter.glb" }
+st_meters = { id = "8fa74017-631b-4726-b62d-8d69b241b47a", path = "pieces/st_meters.glb" }
+st_motel = { id = "634054fc-8a4a-4233-ad73-a57051464fe0", path = "st_motel.scene" }
+st_motel_sign = { id = "b76cbea6-7684-464e-8847-222634515048", path = "pieces/st_motel_sign.glb" }
+st_motel_strip_lit = { id = "29e0064d-e3db-4498-ae03-dc3fe96da480", path = "pieces/st_motel_strip_lit.glb" }
+st_motel_strip_out = { id = "94faab71-6ec9-49d3-80c2-886a91649f45", path = "pieces/st_motel_strip_out.glb" }
+st_motel_tubes_lit = { id = "e491be3f-a73b-4523-89b5-d634b1d3df43", path = "pieces/st_motel_tubes_lit.glb" }
+st_motel_tubes_out = { id = "9b92829f-33d4-40c1-a1dc-7d77cafed28d", path = "pieces/st_motel_tubes_out.glb" }
+st_motorcycle = { id = "84868893-aed6-4321-9d2c-0af5790d2784", path = "pieces/st_motorcycle.glb" }
+st_mud_a = { id = "23abf1da-d6ea-4735-a0ce-0dcf9da74b7b", path = "pieces/st_mud_a.glb" }
+st_mud_b = { id = "ada3b6e9-8133-4e0f-9fca-35b96b49f980", path = "pieces/st_mud_b.glb" }
+st_myrtle_a = { id = "6fec67b8-e42c-402b-9014-e02a0effb72f", path = "pieces/st_myrtle_a.glb" }
+st_myrtle_b = { id = "e82e9cf9-17f5-4e8c-b3dc-587b0de93f67", path = "pieces/st_myrtle_b.glb" }
+st_myrtle_c = { id = "db189601-a39d-4509-9d4d-60c41ddcfb76", path = "pieces/st_myrtle_c.glb" }
+st_name = { id = "567503b9-0089-4aff-90d4-793286dd1681", path = "pieces/st_name.glb" }
+st_news = { id = "1621d558-4b12-4f81-93bd-87683e46f181", path = "pieces/st_news.glb" }
+st_oak_a = { id = "a361c835-eaa5-4182-b9d4-496d2c4008d2", path = "pieces/st_oak_a.glb" }
+st_oak_b = { id = "f104cc60-dd72-4aff-b3e0-b32e74e11f58", path = "pieces/st_oak_b.glb" }
+st_oak_c = { id = "d321d92a-5553-48ac-84d1-4749de68ced0", path = "pieces/st_oak_c.glb" }
+st_pawn = { id = "58899943-f7f2-4d66-bd77-84520e7eaacf", path = "st_pawn.scene" }
+st_pennants = { id = "a302bdfd-48b4-4a2f-9290-ff4b5d719f83", path = "pieces/st_pennants.glb" }
+st_pine_a = { id = "a9da7247-234e-48b1-b46a-266e5ddda74a", path = "pieces/st_pine_a.glb" }
+st_pine_b = { id = "9b786e9d-c03c-4905-96f3-edfe25ea4d06", path = "pieces/st_pine_b.glb" }
+st_pine_c = { id = "373ddd8e-30fd-4671-af47-83f53edb1a7e", path = "pieces/st_pine_c.glb" }
+st_plane_a = { id = "c1b4ecb1-b248-4db7-b3a8-0b05f6cb80e5", path = "pieces/st_plane_a.glb" }
+st_plane_b = { id = "ce814f14-acf3-48f1-bfb6-aa042565f83c", path = "pieces/st_plane_b.glb" }
+st_pole = { id = "4932428d-34a2-44f4-9e4e-cfd014a156ee", path = "pieces/st_pole.glb" }
+st_porch_flag = { id = "52322833-e5c3-49e0-a708-47c3565c84eb", path = "pieces/st_porch_flag.glb" }
+st_propane = { id = "d0750ab9-230c-443e-b9bc-1fd2ce5849db", path = "pieces/st_propane.glb" }
+st_rail_box_a = { id = "7c411592-48c8-4106-bb66-f1160728a74a", path = "pieces/st_rail_box_a.glb" }
+st_rail_box_b = { id = "fb66e1af-ca3d-4487-9297-0b89fb8c5bec", path = "pieces/st_rail_box_b.glb" }
+st_rail_box_c = { id = "8e10d9b8-f22f-4fcf-84f6-13115b695cf3", path = "pieces/st_rail_box_c.glb" }
+st_rail_gondola = { id = "36546874-c65b-410b-a698-04796cb1a6a3", path = "pieces/st_rail_gondola.glb" }
+st_rail_hopper = { id = "1eab356a-bd8e-4f58-829c-2cdfaeead420", path = "pieces/st_rail_hopper.glb" }
+st_rail_hopper_b = { id = "9332f192-bc9a-4ac3-bb84-962e3fb07e83", path = "pieces/st_rail_hopper_b.glb" }
+st_rail_tank = { id = "88ef1f84-f400-4cba-95f4-fb90e4edb631", path = "pieces/st_rail_tank.glb" }
+st_rail_tank_b = { id = "24d0667f-54b2-42f3-9392-c473c3228ccb", path = "pieces/st_rail_tank_b.glb" }
+st_rail_well = { id = "e20a0c8b-aa2e-43c1-8a7a-a2e09bb85f4d", path = "pieces/st_rail_well.glb" }
+st_rail_well_b = { id = "c3b3d7fc-7df0-4b4b-ba7c-56bdf422fe0b", path = "pieces/st_rail_well_b.glb" }
+st_rear_club = { id = "be3010ed-e017-409f-8d57-f9a95484de85", path = "st_rear_club.scene" }
+st_rear_corner = { id = "710d40ec-c2d5-48ec-9bff-b0424e63344b", path = "st_rear_corner.scene" }
+st_rear_laundry = { id = "ef6085af-a694-44a5-b7f3-8f76ee5c9803", path = "st_rear_laundry.scene" }
+st_rear_pawn = { id = "e065d7f6-c25c-4330-9535-12eecfb599a2", path = "st_rear_pawn.scene" }
+st_rear_records = { id = "693027f9-2a68-44a8-ae32-4eaad7fb4387", path = "st_rear_records.scene" }
+st_rear_wings = { id = "abc665de-c426-492c-91b3-9eded99321d7", path = "st_rear_wings.scene" }
+st_records = { id = "d19d33ef-e0b8-4b45-8f8c-0b0a2f5a72db", path = "st_records.scene" }
+st_records_sign = { id = "6bbc24b9-af89-4c2e-b8de-6c15027046de", path = "pieces/st_records_sign.glb" }
+st_records_tubes_lit = { id = "7b15569d-4706-4379-82df-9b9e17645145", path = "pieces/st_records_tubes_lit.glb" }
+st_records_tubes_out = { id = "b3f46588-11a8-43e4-8427-f1c1251ad397", path = "pieces/st_records_tubes_out.glb" }
+st_roof_bits = { id = "36bf0051-827d-4182-8d25-63bb0d05272a", path = "pieces/st_roof_bits.glb" }
+st_roof_unit = { id = "2f08b726-bd87-4171-8e50-08936540655d", path = "pieces/st_roof_unit.glb" }
+st_rope = { id = "3fb16640-c7eb-488a-b4ee-f1b186ffed5b", path = "pieces/st_rope.glb" }
+st_sandbags = { id = "e6444495-6877-4d3c-91a8-4c251990b267", path = "pieces/st_sandbags.glb" }
+st_scooter = { id = "466aff1f-3118-4393-8c02-a696b9ec3ffb", path = "pieces/st_scooter.glb" }
+st_shelter = { id = "45d4667c-0d60-46b6-bdce-ecdf9c7db7f5", path = "pieces/st_shelter.glb" }
+st_shop = { id = "57f92caf-69e9-4a58-8383-21441e413971", path = "st_shop.scene" }
+st_sign_deadend = { id = "56fe876f-ec92-451a-958c-913644786b15", path = "pieces/st_sign_deadend.glb" }
+st_sign_hour = { id = "77c55b0a-0b69-43d0-9848-89eaa85d408e", path = "pieces/st_sign_hour.glb" }
+st_sign_oneway = { id = "a318181b-febe-4663-ac82-8522a38f6c32", path = "pieces/st_sign_oneway.glb" }
+st_sign_route = { id = "6b382f19-e299-4415-a8f4-44bcda0f7263", path = "pieces/st_sign_route.glb" }
+st_sign_speed = { id = "d38e4537-8864-4891-a5f6-d2188a15df84", path = "pieces/st_sign_speed.glb" }
+st_sign_stop = { id = "1e0972fd-45ba-43cf-99fa-433909da15a0", path = "pieces/st_sign_stop.glb" }
+st_sign_tow = { id = "3eacbd5f-d4ea-46c2-a8dc-e776ba7d89d9", path = "pieces/st_sign_tow.glb" }
+st_signal_house = { id = "0d7e6e75-ca53-4299-b1c0-d612275c7d67", path = "pieces/st_signal_house.glb" }
+st_signal_lit = { id = "24f58321-edd0-4142-bb48-4c70703832ce", path = "pieces/st_signal_lit.glb" }
+st_signal_out = { id = "714d3761-25ba-457a-ae8e-06f96015921c", path = "pieces/st_signal_out.glb" }
+st_steam_stack = { id = "a32ac5f2-65bc-4233-8032-a29b24d9894f", path = "pieces/st_steam_stack.glb" }
+st_straw_a = { id = "58308ee9-8d06-4ee2-808d-de81e9030c00", path = "pieces/st_straw_a.glb" }
+st_straw_b = { id = "5f06acf3-6202-484e-8647-a4041fb7c2bc", path = "pieces/st_straw_b.glb" }
+st_straw_c = { id = "60e9ffc9-c222-418d-b24a-902846badf2d", path = "pieces/st_straw_c.glb" }
+st_street = { id = "ad826e31-9a22-495e-b819-d8859728cb55", path = "pieces/st_street.glb" }
+st_tag_a = { id = "e8d8663d-e09f-44bf-8b96-3d482f7498ed", path = "pieces/st_tag_a.glb" }
+st_tag_d = { id = "f11560a9-996d-4c81-903e-8585e73def1f", path = "pieces/st_tag_d.glb" }
+st_tarp_roof = { id = "6ca3fedc-1c71-484b-b8da-465e58dae57f", path = "pieces/st_tarp_roof.glb" }
+st_torn_a = { id = "82e9d79d-1304-45d6-a8a1-ca78f75147e0", path = "pieces/st_torn_a.glb" }
+st_torn_b = { id = "e83525d7-e0bf-4537-8c8c-50737eaecaf9", path = "pieces/st_torn_b.glb" }
+st_torn_c = { id = "f6505c81-7e4a-4716-a8ce-04c93679de6d", path = "pieces/st_torn_c.glb" }
+st_track = { id = "8f14db47-a673-44f5-8d43-115f67a30b0e", path = "pieces/st_track.glb" }
+st_tree_pit = { id = "359fdd29-4387-4436-b7f5-3dfbadc2ca81", path = "pieces/st_tree_pit.glb" }
+st_wear = { id = "567a42b3-c0a9-425d-8a66-330cfe4b2d24", path = "pieces/st_wear.glb" }
+st_wet_a = { id = "e2a842d0-8e98-418a-9162-b35afe279b9a", path = "pieces/st_wet_a.glb" }
+st_wet_b = { id = "25205efd-2748-45f3-9f4e-eadef1325986", path = "pieces/st_wet_b.glb" }
+st_wet_c = { id = "57ac0c42-e276-4a5a-a524-41edf746961f", path = "pieces/st_wet_c.glb" }
+st_wet_d = { id = "54a18894-0361-4025-8fee-c92837477e1b", path = "pieces/st_wet_d.glb" }
+st_wings = { id = "de591a28-563c-4932-a353-d3cc6a878f1c", path = "st_wings.scene" }
+st_wings_tubes_lit = { id = "92b47892-a32b-44c1-8b2c-264c6aae9d2e", path = "pieces/st_wings_tubes_lit.glb" }
+st_wings_tubes_out = { id = "62ddac62-4ff4-43f5-9d9d-55e34db98a19", path = "pieces/st_wings_tubes_out.glb" }
+st_wire_bin = { id = "5ad2b2a3-0b14-43d3-83a1-dafe7a2ab08e", path = "pieces/st_wire_bin.glb" }
+st_wire_bin_tipped = { id = "b097d5aa-25dc-4452-9510-ee2000158024", path = "pieces/st_wire_bin_tipped.glb" }
+st_yard = { id = "fdf88d6a-36c7-4de3-9cb2-2ad481da03d9", path = "pieces/st_yard.glb" }
+tank_covers = { id = "5f1ed2c2-16df-47a9-8f95-b4262220a1ed", path = "pieces/tank_covers.glb" }
+toilets = { id = "4647741f-8934-4d3e-a3f2-b5e993f615a4", path = "pieces/toilets.glb" }
+tool_crate = { id = "deb254cf-4e19-4480-a08f-c089e65a350e", path = "pieces/tool_crate.glb" }
+tow_truck = { id = "b39beafd-2b7d-49e3-91ed-399a7ea95d29", path = "pieces/tow_truck.glb" }
+transformer_pole = { id = "094b6a34-01e3-4337-b403-28ade4fb550a", path = "pieces/transformer_pole.glb" }
+trolley_jack = { id = "a9a65c2b-babd-424b-a5fb-5db52742f350", path = "pieces/trolley_jack.glb" }
+tyre_heap = { id = "4c2b20da-18bd-424e-a726-dd2a4c9720af", path = "pieces/tyre_heap.glb" }
+tyre_stack = { id = "80c68a61-221f-44f4-a72c-7d958c004cb6", path = "pieces/tyre_stack.glb" }
+utility_cabinet = { id = "e3e6eaec-192b-4031-8350-bc4079cf46d9", path = "pieces/utility_cabinet.glb" }
+vending_machine = { id = "24979b7b-cdc7-4674-ab85-c5805e5a9f6e", path = "vending_machine.scene" }
+water_tank = { id = "d1164427-3995-491e-a886-403e1a93ed77", path = "pieces/water_tank.glb" }
+
+[entities.station.components]
+"open_world::Station" = { time = "Night", power = false, fuse = "Lost" }
+"open_world::Notice" = {}
+
+[entities.bounds.components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.0 }
+
+[entities.bounds.components]
+"open_world::Bounds" = { half_x = 32.0, half_z = 52.0 }
+
+[entities.sun.components.Transform]
+rotation = { x = -0.3173994, y = 0.4652088, z = 0.1832506, w = 0.8057652 }
+
+[entities.sun.components]
+"open_world::ShownWhen" = "Day"
+
+[entities.sun.components.Light.Directional]
+color = { r = 1.0, g = 0.88, b = 0.72, a = 1.0 }
+illuminance = 72000.0
+casts_shadows = true
+in_sky = true
+
+[entities.moon.components.Transform]
+rotation = { x = -0.3461569, y = 0.2416284, z = 0.0927525, w = 0.9017694 }
+
+[entities.moon.components]
+"open_world::ShownWhen" = "Night"
+
+[entities.moon.components.Light.Directional]
+color = { r = 0.62, g = 0.74, b = 1.0, a = 1.0 }
+illuminance = 0.8
+casts_shadows = true
+in_sky = true
+
+[entities.person]
+prefab = "person"
+
+[entities.person.changed.".".Transform]
+translation = { x = -5.0, y = 0.0, z = 22.0 }
+
+[entities.person.added."."]
+"open_world::Person" = { speed = 3.2, radius = 0.25, height = 1.8, reach = 1.5 }
+"open_world::Look" = { yaw = -0.7 }
+
+[entities."ground 1"]
+prefab = "st_ground"
+
+[entities."yard 1"]
+prefab = "st_yard"
+
+[entities."street 1"]
+prefab = "st_street"
+
+[entities."street 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.02, z = 0.0 }
+
+[entities."wear 1"]
+prefab = "st_wear"
+
+[entities."wear 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.02, z = 0.0 }
+
+[entities."city land day 1"]
+prefab = "st_city_land_day"
+
+[entities."city land day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city land night 1"]
+prefab = "st_city_land_night"
+
+[entities."city land night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."city rim day 1"]
+prefab = "st_city_rim_day"
+
+[entities."city rim day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city rim night 1"]
+prefab = "st_city_rim_night"
+
+[entities."city rim night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."city lane day 1"]
+prefab = "st_city_lane_day"
+
+[entities."city lane day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city lane night 1"]
+prefab = "st_city_lane_night"
+
+[entities."city lane night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."city near day 1"]
+prefab = "st_city_near_day"
+
+[entities."city near day 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.017, z = 0.0 }
+
+[entities."city near day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city near night 1"]
+prefab = "st_city_near_night"
+
+[entities."city near night 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.017, z = 0.0 }
+
+[entities."city near night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."city highway day 1"]
+prefab = "st_city_highway_day"
+
+[entities."city highway day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city highway night 1"]
+prefab = "st_city_highway_night"
+
+[entities."city highway night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."city low day 1"]
+prefab = "st_city_low_day"
+
+[entities."city low day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city low night 1"]
+prefab = "st_city_low_night"
+
+[entities."city low night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."city downtown day 1"]
+prefab = "st_city_downtown_day"
+
+[entities."city downtown day 1".added."."]
+"open_world::ShownWhen" = "Day"
+
+[entities."city downtown night 1"]
+prefab = "st_city_downtown_night"
+
+[entities."city downtown night 1".added."."]
+"open_world::ShownWhen" = "Night"
+
+[entities."wet a 1"]
+prefab = "st_wet_a"
+
+[entities."wet a 1".changed.".".Transform]
+translation = { x = -2.0, y = 0.034, z = 17.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."wet c 1"]
+prefab = "st_wet_c"
+
+[entities."wet c 1".changed.".".Transform]
+translation = { x = 1.4, y = 0.034, z = 3.5 }
+rotation = { x = 0.0, y = 0.7660444, z = 0.0, w = 0.6427876 }
+
+[entities."wet b 1"]
+prefab = "st_wet_b"
+
+[entities."wet b 1".changed.".".Transform]
+translation = { x = -2.1, y = 0.034, z = -13.5 }
+rotation = { x = 0.0, y = 0.0436194, z = 0.0, w = 0.9990482 }
+
+[entities."wet a 2"]
+prefab = "st_wet_a"
+
+[entities."wet a 2".changed.".".Transform]
+translation = { x = 1.9, y = 0.034, z = -25.0 }
+rotation = { x = 0.0, y = 0.6691306, z = 0.0, w = 0.7431448 }
+
+[entities."wet d 1"]
+prefab = "st_wet_d"
+
+[entities."wet d 1".changed.".".Transform]
+translation = { x = 2.55, y = 0.034, z = 30.0 }
+
+[entities."wet d 2"]
+prefab = "st_wet_d"
+
+[entities."wet d 2".changed.".".Transform]
+translation = { x = -2.6, y = 0.034, z = -38.0 }
+
+[entities."wet b 2"]
+prefab = "st_wet_b"
+
+[entities."wet b 2".changed.".".Transform]
+translation = { x = 11.0, y = 0.013, z = 25.5 }
+rotation = { x = 0.0, y = 0.5735764, z = 0.0, w = 0.8191520 }
+
+[entities."wet a 3"]
+prefab = "st_wet_a"
+
+[entities."wet a 3".changed.".".Transform]
+translation = { x = 12.4, y = 0.013, z = -8.0 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+
+[entities."wet c 2"]
+prefab = "st_wet_c"
+
+[entities."wet c 2".changed.".".Transform]
+translation = { x = -12.0, y = 0.013, z = 33.0 }
+rotation = { x = 0.0, y = 0.0436194, z = 0.0, w = 0.9990482 }
+
+[entities."wet b 3"]
+prefab = "st_wet_b"
+
+[entities."wet b 3".changed.".".Transform]
+translation = { x = -4.7, y = 0.034, z = 6.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."wet c 3"]
+prefab = "st_wet_c"
+
+[entities."wet c 3".changed.".".Transform]
+translation = { x = 20.0, y = 0.013, z = 30.0 }
+rotation = { x = 0.0, y = 0.3420201, z = 0.0, w = 0.9396926 }
+
+[entities."grate 1"]
+prefab = "st_grate"
+
+[entities."grate 1".changed.".".Transform]
+translation = { x = 2.84, y = 0.032, z = 23.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."grate 2"]
+prefab = "st_grate"
+
+[entities."grate 2".changed.".".Transform]
+translation = { x = -2.84, y = 0.032, z = 23.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."grate 3"]
+prefab = "st_grate"
+
+[entities."grate 3".changed.".".Transform]
+translation = { x = 2.84, y = 0.032, z = -12.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."grate 4"]
+prefab = "st_grate"
+
+[entities."grate 4".changed.".".Transform]
+translation = { x = -2.84, y = 0.032, z = -12.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."grate 5"]
+prefab = "st_grate"
+
+[entities."grate 5".changed.".".Transform]
+translation = { x = -2.84, y = 0.032, z = 45.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."club 1"]
+prefab = "st_club"
+
+[entities."club 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -42.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."corner 1"]
+prefab = "st_corner"
+
+[entities."corner 1".changed.".".Transform]
+translation = { x = -6.012, y = 0.0, z = -30.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."diner 1"]
+prefab = "st_diner"
+
+[entities."diner 1".changed.".".Transform]
+translation = { x = -6.4, y = 0.0, z = -12.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."records 1"]
+prefab = "st_records"
+
+[entities."records 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -1.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."laundry 1"]
+prefab = "st_laundry"
+
+[entities."laundry 1".changed.".".Transform]
+translation = { x = -6.004, y = 0.0, z = 7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pawn 1"]
+prefab = "st_pawn"
+
+[entities."pawn 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 15.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."wings 1"]
+prefab = "st_wings"
+
+[entities."wings 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 22.488 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."motel 1"]
+prefab = "st_motel"
+
+[entities."motel 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 38.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."shop 1"]
+prefab = "st_shop"
+
+[entities."shop 1".changed.".".Transform]
+translation = { x = 18.4, y = 0.0, z = 14.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."garage 1"]
+prefab = "st_garage"
+
+[entities."garage 1".changed.".".Transform]
+translation = { x = 16.0, y = 0.0, z = -23.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."guests 1"]
+prefab = "st_guests"
+
+[entities."guests 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 38.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front corner 1"]
+prefab = "st_front_corner"
+
+[entities."front corner 1".changed.".".Transform]
+translation = { x = -6.012, y = 0.0, z = -30.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front diner 1"]
+prefab = "st_front_diner"
+
+[entities."front diner 1".changed.".".Transform]
+translation = { x = -6.4, y = 0.0, z = -12.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front records 1"]
+prefab = "st_front_records"
+
+[entities."front records 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -1.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front laundry 1"]
+prefab = "st_front_laundry"
+
+[entities."front laundry 1".changed.".".Transform]
+translation = { x = -6.004, y = 0.0, z = 7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front pawn 1"]
+prefab = "st_front_pawn"
+
+[entities."front pawn 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 15.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front wings 1"]
+prefab = "st_front_wings"
+
+[entities."front wings 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 22.488 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front club 1"]
+prefab = "st_front_club"
+
+[entities."front club 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -42.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front shop 1"]
+prefab = "st_front_shop"
+
+[entities."front shop 1".changed.".".Transform]
+translation = { x = 18.4, y = 0.0, z = 14.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front garage 1"]
+prefab = "st_front_garage"
+
+[entities."front garage 1".changed.".".Transform]
+translation = { x = 16.0, y = 0.0, z = -23.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."front motel 1"]
+prefab = "st_front_motel"
+
+[entities."front motel 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 38.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."club tubes lit 1"]
+prefab = "st_club_tubes_lit"
+
+[entities."club tubes lit 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -42.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."club tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."club tubes out 1"]
+prefab = "st_club_tubes_out"
+
+[entities."club tubes out 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -42.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."club tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."blade 1"]
+prefab = "st_blade"
+
+[entities."blade 1".changed.".".Transform]
+translation = { x = -5.05, y = 3.0, z = -34.9 }
+
+[entities."blade tubes lit 1"]
+prefab = "st_blade_tubes_lit"
+
+[entities."blade tubes lit 1".changed.".".Transform]
+translation = { x = -5.05, y = 3.0, z = -34.9 }
+
+[entities."blade tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."blade tubes out 1"]
+prefab = "st_blade_tubes_out"
+
+[entities."blade tubes out 1".changed.".".Transform]
+translation = { x = -5.05, y = 3.0, z = -34.9 }
+
+[entities."blade tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."rope 1"]
+prefab = "st_rope"
+
+[entities."rope 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -42.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."body 1".components.Transform]
+translation = { x = -4.2, y = 0.0, z = -42.05 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.8, half_z = 2.15, height = 0.9 } }
+
+[entities."gate 1"]
+prefab = "st_gate"
+
+[entities."gate 1".changed.".".Transform]
+translation = { x = -7.2, y = 0.0, z = -23.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."body 2".components.Transform]
+translation = { x = -7.2, y = 0.0, z = -24.8 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.1, half_z = 1.2, height = 2.7 } }
+
+[entities."body 3".components.Transform]
+translation = { x = -7.2, y = 0.0, z = -20.65 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.1, half_z = 0.65, height = 2.7 } }
+
+[entities."dumpster 1"]
+prefab = "st_dumpster"
+
+[entities."dumpster 1".changed.".".Transform]
+translation = { x = -12.5, y = 0.0, z = -25.1 }
+
+[entities."dumpster 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.1, half_z = 0.7, height = 1.3 } }
+
+[entities."meters 1"]
+prefab = "st_meters"
+
+[entities."meters 1".changed.".".Transform]
+translation = { x = -14.0, y = 0.0, z = -20.06 }
+
+[entities."diner tubes lit 1"]
+prefab = "st_diner_tubes_lit"
+
+[entities."diner tubes lit 1".changed.".".Transform]
+translation = { x = -6.4, y = 0.0, z = -12.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."diner tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."diner tubes out 1"]
+prefab = "st_diner_tubes_out"
+
+[entities."diner tubes out 1".changed.".".Transform]
+translation = { x = -6.4, y = 0.0, z = -12.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."diner tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."records sign 1"]
+prefab = "st_records_sign"
+
+[entities."records sign 1".changed.".".Transform]
+translation = { x = -4.4, y = 4.6, z = 2.4 }
+
+[entities."records tubes lit 1"]
+prefab = "st_records_tubes_lit"
+
+[entities."records tubes lit 1".changed.".".Transform]
+translation = { x = -4.4, y = 4.6, z = 2.4 }
+
+[entities."records tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."records tubes out 1"]
+prefab = "st_records_tubes_out"
+
+[entities."records tubes out 1".changed.".".Transform]
+translation = { x = -4.4, y = 4.6, z = 2.4 }
+
+[entities."records tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."fire escape 1"]
+prefab = "st_fire_escape"
+
+[entities."fire escape 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."laundry sign 1"]
+prefab = "st_laundry_sign"
+
+[entities."laundry sign 1".changed.".".Transform]
+translation = { x = -4.8, y = 4.7, z = 3.6 }
+
+[entities."laundry tubes lit 1"]
+prefab = "st_laundry_tubes_lit"
+
+[entities."laundry tubes lit 1".changed.".".Transform]
+translation = { x = -4.8, y = 4.7, z = 3.6 }
+
+[entities."laundry tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."laundry tubes out 1"]
+prefab = "st_laundry_tubes_out"
+
+[entities."laundry tubes out 1".changed.".".Transform]
+translation = { x = -4.8, y = 4.7, z = 3.6 }
+
+[entities."laundry tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."wings tubes lit 1"]
+prefab = "st_wings_tubes_lit"
+
+[entities."wings tubes lit 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 22.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."wings tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."wings tubes out 1"]
+prefab = "st_wings_tubes_out"
+
+[entities."wings tubes out 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 22.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."wings tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."motel strip lit 1"]
+prefab = "st_motel_strip_lit"
+
+[entities."motel strip lit 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 38.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."motel strip lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."motel strip out 1"]
+prefab = "st_motel_strip_out"
+
+[entities."motel strip out 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 38.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."motel strip out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."motel sign 1"]
+prefab = "st_motel_sign"
+
+[entities."motel sign 1".changed.".".Transform]
+translation = { x = -5.3, y = 0.0, z = 34.6 }
+
+[entities."motel sign 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.7, half_z = 0.45, height = 9.0 } }
+
+[entities."motel tubes lit 1"]
+prefab = "st_motel_tubes_lit"
+
+[entities."motel tubes lit 1".changed.".".Transform]
+translation = { x = -5.3, y = 0.0, z = 34.6 }
+
+[entities."motel tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."motel tubes out 1"]
+prefab = "st_motel_tubes_out"
+
+[entities."motel tubes out 1".changed.".".Transform]
+translation = { x = -5.3, y = 0.0, z = 34.6 }
+
+[entities."motel tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."garage words lit 1"]
+prefab = "st_garage_words_lit"
+
+[entities."garage words lit 1".changed.".".Transform]
+translation = { x = 16.0, y = 0.0, z = -23.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."garage words lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."garage words out 1"]
+prefab = "st_garage_words_out"
+
+[entities."garage words out 1".changed.".".Transform]
+translation = { x = 16.0, y = 0.0, z = -23.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."garage words out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lane ground 1"]
+prefab = "st_lane_ground"
+
+[entities."lane ground 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.003, z = 0.0 }
+
+[entities."rear corner 1"]
+prefab = "st_rear_corner"
+
+[entities."rear corner 1".changed.".".Transform]
+translation = { x = -6.012, y = 0.0, z = -30.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."rear records 1"]
+prefab = "st_rear_records"
+
+[entities."rear records 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -1.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."rear laundry 1"]
+prefab = "st_rear_laundry"
+
+[entities."rear laundry 1".changed.".".Transform]
+translation = { x = -6.004, y = 0.0, z = 7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."rear pawn 1"]
+prefab = "st_rear_pawn"
+
+[entities."rear pawn 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 15.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."rear wings 1"]
+prefab = "st_rear_wings"
+
+[entities."rear wings 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = 22.488 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."rear club 1"]
+prefab = "st_rear_club"
+
+[entities."rear club 1".changed.".".Transform]
+translation = { x = -6.0, y = 0.0, z = -42.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."dumpster 2"]
+prefab = "st_dumpster"
+
+[entities."dumpster 2".changed.".".Transform]
+translation = { x = -21.2, y = 0.0, z = -4.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."dumpster 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.7, half_z = 1.1, height = 1.3 } }
+
+[entities."dumpster 3"]
+prefab = "st_dumpster"
+
+[entities."dumpster 3".changed.".".Transform]
+translation = { x = -21.4, y = 0.0, z = 12.4 }
+rotation = { x = 0.0, y = 0.6691306, z = 0.0, w = 0.7431448 }
+
+[entities."dumpster 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.7, half_z = 1.1, height = 1.3 } }
+
+[entities."grease bin 1"]
+prefab = "st_grease_bin"
+
+[entities."grease bin 1".changed.".".Transform]
+translation = { x = -17.6, y = 0.0, z = 25.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."grease bin 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.65, half_z = 0.4, height = 1.1 } }
+
+[entities."hoop 1"]
+prefab = "st_hoop"
+
+[entities."hoop 1".changed.".".Transform]
+translation = { x = -32.2, y = 0.0, z = -8.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."hoop 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 3.0 } }
+
+[entities."cart green 1"]
+prefab = "st_cart_green"
+
+[entities."cart green 1".changed.".".Transform]
+translation = { x = -20.6, y = 0.0, z = 1.6 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."cart green 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.38, height = 1.0 } }
+
+[entities."cart green 2"]
+prefab = "st_cart_green"
+
+[entities."cart green 2".changed.".".Transform]
+translation = { x = -20.5, y = 0.0, z = 2.4 }
+rotation = { x = 0.0, y = 0.7660444, z = 0.0, w = 0.6427876 }
+
+[entities."cart green 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.38, height = 1.0 } }
+
+[entities."cart blue 1"]
+prefab = "st_cart_blue"
+
+[entities."cart blue 1".changed.".".Transform]
+translation = { x = -20.7, y = 0.0, z = 9.6 }
+rotation = { x = 0.0, y = 0.7372773, z = 0.0, w = 0.6755902 }
+
+[entities."cart blue 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.38, height = 1.0 } }
+
+[entities."cart fallen 1"]
+prefab = "st_cart_fallen"
+
+[entities."cart fallen 1".changed.".".Transform]
+translation = { x = -23.6, y = 0.0, z = 6.4 }
+rotation = { x = 0.0, y = 0.3420201, z = 0.0, w = 0.9396926 }
+
+[entities."cart green 3"]
+prefab = "st_cart_green"
+
+[entities."cart green 3".changed.".".Transform]
+translation = { x = -21.6, y = 0.0, z = -27.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cart green 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.38, height = 1.0 } }
+
+[entities."cart blue 2"]
+prefab = "st_cart_blue"
+
+[entities."cart blue 2".changed.".".Transform]
+translation = { x = -21.6, y = 0.0, z = -28.2 }
+rotation = { x = 0.0, y = 0.6819984, z = 0.0, w = 0.7313537 }
+
+[entities."cart blue 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.38, height = 1.0 } }
+
+[entities."pole 1"]
+prefab = "st_pole"
+
+[entities."pole 1".changed.".".Transform]
+translation = { x = -24.6, y = 0.0, z = -44.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 2"]
+prefab = "st_pole"
+
+[entities."pole 2".changed.".".Transform]
+translation = { x = -24.6, y = 0.0, z = -14.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 3"]
+prefab = "st_pole"
+
+[entities."pole 3".changed.".".Transform]
+translation = { x = -24.6, y = 0.0, z = 16.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."power wires 1"]
+prefab = "power_wires"
+
+[entities."power wires 1".changed.".".Transform]
+translation = { x = -24.6, y = 9.2, z = -44.0 }
+stretch = { x = 1.0, y = 1.0, z = 1.2 }
+
+[entities."power wires 2"]
+prefab = "power_wires"
+
+[entities."power wires 2".changed.".".Transform]
+translation = { x = -24.6, y = 9.2, z = -14.0 }
+stretch = { x = 1.0, y = 1.0, z = 1.2 }
+
+[entities."chain link 1"]
+prefab = "st_chain_link"
+
+[entities."chain link 1".changed.".".Transform]
+translation = { x = -32.8, y = 0.0, z = -17.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 2"]
+prefab = "st_chain_link"
+
+[entities."chain link 2".changed.".".Transform]
+translation = { x = -32.8, y = 0.0, z = -14.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 2".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 3"]
+prefab = "st_chain_link"
+
+[entities."chain link 3".changed.".".Transform]
+translation = { x = -32.8, y = 0.0, z = -11.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 3".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 4"]
+prefab = "st_chain_link"
+
+[entities."chain link 4".changed.".".Transform]
+translation = { x = -32.8, y = 0.0, z = 21.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 4".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 5"]
+prefab = "st_chain_link"
+
+[entities."chain link 5".changed.".".Transform]
+translation = { x = -32.8, y = 0.0, z = 24.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 5".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."pallet 1"]
+prefab = "pallet"
+
+[entities."pallet 1".changed.".".Transform]
+translation = { x = -20.2, y = 0.0, z = -7.4 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."pallet 2"]
+prefab = "pallet"
+
+[entities."pallet 2".changed.".".Transform]
+translation = { x = -20.1, y = 0.14, z = -7.6 }
+rotation = { x = 0.0, y = 0.6819984, z = 0.0, w = 0.7313537 }
+
+[entities."box stack 1"]
+prefab = "box_stack"
+
+[entities."box stack 1".changed.".".Transform]
+translation = { x = -20.3, y = 0.0, z = 16.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."tag a 1"]
+prefab = "st_tag_a"
+
+[entities."tag a 1".changed.".".Transform]
+translation = { x = -24.12, y = 1.0, z = -46.4 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."canopy 1"]
+prefab = "st_canopy"
+
+[entities."canopy 1".changed.".".Transform]
+translation = { x = 12.0, y = 0.0, z = 12.0 }
+
+[entities."canopy tubes lit 1"]
+prefab = "st_canopy_tubes_lit"
+
+[entities."canopy tubes lit 1".changed.".".Transform]
+translation = { x = 12.0, y = 0.0, z = 12.0 }
+
+[entities."canopy tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."canopy tubes out 1"]
+prefab = "st_canopy_tubes_out"
+
+[entities."canopy tubes out 1".changed.".".Transform]
+translation = { x = 12.0, y = 0.0, z = 12.0 }
+
+[entities."canopy tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."body 4".components.Transform]
+translation = { x = 12.0, y = 0.0, z = 7.4 }
+
+[entities."body 4".components]
+"open_world::Collider" = { Box = { half_x = 0.65, half_z = 2.2, height = 1.9 } }
+
+[entities."body 5".components.Transform]
+translation = { x = 12.0, y = 0.0, z = 16.6 }
+
+[entities."body 5".components]
+"open_world::Collider" = { Box = { half_x = 0.65, half_z = 2.2, height = 1.9 } }
+
+[entities."cone 1"]
+prefab = "st_cone"
+
+[entities."cone 1".changed.".".Transform]
+translation = { x = 7.2, y = 0.0, z = 21.6 }
+
+[entities."cone 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.7, half_z = 0.7, height = 4.0 } }
+
+[entities."cone tubes lit 1"]
+prefab = "st_cone_tubes_lit"
+
+[entities."cone tubes lit 1".changed.".".Transform]
+translation = { x = 7.2, y = 0.0, z = 21.6 }
+
+[entities."cone tubes lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."cone tubes out 1"]
+prefab = "st_cone_tubes_out"
+
+[entities."cone tubes out 1".changed.".".Transform]
+translation = { x = 7.2, y = 0.0, z = 21.6 }
+
+[entities."cone tubes out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."fuel 1"]
+prefab = "st_fuel"
+
+[entities."fuel 1".changed.".".Transform]
+translation = { x = 7.1, y = 0.0, z = 2.0 }
+
+[entities."fuel 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.45, half_z = 0.25, height = 3.9 } }
+
+[entities."fuel digits lit 1"]
+prefab = "st_fuel_digits_lit"
+
+[entities."fuel digits lit 1".changed.".".Transform]
+translation = { x = 7.1, y = 0.0, z = 2.0 }
+
+[entities."fuel digits lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."fuel digits out 1"]
+prefab = "st_fuel_digits_out"
+
+[entities."fuel digits out 1".changed.".".Transform]
+translation = { x = 7.1, y = 0.0, z = 2.0 }
+
+[entities."fuel digits out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."vending machine"]
+prefab = "vending_machine"
+
+[entities."vending machine".changed.".".Transform]
+translation = { x = 17.9, y = 0.0, z = 9.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities.bench]
+prefab = "bench"
+
+[entities.bench.changed.".".Transform]
+translation = { x = 17.7, y = 0.0, z = 20.6 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities.bench.added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.21, height = 0.48 } }
+"open_world::Use" = "Rest"
+
+[entities."ice 1"]
+prefab = "st_ice"
+
+[entities."ice 1".changed.".".Transform]
+translation = { x = 19.6, y = 0.0, z = 9.1 }
+rotation = { x = 0.0, y = -1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."ice 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.85, half_z = 0.4, height = 1.9 } }
+
+[entities."propane 1"]
+prefab = "st_propane"
+
+[entities."propane 1".changed.".".Transform]
+translation = { x = 19.8, y = 0.0, z = 19.0 }
+
+[entities."propane 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.38, height = 1.7 } }
+
+[entities."air post 1"]
+prefab = "air_post"
+
+[entities."air post 1".changed.".".Transform]
+translation = { x = 7.2, y = 0.0, z = 26.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."air post 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.21, half_z = 0.15, height = 1.35 } }
+
+[entities."toilets 1"]
+prefab = "toilets"
+
+[entities."toilets 1".changed.".".Transform]
+translation = { x = 24.2, y = 0.0, z = 36.5 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."toilets 1".added."."]
+"open_world::Collider" = { Box = { half_x = 2.2, half_z = 1.4, height = 2.7 } }
+
+[entities."water tank 1"]
+prefab = "water_tank"
+
+[entities."water tank 1".changed.".".Transform]
+translation = { x = 27.0, y = 0.0, z = 44.0 }
+rotation = { x = 0.0, y = 0.1045285, z = 0.0, w = 0.9945219 }
+
+[entities."water tank 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.2, half_z = 1.2, height = 6.0 } }
+
+[entities."bin 1"]
+prefab = "bin"
+
+[entities."bin 1".changed.".".Transform]
+translation = { x = 9.2, y = 0.0, z = 23.8 }
+
+[entities."bin 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 0.9 } }
+
+[entities."tank covers 1"]
+prefab = "tank_covers"
+
+[entities."tank covers 1".changed.".".Transform]
+translation = { x = 15.5, y = -0.02, z = 25.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."transformer pole 1"]
+prefab = "transformer_pole"
+
+[entities."transformer pole 1".changed.".".Transform]
+translation = { x = 31.2, y = 0.0, z = 9.5 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."transformer pole 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 9.0 } }
+
+[entities."flag 1"]
+prefab = "st_flag"
+
+[entities."flag 1".changed.".".Transform]
+translation = { x = 7.4, y = 0.0, z = 5.4 }
+rotation = { x = 0.0, y = -0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."flag 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.1, half_z = 0.1, height = 3.0 } }
+
+[entities."pennants 1"]
+prefab = "st_pennants"
+
+[entities."pennants 1".changed.".".Transform]
+translation = { x = 9.6, y = 4.6, z = 24.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car lift 1"]
+prefab = "car_lift"
+
+[entities."car lift 1".changed.".".Transform]
+translation = { x = 22.0, y = 0.0, z = -23.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car lift 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.8, half_z = 0.3, height = 3.2 } }
+
+[entities."car muscle 1"]
+prefab = "st_car_muscle"
+
+[entities."car muscle 1".changed.".".Transform]
+translation = { x = 22.0, y = 1.5, z = -23.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car muscle 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 2.425, height = 1.35 } }
+
+[entities."car cover 1"]
+prefab = "st_car_cover"
+
+[entities."car cover 1".changed.".".Transform]
+translation = { x = 21.5, y = 0.0, z = -16.8 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car cover 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.0, half_z = 2.45, height = 1.35 } }
+
+[entities."trolley jack 1"]
+prefab = "trolley_jack"
+
+[entities."trolley jack 1".changed.".".Transform]
+translation = { x = 18.2, y = 0.0, z = -21.4 }
+rotation = { x = 0.0, y = 0.3420201, z = 0.0, w = 0.9396926 }
+
+[entities."tyre stack 1"]
+prefab = "tyre_stack"
+
+[entities."tyre stack 1".changed.".".Transform]
+translation = { x = 17.9, y = 0.0, z = -25.4 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+
+[entities."oil cans 1"]
+prefab = "oil_cans"
+
+[entities."oil cans 1".changed.".".Transform]
+translation = { x = 19.8, y = 0.0, z = -20.6 }
+
+[entities."engine stand 1"]
+prefab = "engine_stand"
+
+[entities."engine stand 1".changed.".".Transform]
+translation = { x = 21.2, y = 0.0, z = -29.2 }
+rotation = { x = 0.0, y = 0.5735764, z = 0.0, w = 0.8191520 }
+
+[entities."engine stand 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.4, half_z = 0.4, height = 1.0 } }
+
+[entities."motorcycle 1"]
+prefab = "st_motorcycle"
+
+[entities."motorcycle 1".changed.".".Transform]
+translation = { x = 18.6, y = 0.0, z = -28.2 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."motorcycle 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 1.05, height = 1.0 } }
+
+[entities.gantry]
+prefab = "gantry"
+
+[entities.gantry.changed.".".Transform]
+translation = { x = 10.6, y = 0.0, z = -31.0 }
+
+[entities."tow truck 1"]
+prefab = "tow_truck"
+
+[entities."tow truck 1".changed.".".Transform]
+translation = { x = 11.6, y = 0.0, z = -14.6 }
+rotation = { x = 0.0, y = 0.7660444, z = 0.0, w = 0.6427876 }
+
+[entities."tow truck 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.1, half_z = 3.2, height = 2.9 } }
+
+[entities."tyre heap 1"]
+prefab = "tyre_heap"
+
+[entities."tyre heap 1".changed.".".Transform]
+translation = { x = 14.4, y = 0.0, z = -8.9 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."tyre heap 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.0, half_z = 0.7, height = 0.7 } }
+
+[entities."loaded pallet 1"]
+prefab = "loaded_pallet"
+
+[entities."loaded pallet 1".changed.".".Transform]
+translation = { x = 14.9, y = 0.0, z = -17.8 }
+rotation = { x = 0.0, y = 0.0436194, z = 0.0, w = 0.9990482 }
+
+[entities."loaded pallet 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.6, half_z = 0.4, height = 0.75 } }
+
+[entities."drum 1"]
+prefab = "drum"
+
+[entities."drum 1".changed.".".Transform]
+translation = { x = 15.3, y = 0.0, z = -19.6 }
+
+[entities."drum 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.3, height = 0.9 } }
+
+[entities."drum 2"]
+prefab = "drum"
+
+[entities."drum 2".changed.".".Transform]
+translation = { x = 15.2, y = 0.0, z = -26.9 }
+
+[entities."drum 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.3, height = 0.9 } }
+
+[entities."drum 3"]
+prefab = "drum"
+
+[entities."drum 3".changed.".".Transform]
+translation = { x = 14.6, y = 0.0, z = -27.3 }
+
+[entities."drum 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.3, height = 0.9 } }
+
+[entities."tool crate 1"]
+prefab = "tool_crate"
+
+[entities."tool crate 1".changed.".".Transform]
+translation = { x = 14.4, y = 0.0, z = -23.6 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."tool crate 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.35, half_z = 0.35, height = 0.3 } }
+
+[entities.fuse]
+prefab = "fuse"
+
+[entities.fuse.changed.".".Transform]
+translation = { x = 13.9, y = 0.0, z = -23.0 }
+
+[entities.fuse.added."."]
+"open_world::ShownWhen" = "FuseLost"
+"open_world::Use" = "Fuse"
+
+[entities."hopper 1"]
+prefab = "hopper"
+
+[entities."hopper 1".changed.".".Transform]
+translation = { x = 20.0, y = 0.0, z = -44.0 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+
+[entities."hopper 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.9, half_z = 1.9, height = 5.0 } }
+
+[entities."conveyor 1"]
+prefab = "conveyor"
+
+[entities."conveyor 1".changed.".".Transform]
+translation = { x = 27.5, y = 0.0, z = -45.5 }
+rotation = { x = 0.0, y = 0.0697565, z = 0.0, w = 0.9975641 }
+
+[entities."gravel heap 1"]
+prefab = "gravel_heap"
+
+[entities."gravel heap 1".changed.".".Transform]
+translation = { x = 14.0, y = 0.0, z = -43.0 }
+
+[entities."gravel heap 2"]
+prefab = "gravel_heap"
+
+[entities."gravel heap 2".changed.".".Transform]
+translation = { x = 25.5, y = 0.0, z = -40.4 }
+stretch = { x = 0.8, y = 0.7, z = 0.8 }
+
+[entities."excavator 1"]
+prefab = "excavator"
+
+[entities."excavator 1".changed.".".Transform]
+translation = { x = 11.5, y = 0.0, z = -48.4 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = 0.8660254 }
+
+[entities."excavator 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.6, half_z = 1.9, height = 3.4 } }
+
+[entities."chain link 6"]
+prefab = "st_chain_link"
+
+[entities."chain link 6".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -49.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 6".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 7"]
+prefab = "st_chain_link"
+
+[entities."chain link 7".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -46.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 7".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 8"]
+prefab = "st_chain_link"
+
+[entities."chain link 8".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -43.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 8".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 9"]
+prefab = "st_chain_link"
+
+[entities."chain link 9".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -40.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 9".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 10"]
+prefab = "st_chain_link"
+
+[entities."chain link 10".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -37.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 10".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 11"]
+prefab = "st_chain_link"
+
+[entities."chain link 11".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -34.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 11".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 12"]
+prefab = "st_chain_link"
+
+[entities."chain link 12".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -31.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 12".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 13"]
+prefab = "st_chain_link"
+
+[entities."chain link 13".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -28.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 13".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 14"]
+prefab = "st_chain_link"
+
+[entities."chain link 14".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -25.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 14".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 15"]
+prefab = "st_chain_link"
+
+[entities."chain link 15".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -22.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 15".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 16"]
+prefab = "st_chain_link"
+
+[entities."chain link 16".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -19.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 16".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 17"]
+prefab = "st_chain_link"
+
+[entities."chain link 17".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -16.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 17".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 18"]
+prefab = "st_chain_link"
+
+[entities."chain link 18".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -13.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 18".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 19"]
+prefab = "st_chain_link"
+
+[entities."chain link 19".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -10.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 19".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 20"]
+prefab = "st_chain_link"
+
+[entities."chain link 20".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 20".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 21"]
+prefab = "st_chain_link"
+
+[entities."chain link 21".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -4.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 21".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 22"]
+prefab = "st_chain_link"
+
+[entities."chain link 22".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = -1.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 22".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 23"]
+prefab = "st_chain_link"
+
+[entities."chain link 23".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 2.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 23".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 24"]
+prefab = "st_chain_link"
+
+[entities."chain link 24".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 5.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 24".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 25"]
+prefab = "st_chain_link"
+
+[entities."chain link 25".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 8.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 25".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 26"]
+prefab = "st_chain_link"
+
+[entities."chain link 26".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 11.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 26".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 27"]
+prefab = "st_chain_link"
+
+[entities."chain link 27".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 14.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 27".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 28"]
+prefab = "st_chain_link"
+
+[entities."chain link 28".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 17.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 28".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 29"]
+prefab = "st_chain_link"
+
+[entities."chain link 29".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 20.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 29".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 30"]
+prefab = "st_chain_link"
+
+[entities."chain link 30".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 23.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 30".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 31"]
+prefab = "st_chain_link"
+
+[entities."chain link 31".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 26.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 31".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 32"]
+prefab = "st_chain_link"
+
+[entities."chain link 32".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 29.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 32".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 33"]
+prefab = "st_chain_link"
+
+[entities."chain link 33".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 32.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 33".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 34"]
+prefab = "st_chain_link"
+
+[entities."chain link 34".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 35.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 34".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 35"]
+prefab = "st_chain_link"
+
+[entities."chain link 35".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 38.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 35".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 36"]
+prefab = "st_chain_link"
+
+[entities."chain link 36".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 41.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 36".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 37"]
+prefab = "st_chain_link"
+
+[entities."chain link 37".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 44.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 37".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 38"]
+prefab = "st_chain_link"
+
+[entities."chain link 38".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 47.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 38".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 39"]
+prefab = "st_chain_link"
+
+[entities."chain link 39".changed.".".Transform]
+translation = { x = 32.6, y = 0.0, z = 50.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 39".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."body 6".components.Transform]
+translation = { x = 34.3, y = 0.0, z = 0.0 }
+
+[entities."body 6".components]
+"open_world::Collider" = { Box = { half_x = 1.7, half_z = 52.0, height = 3.0 } }
+
+[entities."body 7".components.Transform]
+translation = { x = 22.5, y = 0.0, z = -51.0 }
+
+[entities."body 7".components]
+"open_world::Collider" = { Box = { half_x = 13.5, half_z = 1.0, height = 3.0 } }
+
+[entities."body 8".components.Transform]
+translation = { x = -19.0, y = 0.0, z = -51.0 }
+
+[entities."body 8".components]
+"open_world::Collider" = { Box = { half_x = 13.0, half_z = 1.0, height = 3.0 } }
+
+[entities."track 1"]
+prefab = "st_track"
+
+[entities."track 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.0, z = -58.0 }
+
+[entities."level crossing 1"]
+prefab = "st_level_crossing"
+
+[entities."level crossing 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.0, z = -58.0 }
+
+[entities."crossbuck 1"]
+prefab = "st_crossbuck"
+
+[entities."crossbuck 1".changed.".".Transform]
+translation = { x = 4.7, y = 0.0, z = -53.0 }
+
+[entities."crossbuck 2"]
+prefab = "st_crossbuck"
+
+[entities."crossbuck 2".changed.".".Transform]
+translation = { x = -4.7, y = 0.0, z = -63.0 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."signal house 1"]
+prefab = "st_signal_house"
+
+[entities."signal house 1".changed.".".Transform]
+translation = { x = 8.2, y = 0.0, z = -53.9 }
+
+[entities."signal house 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.8, height = 2.6 } }
+
+[entities."rail hopper 1"]
+prefab = "st_rail_hopper"
+
+[entities."rail hopper 1".changed.".".Transform]
+translation = { x = -93.5, y = 0.24, z = -58.0 }
+
+[entities."rail hopper b 1"]
+prefab = "st_rail_hopper_b"
+
+[entities."rail hopper b 1".changed.".".Transform]
+translation = { x = -74.5, y = 0.24, z = -58.0 }
+
+[entities."rail tank 1"]
+prefab = "st_rail_tank"
+
+[entities."rail tank 1".changed.".".Transform]
+translation = { x = -56.1, y = 0.24, z = -58.0 }
+
+[entities."rail tank b 1"]
+prefab = "st_rail_tank_b"
+
+[entities."rail tank b 1".changed.".".Transform]
+translation = { x = -38.3, y = 0.24, z = -58.0 }
+
+[entities."rail box c 1"]
+prefab = "st_rail_box_c"
+
+[entities."rail box c 1".changed.".".Transform]
+translation = { x = -21.0, y = 0.24, z = -58.0 }
+
+[entities."rail box a 1"]
+prefab = "st_rail_box_a"
+
+[entities."rail box a 1".changed.".".Transform]
+translation = { x = -4.2, y = 0.24, z = -58.0 }
+
+[entities."rail box b 1"]
+prefab = "st_rail_box_b"
+
+[entities."rail box b 1".changed.".".Transform]
+translation = { x = 12.6, y = 0.24, z = -58.0 }
+
+[entities."rail gondola 1"]
+prefab = "st_rail_gondola"
+
+[entities."rail gondola 1".changed.".".Transform]
+translation = { x = 29.65, y = 0.24, z = -58.0 }
+
+[entities."rail well 1"]
+prefab = "st_rail_well"
+
+[entities."rail well 1".changed.".".Transform]
+translation = { x = 47.75, y = 0.24, z = -58.0 }
+
+[entities."rail well b 1"]
+prefab = "st_rail_well_b"
+
+[entities."rail well b 1".changed.".".Transform]
+translation = { x = 66.65, y = 0.24, z = -58.0 }
+
+[entities."rail tank 2"]
+prefab = "st_rail_tank"
+
+[entities."rail tank 2".changed.".".Transform]
+translation = { x = 85.0, y = 0.24, z = -58.0 }
+
+[entities."rail box c 2"]
+prefab = "st_rail_box_c"
+
+[entities."rail box c 2".changed.".".Transform]
+translation = { x = 102.3, y = 0.24, z = -58.0 }
+
+[entities."rail hopper 2"]
+prefab = "st_rail_hopper"
+
+[entities."rail hopper 2".changed.".".Transform]
+translation = { x = 120.2, y = 0.24, z = -58.0 }
+
+[entities."chain link 40"]
+prefab = "st_chain_link"
+
+[entities."chain link 40".changed.".".Transform]
+translation = { x = -31.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 40".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 41"]
+prefab = "st_chain_link"
+
+[entities."chain link 41".changed.".".Transform]
+translation = { x = -28.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 41".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 42"]
+prefab = "st_chain_link"
+
+[entities."chain link 42".changed.".".Transform]
+translation = { x = -25.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 42".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 43"]
+prefab = "st_chain_link"
+
+[entities."chain link 43".changed.".".Transform]
+translation = { x = -22.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 43".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 44"]
+prefab = "st_chain_link"
+
+[entities."chain link 44".changed.".".Transform]
+translation = { x = -19.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 44".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 45"]
+prefab = "st_chain_link"
+
+[entities."chain link 45".changed.".".Transform]
+translation = { x = -16.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 45".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 46"]
+prefab = "st_chain_link"
+
+[entities."chain link 46".changed.".".Transform]
+translation = { x = -13.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 46".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 47"]
+prefab = "st_chain_link"
+
+[entities."chain link 47".changed.".".Transform]
+translation = { x = -10.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 47".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 48"]
+prefab = "st_chain_link"
+
+[entities."chain link 48".changed.".".Transform]
+translation = { x = -7.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 48".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 49"]
+prefab = "st_chain_link"
+
+[entities."chain link 49".changed.".".Transform]
+translation = { x = 11.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 49".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 50"]
+prefab = "st_chain_link"
+
+[entities."chain link 50".changed.".".Transform]
+translation = { x = 14.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 50".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 51"]
+prefab = "st_chain_link"
+
+[entities."chain link 51".changed.".".Transform]
+translation = { x = 17.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 51".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 52"]
+prefab = "st_chain_link"
+
+[entities."chain link 52".changed.".".Transform]
+translation = { x = 20.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 52".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 53"]
+prefab = "st_chain_link"
+
+[entities."chain link 53".changed.".".Transform]
+translation = { x = 23.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 53".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 54"]
+prefab = "st_chain_link"
+
+[entities."chain link 54".changed.".".Transform]
+translation = { x = 26.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 54".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 55"]
+prefab = "st_chain_link"
+
+[entities."chain link 55".changed.".".Transform]
+translation = { x = 29.0, y = 0.0, z = -51.4 }
+
+[entities."chain link 55".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."fallen plane 1"]
+prefab = "st_fallen_plane"
+
+[entities."fallen plane 1".changed.".".Transform]
+translation = { x = 4.6, y = 0.0, z = 50.6 }
+rotation = { x = 0.0, y = 0.9993908, z = 0.0, w = 0.0348995 }
+
+[entities."closed road 1"]
+prefab = "st_closed_road"
+
+[entities."closed road 1".changed.".".Transform]
+translation = { x = -0.2, y = 0.0, z = 46.2 }
+rotation = { x = 0.0, y = 0.9998477, z = 0.0, w = 0.0174524 }
+
+[entities."closed road 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.2, half_z = 0.12, height = 1.6 } }
+
+[entities."barrel 1"]
+prefab = "st_barrel"
+
+[entities."barrel 1".changed.".".Transform]
+translation = { x = -2.2, y = 0.0, z = 46.6 }
+
+[entities."barrel 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 1.0 } }
+
+[entities."barrel 2"]
+prefab = "st_barrel"
+
+[entities."barrel 2".changed.".".Transform]
+translation = { x = 1.9, y = 0.0, z = 46.4 }
+
+[entities."barrel 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 1.0 } }
+
+[entities."barrel 3"]
+prefab = "st_barrel"
+
+[entities."barrel 3".changed.".".Transform]
+translation = { x = 2.5, y = 0.0, z = 48.0 }
+
+[entities."barrel 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 1.0 } }
+
+[entities."sign deadend 1"]
+prefab = "st_sign_deadend"
+
+[entities."sign deadend 1".changed.".".Transform]
+translation = { x = -3.6, y = 0.0, z = 42.6 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."car police 1"]
+prefab = "st_car_police"
+
+[entities."car police 1".changed.".".Transform]
+translation = { x = 1.5, y = 0.0, z = 42.6 }
+rotation = { x = 0.0, y = 0.2079117, z = 0.0, w = 0.9781476 }
+
+[entities."car police 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.975, half_z = 2.65, height = 1.5 } }
+
+[entities."chain link 56"]
+prefab = "st_chain_link"
+
+[entities."chain link 56".changed.".".Transform]
+translation = { x = -7.4, y = 0.0, z = 51.6 }
+
+[entities."chain link 56".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 57"]
+prefab = "st_chain_link"
+
+[entities."chain link 57".changed.".".Transform]
+translation = { x = 7.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 57".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 58"]
+prefab = "st_chain_link"
+
+[entities."chain link 58".changed.".".Transform]
+translation = { x = 10.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 58".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 59"]
+prefab = "st_chain_link"
+
+[entities."chain link 59".changed.".".Transform]
+translation = { x = 13.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 59".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 60"]
+prefab = "st_chain_link"
+
+[entities."chain link 60".changed.".".Transform]
+translation = { x = 16.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 60".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 61"]
+prefab = "st_chain_link"
+
+[entities."chain link 61".changed.".".Transform]
+translation = { x = 19.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 61".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 62"]
+prefab = "st_chain_link"
+
+[entities."chain link 62".changed.".".Transform]
+translation = { x = 22.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 62".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 63"]
+prefab = "st_chain_link"
+
+[entities."chain link 63".changed.".".Transform]
+translation = { x = 25.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 63".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 64"]
+prefab = "st_chain_link"
+
+[entities."chain link 64".changed.".".Transform]
+translation = { x = 28.6, y = 0.0, z = 51.6 }
+
+[entities."chain link 64".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."lamp post 1"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 1".changed.".".Transform]
+translation = { x = -3.55, y = 0.0, z = -45.0 }
+
+[entities."lamp post 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 1"]
+prefab = "lamp_head"
+
+[entities."lamp head 1".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = -45.0 }
+
+[entities."lamp bulb lit 1"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 1".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = -45.0 }
+
+[entities."lamp bulb lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 1"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 1".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = -45.0 }
+
+[entities."lamp bulb out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 2"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 2".changed.".".Transform]
+translation = { x = -3.55, y = 0.0, z = -31.2 }
+
+[entities."lamp post 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 2"]
+prefab = "lamp_head"
+
+[entities."lamp head 2".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = -31.2 }
+
+[entities."lamp bulb lit 2"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 2".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = -31.2 }
+
+[entities."lamp bulb lit 2".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 2"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 2".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = -31.2 }
+
+[entities."lamp bulb out 2".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 3"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 3".changed.".".Transform]
+translation = { x = -3.55, y = 0.0, z = 0.0 }
+
+[entities."lamp post 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 3"]
+prefab = "lamp_head"
+
+[entities."lamp head 3".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 0.0 }
+
+[entities."lamp bulb lit 3"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 3".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 0.0 }
+
+[entities."lamp bulb lit 3".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 3"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 3".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 0.0 }
+
+[entities."lamp bulb out 3".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 4"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 4".changed.".".Transform]
+translation = { x = -3.55, y = 0.0, z = 14.0 }
+
+[entities."lamp post 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 4"]
+prefab = "lamp_head"
+
+[entities."lamp head 4".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 14.0 }
+
+[entities."lamp bulb lit 4"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 4".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 14.0 }
+
+[entities."lamp bulb lit 4".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 4"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 4".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 14.0 }
+
+[entities."lamp bulb out 4".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 5"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 5".changed.".".Transform]
+translation = { x = -3.55, y = 0.0, z = 31.2 }
+
+[entities."lamp post 5".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 5"]
+prefab = "lamp_head"
+
+[entities."lamp head 5".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 31.2 }
+
+[entities."lamp bulb lit 5"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 5".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 31.2 }
+
+[entities."lamp bulb lit 5".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 5"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 5".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 31.2 }
+
+[entities."lamp bulb out 5".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 6"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 6".changed.".".Transform]
+translation = { x = -3.55, y = 0.0, z = 45.5 }
+
+[entities."lamp post 6".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 6"]
+prefab = "lamp_head"
+
+[entities."lamp head 6".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 45.5 }
+
+[entities."lamp bulb lit 6"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 6".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 45.5 }
+
+[entities."lamp bulb lit 6".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 6"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 6".changed.".".Transform]
+translation = { x = -2.15, y = 6.75, z = 45.5 }
+
+[entities."lamp bulb out 6".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 7"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 7".changed.".".Transform]
+translation = { x = 3.55, y = 0.0, z = -13.0 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."lamp post 7".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 7"]
+prefab = "lamp_head"
+
+[entities."lamp head 7".changed.".".Transform]
+translation = { x = 2.15, y = 6.75, z = -13.0 }
+
+[entities."lamp bulb lit 7"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 7".changed.".".Transform]
+translation = { x = 2.15, y = 6.75, z = -13.0 }
+
+[entities."lamp bulb lit 7".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 7"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 7".changed.".".Transform]
+translation = { x = 2.15, y = 6.75, z = -13.0 }
+
+[entities."lamp bulb out 7".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."lamp post 8"]
+prefab = "st_lamp_post"
+
+[entities."lamp post 8".changed.".".Transform]
+translation = { x = 3.55, y = 0.0, z = 26.8 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."lamp post 8".added."."]
+"open_world::Collider" = { Box = { half_x = 0.12, half_z = 0.12, height = 6.5 } }
+
+[entities."lamp head 8"]
+prefab = "lamp_head"
+
+[entities."lamp head 8".changed.".".Transform]
+translation = { x = 2.15, y = 6.75, z = 26.8 }
+
+[entities."lamp bulb lit 8"]
+prefab = "lamp_bulb_lit"
+
+[entities."lamp bulb lit 8".changed.".".Transform]
+translation = { x = 2.15, y = 6.75, z = 26.8 }
+
+[entities."lamp bulb lit 8".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."lamp bulb out 8"]
+prefab = "lamp_bulb_out"
+
+[entities."lamp bulb out 8".changed.".".Transform]
+translation = { x = 2.15, y = 6.75, z = 26.8 }
+
+[entities."lamp bulb out 8".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."banner 1"]
+prefab = "st_banner"
+
+[entities."banner 1".changed.".".Transform]
+translation = { x = -3.7, y = 3.0, z = 0.0 }
+
+[entities."banner 2"]
+prefab = "st_banner"
+
+[entities."banner 2".changed.".".Transform]
+translation = { x = -3.7, y = 3.0, z = 31.2 }
+
+[entities."tree pit 1"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 1".changed.".".Transform]
+translation = { x = -3.9, y = 0.03, z = -26.4 }
+
+[entities."locua 1"]
+prefab = "st_locust_a"
+
+[entities."locua 1".changed.".".Transform]
+translation = { x = -3.9, y = 0.0, z = -26.4 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."locua 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.14, half_z = 0.14, height = 4.0 } }
+
+[entities."tree pit 2"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 2".changed.".".Transform]
+translation = { x = -3.9, y = 0.03, z = -6.2 }
+
+[entities."locub 1"]
+prefab = "st_locust_b"
+
+[entities."locub 1".changed.".".Transform]
+translation = { x = -3.9, y = 0.0, z = -6.2 }
+rotation = { x = 0.0, y = 0.5735764, z = 0.0, w = 0.8191520 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."locub 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.14, half_z = 0.14, height = 4.0 } }
+
+[entities."tree pit 3"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 3".changed.".".Transform]
+translation = { x = -3.9, y = 0.03, z = 10.6 }
+
+[entities."plane b 1"]
+prefab = "st_plane_b"
+
+[entities."plane b 1".changed.".".Transform]
+translation = { x = -3.9, y = 0.0, z = 10.6 }
+rotation = { x = 0.0, y = 0.9396926, z = 0.0, w = 0.3420201 }
+stretch = { x = 0.82, y = 0.82, z = 0.82 }
+
+[entities."plane b 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 5.0 } }
+
+[entities."tree pit 4"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 4".changed.".".Transform]
+translation = { x = -3.9, y = 0.03, z = 19.6 }
+
+[entities."locuc 1"]
+prefab = "st_locust_c"
+
+[entities."locuc 1".changed.".".Transform]
+translation = { x = -3.9, y = 0.0, z = 19.6 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+stretch = { x = 0.95, y = 0.95, z = 0.95 }
+
+[entities."locuc 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.14, half_z = 0.14, height = 4.0 } }
+
+[entities."tree pit 5"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 5".changed.".".Transform]
+translation = { x = 4.3, y = 0.03, z = -8.6 }
+
+[entities."plane a 1"]
+prefab = "st_plane_a"
+
+[entities."plane a 1".changed.".".Transform]
+translation = { x = 4.3, y = 0.0, z = -8.6 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+stretch = { x = 0.86, y = 0.86, z = 0.86 }
+
+[entities."plane a 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 5.0 } }
+
+[entities."tree pit 6"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 6".changed.".".Transform]
+translation = { x = 4.3, y = 0.03, z = 33.6 }
+
+[entities."plane b 2"]
+prefab = "st_plane_b"
+
+[entities."plane b 2".changed.".".Transform]
+translation = { x = 4.3, y = 0.0, z = 33.6 }
+rotation = { x = 0.0, y = 0.8191520, z = 0.0, w = -0.5735764 }
+stretch = { x = 0.95, y = 0.95, z = 0.95 }
+
+[entities."plane b 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 5.0 } }
+
+[entities."tree pit 7"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 7".changed.".".Transform]
+translation = { x = 4.3, y = 0.03, z = 41.0 }
+
+[entities."locua 2"]
+prefab = "st_locust_a"
+
+[entities."locua 2".changed.".".Transform]
+translation = { x = 4.3, y = 0.0, z = 41.0 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = 0.1736482 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."locua 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.14, half_z = 0.14, height = 4.0 } }
+
+[entities."tree pit 8"]
+prefab = "st_tree_pit"
+
+[entities."tree pit 8".changed.".".Transform]
+translation = { x = 4.3, y = 0.03, z = -24.6 }
+
+[entities."locuc 2"]
+prefab = "st_locust_c"
+
+[entities."locuc 2".changed.".".Transform]
+translation = { x = 4.3, y = 0.0, z = -24.6 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = -0.8660254 }
+stretch = { x = 0.92, y = 0.92, z = 0.92 }
+
+[entities."locuc 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.14, half_z = 0.14, height = 4.0 } }
+
+[entities."myrtle b 1"]
+prefab = "st_myrtle_b"
+
+[entities."myrtle b 1".changed.".".Transform]
+translation = { x = -7.6, y = 0.0, z = 33.2 }
+
+[entities."myrtle b 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle a 1"]
+prefab = "st_myrtle_a"
+
+[entities."myrtle a 1".changed.".".Transform]
+translation = { x = -7.4, y = 0.0, z = 43.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."myrtle a 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle c 1"]
+prefab = "st_myrtle_c"
+
+[entities."myrtle c 1".changed.".".Transform]
+translation = { x = -9.4, y = 0.0, z = 47.9 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."myrtle c 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle b 2"]
+prefab = "st_myrtle_b"
+
+[entities."myrtle b 2".changed.".".Transform]
+translation = { x = 20.6, y = 0.0, z = 23.4 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."myrtle b 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle a 2"]
+prefab = "st_myrtle_a"
+
+[entities."myrtle a 2".changed.".".Transform]
+translation = { x = 8.8, y = 0.0, z = 30.4 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."myrtle a 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle c 2"]
+prefab = "st_myrtle_c"
+
+[entities."myrtle c 2".changed.".".Transform]
+translation = { x = 17.0, y = 0.0, z = 1.2 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."myrtle c 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle b 3"]
+prefab = "st_myrtle_b"
+
+[entities."myrtle b 3".changed.".".Transform]
+translation = { x = 9.0, y = 0.0, z = -4.2 }
+rotation = { x = 0.0, y = 0.8191520, z = 0.0, w = -0.5735764 }
+
+[entities."myrtle b 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."myrtle a 3"]
+prefab = "st_myrtle_a"
+
+[entities."myrtle a 3".changed.".".Transform]
+translation = { x = -14.4, y = 0.0, z = 27.6 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = 0.8660254 }
+
+[entities."myrtle a 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 2.4 } }
+
+[entities."oak a 1"]
+prefab = "st_oak_a"
+
+[entities."oak a 1".changed.".".Transform]
+translation = { x = 25.4, y = 0.0, z = 28.8 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."oak a 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak c 1"]
+prefab = "st_oak_c"
+
+[entities."oak c 1".changed.".".Transform]
+translation = { x = 12.6, y = 0.0, z = 42.6 }
+rotation = { x = 0.0, y = 0.8660254, z = 0.0, w = 0.5000000 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."oak c 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak b 1"]
+prefab = "st_oak_b"
+
+[entities."oak b 1".changed.".".Transform]
+translation = { x = 28.6, y = 0.0, z = -2.6 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."oak b 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak b 2"]
+prefab = "st_oak_b"
+
+[entities."oak b 2".changed.".".Transform]
+translation = { x = -28.6, y = 0.0, z = -40.0 }
+rotation = { x = 0.0, y = 0.3420201, z = 0.0, w = 0.9396926 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."oak b 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak a 2"]
+prefab = "st_oak_a"
+
+[entities."oak a 2".changed.".".Transform]
+translation = { x = -30.6, y = 0.0, z = -4.0 }
+rotation = { x = 0.0, y = 0.7660444, z = 0.0, w = 0.6427876 }
+stretch = { x = 1.0, y = 1.0, z = 1.0 }
+
+[entities."oak a 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak c 2"]
+prefab = "st_oak_c"
+
+[entities."oak c 2".changed.".".Transform]
+translation = { x = -31.0, y = 0.0, z = 23.0 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+stretch = { x = 0.9, y = 0.9, z = 0.9 }
+
+[entities."oak c 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak a 3"]
+prefab = "st_oak_a"
+
+[entities."oak a 3".changed.".".Transform]
+translation = { x = -14.0, y = 0.0, z = 57.0 }
+rotation = { x = 0.0, y = 0.5735764, z = 0.0, w = 0.8191520 }
+stretch = { x = 1.1, y = 1.1, z = 1.1 }
+
+[entities."oak a 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."oak b 3"]
+prefab = "st_oak_b"
+
+[entities."oak b 3".changed.".".Transform]
+translation = { x = 12.0, y = 0.0, z = 57.0 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = 0.1736482 }
+stretch = { x = 1.1, y = 1.1, z = 1.1 }
+
+[entities."oak b 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 4.0 } }
+
+[entities."pine a 1"]
+prefab = "st_pine_a"
+
+[entities."pine a 1".changed.".".Transform]
+translation = { x = 31.0, y = 0.0, z = -14.0 }
+
+[entities."pine a 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine b 1"]
+prefab = "st_pine_b"
+
+[entities."pine b 1".changed.".".Transform]
+translation = { x = 30.2, y = 0.0, z = 17.6 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."pine b 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine c 1"]
+prefab = "st_pine_c"
+
+[entities."pine c 1".changed.".".Transform]
+translation = { x = 31.4, y = 0.0, z = 39.6 }
+rotation = { x = 0.0, y = 0.3420201, z = 0.0, w = 0.9396926 }
+
+[entities."pine c 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine a 2"]
+prefab = "st_pine_a"
+
+[entities."pine a 2".changed.".".Transform]
+translation = { x = 33.2, y = 0.0, z = 28.0 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."pine a 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine c 2"]
+prefab = "st_pine_c"
+
+[entities."pine c 2".changed.".".Transform]
+translation = { x = -10.0, y = 0.0, z = -57.0 }
+
+[entities."pine c 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine b 2"]
+prefab = "st_pine_b"
+
+[entities."pine b 2".changed.".".Transform]
+translation = { x = -16.0, y = 0.0, z = -55.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pine b 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine a 3"]
+prefab = "st_pine_a"
+
+[entities."pine a 3".changed.".".Transform]
+translation = { x = -23.0, y = 0.0, z = -58.0 }
+rotation = { x = 0.0, y = 0.9659258, z = 0.0, w = 0.2588190 }
+
+[entities."pine a 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine b 3"]
+prefab = "st_pine_b"
+
+[entities."pine b 3".changed.".".Transform]
+translation = { x = 12.0, y = 0.0, z = -57.0 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."pine b 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine c 3"]
+prefab = "st_pine_c"
+
+[entities."pine c 3".changed.".".Transform]
+translation = { x = 20.0, y = 0.0, z = -56.0 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = -0.8660254 }
+
+[entities."pine c 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine c 4"]
+prefab = "st_pine_c"
+
+[entities."pine c 4".changed.".".Transform]
+translation = { x = 36.0, y = 0.0, z = 58.0 }
+
+[entities."pine c 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine a 4"]
+prefab = "st_pine_a"
+
+[entities."pine a 4".changed.".".Transform]
+translation = { x = 30.0, y = 0.0, z = 62.0 }
+rotation = { x = 0.0, y = 0.4226183, z = 0.0, w = 0.9063078 }
+
+[entities."pine a 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine b 4"]
+prefab = "st_pine_b"
+
+[entities."pine b 4".changed.".".Transform]
+translation = { x = -34.0, y = 0.0, z = -22.0 }
+
+[entities."pine b 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pine c 5"]
+prefab = "st_pine_c"
+
+[entities."pine c 5".changed.".".Transform]
+translation = { x = -40.0, y = 0.0, z = 14.0 }
+
+[entities."pine c 5".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 6.0 } }
+
+[entities."pole 4"]
+prefab = "st_pole"
+
+[entities."pole 4".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -47.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 5"]
+prefab = "st_pole"
+
+[entities."pole 5".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -16.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 5".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 6"]
+prefab = "st_pole"
+
+[entities."pole 6".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -5.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 6".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 7"]
+prefab = "st_pole"
+
+[entities."pole 7".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 4.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 7".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 8"]
+prefab = "st_pole"
+
+[entities."pole 8".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 24.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 8".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."pole 9"]
+prefab = "st_pole"
+
+[entities."pole 9".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 37.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."pole 9".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 9.6 } }
+
+[entities."flyers 1"]
+prefab = "st_flyers"
+
+[entities."flyers 1".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -16.2 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."flyers 2"]
+prefab = "st_flyers"
+
+[entities."flyers 2".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -5.0 }
+rotation = { x = 0.0, y = -0.5735764, z = 0.0, w = 0.8191520 }
+
+[entities."flyers 3"]
+prefab = "st_flyers"
+
+[entities."flyers 3".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 4.6 }
+rotation = { x = 0.0, y = -0.8191520, z = 0.0, w = 0.5735764 }
+
+[entities."flyers 4"]
+prefab = "st_flyers"
+
+[entities."flyers 4".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 24.4 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."flyers 5"]
+prefab = "st_flyers"
+
+[entities."flyers 5".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 37.6 }
+rotation = { x = 0.0, y = -0.7660444, z = 0.0, w = 0.6427876 }
+
+[entities."kudzu pole 1"]
+prefab = "st_kudzu_pole"
+
+[entities."kudzu pole 1".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -47.2 }
+
+[entities."hydrant 1"]
+prefab = "st_hydrant"
+
+[entities."hydrant 1".changed.".".Transform]
+translation = { x = 3.8, y = 0.0, z = -10.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."hydrant 2"]
+prefab = "st_hydrant"
+
+[entities."hydrant 2".changed.".".Transform]
+translation = { x = -3.8, y = 0.0, z = 25.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."mailbox 1"]
+prefab = "st_mailbox"
+
+[entities."mailbox 1".changed.".".Transform]
+translation = { x = -3.7, y = 0.0, z = -21.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."mailbox 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.25, height = 1.2 } }
+
+[entities."news 1"]
+prefab = "st_news"
+
+[entities."news 1".changed.".".Transform]
+translation = { x = -3.75, y = 0.0, z = -24.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."news 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.8, height = 1.1 } }
+
+[entities."shelter 1"]
+prefab = "st_shelter"
+
+[entities."shelter 1".changed.".".Transform]
+translation = { x = 4.75, y = 0.0, z = 38.6 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."body 9".components.Transform]
+translation = { x = 5.775, y = 0.0, z = 38.6 }
+
+[entities."body 9".components]
+"open_world::Collider" = { Box = { half_x = 0.175, half_z = 1.8, height = 2.4 } }
+
+[entities."meter 1"]
+prefab = "st_meter"
+
+[entities."meter 1".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = -3.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."meter 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 1.3 } }
+
+[entities."meter 2"]
+prefab = "st_meter"
+
+[entities."meter 2".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = 2.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."meter 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 1.3 } }
+
+[entities."meter 3"]
+prefab = "st_meter"
+
+[entities."meter 3".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = 7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."meter 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 1.3 } }
+
+[entities."meter 4"]
+prefab = "st_meter"
+
+[entities."meter 4".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = 13.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."meter 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 1.3 } }
+
+[entities."signal lit 1"]
+prefab = "st_signal_lit"
+
+[entities."signal lit 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.0, z = 21.0 }
+
+[entities."signal lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."signal out 1"]
+prefab = "st_signal_out"
+
+[entities."signal out 1".changed.".".Transform]
+translation = { x = 0.0, y = 0.0, z = 21.0 }
+
+[entities."signal out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."name 1"]
+prefab = "st_name"
+
+[entities."name 1".changed.".".Transform]
+translation = { x = -3.5, y = 0.0, z = -20.3 }
+
+[entities."billboard 1"]
+prefab = "st_billboard"
+
+[entities."billboard 1".changed.".".Transform]
+translation = { x = 9.6, y = 0.0, z = 46.2 }
+rotation = { x = 0.0, y = 0.9702957, z = 0.0, w = -0.2419219 }
+
+[entities."billboard 1".added."."]
+"open_world::Collider" = { Box = { half_x = 4.0, half_z = 0.4, height = 6.0 } }
+
+[entities."phone post 1"]
+prefab = "phone_post"
+
+[entities."phone post 1".changed.".".Transform]
+translation = { x = -5.6, y = 0.0, z = 25.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."phone post 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.31, half_z = 0.22, height = 2.1 } }
+
+[entities."lawyer 1"]
+prefab = "st_lawyer"
+
+[entities."lawyer 1".changed.".".Transform]
+translation = { x = 24.6, y = 0.0, z = 47.6 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."sign stop 1"]
+prefab = "st_sign_stop"
+
+[entities."sign stop 1".changed.".".Transform]
+translation = { x = -6.3, y = 0.0, z = 36.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sign tow 1"]
+prefab = "st_sign_tow"
+
+[entities."sign tow 1".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = -34.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sign hour 1"]
+prefab = "st_sign_hour"
+
+[entities."sign hour 1".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = 5.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sign hour 2"]
+prefab = "st_sign_hour"
+
+[entities."sign hour 2".changed.".".Transform]
+translation = { x = -3.45, y = 0.0, z = 16.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sign speed 1"]
+prefab = "st_sign_speed"
+
+[entities."sign speed 1".changed.".".Transform]
+translation = { x = 3.4, y = 0.0, z = -38.0 }
+
+[entities."sign route 1"]
+prefab = "st_sign_route"
+
+[entities."sign route 1".changed.".".Transform]
+translation = { x = 3.4, y = 0.0, z = 30.2 }
+
+[entities."sign route 2"]
+prefab = "st_sign_route"
+
+[entities."sign route 2".changed.".".Transform]
+translation = { x = -3.4, y = 0.0, z = -17.2 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."sign oneway 1"]
+prefab = "st_sign_oneway"
+
+[entities."sign oneway 1".changed.".".Transform]
+translation = { x = -6.8, y = 0.0, z = -19.7 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sign stop 2"]
+prefab = "st_sign_stop"
+
+[entities."sign stop 2".changed.".".Transform]
+translation = { x = 6.2, y = 0.0, z = -8.6 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sign tow 2"]
+prefab = "st_sign_tow"
+
+[entities."sign tow 2".changed.".".Transform]
+translation = { x = 5.8, y = 0.0, z = -28.4 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."bollard 1"]
+prefab = "st_bollard"
+
+[entities."bollard 1".changed.".".Transform]
+translation = { x = 6.3, y = 0.0, z = -4.6 }
+
+[entities."bollard 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 0.9 } }
+
+[entities."bollard 2"]
+prefab = "st_bollard"
+
+[entities."bollard 2".changed.".".Transform]
+translation = { x = 6.3, y = 0.0, z = 22.4 }
+
+[entities."bollard 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 0.9 } }
+
+[entities."bollard 3"]
+prefab = "st_bollard"
+
+[entities."bollard 3".changed.".".Transform]
+translation = { x = 6.3, y = 0.0, z = 28.8 }
+
+[entities."bollard 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.08, half_z = 0.08, height = 0.9 } }
+
+[entities."bench sal 1"]
+prefab = "st_bench_sal"
+
+[entities."bench sal 1".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = 35.4 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."bench sal 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.29, height = 1.2 } }
+
+[entities."bench loan 1"]
+prefab = "st_bench_loan"
+
+[entities."bench loan 1".changed.".".Transform]
+translation = { x = 5.0, y = 0.0, z = 10.6 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."bench loan 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.29, height = 1.2 } }
+
+[entities."cash 1"]
+prefab = "st_cash"
+
+[entities."cash 1".changed.".".Transform]
+translation = { x = -5.6, y = 0.0, z = -26.9 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cash 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.25, height = 1.8 } }
+
+[entities."wire bin 1"]
+prefab = "st_wire_bin"
+
+[entities."wire bin 1".changed.".".Transform]
+translation = { x = -3.75, y = 0.0, z = 1.4 }
+
+[entities."wire bin 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 0.8 } }
+
+[entities."wire bin 2"]
+prefab = "st_wire_bin"
+
+[entities."wire bin 2".changed.".".Transform]
+translation = { x = 3.75, y = 0.0, z = 36.8 }
+
+[entities."wire bin 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 0.8 } }
+
+[entities."wire bin tipped 1"]
+prefab = "st_wire_bin_tipped"
+
+[entities."wire bin tipped 1".changed.".".Transform]
+translation = { x = -3.9, y = 0.0, z = -29.4 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."wire bin tipped 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.28, height = 0.8 } }
+
+[entities."cart tipped 1"]
+prefab = "st_cart_tipped"
+
+[entities."cart tipped 1".changed.".".Transform]
+translation = { x = 9.6, y = 0.0, z = 35.4 }
+rotation = { x = 0.0, y = 0.3007058, z = 0.0, w = 0.9537170 }
+
+[entities."cart 1"]
+prefab = "st_cart"
+
+[entities."cart 1".changed.".".Transform]
+translation = { x = 19.6, y = 0.0, z = 26.4 }
+rotation = { x = 0.0, y = 0.8191520, z = 0.0, w = 0.5735764 }
+
+[entities."cart 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.4, half_z = 0.4, height = 0.9 } }
+
+[entities."steam stack 1"]
+prefab = "st_steam_stack"
+
+[entities."steam stack 1".changed.".".Transform]
+translation = { x = 1.7, y = 0.006, z = -30.6 }
+
+[entities."steam stack 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.3, height = 2.6 } }
+
+[entities."board diner 1"]
+prefab = "st_board_diner"
+
+[entities."board diner 1".changed.".".Transform]
+translation = { x = -5.2, y = 0.0, z = -16.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."board diner 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.25, height = 1.0 } }
+
+[entities."board wings 1"]
+prefab = "st_board_wings"
+
+[entities."board wings 1".changed.".".Transform]
+translation = { x = -4.9, y = 0.0, z = 20.4 }
+rotation = { x = 0.0, y = 0.7771460, z = 0.0, w = 0.6293204 }
+
+[entities."board wings 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.25, height = 1.0 } }
+
+[entities."sandbags 1"]
+prefab = "st_sandbags"
+
+[entities."sandbags 1".changed.".".Transform]
+translation = { x = -5.6, y = 0.0, z = 8.7 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sandbags 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.2, half_z = 0.2, height = 0.4 } }
+
+[entities."sandbags 2"]
+prefab = "st_sandbags"
+
+[entities."sandbags 2".changed.".".Transform]
+translation = { x = 17.8, y = 0.0, z = 17.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."sandbags 2".added."."]
+"open_world::Collider" = { Box = { half_x = 1.2, half_z = 0.2, height = 0.4 } }
+
+[entities."picnic table 1"]
+prefab = "picnic_table"
+
+[entities."picnic table 1".changed.".".Transform]
+translation = { x = 21.5, y = 0.0, z = 29.6 }
+rotation = { x = 0.0, y = 0.1564345, z = 0.0, w = 0.9876883 }
+
+[entities."picnic table 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.95, height = 0.75 } }
+
+[entities."planter 1"]
+prefab = "planter"
+
+[entities."planter 1".changed.".".Transform]
+translation = { x = 17.9, y = 0.0, z = 24.9 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."utility cabinet 1"]
+prefab = "utility_cabinet"
+
+[entities."utility cabinet 1".changed.".".Transform]
+translation = { x = 5.4, y = 0.0, z = -7.2 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."utility cabinet 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.75, half_z = 0.4, height = 1.4 } }
+
+[entities."cone 2"]
+prefab = "cone"
+
+[entities."cone 2".changed.".".Transform]
+translation = { x = 8.3, y = 0.0, z = -11.6 }
+
+[entities."cone 3"]
+prefab = "cone"
+
+[entities."cone 3".changed.".".Transform]
+translation = { x = 9.6, y = 0.0, z = -18.3 }
+
+[entities."pallet 3"]
+prefab = "pallet"
+
+[entities."pallet 3".changed.".".Transform]
+translation = { x = -10.4, y = 0.0, z = -20.9 }
+rotation = { x = 0.0, y = 0.0436194, z = 0.0, w = 0.9990482 }
+
+[entities."box stack 2"]
+prefab = "box_stack"
+
+[entities."box stack 2".changed.".".Transform]
+translation = { x = -10.6, y = 0.0, z = -24.9 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."box stack 3"]
+prefab = "box_stack"
+
+[entities."box stack 3".changed.".".Transform]
+translation = { x = -16.0, y = 0.0, z = -25.2 }
+rotation = { x = 0.0, y = 0.5735764, z = 0.0, w = 0.8191520 }
+
+[entities."tyre stack 2"]
+prefab = "tyre_stack"
+
+[entities."tyre stack 2".changed.".".Transform]
+translation = { x = 13.4, y = 0.0, z = -36.4 }
+
+[entities."container 1"]
+prefab = "container"
+
+[entities."container 1".changed.".".Transform]
+translation = { x = 26.0, y = 0.0, z = -37.0 }
+rotation = { x = 0.0, y = 0.6946584, z = 0.0, w = 0.7193398 }
+
+[entities."chain link 65"]
+prefab = "st_chain_link"
+
+[entities."chain link 65".changed.".".Transform]
+translation = { x = 6.5, y = 0.0, z = -36.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 65".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 66"]
+prefab = "st_chain_link"
+
+[entities."chain link 66".changed.".".Transform]
+translation = { x = 6.5, y = 0.0, z = -39.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 66".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 67"]
+prefab = "st_chain_link"
+
+[entities."chain link 67".changed.".".Transform]
+translation = { x = 6.5, y = 0.0, z = -42.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 67".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 68"]
+prefab = "st_chain_link"
+
+[entities."chain link 68".changed.".".Transform]
+translation = { x = 6.5, y = 0.0, z = -45.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 68".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 69"]
+prefab = "st_chain_link"
+
+[entities."chain link 69".changed.".".Transform]
+translation = { x = 6.5, y = 0.0, z = -48.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 69".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 70"]
+prefab = "st_chain_link"
+
+[entities."chain link 70".changed.".".Transform]
+translation = { x = 30.4, y = 0.0, z = 8.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 70".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."chain link 71"]
+prefab = "st_chain_link"
+
+[entities."chain link 71".changed.".".Transform]
+translation = { x = 30.4, y = 0.0, z = 11.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."chain link 71".added."."]
+"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
+
+[entities."roof unit 1"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 1".changed.".".Transform]
+translation = { x = -13.6, y = 9.3, z = -2.4 }
+
+[entities."roof unit 2"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 2".changed.".".Transform]
+translation = { x = -10.4, y = 9.3, z = 0.8 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 3"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 3".changed.".".Transform]
+translation = { x = -14.5, y = 9.3, z = -30.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 4"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 4".changed.".".Transform]
+translation = { x = -10.6, y = 9.3, z = -31.6 }
+
+[entities."roof bits 1"]
+prefab = "st_roof_bits"
+
+[entities."roof bits 1".changed.".".Transform]
+translation = { x = -13.0, y = 9.3, z = 7.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof bits 2"]
+prefab = "st_roof_bits"
+
+[entities."roof bits 2".changed.".".Transform]
+translation = { x = -12.0, y = 6.3, z = 15.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 5"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 5".changed.".".Transform]
+translation = { x = -11.0, y = 3.8, z = -14.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 6"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 6".changed.".".Transform]
+translation = { x = -11.0, y = 3.8, z = -8.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 7"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 7".changed.".".Transform]
+translation = { x = -14.0, y = 6.4, z = -43.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 8"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 8".changed.".".Transform]
+translation = { x = 22.0, y = 5.9, z = -30.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."roof unit 9"]
+prefab = "st_roof_unit"
+
+[entities."roof unit 9".changed.".".Transform]
+translation = { x = 22.0, y = 5.9, z = -17.0 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."tarp roof 1"]
+prefab = "st_tarp_roof"
+
+[entities."tarp roof 1".changed.".".Transform]
+translation = { x = -10.0, y = 4.3, z = 22.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."ghosign 1"]
+prefab = "st_ghost_sign"
+
+[entities."ghosign 1".changed.".".Transform]
+translation = { x = -13.0, y = 4.4, z = -25.9 }
+
+[entities."tag a 2"]
+prefab = "st_tag_a"
+
+[entities."tag a 2".changed.".".Transform]
+translation = { x = -17.4, y = 1.0, z = -25.86 }
+
+[entities."tag a 3"]
+prefab = "st_tag_a"
+
+[entities."tag a 3".changed.".".Transform]
+translation = { x = 29.86, y = 0.7, z = 12.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."tag d 1"]
+prefab = "st_tag_d"
+
+[entities."tag d 1".changed.".".Transform]
+translation = { x = 28.0, y = 1.4, z = -10.95 }
+
+[entities."porch flag 1"]
+prefab = "st_porch_flag"
+
+[entities."porch flag 1".changed.".".Transform]
+translation = { x = -5.98, y = 3.9, z = 11.8 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."ads 1"]
+prefab = "st_ads"
+
+[entities."ads 1".changed.".".Transform]
+translation = { x = -5.92, y = 0.9, z = -28.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car taxi 1"]
+prefab = "st_car_taxi"
+
+[entities."car taxi 1".changed.".".Transform]
+translation = { x = -1.72, y = 0.0, z = -5.4 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."car taxi 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.975, half_z = 2.65, height = 1.5 } }
+
+[entities."car van 1"]
+prefab = "st_car_van"
+
+[entities."car van 1".changed.".".Transform]
+translation = { x = -1.62, y = 0.0, z = 8.8 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."car van 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.06, half_z = 3.2, height = 2.9 } }
+
+[entities."car finned 1"]
+prefab = "st_car_finned"
+
+[entities."car finned 1".changed.".".Transform]
+translation = { x = -13.2, y = 0.0, z = 40.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car finned 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.0, half_z = 2.825, height = 1.5 } }
+
+[entities."car wagon 1"]
+prefab = "st_car_wagon"
+
+[entities."car wagon 1".changed.".".Transform]
+translation = { x = -13.2, y = 0.0, z = 45.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."car wagon 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.975, half_z = 2.725, height = 1.5 } }
+
+[entities."car suv 1"]
+prefab = "st_car_suv"
+
+[entities."car suv 1".changed.".".Transform]
+translation = { x = -13.0, y = 0.0, z = 36.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = -0.7071068 }
+
+[entities."car suv 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.0, half_z = 2.65, height = 1.9 } }
+
+[entities."car pickup 1"]
+prefab = "st_car_pickup"
+
+[entities."car pickup 1".changed.".".Transform]
+translation = { x = 14.1, y = 0.0, z = 13.2 }
+
+[entities."car pickup 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.0, half_z = 2.95, height = 1.95 } }
+
+[entities."car pickup white 1"]
+prefab = "st_car_pickup_white"
+
+[entities."car pickup white 1".changed.".".Transform]
+translation = { x = 8.6, y = 0.0, z = -13.6 }
+rotation = { x = 0.0, y = 0.1045285, z = 0.0, w = 0.9945219 }
+
+[entities."car pickup white 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.0, half_z = 2.95, height = 1.95 } }
+
+[entities."car muscle blue 1"]
+prefab = "st_car_muscle_blue"
+
+[entities."car muscle blue 1".changed.".".Transform]
+translation = { x = -1.7, y = 0.0, z = -37.6 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."car muscle blue 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 2.425, height = 1.35 } }
+
+[entities."car sedan 1"]
+prefab = "st_car_sedan"
+
+[entities."car sedan 1".changed.".".Transform]
+translation = { x = 1.72, y = 0.0, z = 3.6 }
+
+[entities."car sedan 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.975, half_z = 2.65, height = 1.5 } }
+
+[entities."car power 1"]
+prefab = "st_car_power"
+
+[entities."car power 1".changed.".".Transform]
+translation = { x = 1.6, y = 0.0, z = 34.4 }
+
+[entities."car power 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.05, half_z = 3.6, height = 2.6 } }
+
+[entities."car old 1"]
+prefab = "st_car_old"
+
+[entities."car old 1".changed.".".Transform]
+translation = { x = 27.2, y = 0.0, z = -7.6 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."car old 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.975, half_z = 2.5, height = 1.5 } }
+
+[entities."car moving 1"]
+prefab = "st_car_moving"
+
+[entities."car moving 1".changed.".".Transform]
+translation = { x = 23.6, y = 0.0, z = 42.2 }
+rotation = { x = 0.0, y = 0.7372773, z = 0.0, w = 0.6755902 }
+
+[entities."car moving 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.1, half_z = 3.3, height = 3.1 } }
+
+[entities."scooter 1"]
+prefab = "st_scooter"
+
+[entities."scooter 1".changed.".".Transform]
+translation = { x = -5.3, y = 0.0, z = 1.0 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."scooter 2"]
+prefab = "st_scooter"
+
+[entities."scooter 2".changed.".".Transform]
+translation = { x = -5.2, y = 0.0, z = 1.7 }
+rotation = { x = 0.0, y = 0.4067366, z = 0.0, w = 0.9135455 }
+
+[entities."car bus 1"]
+prefab = "st_car_bus"
+
+[entities."car bus 1".changed.".".Transform]
+translation = { x = 9.6, y = 0.0, z = -39.4 }
+rotation = { x = 0.0, y = 0.0697565, z = 0.0, w = 0.9975641 }
+
+[entities."car bus 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.16, half_z = 4.8, height = 2.9 } }
+
+[entities."torn a 1"]
+prefab = "st_torn_a"
+
+[entities."torn a 1".changed.".".Transform]
+translation = { x = -1.0, y = 0.02, z = 27.8 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."torn c 1"]
+prefab = "st_torn_c"
+
+[entities."torn c 1".changed.".".Transform]
+translation = { x = 2.0, y = 0.02, z = 14.2 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."torn a 2"]
+prefab = "st_torn_a"
+
+[entities."torn a 2".changed.".".Transform]
+translation = { x = -4.8, y = 0.02, z = -11.4 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = -0.8660254 }
+
+[entities."torn b 1"]
+prefab = "st_torn_b"
+
+[entities."torn b 1".changed.".".Transform]
+translation = { x = 22.8, y = 0.02, z = 32.4 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+
+[entities."torn b 2"]
+prefab = "st_torn_b"
+
+[entities."torn b 2".changed.".".Transform]
+translation = { x = 26.0, y = 0.02, z = 1.4 }
+rotation = { x = 0.0, y = 0.9961947, z = 0.0, w = -0.0871557 }
+
+[entities."straw a 1"]
+prefab = "st_straw_a"
+
+[entities."straw a 1".changed.".".Transform]
+translation = { x = 28.6, y = 0.02, z = -12.0 }
+
+[entities."straw a 2"]
+prefab = "st_straw_a"
+
+[entities."straw a 2".changed.".".Transform]
+translation = { x = 29.4, y = 0.02, z = 18.2 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = 0.8660254 }
+
+[entities."straw c 1"]
+prefab = "st_straw_c"
+
+[entities."straw c 1".changed.".".Transform]
+translation = { x = 28.2, y = 0.02, z = 38.4 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."straw b 1"]
+prefab = "st_straw_b"
+
+[entities."straw b 1".changed.".".Transform]
+translation = { x = 2.84, y = 0.02, z = 37.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."straw b 2"]
+prefab = "st_straw_b"
+
+[entities."straw b 2".changed.".".Transform]
+translation = { x = -2.84, y = 0.02, z = 28.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."straw c 2"]
+prefab = "st_straw_c"
+
+[entities."straw c 2".changed.".".Transform]
+translation = { x = 12.2, y = 0.02, z = -34.4 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."straw a 3"]
+prefab = "st_straw_a"
+
+[entities."straw a 3".changed.".".Transform]
+translation = { x = -28.5, y = 0.02, z = -20.6 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."straw b 3"]
+prefab = "st_straw_b"
+
+[entities."straw b 3".changed.".".Transform]
+translation = { x = 2.84, y = 0.02, z = -30.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."torn c 2"]
+prefab = "st_torn_c"
+
+[entities."torn c 2".changed.".".Transform]
+translation = { x = 13.4, y = 0.02, z = 39.0 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = -0.9659258 }
+
+[entities."leaves gutter 1"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 1".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = -39.66051 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 2"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 2".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = -29.32108 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 3"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 3".changed.".".Transform]
+translation = { x = 2.78, y = 0.03, z = -29.57622 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 4"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 4".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = -21.67518 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 5"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 5".changed.".".Transform]
+translation = { x = 2.78, y = 0.03, z = -22.27732 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 6"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 6".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = -13.10795 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 7"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 7".changed.".".Transform]
+translation = { x = 2.78, y = 0.03, z = -6.22058 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 8"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 8".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = 0.1437 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 9"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 9".changed.".".Transform]
+translation = { x = 2.78, y = 0.03, z = 1.85958 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 10"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 10".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = 9.52006 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 11"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 11".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = 18.24204 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 12"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 12".changed.".".Transform]
+translation = { x = 2.78, y = 0.03, z = 16.09543 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 13"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 13".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = 24.54679 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 14"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 14".changed.".".Transform]
+translation = { x = 2.78, y = 0.03, z = 27.99473 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 15"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 15".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = 32.72737 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves gutter 16"]
+prefab = "st_leaves_gutter"
+
+[entities."leaves gutter 16".changed.".".Transform]
+translation = { x = -2.78, y = 0.03, z = 42.93761 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves a 1"]
+prefab = "st_leaves_a"
+
+[entities."leaves a 1".changed.".".Transform]
+translation = { x = -4.4, y = 0.022, z = 10.8 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."leaves b 1"]
+prefab = "st_leaves_b"
+
+[entities."leaves b 1".changed.".".Transform]
+translation = { x = 4.6, y = 0.022, z = -9.6 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."leaves a 2"]
+prefab = "st_leaves_a"
+
+[entities."leaves a 2".changed.".".Transform]
+translation = { x = 4.4, y = 0.022, z = 34.6 }
+
+[entities."leaves c 1"]
+prefab = "st_leaves_c"
+
+[entities."leaves c 1".changed.".".Transform]
+translation = { x = -0.6, y = 0.022, z = 28.4 }
+rotation = { x = 0.0, y = 0.4226183, z = 0.0, w = 0.9063078 }
+
+[entities."leaves a 3"]
+prefab = "st_leaves_a"
+
+[entities."leaves a 3".changed.".".Transform]
+translation = { x = 2.2, y = 0.022, z = 13.2 }
+rotation = { x = 0.0, y = 0.8660254, z = 0.0, w = 0.5000000 }
+
+[entities."leaves b 2"]
+prefab = "st_leaves_b"
+
+[entities."leaves b 2".changed.".".Transform]
+translation = { x = 4.3, y = 0.022, z = 41.4 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."leaves c 2"]
+prefab = "st_leaves_c"
+
+[entities."leaves c 2".changed.".".Transform]
+translation = { x = 12.8, y = 0.022, z = 41.0 }
+
+[entities."leaves c 3"]
+prefab = "st_leaves_c"
+
+[entities."leaves c 3".changed.".".Transform]
+translation = { x = 25.0, y = 0.022, z = 30.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."leaves a 4"]
+prefab = "st_leaves_a"
+
+[entities."leaves a 4".changed.".".Transform]
+translation = { x = 13.6, y = 0.022, z = 43.4 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."leaves b 3"]
+prefab = "st_leaves_b"
+
+[entities."leaves b 3".changed.".".Transform]
+translation = { x = 0.0, y = 0.022, z = 48.6 }
+
+[entities."leaves b 4"]
+prefab = "st_leaves_b"
+
+[entities."leaves b 4".changed.".".Transform]
+translation = { x = 1.6, y = 0.022, z = -44.0 }
+rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = 0.8660254 }
+
+[entities."leaves c 4"]
+prefab = "st_leaves_c"
+
+[entities."leaves c 4".changed.".".Transform]
+translation = { x = -10.0, y = 0.022, z = -23.0 }
+
+[entities."leaves bloom 1"]
+prefab = "st_leaves_bloom"
+
+[entities."leaves bloom 1".changed.".".Transform]
+translation = { x = -8.2, y = 0.02, z = 34.0 }
+rotation = { x = 0.0, y = 0.9986295, z = 0.0, w = -0.0523360 }
+
+[entities."leaves bloom 2"]
+prefab = "st_leaves_bloom"
+
+[entities."leaves bloom 2".changed.".".Transform]
+translation = { x = -7.8, y = 0.02, z = 42.4 }
+rotation = { x = 0.0, y = 0.4771588, z = 0.0, w = -0.8788171 }
+
+[entities."leaves bloom 3"]
+prefab = "st_leaves_bloom"
+
+[entities."leaves bloom 3".changed.".".Transform]
+translation = { x = -9.0, y = 0.02, z = 47.2 }
+rotation = { x = 0.0, y = 0.9999619, z = 0.0, w = -0.0087265 }
+
+[entities."leaves bloom 4"]
+prefab = "st_leaves_bloom"
+
+[entities."leaves bloom 4".changed.".".Transform]
+translation = { x = 20.0, y = 0.02, z = 24.4 }
+rotation = { x = 0.0, y = 0.9990482, z = 0.0, w = -0.0436194 }
+
+[entities."mud a 1"]
+prefab = "st_mud_a"
+
+[entities."mud a 1".changed.".".Transform]
+translation = { x = -4.4, y = 0.024, z = 19.4 }
+rotation = { x = 0.0, y = 0.6946584, z = 0.0, w = 0.7193398 }
+
+[entities."mud b 1"]
+prefab = "st_mud_b"
+
+[entities."mud b 1".changed.".".Transform]
+translation = { x = 14.8, y = 0.01, z = -9.4 }
+rotation = { x = 0.0, y = 0.2588190, z = 0.0, w = 0.9659258 }
+
+[entities."mud a 2"]
+prefab = "st_mud_a"
+
+[entities."mud a 2".changed.".".Transform]
+translation = { x = 4.4, y = 0.024, z = -30.4 }
+rotation = { x = 0.0, y = 0.7193398, z = 0.0, w = 0.6946584 }
+
+[entities."drift 1"]
+prefab = "st_drift"
+
+[entities."drift 1".changed.".".Transform]
+translation = { x = 2.84, y = 0.034, z = 23.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."drift 2"]
+prefab = "st_drift"
+
+[entities."drift 2".changed.".".Transform]
+translation = { x = -2.84, y = 0.034, z = 23.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."drift 3"]
+prefab = "st_drift"
+
+[entities."drift 3".changed.".".Transform]
+translation = { x = 2.84, y = 0.034, z = -12.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."loose wire 1"]
+prefab = "st_loose_wire"
+
+[entities."loose wire 1".changed.".".Transform]
+translation = { x = 4.9, y = 0.0, z = -16.2 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+
+[entities."cone 4"]
+prefab = "cone"
+
+[entities."cone 4".changed.".".Transform]
+translation = { x = 3.4, y = 0.0, z = -14.6 }
+
+[entities."cone 5"]
+prefab = "cone"
+
+[entities."cone 5".changed.".".Transform]
+translation = { x = 5.6, y = 0.0, z = -14.0 }
+
+[entities."cone 6"]
+prefab = "cone"
+
+[entities."cone 6".changed.".".Transform]
+translation = { x = 3.3, y = 0.0, z = -17.0 }
+
+[entities."litter b 1"]
+prefab = "litter_b"
+
+[entities."litter b 1".changed.".".Transform]
+translation = { x = -5.4, y = 0.02, z = -8.0 }
+rotation = { x = 0.0, y = 0.6560590, z = 0.0, w = 0.7547096 }
+
+[entities."litter b 2"]
+prefab = "litter_b"
+
+[entities."litter b 2".changed.".".Transform]
+translation = { x = -9.0, y = 0.02, z = -21.4 }
+rotation = { x = 0.0, y = 0.8829476, z = 0.0, w = -0.4694716 }
+
+[entities."litter c 1"]
+prefab = "litter_c"
+
+[entities."litter c 1".changed.".".Transform]
+translation = { x = -13.0, y = 0.02, z = -24.0 }
+rotation = { x = 0.0, y = 0.7009093, z = 0.0, w = -0.7132504 }
+
+[entities."litter a 1"]
+prefab = "litter_a"
+
+[entities."litter a 1".changed.".".Transform]
+translation = { x = 17.0, y = 0.02, z = -10.4 }
+rotation = { x = 0.0, y = 0.8191520, z = 0.0, w = -0.5735764 }
+
+[entities."litter b 3"]
+prefab = "litter_b"
+
+[entities."litter b 3".changed.".".Transform]
+translation = { x = 19.0, y = 0.02, z = 26.0 }
+rotation = { x = 0.0, y = 0.7933533, z = 0.0, w = -0.6087614 }
+
+[entities."grass c 1"]
+prefab = "grass_c"
+
+[entities."grass c 1".changed.".".Transform]
+translation = { x = 25.46201, y = 0.0, z = 49.59581 }
+rotation = { x = 0.0, y = 0.9999619, z = 0.0, w = 0.0087265 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 2"]
+prefab = "grass_c"
+
+[entities."grass c 2".changed.".".Transform]
+translation = { x = 26.41062, y = 0.0, z = 41.33388 }
+rotation = { x = 0.0, y = 0.9832549, z = 0.0, w = 0.1822355 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 1"]
+prefab = "grass_a"
+
+[entities."grass a 1".changed.".".Transform]
+translation = { x = -29.90021, y = 0.0, z = 12.32651 }
+rotation = { x = 0.0, y = 0.9986295, z = 0.0, w = 0.0523360 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 2"]
+prefab = "grass_a"
+
+[entities."grass a 2".changed.".".Transform]
+translation = { x = -30.42579, y = 0.0, z = 38.4862 }
+rotation = { x = 0.0, y = 0.9366722, z = 0.0, w = 0.3502074 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 1"]
+prefab = "grass_b"
+
+[entities."grass b 1".changed.".".Transform]
+translation = { x = -28.25248, y = 0.0, z = -36.35001 }
+rotation = { x = 0.0, y = 0.8870108, z = 0.0, w = 0.4617486 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 3"]
+prefab = "grass_a"
+
+[entities."grass a 3".changed.".".Transform]
+translation = { x = -30.81885, y = 0.0, z = 47.63173 }
+rotation = { x = 0.0, y = 0.9990482, z = 0.0, w = -0.0436194 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 4"]
+prefab = "grass_a"
+
+[entities."grass a 4".changed.".".Transform]
+translation = { x = 30.18496, y = 0.0, z = 45.45622 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 5"]
+prefab = "grass_a"
+
+[entities."grass a 5".changed.".".Transform]
+translation = { x = 31.80946, y = 0.0, z = 47.28702 }
+rotation = { x = 0.0, y = 0.9890159, z = 0.0, w = -0.1478094 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 6"]
+prefab = "grass_a"
+
+[entities."grass a 6".changed.".".Transform]
+translation = { x = 31.19362, y = 0.0, z = -49.58039 }
+rotation = { x = 0.0, y = 0.9563048, z = 0.0, w = 0.2923717 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 2"]
+prefab = "grass_b"
+
+[entities."grass b 2".changed.".".Transform]
+translation = { x = -29.65404, y = 0.0, z = 47.35925 }
+rotation = { x = 0.0, y = 0.9762960, z = 0.0, w = -0.2164396 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 3"]
+prefab = "grass_b"
+
+[entities."grass b 3".changed.".".Transform]
+translation = { x = 32.39476, y = 0.0, z = -40.65463 }
+rotation = { x = 0.0, y = 0.4383711, z = 0.0, w = 0.8987940 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 3"]
+prefab = "grass_c"
+
+[entities."grass c 3".changed.".".Transform]
+translation = { x = -28.15572, y = 0.0, z = 45.18938 }
+rotation = { x = 0.0, y = 0.8241262, z = 0.0, w = -0.5664062 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 4"]
+prefab = "grass_c"
+
+[entities."grass c 4".changed.".".Transform]
+translation = { x = 11.02042, y = 0.0, z = -23.81626 }
+rotation = { x = 0.0, y = 0.2249511, z = 0.0, w = -0.9743701 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 7"]
+prefab = "grass_a"
+
+[entities."grass a 7".changed.".".Transform]
+translation = { x = 28.67935, y = 0.0, z = 40.54154 }
+rotation = { x = 0.0, y = 0.6560590, z = 0.0, w = 0.7547096 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 8"]
+prefab = "grass_a"
+
+[entities."grass a 8".changed.".".Transform]
+translation = { x = -30.30503, y = 0.0, z = 43.41303 }
+rotation = { x = 0.0, y = 0.8616292, z = 0.0, w = 0.5075384 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 4"]
+prefab = "grass_b"
+
+[entities."grass b 4".changed.".".Transform]
+translation = { x = 31.74102, y = 0.0, z = 45.7383 }
+rotation = { x = 0.0, y = 0.9099613, z = 0.0, w = 0.4146932 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 5"]
+prefab = "grass_c"
+
+[entities."grass c 5".changed.".".Transform]
+translation = { x = 31.61207, y = 0.0, z = -46.45006 }
+rotation = { x = 0.0, y = 0.6560590, z = 0.0, w = 0.7547096 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 9"]
+prefab = "grass_a"
+
+[entities."grass a 9".changed.".".Transform]
+translation = { x = 29.08917, y = 0.0, z = 37.27723 }
+rotation = { x = 0.0, y = 0.4461978, z = 0.0, w = 0.8949344 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 6"]
+prefab = "grass_c"
+
+[entities."grass c 6".changed.".".Transform]
+translation = { x = 18.93546, y = 0.0, z = 3.55333 }
+rotation = { x = 0.0, y = 0.8090170, z = 0.0, w = 0.5877853 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 10"]
+prefab = "grass_a"
+
+[entities."grass a 10".changed.".".Transform]
+translation = { x = 23.97102, y = 0.0, z = 42.95839 }
+rotation = { x = 0.0, y = 0.5224986, z = 0.0, w = -0.8526402 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 11"]
+prefab = "grass_a"
+
+[entities."grass a 11".changed.".".Transform]
+translation = { x = -28.21336, y = 0.0, z = -31.87749 }
+rotation = { x = 0.0, y = 0.1822355, z = 0.0, w = -0.9832549 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 5"]
+prefab = "grass_b"
+
+[entities."grass b 5".changed.".".Transform]
+translation = { x = 32.13168, y = 0.0, z = 45.54714 }
+rotation = { x = 0.0, y = 0.0610485, z = 0.0, w = -0.9981348 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 12"]
+prefab = "grass_a"
+
+[entities."grass a 12".changed.".".Transform]
+translation = { x = -30.94283, y = 0.0, z = -8.77457 }
+rotation = { x = 0.0, y = 0.9781476, z = 0.0, w = 0.2079117 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 7"]
+prefab = "grass_c"
+
+[entities."grass c 7".changed.".".Transform]
+translation = { x = 24.28209, y = 0.0, z = 37.83987 }
+rotation = { x = 0.0, y = 0.8788171, z = 0.0, w = -0.4771588 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 6"]
+prefab = "grass_b"
+
+[entities."grass b 6".changed.".".Transform]
+translation = { x = 20.36365, y = 0.0, z = -47.5858 }
+rotation = { x = 0.0, y = 0.3338069, z = 0.0, w = 0.9426415 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 8"]
+prefab = "grass_c"
+
+[entities."grass c 8".changed.".".Transform]
+translation = { x = 18.29935, y = 0.0, z = 42.48493 }
+rotation = { x = 0.0, y = 0.5807030, z = 0.0, w = 0.8141155 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 7"]
+prefab = "grass_b"
+
+[entities."grass b 7".changed.".".Transform]
+translation = { x = 31.91575, y = 0.0, z = -37.70415 }
+rotation = { x = 0.0, y = 0.2756374, z = 0.0, w = -0.9612617 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 13"]
+prefab = "grass_a"
+
+[entities."grass a 13".changed.".".Transform]
+translation = { x = -30.6838, y = 0.0, z = 46.22824 }
+rotation = { x = 0.0, y = 0.7986355, z = 0.0, w = -0.6018150 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 8"]
+prefab = "grass_b"
+
+[entities."grass b 8".changed.".".Transform]
+translation = { x = 32.70104, y = 0.0, z = 39.18959 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = -0.7660444 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 14"]
+prefab = "grass_a"
+
+[entities."grass a 14".changed.".".Transform]
+translation = { x = -28.24426, y = 0.0, z = 22.78009 }
+rotation = { x = 0.0, y = 0.3090170, z = 0.0, w = 0.9510565 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 15"]
+prefab = "grass_a"
+
+[entities."grass a 15".changed.".".Transform]
+translation = { x = 28.95271, y = 0.0, z = 49.57487 }
+rotation = { x = 0.0, y = 0.1045285, z = 0.0, w = -0.9945219 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 16"]
+prefab = "grass_a"
+
+[entities."grass a 16".changed.".".Transform]
+translation = { x = 14.02675, y = 0.0, z = 38.34616 }
+rotation = { x = 0.0, y = 0.7489557, z = 0.0, w = -0.6626200 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 9"]
+prefab = "grass_b"
+
+[entities."grass b 9".changed.".".Transform]
+translation = { x = -29.61718, y = 0.0, z = -26.55529 }
+rotation = { x = 0.0, y = 0.5519370, z = 0.0, w = -0.8338858 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 17"]
+prefab = "grass_a"
+
+[entities."grass a 17".changed.".".Transform]
+translation = { x = -28.84339, y = 0.0, z = 42.36552 }
+rotation = { x = 0.0, y = 0.9832549, z = 0.0, w = -0.1822355 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 9"]
+prefab = "grass_c"
+
+[entities."grass c 9".changed.".".Transform]
+translation = { x = -29.78526, y = 0.0, z = 23.12475 }
+rotation = { x = 0.0, y = 0.2503800, z = 0.0, w = -0.9681476 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 18"]
+prefab = "grass_a"
+
+[entities."grass a 18".changed.".".Transform]
+translation = { x = -30.00782, y = 0.0, z = 49.76756 }
+rotation = { x = 0.0, y = 0.8433914, z = 0.0, w = 0.5372996 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 19"]
+prefab = "grass_a"
+
+[entities."grass a 19".changed.".".Transform]
+translation = { x = 11.94539, y = 0.0, z = 47.72341 }
+rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = 0.1736482 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 20"]
+prefab = "grass_a"
+
+[entities."grass a 20".changed.".".Transform]
+translation = { x = -28.35034, y = 0.0, z = 39.48316 }
+rotation = { x = 0.0, y = 0.0697565, z = 0.0, w = 0.9975641 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 21"]
+prefab = "grass_a"
+
+[entities."grass a 21".changed.".".Transform]
+translation = { x = 12.54707, y = 0.0, z = 40.5323 }
+rotation = { x = 0.0, y = 0.9862856, z = 0.0, w = -0.1650476 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 22"]
+prefab = "grass_a"
+
+[entities."grass a 22".changed.".".Transform]
+translation = { x = -30.40139, y = 0.0, z = 49.89942 }
+rotation = { x = 0.0, y = 0.8191520, z = 0.0, w = -0.5735764 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 23"]
+prefab = "grass_a"
+
+[entities."grass a 23".changed.".".Transform]
+translation = { x = 10.89534, y = 0.0, z = -1.79438 }
+rotation = { x = 0.0, y = 0.8703557, z = 0.0, w = -0.4924236 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 10"]
+prefab = "grass_c"
+
+[entities."grass c 10".changed.".".Transform]
+translation = { x = 28.4201, y = 0.0, z = 37.04252 }
+rotation = { x = 0.0, y = 0.6946584, z = 0.0, w = -0.7193398 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 10"]
+prefab = "grass_b"
+
+[entities."grass b 10".changed.".".Transform]
+translation = { x = 21.82644, y = 0.0, z = 42.49347 }
+rotation = { x = 0.0, y = 0.8870108, z = 0.0, w = -0.4617486 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 11"]
+prefab = "grass_b"
+
+[entities."grass b 11".changed.".".Transform]
+translation = { x = 29.77456, y = 0.0, z = 45.58877 }
+rotation = { x = 0.0, y = 0.6946584, z = 0.0, w = 0.7193398 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 12"]
+prefab = "grass_b"
+
+[entities."grass b 12".changed.".".Transform]
+translation = { x = 16.01493, y = 0.0, z = 39.18187 }
+rotation = { x = 0.0, y = 0.6087614, z = 0.0, w = -0.7933533 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 24"]
+prefab = "grass_a"
+
+[entities."grass a 24".changed.".".Transform]
+translation = { x = 8.03822, y = 0.0, z = 6.43063 }
+rotation = { x = 0.0, y = 0.1218693, z = 0.0, w = -0.9925462 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 13"]
+prefab = "grass_b"
+
+[entities."grass b 13".changed.".".Transform]
+translation = { x = -29.54864, y = 0.0, z = 46.9555 }
+rotation = { x = 0.0, y = 0.3338069, z = 0.0, w = 0.9426415 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 11"]
+prefab = "grass_c"
+
+[entities."grass c 11".changed.".".Transform]
+translation = { x = 14.57465, y = 0.0, z = 15.34094 }
+rotation = { x = 0.0, y = 0.7372773, z = 0.0, w = -0.6755902 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 25"]
+prefab = "grass_a"
+
+[entities."grass a 25".changed.".".Transform]
+translation = { x = 9.95192, y = 0.0, z = 45.34669 }
+rotation = { x = 0.0, y = 0.7771460, z = 0.0, w = -0.6293204 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 14"]
+prefab = "grass_b"
+
+[entities."grass b 14".changed.".".Transform]
+translation = { x = 14.46966, y = 0.0, z = 6.13029 }
+rotation = { x = 0.0, y = 0.2672384, z = 0.0, w = 0.9636305 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 26"]
+prefab = "grass_a"
+
+[entities."grass a 26".changed.".".Transform]
+translation = { x = 10.35129, y = 0.0, z = 48.99236 }
+rotation = { x = 0.0, y = 0.9890159, z = 0.0, w = 0.1478094 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 15"]
+prefab = "grass_b"
+
+[entities."grass b 15".changed.".".Transform]
+translation = { x = 15.02898, y = 0.0, z = -5.7991 }
+rotation = { x = 0.0, y = 0.8829476, z = 0.0, w = -0.4694716 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 16"]
+prefab = "grass_b"
+
+[entities."grass b 16".changed.".".Transform]
+translation = { x = -29.67401, y = 0.0, z = 40.02266 }
+rotation = { x = 0.0, y = 0.9935719, z = 0.0, w = 0.1132032 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass a 27"]
+prefab = "grass_a"
+
+[entities."grass a 27".changed.".".Transform]
+translation = { x = -29.59333, y = 0.0, z = 34.62176 }
+rotation = { x = 0.0, y = 0.9998477, z = 0.0, w = -0.0174524 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass c 12"]
+prefab = "grass_c"
+
+[entities."grass c 12".changed.".".Transform]
+translation = { x = -30.19409, y = 0.0, z = 45.86069 }
+rotation = { x = 0.0, y = 0.9990482, z = 0.0, w = 0.0436194 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."grass b 17"]
+prefab = "grass_b"
+
+[entities."grass b 17".changed.".".Transform]
+translation = { x = -29.21471, y = 0.0, z = 18.99833 }
+rotation = { x = 0.0, y = 0.9781476, z = 0.0, w = -0.2079117 }
+stretch = { x = 1.3, y = 1.3, z = 1.3 }
+
+[entities."bush c 1"]
+prefab = "bush_c"
+
+[entities."bush c 1".changed.".".Transform]
+translation = { x = 33.04259, y = 0.0, z = 43.55709 }
+rotation = { x = 0.0, y = 0.9636305, z = 0.0, w = 0.2672384 }
+
+[entities."bush c 2"]
+prefab = "bush_c"
+
+[entities."bush c 2".changed.".".Transform]
+translation = { x = 32.1787, y = 0.0, z = 17.06579 }
+rotation = { x = 0.0, y = 0.9975641, z = 0.0, w = -0.0697565 }
+
+[entities."bush b 1"]
+prefab = "bush_b"
+
+[entities."bush b 1".changed.".".Transform]
+translation = { x = 31.38312, y = 0.0, z = -32.52258 }
+rotation = { x = 0.0, y = 0.9999619, z = 0.0, w = -0.0087265 }
+
+[entities."bush b 2"]
+prefab = "bush_b"
+
+[entities."bush b 2".changed.".".Transform]
+translation = { x = 31.66822, y = 0.0, z = 39.35651 }
+rotation = { x = 0.0, y = 0.7372773, z = 0.0, w = 0.6755902 }
+
+[entities."bush b 3"]
+prefab = "bush_b"
+
+[entities."bush b 3".changed.".".Transform]
+translation = { x = 33.36234, y = 0.0, z = -37.29443 }
+rotation = { x = 0.0, y = 0.1218693, z = 0.0, w = 0.9925462 }
+
+[entities."bush a 1"]
+prefab = "bush_a"
+
+[entities."bush a 1".changed.".".Transform]
+translation = { x = 31.22773, y = 0.0, z = -14.08252 }
+rotation = { x = 0.0, y = 0.2334454, z = 0.0, w = -0.9723699 }
+
+[entities."bush b 4"]
+prefab = "bush_b"
+
+[entities."bush b 4".changed.".".Transform]
+translation = { x = 30.02935, y = 0.0, z = -17.96076 }
+rotation = { x = 0.0, y = 0.4694716, z = 0.0, w = -0.8829476 }
+
+[entities."bush b 5"]
+prefab = "bush_b"
+
+[entities."bush b 5".changed.".".Transform]
+translation = { x = 31.89402, y = 0.0, z = -3.11025 }
+rotation = { x = 0.0, y = 0.6225146, z = 0.0, w = 0.7826082 }
+
+[entities."bush b 6"]
+prefab = "bush_b"
+
+[entities."bush b 6".changed.".".Transform]
+translation = { x = 31.10723, y = 0.0, z = 42.61775 }
+rotation = { x = 0.0, y = 0.4067366, z = 0.0, w = 0.9135455 }
+
+[entities."bush a 2"]
+prefab = "bush_a"
+
+[entities."bush a 2".changed.".".Transform]
+translation = { x = 32.74358, y = 0.0, z = -16.86685 }
+rotation = { x = 0.0, y = 0.5877853, z = 0.0, w = 0.8090170 }
+
+[entities."bush b 7"]
+prefab = "bush_b"
+
+[entities."bush b 7".changed.".".Transform]
+translation = { x = 31.26144, y = 0.0, z = -41.08585 }
+rotation = { x = 0.0, y = 0.7431448, z = 0.0, w = 0.6691306 }
+
+[entities."bush a 3"]
+prefab = "bush_a"
+
+[entities."bush a 3".changed.".".Transform]
+translation = { x = 32.47568, y = 0.0, z = 22.80366 }
+rotation = { x = 0.0, y = 0.1993679, z = 0.0, w = 0.9799247 }
+
+[entities."bush b 8"]
+prefab = "bush_b"
+
+[entities."bush b 8".changed.".".Transform]
+translation = { x = 33.29034, y = 0.0, z = 14.79743 }
+rotation = { x = 0.0, y = 0.3987491, z = 0.0, w = -0.9170601 }
+
+[entities."bush a 4"]
+prefab = "bush_a"
+
+[entities."bush a 4".changed.".".Transform]
+translation = { x = 33.01804, y = 0.0, z = -32.25268 }
+rotation = { x = 0.0, y = 0.2756374, z = 0.0, w = 0.9612617 }
+
+[entities."power wires 3"]
+prefab = "power_wires"
+
+[entities."power wires 3".changed.".".Transform]
+translation = { x = 4.9, y = 9.2, z = -47.2 }
+stretch = { x = 1.0, y = 1.0, z = 1.24 }
+
+[entities."power wires 4"]
+prefab = "power_wires"
+
+[entities."power wires 4".changed.".".Transform]
+translation = { x = 4.9, y = 9.2, z = -16.2 }
+stretch = { x = 1.0, y = 1.0, z = 0.448 }
+
+[entities."power wires 5"]
+prefab = "power_wires"
+
+[entities."power wires 5".changed.".".Transform]
+translation = { x = 4.9, y = 9.2, z = -5.0 }
+stretch = { x = 1.0, y = 1.0, z = 0.384 }
+
+[entities."power wires 6"]
+prefab = "power_wires"
+
+[entities."power wires 6".changed.".".Transform]
+translation = { x = 4.9, y = 9.2, z = 4.6 }
+stretch = { x = 1.0, y = 1.0, z = 0.792 }
+
+[entities."power wires 7"]
+prefab = "power_wires"
+
+[entities."power wires 7".changed.".".Transform]
+translation = { x = 4.9, y = 9.2, z = 24.4 }
+stretch = { x = 1.0, y = 1.0, z = 0.528 }
+
+[entities."wire 1"]
+prefab = "service_wire"
+
+[entities."wire 1".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = -16.2 }
+rotation = { x = -0.0065624, y = -0.9430057, z = -0.0186290, w = 0.3321900 }
+stretch = { x = 1.0, y = 1.0, z = 1.477 }
+
+[entities."wire 2"]
+prefab = "service_wire"
+
+[entities."wire 2".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = -5.0 }
+rotation = { x = 0.0986074, y = -0.8242437, z = 0.1514608, w = 0.5366176 }
+stretch = { x = 1.0, y = 1.0, z = 1.1017 }
+
+[entities."wire 3"]
+prefab = "service_wire"
+
+[entities."wire 3".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = 4.6 }
+rotation = { x = -0.0277966, y = -0.8087331, z = -0.0383445, w = 0.5862660 }
+stretch = { x = 1.0, y = 1.0, z = 0.96886 }
+
+[entities."wire 4"]
+prefab = "service_wire"
+
+[entities."wire 4".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = 4.6 }
+rotation = { x = -0.0452183, y = -0.5926504, z = -0.0333525, w = 0.8034976 }
+stretch = { x = 1.0, y = 1.0, z = 0.96555 }
+
+[entities."wire 5"]
+prefab = "service_wire"
+
+[entities."wire 5".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = 24.4 }
+rotation = { x = 0.1193947, y = -0.7090036, z = 0.1237747, w = 0.6839142 }
+stretch = { x = 1.0, y = 1.0, z = 0.98379 }
+
+[entities."wire 6"]
+prefab = "service_wire"
+
+[entities."wire 6".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = 24.4 }
+rotation = { x = 0.0580226, y = 0.8895103, z = -0.1179424, w = 0.4376008 }
+stretch = { x = 1.0, y = 1.0, z = 1.47095 }
+
+[entities."wire 7"]
+prefab = "service_wire"
+
+[entities."wire 7".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = -16.2 }
+rotation = { x = 0.0496538, y = 0.6665374, z = -0.0445752, w = 0.7424792 }
+stretch = { x = 1.0, y = 1.0, z = 0.93875 }
+
+[entities."wire 8"]
+prefab = "service_wire"
+
+[entities."wire 8".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = 37.6 }
+rotation = { x = 0.0413884, y = -0.7382798, z = 0.0454919, w = 0.6716848 }
+stretch = { x = 1.0, y = 1.0, z = 1.42541 }
+
+[entities."wire 9"]
+prefab = "service_wire"
+
+[entities."wire 9".changed.".".Transform]
+translation = { x = 4.9, y = 8.3, z = 4.6 }
+rotation = { x = -0.0071866, y = 0.6390496, z = 0.0059713, w = 0.7691088 }
+stretch = { x = 1.0, y = 1.0, z = 2.22977 }
+
+[entities."case lamp".components.Transform]
+translation = { x = 15.2, y = 2.6, z = -23.0 }
+
+[entities."case lamp".components]
+"open_world::ShownWhen" = "PowerOff"
+
+[entities."case lamp".components.Light.Point]
+color = { r = 1.0, g = 0.55, b = 0.18, a = 1.0 }
+intensity = 20.0
+range = 9.0
+
+[entities."light 1".components.Transform]
+translation = { x = 12.0, y = 4.25, z = 6.5 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 1".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 1".components.Light.Spot]
+color = { r = 1.0, g = 0.93, b = 0.86, a = 1.0 }
+intensity = 330.0
+range = 14.0
+inner_cone_angle = 0.7
+outer_cone_angle = 1.35
+casts_shadows = false
+
+[entities."light 2".components.Transform]
+translation = { x = 12.0, y = 4.25, z = 12.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 2".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 2".components.Light.Spot]
+color = { r = 1.0, g = 0.93, b = 0.86, a = 1.0 }
+intensity = 330.0
+range = 14.0
+inner_cone_angle = 0.7
+outer_cone_angle = 1.35
+casts_shadows = true
+
+[entities."light 3".components.Transform]
+translation = { x = 12.0, y = 4.25, z = 17.5 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 3".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 3".components.Light.Spot]
+color = { r = 1.0, g = 0.93, b = 0.86, a = 1.0 }
+intensity = 330.0
+range = 14.0
+inner_cone_angle = 0.7
+outer_cone_angle = 1.35
+casts_shadows = false
+
+[entities."light 4".components.Transform]
+translation = { x = 6.1, y = 7.2, z = 21.0 }
+
+[entities."light 4".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 4".components.Light.Point]
+color = { r = 1.0, g = 0.12, b = 0.3, a = 1.0 }
+intensity = 170.0
+range = 15.0
+
+[entities."light 5".components.Transform]
+translation = { x = -2.15, y = 6.55, z = -45.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 5".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 5".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = false
+
+[entities."light 6".components.Transform]
+translation = { x = -2.15, y = 6.55, z = -31.2 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 6".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 6".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = false
+
+[entities."light 7".components.Transform]
+translation = { x = -2.15, y = 6.55, z = 0.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 7".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 7".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = true
+
+[entities."light 8".components.Transform]
+translation = { x = -2.15, y = 6.55, z = 14.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 8".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 8".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = false
+
+[entities."light 9".components.Transform]
+translation = { x = -2.15, y = 6.55, z = 31.2 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 9".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 9".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = true
+
+[entities."light 10".components.Transform]
+translation = { x = -2.15, y = 6.55, z = 45.5 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 10".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 10".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = false
+
+[entities."light 11".components.Transform]
+translation = { x = 2.15, y = 6.55, z = -13.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 11".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 11".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = false
+
+[entities."light 12".components.Transform]
+translation = { x = 2.15, y = 6.55, z = 26.8 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 12".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 12".components.Light.Spot]
+color = { r = 1.0, g = 0.56, b = 0.2, a = 1.0 }
+intensity = 520.0
+range = 22.0
+inner_cone_angle = 0.6
+outer_cone_angle = 1.2
+casts_shadows = false
+
+[entities."light 13".components.Transform]
+translation = { x = -4.6, y = 3.3, z = -42.0 }
+
+[entities."light 13".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 13".components.Light.Point]
+color = { r = 0.62, g = 0.08, b = 1.0, a = 1.0 }
+intensity = 190.0
+range = 15.0
+
+[entities."light 14".components.Transform]
+translation = { x = -12.0, y = 4.2, z = 40.5 }
+
+[entities."light 14".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 14".components.Light.Point]
+color = { r = 0.1, g = 0.85, b = 0.78, a = 1.0 }
+intensity = 75.0
+range = 17.0
