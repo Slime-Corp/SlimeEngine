@@ -3,7 +3,7 @@
 use slime_assets::AssetId;
 use slime_world::{Component, Entity, PersistentId, SceneLibrary, World};
 
-use crate::ground::{Bounds, Collider};
+use crate::ground::{Bounds, Collider, Relief};
 use crate::person::{Look, Person};
 use crate::simulation::Notice;
 use crate::station::{self, Cable, Door, Hoist, ShownWhen, Station, Use};
@@ -25,6 +25,7 @@ pub fn register(world: &mut World) {
     world.register::<Look>();
     world.register::<Notice>();
     world.register::<Person>();
+    world.register::<Relief>();
     world.register::<ShownWhen>();
     world.register::<Station>();
     world.register::<Use>();
@@ -64,6 +65,14 @@ pub(crate) fn check(world: &World) -> Result<(), String> {
     }
     one::<Station>(world, "station")?;
     one::<Bounds>(world, "ground")?;
+    let reliefs: Vec<&Relief> = world.query::<&Relief>().map(|(_, relief)| relief).collect();
+    if reliefs.len() > 1 {
+        return Err(format!("it has {} reliefs, not one at most", reliefs.len()));
+    }
+    let numbers = |relief: &&Relief| relief.heights.iter().all(|height| height.is_finite());
+    if !reliefs.iter().all(numbers) {
+        return Err("its relief has a height that is not a number".to_owned());
+    }
     Ok(())
 }
 
@@ -115,6 +124,15 @@ mod tests {
             world.insert(entity, collider);
             every_leaf_is_set_and_read_back::<Collider>(&mut world, entity);
         }
+        world.insert(
+            entity,
+            Relief {
+                step: 2.0,
+                columns: 2,
+                heights: vec![0.5, -0.5],
+            },
+        );
+        every_leaf_is_set_and_read_back::<Relief>(&mut world, entity);
         world.insert(
             entity,
             Hoist {

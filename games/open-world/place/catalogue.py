@@ -13,6 +13,7 @@ import road
 import street
 import trees
 import usa
+import woods
 import yard
 
 
@@ -36,7 +37,7 @@ def pieces():
     ).items():
         table[name] = (build, (), {})
     table["st_club"] = (buildings.club, (street.club_outside,), {})
-    for module in (cars, trees, city, usa, club, rail, lane, road, fronts):
+    for module in (cars, trees, city, usa, club, rail, lane, road, fronts, woods):
         module.add_to(table)
     for name, make in yard.pieces():
         table[name] = (made_whole, (make,), {})

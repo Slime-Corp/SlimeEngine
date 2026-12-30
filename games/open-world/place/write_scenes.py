@@ -2,7 +2,9 @@
 
 import random
 
+import relief
 from scene_files import *
+from wood_plan import lay
 
 # Where each building stands, the middle of its front, and where it looks.
 W, E = 90, -90
@@ -28,13 +30,14 @@ def at(lot, x, y):
 
 piece_scenes()
 s = Scene("place.scene", "Ledger Street, the day after the storm.")
-place(s, 32, 52, (-5, 22), -0.7)
+place(s, -32, 85.6, -52, 62.7, relief.ravine(), (-5, 22), -0.7)
 pick = random.Random(2)
 put = s.put
 
 
-def add(piece, x, z, deg=0, y=0, col=None, when=None, stretch=None, use=None, name=None):
-    return s.put(piece, x, y, z, deg, when=when, use=use, name=name, stretch=stretch, col=col)
+def add(piece, x, z, deg=0, y=0, col=None, when=None, stretch=None, use=None, name=None, slope=None):
+    y += relief.ravine().at(x, z)
+    return s.put(piece, x, y, z, deg, when=when, use=use, name=name, stretch=stretch, col=col, slope=slope)
 
 
 def tubes(piece, x, z, deg=0, y=0):
@@ -42,8 +45,8 @@ def tubes(piece, x, z, deg=0, y=0):
     add(piece + "_out", x, z, deg, y, when="LampsOff")
 
 
-def block(x0, x1, z0, z1, h):
-    s.solid((x0 + x1) / 2, 0, (z0 + z1) / 2, 0, (x1 - x0) / 2, (z1 - z0) / 2, h)
+def block(x0, x1, z0, z1, h, y=0):
+    s.solid((x0 + x1) / 2, y, (z0 + z1) / 2, 0, (x1 - x0) / 2, (z1 - z0) / 2, h)
 
 
 def on(lot, piece, lx, ly, deg=0, y=0, **k):
@@ -56,7 +59,7 @@ for p in ("st_ground", "st_yard"):
     add(p, 0, 0)
 add("st_street", 0, 0, y=0.02)
 add("st_wear", 0, 0, y=0.02)
-for layer in ("land", "rim", "lane", "near", "highway", "low", "downtown"):
+for layer in ("land", "rim", "lane", "near", "interstate", "low", "downtown"):
     for time in ("Day", "Night"):
         add(f"st_city_{layer}_{time.lower()}", 0, 0, when=time, y=0 if layer != "near" else 0.017)
 for k, x, z, d in (
@@ -180,8 +183,17 @@ add("gravel_heap", 14, -43)
 add("gravel_heap", 25.5, -40.4, stretch=(0.8, 0.7, 0.8))
 add("excavator", 11.5, -48.4, 60, col=(1.6, 1.9, 3.4))
 for z in range(-49, 51, 3):
-    add("st_chain_link", 32.6, z, 90)
-for x0, x1, z0, z1 in ((32.6, 36, -52, 52), (9, 36, -52, -50), (-32, -6, -52, -50)):
+    if z != 32:  # where the wood is entered
+        add("st_chain_link", 32.6, z, 90)
+# Too low to be in the camera's way, too high to be stepped over: one sees through a fence, and one stays inside it.
+LOW = 0.5
+for x0, x1, z0, z1 in (
+    (32.4, 32.8, -52, 30.5),
+    (32.4, 32.8, 33.5, 52),
+    (-32, 32.8, 51.8, 62.7),
+):
+    block(x0, x1, z0, z1, LOW)
+for x0, x1, z0, z1 in ((9, 32.6, -52, -50), (-32, -6, -52, -50)):
     block(x0, x1, z0, z1, 3)
 # ---- what closes the street: a goods train stopped across it in the north, one tree in the south
 add("st_track", 0, -58)
@@ -463,6 +475,7 @@ for _ in range(60):
         add("grass_" + kind, x, z, turn, stretch=(1.3, 1.3, 1.3))
 for _ in range(14):
     add("bush_" + pick.choice("abc"), pick.uniform(30, 33.5), pick.uniform(-50, 50), pick.randrange(360))
+lay(add, block, s, LOW)
 # ---- the wires
 for a, c in zip(P, P[1:]):
     add("power_wires", 4.9, a, 0, 9.2, stretch=(1, 1, (c - a) / 25))

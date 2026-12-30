@@ -1,4 +1,4 @@
-"""Where the street ends in the north: a railway on the level, its gates down, a goods train that the storm stopped across the road. Beyond it, and along the east side, the backs of a district of mills and warehouses."""
+"""Where the street ends in the north: a railway on the level, its gates down, a goods train that the storm stopped across the road. Beyond it, and past the ravine to the east, a district of mills."""
 
 from core import *
 import city
@@ -883,7 +883,7 @@ from trees import far_tree
 
 
 def rim(m, time):
-    """The district beyond the rails and beyond the fence."""
+    """The district beyond the rails, and the mills beyond the ravine."""
     city.layer(m, time, 0.985)
     pick = random.Random(41)
 
@@ -898,36 +898,26 @@ def rim(m, time):
         flat(*sorted((s * 4.4, s * 6.4)), -170, -65, 0.010, "paving b")
     # North: a mill to the left, the gravel company to the right, the road between them.
     flat(-70, -6.5, -130, -64, 0.0, "gravel b")
-    flat(6.5, 90, -130, -64, 0.0, "gravel")
+    flat(6.5, 46, -130, -64, 0.0, "gravel")
+    flat(80, 130, -130, -64, 0.0, "gravel")
     mill(m, -30, -75, 0 + 0, 46, 18, 4, 3, "BELLSCAR COTTON MILLS", tank=True)
     mill(m, -78, -78, 0, 34, 20, 3, 9, stair=False, body="city brown")
     m.cyl(1.7, 34, (-55, 90, 0), "city brick", 1.15, sides=18)
     m.cyl(1.5, 1.2, (-55, 90, 33), "city stone", sides=18)
     silos(m, 30, -84, 0)
-    warehouse(m, 86, -82, 0, 40, 26, 8.5, 21, "siding b", 5, "NEW SLIME COLD STORAGE", "sign blue")
+    warehouse(m, 104, -84, 0, 40, 26, 8.5, 21, "siding b", 5, "NEW SLIME COLD STORAGE", "sign blue")
+    city.tank_tower(m, -95, -108, 24, "BELLSCAR")
     city.shops(m, 6.6 + 0, -112 + 0, -90, 15, 7.4, 12, 77, "city buff", "WELDING", "navy")
     city.shops(m, -6.6, -112, 90, 20, 10.4, 12, 78, "city brick", "FEED & SEED", "sign green")
-    # East: the backs of the warehouses, their docks, a yard of trailers and containers.
-    flat(32.6, 47, -52, 62, 0.0, "worn street")
-    warehouse(m, 47, -26, -90, 44, 24, 8.8, 31, "city brick", 6, "MERIDIAN SUPPLY", "sign green", saw=True)
-    warehouse(m, 50, 24, -90, 40, 30, 7.4, 37, "city buff", 5, "TRI-COUNTY FREIGHT", "sign blue")
-    mill(m, 86, -10, -90, 46, 18, 3, 13, stair=True, body="city brick")
-    mill(m, 92, 48, -90, 36, 18, 4, 17, stair=False, body="city brown", tank=True)
-    for i, (x, z, deg, c, w_) in enumerate(
-        (
-            (39, 0.5, 90, "box teal", "OCEANA"),
-            (39, 0.5, 90, "box orange", "HARLO"),
-            (42, 0.5, 90, "box maroon", "NORSTAR"),
-            (40, 50, 0, "box blue", "TIDE LINE"),
-        )
-    ):
-        with m.turned((0, 0, deg), (x, -z, 0)):
-            container_box(m, 0, 2.92 if i == 1 else 0, c, w_)
+    # East: past the ravine, the mills that its water once turned, and their yard.
+    flat(88, 93.6, -52, 62, 0.0, "gravel b")
+    flat(93.6, 130, -52, 62, 0.0, "worn street")
+    mill(m, 94, -10, -90, 46, 18, 3, 13, stair=True, body="city brick")
+    mill(m, 94, 36, -90, 36, 18, 4, 17, stair=False, body="city brown", tank=True)
     for i, (x, z, t) in enumerate(
         (
-            (35, 44, 90),
-            (35, 47, 90),
-            (36, -38, 80),
+            (91, 14.6, 0),
+            (91, 20, 4),
             (13, -70, 10),
             (17, -70, 0),
             (-12, -69, 0),
@@ -951,20 +941,17 @@ def rim(m, time):
             x, z = pick.choice((pick.uniform(-125, -9), pick.uniform(52, 125))), pick.uniform(-72, -65)
         elif zone < 0.55:
             x, z = pick.uniform(-120, 120), pick.uniform(-128, -108)
-        elif zone < 0.78:
-            x, z = pick.uniform(73, 82), pick.uniform(-60, 90)
         else:
-            x, z = (
-                pick.uniform(36, 70),
-                pick.choice((pick.uniform(-2, 3), pick.uniform(46, 64), pick.uniform(-60, -50))),
-            )
-        if abs(x) < 9 or (36 < x < 44 and -4 < z < 5) or (8 < x < 72 and -112 < z < -64):
+            x, z = pick.uniform(116, 130), pick.uniform(-50, 60)
+        if abs(x) < 9 or 8 < x < 82 and z < -64:
             continue
         pine = pick.random() < 0.38
-        h = pick.uniform(15, 24) if pine else pick.uniform(6, 15)
-        far_tree(m, x, z, h * (0.21 if pine else 0.36), h, 900 + i, "pine" if pine else "broad", 170)
+        h = pick.uniform(24, 33) if pine else pick.uniform(12, 24)
+        far_tree(m, x, z, h * (0.18 if pine else 0.32), h, 900 + i, "pine" if pine else "broad", 170)
     for i in range(70):
         x = pick.choice((pick.uniform(-120, -8), pick.uniform(9, 125)))
+        if 47 < x < 79:
+            continue
         far_tree(
             m,
             x,

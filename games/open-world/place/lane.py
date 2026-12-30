@@ -541,21 +541,21 @@ def lane(m, time):
             m,
             x,
             z + pick.uniform(3, 8),
-            4 if pine else pick.uniform(3.4, 5.4),
-            pick.uniform(17, 23) if pine else pick.uniform(9, 14),
+            5 if pine else pick.uniform(5.5, 8),
+            pick.uniform(26, 33) if pine else pick.uniform(16, 24),
             40 + i,
             "pine" if pine else "broad",
             420,
         )
-        far_tree(m, -78.5, z + 5, pick.uniform(4, 6), pick.uniform(10, 15), 70 + i, "broad", 260)
+        far_tree(m, -78.5, z + 5, pick.uniform(6, 8.5), pick.uniform(18, 25), 70 + i, "broad", 260)
         if pick.random() < 0.7:
-            far_tree(m, -61.8, z + 6, pick.uniform(3, 4.6), pick.uniform(8, 12), 100 + i, "broad", 260)
+            far_tree(m, -61.8, z + 6, pick.uniform(5, 7), pick.uniform(15, 21), 100 + i, "broad", 260)
         far_tree(
             m,
             -101 + pick.uniform(-3, 3),
             z,
-            pick.uniform(4, 6.5),
-            pick.uniform(11, 18),
+            pick.uniform(6, 9),
+            pick.uniform(18, 27),
             130 + i,
             "broad",
             200,

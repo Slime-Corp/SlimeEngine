@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 
 use open_world_rules::{
-    Bounds, Door, Obstacle, OpenWorld, Person, obstacles, obstacles_near, person, step_to,
-    within_reach,
+    Bounds, Door, Obstacle, OpenWorld, Person, ground_height, obstacles, obstacles_near, person,
+    step_to, within_reach,
 };
 use slime_assets::AssetId;
 use slime_math::{DVec2, DVec3};
@@ -136,7 +136,8 @@ impl Map {
                         near.retain(|obstacle| obstacle.is_near(at, around));
                         near
                     });
-                if let Some(stands) = step_to(&walker, near, ground.y, at, map.places[from].y) {
+                let stands = ground_height(world, at).expect("a ground");
+                if let Some(stands) = step_to(&walker, near, stands, at, map.places[from].y) {
                     let place = map.add(&mut known, &mut next, to, stands);
                     map.from[place].push(from);
                 }

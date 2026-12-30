@@ -52,7 +52,8 @@ const PUSHES: usize = 8;
 const NEAR: f64 = 3.0;
 /// The highest step that a person goes up without a jump, in metres: a kerb, a stair.
 const STEP_UP: f64 = 0.36;
-/// How fast they rise to a step, in metres a second, so that stairs are climbed and not jumped.
+/// How fast they rise to a step, in metres a second, so that stairs are climbed and not jumped. A
+/// slope of the ground is followed as it is.
 const RISE: f64 = 2.5;
 /// How fast they come down to what is lower, in metres a second.
 const FALL: f64 = 6.0;
@@ -158,16 +159,19 @@ pub(crate) fn walk(world: &mut World, movement: Vec2, seconds: f32) {
         to = from;
     }
     // The highest of what they stand over, and the ground.
+    let ground = ground::ground_height(world, to);
     let floor = floors
         .iter()
         .filter(|floor| floor.push_out(to, radius).is_some())
         .map(Obstacle::top)
-        .chain(ground::height(world))
+        .chain(ground)
         .reduce(f64::max)
         .unwrap_or(feet);
     let seconds_long = f64::from(seconds);
     let mut after = before;
     after.translation.y += (floor - feet).clamp(-FALL * seconds_long, RISE * seconds_long);
+    // Rising takes time on stairs, never on a bank: one would be inside it.
+    after.translation.y = after.translation.y.max(ground.unwrap_or(f64::NEG_INFINITY));
     (after.translation.x, after.translation.z) = (to.x, to.y);
     if direction != Vec2::ZERO {
         after.rotation = turned(before.rotation, direction, TURN * seconds);
@@ -192,7 +196,7 @@ mod tests {
     use slime_math::{DVec3, Vec3};
 
     use super::*;
-    use crate::ground::{Bounds, Collider};
+    use crate::ground::{Bounds, Collider, Relief};
 
     const STEP: f32 = 1.0 / 60.0;
     const WALKER: Person = Person {
@@ -368,6 +372,76 @@ mod tests {
         }
         let stopped = at(&world, person);
         assert!(stopped.y == 0.0 && stopped.z > -0.9, "{stopped}");
+    }
+
+    #[test]
+    fn a_person_follows_the_slopes_of_the_ground() {
+        let (mut world, person) = world(&[]);
+        let ground = world.spawn();
+        world.insert(ground, Transform::IDENTITY);
+        let (half_x, half_z) = (20.0, 20.0);
+        world.insert(ground, Bounds { half_x, half_z });
+        // Across their way, from 2 m to 8 m before them: a bank, then a hollow.
+        let relief = world.spawn();
+        let first = DVec3::new(-4.0, 0.0, -8.0);
+        world.insert(relief, Transform::from_translation(first));
+        world.insert(
+            relief,
+            Relief {
+                step: 2.0,
+                columns: 5,
+                heights: [0.0, -1.0, 0.8, 0.0]
+                    .iter()
+                    .flat_map(|&row| [row; 5])
+                    .collect(),
+            },
+        );
+        world.update_transforms();
+        let (mut lowest, mut highest) = (0.0_f64, 0.0_f64);
+        for _ in 0..240 {
+            walk(&mut world, FORWARD, STEP);
+            world.update_transforms();
+            let stands = at(&world, person);
+            let under = ground::ground_height(&world, DVec2::new(stands.x, stands.z));
+            assert!((stands.y - under.expect("a ground")).abs() < 1e-6);
+            (lowest, highest) = (lowest.min(stands.y), highest.max(stands.y));
+        }
+        assert!((highest - 0.8).abs() < 0.03, "{highest}");
+        assert!((lowest + 1.0).abs() < 0.03, "{lowest}");
+        let beyond = at(&world, person);
+        assert!(beyond.y == 0.0 && beyond.z < -9.0, "{beyond}");
+    }
+
+    #[test]
+    fn a_person_never_sinks_into_a_bank_steeper_than_stairs() {
+        let (mut world, person) = world(&[]);
+        let ground = world.spawn();
+        world.insert(ground, Transform::IDENTITY);
+        let (half_x, half_z) = (20.0, 20.0);
+        world.insert(ground, Bounds { half_x, half_z });
+        let relief = world.spawn();
+        let first = DVec3::new(-4.0, 0.0, -4.0);
+        world.insert(relief, Transform::from_translation(first));
+        world.insert(
+            relief,
+            Relief {
+                step: 1.0,
+                columns: 9,
+                heights: [5.0, 5.0, 2.5, 0.0]
+                    .iter()
+                    .flat_map(|&row| [row; 9])
+                    .collect(),
+            },
+        );
+        world.update_transforms();
+        for _ in 0..70 {
+            walk(&mut world, FORWARD, STEP);
+            world.update_transforms();
+            let stands = at(&world, person);
+            let under = ground::ground_height(&world, DVec2::new(stands.x, stands.z));
+            assert!(stands.y >= under.expect("a ground") - 1e-9, "{stands}");
+        }
+        assert!(at(&world, person).y > 4.9);
     }
 
     #[test]

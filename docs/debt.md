@@ -918,13 +918,14 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 
 What the street of [`games/open-world`](../games/open-world/README.md) costs and lacks, since M7.4a. Its figures were read on a machine that built other work at the same time.
 
-- **By night, it takes about 24 ms of the RX 9070 XT at 3840 × 2160, about 7 by day,** where 240 images a second leave 4. Its lamps are near one another, so that each pixel is lit by most of the sixteen lights drawn; the vertices
+- **By night, it takes about 21 ms of the RX 9070 XT at 3840 × 2160, about 9 by day** (the wood and the town around it counted, 2026-12-30), where 240 images a second leave 4. Its lamps are near one another, so that each pixel is lit by most of the sixteen lights drawn; the vertices
   of what is far are all drawn. Followed at [M7.4b](plan/m7.4.md), which sets the place's budgets, then at Stage 9a.
-- **It is past four of the five budgets of *Hunna Wood*'s zone** ([the bar](quality-bar.md)): some 4.9 million triangles for 1, 1,350 pieces placed for 800, 56 spot lights for 6, and 603 MB cooked for 320 MiB; its textures, about 130 MiB, are within. Every triangle has corners
+- **It is past four of the five budgets of *Hunna Wood*'s zone** ([the bar](quality-bar.md)): 9.1 million triangles for 1, 2,560 pieces placed for 800, 57 spot lights for 6, and 656 MiB cooked for 320; its textures, 146 MiB, are within. Every triangle has corners
   of its own, as it is flat, and no piece has a lighter version for far away. Followed at M7.4b.
 - **Of its 66 lamps, sixteen light at once,** the nearest: one that comes among them, or leaves, shows as one walks. Followed at Stage 9a, whose method takes many lights.
 - **Fine things shimmer as one walks:** leaves, wires, lines on the ground seen at a slant. Nothing smooths what moves from an image to the next, and textures are read without anisotropic filtering. Followed at Stage 9a.
 - **Three things stand in for light that the engine does not carry yet:** the ceilings glow a little; metals are half metal at most, as they would reflect a sky that is not there; and a bare lamp is one or more spots, as its light would cross walls. They leave at Stage 9a.
+- **The wood behind the filling station is all but black at night:** the moon alone lights it, as the sixteen lights drawn are the street's. Followed at Stage 9a.
 - **The things of the place are named by their count** (`door in 3`, in `scene_files.py`), and a save finds them by these names: once one is added before others, a run saved earlier gives each its neighbour's state, a door open for another. Nothing worse, as what
   moves the story, the fuse and the panel, is one of its kind, and the side to which a door opens is the place's, not the save's. Followed at M7.4b, which places by hand.
 - **A run saved where the place is changed since may hold its person:** they are pushed out of a new wall, but not from between several (`person.rs`). Seen from 12 places of the club, filled in M7.4a before anyone had the game; any later change of

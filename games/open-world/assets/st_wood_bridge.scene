@@ -1,0 +1,27 @@
+# Wood bridge: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_wood_bridge = { id = "14d49138-ea79-4e0b-b96d-187b8cd562f7", path = "pieces/st_wood_bridge.glb" }
+
+[entities.mesh]
+prefab = "st_wood_bridge"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = -0.3, z = 0.77 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 3.7, half_z = 0.05, height = 1.4 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 0.0, y = -0.3, z = -0.77 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 3.7, half_z = 0.05, height = 1.4 } }
+
+[entities."body 3".components.Transform]
+translation = { x = 0.0, y = -0.4, z = 0.0 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 3.7, half_z = 0.75, height = 0.4 } }

@@ -1,6 +1,7 @@
 //! Where one may walk: what stands in the way ([`Collider`]) and where the ground ends
-//! ([`Bounds`]). The ground is flat; what stands on it may be walked on too, a step of stairs or an
-//! upper floor. Slopes come with the engine's physics, which will take this module's place.
+//! ([`Bounds`]). The ground is flat but where a [`Relief`] raises or hollows it; what stands on it may
+//! be walked on too, a step of stairs or an upper floor. The engine's physics will take this module's
+//! place.
 //!
 //! Places on the ground are x and z in metres: x to the east, z to the south.
 
@@ -54,6 +55,51 @@ pub struct Bounds {
 }
 
 impl Component for Bounds {}
+
+/// How the ground rises and falls over a part of the place, a grid of heights that starts at its
+/// entity's origin and goes along the world's axes; between four of them the ground is smooth, and
+/// around the grid it is flat. The mesh of the ground is made of the same heights
+/// (`place/relief.py`), and what stands on it is placed at them. One entity of the place holds it, or
+/// none.
+#[derive(Clone, Debug, PartialEq, Reflect)]
+#[reflect(name = "open_world::Relief")]
+pub struct Relief {
+    /// From a height to the next, along x as along z, in metres.
+    #[reflect(range(above = 0.0), unit = "m")]
+    pub step: f32,
+    /// How many heights a row has.
+    pub columns: u32,
+    /// The heights above the ground's own, below zero in a hollow, in metres: row after row to the
+    /// south, each from west to east. A last row that is not whole is left out.
+    pub heights: Vec<f32>,
+}
+
+impl Component for Relief {}
+
+impl Relief {
+    /// How much it raises the ground at `offset` from its first height.
+    fn rise(&self, offset: DVec2) -> f64 {
+        let columns = self.columns as usize;
+        let rows = self.heights.len().checked_div(columns).unwrap_or(0);
+        if columns < 2 || rows < 2 {
+            return 0.0;
+        }
+        let last = DVec2::new((columns - 1) as f64, (rows - 1) as f64);
+        let at = offset / f64::from(self.step);
+        if at.clamp(DVec2::ZERO, last) != at {
+            return 0.0;
+        }
+        // The square it is in; the last one's far sides are in it too.
+        let first = at.floor().min(last - 1.0);
+        let within = at - first;
+        let row = |down: usize| {
+            let start = (first.y as usize + down) * columns + first.x as usize;
+            let (west, east) = (self.heights[start], self.heights[start + 1]);
+            f64::from(west) * (1.0 - within.x) + f64::from(east) * within.x
+        };
+        row(0) * (1.0 - within.y) + row(1) * within.y
+    }
+}
 
 /// A [`Collider`] where the world places it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -273,10 +319,18 @@ fn obstacles_that(world: &World, keep: impl Fn(Entity, &Collider) -> bool) -> Ve
     found
 }
 
-/// How high the ground of `world` is, in metres; `None` in a world without [`Bounds`].
-pub(crate) fn height(world: &World) -> Option<f64> {
+/// How high the ground of `world` is at `at`, in metres; `None` in a world without [`Bounds`].
+pub fn ground_height(world: &World, at: DVec2) -> Option<f64> {
     let (entity, _) = world.query::<&Bounds>().next()?;
-    Some(world.global_transform(entity)?.translation.y)
+    let level = world.global_transform(entity)?.translation.y;
+    let rise = world
+        .query::<&Relief>()
+        .next()
+        .and_then(|(entity, relief)| {
+            let first = world.global_transform(entity)?.translation;
+            Some(relief.rise(at - DVec2::new(first.x, first.z)))
+        });
+    Some(level + rise.unwrap_or(0.0))
 }
 
 /// The nearest place to `at` within the ground of `world`, a circle of `radius` whole; `at` in a
@@ -319,6 +373,57 @@ mod tests {
         half_z: 0.5,
         height: 3.0,
     };
+
+    /// The height of the ground at `at`, of a world whose ground is at 1 m and holds a grid that
+    /// starts at 10, 20.
+    fn height_at(columns: u32, heights: &[f32], at: DVec2) -> f64 {
+        let mut world = World::new();
+        let ground = world.spawn();
+        world.insert(ground, Transform::from_translation(DVec3::Y));
+        let (half_x, half_z) = (50.0, 50.0);
+        world.insert(ground, Bounds { half_x, half_z });
+        let relief = world.spawn();
+        let first = DVec3::new(10.0, 0.0, 20.0);
+        world.insert(relief, Transform::from_translation(first));
+        world.insert(
+            relief,
+            Relief {
+                step: 2.0,
+                columns,
+                heights: heights.to_vec(),
+            },
+        );
+        world.update_transforms();
+        ground_height(&world, at).expect("a ground")
+    }
+
+    #[test]
+    fn the_ground_is_smooth_between_its_heights_and_flat_around_them() {
+        let heights = [0.0, 1.0, 3.0, -4.0, 0.0, 0.0];
+        for (x, z, expected) in [
+            (10.0, 20.0, 1.0),
+            (14.0, 20.0, 4.0),
+            (10.0, 22.0, -3.0),
+            (13.0, 20.0, 3.0),
+            (10.0, 21.0, -1.0),
+            (11.0, 21.0, 0.25),
+            (14.0, 22.0, 1.0),
+            (9.9, 21.0, 1.0),
+            (12.0, 22.1, 1.0),
+        ] {
+            let height = height_at(3, &heights, DVec2::new(x, z));
+            assert!((height - expected).abs() < 1e-6, "{x}, {z}: {height}");
+        }
+    }
+
+    #[test]
+    fn a_grid_that_is_not_whole_is_read_as_far_as_it_goes() {
+        let inside = DVec2::new(11.0, 21.0);
+        for (columns, count) in [(0, 9), (1, 9), (4, 7), (u32::MAX, 9), (3, 0)] {
+            assert_eq!(height_at(columns, &vec![5.0; count], inside), 1.0);
+        }
+        assert_eq!(height_at(4, &[5.0; 11], inside), 6.0);
+    }
 
     #[test]
     fn what_is_near_is_what_can_be_met_there() {

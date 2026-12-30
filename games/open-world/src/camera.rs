@@ -2,7 +2,7 @@
 //! cameras take its place at M7.9.
 
 use open_world_rules::{Look, Obstacle};
-use slime_math::{DVec3, sin_cos};
+use slime_math::{DVec2, DVec3, sin_cos};
 use slime_render::Camera;
 
 /// How far the camera is from the point it looks at, in metres, when nothing stands in between.
@@ -28,13 +28,22 @@ const SAMPLE: f64 = 0.05;
 pub(crate) const AROUND: f64 = DISTANCE + ASIDE + MARGIN;
 
 /// How far one goes from `from` along `way`, of length 1, `most` metres at most, before one of
-/// `obstacles` is in the way. One passes a post, but never stops inside it: a lamp behind the
+/// `obstacles`, or the ground, whose height `ground` says, is in the way. One passes a post, but never stops inside it: a lamp behind the
 /// person would else press the camera against their head.
-fn clear(from: DVec3, way: DVec3, most: f64, obstacles: &[Obstacle]) -> f64 {
+fn clear(
+    from: DVec3,
+    way: DVec3,
+    most: f64,
+    obstacles: &[Obstacle],
+    ground: &impl Fn(DVec2) -> f64,
+) -> f64 {
     let mut clear = 0.0;
     for sample in 1..=(most / SAMPLE).round() as u32 {
         let along = f64::from(sample) * SAMPLE;
         let at = from + way * along;
+        if at.y < ground(DVec2::new(at.x, at.z)) + MARGIN {
+            break;
+        }
         let mut held = obstacles
             .iter()
             .filter(|obstacle| obstacle.holds(at, MARGIN));
@@ -48,12 +57,18 @@ fn clear(from: DVec3, way: DVec3, most: f64, obstacles: &[Obstacle]) -> f64 {
 }
 
 /// The camera behind the person whose feet are at `feet`, along `look`: nearer when one of
-/// `obstacles` stands between them, so that it is never inside one.
-pub(crate) fn follow(look: Look, feet: DVec3, obstacles: &[Obstacle]) -> Camera {
+/// `obstacles`, or the ground, whose height `ground` says, stands between them, so that it is never
+/// inside one.
+pub(crate) fn follow(
+    look: Look,
+    feet: DVec3,
+    obstacles: &[Obstacle],
+    ground: &impl Fn(DVec2) -> f64,
+) -> Camera {
     let (forward, right) = look.ground_axes();
     let right = DVec3::new(right.x.into(), 0.0, right.y.into());
     let above = feet + DVec3::Y * HEIGHT;
-    let target = above + right * clear(above, right, ASIDE, obstacles);
+    let target = above + right * clear(above, right, ASIDE, obstacles, ground);
     let (sin, cos) = sin_cos(PITCH);
     let back = DVec3::new(
         -f64::from(forward.x) * cos,
@@ -61,13 +76,14 @@ pub(crate) fn follow(look: Look, feet: DVec3, obstacles: &[Obstacle]) -> Camera 
         -f64::from(forward.y) * cos,
     );
     // Against a wall it still has a direction to look along.
-    let behind = clear(target, back, DISTANCE, obstacles).max(SAMPLE);
+    let behind = clear(target, back, DISTANCE, obstacles, ground).max(SAMPLE);
     let eye = target + back * behind;
     let rise = clear(
         eye,
         DVec3::Y,
         RISE * (1.0 - behind / NEAR).max(0.0),
         obstacles,
+        ground,
     );
     Camera {
         eye: eye + DVec3::Y * rise,
@@ -84,6 +100,7 @@ mod tests {
     use super::*;
 
     const NORTH: Look = Look { yaw: 0.0 };
+    const FLAT: fn(DVec2) -> f64 = |_| 0.0;
 
     /// A wall as wide as one wants, `height` metres high, `south` metres behind the origin.
     fn wall(south: f64, height: f32) -> Vec<Obstacle> {
@@ -112,7 +129,7 @@ mod tests {
 
     #[test]
     fn the_camera_is_behind_and_above_the_person_and_looks_where_the_player_looks() {
-        let camera = follow(NORTH, DVec3::ZERO, &[]);
+        let camera = follow(NORTH, DVec3::ZERO, &[], &FLAT);
         let along = camera.target - camera.eye;
         assert!((along.length() - DISTANCE).abs() < 1e-6);
         assert!(along.x.abs() < 1e-6 && along.y < 0.0 && along.z < 0.0);
@@ -124,11 +141,11 @@ mod tests {
 
     #[test]
     fn the_camera_comes_nearer_in_front_of_a_wall_and_passes_over_a_low_one() {
-        let far = follow(NORTH, DVec3::ZERO, &wall(3.0, 1.0));
+        let far = follow(NORTH, DVec3::ZERO, &wall(3.0, 1.0), &FLAT);
         assert!((far.eye.distance(far.target) - DISTANCE).abs() < 1e-6);
         for south in [3.0, 0.9] {
             let wall = wall(south, 6.0);
-            let camera = follow(NORTH, DVec3::ZERO, &wall);
+            let camera = follow(NORTH, DVec3::ZERO, &wall, &FLAT);
             assert!(camera.eye.z < south - 0.5, "{south}: {:?}", camera.eye);
             assert!(camera.eye != camera.target);
         }
@@ -136,7 +153,7 @@ mod tests {
 
     #[test]
     fn the_camera_rises_over_the_person_whom_a_wall_presses_it_against() {
-        let camera = follow(NORTH, DVec3::ZERO, &wall(0.8, 6.0));
+        let camera = follow(NORTH, DVec3::ZERO, &wall(0.8, 6.0), &FLAT);
         assert!(camera.eye.y > 2.1, "{:?}", camera.eye);
         let along = camera.target - camera.eye;
         assert!(along.z < 0.0 && along.y < 0.0, "it looks the same way");
@@ -147,15 +164,26 @@ mod tests {
         for south in [0.6, 2.0, 3.8] {
             let mut post = behind(south, 0.6, 0.12, 6.5);
             assert!(
-                follow(NORTH, DVec3::ZERO, &post).eye.z < south,
+                follow(NORTH, DVec3::ZERO, &post, &FLAT).eye.z < south,
                 "a panel stops it"
             );
             post = behind(south, 0.12, 0.12, 6.5);
             // Before the person rather than aside, for the camera's line to cross it.
             let feet = DVec3::new(-ASIDE, 0.0, 0.0);
-            let camera = follow(NORTH, feet, &post);
+            let camera = follow(NORTH, feet, &post, &FLAT);
             assert!(camera.eye.distance(camera.target) > 3.2, "{south}");
             assert!(!post.iter().any(|post| post.holds(camera.eye, MARGIN)));
+        }
+    }
+
+    #[test]
+    fn the_camera_stays_above_a_bank_that_the_person_walks_down() {
+        for steep in [0.3, 0.6, 0.9] {
+            let bank = |at: DVec2| at.y.max(0.0) * steep;
+            let camera = follow(NORTH, DVec3::ZERO, &[], &bank);
+            let over = camera.eye.y - bank(DVec2::new(camera.eye.x, camera.eye.z));
+            assert!(over > MARGIN - SAMPLE, "{steep}: {over}");
+            assert!(camera.eye.z > 1.0, "{steep}: {:?}", camera.eye);
         }
     }
 }

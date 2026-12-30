@@ -58,17 +58,21 @@ export FONTS=<a copy of https://github.com/google/fonts>/ofl     # the letters o
 games/open-world/place/make.sh matters [<matter>...]           # the pictures: colour, normal, roughness
 games/open-world/place/make.sh pieces [<piece>, or <start>*]...  # the pieces, and what each scene says of them
 games/open-world/place/make.sh scenes                            # the scene files, once every piece has been built
+games/open-world/place/make.sh whole <file.blend>                # the whole place in one Blender file, to work on a part of it in its place
 ```
 
 | File of `place/` | What it holds |
 |---|---|
 | `core.py` | the shapes, the letters, the paints and the export that the others build with; `wear.py`, `apart.py`: how a piece ages, how faces that would flicker are drawn apart |
 | `matter.py`, `matters.json` | the pictures of the matters, and which paint wears which |
+| `relief.py` | how the ground rises and falls: the ravine that is walked, its paths and its creek, the hills of the town, the interstate's cut |
+| `woods.py`, `wood_plan.py` | the wood of the ravine: its pieces, and where each stands |
 | `road.py`, `rail.py`, `lane.py`, `street.py`, `yard.py` | the ground, the crossing, the lane, what stands outside, the filling station's yard |
 | `buildings.py`, `club.py`, `motel.py`, `fronts.py`, `props.py` | the buildings, their insides, their fronts, what furnishes them |
 | `cars.py`, `trees.py`, `usa.py`, `city.py` | vehicles, plants, what such a street holds, the town beyond |
 | `catalogue.py`, `build.py` | every piece by its name, and the program that builds them |
 | `scene_files.py`, `write_scenes.py` | how a scene file is written, and where everything stands |
+| `whole.py` | the whole place in one Blender file, by day, from the scene files |
 
 A change made in the editor is taken back to `write_scenes.py`, which would else write over it.
 

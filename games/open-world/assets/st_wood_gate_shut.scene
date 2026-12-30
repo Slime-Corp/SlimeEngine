@@ -1,0 +1,27 @@
+# Wood gate shut: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_wood_gate_shut = { id = "d1fcb556-f66d-488d-a1b9-e39e82137198", path = "pieces/st_wood_gate_shut.glb" }
+
+[entities.mesh]
+prefab = "st_wood_gate_shut"
+
+[entities."body 1".components.Transform]
+translation = { x = -1.21, y = 0.0, z = 0.0 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.29, half_z = 0.05, height = 1.8 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 1.21, y = 0.0, z = 0.0 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.29, half_z = 0.05, height = 1.8 } }
+
+[entities."body 3".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.0 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.05, height = 1.75 } }

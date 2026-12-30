@@ -1,7 +1,7 @@
 //! What the player sees of the game: the camera behind the person, the sky and the exposure of the time
 //! of day, and the line that tells what they can do. It reads the world and never writes it.
 
-use open_world_rules::{Look, Time, actions::LOOK, obstacles_near, person, station};
+use open_world_rules::{Look, Time, actions::LOOK, ground_height, obstacles_near, person, station};
 use slime_app::{AppError, Context};
 use slime_assets::AssetId;
 use slime_gfx::RenderTarget;
@@ -83,7 +83,8 @@ impl Show for Screen {
             yaw: ctx.input().value(LOOK),
         };
         let around = obstacles_near(world, DVec2::new(feet.x, feet.z), camera::AROUND);
-        let mut picture = Picture::seen_from(camera::follow(look, feet, &around));
+        let ground = |at| ground_height(world, at).unwrap_or(f64::NEG_INFINITY);
+        let mut picture = Picture::seen_from(camera::follow(look, feet, &around, &ground));
         picture.views[0].name = VIEW;
         let time = station(world).map_or(Time::Night, |(_, station)| station.time);
         let (sky, exposure) = light::sky(time);

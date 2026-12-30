@@ -6,7 +6,7 @@ How the place of [the test game](test-game-open-world.md) is made, and the bar t
 
 - **Scripts make it all, in `games/open-world/place` (owner, 2026-12-30: Blender alone):** the pieces, the pictures of their matters, the scene files. An arrangement changed in the editor is taken back to the scripts, which would
   else write over it. Refused for now: models made by generative tools.
-- **A piece's paint is a flat colour times the picture of a *matter*,** brick, asphalt, cloth, one of the 40 that all pieces share, laid at its true size: a brick is 194 by 57 mm on every wall. A few pictures then
+- **A piece's paint is a flat colour times the picture of a *matter*,** brick, asphalt, cloth, one of the 42 that all pieces share, laid at its true size: a brick is 194 by 57 mm on every wall. A few pictures then
   dress the whole place. Refused: a set of pictures for each piece, which would fill the memory.
 - **Two faces never lie in the same place:** the build draws them a millimetre apart, or they would flicker as one walks.
 - **What the renderer lacks is stood in for, and goes when it comes, at Stage 9a:** a faint glow of the ceilings, for the light that bounces; metals half metal, for the reflections; lamps turned down as spots, as the light of a bare
