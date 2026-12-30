@@ -5,7 +5,7 @@
 //! broken its rules on the way.
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use open_world_rules::actions::{FORWARD, LOOK, RIGHT, USE};
@@ -325,6 +325,21 @@ fn the_power_comes_back_in_a_run_saved_and_resumed() {
             scope.spawn(move || found_saved_and_resumed(seed));
         }
     });
+}
+
+/// The save kept in this repository, from the version that first had one: every later one resumes it,
+/// in the place as it has become, and the run can be finished.
+#[test]
+fn the_save_kept_is_resumed_and_its_run_finished() {
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/save.toml");
+    let (mut host, mut rules) = place::started();
+    host.load(&mut rules, &kept).expect("resumed");
+    let (_, station) = one::<Station>(host.world());
+    assert_eq!((station.fuse, station.power), (Fuse::InPanel, true));
+    rules_hold(host.world());
+    let mut player = Player::new(1);
+    player.goal = 2;
+    play(&mut host, &mut rules, &mut player, Player::finished);
 }
 
 #[test]

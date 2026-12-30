@@ -1,0 +1,447 @@
+about = { version = "0.6.0" }
+layout = 5
+next_created = 1
+start = { created = 1 }
+
+[scenes]
+place = { scene = "5e1f7c0a-93b2-4d68-8a41-c7d920e6b35f", name = "place", content = "d78a4c470136285e" }
+
+[removed.components]
+"place/blade tubes lit 1" = ["Hidden"]
+"place/canopy tubes lit 1" = ["Hidden"]
+"place/club 1/club neon lit 1" = ["Hidden"]
+"place/club 1/dressing table lit 1" = ["Hidden"]
+"place/club 1/dressing table lit 2" = ["Hidden"]
+"place/club 1/dressing table lit 3" = ["Hidden"]
+"place/club 1/dressing table lit 4" = ["Hidden"]
+"place/club 1/light 1" = ["Hidden"]
+"place/club 1/light 10" = ["Hidden"]
+"place/club 1/light 2" = ["Hidden"]
+"place/club 1/light 3" = ["Hidden"]
+"place/club 1/light 4" = ["Hidden"]
+"place/club 1/light 5" = ["Hidden"]
+"place/club 1/light 6" = ["Hidden"]
+"place/club 1/light 7" = ["Hidden"]
+"place/club 1/light 8" = ["Hidden"]
+"place/club 1/light 9" = ["Hidden"]
+"place/club 1/light bulb lit 1" = ["Hidden"]
+"place/club 1/light globe lit 1" = ["Hidden"]
+"place/club 1/light sconce lit 1" = ["Hidden"]
+"place/club 1/light sconce lit 2" = ["Hidden"]
+"place/club 1/light tray lit 1" = ["Hidden"]
+"place/club 1/light tube lit 1" = ["Hidden"]
+"place/club tubes lit 1" = ["Hidden"]
+"place/cone tubes lit 1" = ["Hidden"]
+"place/corner 1/corner ceilings 1" = ["Hidden"]
+"place/corner 1/light 1" = ["Hidden"]
+"place/corner 1/light 2" = ["Hidden"]
+"place/corner 1/light 3" = ["Hidden"]
+"place/corner 1/light bulb lit 1" = ["Hidden"]
+"place/corner 1/light tube lit 1" = ["Hidden"]
+"place/corner 1/light tube lit 2" = ["Hidden"]
+"place/diner 1/diner ceilings 1" = ["Hidden"]
+"place/diner 1/light 1" = ["Hidden"]
+"place/diner 1/light 2" = ["Hidden"]
+"place/diner 1/light 3" = ["Hidden"]
+"place/diner 1/light 4" = ["Hidden"]
+"place/diner 1/light globe lit 1" = ["Hidden"]
+"place/diner 1/light pendant lit 1" = ["Hidden"]
+"place/diner 1/light pendant lit 2" = ["Hidden"]
+"place/diner 1/light pendant lit 3" = ["Hidden"]
+"place/diner 1/light pendant lit 4" = ["Hidden"]
+"place/diner 1/light tube lit 1" = ["Hidden"]
+"place/diner tubes lit 1" = ["Hidden"]
+"place/fuel digits lit 1" = ["Hidden"]
+"place/garage 1/garage ceilings 1" = ["Hidden"]
+"place/garage 1/light 1" = ["Hidden"]
+"place/garage 1/light 2" = ["Hidden"]
+"place/garage 1/light 3" = ["Hidden"]
+"place/garage 1/light 4" = ["Hidden"]
+"place/garage 1/light 5" = ["Hidden"]
+"place/garage 1/light 6" = ["Hidden"]
+"place/garage 1/light 7" = ["Hidden"]
+"place/garage 1/light 8" = ["Hidden"]
+"place/garage 1/light bulb lit 1" = ["Hidden"]
+"place/garage 1/light globe lit 1" = ["Hidden"]
+"place/garage 1/light industrial lit 1" = ["Hidden"]
+"place/garage 1/light industrial lit 2" = ["Hidden"]
+"place/garage 1/light industrial lit 3" = ["Hidden"]
+"place/garage 1/light industrial lit 4" = ["Hidden"]
+"place/garage 1/light tray lit 1" = ["Hidden"]
+"place/garage 1/light tube lit 1" = ["Hidden"]
+"place/garage words lit 1" = ["Hidden"]
+"place/guests 1/light 1" = ["Hidden"]
+"place/guests 1/light 2" = ["Hidden"]
+"place/guests 1/light 3" = ["Hidden"]
+"place/guests 1/light 4" = ["Hidden"]
+"place/guests 1/light 5" = ["Hidden"]
+"place/guests 1/light 6" = ["Hidden"]
+"place/guests 1/light 7" = ["Hidden"]
+"place/guests 1/light bedside lit 1" = ["Hidden"]
+"place/guests 1/light bedside lit 10" = ["Hidden"]
+"place/guests 1/light bedside lit 11" = ["Hidden"]
+"place/guests 1/light bedside lit 12" = ["Hidden"]
+"place/guests 1/light bedside lit 13" = ["Hidden"]
+"place/guests 1/light bedside lit 14" = ["Hidden"]
+"place/guests 1/light bedside lit 2" = ["Hidden"]
+"place/guests 1/light bedside lit 3" = ["Hidden"]
+"place/guests 1/light bedside lit 4" = ["Hidden"]
+"place/guests 1/light bedside lit 5" = ["Hidden"]
+"place/guests 1/light bedside lit 6" = ["Hidden"]
+"place/guests 1/light bedside lit 7" = ["Hidden"]
+"place/guests 1/light bedside lit 8" = ["Hidden"]
+"place/guests 1/light bedside lit 9" = ["Hidden"]
+"place/lamp bulb lit 1" = ["Hidden"]
+"place/lamp bulb lit 2" = ["Hidden"]
+"place/lamp bulb lit 3" = ["Hidden"]
+"place/lamp bulb lit 4" = ["Hidden"]
+"place/lamp bulb lit 5" = ["Hidden"]
+"place/lamp bulb lit 6" = ["Hidden"]
+"place/lamp bulb lit 7" = ["Hidden"]
+"place/lamp bulb lit 8" = ["Hidden"]
+"place/laundry 1/laundry ceilings 1" = ["Hidden"]
+"place/laundry 1/light 1" = ["Hidden"]
+"place/laundry 1/light 2" = ["Hidden"]
+"place/laundry 1/light 3" = ["Hidden"]
+"place/laundry 1/light bulb lit 1" = ["Hidden"]
+"place/laundry 1/light tube lit 1" = ["Hidden"]
+"place/laundry 1/light tube lit 2" = ["Hidden"]
+"place/laundry tubes lit 1" = ["Hidden"]
+"place/light 1" = ["Hidden"]
+"place/light 10" = ["Hidden"]
+"place/light 11" = ["Hidden"]
+"place/light 12" = ["Hidden"]
+"place/light 13" = ["Hidden"]
+"place/light 14" = ["Hidden"]
+"place/light 2" = ["Hidden"]
+"place/light 3" = ["Hidden"]
+"place/light 4" = ["Hidden"]
+"place/light 5" = ["Hidden"]
+"place/light 6" = ["Hidden"]
+"place/light 7" = ["Hidden"]
+"place/light 8" = ["Hidden"]
+"place/light 9" = ["Hidden"]
+"place/motel 1/light 1" = ["Hidden"]
+"place/motel 1/light 2" = ["Hidden"]
+"place/motel 1/light globe lit 1" = ["Hidden"]
+"place/motel 1/light globe lit 2" = ["Hidden"]
+"place/motel 1/motel ceilings 1" = ["Hidden"]
+"place/motel strip lit 1" = ["Hidden"]
+"place/motel tubes lit 1" = ["Hidden"]
+"place/pawn 1/light 1" = ["Hidden"]
+"place/pawn 1/light 2" = ["Hidden"]
+"place/pawn 1/light 3" = ["Hidden"]
+"place/pawn 1/light 4" = ["Hidden"]
+"place/pawn 1/light bulb lit 1" = ["Hidden"]
+"place/pawn 1/light tray lit 1" = ["Hidden"]
+"place/pawn 1/light tray lit 2" = ["Hidden"]
+"place/pawn 1/light tube lit 1" = ["Hidden"]
+"place/pawn 1/pawn ceilings 1" = ["Hidden"]
+"place/records 1/light 1" = ["Hidden"]
+"place/records 1/light 2" = ["Hidden"]
+"place/records 1/light 3" = ["Hidden"]
+"place/records 1/light 4" = ["Hidden"]
+"place/records 1/light 5" = ["Hidden"]
+"place/records 1/light 6" = ["Hidden"]
+"place/records 1/light bedside lit 1" = ["Hidden"]
+"place/records 1/light bulb lit 1" = ["Hidden"]
+"place/records 1/light globe lit 1" = ["Hidden"]
+"place/records 1/light pendant lit 1" = ["Hidden"]
+"place/records 1/light pendant lit 2" = ["Hidden"]
+"place/records 1/light tube lit 1" = ["Hidden"]
+"place/records 1/records ceilings 1" = ["Hidden"]
+"place/records tubes lit 1" = ["Hidden"]
+"place/shop 1/light 1" = ["Hidden"]
+"place/shop 1/light 2" = ["Hidden"]
+"place/shop 1/light 3" = ["Hidden"]
+"place/shop 1/light bulb lit 1" = ["Hidden"]
+"place/shop 1/light tray lit 1" = ["Hidden"]
+"place/shop 1/light tray lit 2" = ["Hidden"]
+"place/shop 1/panel 1/fuse" = ["Hidden"]
+"place/shop 1/panel 1/light on" = ["Hidden"]
+"place/shop 1/shop ceilings 1" = ["Hidden"]
+"place/signal lit 1" = ["Hidden"]
+"place/vending machine/lit" = ["Hidden"]
+"place/wings 1/light 1" = ["Hidden"]
+"place/wings 1/light 2" = ["Hidden"]
+"place/wings 1/light tray lit 1" = ["Hidden"]
+"place/wings 1/light tube lit 1" = ["Hidden"]
+"place/wings 1/wings ceilings 1" = ["Hidden"]
+"place/wings tubes lit 1" = ["Hidden"]
+
+[added."place/blade tubes out 1"]
+Hidden = {}
+
+[added."place/canopy tubes out 1"]
+Hidden = {}
+
+[added."place/case lamp"]
+Hidden = {}
+
+[added."place/club 1/club neon out 1"]
+Hidden = {}
+
+[added."place/club 1/dressing table out 1"]
+Hidden = {}
+
+[added."place/club 1/dressing table out 2"]
+Hidden = {}
+
+[added."place/club 1/dressing table out 3"]
+Hidden = {}
+
+[added."place/club 1/dressing table out 4"]
+Hidden = {}
+
+[added."place/club 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/club 1/light globe out 1"]
+Hidden = {}
+
+[added."place/club 1/light sconce out 1"]
+Hidden = {}
+
+[added."place/club 1/light sconce out 2"]
+Hidden = {}
+
+[added."place/club 1/light tray out 1"]
+Hidden = {}
+
+[added."place/club 1/light tube out 1"]
+Hidden = {}
+
+[added."place/club tubes out 1"]
+Hidden = {}
+
+[added."place/cone tubes out 1"]
+Hidden = {}
+
+[added."place/corner 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/corner 1/light tube out 1"]
+Hidden = {}
+
+[added."place/corner 1/light tube out 2"]
+Hidden = {}
+
+[added."place/diner 1/light globe out 1"]
+Hidden = {}
+
+[added."place/diner 1/light pendant out 1"]
+Hidden = {}
+
+[added."place/diner 1/light pendant out 2"]
+Hidden = {}
+
+[added."place/diner 1/light pendant out 3"]
+Hidden = {}
+
+[added."place/diner 1/light pendant out 4"]
+Hidden = {}
+
+[added."place/diner 1/light tube out 1"]
+Hidden = {}
+
+[added."place/diner tubes out 1"]
+Hidden = {}
+
+[added."place/fuel digits out 1"]
+Hidden = {}
+
+[added."place/fuse"]
+Hidden = {}
+
+[added."place/garage 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/garage 1/light globe out 1"]
+Hidden = {}
+
+[added."place/garage 1/light industrial out 1"]
+Hidden = {}
+
+[added."place/garage 1/light industrial out 2"]
+Hidden = {}
+
+[added."place/garage 1/light industrial out 3"]
+Hidden = {}
+
+[added."place/garage 1/light industrial out 4"]
+Hidden = {}
+
+[added."place/garage 1/light tray out 1"]
+Hidden = {}
+
+[added."place/garage 1/light tube out 1"]
+Hidden = {}
+
+[added."place/garage words out 1"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 1"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 11"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 12"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 15"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 16"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 19"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 2"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 20"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 23"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 24"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 25"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 26"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 7"]
+Hidden = {}
+
+[added."place/guests 1/light bedside out 8"]
+Hidden = {}
+
+[added."place/lamp bulb out 1"]
+Hidden = {}
+
+[added."place/lamp bulb out 2"]
+Hidden = {}
+
+[added."place/lamp bulb out 3"]
+Hidden = {}
+
+[added."place/lamp bulb out 4"]
+Hidden = {}
+
+[added."place/lamp bulb out 5"]
+Hidden = {}
+
+[added."place/lamp bulb out 6"]
+Hidden = {}
+
+[added."place/lamp bulb out 7"]
+Hidden = {}
+
+[added."place/lamp bulb out 8"]
+Hidden = {}
+
+[added."place/laundry 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/laundry 1/light tube out 1"]
+Hidden = {}
+
+[added."place/laundry 1/light tube out 2"]
+Hidden = {}
+
+[added."place/laundry tubes out 1"]
+Hidden = {}
+
+[added."place/motel 1/light globe out 1"]
+Hidden = {}
+
+[added."place/motel 1/light globe out 2"]
+Hidden = {}
+
+[added."place/motel strip out 1"]
+Hidden = {}
+
+[added."place/motel tubes out 1"]
+Hidden = {}
+
+[added."place/pawn 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/pawn 1/light tray out 1"]
+Hidden = {}
+
+[added."place/pawn 1/light tray out 2"]
+Hidden = {}
+
+[added."place/pawn 1/light tube out 1"]
+Hidden = {}
+
+[added."place/records 1/light bedside out 1"]
+Hidden = {}
+
+[added."place/records 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/records 1/light globe out 1"]
+Hidden = {}
+
+[added."place/records 1/light pendant out 1"]
+Hidden = {}
+
+[added."place/records 1/light pendant out 2"]
+Hidden = {}
+
+[added."place/records 1/light tube out 1"]
+Hidden = {}
+
+[added."place/records tubes out 1"]
+Hidden = {}
+
+[added."place/shop 1/light bulb out 1"]
+Hidden = {}
+
+[added."place/shop 1/light tray out 1"]
+Hidden = {}
+
+[added."place/shop 1/light tray out 2"]
+Hidden = {}
+
+[added."place/shop 1/panel 1/light off"]
+Hidden = {}
+
+[added."place/signal out 1"]
+Hidden = {}
+
+[added."place/vending machine/out"]
+Hidden = {}
+
+[added."place/wings 1/light tray out 1"]
+Hidden = {}
+
+[added."place/wings 1/light tube out 1"]
+Hidden = {}
+
+[added."place/wings tubes out 1"]
+Hidden = {}
+
+[changed."place/person".Transform]
+translation = { x = 24.55788254731013, z = 15.961951533932664 }
+rotation = { x = 0.0, y = -0.9247237, z = 0.0, w = 0.38063905 }
+
+[changed."place/person"."open_world::Look"]
+yaw = 0.78097457
+
+[changed."place/shop 1/door shop pink 1/hinge"]
+"open_world::Door" = { open = true, turned = 1.5 }
+
+[changed."place/shop 1/door wood 1/hinge"]
+"open_world::Door" = { open = true, turned = 1.5 }
+
+[changed."place/station"]
+"open_world::Station" = { power = true, fuse = "InPanel" }

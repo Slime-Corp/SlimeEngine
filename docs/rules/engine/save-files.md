@@ -52,9 +52,10 @@ The rules of the sample game, `games/hunnawood`:
 
 ## The open world's save
 
-`games/open-world` follows the same rules, in a folder of its own, but for two:
+`games/open-world` follows the same rules, in a folder of its own, but for three:
 
 - **A save is resumed whatever changed in the place since,** [as it is being made](test-game-open-world.md#its-code).
+- **Its save kept as a fixture,** `games/open-world-rules/fixtures/save.toml`, is resumed and its run finished by a test (`tests/played.rs`). As such a save is resumed whatever changed, it is never made again.
 - **A run that cannot be saved says so on the screen,** and the program ends in an error if that is still so as it stops: a player who
   reads no log must know.
 
