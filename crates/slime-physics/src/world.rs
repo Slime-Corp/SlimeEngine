@@ -133,7 +133,7 @@ impl World {
         self.state.copy(&snapshot.state);
     }
 
-    /// One number for all that the next steps depend on: that of two runs differs as soon as a bit of theirs does.
+    /// One number for all that the next steps depend on, given the same walls: that of two runs differs as soon as a bit of theirs does.
     #[must_use]
     pub fn hash(&self) -> u64 {
         self.state.hash()

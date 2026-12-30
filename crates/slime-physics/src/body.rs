@@ -74,7 +74,8 @@ impl Default for Surface {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     /// The place of its centre, in metres, at most 10¹² along each axis. It is kept to the nearest of a grid whose step is 2⁻¹⁹ m, some
-    /// 2 µm: what is left of a move is added to the next.
+    /// 2 µm: what is left of a move is added to the next. Past
+    /// 17 million kilometres a `f64` is coarser than the grid, and a slow body goes less far than it should, or stays.
     pub position: DVec3,
     /// Its rotation, brought back to a length of one. One so short or so long that its square is 0 or infinite in an `f32` is refused.
     pub rotation: Quat,
