@@ -5,6 +5,7 @@ import numpy as np
 NEAR = 0.0009  # two faces nearer than this fight for the same pixels
 STEP = 0.0010  # how far the upper one must lie over the other
 MOST = 0.03  # how far a face may be moved in all
+FAR = 700  # from here on, in metres from the piece's origin, a millimetre changes nothing that the card can tell
 
 
 def fan(faces):
@@ -24,7 +25,7 @@ def fights(v, tri, of, paint, cell, seed):
     t = v[tri]
     c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     a = np.linalg.norm(c, axis=1) / 2
-    ok = a > cell * cell * 0.02
+    ok = (a > cell * cell * 0.02) & (np.abs(t.mean(1)).max(1) < FAR)
     t, c, a, of = t[ok], c[ok], a[ok], of[ok]
     if not len(t):
         return None
