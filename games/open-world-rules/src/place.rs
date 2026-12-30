@@ -65,9 +65,13 @@ pub(crate) fn check(world: &World) -> Result<(), String> {
     }
     one::<Station>(world, "station")?;
     one::<Bounds>(world, "ground")?;
-    let reliefs = world.query::<&Relief>().count();
-    if reliefs > 1 {
-        return Err(format!("it has {reliefs} reliefs, not one at most"));
+    let reliefs: Vec<&Relief> = world.query::<&Relief>().map(|(_, relief)| relief).collect();
+    if reliefs.len() > 1 {
+        return Err(format!("it has {} reliefs, not one at most", reliefs.len()));
+    }
+    let numbers = |relief: &&Relief| relief.heights.iter().all(|height| height.is_finite());
+    if !reliefs.iter().all(numbers) {
+        return Err("its relief has a height that is not a number".to_owned());
     }
     Ok(())
 }

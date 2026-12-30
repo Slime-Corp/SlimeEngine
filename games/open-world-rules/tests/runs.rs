@@ -82,6 +82,34 @@ fn state(world: &World) -> Station {
 }
 
 #[test]
+fn a_place_has_one_relief_at_most_whose_heights_are_numbers() {
+    let relief = |name: &str, last: &str| {
+        format!(
+            "\n[entities.{name}.components]\nTransform = {{}}\n\
+             \"open_world::Relief\" = {{ step = 1.0, columns = 2, heights = [0.0, 0.0, 0.0, {last}] }}\n"
+        )
+    };
+    let started = |more: &str| {
+        let mut scenes = SceneLibrary::new();
+        scenes.insert_file(PLACE, "place", format!("{SMALL}{more}"));
+        let mut rules = OpenWorld::new(scenes, Err("nothing is saved".to_owned()));
+        Host::new(&HostConfig::default())
+            .start(&mut rules)
+            .map_err(|error| error.to_string())
+    };
+    assert_eq!(started(&relief("hills", "-1.5")), Ok(()));
+    let two = started(&(relief("hills", "0.0") + &relief("more", "0.0")));
+    assert!(
+        two.as_ref().is_err_and(|why| why.contains("2 reliefs")),
+        "{two:?}"
+    );
+    for no_number in ["nan", "inf"] {
+        let refused = started(&relief("hills", no_number));
+        assert!(refused.is_err(), "{no_number}");
+    }
+}
+
+#[test]
 fn a_run_goes_on_from_its_save_where_the_player_looked() {
     let directory = Directory::new("goes-on");
     {
