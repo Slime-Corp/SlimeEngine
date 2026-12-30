@@ -889,8 +889,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No game uses it yet; [M7.5a](plan/m7.5a.md)'s steps follow each.
 
 - **A fast body passes through a thin wall.** What touches is looked for once a step, where the step begins: a contact foreseen stops what comes straight at a wall,
-  and nothing holds a body that spins or slips past its edge; near a rim, the 2 mm by which two boxes may pass each other add to it. No test tries it. Followed at step 2.
-- **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
+  and nothing holds a body that spins or slips past its edge; near a rim, the 2 mm by which two boxes may pass each other add to it. At 83 m/s, balls stay in a room whose walls are 2 cm thick (`tests/round.rs`); of 200 capsules of 5 cm by 30, 2 leave one whose walls are 10 cm: struck by one end,
+  the other swings through within the step. Followed at step 2.
+- **A contact foreseen may stop a body that would have passed beside.** A ball or a capsule that goes around a corner within one step is stopped by it (`foreseen`, `src/round.rs`). Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
   that comes fast to a step of more than 2 mm is stopped by it before it is there. Followed at step 2.
 - **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
   both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.

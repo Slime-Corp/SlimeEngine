@@ -647,3 +647,36 @@ fn a_ball_on_a_much_larger_one_is_held_by_its_own_radius() {
     let expected = 1.0 - 0.1 * G * 5.0 / 7.0;
     assert!((speed - expected).abs() < 0.01, "{speed} for {expected}");
 }
+
+#[test]
+fn a_rod_that_spins_does_not_enter_the_wall_beside_it() {
+    let wall = Wall {
+        position: DVec3::X * 0.9,
+        rotation: Quat::IDENTITY,
+        shape: boxed(Vec3::new(0.5, 5.0, 5.0)),
+        surface: Surface::default(),
+    };
+    let walls = Walls::new([wall]).unwrap();
+    for spin in [5.0, 10.0, 20.0] {
+        let mut world = weightless();
+        let id = world
+            .add(Body {
+                shape: Shape::Capsule {
+                    half_length: 0.6,
+                    radius: 0.1,
+                },
+                angular_velocity: Vec3::Z * spin,
+                ..Body::default()
+            })
+            .unwrap();
+        for step in 0..60 {
+            world.step(&walls);
+            let body = world.body(id).unwrap();
+            let up = f64::from((body.rotation * Vec3::Y).x);
+            let deep = body.position.x + 0.6 * up.abs() + 0.1 - 0.4;
+            assert!(deep < 0.02, "{deep} m in the wall at {step}, {spin} rad/s");
+        }
+        let body = world.body(id).unwrap();
+        assert!(body.position.x < -0.05, "it is pushed back: {body:?}");
+    }
+}

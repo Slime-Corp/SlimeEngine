@@ -128,11 +128,11 @@ fn a_pile_far_from_the_origin_does_the_same_to_the_last_bit() {
     ignore = "long unoptimised: `cargo test --release` runs it"
 )]
 fn a_heap_comes_to_rest_on_the_ground() {
-    // Of boxes, then of the three shapes, in a pen or they would roll far before they stop.
+    // Of boxes, then of the three shapes, in a pen, higher than what falls, or they would roll far before they stop.
     let side = |x: f64, z: f64| Wall {
-        position: DVec3::new(x, 1.0, z),
+        position: DVec3::new(x, 38.0, z),
         rotation: Quat::IDENTITY,
-        shape: boxed(Vec3::new(5.0, 3.0, 5.0)),
+        shape: boxed(Vec3::new(5.0, 40.0, 5.0)),
         surface: Surface::default(),
     };
     let bottom = Wall {

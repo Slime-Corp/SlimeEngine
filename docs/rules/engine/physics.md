@@ -40,7 +40,7 @@ judges it. What a game may ask of it is on [a page of its own](physics-in-games.
 
 - **The count of threads changes no bit.** A step is cut in blocks whose size never follows it; a block writes what no other of its time reads or writes;
   what several found is put together in the blocks' order, or sorted. Checked by `tests/threads.rs`, on 1, 2, 4, 8 and 16 threads.
-- **The solver is cut by colours,** groups of contacts that share no body, solved one group after the other, each on every core. Refused: by islands, the heaps that
+- **The solver is cut by colours,** groups of contacts that share no body, solved one group after the other, each on every core. Contacts solved at once have as many points: a ball costs what one point does. Refused: by islands, the heaps that
   nothing links, each on one thread: a single great heap would then be solved by one thread alone.
 - **What a heap does follows nothing that falls elsewhere,** even when eight contacts that have nothing in common are solved at once: each of the eight keeps to its own passes. A body run
   again alone will rest on it. Checked by `tests/calculated.rs`.
@@ -54,6 +54,10 @@ judges it. What a game may ask of it is on [a page of its own](physics-in-games.
 - **Friction goes back slowly to what it usually is,** or a pile sways for minutes; faster, a crate creeps down slopes.
 - **A blow is given back at the speed foreseen for the whole contact,** never corner by corner, which would turn a crate that lands almost flat.
 - **A body turns by steps that keep its energy,** touched or not, and its momentum when nothing touches it (`Turning`, `src/step.rs`). Refused: one spin for the whole step, which threw long beams away. Checked by `tests/long.rs`.
+- **What is round is held from rolling and from spinning on the spot,** by at most a hundredth of what presses it, a radius away, unless its surface says otherwise (`Surface::rolling`): a ball
+  thrown at 1 m/s rolls 7 m. Refused: speeds that wear off everywhere, as in Jolt, which slow what flies as well, and never hold a ball on a slope.
+- **What is round and still apart is met from where it goes,** not from where the step begins: a ball rolls over the slabs of a floor without a jump, and strikes another aside
+  where the two touch. Checked by `tests/round.rs`.
 - **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor, [nearly always](../../debt.md#physics).
 
 ## Not built yet
