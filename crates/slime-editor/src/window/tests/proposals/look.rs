@@ -110,12 +110,12 @@ fn a_look_leaves_the_editor_its_time() {
     let proposal = yard.propose(&[named("new well")]);
     yard.look(proposal, Side::Proposed);
     let first = yard.model.drawn().expect("drawn");
-    let revision = yard.shared.borrow().revision;
+    let revision = yard.model.revision();
     for _ in 0..30 {
         yard.frame();
     }
     assert!(Rc::ptr_eq(&first, &yard.model.drawn().expect("drawn")));
-    assert_eq!(yard.shared.borrow().revision, revision);
+    assert_eq!(yard.model.revision(), revision);
     // A rest that no machine makes short.
     yard.session.check_proposals_within(Duration::MAX, u32::MAX);
     yard.rename("some well");

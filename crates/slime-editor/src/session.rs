@@ -273,7 +273,7 @@ impl Session {
     /// Refuses `origin`, `by`, if it is an agent, what `request` does to a history or a selection
     /// that it does not know, as [`Agents`] says: `edit.repeat`, what it repeats; and what changes
     /// the level or what is selected while the person types in a field that it fills or may take
-    /// away ([`State::typing`]).
+    /// away ([`Requests::typing`](crate::window::Requests::typing)).
     fn known(
         &mut self,
         origin: Origin,

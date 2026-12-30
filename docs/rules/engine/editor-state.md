@@ -13,7 +13,8 @@ whoever adds to either, or moves a part of the state.
   the tools' (`Session::handle`), so that a person and an agent act the same way; only [a page of the
   journal](editor-journal.md) is read apart. A failure is told to the person in the window, to an agent in its answer.
 - **Each part of the shared value has one side that changes it:** a type with private fields, whose methods that change it are seen by
-  that side's modules alone, so that the compiler refuses the other's. Refused: a flat value that either side writes, where a
+  that side's modules alone, so that the compiler refuses the other's. It does not refuse a part replaced whole, nor a queue emptied by
+  the side that fills it: neither is ever written. Refused: a flat value that either side writes, where a
   change of one subject is read against all the others.
 - **Two parts are queues,** which one side fills and the other empties: what the window asks of the core, and what the core has the
   window run.

@@ -2,8 +2,9 @@
 //! other, cut by subject (`docs/adr/0156-the-editors-window-and-its-operations.md`).
 //!
 //! Each part has one side that changes it, whose modules alone see the methods that do, and the
-//! other reads it. Three parts are queues, which one side fills and the other empties: what the
-//! core has the window run, what the window asks of the core, and what the person is told.
+//! other reads it. Two are queues, which one side fills and the other empties: what the core has the
+//! window run, and what the window asks of the core. What the person is told is the exception: both
+//! sides fill it ([`Notices`]).
 
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;

@@ -248,6 +248,7 @@ mod tests {
     use super::*;
     use crate::signature::tests::agent;
 
+    /// An agent cannot name itself so that its steps pass for the person's, or for steps of an
     /// unknown author.
     #[test]
     fn an_agent_s_steps_are_told_as_an_agent_s_whatever_it_names_itself() {
