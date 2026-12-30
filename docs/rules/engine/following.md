@@ -50,11 +50,10 @@ CI, the editor, `slime-app` or `slime-platform`. How the engine drives uwui, as 
   Pluto is still to change.
 - **It takes the editor, the games and the examples** to uwui as it is then, with the versions of accesskit and rmcp that uwui uses, and
   ends when the editor runs whole on it. [What waits for it](stages.md) is listed with the engine's stages.
-- **AccessKit will be `uwui-accesskit`'s alone,** the owner decided on 2026-12-30; uwui has not merged it yet. That crate will no longer hand on AccessKit's types, and will speak
-  itself to the systems' services of screen readers: the engine tells it of each window, opened, given the keyboard, drawn, closed. The port, which moves to uwui's `main`, brings this; a
-  fix taken before it on `slime-engine` does not. The rule above on accesskit then goes, and holds for rmcp alone; so does `accesskit_winit`. If the port still opens the engine's
-  windows with winit, Windows asks for more: `WM_GETOBJECT`, the question that a screen reader sends to a window, does not reach a program through winit, so the engine would catch it
-  in winit's window itself, as `accesskit_winit` does today. That is `unsafe` code, which [waits for the owner](lints.md#unsafe) where a crate has none.
+- **AccessKit will be `uwui-accesskit`'s alone,** the owner decided on 2026-12-30; uwui has not merged it yet. That crate will hand on none of AccessKit's types, and speak itself to
+  the systems' screen readers: the engine tells it of each window, opened, given the keyboard, drawn, closed. The port brings this; a fix taken before it on `slime-engine` does not.
+  `accesskit_winit` then goes, and the rule above holds for rmcp alone. If winit still opens the engine's windows, Windows asks for more: `WM_GETOBJECT`, a screen reader's question to a
+  window, is to be caught in winit's window itself, by `unsafe` code, which [waits for the owner](lints.md#unsafe).
 - **The editor moves panel by panel.** Each panel not yet rewritten is built again as a whole when one signal changes, a count of its
   changes (uwui's `Children::live`).
 - **From uwui's Stage 2 on, which follows the port,** a milestone of the engine does the same at the end of each of uwui's stages: it moves
