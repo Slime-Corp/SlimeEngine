@@ -107,34 +107,46 @@ fn spread(number: u64) -> u64 {
     bits
 }
 
+/// Puts these boxes, whose indices are the last 32 bits of `order`, in the order of the curve.
+fn arrange(order: &mut [u128], boxes: &[Bounds]) {
+    let middle = |place: u128| boxes[place as u32 as usize].middle();
+    let mut middles = Bounds::EMPTY;
+    for &place in order.iter() {
+        let middle = middle(place);
+        middles = middles.union(Bounds {
+            min: middle,
+            max: middle,
+        });
+    }
+    // One scale for the three axes, along which boxes are as large.
+    let widest = (middles.max - middles.min).max_element();
+    if widest <= 0.0 {
+        // All in one place: any order is as good.
+        return;
+    }
+    let scale = (PARTS - 1.0) / widest;
+    for place in order.iter_mut() {
+        let [x, y, z] = ((middle(*place) - middles.min) * scale)
+            .to_array()
+            .map(|along| spread(along as u64));
+        *place = u128::from(x | y << 1 | z << 2) << 32 | u128::from(*place as u32);
+    }
+    order.sort_unstable();
+    // One box very far away makes the parts so large that many boxes share one. Those are put in order among themselves: they never are all of
+    // them, since the two farthest apart are not in the same part, and what is in one part is two million times less wide than the whole.
+    for together in order.chunk_by_mut(|a, b| a >> 32 == b >> 32) {
+        if together.len() > LEAF {
+            arrange(together, boxes);
+        }
+    }
+}
+
 impl Tree {
     /// Holds these boxes in the place of what it held.
     pub fn build(&mut self, boxes: &[Bounds]) {
-        let mut middles = Bounds::EMPTY;
-        for bounds in boxes {
-            let middle = bounds.middle();
-            middles = middles.union(Bounds {
-                min: middle,
-                max: middle,
-            });
-        }
-        // One scale for the three axes, along which boxes are as large. All in one place, any order is as good.
-        let widest = (middles.max - middles.min).max_element();
-        let scale = if widest > 0.0 {
-            (PARTS - 1.0) / widest
-        } else {
-            0.0
-        };
         self.order.clear();
-        self.order
-            .extend(boxes.iter().zip(0..).map(|(bounds, index)| {
-                // Cut to a whole number, and what is no number to 0, by `as`.
-                let [x, y, z] = ((bounds.middle() - middles.min) * scale)
-                    .to_array()
-                    .map(|along| spread(along as u64));
-                u128::from(x | y << 1 | z << 2) << 32 | index
-            }));
-        self.order.sort_unstable();
+        self.order.extend(0..boxes.len() as u128);
+        arrange(&mut self.order, boxes);
         self.items.clear();
         let ordered = self.order.iter();
         self.items
@@ -239,6 +251,42 @@ mod tests {
                     .collect();
                 assert_eq!(found, expected, "{count} boxes, asked {asked:?}");
             }
+        }
+    }
+
+    #[test]
+    fn a_box_far_away_does_not_slow_the_search_of_the_others() {
+        // 4,096 boxes in a cube of 16 m, evenly but in no order: M. Roberts' sequence, "The Unreasonable Effectiveness of Quasirandom
+        // Sequences", 2018.
+        let boxes = (0..4096_u32).map(|rank| {
+            let steps = DVec3::new(0.819_172_513_4, 0.671_043_606_7, 0.549_700_478);
+            let min = (steps * f64::from(rank)).to_array().map(f64::fract);
+            let min = DVec3::from_array(min) * 16.0;
+            Bounds {
+                min,
+                max: min + DVec3::splat(0.5),
+            }
+        });
+        let mut boxes: Vec<_> = boxes.collect();
+        // How many nodes are gone through to look around each of them.
+        let looked = |boxes: &[Bounds]| {
+            let mut tree = Tree::default();
+            tree.build(boxes);
+            let through = |asked: &Bounds| {
+                let nodes = tree.nodes.iter();
+                nodes.filter(|node| node.bounds.overlaps(asked)).count()
+            };
+            boxes[..4096].iter().map(through).sum::<usize>()
+        };
+        let near = looked(&boxes);
+        for away in [1e6, 1e8, 1e12] {
+            let far = DVec3::new(0.0, -away, 0.0);
+            boxes.push(Bounds { min: far, max: far });
+            let with_far = looked(&boxes);
+            assert!(
+                with_far < near * 3 / 2,
+                "{away} m away: {with_far} nodes, for {near}"
+            );
         }
     }
 
