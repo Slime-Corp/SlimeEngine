@@ -80,10 +80,19 @@ pub(crate) fn share(
     let finished = FinishedOnDrop(&work);
     offer(&work);
     drop(finished);
-    let panics = std::mem::take(&mut *lock(&work.panics));
-    match panics.into_iter().min_by_key(|(index, _)| *index) {
-        Some((_, panic)) => Err(panic),
-        None => Ok(()),
+    let mut panics = std::mem::take(&mut *lock(&work.panics));
+    panics.sort_unstable_by_key(|(index, _)| *index);
+    let mut panics = panics.into_iter().map(|(_, panic)| panic);
+    let first = panics.next();
+    panics.for_each(discard);
+    first.map_or(Ok(()), Err)
+}
+
+/// Drops what a panic gave, which may panic in turn as it is dropped: what that second panic gives is
+/// never dropped.
+pub(crate) fn discard(panic: Panic) {
+    if let Err(second) = panic::catch_unwind(AssertUnwindSafe(|| drop(panic))) {
+        std::mem::forget(second);
     }
 }
 

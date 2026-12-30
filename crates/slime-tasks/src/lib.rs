@@ -189,7 +189,11 @@ impl Pool {
             drop(queues);
             match task {
                 // A task that panics ends there, not its thread; the panic hook has reported it.
-                Queued::Task(task) => drop(panic::catch_unwind(AssertUnwindSafe(task))),
+                Queued::Task(task) => {
+                    if let Err(panic) = panic::catch_unwind(AssertUnwindSafe(task)) {
+                        shared::discard(panic);
+                    }
+                }
                 Queued::Shared(work) => work.help(),
             }
             queues = lock(&self.queues);
@@ -494,6 +498,101 @@ mod tests {
         }
     }
 
+    /// Counts itself in `arrived`, then says whether `count` have come in time.
+    fn meet(arrived: &(Mutex<usize>, Condvar), count: usize) -> bool {
+        let mut here = lock(&arrived.0);
+        *here += 1;
+        arrived.1.notify_all();
+        let wait = arrived
+            .1
+            .wait_timeout_while(here, PATIENCE, |here| *here < count);
+        !wait.unwrap().1.timed_out()
+    }
+
+    #[test]
+    fn every_sleeping_thread_of_the_pool_joins_a_map() {
+        let pool = Pool::start(3);
+        // Long enough for the pool's threads to be asleep.
+        thread::sleep(Duration::from_millis(20));
+        let arrived = Default::default();
+        // Each item waits for the three others, so that four threads hold one at once.
+        let met = pool.map(Priority::Frame, 0..4, |_| meet(&arrived, 4));
+        assert_eq!(met, [true; 4]);
+    }
+
+    #[test]
+    fn a_map_that_ends_leaves_the_others_in_the_queue() {
+        let pool = Pool::start(1);
+        let hold = Arc::new(Barrier::new(2));
+        let held = Arc::clone(&hold);
+        pool.run(
+            Priority::Frame,
+            Box::new(move || {
+                held.wait();
+            }),
+        );
+        let arrived = Default::default();
+        let met = pool.map(Priority::Frame, 0..2, |index| {
+            // The calling thread's: it alone takes items until the pool's is let go.
+            if index == 0 {
+                // Ends while the pool's one thread is held, so that the outer map waits in the queue.
+                pool.map(Priority::Frame, 0..2, |_| ());
+                hold.wait();
+            }
+            meet(&arrived, 2)
+        });
+        assert_eq!(met, [true; 2]);
+    }
+
+    #[test]
+    fn a_background_map_leaves_a_thread_of_the_pool_free() {
+        let pool = Pool::start(3);
+        let caller = thread::current().id();
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        pool.map(Priority::Background, 0..60, |_| {
+            let of_the_pool = usize::from(thread::current().id() != caller);
+            let now = inside.fetch_add(of_the_pool, Ordering::Relaxed) + of_the_pool;
+            most.fetch_max(now, Ordering::Relaxed);
+            thread::sleep(Duration::from_millis(1));
+            inside.fetch_sub(of_the_pool, Ordering::Relaxed);
+        });
+        assert!(most.load(Ordering::Relaxed) <= 2);
+    }
+
+    /// What a panic gives, which panics in turn as it is dropped.
+    struct PanicsAgain;
+
+    impl Drop for PanicsAgain {
+        fn drop(&mut self) {
+            panic!("a panic's own panic");
+        }
+    }
+
+    #[test]
+    fn what_a_panic_gives_may_panic_as_it_is_dropped() {
+        let pool = Pool::start(1);
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            pool.map(Priority::Frame, 0..4, |index| match index {
+                1 => panic!("item 1 panics"),
+                3 => panic::panic_any(PanicsAgain),
+                _ => (),
+            })
+        }));
+        let panic = result.expect_err("the panic of item 1 comes back");
+        assert_eq!(panic.downcast_ref::<&str>(), Some(&"item 1 panics"));
+        // A task's leaves its thread to the next.
+        pool.run(
+            Priority::Background,
+            Box::new(|| panic::panic_any(PanicsAgain)),
+        );
+        let (ran, after) = mpsc::channel();
+        pool.run(
+            Priority::Background,
+            Box::new(move || ran.send(()).expect("the test waits")),
+        );
+        assert!(after.recv_timeout(PATIENCE).is_ok());
+    }
+
     #[test]
     fn map_panics_again_with_the_panic_of_an_item_once_every_item_is_done() {
         let pool = Pool::start(2);
@@ -501,13 +600,16 @@ mod tests {
         let counted = Arc::clone(&done);
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
             pool.map(Priority::Frame, 0..8, move |index| {
-                assert!(index != 3, "item 3 panics");
+                assert!(index != 3 && index != 5, "item {index} panics");
                 counted.fetch_add(1, Ordering::Relaxed);
             })
         }));
         let panic = result.expect_err("the panic of item 3 comes back");
-        assert_eq!(panic.downcast_ref::<&str>(), Some(&"item 3 panics"));
-        assert_eq!(done.load(Ordering::Relaxed), 7, "the others were computed");
+        assert_eq!(
+            panic.downcast_ref::<String>().map(String::as_str),
+            Some("item 3 panics")
+        );
+        assert_eq!(done.load(Ordering::Relaxed), 6, "the others were computed");
     }
 
     #[test]
