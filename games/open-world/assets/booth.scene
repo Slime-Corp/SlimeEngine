@@ -1,0 +1,27 @@
+# Booth: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+booth = { id = "aabd31d0-dc6a-45c6-82e5-166a5ed8a6ae", path = "pieces/booth.glb" }
+
+[entities.mesh]
+prefab = "booth"
+
+[entities."body 1".components.Transform]
+translation = { x = -0.825, y = 0.0, z = 0.0 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.325, half_z = 0.625, height = 1.05 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 0.825, y = 0.0, z = 0.0 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.325, half_z = 0.625, height = 1.05 } }
+
+[entities."body 3".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.0 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.6, height = 0.75 } }

@@ -1,0 +1,33 @@
+# Rear pawn: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_rear_pawn = { id = "a0cf08aa-7561-4d76-9a29-52fe171edf15", path = "pieces/st_rear_pawn.glb" }
+
+[entities.mesh]
+prefab = "st_rear_pawn"
+
+[entities."body 1".components.Transform]
+translation = { x = 1.44, y = 0.0, z = -13.455 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.75, half_z = 0.4, height = 0.12 } }
+
+[entities."body 2".components.Transform]
+translation = { x = -2.16, y = 0.0, z = -13.635 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.06, half_z = 0.06, height = 1.0 } }
+
+[entities."body 3".components.Transform]
+translation = { x = -2.96, y = 0.0, z = -13.635 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.06, half_z = 0.06, height = 1.0 } }
+
+[entities."body 4".components.Transform]
+translation = { x = -2.88, y = 0.0, z = -13.785 }
+
+[entities."body 4".components]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.45, height = 0.9 } }

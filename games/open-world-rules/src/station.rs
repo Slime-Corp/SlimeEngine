@@ -1,16 +1,16 @@
 //! The station and its electric circuit: the fuse to find, the panel it goes in, the power that it
 //! brings back, and what the power feeds, the lamps and the hoist; the time of day, which decides
-//! whether lamps burn.
+//! whether lamps burn; the doors.
 //!
 //! The state is in one place, [`Station`]. What depends on it is said on the entities of the place,
 //! by data: which show when ([`ShownWhen`]), which can be used, and what for ([`Use`]). A lamp or
 //! another hoist is so a matter of the place's scene file.
 
-use slime_math::DVec2;
+use slime_math::{DVec2, DVec3, Quat};
 use slime_reflect::Reflect;
 use slime_world::{Component, Entity, Hidden, Transform, World};
 
-use crate::ground::obstacles_below;
+use crate::ground::{obstacles_below, obstacles_near_but};
 use crate::person::{overlaps, person};
 
 /// The state of the station. One entity of the place holds it.
@@ -100,7 +100,7 @@ impl ShownWhen {
     }
 }
 
-/// What its entity is used for, by a person within reach of its origin.
+/// What its entity is used for, by a person within reach of its origin, with nothing in between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[reflect(name = "open_world::Use")]
 pub enum Use {
@@ -112,6 +112,8 @@ pub enum Use {
     Hoist,
     /// A place to rest until the day, or the night.
     Rest,
+    /// The leaf of a door, whose parent is the [`Door`].
+    Door,
 }
 
 impl Component for Use {}
@@ -162,6 +164,34 @@ pub struct Cable;
 
 impl Component for Cable {}
 
+/// A door that turns about its hinge, which is its entity's origin: its leaf hangs from the entity.
+/// Its angle is the entity's own rotation, which each step computes: the scene file marks its
+/// `Transform` driven.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(name = "open_world::Door")]
+pub struct Door {
+    /// Whether it was told to open, rather than to close.
+    pub open: bool,
+    /// How far it is turned, in radians about the vertical: 0 when it is closed.
+    #[reflect(unit = "rad")]
+    pub turned: f32,
+    /// How far it turns to open, in radians. It opens away from whoever opens it, which sets the
+    /// sign.
+    #[reflect(unit = "rad")]
+    pub swing: f32,
+}
+
+impl Component for Door {}
+
+/// How fast a door turns, in radians a second.
+const DOOR_TURN: f32 = 2.8;
+/// How much higher or lower than the person's feet a thing within reach may stand, in metres: less
+/// than a storey.
+const REACH_HEIGHT: f64 = 1.6;
+/// The height at which nothing may stand between a person and what they use, in metres above their
+/// feet: over a counter, not through a wall.
+const HAND: f64 = 1.3;
+
 /// What using a thing does now, or why it does nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -185,6 +215,10 @@ pub enum Act {
     RestUntilDay,
     /// Rests until the night.
     RestUntilNight,
+    /// Opens the door.
+    OpenDoor,
+    /// Closes the door.
+    CloseDoor,
 }
 
 /// The station of `world`, and the entity that holds it.
@@ -194,35 +228,53 @@ pub fn station(world: &World) -> Option<(Entity, Station)> {
 }
 
 /// What the person of `world` uses if the player asks now, and what that does: the nearest thing
-/// within their reach, on the ground.
+/// within their reach, measured on the ground, on their storey and with nothing in between.
 pub fn within_reach(world: &World) -> Option<(Entity, Act)> {
     let (body, person) = person(world)?;
     let (_, station) = station(world)?;
-    let ground = |entity| {
-        let at = world.global_transform(entity)?.translation;
-        Some(DVec2::new(at.x, at.z))
+    let from = world.global_transform(body)?.translation;
+    let mut near: Vec<(f64, Entity, Act)> = world
+        .query::<&Use>()
+        .filter_map(|(entity, usable)| {
+            let away = world.global_transform(entity)?.translation - from;
+            let distance = DVec2::new(away.x, away.z).length();
+            let within = distance <= f64::from(person.reach) && away.y.abs() <= REACH_HEIGHT;
+            if !within || world.is_hidden(entity) {
+                return None;
+            }
+            Some((distance, entity, act(world, &station, entity, *usable)?))
+        })
+        .collect();
+    // The same distance twice: the first identity, whatever order the world gives them in.
+    near.sort_by(|(a, first, _), (b, second, _)| {
+        a.total_cmp(b).then_with(|| {
+            world
+                .persistent_id(*first)
+                .cmp(&world.persistent_id(*second))
+        })
+    });
+    near.into_iter()
+        .find(|&(_, entity, _)| in_sight(world, from, entity))
+        .map(|(_, entity, act)| (entity, act))
+}
+
+/// Whether nothing stands between the hand of a person whose feet are at `feet` and `thing`, which
+/// is not in its own way.
+fn in_sight(world: &World, feet: DVec3, thing: Entity) -> bool {
+    /// The steps at which the line is asked, in metres.
+    const SAMPLE: f64 = 0.05;
+    let Some(to) = world.global_transform(thing).map(|at| at.translation) else {
+        return false;
     };
-    let from = ground(body)?;
-    let reach = f64::from(person.reach);
-    let mut nearest: Option<(f64, Entity, Act)> = None;
-    for (entity, usable) in world.query::<&Use>() {
-        let Some(at) = ground(entity).filter(|_| !world.is_hidden(entity)) else {
-            continue;
-        };
-        let distance = at.distance(from);
-        // The same distance twice: the first identity, whatever order the world gives them in.
-        let nearer = nearest.is_none_or(|(least, held, _)| {
-            distance < least
-                || distance == least && world.persistent_id(entity) < world.persistent_id(held)
-        });
-        if distance <= reach
-            && nearer
-            && let Some(act) = act(world, &station, entity, *usable)
-        {
-            nearest = Some((distance, entity, act));
-        }
-    }
-    nearest.map(|(_, entity, act)| (entity, act))
+    let hand = feet + DVec3::Y * HAND;
+    let away = DVec3::new(to.x - hand.x, 0.0, to.z - hand.z);
+    let samples = (away.length() / SAMPLE) as u32;
+    let obstacles = obstacles_near_but(world, DVec2::new(feet.x, feet.z), away.length(), thing);
+    // The last stops short of the thing, which may be fixed to a wall.
+    (1..samples).all(|sample| {
+        let at = hand + away * (f64::from(sample) / f64::from(samples));
+        !obstacles.iter().any(|obstacle| obstacle.holds(at, 0.0))
+    })
 }
 
 /// What using `entity`, for what `usable` says, does in the state `station`.
@@ -247,6 +299,10 @@ fn act(world: &World, station: &Station, entity: Entity, usable: Use) -> Option<
         Use::Rest => match station.time {
             Time::Night => Act::RestUntilDay,
             Time::Day => Act::RestUntilNight,
+        },
+        Use::Door => match world.get::<Door>(world.parent(entity)?)?.open {
+            true => Act::CloseDoor,
+            false => Act::OpenDoor,
         },
     })
 }
@@ -276,6 +332,20 @@ pub(crate) fn use_within_reach(world: &mut World) -> Option<Act> {
                 && let Some(mut hoist) = world.get_mut::<Hoist>(hoist)
             {
                 hoist.raised = act == Act::Raise;
+            }
+        }
+        Act::OpenDoor | Act::CloseDoor => {
+            let away = world
+                .parent(entity)
+                .and_then(|door| Some((door, side_of_person(world, door)?)));
+            if let Some((door, side)) = away
+                && let Some(mut door) = world.get_mut::<Door>(door)
+            {
+                door.open = act == Act::OpenDoor;
+                // From closed only: one stopped half-way opens again as it did.
+                if door.open && door.turned == 0.0 {
+                    door.swing = door.swing.abs() * -side;
+                }
             }
         }
     }
@@ -323,6 +393,58 @@ pub(crate) fn hoist(world: &mut World, seconds: f32) {
     }
 }
 
+/// Which way `door` turns to come to the person: 1 when its angle grows, −1 when it shrinks.
+fn side_of_person(world: &World, door: Entity) -> Option<f32> {
+    let (body, _) = person(world)?;
+    let hinge = world.global_transform(door)?;
+    let leaf = world
+        .children(door)
+        .find_map(|leaf| world.global_transform(leaf))?;
+    let leaf = leaf.translation - hinge.translation;
+    let away = world.global_transform(body)?.translation - hinge.translation;
+    // The way the leaf goes when its angle grows, about the vertical.
+    let grows = leaf.z * away.x - leaf.x * away.z;
+    Some(if grows >= 0.0 { 1.0 } else { -1.0 })
+}
+
+/// Turns the doors of `world` for a step of `seconds`. A door does not push the person: it waits
+/// for them to leave its way.
+pub(crate) fn turn_doors(world: &mut World, seconds: f32) {
+    let doors: Vec<(Entity, Door)> = world
+        .query::<&Door>()
+        .map(|(entity, door)| (entity, *door))
+        .collect();
+    for (entity, door) in doors {
+        let to = if door.open { door.swing } else { 0.0 };
+        let most = DOOR_TURN * seconds;
+        let turned = door.turned + (to - door.turned).clamp(-most, most);
+        if turned == door.turned || reaches_person(world, entity, turned - door.turned) {
+            continue;
+        }
+        if let Some(mut held) = world.get_mut::<Door>(entity) {
+            held.turned = turned;
+        }
+    }
+}
+
+/// Whether the leaf of `door` meets the person once turned by `by` radians more.
+fn reaches_person(world: &World, door: Entity, by: f32) -> bool {
+    let (Some((body, person)), Some(hinge)) = (person(world), world.global_transform(door)) else {
+        return false;
+    };
+    let Some(at) = world.global_transform(body).map(|at| at.translation) else {
+        return false;
+    };
+    if side_of_person(world, door).is_some_and(|side| side * by <= 0.0) {
+        return false;
+    }
+    // The leaf turned is the person turned the other way about the hinge.
+    let away = Quat::from_rotation_y(-by).as_dquat() * (at - hinge.translation);
+    let at = hinge.translation + away;
+    let leaf = obstacles_below(world, door);
+    overlaps(&person, DVec2::new(at.x, at.z), at.y, &leaf).is_some()
+}
+
 /// Whether what hangs from `hoist` meets the person once it is `down` metres lower.
 fn lands_on_person(world: &World, hoist: Entity, down: f32) -> bool {
     let Some((body, person)) = person(world) else {
@@ -342,8 +464,8 @@ fn lands_on_person(world: &World, hoist: Entity, down: f32) -> bool {
 }
 
 /// Puts everything of `world` where its state says: what shows and what is hidden, the hooks at
-/// their height and their cables down to them. Each step ends with it, and so does what changes the
-/// world between two steps.
+/// their height and their cables down to them, the doors at their angle. Each step ends with it, and
+/// so does what changes the world between two steps.
 pub(crate) fn settle(world: &mut World) {
     let Some((_, station)) = station(world) else {
         return;
@@ -371,6 +493,15 @@ pub(crate) fn settle(world: &mut World) {
                 transform.stretch.y = (transform.translation.y - height).max(0.0) as f32;
             });
         }
+    }
+    let doors: Vec<(Entity, f32)> = world
+        .query::<&Door>()
+        .map(|(entity, door)| (entity, door.turned))
+        .collect();
+    for (door, turned) in doors {
+        place(world, door, |transform| {
+            transform.rotation = Quat::from_rotation_y(turned);
+        });
     }
 }
 
@@ -523,6 +654,86 @@ mod tests {
         person.as_mut().expect("a place").translation.x = -1.0;
         world.update_transforms();
         assert_eq!(act(&world), None, "out of reach");
+    }
+
+    #[test]
+    fn a_thing_behind_a_wall_or_on_another_storey_is_out_of_reach() {
+        let (mut world, parent) = at(Use::Panel, Time::Night, Fuse::Lost, false);
+        assert!(within_reach(&world).is_some());
+        let wall = below(&mut world, parent, DVec3::new(0.5, 0.0, 0.0));
+        let is_high = |height| Collider::Box {
+            half_x: 0.05,
+            half_z: 2.0,
+            height,
+        };
+        world.insert(wall, is_high(3.0));
+        world.update_transforms();
+        assert_eq!(within_reach(&world), None, "through a wall");
+        world.insert(wall, is_high(1.0));
+        assert!(within_reach(&world).is_some(), "over a counter");
+        let mut feet = world.get_mut::<Transform>(person(&world).expect("a person").0);
+        feet.as_mut().expect("a place").translation.y = 2.8;
+        world.update_transforms();
+        assert_eq!(within_reach(&world), None, "from the storey above");
+    }
+
+    /// A closed door ahead of the person, its hinge half a metre to their left, along x.
+    fn door_ahead() -> (World, Entity) {
+        let (mut world, _) = at(Use::Rest, Time::Day, Fuse::Lost, false);
+        let frame = world.spawn();
+        world.insert(frame, Transform::IDENTITY);
+        let door = below(&mut world, frame, DVec3::new(-0.5, 0.0, -0.6));
+        let closed = Door {
+            open: false,
+            turned: 0.0,
+            swing: 1.6,
+        };
+        world.insert(door, closed);
+        let leaf = below(&mut world, door, DVec3::new(0.5, 0.0, 0.0));
+        world.insert(leaf, Use::Door);
+        let leaf_is = Collider::Box {
+            half_x: 0.5,
+            half_z: 0.03,
+            height: 2.1,
+        };
+        world.insert(leaf, leaf_is);
+        world.update_transforms();
+        (world, door)
+    }
+
+    fn turn(world: &mut World, steps: u32) {
+        for _ in 0..steps {
+            turn_doors(world, 1.0 / 60.0);
+            settle(world);
+            world.update_transforms();
+        }
+    }
+
+    fn stand(world: &mut World, x: f64, z: f64) {
+        let person = person(world).expect("a person").0;
+        world.insert(person, Transform::from_translation(DVec3::new(x, 0.0, z)));
+        world.update_transforms();
+    }
+
+    #[test]
+    fn a_door_opens_away_from_the_person_and_closes_once_they_left_its_way() {
+        for (side, swing) in [(1.0, 1.6), (-1.0, -1.6)] {
+            let (mut world, door) = door_ahead();
+            stand(&mut world, 0.0, -0.6 + 0.6 * side);
+            let turned = |world: &World| world.get::<Door>(door).expect("a door").turned;
+            assert_eq!(use_within_reach(&mut world), Some(Act::OpenDoor));
+            turn(&mut world, 60);
+            assert_eq!(turned(&world), swing);
+            // In the doorway, they hold it open.
+            stand(&mut world, 0.0, -0.6);
+            assert_eq!(use_within_reach(&mut world), Some(Act::CloseDoor));
+            turn(&mut world, 60);
+            let held = turned(&world);
+            assert!(held.abs() > 0.3 && held.abs() < 1.6, "{held}");
+            stand(&mut world, 0.0, -0.6 + 0.7 * side);
+            turn(&mut world, 60);
+            assert_eq!(turned(&world), 0.0);
+        }
     }
 
     /// A hoist whose load is a metre above the person's feet, told to go down.

@@ -39,6 +39,8 @@ pub(crate) fn says(world: &World) -> String {
         Act::HoistDead => "The hoist has no power.",
         Act::RestUntilDay => "E: rest until the morning",
         Act::RestUntilNight => "E: rest until the night",
+        Act::OpenDoor => "E: open the door",
+        Act::CloseDoor => "E: close the door",
     });
     let carries = station(world).is_some_and(|(_, station)| station.fuse == Fuse::Carried);
     match (act, carries) {

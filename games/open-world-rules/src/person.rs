@@ -47,6 +47,15 @@ const TURN: f32 = 12.0;
 /// The times that a person is pushed out of what they walked into before the step is given up: two
 /// walls that meet need two.
 const PUSHES: usize = 8;
+/// How far around a person a step looks for what stands in their way, in metres: more than a step
+/// and its pushes move them.
+const NEAR: f64 = 3.0;
+/// The highest step that a person goes up without a jump, in metres: a kerb, a stair.
+const STEP_UP: f64 = 0.36;
+/// How fast they rise to a step, in metres a second, so that stairs are climbed and not jumped.
+const RISE: f64 = 2.5;
+/// How fast they come down to what is lower, in metres a second.
+const FALL: f64 = 6.0;
 
 impl Look {
     /// The directions on the ground, x and z, of where the player looks and of its right.
@@ -92,9 +101,32 @@ pub(crate) fn overlaps(
         .find_map(|obstacle| obstacle.push_out(at, radius))
 }
 
+/// How high `person`, standing at the height `feet`, would stand one step away at `at`: on the highest
+/// of `obstacles` that is no wall to them, or on the ground, at the height `ground`. `None` where a
+/// wall leaves them no room.
+pub fn step_to(
+    person: &Person,
+    obstacles: &[Obstacle],
+    ground: f64,
+    at: DVec2,
+    feet: f64,
+) -> Option<f64> {
+    let (radius, head) = (f64::from(person.radius), feet + f64::from(person.height));
+    let mut stands = ground;
+    for obstacle in obstacles {
+        if obstacle.meets(f64::NEG_INFINITY, head) && obstacle.push_out(at, radius).is_some() {
+            if obstacle.meets(feet + STEP_UP, head) {
+                return None;
+            }
+            stands = stands.max(obstacle.top());
+        }
+    }
+    Some(stands)
+}
+
 /// Walks the person of `world` for a step of `seconds` where `movement` asks, relative to where the
 /// player looks: they turn to it, slide along what they walk into, and stay where they were when it
-/// leaves them no room.
+/// leaves them no room. They go up what is no higher than a step, and come down to what is lower.
 pub(crate) fn walk(world: &mut World, movement: Vec2, seconds: f32) {
     let Some((entity, person)) = person(world) else {
         return;
@@ -105,23 +137,37 @@ pub(crate) fn walk(world: &mut World, movement: Vec2, seconds: f32) {
     let direction = look(world).on_ground(movement);
     let from = DVec2::new(before.translation.x, before.translation.z);
     let feet = before.translation.y;
-    let obstacles = ground::obstacles(world);
+    let head = feet + f64::from(person.height);
+    let (walls, floors): (Vec<_>, Vec<_>) = ground::obstacles_near(world, from, NEAR)
+        .into_iter()
+        .filter(|obstacle| obstacle.meets(f64::NEG_INFINITY, head))
+        .partition(|obstacle| obstacle.meets(feet + STEP_UP, head));
     let radius = f64::from(person.radius);
     let mut to = from + direction.as_dvec2() * f64::from(person.speed * seconds);
     for _ in 0..PUSHES {
         let kept = ground::within_bounds(world, to, radius);
-        match overlaps(&person, kept, feet, &obstacles) {
+        match overlaps(&person, kept, feet, &walls) {
             // A hair farther than the side: the next step's rounding does not find them inside.
             Some(out) => to = out + (out - kept).normalize_or_zero() * 1e-6,
             None if kept == to => break,
             None => to = kept,
         }
     }
-    let stuck = overlaps(&person, to, feet, &obstacles).is_some();
-    if stuck && overlaps(&person, from, feet, &obstacles).is_none() {
+    let stuck = overlaps(&person, to, feet, &walls).is_some();
+    if stuck && overlaps(&person, from, feet, &walls).is_none() {
         to = from;
     }
+    // The highest of what they stand over, and the ground.
+    let floor = floors
+        .iter()
+        .filter(|floor| floor.push_out(to, radius).is_some())
+        .map(Obstacle::top)
+        .chain(ground::height(world))
+        .reduce(f64::max)
+        .unwrap_or(feet);
+    let seconds_long = f64::from(seconds);
     let mut after = before;
+    after.translation.y += (floor - feet).clamp(-FALL * seconds_long, RISE * seconds_long);
     (after.translation.x, after.translation.z) = (to.x, to.y);
     if direction != Vec2::ZERO {
         after.rotation = turned(before.rotation, direction, TURN * seconds);
@@ -263,6 +309,65 @@ mod tests {
             }
             assert_eq!(at(&world, person).z < -4.0, passes, "{height} m");
         }
+    }
+
+    /// Stairs of `rise` metres a step, each a full block, from 1 m ahead; and the floor they lead to.
+    fn stairs(rise: f32) -> (World, Entity) {
+        let block = |half_z, height| Collider::Box {
+            half_x: 1.0,
+            half_z,
+            height,
+        };
+        let steps = (1..=10).map(|step| {
+            let ahead = 1.0 + 0.28 * f64::from(step);
+            let height = rise * step as f32;
+            (DVec3::new(0.0, 0.0, -ahead), block(0.14, height))
+        });
+        let floor = DVec3::new(0.0, f64::from(rise) * 10.0 - 0.2, -5.94);
+        let mut all: Vec<_> = steps.collect();
+        all.push((floor, block(2.0, 0.2)));
+        let (mut world, person) = world(&all);
+        let ground = world.spawn();
+        world.insert(ground, Transform::IDENTITY);
+        world.insert(
+            ground,
+            Bounds {
+                half_x: 20.0,
+                half_z: 20.0,
+            },
+        );
+        world.update_transforms();
+        (world, person)
+    }
+
+    #[test]
+    fn a_person_climbs_stairs_to_a_floor_walks_under_it_and_comes_down() {
+        let (mut world, person) = stairs(0.18);
+        let mut highest = 0.0_f64;
+        for _ in 0..90 {
+            let before = at(&world, person).y;
+            walk(&mut world, FORWARD, STEP);
+            let after = at(&world, person).y;
+            assert!((-1e-9..=RISE / 60.0 + 1e-6).contains(&(after - before)));
+            highest = highest.max(after);
+        }
+        assert!((at(&world, person).y - 1.8).abs() < 1e-6, "{highest}");
+        // Off the floor's end, they come down to the ground.
+        for _ in 0..180 {
+            walk(&mut world, FORWARD, STEP);
+        }
+        let below = at(&world, person);
+        assert!(below.y == 0.0 && below.z < -8.0, "{below}");
+    }
+
+    #[test]
+    fn a_person_does_not_climb_what_is_higher_than_a_step() {
+        let (mut world, person) = stairs(0.4);
+        for _ in 0..120 {
+            walk(&mut world, FORWARD, STEP);
+        }
+        let stopped = at(&world, person);
+        assert!(stopped.y == 0.0 && stopped.z > -0.9, "{stopped}");
     }
 
     #[test]

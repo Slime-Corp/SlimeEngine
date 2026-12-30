@@ -6,9 +6,9 @@ of its place, what a step of game time does, the player's orders and the saves.
 ## Role
 
 - Registers the game's component types (`register`), which the game's scene files name `open_world::…`: the person,
-  the ground and what stands on it, the station's state, what shows when, what is used and what for, the hoist.
-- Runs as a simulation of [`slime-sim`](../../crates/slime-sim/README.md) (`OpenWorld`): the person walks, uses what is
-  within reach, and the hoist goes up and down, in steps of game time; between two steps, a run is started, saved,
+  the ground and what stands on it, doors, the station's state, what shows when, what is used and what for, the hoist.
+- Runs as a simulation of [`slime-sim`](../../crates/slime-sim/README.md) (`OpenWorld`): the person walks, climbs steps, opens doors,
+  uses what is within reach, and the hoist goes up and down, in steps of game time; between two steps, a run is started, saved,
   loaded, or carried into scenes that changed.
 - Saves a run in `open-world/save.toml` of the user's data directory, resumes it, and sets aside what it cannot resume
   (`saves`).
@@ -23,7 +23,8 @@ of its place, what a step of game time does, the player's orders and the saves.
 ## Playing it without a window
 
 `tests/played.rs` plays the real place from its scene files, step by step, from a seed, and asks the world at each
-step.
+step. `tests/reached.rs` walks everywhere that a person can go, and refuses a door or a thing to use that is offered from
+none of these places.
 
 ```rust
 use open_world_rules::{OpenWorld, PLACE};

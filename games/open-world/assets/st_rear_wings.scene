@@ -1,0 +1,33 @@
+# Rear wings: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_rear_wings = { id = "9178a984-2dfd-4790-8bf6-6a68bb8c90a3", path = "pieces/st_rear_wings.glb" }
+
+[entities.mesh]
+prefab = "st_rear_wings"
+
+[entities."body 1".components.Transform]
+translation = { x = 1.26, y = 0.0, z = -9.455 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.75, half_z = 0.4, height = 0.12 } }
+
+[entities."body 2".components.Transform]
+translation = { x = -1.62, y = 0.0, z = -9.635 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.06, half_z = 0.06, height = 1.0 } }
+
+[entities."body 3".components.Transform]
+translation = { x = -2.42, y = 0.0, z = -9.635 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.06, half_z = 0.06, height = 1.0 } }
+
+[entities."body 4".components.Transform]
+translation = { x = 2.66, y = 0.0, z = -9.785 }
+
+[entities."body 4".components]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.45, height = 0.9 } }

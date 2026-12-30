@@ -6,7 +6,7 @@ use slime_world::{Component, Entity, PersistentId, SceneLibrary, World};
 use crate::ground::{Bounds, Collider};
 use crate::person::{Look, Person};
 use crate::simulation::Notice;
-use crate::station::{self, Cable, Hoist, ShownWhen, Station, Use};
+use crate::station::{self, Cable, Door, Hoist, ShownWhen, Station, Use};
 
 /// The place's scene file, `games/open-world/assets/place.scene`.
 pub const PLACE: AssetId = AssetId::from_u128(0x5e1f_7c0a_93b2_4d68_8a41_c7d9_20e6_b35f);
@@ -20,6 +20,7 @@ pub fn register(world: &mut World) {
     world.register::<Bounds>();
     world.register::<Cable>();
     world.register::<Collider>();
+    world.register::<Door>();
     world.register::<Hoist>();
     world.register::<Look>();
     world.register::<Notice>();
@@ -125,6 +126,15 @@ mod tests {
             },
         );
         every_leaf_is_set_and_read_back::<Hoist>(&mut world, entity);
+        world.insert(
+            entity,
+            Door {
+                open: false,
+                turned: 0.5,
+                swing: 1.6,
+            },
+        );
+        every_leaf_is_set_and_read_back::<Door>(&mut world, entity);
         world.insert(entity, Look { yaw: 3.0 });
         every_leaf_is_set_and_read_back::<Look>(&mut world, entity);
         world.insert(entity, Notice::default());

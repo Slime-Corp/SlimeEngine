@@ -6,16 +6,16 @@ use slime_color::LinearColor;
 use slime_render::Sky;
 use slime_world::{Light, Transform, World};
 
-/// The sky of a clear day, in nits.
+/// The sky of the morning after a storm, in nits: washed, a deep blue that pales towards the horizon.
 pub const DAY_SKY: Sky = Sky {
-    zenith: LinearColor::rgb(1700.0, 2900.0, 5600.0),
-    horizon: LinearColor::rgb(5200.0, 5900.0, 6800.0),
-    ground: LinearColor::rgb(2400.0, 2000.0, 1500.0),
+    zenith: LinearColor::rgb(1900.0, 3700.0, 8200.0),
+    horizon: LinearColor::rgb(8300.0, 8900.0, 9600.0),
+    ground: LinearColor::rgb(3000.0, 2900.0, 2600.0),
     sun: None,
 };
-/// What the light is multiplied by by day: a white surface facing the sun, which receives about 70 000
-/// lux, shows just under white.
-pub const DAY_EXPOSURE: f32 = std::f32::consts::PI / 75_000.0;
+/// What the light is multiplied by by day: a light surface facing the sun, which receives about 72 000
+/// lux of it and 20 000 of the sky, shows near white, and what is in the shade stays readable.
+pub const DAY_EXPOSURE: f32 = std::f32::consts::PI / 48_000.0;
 /// The night sky, in nits: a dark blue, lighter towards the horizon.
 pub(crate) const NIGHT_SKY: Sky = Sky {
     zenith: LinearColor::rgb(0.03, 0.045, 0.1),

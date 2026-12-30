@@ -279,6 +279,7 @@ impl Simulation for OpenWorld {
             tracing::info!(?act, "used");
         }
         station::hoist(world, seconds);
+        station::turn_doors(world, seconds);
         station::settle(world);
         fade_notice(world, seconds);
     }

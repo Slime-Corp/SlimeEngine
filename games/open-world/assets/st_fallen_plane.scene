@@ -1,0 +1,15 @@
+# Fallen plane: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_fallen_plane = { id = "2394df0b-2568-4ce3-8b47-d257faeac5a3", path = "pieces/st_fallen_plane.glb" }
+
+[entities.mesh]
+prefab = "st_fallen_plane"
+
+[entities."body 1".components.Transform]
+translation = { x = 4.1, y = 0.0, z = 0.0 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 5.4, half_z = 1.3, height = 1.6 } }

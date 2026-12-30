@@ -1,0 +1,24 @@
+# A door: its hinge turns, its leaf hangs from it.
+
+layout = 2
+
+[assets]
+door_motel_orange_leaf = { id = "023bb7b0-a88d-4e1d-b6bb-d3e51022762f", path = "pieces/door_motel_orange_leaf.glb" }
+
+[entities.hinge.components.Transform]
+translation = { x = -0.46, y = 0.0, z = 0.0 }
+
+[entities.hinge.components]
+Driven = ["Transform"]
+"open_world::Door" = { open = false, turned = 0.0, swing = 1.5 }
+
+[entities.leaf]
+prefab = "door_motel_orange_leaf"
+parent = "hinge"
+
+[entities.leaf.changed.".".Transform]
+translation = { x = 0.46, y = 0.0, z = 0.0 }
+
+[entities.leaf.added."."]
+"open_world::Collider" = { Box = { half_x = 0.46, half_z = 0.03, height = 2.12 } }
+"open_world::Use" = "Door"

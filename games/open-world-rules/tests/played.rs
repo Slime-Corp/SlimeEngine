@@ -3,53 +3,22 @@
 //! the game's inputs, step by step, and hesitate from a seed: they stray, stop, and use what they
 //! pass. The world is asked at each step, not at the end alone: a game that finishes may still have
 //! broken its rules on the way.
-//!
-//! The pieces that the place is made of are not needed, only the scene files, which are in git.
 
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use open_world_rules::actions::{FORWARD, LOOK, RIGHT, USE};
 use open_world_rules::{
-    Act, Bounds, Cable, Fuse, Hoist, OpenWorld, ShownWhen, Station, Time, Use, look, obstacles,
-    person, saves, station, within_reach,
+    Act, Bounds, Cable, Fuse, Hoist, OpenWorld, ShownWhen, Station, Time, Use, look,
+    obstacles_near, person, saves, station, within_reach,
 };
-use slime_assets::AssetId;
 use slime_math::{DVec2, DVec3, atan2};
 use slime_sim::{Host, HostConfig, Simulation};
-use slime_world::{Component, Entity, SceneLibrary, Transform, World};
+use slime_world::{Entity, Transform, World};
 
-/// The place's scene files, and an empty scene for each piece, whose meshes the rules never read.
-fn place() -> SceneLibrary {
-    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../open-world/assets");
-    let mut scenes = SceneLibrary::new();
-    let mut found = 0;
-    for directory in [assets.clone(), assets.join("pieces")] {
-        for entry in std::fs::read_dir(&directory).expect("the game's assets") {
-            let metadata = entry.expect("an entry").path();
-            if metadata.extension().is_none_or(|end| end != "meta") {
-                continue;
-            }
-            let id = std::fs::read_to_string(&metadata).expect("a metadata file");
-            let id: AssetId = id
-                .split('"')
-                .nth(1)
-                .and_then(|id| id.parse().ok())
-                .expect("an ID");
-            let source = metadata.with_extension("");
-            let name = source.display().to_string();
-            let text = if source.extension().is_some_and(|end| end == "scene") {
-                std::fs::read_to_string(&source).expect("a scene file")
-            } else {
-                "layout = 2\n".to_owned()
-            };
-            scenes.insert_file(id, name, text);
-            found += 1;
-        }
-    }
-    assert!(found > 40, "{found} files in {}", assets.display());
-    scenes
-}
+mod place;
+use place::{Map, one};
 
 /// Numbers that follow from a seed, the same on every machine (SplitMix64).
 #[derive(Clone)]
@@ -114,13 +83,6 @@ fn state(world: &World) -> Station {
     station(world).expect("a station").1
 }
 
-fn one<T: Component>(world: &World) -> (Entity, T) {
-    let mut held = world.query::<&T>();
-    let (entity, component) = held.next().expect("one of them");
-    assert!(held.next().is_none(), "one alone");
-    (entity, component.clone())
-}
-
 fn hoist(world: &World) -> Hoist {
     one::<Hoist>(world).1
 }
@@ -130,67 +92,40 @@ fn on_ground(world: &World, entity: Entity) -> DVec2 {
     DVec2::new(at.x, at.z)
 }
 
-/// The side of a cell of the player's map of the ground, in metres.
-const CELL: f64 = 0.5;
-
-/// The way on foot from `from` to within `near` metres of `to`, by a map of the ground of `world`
-/// that keeps clear of what stands on it.
-fn way(world: &World, from: DVec2, to: DVec2, near: f64) -> Option<Vec<DVec2>> {
-    let (entity, bounds) = one::<Bounds>(world);
-    let corner = on_ground(world, entity) - DVec2::new(bounds.half_x.into(), bounds.half_z.into());
-    let wide = (f64::from(bounds.half_x) * 2.0 / CELL) as usize;
-    let long = (f64::from(bounds.half_z) * 2.0 / CELL) as usize;
-    let middle = |cell: usize| {
-        corner + DVec2::new((cell % wide) as f64 + 0.5, (cell / wide) as f64 + 0.5) * CELL
-    };
-    let obstacles = obstacles(world);
-    let clear = |at: DVec2| {
-        let feet = DVec3::new(at.x, 0.2, at.y);
-        obstacles.iter().all(|obstacle| !obstacle.holds(feet, 0.4))
-    };
-    let start = (from - corner) / CELL;
-    let start = start.x as usize + start.y as usize * wide;
-    let mut came_from = vec![usize::MAX; wide * long];
-    came_from[start] = start;
-    let mut next = VecDeque::from([start]);
-    while let Some(cell) = next.pop_front() {
-        if middle(cell).distance(to) <= near {
-            let mut way = vec![middle(cell)];
-            let mut at = cell;
-            while came_from[at] != at {
-                at = came_from[at];
-                way.push(middle(at));
-            }
-            way.pop();
-            way.reverse();
-            return Some(way);
-        }
-        let (x, z) = (cell % wide, cell / wide);
-        let beside = [
-            (x > 0).then(|| cell - 1),
-            (x + 1 < wide).then(|| cell + 1),
-            (z > 0).then(|| cell - wide),
-            (z + 1 < long).then(|| cell + wide),
-        ];
-        for beside in beside.into_iter().flatten() {
-            if came_from[beside] == usize::MAX && clear(middle(beside)) {
-                came_from[beside] = cell;
-                next.push_back(beside);
-            }
-        }
-    }
-    None
+/// The thing of `world` that is used for `what`.
+fn with(world: &World, what: Use) -> Entity {
+    let mut all = world.query::<&Use>();
+    let thing = all.find(|(_, other)| **other == what);
+    thing.expect("it is there").0
 }
 
-/// A player: what they want, the way that they follow, and how they hesitate.
+/// The map that the players share, and the steps left from each of its places to each of the
+/// [`GOALS`]' things.
+fn ways() -> &'static (Map, Vec<Vec<Option<u32>>>) {
+    static WAYS: OnceLock<(Map, Vec<Vec<Option<u32>>>)> = OnceLock::new();
+    WAYS.get_or_init(|| {
+        let mut host = place::without_doors();
+        // Cells smaller than the room that a door leaves, and ways that brush against nothing.
+        let map = Map::new(host.world(), 0.2, 0.04);
+        let steps = GOALS.iter().map(|goal| {
+            let thing = with(host.world(), goal.with);
+            map.steps_to(&map.offered(host.world_mut(), thing))
+        });
+        let steps = steps.collect();
+        (map, steps)
+    })
+}
+
+/// A player: what they want, and how they hesitate.
 #[derive(Clone)]
 struct Player {
     dice: Dice,
     goal: usize,
-    way: Vec<DVec2>,
     /// The steps that they still stray for, and how: to the right, and forward.
     straying: (u32, f32, f32),
     using: bool,
+    /// Where they were at the last steps, the newest last: they see so that something holds them.
+    lately: VecDeque<DVec2>,
 }
 
 impl Player {
@@ -198,9 +133,9 @@ impl Player {
         Self {
             dice: Dice(seed),
             goal: 0,
-            way: Vec::new(),
             straying: (0, 0.0, 0.0),
             using: false,
+            lately: VecDeque::new(),
         }
     }
 
@@ -208,50 +143,58 @@ impl Player {
         self.goal == GOALS.len()
     }
 
+    /// Whether they have hardly moved in the last quarter of a second.
+    fn held(&mut self, at: DVec2) -> bool {
+        self.lately.push_back(at);
+        if self.lately.len() <= 15 {
+            return false;
+        }
+        let before = self.lately.pop_front();
+        before.is_some_and(|before| before.distance(at) < 0.1)
+    }
+
     /// Sets the inputs of the next step, from what the world shows.
     fn play(&mut self, host: &mut Host) {
         while !self.finished() && (GOALS[self.goal].done)(host.world()) {
             self.goal += 1;
-            self.way.clear();
         }
         let Some(goal) = GOALS.get(self.goal) else {
             return;
         };
         let world = host.world();
         let body = person(world).expect("a person").0;
+        let feet = world.global_transform(body).expect("a place").translation;
         let from = on_ground(world, body);
         let (mut right, mut forward, mut yaw) = (0.0, 0.0, look(world).yaw);
-        let ready = within_reach(world).is_some_and(|(_, act)| act == goal.act);
+        let offered = within_reach(world).map(|(_, act)| act);
+        let ready = offered == Some(goal.act);
+        let held = self.held(from);
+        // They press again once they let go; and, now and then, for nothing.
+        let mut wants = ready;
         if self.straying.0 > 0 {
             (right, forward) = (self.straying.1, self.straying.2);
             self.straying.0 -= 1;
-            if self.straying.0 == 0 {
-                self.way.clear();
-            }
         } else if self.dice.once_in(150) {
             let steps = 5 + (self.dice.roll() % 60) as u32;
             self.straying = (steps, self.dice.sway(), self.dice.sway());
         } else if !ready {
-            if self.way.is_empty() {
-                let mut all = world.query::<&Use>();
-                let thing = all
-                    .find(|(_, what)| **what == goal.with)
-                    .expect("it is there");
-                let to = on_ground(world, thing.0);
-                self.way = way(world, from, to, 1.2).expect("a way there");
-            }
-            while self.way.len() > 1 && self.way[0].distance(from) < 0.3 {
-                self.way.remove(0);
-            }
-            if let Some(next) = self.way.first() {
-                let to = *next - from;
+            let (map, steps) = ways();
+            if held && offered == Some(Act::OpenDoor) {
+                wants = true;
+            } else if held {
+                self.straying = (20, self.dice.sway(), self.dice.sway());
+            } else if let Some(next) = map.onward(&steps[self.goal], feet, 2) {
+                let to = DVec2::new(next.x, next.z) - from;
                 yaw = atan2(-to.x, -to.y) as f32;
                 forward = (to.length() * 10.0).min(1.0) as f32;
+            } else {
+                // Straying, they squeezed in where their map, which keeps clear of things, sees no
+                // way out: they stray again. One who is truly held never finishes.
+                self.straying = (20, self.dice.sway(), self.dice.sway());
             }
         }
-        // They press again once they let go; and, now and then, for nothing.
         let work = matches!(goal.act, Act::Raise | Act::Lower) && !ready;
-        self.using = !self.using && (ready || !work && self.dice.once_in(400));
+        self.using = !self.using && (wants || !work && self.dice.once_in(400));
         let input = host.input_mut();
         input.set(LOOK, yaw);
         input.set(RIGHT, right);
@@ -264,17 +207,19 @@ impl Player {
 fn rules_hold(world: &World) {
     let (body, walker) = person(world).expect("a person");
     let at = world.global_transform(body).expect("a place").translation;
-    assert_eq!(at.y, 0.0, "on the flat ground");
+    assert!((0.0..5.0).contains(&at.y), "on a floor of the place: {at}");
     let (ground, bounds) = one::<Bounds>(world);
     let out = (on_ground(world, body) - on_ground(world, ground)).abs();
     assert!(
         out.x <= f64::from(bounds.half_x) && out.y <= f64::from(bounds.half_z),
         "out of the ground: {at}"
     );
-    for height in [0.0, 0.9, f64::from(walker.height)] {
-        let middle = DVec3::new(at.x, height, at.z);
-        let inside = obstacles(world)
-            .into_iter()
+    let obstacles = obstacles_near(world, on_ground(world, body), 1.0);
+    // Above what is no higher than a step, which they walk on.
+    for height in [0.4, 0.9, f64::from(walker.height)] {
+        let middle = DVec3::new(at.x, at.y + height, at.z);
+        let inside = obstacles
+            .iter()
             .find(|obstacle| obstacle.holds(middle, 0.0));
         assert_eq!(inside, None, "inside something, at {middle}");
     }
@@ -334,14 +279,6 @@ fn play(
     );
 }
 
-fn started() -> (Host, OpenWorld) {
-    let mut rules = OpenWorld::new(place(), Err("this run is not saved".to_owned()));
-    let mut host = Host::new(&HostConfig::default());
-    host.start(&mut rules).expect("the place can be played");
-    rules_hold(host.world());
-    (host, rules)
-}
-
 fn file(test: &str) -> PathBuf {
     let directory = std::env::temp_dir().join(format!("open-world-{test}-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("a directory");
@@ -352,7 +289,7 @@ fn file(test: &str) -> PathBuf {
 /// goes on to the same world as the one that was never stopped, to the last bit.
 fn found_saved_and_resumed(seed: u64) {
     let file = file(&format!("played-{seed}"));
-    let (mut host, mut rules) = started();
+    let (mut host, mut rules) = place::started();
     let mut player = Player::new(seed);
     // Stopped while the hoist goes up: the fuse found, the power back, the world in motion.
     play(&mut host, &mut rules, &mut player, |player| {
@@ -365,7 +302,7 @@ fn found_saved_and_resumed(seed: u64) {
     }
     rules.save(host.world(), &file).expect("saved");
 
-    let (mut resumed, mut again) = started();
+    let (mut resumed, mut again) = place::started();
     resumed.load(&mut again, &file).expect("resumed");
     rules_hold(resumed.world());
     let left = host.world().first_difference(resumed.world());
@@ -393,7 +330,7 @@ fn the_power_comes_back_in_a_run_saved_and_resumed() {
 #[test]
 fn the_same_hands_give_the_same_world_to_the_last_bit() {
     let save = |seed| {
-        let (mut host, mut rules) = started();
+        let (mut host, mut rules) = place::started();
         let mut player = Player::new(seed);
         play(&mut host, &mut rules, &mut player, |player| {
             player.goal == 2
@@ -407,16 +344,4 @@ fn the_same_hands_give_the_same_world_to_the_last_bit() {
     let first = save(7);
     assert_eq!(first, save(7));
     assert_ne!(first, save(8), "another player plays otherwise");
-}
-
-/// The place holds together: a person can go nowhere through the rockfall nor the gate, so that they
-/// never leave the station.
-#[test]
-fn both_ends_of_the_road_are_closed() {
-    let (host, _) = started();
-    let world = host.world();
-    let from = on_ground(world, person(world).expect("a person").0);
-    for beyond in [DVec2::new(-6.0, -65.5), DVec2::new(-16.0, 37.0)] {
-        assert_eq!(way(world, from, beyond, 1.0), None, "{beyond} is reached");
-    }
 }

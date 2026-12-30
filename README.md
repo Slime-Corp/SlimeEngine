@@ -52,8 +52,9 @@ docking came after 0.6, as [`CHANGELOG.md`](CHANGELOG.md) says:
 - **The sample game.** *Hunna Wood* (`games/hunnawood`), a role-playing game seen in the third
   person and made with the public API only: its first zone, a forest path to a ruined chapel, by day
   and by night ([`games/hunnawood`](games/hunnawood/README.md)).
-- **The first test game.** A mountain station to set going again, in plain blocks for now
-  ([`games/open-world`](games/open-world/README.md)): it is to take the sample game's place.
+- **The first test game.** A street of an American town the day after a storm, its shops, motel and
+  garage entered, its power to bring back ([`games/open-world`](games/open-world/README.md)): it is
+  to take the sample game's place.
 
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains how these parts fit together.
 

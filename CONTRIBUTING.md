@@ -129,8 +129,8 @@ cargo build --profile shipping -p hunnawood --no-default-features  # the game bu
 cargo run --example editor -- --level <a copy of a level> --journal <file>  # the editor's window on the examples' yard (ADR-0135, ADR-0156); --headless without a window
 cargo run --example editor -- --journal <file> --output <file.png>  # the editor's window drawn into an image, without a window
 cargo run -p hunnawood-editor -- --level <a copy of the zone> --journal <file>  # the game's editor on its zone, Play building and running `hunnawood` (games/hunnawood-editor/README.md)
-scripts/fetch-assets.sh --game open-world                 # fetch the test game's pieces (games/open-world/README.md)
-blender --background --factory-startup --python games/open-world/place/build_pieces.py  # rebuild them (same README)
+scripts/fetch-assets.sh --game open-world                 # fetch the test game's pieces and matters (games/open-world/README.md)
+games/open-world/place/make.sh                            # says how to build them again, and to write the place's scene files (same README)
 cargo run -p open-world -- --new --save <file>            # play the test game, once cooked (same README)
 cargo run -p open-world-editor -- --level <a copy of the place> --journal <file>  # its editor (games/open-world-editor/README.md)
 cargo run --example text -- --output <file.png>           # the interface's text in several writing systems, rasterized by the CPU (ADR-0136)

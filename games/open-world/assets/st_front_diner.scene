@@ -1,0 +1,15 @@
+# Front diner: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_front_diner = { id = "82cd5fc8-25b4-4b64-84d4-2a5a1779ab9f", path = "pieces/st_front_diner.glb" }
+
+[entities.mesh]
+prefab = "st_front_diner"
+
+[entities."body 1".components.Transform]
+translation = { x = 6.6, y = 0.0, z = 0.5 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 0.6 } }

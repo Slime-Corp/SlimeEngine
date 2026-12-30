@@ -908,6 +908,21 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **Bodies that touch while they fall together go down a little faster than calculation says,** by 1 cm in the first second: the pull is added sub-step by sub-step.
 - **Its time is not measured.** Read on a loaded machine, a step of ten piled crates took some 15 µs. Followed at M7.5a2.
 
+## The first test game's street
+
+What the street of [`games/open-world`](../games/open-world/README.md) costs and lacks, since M7.4a. Its figures were read on a machine that built other work at the same time.
+
+- **By night, it takes about 24 ms of the RX 9070 XT at 3840 × 2160, about 7 by day,** where 240 images a second leave 4. Its lamps are near one another, so that each pixel is lit by most of the sixteen lights drawn; the vertices
+  of what is far are all drawn. Followed at [M7.4b](plan/m7.4.md), which sets the place's budgets, then at Stage 9a.
+- **It is past four of the five budgets of *Hunna Wood*'s zone** ([the bar](quality-bar.md)): some 4.9 million triangles for 1, 1,350 pieces placed for 800, 56 spot lights for 6, and 603 MB cooked for 320 MiB; its textures, about 130 MiB, are within. Every triangle has corners
+  of its own, as it is flat, and no piece has a lighter version for far away. Followed at M7.4b.
+- **Of its 66 lamps, sixteen light at once,** the nearest: one that comes among them, or leaves, shows as one walks. Followed at Stage 9a, whose method takes many lights.
+- **Fine things shimmer as one walks:** leaves, wires, lines on the ground seen at a slant. Nothing smooths what moves from an image to the next, and textures are read without anisotropic filtering. Followed at Stage 9a.
+- **Three things stand in for light that the engine does not carry yet:** the ceilings glow a little; metals are half metal at most, as they would reflect a sky that is not there; and a bare lamp is one or more spots, as its light would cross walls. They leave at Stage 9a.
+- **The ground ends behind the buildings at a limit that stops the person and that nothing shows** (`Bounds`). A fence or a bank would say why. Followed at M7.4c.
+- **The scripts that make it are long and terse** (`games/open-world/place`, 19,000 lines): a piece is a run of measures under short names. Only its pieces' looks were judged. No check runs them: a piece built again is judged by eye.
+- **The editor draws the place's day, night, lamps on and lamps off at once,** as it does not know what `ShownWhen` hides; it says so by two suns. It also opens on all that is drawn, the town beyond too, where the street is a speck. Followed at [M6c.7](plan/m6c.7.md).
+
 ## Left by the review of the architecture before M6d.10
 
 A review of 2026-11-16 read the code against what contributors, a change and a failure ask of it; it built and ran nothing, and its counts come from searches.

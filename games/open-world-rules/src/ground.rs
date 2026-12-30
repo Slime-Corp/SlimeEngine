@@ -1,6 +1,6 @@
 //! Where one may walk: what stands in the way ([`Collider`]) and where the ground ends
-//! ([`Bounds`]). The ground is flat, at the height where the person stands; relief comes with the
-//! engine's physics, which will take this module's place.
+//! ([`Bounds`]). The ground is flat; what stands on it may be walked on too, a step of stairs or an
+//! upper floor. Slopes come with the engine's physics, which will take this module's place.
 //!
 //! Places on the ground are x and z in metres: x to the east, z to the south.
 
@@ -39,7 +39,8 @@ pub enum Collider {
 
 impl Component for Collider {}
 
-/// The ground that one may walk, a rectangle around its entity's origin, along the world's axes.
+/// The ground that one may walk, a rectangle around its entity's origin and at its height, along the
+/// world's axes.
 /// One entity of the place holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 #[reflect(name = "open_world::Bounds")]
@@ -98,6 +99,25 @@ impl Obstacle {
         self.base < high && self.top > low
     }
 
+    /// How high its top is above the world's origin, in metres: the height of whoever stands on it.
+    pub(crate) fn top(&self) -> f64 {
+        self.top
+    }
+
+    /// Whether it is a post, a trunk or another thing too thin to hide a person.
+    pub fn is_thin(&self) -> bool {
+        const THIN: f64 = 0.3;
+        match self.shape {
+            Shape::Box { half, .. } => half.x < THIN && half.y < THIN,
+            Shape::Cylinder { radius } => radius < THIN,
+        }
+    }
+
+    /// Whether it stands within `margin` metres of `at` on the ground, whatever its height.
+    pub fn is_near(&self, at: DVec2, margin: f64) -> bool {
+        self.push_out(at, margin).is_some()
+    }
+
     /// Whether `point` is within `margin` metres of it, or inside.
     pub fn holds(&self, point: DVec3, margin: f64) -> bool {
         self.meets(point.y - margin, point.y + margin)
@@ -115,7 +135,8 @@ impl Obstacle {
                 let inside = within(along, offset);
                 let away = inside - inside.clamp(-half, half);
                 let distance = away.length();
-                if distance >= radius {
+                // Its middle inside is an overlap whatever its size, a point's too.
+                if distance >= radius && distance > 0.0 {
                     return None;
                 }
                 let out = if distance > 1e-9 {
@@ -148,20 +169,58 @@ impl Obstacle {
 /// The colliders of `world` where they stand, those hidden left out, as nothing is there. The order
 /// is that of their places, not of the world's storage, which a save loaded changes.
 pub fn obstacles(world: &World) -> Vec<Obstacle> {
-    obstacles_that(world, |_| true)
+    obstacles_that(world, |_, _| true)
+}
+
+/// Those of the [`obstacles`] of `world` that may stand within `margin` metres of `at` on the
+/// ground, whatever their height.
+pub fn obstacles_near(world: &World, at: DVec2, margin: f64) -> Vec<Obstacle> {
+    obstacles_that(world, |entity, collider| {
+        is_near(world, entity, collider, at, margin)
+    })
 }
 
 /// Those of the [`obstacles`] of `world` whose entity is `root` or below it.
 pub(crate) fn obstacles_below(world: &World, root: Entity) -> Vec<Obstacle> {
-    obstacles_that(world, |entity| {
-        std::iter::successors(Some(entity), |&entity| world.parent(entity)).any(|at| at == root)
+    obstacles_that(world, |entity, _| is_below(world, entity, root))
+}
+
+/// The [`obstacles_near`] `at` but those whose entity is `root` or below it.
+pub(crate) fn obstacles_near_but(
+    world: &World,
+    at: DVec2,
+    margin: f64,
+    root: Entity,
+) -> Vec<Obstacle> {
+    obstacles_that(world, |entity, collider| {
+        is_near(world, entity, collider, at, margin) && !is_below(world, entity, root)
     })
 }
 
-fn obstacles_that(world: &World, keep: impl Fn(Entity) -> bool) -> Vec<Obstacle> {
+/// Whether `entity` is `root` or below it.
+fn is_below(world: &World, entity: Entity, root: Entity) -> bool {
+    std::iter::successors(Some(entity), |&entity| world.parent(entity)).any(|at| at == root)
+}
+
+/// Whether the circle around the `collider` of `entity`, however it is turned, comes within `margin`
+/// metres of `at`: most of a place is far, and this costs less than to say where each thing stands.
+fn is_near(world: &World, entity: Entity, collider: &Collider, at: DVec2, margin: f64) -> bool {
+    let Some(placed) = world.global_transform(entity) else {
+        return false;
+    };
+    let across = match *collider {
+        Collider::Box { half_x, half_z, .. } => f64::from(half_x).hypot(half_z.into()),
+        Collider::Cylinder { radius, .. } => radius.into(),
+    };
+    let reach = across * f64::from(placed.scale.abs()) + margin;
+    let away = DVec2::new(placed.translation.x, placed.translation.z) - at;
+    away.length_squared() <= reach * reach
+}
+
+fn obstacles_that(world: &World, keep: impl Fn(Entity, &Collider) -> bool) -> Vec<Obstacle> {
     let mut found: Vec<Obstacle> = world
         .query::<&Collider>()
-        .filter(|&(entity, _)| !world.is_hidden(entity) && keep(entity))
+        .filter(|&(entity, collider)| !world.is_hidden(entity) && keep(entity, collider))
         .filter_map(|(entity, collider)| {
             let placed = world.global_transform(entity)?;
             let scale = f64::from(placed.scale.abs());
@@ -206,6 +265,12 @@ fn obstacles_that(world: &World, keep: impl Fn(Entity) -> bool) -> Vec<Obstacle>
     found
 }
 
+/// How high the ground of `world` is, in metres; `None` in a world without [`Bounds`].
+pub(crate) fn height(world: &World) -> Option<f64> {
+    let (entity, _) = world.query::<&Bounds>().next()?;
+    Some(world.global_transform(entity)?.translation.y)
+}
+
 /// The nearest place to `at` within the ground of `world`, a circle of `radius` whole; `at` in a
 /// world without [`Bounds`].
 pub(crate) fn within_bounds(world: &World, at: DVec2, radius: f64) -> DVec2 {
@@ -246,6 +311,41 @@ mod tests {
         half_z: 0.5,
         height: 3.0,
     };
+
+    #[test]
+    fn what_is_near_is_what_can_be_met_there() {
+        let mut world = World::new();
+        for (number, half_x) in [0.1, 0.8, 3.0, 9.0].into_iter().enumerate() {
+            let wall = world.spawn();
+            let turned = Quat::from_rotation_y(number as f32);
+            world.insert(
+                wall,
+                Transform {
+                    rotation: turned,
+                    ..Transform::from_translation(DVec3::new(number as f64 * 4.0, 0.0, 1.0))
+                },
+            );
+            let (half_z, height) = (0.2, 1.0);
+            world.insert(
+                wall,
+                Collider::Box {
+                    half_x,
+                    half_z,
+                    height,
+                },
+            );
+        }
+        world.update_transforms();
+        let all = obstacles(&world);
+        assert_eq!(all.len(), 4);
+        for x in -30..60 {
+            let at = DVec2::new(f64::from(x) * 0.5, 0.5);
+            let near = obstacles_near(&world, at, 0.5);
+            let met = |of: &[Obstacle]| of.iter().filter(|one| one.is_near(at, 0.5)).count();
+            assert_eq!(met(&near), met(&all), "at {at}");
+        }
+        assert!(obstacles_near(&world, DVec2::new(-20.0, 0.0), 0.5).is_empty());
+    }
 
     #[test]
     fn a_circle_leaves_a_box_by_its_nearest_side_whichever_way_the_box_is_turned() {
@@ -299,6 +399,8 @@ mod tests {
         assert!(wall.meets(7.9, 9.0) && !wall.meets(8.1, 9.0));
         assert!(wall.holds(DVec3::new(0.0, 5.0, 0.0), 0.1));
         assert!(!wall.holds(DVec3::new(0.0, 1.5, 0.0), 0.1));
+        assert!(wall.holds(DVec3::new(0.0, 5.0, 0.0), 0.0), "a point inside");
+        assert!(!wall.holds(DVec3::new(0.0, 5.0, 1.1), 0.0));
     }
 
     #[test]

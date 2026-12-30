@@ -1,20 +1,22 @@
 # open-world
 
-The engine's test game of a realistic open world, through the engine's public API only: a mountain station in an old
-quarry, beside a pass road. [Its rules](../../docs/rules/engine/test-game-open-world.md) say what it is for and how it
-is made. The place is in plain blocks at true dimensions, until it is finished piece by piece.
+The engine's test game of a realistic open world, through the engine's public API only: Ledger Street, in New Slime, an
+American town, the day after a storm. [Its rules](../../docs/rules/engine/test-game-open-world.md) say what it is for,
+and [those of its art](../../docs/rules/engine/test-game-open-world-art.md) how it is made.
 
 ## The game
 
-At night, the station has no power. The player finds the fuse, puts it in the panel, and the lamps and the hoist work
-again. Resting on the bench brings the morning, then the night. A road closed at both ends and the quarry's walls bound
-the place. One line of text says what E does, that the person carries the fuse, and whether the run is saved.
+At night, the street has no power. The player finds the fuse at the garage, Pruitt's Tire & Auto, goes through the shop
+of the filling station, Gelato, to the panel in its back room and puts it in: the lamps, the signs and the hoist work
+again. Resting on the bench brings the morning, then the night. The doors of the food mart, the diner, the club, the
+laundry, the motel and the others open by hand. One line of text says what E does, that the person carries the fuse, and
+whether the run is saved.
 
 | Key | What it does |
 |---|---|
 | W, A, S, D, by their place on the keyboard | walk |
 | Left and right arrows | turn |
-| E | use what is within reach |
+| E | use what is within reach, open or close a door |
 | R | start a new run |
 | F5, F9 | save, load |
 | Escape | quit |
@@ -45,17 +47,34 @@ ends in an error. `cargo build -p open-world --no-default-features` leaves the d
 
 ## The place
 
-[`assets/place.scene`](assets/place.scene) says where each piece stands, by day and by night; the lamps, the pumps, the
-gantry, the panel and the person are scenes of their own, which it places. Each piece is a glTF file of
-`assets/pieces`, so that a finished one takes the place of its block without a change of the scene.
-`place/build_pieces.py` makes the blocks:
+[`assets/place.scene`](assets/place.scene) says where everything stands, by day and by night; each building with what is in
+it, each door and the machines that change are scenes of their own, which it places. A piece is a glTF file of
+`assets/pieces`; its paints are tiling pictures of `assets/matter`, which the pieces share.
+
+The scripts of `place/` make all three, with Blender:
 
 ```sh
-blender --background --factory-startup --python games/open-world/place/build_pieces.py
+export FONTS=<a copy of https://github.com/google/fonts>/ofl     # the letters of the signs
+games/open-world/place/make.sh matters [<matter>...]           # the pictures: colour, normal, roughness
+games/open-world/place/make.sh pieces [<piece>, or <start>*]...  # the pieces, and what each scene says of them
+games/open-world/place/make.sh scenes                            # the scene files, once every piece has been built
 ```
 
-The pieces are under CC0-1.0, and are not in git: `assets/sources.tsv` lists them, and `scripts/fetch-assets.sh` fetches
-them.
+| File of `place/` | What it holds |
+|---|---|
+| `core.py` | the shapes, the letters, the paints and the export that the others build with; `wear.py`, `apart.py`: how a piece ages, how faces that would flicker are drawn apart |
+| `matter.py`, `matters.json` | the pictures of the matters, and which paint wears which |
+| `road.py`, `rail.py`, `lane.py`, `street.py`, `yard.py` | the ground, the crossing, the lane, what stands outside, the filling station's yard |
+| `buildings.py`, `club.py`, `motel.py`, `fronts.py`, `props.py` | the buildings, their insides, their fronts, what furnishes them |
+| `cars.py`, `trees.py`, `usa.py`, `city.py` | vehicles, plants, what such a street holds, the town beyond |
+| `catalogue.py`, `build.py` | every piece by its name, and the program that builds them |
+| `scene_files.py`, `write_scenes.py` | how a scene file is written, and where everything stands |
+
+A change made in the editor is taken back to `write_scenes.py`, which would else write over it.
+
+Pieces and pictures are under CC0-1.0, and are not in git: `assets/sources.tsv` lists them, and
+`scripts/fetch-assets.sh` fetches them. A piece built again is not the same file, byte for byte: its new version waits for
+a release of the mirror, which the owner agrees to.
 
 ## Its parts
 
