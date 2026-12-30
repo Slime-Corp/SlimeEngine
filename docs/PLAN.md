@@ -32,7 +32,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself, what the owner allows for it, and [N](plan/n.md).
 
-Two tracks side by side, a session each:
+Two tracks side by side, a session each, and beside them [the GPU backends](plan/n.md), under way:
 
 - The editor and its tools: [O3](plan/o3.md), the development channel in a windowed run, tested, taken on the branch `o3-windowed-channel`.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:

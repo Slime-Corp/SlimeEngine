@@ -16,8 +16,6 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 - **The go to build,** for all the steps below, from now, during [the pause](../PLAN.md#in-progress), beside M7.4. [Their place](../rules/engine/stages.md#the-order-up-to-08) once the pause ends is beside physics.
 - **Vulkan withdrawn on Windows,** and the engine's own shaders kept compiled in the repository.
 
-While the owner's PC overheats (it shut down so on 2026-12-30), a build there takes two cores at most, once its processor's temperature has been read.
-
 ## The steps
 
 Fifteen, an estimate of 13 to 18 milestones. The true cost comes at N5, not after two milestones as [the proof](../rules/engine/independence.md#the-proof) asks: the first four prepare, and draw nothing new. The program works after each step, on wgpu until N10 on Linux, until N14 on Windows.
@@ -42,6 +40,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 | N15 | wgpu gone | no wgpu, bridge, door, FXC nor `dxcompiler.dll` in a game; [mesh shaders asked for at the start](../rules/engine/tiers.md#not-built-yet) on Windows too; the rules' pages say what holds; the reference builds apart |
 
 - **The figures,** wgpu beside, on one commit and one day, the machine quiet: median and 99th percentile of the processor's and the GPU's time, on the benches and on `open-world` by night; video memory; the start, with the driver's cache empty and full. None worse than the noise. The images: [the tolerances of their page](../rules/engine/image-tests.md).
+- **While the owner's PC overheats** (it shut down so on 2026-12-30), the sessions build there on two cores at most, once they have read the processor's temperature, and take no figure of N5 nor N10: a chip that slows itself judges nothing.
 - **Names in captures** (RenderDoc) come with each object, from N5. **What the GPU did when it was lost,** by `VK_EXT_device_fault` and Direct3D 12's DRED, comes with N8 and N13, behind a switch.
 - **The faults of drivers that wgpu avoids** are read in its source at N5 and N11: each one that concerns us is copied with its origin and its test. A known one: NVIDIA fills the wrong bytes when a fill of over 4,096 starts off a multiple of 16.
 - **CI:** the engine's own way has jobs of its own; those of today are near their 20 minutes.
