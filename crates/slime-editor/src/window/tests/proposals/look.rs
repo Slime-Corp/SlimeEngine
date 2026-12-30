@@ -124,7 +124,10 @@ fn a_look_leaves_the_editor_its_time() {
     yard.rename("old well");
     yard.frame();
     assert!(Rc::ptr_eq(&first, &yard.model.drawn().expect("drawn")));
-    assert!(yard.shared.borrow().draft_due.is_some(), "a frame asked");
+    assert!(
+        yard.shared.borrow().proposals.due().is_some(),
+        "a frame asked"
+    );
     let keep = Request::Keep { proposal, answer };
     assert!(yard.person(keep).is_err(), "the level is not what was seen");
     assert_eq!(yard.well().as_deref(), Some("old well"));
@@ -134,7 +137,7 @@ fn a_look_leaves_the_editor_its_time() {
     yard.rename("older well");
     yard.look(proposal, Side::Proposed);
     yard.frame();
-    assert!(yard.shared.borrow().draft_due.is_none());
+    assert!(yard.shared.borrow().proposals.due().is_none());
     let moved = "Name.0 of yard/well: “well” when proposed, “older well” now";
     assert!(yard.in_bar(moved).is_some(), "{:?}", yard.bar_texts());
 }

@@ -4,71 +4,58 @@
 //! `docs/adr/0156-the-editors-window-and-its-operations.md`,
 //! `docs/adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md`).
 
-use std::collections::HashSet;
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::time::Instant;
 
-use slime_app::{AppError, Editing, GameCommand, Simulation, SimulationContext, Waker};
-use slime_assets::{AssetId, CookedAssets};
-use slime_channel::page::Page;
-use slime_channel::{
-    AgentLimit, Author, Edit, EditorFile, EditorHistory, Named, Reply, StepAgent, StepAuthor,
-    StepAuthors, actions, written_in_words,
-};
-use slime_files::HeldFile;
-use slime_math::DVec3;
+use slime_app::{AppError, Editing, GameCommand, Simulation, SimulationContext};
+use slime_channel::{Author, Reply};
 use slime_reflect::Reflect;
-use slime_world::{
-    Command, Entity, GlobalTransform, Name, PersistentId, SceneLibrary, Transform, World,
-};
-use slime_world_render::Picker;
+use slime_world::{Command, SceneLibrary, World};
 use uwui::action::Origin;
-use uwui::agents::actions::Offer;
-use uwui::declaration::Call;
 
-use crate::arrange::Way;
 use crate::editor::{Editor, Saved};
 use crate::error::EditError;
-use crate::eyes::Eyes;
-use crate::history::HistoryStep;
-use crate::operation::{self, Changes, Operation};
-use crate::play::{Control, Event, Game, Player};
+use crate::level;
+use crate::operation::{Changes, Operation};
 use crate::program::{Options, Program};
-use crate::proposal::{Outcome, Proposals, Side, paragraph};
+use crate::proposal::Proposals;
 use crate::seen::{Agents, Moment};
-use crate::shared::{
-    Asked, BuildMark, CONSOLE_LINES, Notice, Playing, Request, Shared, ShownLook, ShownProposal,
-    ShownStep, State, named_agent, origin_of,
-};
+use crate::shared::{Asked, Request, Shared, origin_of};
 use crate::signature::Signature;
-use crate::{arrange, handles};
-use crate::{journal, level, panels, recent};
 
+mod clipboard;
+mod editing;
+mod history;
 mod journals;
+mod opening;
+mod operations;
+mod play;
 mod play_folder;
+mod proposals;
+pub(crate) mod recent;
+mod selected;
 
-use journals::{journal_in, left, whose};
-use play_folder::make_private;
+pub(crate) use clipboard::Clipboard;
+pub(crate) use history::{ShownHistory, ShownStep};
+use opening::Opener;
+pub(crate) use opening::ShownLevel;
+use operations::Repeats;
+pub(crate) use operations::WindowOperations;
+use play::Play;
+pub(crate) use play::{BuildMark, Playing, ShownPlay};
+#[cfg(test)]
 pub(crate) use play_folder::write_scenes;
+#[cfg(test)]
+pub(crate) use proposals::ShownLook;
+pub(crate) use proposals::{ShownProposal, ShownProposals};
+pub(crate) use recent::Recent;
+use selected::Dropper;
 
 /// Why the editor answers nothing of its level yet.
 const NOT_OPENED: &str = "the editor has not opened its level";
 
-/// Why the program has no journal when the environment gives no data directory.
-const NO_DATA_DIRECTORY: &str =
-    "the environment gives no data directory: give the journal's file with --journal";
-
 /// The directory of the user's data and state directories where the editor keeps its journals and
 /// its lists of recent levels.
 pub(crate) const DIRECTORY: &str = "slime-editor";
-
-/// Of how many people and agents the editor keeps the last operation that made a step, which
-/// `edit.repeat` runs again: past it, the agent that made a step the longest ago has none. The
-/// person always keeps theirs.
-const REPEATERS: usize = 16;
 
 /// What the first run of a program tells the user, once: the palette's chord, as the platform
 /// writes it.
@@ -78,10 +65,23 @@ fn hint() -> String {
     format!("{chord} finds every operation of the editor by its name.")
 }
 
+/// Counted up each time the core changes what the window shows, which builds its interface again
+/// then: the core alone counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Revision(u64);
+
+impl Revision {
+    pub(crate) fn get(self) -> u64 {
+        self.0
+    }
+}
+
 /// The editor's program as a simulation: the editor's core, once a level is opened.
+///
+/// Each part holds what it alone changes; the session holds the level's editor, which they share,
+/// and has them follow one another.
 pub(crate) struct Session {
-    program: Program,
-    options: Options,
+    opener: Opener,
     editor: Option<Editor>,
     journal: PathBuf,
     /// Why the journal cannot be written, once it could not: the program stops at the next frame,
@@ -91,27 +91,14 @@ pub(crate) struct Session {
     shared: Shared,
     /// Whether an operation asked the program to quit, which the next update does.
     quit: bool,
-    /// The file of the levels opened last, in the user's state directory; none to keep no list.
-    recent: Option<PathBuf>,
-    /// The directory of the levels' journals, in the user's data directory; none when the
-    /// environment gives none, where `--journal` names the first level's alone.
-    journals: Option<PathBuf>,
-    /// What casts the rays that drop what is selected, made at the first drop
-    /// (`edit.drop`).
-    picker: Option<Picker>,
-    /// The last operation that made a step for each of those who asked for one, the latest last, at
-    /// most [`REPEATERS`]: `edit.repeat` runs again that of who asks it, never another's.
-    last: Vec<(Option<Author>, Call)>,
-    /// The game that Play runs, while it runs, and how many times Play started, which names its
-    /// directories (`docs/adr/0164-play.md`).
-    player: Option<Player>,
-    plays: u32,
-    /// What Play told and the editor has not followed yet, the oldest first.
-    told: Vec<Event>,
-    /// What wakes the program's loop from Play's thread, as the program starts.
-    waker: Option<Waker>,
-    /// Where the game that Play runs listens, and its token, once it runs.
-    played: Option<(String, String)>,
+    /// Whether the program has a window, which runs the window's operations.
+    windowed: bool,
+    /// What drops what is selected (`edit.drop`).
+    dropper: Dropper,
+    /// What `edit.repeat` runs again.
+    repeats: Repeats,
+    /// The game that Play runs, while it runs (`docs/adr/0164-play.md`).
+    play: Play,
     /// What the agents propose, and the person's look at it.
     proposals: Proposals,
     /// What each agent saw last of the history and the selection, and what it copied.
@@ -129,7 +116,7 @@ impl Session {
 
     /// The files of the level open, as Play writes them.
     #[cfg(test)]
-    pub(crate) fn texts(&mut self, world: &mut World) -> Vec<(AssetId, String)> {
+    pub(crate) fn texts(&mut self, world: &mut World) -> Vec<(slime_assets::AssetId, String)> {
         let editor = self.editor().expect("a level open");
         editor.texts(world).expect("written")
     }
@@ -144,54 +131,31 @@ impl Session {
         recent: Option<PathBuf>,
         journals: Option<PathBuf>,
     ) -> Self {
-        shared.borrow_mut().program = program.name;
-        shared.borrow_mut().lighting = Some(program.lighting);
-        shared.borrow_mut().default_layout = program.layout;
+        shared.borrow_mut().recent = Recent::kept_in(recent);
+        let play = Play::new(program, &options);
         Self {
-            program: program.clone(),
-            options,
+            opener: Opener::new(program.clone(), options, journals),
             editor: None,
             journal: PathBuf::new(),
             broken: None,
             shared,
             quit: false,
-            recent,
-            journals,
-            picker: None,
-            last: Vec::new(),
-            player: None,
-            told: Vec::new(),
-            plays: 0,
-            waker: None,
-            played: None,
+            windowed: false,
+            dropper: Dropper::default(),
+            repeats: Repeats::default(),
+            play,
             proposals: Proposals::default(),
             agents: Agents::default(),
         }
     }
 
-    fn editor(&mut self) -> Result<&mut Editor, AppError> {
-        self.editor.as_mut().ok_or_else(|| NOT_OPENED.into())
+    /// Says whether the program has a window, which runs the window's operations.
+    pub(crate) fn set_windowed(&mut self, windowed: bool) {
+        self.windowed = windowed;
     }
 
-    /// The journal's file of the level `level`, whose whole path is `whole`: `journal` when it is
-    /// given, else one of the session's directory of journals ([`journal_in`]).
-    fn journal_file(
-        &self,
-        world: &World,
-        level: &Path,
-        whole: &Path,
-        journal: Option<&Path>,
-    ) -> Result<PathBuf, AppError> {
-        if let Some(journal) = journal {
-            return Ok(journal.to_owned());
-        }
-        let id = level::id_of(level::directory_of(level), level)?;
-        let directory = self.journals.as_deref().ok_or(NO_DATA_DIRECTORY)?;
-        let found = journal_in(directory, &id.to_string(), whole, |file| whose(world, file));
-        for (of, journal) in found.others {
-            self.tell(true, left(&of, whole, &journal));
-        }
-        Ok(found.journal)
+    fn editor(&mut self) -> Result<&mut Editor, AppError> {
+        self.editor.as_mut().ok_or_else(|| NOT_OPENED.into())
     }
 
     /// Notes that the journal cannot be written, `why`, after a change was made: the program stops.
@@ -201,186 +165,7 @@ impl Session {
         error.into()
     }
 
-    /// Cooks the program's sources, if it names some and the cooked data is missing.
-    fn cook_if_missing(&self) -> Result<(), AppError> {
-        let Some(sources) = &self.program.sources else {
-            return Ok(());
-        };
-        if self.options.assets.exists() {
-            return Ok(());
-        }
-        tracing::info!(
-            sources = %sources.display(),
-            cooked = %self.options.assets.display(),
-            "the cooked data is missing: the editor cooks it first"
-        );
-        slime_cook::cook(sources, &self.options.assets).map_err(|error| {
-            format!(
-                "{} cannot be cooked into {}: {error}",
-                sources.display(),
-                self.options.assets.display()
-            )
-        })?;
-        Ok(())
-    }
-
-    /// Opens the level `level` into `world`, which holds the program's types and nothing else, with
-    /// the journal `journal`, or the level's own in the user's data directory, set aside first with
-    /// `discard`: its editor, recovered from the journal when it holds steps that the level's file
-    /// does not, and its journal's file. `world` holds what was opened when it fails.
-    fn open(
-        &self,
-        world: &mut World,
-        level: &Path,
-        journal: Option<&Path>,
-        discard: bool,
-    ) -> Result<(Editor, PathBuf), AppError> {
-        level::not_led_out(level)?;
-        let whole = level::whole(level);
-        // A part alone would lose what it names of the other files.
-        if let Some(of) = Editor::level_of_part(self.program.sources.as_deref(), level) {
-            return Err(EditError::PartAlone {
-                part: level.to_owned(),
-                level: of,
-            }
-            .into());
-        }
-        // A level never cooked has no metadata file yet, which its journal's name needs, nor a save
-        // that was cut.
-        if !slime_cook::scan::metadata_path(level).exists() {
-            self.cook_if_missing()?;
-        }
-        let journal = self.journal_file(world, level, &whole, journal)?;
-        let held = HeldFile::hold(journal.clone())?;
-        // Ended once no other editor has the level, whose save it may be, and before the cooker,
-        // which refuses a level whose save was cut, and anything else reads it.
-        if discard {
-            // Said until the person closes it: the level may lack something, or not open.
-            if let Some(said) = Editor::give_up_saving(level)? {
-                self.tell(true, said);
-            }
-        } else {
-            Editor::finish_saving(level)?;
-        }
-        self.cook_if_missing()?;
-        let assets = CookedAssets::open(&self.options.assets).map_err(|error| {
-            format!(
-                "the cooked data in {}: {error}",
-                self.options.assets.display()
-            )
-        })?;
-        // The viewport loads the meshes that the level places from the same data.
-        self.shared.borrow_mut().assets = Some(assets.clone());
-        let scenes = SceneLibrary::of(assets);
-        let shown = journal.display().to_string();
-        let discard_it =
-            || format!("start with --discard to open the level from its file, {shown} set aside");
-        if discard && fs::symlink_metadata(&journal).is_ok() {
-            let aside = slime_files::set_aside(&journal, "discarded")
-                .map_err(|error| format!("{shown} cannot be set aside: {error}"))?;
-            tracing::info!(
-                journal = %aside.display(),
-                "the journal is set aside, for the level to be opened from its file"
-            );
-        }
-        let bytes = match fs::read(&journal) {
-            Ok(bytes) => Some(bytes),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(error) => {
-                return Err(format!("{shown} cannot be read: {error}; {}", discard_it()).into());
-            }
-        };
-        // Its version and its level read first, from its text up to a byte that is not UTF-8, so
-        // that a later journal is told as later, whatever it holds after its first line.
-        if let Some(bytes) = &bytes {
-            match journal::level_of(world, journal::readable(bytes)) {
-                // Refused before anything writes it: a journal whose steps are all written is
-                // started anew below.
-                Err(later) => {
-                    return Err(format!(
-                        "{shown}: {later}; a later editor wrote it, and it is left as it is: open \
-                         the level with that editor, give another journal with --journal, or {}",
-                        discard_it()
-                    )
-                    .into());
-                }
-                Ok(Some((key, file)))
-                    if key != self.program.key || !journal::may_be_of(&file, &whole) =>
-                {
-                    return Err(format!(
-                        "the journal {shown} is the journal of {file}, not of {}: give the journal \
-                         of this level with --journal",
-                        whole.display()
-                    )
-                    .into());
-                }
-                Ok(_) => {}
-            }
-        }
-        let kept = bytes
-            .map(|bytes| {
-                String::from_utf8(bytes).map_err(|_| {
-                    format!(
-                        "the journal {shown} is not text, which a crash may leave; {}",
-                        discard_it()
-                    )
-                })
-            })
-            .transpose()?;
-        let editor = match kept.filter(|text| journal::unwritten(text)) {
-            Some(text) => {
-                let editor = Editor::recover(
-                    world,
-                    scenes,
-                    level,
-                    self.program.key,
-                    &text,
-                    Some(held),
-                )
-                // A journal of another level is refused above: a journal that cannot be read here is
-                // one that a crash tore.
-                .map_err(|error| match error {
-                    EditError::Replay { .. } | EditError::Changed(_) | EditError::Journal(_) => {
-                        format!(
-                            "the journal {shown} holds what the level's file does not, and cannot \
-                             be played again: {error}; {}",
-                            discard_it()
-                        )
-                    }
-                    // A disk without room, or a folder that cannot be written: nothing is wrong
-                    // with the journal, which is not to be set aside.
-                    EditError::JournalFile { error, .. } => format!(
-                        "the journal {shown} holds what the level's file does not, and cannot be \
-                         written to go on from it: {error}; it is as it was, and nothing is lost: \
-                         start again once it can be written"
-                    ),
-                    // Of the level's file, before the journal is read.
-                    error @ EditError::EarlierLayout(_) => error.to_string(),
-                    error => format!("the journal {shown} cannot be played again: {error}"),
-                })?;
-                tracing::info!(
-                    entries = editor.recovered(),
-                    done = editor.done().len(),
-                    unwritten = editor.unwritten(),
-                    "the editor recovered its journal, which held steps unwritten or unmarked"
-                );
-                editor
-            }
-            None => {
-                let mut editor = Editor::open(world, scenes, level, self.program.key)?;
-                editor.keep_journal(world, held)?;
-                editor
-            }
-        };
-        tracing::info!(
-            level = %level.display(),
-            journal = %shown,
-            "the editor opened its level"
-        );
-        Ok((editor, journal))
-    }
-
-    /// Opens the level `level` in place of the one open, as [`Session::open`] does, into a new
+    /// Opens the level `level` in place of the one open, as [`Opener::open_other`] does, into a new
     /// world that replaces `world`: the level open stays as it is when the new one cannot be
     /// opened, and its journal keeps what its file does not hold, which opening it again
     /// recovers. The level that the program opened first keeps the journal that `--journal`
@@ -396,98 +181,42 @@ impl Session {
             return Ok(());
         }
         // The game plays the level open, which the steps made from now on would no longer reach.
-        if self.player.is_some() {
+        if self.play.has_game() {
             return Err("a game plays the level open: Stop it first".into());
         }
-        let journal = (whole == level::whole(&self.options.level))
-            .then(|| self.options.journal.clone())
-            .flatten();
-        let mut fresh = World::new();
-        (self.program.register)(&mut fresh);
-        let (editor, journal) = self.open(&mut fresh, level, journal.as_deref(), false)?;
+        let (fresh, editor, journal) = self.opener.open_other(&self.shared, level, &whole)?;
         *world = fresh;
         self.editor = Some(editor);
         self.journal = journal;
         self.proposals.level_opened();
-        // The picker reads the cooked data opened again with the level; what the user hid and
+        // What drops reads the cooked data opened again with the level; what the user hid and
         // locked was the other level's.
-        self.picker = None;
-        let mut shared = self.shared.borrow_mut();
-        shared.opened += 1;
-        shared.eyes = Eyes::default();
-        drop(shared);
-        self.opened(&whole);
-        self.list_prefabs(world);
+        self.dropper.level_opened();
+        self.shared.borrow_mut().level.replaced();
+        self.opened(world, &whole);
         Ok(())
     }
 
-    /// Puts `whole`, a level just opened, first among the recent levels, and writes the list.
-    fn opened(&mut self, whole: &Path) {
-        let mut shared = self.shared.borrow_mut();
-        shared.recent = recent::opened(&shared.recent, whole);
-        if let Some(file) = &self.recent
-            && let Err(error) = recent::write(file, &shared.recent)
-        {
-            tracing::warn!(file = %file.display(), %error, "the recent levels cannot be written");
+    /// Follows the level just opened into `world`, whose whole path is `whole`: it is the first of
+    /// the recent ones, and its prefabs are listed.
+    fn opened(&mut self, world: &World, whole: &Path) {
+        let shared = &mut *self.shared.borrow_mut();
+        shared.recent.opened(whole);
+        if let Some(editor) = &mut self.editor {
+            shared.level.list_prefabs(editor, world);
         }
     }
 
     /// Writes into the shared value what the window shows of the core.
     fn publish(&self) {
-        let mut shared = self.shared.borrow_mut();
-        if let Some(editor) = &self.editor {
-            shared.level = Some(editor.file().to_owned());
-            let done = ShownStep::follow(&mut shared.done, editor.done());
-            let undone = ShownStep::follow(&mut shared.undone, editor.undone());
-            if done || undone {
-                shared.history += 1;
-            }
-            shared.unwritten = editor.unwritten();
-            shared.selection = editor.selection().to_vec();
+        let shared = &mut *self.shared.borrow_mut();
+        let editor = self.editor.as_ref();
+        if let Some(editor) = editor {
+            shared.level.follow(editor);
+            shared.history.follow(editor);
         }
-        self.show_proposal(&mut shared);
-        shared.revision += 1;
-    }
-
-    /// Writes into `shared` the proposal that the person answers first, the one looked at or the
-    /// oldest that waits, and what the viewports show of it.
-    fn show_proposal(&self, shared: &mut State) {
-        let look = self.proposals.look();
-        let waiting = self.proposals.waiting();
-        let first = look
-            .and_then(|look| waiting.iter().find(|each| each.id == look.id))
-            .or(waiting.first());
-        shared.proposal = first.map(|proposal| ShownProposal {
-            id: proposal.id,
-            session: proposal.agent.session,
-            by: named_agent(&proposal.agent),
-            after: waiting.len() - 1,
-            effects: proposal.effects.said(),
-            first: proposal.effects.first.clone(),
-            more: proposal.effects.more,
-            title: paragraph(&proposal.title),
-            words: paragraph(&proposal.words),
-            moved: proposal.effects.moved.clone(),
-            look: look.map(|look| ShownLook {
-                side: look.side,
-                refused: look.tried.as_ref().err().cloned(),
-                answer: look.answer,
-                seen: look.seen,
-            }),
-        });
-        shared.draft = look.and_then(|look| {
-            let draft = look.tried.as_ref().ok()?;
-            Some((self.side_shown(look.side), Rc::clone(draft)))
-        });
-    }
-
-    /// The side that the viewports show where the person chose `side`: the level during a gesture.
-    fn side_shown(&self, side: Side) -> Side {
-        if self.editor.as_ref().is_some_and(Editor::in_gesture) {
-            Side::Now
-        } else {
-            side
-        }
+        shared.proposals.follow(&self.proposals, editor);
+        shared.revision.0 += 1;
     }
 
     /// Answers `request`, made by `by`, whether the window or the development channel made it, and
@@ -514,7 +243,7 @@ impl Session {
         let reads = matches!(request, Request::History);
         let answered = self.answer(world, request, &Signature::now(by));
         self.forget_scenes();
-        self.send_applied();
+        self.play.send_applied(self.editor.as_mut(), &self.shared);
         self.publish();
         let now = self.moment();
         if reads && answered.is_ok() {
@@ -529,8 +258,8 @@ impl Session {
     fn moment(&self) -> Moment {
         let shared = self.shared.borrow();
         Moment {
-            opened: shared.opened,
-            history: shared.history,
+            opened: shared.level.opened(),
+            history: shared.history.revision(),
         }
     }
 
@@ -558,11 +287,7 @@ impl Session {
             _ => None,
         };
         let operation = match operation {
-            Some(Operation::EditRepeat) => self
-                .last
-                .iter()
-                .find(|(author, _)| author.as_ref() == by)
-                .and_then(|(_, last)| Operation::of(last)),
+            Some(Operation::EditRepeat) => self.repeats.of(by).and_then(Operation::of),
             operation => operation,
         };
         let changes = match request {
@@ -579,7 +304,7 @@ impl Session {
                     )
             }),
         };
-        if changes && origin.is_agent() && self.shared.borrow().typing {
+        if changes && origin.is_agent() && self.shared.borrow().requests.typing() {
             return Err(
                 "the person is typing in a field that shows the level: no agent changes it, nor \
                  what is selected, until the field is done with"
@@ -615,7 +340,6 @@ impl Session {
         request: Request,
         by: &Signature,
     ) -> Result<Reply, AppError> {
-        let journal = self.journal.clone();
         // Who asks knows what is selected then: what it chose, or read.
         let selects = matches!(
             request,
@@ -676,522 +400,70 @@ impl Session {
             },
             Request::Played => {
                 let (address, token) = self
-                    .played
-                    .clone()
+                    .play
+                    .listens()
                     .ok_or("no game plays: Play starts one, which answers once it runs")?;
                 Ok(Reply::Played { address, token })
             }
             Request::History => {
-                let editor = self.editor()?;
-                let mut agents = Vec::new();
-                let done_by = editor
-                    .done()
-                    .map(|step| authors(step, &mut agents))
-                    .collect();
-                let undone_by = editor
-                    .undone()
-                    .map(|step| authors(step, &mut agents))
-                    .collect();
-                Ok(Reply::History {
-                    history: EditorHistory {
-                        level: editor.file().display().to_string(),
-                        files: files_of(editor, world),
-                        done: editor.done().map(|step| step.label.to_owned()).collect(),
-                        undone: editor.undone().map(|step| step.label.to_owned()).collect(),
-                        done_by,
-                        undone_by,
-                        agents,
-                        selection: editor.selection().iter().map(ToString::to_string).collect(),
-                        recovered: editor.recovered() as u64,
-                        journal: journal.display().to_string(),
-                        unwritten: editor.unwritten() as u64,
-                    },
-                })
+                let journal = self.journal.display().to_string();
+                let history = history::said(self.editor()?, world, journal);
+                Ok(Reply::History { history })
             }
             Request::Select(selection) => {
                 self.editor()?.select(selection);
                 Ok(Reply::Done)
             }
             Request::Hide { entity, hidden } => {
-                self.shared.borrow_mut().eyes.set_hidden(entity, hidden);
+                self.shared
+                    .borrow_mut()
+                    .level
+                    .eyes_mut()
+                    .set_hidden(entity, hidden);
                 Ok(Reply::Done)
             }
             Request::Lock { entity, locked } => {
-                self.shared.borrow_mut().eyes.set_locked(entity, locked);
+                self.shared
+                    .borrow_mut()
+                    .level
+                    .eyes_mut()
+                    .set_locked(entity, locked);
                 Ok(Reply::Done)
             }
-            Request::Write => match self.editor()?.write(world) {
-                Ok(saved) => Ok(self.written(saved)),
-                Err(error) => Err(error),
-            },
+            Request::Write => {
+                let saved = self.editor()?.write(world);
+                saved.map(|saved| self.written(saved))
+            }
             Request::Run(call) => return self.run_operation(world, call, by),
             Request::Propose {
                 title,
                 words,
                 commands,
-            } => {
-                let Some(agent) = by.agent().cloned() else {
-                    return Err("an agent alone proposes a step: the person makes it".into());
-                };
-                // Nobody could answer it.
-                if !self.shared.borrow().window {
-                    return Err("the editor has no window, where the person would answer".into());
-                }
-                let editor = self.editor.as_mut().ok_or(NOT_OPENED)?;
-                self.proposals
-                    .propose(editor, world, agent, (title, words, commands))
-                    .map(|proposal| Reply::Proposed { proposal })
-            }
-            Request::Proposal(proposal) => return self.proposal(proposal),
-            Request::Look { proposal, side } => {
-                the_person_s(by)?;
-                let editor = self.editor.as_mut().ok_or(NOT_OPENED)?;
-                if !self.proposals.show(editor, world, proposal, side) {
-                    return Err(NO_LONGER_WAITS.into());
-                }
-                Ok(Reply::Done)
-            }
-            Request::Keep { proposal, answer } => {
-                the_person_s(by)?;
-                let editor = self.editor.as_mut().ok_or(NOT_OPENED)?;
-                let (agent, title, commands) =
-                    self.proposals.kept(editor, world, proposal, answer)?;
-                let texts: Vec<&str> = commands.iter().map(String::as_str).collect();
-                // The agent's step, made now, as the person keeps it.
-                let by = Signature::now(Some(Author::Agent(agent)));
-                let made = editor.apply_text(world, by, &title, &texts, None);
-                // One that the journal could not take is made all the same.
-                if matches!(made, Ok(()) | Err(EditError::Journal(_))) {
-                    self.proposals.answered(proposal, Outcome::Kept);
-                }
-                made.map(|()| Reply::Done)
-            }
-            Request::Refuse(proposal) => {
-                the_person_s(by)?;
-                if self
-                    .proposals
-                    .answered(proposal, Outcome::Refused)
-                    .is_none()
-                {
-                    return Err(NO_LONGER_WAITS.into());
-                }
-                Ok(Reply::Done)
-            }
+            } => return self.propose(world, (title, words, commands), by),
+            Request::Proposal(proposal) => return proposals::state(&self.proposals, proposal),
+            Request::Look { proposal, side } => return self.look_at(world, proposal, side, by),
+            Request::Keep { proposal, answer } => return self.keep(world, proposal, answer, by),
+            Request::Refuse(proposal) => return self.refuse(proposal, by),
         };
         if selects
             && reply.is_ok()
             && let Some(editor) = &self.editor
         {
-            let opened = self.shared.borrow().opened;
-            self.agents.saw_the_selection(
-                origin_of(by.author.as_ref()),
-                opened,
-                editor.selection(),
-            );
+            let opened = self.shared.borrow().level.opened();
+            let origin = origin_of(by.author.as_ref());
+            self.agents
+                .saw_the_selection(origin, opened, editor.selection());
         }
-        match reply {
-            // What was asked is made: the program stops, as `broke` says.
+        self.told_of(reply)
+    }
+
+    /// The answer `made` of the editor, or why it refused: a journal that cannot be written once
+    /// the change is made stops the program, as [`Session::broke`] says.
+    fn told_of(&mut self, made: Result<Reply, EditError>) -> Result<Reply, AppError> {
+        match made {
             Err(EditError::Journal(why)) => Err(self.broke(why)),
-            reply => reply.map_err(Into::into),
+            made => made.map_err(Into::into),
         }
-    }
-
-    /// What became of the proposal numbered `id`, which any agent reads.
-    fn proposal(&self, id: u64) -> Result<Reply, AppError> {
-        let state = |state: &str, why: Option<&str>| Reply::Proposal {
-            state: state.to_owned(),
-            why: why.map(str::to_owned),
-        };
-        Ok(match self.proposals.state(id) {
-            Some(Ok(why)) => state("waiting", why),
-            Some(Err(Outcome::Kept)) => state("kept", None),
-            Some(Err(Outcome::Refused)) => state("refused", None),
-            Some(Err(Outcome::Replaced)) => state("replaced", None),
-            Some(Err(Outcome::Gone(why))) => state("gone", Some(why)),
-            None => {
-                return Err(format!(
-                    "no proposal numbered {id} is known: those of an agent that left are \
-                     forgotten, and all but the last of each"
-                )
-                .into());
-            }
-        })
-    }
-
-    /// Runs the operation that `call` names, asked as `by` says, as [`Session::handle`] says.
-    fn run_operation(
-        &mut self,
-        world: &mut World,
-        call: Call,
-        by: &Signature,
-    ) -> Result<Reply, AppError> {
-        let operation = Operation::of(&call)
-            .filter(|_| operation::actions().declares(&call))
-            .ok_or_else(|| format!("the editor has no operation `{}`", call.name()))?;
-        let origin = origin_of(by.author.as_ref());
-        let windowed = self.shared.borrow().window;
-        operation::actions().allowed(operation.name(), origin, windowed)?;
-        let label = operation.label().to_owned();
-        let request = match operation {
-            Operation::FileOpen => {
-                self.open_other(world, Path::new(call.text("path")))?;
-                return Ok(Reply::Done);
-            }
-            Operation::FileQuit => {
-                self.quit = true;
-                return Ok(Reply::Done);
-            }
-            Operation::FileSave => Request::Write,
-            Operation::EditUndo => Request::Undo,
-            Operation::EditRedo => Request::Redo,
-            Operation::EditSelectNone => Request::Select(Vec::new()),
-            Operation::EditDrop | Operation::EditDropBottom => {
-                let bottom = operation == Operation::EditDropBottom;
-                Request::Apply {
-                    label,
-                    commands: self.drops(world, bottom)?,
-                    selection: None,
-                }
-            }
-            Operation::EditCopy => {
-                let text = self.copied(world)?;
-                if let Some(text) = self.agents.copied(origin, text) {
-                    let mut shared = self.shared.borrow_mut();
-                    shared.clipboard = Some(text);
-                    shared.copies += 1;
-                }
-                return Ok(Reply::Done);
-            }
-            Operation::EditPaste if origin.is_agent() => {
-                let text = self.agents.clipboard(origin);
-                Request::Paste {
-                    label,
-                    text: text.ok_or(
-                        "the agent that asks copied nothing: it pastes what it copied alone",
-                    )?,
-                }
-            }
-            // A window pastes what the system's clipboard holds, which it reads.
-            Operation::EditPaste if windowed => {
-                self.keep_last(call.clone(), by);
-                return self.run_in_the_window(call, by);
-            }
-            Operation::EditPaste => {
-                let text = self.shared.borrow().clipboard.clone();
-                Request::Paste {
-                    label,
-                    text: text.ok_or("nothing was copied")?,
-                }
-            }
-            Operation::EditDuplicate => Request::Paste {
-                label,
-                text: self.copied(world)?,
-            },
-            Operation::EditCreate => self.created(world)?,
-            Operation::EditDelete => {
-                let commands: Vec<Command> = self
-                    .outermost(world)?
-                    .into_iter()
-                    .filter_map(|entity| world.persistent_id(entity))
-                    .map(|entity| Command::Delete { entity })
-                    .collect();
-                Request::Apply {
-                    label,
-                    commands,
-                    selection: Some(Vec::new()),
-                }
-            }
-            Operation::EditGroup => self.grouped(world)?,
-            Operation::FileNewPart => {
-                let editor = self.editor.as_ref().ok_or(NOT_OPENED)?;
-                Request::Apply {
-                    label: label.to_owned(),
-                    commands: vec![editor.new_part(world, call.text("name").trim())?],
-                    selection: None,
-                }
-            }
-            Operation::HierarchyMoveToFile => Request::Apply {
-                label: label.to_owned(),
-                commands: self.moved_to_file(world, call.text("file"))?,
-                selection: None,
-            },
-            Operation::HierarchyMoveUp => self.rearranged(world, label, Way::Up)?,
-            Operation::HierarchyMoveDown => self.rearranged(world, label, Way::Down)?,
-            Operation::HierarchyOutdent => self.rearranged(world, label, Way::Out)?,
-            Operation::HierarchyIndent => self.rearranged(world, label, Way::In)?,
-            Operation::EditPlace => self.placed(world, call.text("prefab"))?,
-            Operation::EditGoToStep => return self.go_to_step(world, call.whole("steps"), by),
-            Operation::PlayStart => return self.play(world),
-            Operation::PlayPause
-            | Operation::PlayStep
-            | Operation::PlaySpeed
-            | Operation::PlayStop => return self.control(operation, &call),
-            Operation::EditRepeat => {
-                let last = self.last.iter().find(|(author, _)| *author == by.author);
-                let (_, last) = last.ok_or("no operation that you ran made a step yet")?;
-                return self.run_operation(world, last.clone(), by);
-            }
-            Operation::EditNudgeLeft => self.nudged(world, label, DVec3::NEG_X)?,
-            Operation::EditNudgeRight => self.nudged(world, label, DVec3::X)?,
-            Operation::EditNudgeForward => self.nudged(world, label, DVec3::NEG_Z)?,
-            Operation::EditNudgeBack => self.nudged(world, label, DVec3::Z)?,
-            Operation::EditNudgeUp => self.nudged(world, label, DVec3::Y)?,
-            Operation::EditNudgeDown => self.nudged(world, label, DVec3::NEG_Y)?,
-            Operation::FileChoose
-            | Operation::FileListenForAgents
-            | Operation::EditChoosePrefab
-            | Operation::FileNamePart
-            | Operation::HierarchyChooseFile
-            | Operation::EditHandlesMove
-            | Operation::EditHandlesTurn
-            | Operation::EditHandlesScale
-            | Operation::EditHandlesLocal
-            | Operation::EditSnap
-            | Operation::ViewFrameSelection
-            | Operation::ViewShadeLit
-            | Operation::ViewShadeBaseColor
-            | Operation::ViewShadeLight
-            | Operation::ViewShadeNormals
-            | Operation::ViewShadeShadows
-            | Operation::ViewWireframe
-            | Operation::EditRename
-            | Operation::HierarchyPrevious
-            | Operation::HierarchyNext
-            | Operation::HierarchyFold
-            | Operation::HierarchyUnfold
-            | Operation::ViewSplit
-            | Operation::ViewMovePanel
-            | Operation::ViewClosePanel
-            | Operation::ViewOpenPanel
-            | Operation::ViewResetLayout
-            | Operation::ViewKeysDefault
-            | Operation::ViewKeysBlender
-            | Operation::ViewPalette
-            | Operation::ViewShortcuts => {
-                return self.run_in_the_window(call, by);
-            }
-        };
-        let reply = self.answer(world, request, by)?;
-        if operation.changes() == Changes::Level {
-            self.keep_last(call, by);
-        }
-        Ok(reply)
-    }
-
-    /// Keeps `call`, which made a step as `by` says, for `edit.repeat`.
-    fn keep_last(&mut self, call: Call, by: &Signature) {
-        self.last.retain(|(author, _)| *author != by.author);
-        if self.last.len() == REPEATERS
-            && let Some(oldest) = self
-                .last
-                .iter()
-                .position(|(author, _)| matches!(author, Some(Author::Agent(_))))
-        {
-            self.last.remove(oldest);
-        }
-        self.last.push((by.author.clone(), call));
-    }
-
-    /// Has the window run `call`, asked as `by` says, at its next frame.
-    ///
-    /// # Errors
-    ///
-    /// For a panel moved to itself.
-    fn run_in_the_window(&mut self, call: Call, by: &Signature) -> Result<Reply, AppError> {
-        if Operation::of(&call) == Some(Operation::ViewMovePanel) {
-            panels::panel_move(call.text("panel"), call.text("to"))?;
-        }
-        self.shared
-            .borrow_mut()
-            .window_operations
-            .push_back((call, by.author.clone()));
-        Ok(Reply::Done)
-    }
-
-    /// The outermost of the entities selected below the level's root, each without an ancestor
-    /// among them (`docs/adr/0162-creating-copying-and-arranging.md`).
-    ///
-    /// # Errors
-    ///
-    /// Without a level open, or when nothing below the level's root is selected.
-    fn outermost(&self, world: &World) -> Result<Vec<Entity>, AppError> {
-        let editor = self.editor.as_ref().ok_or("no level is open")?;
-        let selected: Vec<Entity> = editor
-            .selection()
-            .iter()
-            .filter_map(|id| world.find(id))
-            .collect();
-        let outermost = handles::outermost_below_root(world, &selected);
-        if outermost.is_empty() {
-            return Err("nothing below the level's root is selected".into());
-        }
-        Ok(outermost)
-    }
-
-    /// The text that copies the outermost of what is selected ([`Editor::copy`]).
-    fn copied(&self, world: &World) -> Result<String, AppError> {
-        let roots: Vec<PersistentId> = self
-            .outermost(world)?
-            .into_iter()
-            .filter_map(|entity| world.persistent_id(entity))
-            .collect();
-        let editor = self.editor.as_ref().ok_or("no level is open")?;
-        Ok(editor.copy(world, &roots)?)
-    }
-
-    /// The step that creates an entity named `entity` at the level's root, at the middle of what is
-    /// selected or at the origin, and selects it.
-    fn created(&self, world: &World) -> Result<Request, AppError> {
-        let editor = self.editor.as_ref().ok_or("no level is open")?;
-        let root = editor.root(world).ok_or("the level's root is not alive")?;
-        let at = self
-            .outermost(world)
-            .ok()
-            .and_then(|selected| handles::middle(world, &selected))
-            .unwrap_or(DVec3::ZERO);
-        let id = editor.new_id(world, "entity");
-        let transform = Transform {
-            translation: handles::into_parent(&handles::placed_at(world, Some(root)), at),
-            ..Transform::IDENTITY
-        };
-        Ok(Request::Apply {
-            label: "Create an entity".to_owned(),
-            commands: vec![Command::Create {
-                entity: id.clone(),
-                parent: Some(PersistentId::new([editor.key()])),
-                rank: None,
-                file: None,
-                components: vec![
-                    ("Name".to_owned(), Name("entity".to_owned()).to_value()),
-                    ("Transform".to_owned(), transform.to_value()),
-                ],
-            }],
-            selection: Some(vec![id]),
-        })
-    }
-
-    /// The step that puts the outermost of what is selected under a new entity named `group`, at
-    /// their middle, under the parent that they share or at the level's root, each where it was in
-    /// the world, and selects the group.
-    ///
-    /// # Errors
-    ///
-    /// As [`Session::outermost`], and for an entity that a placement holds but for its root, which
-    /// a scene file cannot move out of its place.
-    fn grouped(&self, world: &World) -> Result<Request, AppError> {
-        let selected = arrange::tree_order(world, &self.outermost(world)?);
-        if let Some(&held) = selected.iter().find(|&&entity| {
-            world
-                .placement_root(entity)
-                .is_some_and(|root| root != entity)
-        }) {
-            let id = world.persistent_id(held).map(|id| id.to_string());
-            return Err(format!(
-                "`{}` belongs to a placement, out of which it cannot be moved",
-                id.unwrap_or_default()
-            )
-            .into());
-        }
-        let editor = self.editor.as_ref().ok_or("no level is open")?;
-        let root = editor.root(world).ok_or("the level's root is not alive")?;
-        let first = world.parent(selected[0]);
-        let parent = if selected.iter().all(|&entity| world.parent(entity) == first) {
-            first.unwrap_or(root)
-        } else {
-            root
-        };
-        let parent_id = world
-            .persistent_id(parent)
-            .ok_or("the parent has no identity")?;
-        // The group goes to the file of what it holds, where that is one.
-        let file = world.file_of(selected[0]);
-        let file = file.filter(|file| {
-            let mut selected = selected.iter();
-            arrange::in_files(world, parent)
-                && selected.all(|&entity| world.file_of(entity) == Some(file))
-        });
-        let around = handles::placed_at(world, Some(parent));
-        let pivot = handles::middle(world, &selected).unwrap_or(around.translation);
-        let id = editor.new_id(world, "group");
-        // The group turned and scaled as its parent is, where the middle is.
-        let group = GlobalTransform {
-            translation: pivot,
-            ..around
-        };
-        let mut commands = vec![Command::Create {
-            entity: id.clone(),
-            parent: Some(parent_id),
-            rank: None,
-            file: file.map(str::to_owned),
-            components: vec![
-                ("Name".to_owned(), Name("group".to_owned()).to_value()),
-                (
-                    "Transform".to_owned(),
-                    Transform {
-                        translation: handles::into_parent(&around, pivot),
-                        ..Transform::IDENTITY
-                    }
-                    .to_value(),
-                ),
-            ],
-        }];
-        for entity in selected {
-            let Some(entity_id) = world.persistent_id(entity) else {
-                continue;
-            };
-            commands.push(Command::Reparent {
-                entity: entity_id.clone(),
-                parent: Some(id.clone()),
-                rank: None,
-                file: None,
-            });
-            // Where it was in the world, if it is placed.
-            if let Some(moved) = handles::kept(world, entity, &group) {
-                commands.push(handles::set_transform(entity_id, &moved));
-            }
-        }
-        Ok(Request::Apply {
-            label: "Group".to_owned(),
-            commands,
-            selection: Some(vec![id]),
-        })
-    }
-
-    /// The commands that move the outermost of what is selected, children of the level's root, to
-    /// the file `file` of the level, as commands name it: a part's ID, or `.` for the level's own.
-    ///
-    /// # Errors
-    ///
-    /// As [`Session::outermost`], for an entity below another, which is in the file of its parent,
-    /// and when each is in the file already. A file that the level does not have is refused as the
-    /// commands apply.
-    fn moved_to_file(&self, world: &World, file: &str) -> Result<Vec<Command>, AppError> {
-        let selected = arrange::tree_order(world, &self.outermost(world)?);
-        let editor = self.editor.as_ref().ok_or(NOT_OPENED)?;
-        let root = editor.root(world).ok_or("the level's root is not alive")?;
-        let mut commands = Vec::new();
-        for entity in selected {
-            let id = world.persistent_id(entity).ok_or("it has no identity")?;
-            if world.parent(entity) != Some(root) {
-                return Err(format!(
-                    "`{id}` is below another entity, and in its file: move that one, or take it out of \
-                     it first"
-                )
-                .into());
-            }
-            if world.file_of(entity) != Some(file) {
-                commands.push(Command::Reparent {
-                    entity: id,
-                    parent: Some(PersistentId::new([editor.key()])),
-                    rank: None,
-                    file: Some(file.to_owned()),
-                });
-            }
-        }
-        if commands.is_empty() {
-            return Err("what is selected is in that file already".into());
-        }
-        Ok(commands)
     }
 
     /// The reply to a writing of the level that did `saved`: the person is told too of what its files
@@ -1231,16 +503,16 @@ impl Session {
                 0 => String::new(),
                 more => format!(", and {more} more"),
             };
-            self.tell(
+            self.shared.tell(
                 true,
                 format!("The level is written, but its files do not hold {first}{more}"),
             );
         }
         for said in &waiting {
-            self.tell(true, said.clone());
+            self.shared.tell(true, said.clone());
         }
         for said in &apart {
-            self.tell(false, said.clone());
+            self.shared.tell(false, said.clone());
         }
         Reply::Written {
             left_out,
@@ -1254,579 +526,15 @@ impl Session {
         }
     }
 
-    /// The step, `label`, that moves the outermost of what is selected the way `way` in the
-    /// hierarchy ([`arrange::moves`]).
-    ///
-    /// # Errors
-    ///
-    /// As [`Session::outermost`], and when nothing selected moves, as when what is selected is
-    /// first among its siblings already, or belongs to a placement.
-    fn rearranged(&self, world: &World, label: String, way: Way) -> Result<Request, AppError> {
-        let selected = arrange::tree_order(world, &self.outermost(world)?);
-        let commands = arrange::moved(world, &arrange::moves(world, &selected, way));
-        if commands.is_empty() {
-            return Err("nothing selected moves so".into());
-        }
-        Ok(Request::Apply {
-            label,
-            commands,
-            selection: None,
-        })
-    }
-
-    /// The step that places the prefab `prefab`, its asset ID or its name, as the palette shows
-    /// it, at the level's root, its root at the middle of what is selected or at the world's
-    /// origin, not turned nor scaled, under an identity named after its file, and selects it
-    /// (`docs/adr/0163-placing-prefabs-and-the-history-panel.md`).
-    ///
-    /// # Errors
-    ///
-    /// Without a level open, for a prefab that the level cannot place, one that cannot be resolved,
-    /// and one that places the level, which would then hold itself.
-    fn placed(&mut self, world: &World, prefab: &str) -> Result<Request, AppError> {
-        let asked: Option<AssetId> = prefab.parse().ok();
-        let (id, name) = self
-            .shared
-            .borrow()
-            .prefabs
-            .iter()
-            .find(|(id, name)| name == prefab || asked == Some(*id))
-            .cloned()
-            .ok_or_else(|| format!("`{prefab}` is not a prefab that the level can place"))?;
-        let at = self
-            .outermost(world)
-            .ok()
-            .and_then(|selected| handles::middle(world, &selected))
-            .unwrap_or(DVec3::ZERO);
-        let editor = self.editor.as_mut().ok_or("no level is open")?;
-        let root = editor.root(world).ok_or("the level's root is not alive")?;
-        let resolved = editor
-            .scenes()
-            .resolve(world.registry(), id)
-            .map_err(|error| format!("`{name}` cannot be placed: {error}"))?;
-        if resolved.places(editor.asset()) {
-            return Err(format!("`{name}` places the level, which would then hold itself").into());
-        }
-        // Named after its file's name, without its directories and its extensions.
-        let file = name.split(": ").next().unwrap_or(&name);
-        let base = file
-            .rsplit('/')
-            .next()
-            .and_then(|file| file.split('.').next())
-            .filter(|base| !base.is_empty())
-            .unwrap_or("prefab");
-        let placement = editor.new_id(world, base);
-        let transform = Transform {
-            translation: handles::into_parent(&handles::placed_at(world, Some(root)), at),
-            ..Transform::IDENTITY
-        };
-        Ok(Request::Apply {
-            label: "Place a prefab".to_owned(),
-            commands: vec![
-                Command::Place {
-                    entity: placement.clone(),
-                    parent: Some(PersistentId::new([editor.key()])),
-                    rank: None,
-                    file: None,
-                    prefab: resolved,
-                },
-                Command::Insert {
-                    entity: placement.clone(),
-                    component: "Transform".to_owned(),
-                    value: transform.to_value(),
-                },
-            ],
-            selection: Some(vec![placement]),
-        })
-    }
-
-    /// Starts the game that the program plays (`docs/adr/0164-play.md`), on the level as the editor
-    /// holds it: each of its files as writing the level would give it, written as private copies into
-    /// a new directory of Play's own, which the game reads in place of the cooked ones, whether the
-    /// cooked data is older than the files or not, the user's files left alone; and a save of the
-    /// editor's own there. Play's thread builds it, when the program says how, starts it, and tells
-    /// the editor when it runs; it builds it again as its code changes
-    /// (`docs/adr/0166-building-the-game-again.md`).
-    ///
-    /// # Errors
-    ///
-    /// For a program that plays no game, a game that plays already, without a level open, while a
-    /// gesture is under way, for a level that cannot be written as a scene file
-    /// ([`Editor::texts`]), and when Play's directory cannot be made or written, which is removed
-    /// then.
-    fn play(&mut self, world: &mut World) -> Result<Reply, AppError> {
-        // What the time to control counts from.
-        let asked = std::time::Instant::now();
-        if self.player.is_some() {
-            return Err("a game plays already: it stops first".into());
-        }
-        let play = self.program.play.ok_or("the program plays no game")?;
-        let waker = self.waker.clone().ok_or("the program has not started")?;
-        let editor = self.editor.as_ref().ok_or("no level is open")?;
-        // A gesture's live values would reach the game, and not its cancel.
-        if editor.in_gesture() {
-            return Err("a gesture is under way: it ends first".into());
-        }
-        let texts = editor.texts(world)?;
-        // A directory that no other program made, of a name that it could not have guessed.
-        let random = std::hash::BuildHasher::hash_one(
-            &std::collections::hash_map::RandomState::new(),
-            (std::process::id(), self.plays),
-        );
-        let directory = std::env::temp_dir().join(format!(
-            "slime-editor-play-{}-{}-{random:016x}",
-            std::process::id(),
-            self.plays
-        ));
-        self.plays += 1;
-        make_private(&directory)?;
-        if let Err(error) = write_scenes(&directory, texts) {
-            let _ = fs::remove_dir_all(&directory);
-            return Err(error.into());
-        }
-        let game = Game {
-            play,
-            assets: self.options.assets.clone(),
-            headless: self.options.headless,
-            build: self.program.build.clone(),
-            asked,
-        };
-        self.player = Some(Player::start(game, directory, waker));
-        // What the steps made from now on apply, sent to the game once it runs.
-        if let Some(editor) = &mut self.editor {
-            editor.record_applied(true);
-        }
-        let mut shared = self.shared.borrow_mut();
-        shared.play = Playing::Starting;
-        shared.played = true;
-        shared.console.clear();
-        shared.console_revision += 1;
-        Ok(Reply::Done)
-    }
-
-    /// Asks the game that Play runs to pause or resume, step, run at a speed or stop, as
-    /// `operation` says, `call` its call.
-    ///
-    /// # Errors
-    ///
-    /// When no game plays, while one starts but to stop it, and for a speed that is not one of
-    /// [`slime_app::Control::SPEEDS`].
-    fn control(&mut self, operation: Operation, call: &Call) -> Result<Reply, AppError> {
-        let player = self
-            .player
-            .as_ref()
-            .ok_or("no game plays: Play starts one")?;
-        let mut shared = self.shared.borrow_mut();
-        if operation == Operation::PlayStop {
-            player.control(Control::Stop);
-            return Ok(Reply::Done);
-        }
-        let Playing::Running { paused, speed } = shared.play else {
-            return Err("the game starts: it runs first".into());
-        };
-        shared.play = match operation {
-            Operation::PlayPause => {
-                player.control(Control::Pause(!paused));
-                Playing::Running {
-                    paused: !paused,
-                    speed,
-                }
-            }
-            Operation::PlayStep => {
-                player.control(Control::Step);
-                Playing::Running {
-                    paused: true,
-                    speed,
-                }
-            }
-            _ => {
-                let speed = call.number("speed");
-                let speeds = slime_app::Control::SPEEDS;
-                if !speeds.contains(&speed) {
-                    return Err(format!(
-                        "{speed} is no speed: a number from {} to {} is",
-                        speeds.start(),
-                        speeds.end()
-                    )
-                    .into());
-                }
-                player.control(Control::Speed(speed));
-                Playing::Running { paused, speed }
-            }
-        };
-        Ok(Reply::Done)
-    }
-
-    /// Follows what Play's threads told: the game's build, which the toolbar marks, and whose errors
-    /// the console shows; the game running, game time as the game says it stands, the lines of its
-    /// log, which the console shows and the editor's log writes, a control that it refused; the
-    /// game built again starting again, for which the level, as `world` holds it, is written again
-    /// into Play's directory when the game did not save its run; and its end, which the user is told of, the
-    /// editor going on; the editor's log says each, which agents read. The window is built again
-    /// for what changes the toolbar, not for lines of the log, which the console follows by its own
-    /// count.
-    fn follow_play(&mut self, world: &mut World) {
-        let events = std::mem::take(&mut self.told);
-        let mut changed = false;
-        for event in events {
-            changed |= !matches!(event, Event::Log(_));
-            match event {
-                Event::Building => {
-                    tracing::info!("Play: cargo builds the game");
-                    self.shared.borrow_mut().build = BuildMark::Building;
-                }
-                Event::Built => {
-                    tracing::info!("Play: the game is built");
-                    self.shared.borrow_mut().build = BuildMark::None;
-                }
-                Event::BuildFailed(lines) => {
-                    for line in &lines {
-                        tracing::warn!(target: "build", "{line}");
-                    }
-                    let running = {
-                        let mut shared = self.shared.borrow_mut();
-                        shared.build = BuildMark::Failed;
-                        for line in lines {
-                            if shared.console.len() == CONSOLE_LINES {
-                                shared.console.pop_front();
-                            }
-                            shared.console.push_back(line);
-                        }
-                        shared.console_revision += 1;
-                        matches!(shared.play, Playing::Running { .. })
-                    };
-                    // As Play starts, its end tells the user.
-                    if running {
-                        let why =
-                            "The game's code does not build: the game plays on its last build";
-                        tracing::warn!("Play: {why}");
-                        self.tell(true, why.to_owned());
-                    }
-                }
-                Event::Restarting { unsaved } => {
-                    self.played = None;
-                    {
-                        let mut shared = self.shared.borrow_mut();
-                        shared.play = Playing::Starting;
-                        shared.build = BuildMark::BuiltAgain;
-                    }
-                    let said = match unsaved {
-                        None => "The game was built again, and starts again where its run stood"
-                            .to_owned(),
-                        Some(why) => self.write_level_again(world).map_or_else(
-                            |error| {
-                                format!(
-                                    "The game was built again, and starts a new run, as it did \
-                                     not save its run ({why}), on the level as Play started, \
-                                     which could not be written again: {error}"
-                                )
-                            },
-                            |()| {
-                                format!(
-                                    "The game was built again, and starts a new run on the level \
-                                     as it stands, as it did not save its run: {why}"
-                                )
-                            },
-                        ),
-                    };
-                    tracing::info!("Play: {said}");
-                    self.tell(false, said);
-                }
-                Event::Started { address, token } => {
-                    tracing::info!("Play: the game runs");
-                    self.played = Some((address, token));
-                    self.shared.borrow_mut().play = Playing::Running {
-                        paused: false,
-                        speed: 1.0,
-                    };
-                    self.send_applied();
-                }
-                Event::Controlled {
-                    after,
-                    writing,
-                    building,
-                    again,
-                } => {
-                    let (after, writing, building) = (
-                        after.as_secs_f64(),
-                        writing.as_secs_f64(),
-                        building.as_secs_f64(),
-                    );
-                    if again {
-                        tracing::info!(
-                            "Play: the game built again gave control {after:.3} s after its build, \
-                             which took {building:.3} s"
-                        );
-                    } else {
-                        tracing::info!(
-                            "Play: the game gave control {after:.3} s after Play was asked, \
-                             {writing:.3} s of it writing the level and {building:.3} s building \
-                             the game"
-                        );
-                    }
-                }
-                Event::Time { paused, speed } => {
-                    let state = if paused { "paused" } else { "runs" };
-                    tracing::info!("Play: game time {state}, at the speed {speed}");
-                    self.shared.borrow_mut().play = Playing::Running { paused, speed };
-                }
-                Event::Log(lines) => {
-                    let mut shared = self.shared.borrow_mut();
-                    for line in lines {
-                        tracing::info!(target: "game", "{line}");
-                        if shared.console.len() == CONSOLE_LINES {
-                            shared.console.pop_front();
-                        }
-                        shared.console.push_back(line);
-                    }
-                    shared.console_revision += 1;
-                }
-                Event::Refused(why) => {
-                    tracing::warn!("Play: the game refused: {why}");
-                    self.tell(true, format!("The game refused: {why}"));
-                }
-                Event::Ended { how, cleanly } => {
-                    if cleanly {
-                        tracing::info!("Play: {how}");
-                    } else {
-                        tracing::warn!("Play: {how}");
-                    }
-                    self.player = None;
-                    self.played = None;
-                    self.shared.borrow_mut().build = BuildMark::None;
-                    if let Some(editor) = &mut self.editor {
-                        editor.record_applied(false);
-                    }
-                    self.shared.borrow_mut().play = Playing::Stopped;
-                    self.tell(!cleanly, how);
-                }
-            }
-        }
-        if changed {
-            self.publish();
-        }
-    }
-
-    /// Writes the level again into Play's directory, as the editor holds it, for the game built again
-    /// that did not save its run, whose new run starts on it, and lets it start, [`Control::Written`]
-    /// (`docs/adr/0166-building-the-game-again.md`): the steps not sent yet, which the level holds,
-    /// are not sent.
-    ///
-    /// # Errors
-    ///
-    /// When the level cannot be written as a scene file, or into Play's directory: the new run
-    /// starts on the level as Play wrote it as it started.
-    fn write_level_again(&mut self, world: &mut World) -> Result<(), AppError> {
-        let (Some(player), Some(editor)) = (&self.player, &mut self.editor) else {
-            return Ok(());
-        };
-        let texts = editor.texts(world).map_err(AppError::from);
-        let written = texts.and_then(|texts| Ok(write_scenes(player.directory(), texts)?));
-        if written.is_ok() {
-            editor.take_applied();
-        }
-        player.control(Control::Written);
-        written
-    }
-
-    /// Sends the game that Play runs, once it runs, the texts of the commands that the steps made,
-    /// undone and done again since the last call applied (`docs/adr/0165-editing-while-playing.md`):
-    /// the game applies them as they come, a step at a time, and a refusal is told. An undone
-    /// deletion, whose restoration no text holds, does not reach the game, which the user is told.
-    fn send_applied(&mut self) {
-        let Some(player) = &self.player else {
-            return;
-        };
-        if !matches!(self.shared.borrow().play, Playing::Running { .. }) {
-            return;
-        }
-        let Some(editor) = &mut self.editor else {
-            return;
-        };
-        let applied = editor.take_applied();
-        let restored = applied.iter().flatten().any(Option::is_none);
-        let steps: Vec<Vec<String>> = applied
-            .into_iter()
-            .map(|texts| texts.into_iter().flatten().collect::<Vec<_>>())
-            .filter(|texts| !texts.is_empty())
-            .collect();
-        if !steps.is_empty() {
-            player.control(Control::Apply(steps));
-        }
-        if restored {
-            let why = "An undone deletion does not reach the game, which plays on without it";
-            tracing::warn!("Play: {why}");
-            self.tell(true, why.to_owned());
-        }
-    }
-
-    /// Puts in the shared value the prefabs that the level just opened can place
-    /// ([`prefabs`]).
-    fn list_prefabs(&mut self, world: &World) {
-        let assets = self.shared.borrow().assets.clone();
-        let (Some(assets), Some(editor)) = (assets, self.editor.as_mut()) else {
-            return;
-        };
-        // The level, and its parts, which nothing places.
-        let mut level = vec![editor.asset()];
-        level.extend(world.parts(editor.key()).map(|part| part.scene));
-        let listed = prefabs(&assets, &level, editor.scenes(), world.registry());
-        self.shared.borrow_mut().prefabs = listed;
-    }
-
-    /// Undoes or does again the steps that bring the level to where `steps`, a count of steps done
-    /// after the first kept, puts it, each journaled as an undo or a redo signed `by`: what a row of
-    /// the history panel goes to (`docs/adr/0163-placing-prefabs-and-the-history-panel.md`).
-    ///
-    /// # Errors
-    ///
-    /// Without a level open, for a count below zero or above the steps done and undone, and as an undo or a redo fails: the level then stays at the step reached, the
-    /// undos and redos before journaled.
-    fn go_to_step(
-        &mut self,
-        world: &mut World,
-        steps: i64,
-        by: &Signature,
-    ) -> Result<Reply, AppError> {
-        let editor = self.editor.as_ref().ok_or("no level is open")?;
-        let (done, undone) = (editor.done().count(), editor.undone().count());
-        let steps = usize::try_from(steps)
-            .ok()
-            .filter(|&steps| steps <= done + undone)
-            .ok_or_else(|| {
-                format!(
-                    "the history holds {} steps, done and undone: none goes to {steps}",
-                    done + undone
-                )
-            })?;
-        for moved in 0..steps.abs_diff(done) {
-            let next = if steps < done {
-                Request::Undo
-            } else {
-                Request::Redo
-            };
-            if let Err(error) = self.answer(world, next, by) {
-                return Err(match moved {
-                    0 => error,
-                    _ => format!(
-                        "{moved} steps moved, then it stopped: {}",
-                        slime_app::error_chain(&*error)
-                    )
-                    .into(),
-                });
-            }
-        }
-        Ok(Reply::Done)
-    }
-
-    /// The step, `label`, that moves the outermost of what is selected by a snap's distance
-    /// towards `direction`, in the world.
-    fn nudged(&self, world: &World, label: String, direction: DVec3) -> Result<Request, AppError> {
-        let by = direction * handles::SNAP_DISTANCE;
-        let commands = self
-            .outermost(world)?
-            .into_iter()
-            .filter_map(|entity| {
-                let id = world.persistent_id(entity)?;
-                let mut moved = *world.get::<Transform>(entity)?;
-                let at = world.interpolated_transform(entity, 1.0)?;
-                let parent = handles::placed_at(world, world.parent(entity));
-                moved.translation = handles::into_parent(&parent, at.translation + by);
-                Some(handles::set_transform(id, &moved))
-            })
-            .collect();
-        Ok(Request::Apply {
-            label,
-            commands,
-            selection: None,
-        })
-    }
-
-    /// The commands that drop each entity selected onto what lies below its origin, or below its
-    /// meshes' lowest point if `bottom`, as the CPU's ray meets it, without physics
-    /// (`docs/adr/0161-the-open-step-and-the-handles.md`): its own meshes and those below it in the
-    /// hierarchy let the ray through, and what the user hid, which its lowest point counts all the
-    /// same, since it moves whole. An entity with nothing below it stays.
-    ///
-    /// # Errors
-    ///
-    /// Without a level open, or when nothing lies below what is selected.
-    fn drops(&mut self, world: &World, bottom: bool) -> Result<Vec<Command>, AppError> {
-        let (assets, hidden) = {
-            let shared = self.shared.borrow();
-            let assets = shared.assets.clone().ok_or("no level is open")?;
-            (assets, shared.eyes.hidden_entities(world))
-        };
-        let picker = self.picker.get_or_insert_with(|| Picker::new(assets));
-        let selection: Vec<Entity> = self
-            .editor
-            .as_ref()
-            .ok_or("no level is open")?
-            .selection()
-            .iter()
-            .filter_map(|identity| world.find(identity))
-            .collect();
-        // What each ray starts from: the origin, or the lowest point of what it draws, what the user
-        // hid of it included.
-        picker.set_hidden(HashSet::new());
-        let starts: Vec<_> = handles::outermost(world, &selection)
-            .into_iter()
-            .filter_map(|entity| {
-                let at = world.interpolated_transform(entity, 1.0)?;
-                let local = *world.get::<Transform>(entity)?;
-                let id = world.persistent_id(entity)?;
-                let from = match bottom.then(|| picker.bounds(world, entity, 1.0)).flatten() {
-                    Some((low, _)) => DVec3::new(at.translation.x, low.y, at.translation.z),
-                    None => at.translation,
-                };
-                Some((entity, at, local, id, from))
-            })
-            .collect();
-        // What the user hid is not there to land on; what the user locked is
-        // (`docs/adr/0169-the-eye-and-the-lock.md`).
-        picker.set_hidden(hidden);
-        let mut commands = Vec::new();
-        for (entity, at, mut moved, id, from) in starts {
-            let own = |hit: &Entity| {
-                std::iter::successors(Some(*hit), |&each| world.parent(each))
-                    .any(|each| each == entity)
-            };
-            let Some(hit) = picker
-                .cast_through(world, 1.0, (from, DVec3::NEG_Y))
-                .into_iter()
-                .find(|hit| !own(&hit.entity))
-            else {
-                continue;
-            };
-            let parent = handles::placed_at(world, world.parent(entity));
-            moved.translation =
-                handles::into_parent(&parent, at.translation - DVec3::Y * hit.distance);
-            commands.push(handles::set_transform(id, &moved));
-        }
-        if commands.is_empty() {
-            return Err("nothing lies below what is selected".into());
-        }
-        Ok(commands)
-    }
-
     /// Tries again the proposal that the person looks at if the level changed since, so that the
     /// viewports show what keeping it would make, and shows the level during a gesture.
     fn follow_the_look(&mut self, world: &World) {
-        self.shared.borrow_mut().draft_due = None;
-        let (Some(editor), Some(look)) = (&mut self.editor, self.proposals.look()) else {
-            return;
+        let editor = self.editor.as_mut();
+        let changed = {
+            let shown = &mut self.shared.borrow_mut().proposals;
+            proposals::follow_the_look(&mut self.proposals, editor, world, shown)
         };
-        let tried = look.level;
-        match self.proposals.follows_at(editor, world) {
-            Some(at) if at > Instant::now() => self.shared.borrow_mut().draft_due = Some(at),
-            _ => self.proposals.follow(editor, world),
-        }
-        let Some(look) = self.proposals.look() else {
-            return self.publish();
-        };
-        let shown = self.shared.borrow().draft.as_ref().map(|(side, _)| *side);
-        let shows = look.tried.is_ok().then(|| self.side_shown(look.side));
-        if look.level != tried || shown != shows {
+        if changed {
             self.publish();
         }
     }
@@ -1836,155 +544,6 @@ impl Session {
         if let Some(editor) = &mut self.editor {
             self.proposals.forget_scenes(editor.scenes());
         }
-    }
-
-    /// Tells the window `text`, a failure or not.
-    fn tell(&self, failure: bool, text: String) {
-        self.shared
-            .borrow_mut()
-            .notices
-            .push(Notice { failure, text });
-    }
-}
-
-/// Who made `step`, and who undid it or did it again last, as the development channel says it: its
-/// agents by their places in `agents`, where each is added once.
-fn authors(step: HistoryStep<'_>, agents: &mut Vec<StepAgent>) -> StepAuthors {
-    let mut author = |by: &Signature| {
-        let agent = by.agent().map(|agent| {
-            let agent = StepAgent {
-                name: agent.agent.name.clone(),
-                version: agent.agent.version.clone(),
-                client: agent.client.name.clone(),
-                client_version: agent.client.version.clone(),
-                executable: agent.executable.clone(),
-                session: agent.session,
-            };
-            let place = agents.iter().position(|each| *each == agent);
-            place.unwrap_or_else(|| {
-                agents.push(agent);
-                agents.len() - 1
-            }) as u32
-        });
-        StepAuthor {
-            author: author_word(by).to_owned(),
-            agent,
-            at: by.at,
-        }
-    };
-    StepAuthors {
-        made: author(step.made),
-        moved: step.moved.map(author),
-    }
-}
-
-/// What the development channel says of who `by` is.
-fn author_word(by: &Signature) -> &'static str {
-    match by.author {
-        Some(Author::Person) => "person",
-        Some(Author::Agent(_)) => "agent",
-        Some(_) | None => "unknown",
-    }
-}
-
-/// `step`, which the agent of `asking` had undone or done again, as the actions' family says it.
-fn step_moved(step: HistoryStep<'_>, undone: bool, asking: &Author) -> actions::StepMoved {
-    let agent = step.made.agent();
-    actions::StepMoved {
-        label: step.label.to_owned(),
-        undone,
-        author: author_word(step.made).to_owned(),
-        agent: agent.map(|agent| agent.agent.name.clone()),
-        // The sessions' numbers start again at each run.
-        yours: !step.recovered
-            && matches!((agent, asking), (Some(made), Author::Agent(asks))
-                if made.session == asks.session),
-    }
-}
-
-/// Why the person's answer reaches no proposal.
-const NO_LONGER_WAITS: &str = "the proposal no longer waits for an answer";
-
-/// Refuses what `by` asks unless they are the person: no agent answers a proposal, nor changes what
-/// the person looks at.
-fn the_person_s(by: &Signature) -> Result<(), AppError> {
-    match by.author {
-        Some(Author::Person) => Ok(()),
-        _ => Err("the person alone answers what an agent proposes".into()),
-    }
-}
-
-/// The request that the development channel's `edit` makes.
-fn request_of(edit: &Edit) -> Result<Request, AppError> {
-    let identities = |texts: &[String]| -> Result<Vec<PersistentId>, AppError> {
-        texts
-            .iter()
-            .map(|text| {
-                text.parse::<PersistentId>()
-                    .map_err(|error| AppError::from(error.to_string()))
-            })
-            .collect()
-    };
-    Ok(match edit {
-        Edit::Step {
-            label,
-            commands,
-            selection,
-        } => Request::Step {
-            label: label.clone(),
-            commands: commands.clone(),
-            selection: selection.as_deref().map(identities).transpose()?,
-        },
-        Edit::Undo => Request::Undo,
-        Edit::Redo => Request::Redo,
-        Edit::History => Request::History,
-        Edit::Journal { .. } => {
-            return Err("a page of the journal is read apart from the editor's requests".into());
-        }
-        Edit::Select { selection } => Request::Select(identities(selection)?),
-        Edit::Write => Request::Write,
-        Edit::Played => Request::Played,
-        Edit::Propose {
-            title,
-            words,
-            commands,
-        } => Request::Propose {
-            title: title.clone(),
-            words: words.clone(),
-            commands: commands.clone(),
-        },
-        Edit::Proposal { proposal, .. } => Request::Proposal(*proposal),
-    })
-}
-
-impl Session {
-    /// The journal that the editor keeps.
-    fn kept_journal(&self) -> Result<&journal::Journal, AppError> {
-        self.editor
-            .as_ref()
-            .ok_or(NOT_OPENED)?
-            .kept_journal()
-            .ok_or_else(|| "the editor keeps no journal".into())
-    }
-
-    /// The page of the journal from `cursor` within `page` and `bytes`
-    /// ([`journal::Journal::page`]); a fault as [`Reply::Failed`].
-    fn journal_page(
-        &self,
-        cursor: Option<&str>,
-        bytes: Option<u64>,
-        page: Page,
-        time_up: &mut dyn FnMut() -> bool,
-    ) -> Result<Reply, AppError> {
-        Ok(self
-            .kept_journal()?
-            .page(cursor, page.within(None, bytes), time_up)
-            .map_or_else(Reply::from, |page| Reply::Journal {
-                text: page.text,
-                next: page.next,
-                end: page.end,
-                lossy: page.lossy,
-            }))
     }
 }
 
@@ -2019,45 +578,16 @@ impl Simulation for Session {
         ctx: &mut SimulationContext<'_>,
         world: &mut World,
     ) -> Result<(), AppError> {
-        self.waker = Some(ctx.waker());
-        (self.program.register)(world);
-        let first_run = match &self.recent {
-            Some(file) => {
-                let first = fs::symlink_metadata(file).is_err();
-                match recent::read(file) {
-                    Ok(levels) => self.shared.borrow_mut().recent = levels,
-                    // Not written over: set aside, or left as it is.
-                    Err(error) => match slime_files::set_aside(file, "unreadable") {
-                        Ok(aside) => tracing::warn!(
-                            file = %file.display(), %error, aside = %aside.display(),
-                            "the recent levels cannot be read, and are set aside"
-                        ),
-                        Err(_) => {
-                            tracing::warn!(
-                                file = %file.display(), %error,
-                                "the recent levels cannot be read, and are not kept"
-                            );
-                            self.recent = None;
-                        }
-                    },
-                }
-                first
-            }
-            None => false,
-        };
-        let level = self.options.level.clone();
-        let (editor, journal) = self.open(
-            world,
-            &level,
-            self.options.journal.as_deref(),
-            self.options.discard,
-        )?;
+        self.play.wakes(ctx.waker());
+        self.opener.register(world);
+        let first_run = self.shared.borrow_mut().recent.start();
+        let (editor, journal) = self.opener.open_first(&self.shared, world)?;
         self.editor = Some(editor);
         self.journal = journal;
-        self.opened(&level::whole(&level));
-        self.list_prefabs(world);
+        let whole = level::whole(self.opener.first_level());
+        self.opened(world, &whole);
         if first_run {
-            self.tell(false, hint());
+            self.shared.tell(false, hint());
         }
         self.publish();
         Ok(())
@@ -2066,10 +596,8 @@ impl Simulation for Session {
     /// What the window asked and what Play told are answered by a command, which may change the
     /// level, before the image of the frame.
     fn update(&mut self, ctx: &mut SimulationContext<'_>, world: &World) {
-        if let Some(player) = &self.player {
-            self.told.extend(player.events());
-        }
-        let asked = !self.told.is_empty() || !self.shared.borrow().requests.is_empty();
+        let told = self.play.hears();
+        let asked = told || !self.shared.borrow().requests.is_empty();
         // Both wait for the next frame when the queue is full, which the log says.
         if !(asked && ctx.send(GameCommand::new(&Order::Answer)).is_ok()) {
             self.follow_the_look(world);
@@ -2085,8 +613,10 @@ impl Simulation for Session {
         command: &GameCommand,
     ) -> Result<(), AppError> {
         let Order::Answer = command.read()?;
-        self.follow_play(world);
-        let requests = std::mem::take(&mut self.shared.borrow_mut().requests);
+        if self.play.follow(self.editor.as_mut(), world, &self.shared) {
+            self.publish();
+        }
+        let requests = self.shared.borrow_mut().requests.take();
         for Asked { request, by } in requests {
             // What an agent changes through the window's panels, a value or a drag, it changes in
             // what they show, which is what is selected.
@@ -2095,7 +625,7 @@ impl Simulation for Session {
                 _ => Ok(()),
             };
             if let Err(error) = known.and_then(|()| self.handle(world, request, by)) {
-                self.tell(true, error.to_string());
+                self.shared.tell(true, error.to_string());
             }
             // What follows would go unjournaled: the program stops instead.
             if self.broken.is_some() {
@@ -2124,262 +654,22 @@ impl Simulation for Session {
     }
 }
 
-impl Editing for Session {
-    /// A command that a tool sends is a step of the editor's history, its author's.
-    fn apply_for(
-        &mut self,
-        world: &mut World,
-        command: &Command,
-        author: &Author,
-    ) -> Result<(), AppError> {
-        let label = format!("{} {}", command.kind(), command.entity());
-        let request = Request::Apply {
-            label,
-            commands: vec![command.clone()],
-            selection: None,
-        };
-        match self.handle(world, request, Some(author.clone())) {
-            // The step is made: the program stops, as `broke` says.
-            Err(_) if self.broken.is_some() => Ok(()),
-            made => made.map(|_| ()),
-        }
-    }
-
-    /// An agent's requests wait while a person's gesture is under way, and from the press that
-    /// starts one, whose request the window sent but the core has not answered yet
-    /// (`docs/adr/0161-the-open-step-and-the-handles.md`).
-    fn edits_wait(&self) -> bool {
-        self.editor.as_ref().is_some_and(Editor::in_gesture)
-            || self
-                .shared
-                .borrow()
-                .requests
-                .iter()
-                .any(|asked| matches!(asked.request, Request::Gesture(_)))
-    }
-
-    /// A check that took long is followed by a rest, so that agents never take the editor's thread
-    /// by proposing.
-    fn proposals_wait(&self) -> Option<Instant> {
-        self.proposals.rests()
-    }
-
-    /// What an agent proposed goes with its session: nobody would learn the person's answer. The
-    /// person who was looking at it is told why the viewports show the level again.
-    fn sessions(&mut self, here: &dyn Fn(u64) -> bool) {
-        self.agents.keep(here);
-        let before = self.proposals.waiting().len();
-        if let Some(proposal) = self.proposals.sessions(here) {
-            let by = named_agent(&proposal.agent);
-            let text = format!("{by} left: what it proposed went with it, and nothing changed");
-            self.tell(false, text);
-        }
-        if self.proposals.waiting().len() != before {
-            self.forget_scenes();
-            self.publish();
-        }
-    }
-
-    /// The editor's operations, those that find nothing to undo or to do again unavailable.
-    fn actions(&self) -> Option<Offer<'_>> {
-        let shared = self.shared.borrow();
-        let unavailable = shared.unavailable().into_iter().filter_map(|(name, why)| {
-            let why = why?;
-            Some((name.to_owned(), why.to_owned()))
-        });
-        Some(Offer {
-            actions: operation::actions(),
-            windowed: shared.window,
-            unavailable: unavailable.collect(),
-        })
-    }
-
-    /// What came of an operation: `started` for what the game that plays is asked, which it does or
-    /// refuses later, and for the program that quits; `given` for one that the window runs at its next frame,
-    /// which alone knows; the steps moved through the history, each with who made it, as an agent
-    /// may have undone another's.
-    fn run(
-        &mut self,
-        world: &mut World,
-        call: Call,
-        author: &Author,
-    ) -> Result<actions::Reply, AppError> {
-        let operation = Operation::of(&call);
-        let queued = self.shared.borrow().window_operations.len();
-        let done = self.editor.as_ref().map_or(0, |each| each.done().len());
-        let reply = self.handle(world, Request::Run(call), Some(author.clone()))?;
-        let shared = self.shared.borrow();
-        let outcome = match operation {
-            Some(Operation::FileQuit) => actions::STARTED,
-            Some(operation) if operation.changes() == Changes::Play => actions::STARTED,
-            _ if shared.window_operations.len() > queued => actions::GIVEN,
-            _ => actions::DONE,
-        };
-        let mut says = match (reply, operation, shared.play) {
-            (
-                Reply::Written {
-                    left_out,
-                    files,
-                    waiting,
-                    apart,
-                },
-                ..,
-            ) => written_in_words(&left_out, &files, &waiting, &apart),
-            (_, Some(Operation::PlayPause), Playing::Running { paused, .. }) => {
-                vec![if paused { "it pauses" } else { "it resumes" }.to_owned()]
-            }
-            _ => Vec::new(),
-        };
-        let mut steps = Vec::new();
-        if operation.is_some_and(|operation| operation.changes() == Changes::History)
-            && let Some(editor) = &self.editor
-        {
-            let now = editor.done().len();
-            let moved = done.abs_diff(now);
-            let told = moved.min(actions::MAX_STEPS);
-            if now < done {
-                let undone = editor.undone().take(told);
-                steps.extend(undone.map(|step| step_moved(step, true, author)));
-            } else {
-                let again = editor.done().skip(now - told);
-                steps.extend(again.map(|step| step_moved(step, false, author)));
-                steps.reverse();
-            }
-            if moved > told {
-                says.push(format!("{} other steps moved before these", moved - told));
-            }
-        }
-        Ok(actions::Reply::Ran {
-            outcome: outcome.to_owned(),
-            says,
-            steps,
-        })
-    }
-
-    /// The game that the editor plays gives an agent no more than the editor does: it is told what
-    /// the person took away here, once it answers if it builds or starts. What the person gives
-    /// back here, they give there at its own mark
-    /// (`docs/adr/0360-the-person-chooses-look-or-act-a-lowering-kept-with-the-grant-a-detach-for-the-run-the-played-game-follows.md`).
-    fn limit_agent(&mut self, agent: &Named, client: &Named, to: AgentLimit) {
-        if let Some(player) = &self.player {
-            player.control(Control::LimitAgent {
-                agent: agent.clone(),
-                client: client.clone(),
-                to,
-            });
-        }
-    }
-
-    fn edit(
-        &mut self,
-        world: &mut World,
-        edit: &Edit,
-        author: &Author,
-        page: Page,
-        time_up: &mut dyn FnMut() -> bool,
-    ) -> Result<Reply, AppError> {
-        // A page of the journal changes nothing that the window shows: it is read without
-        // publishing to it. One asked with `wait` reaches `wait`; here, it is answered at once.
-        if let Edit::Journal { cursor, bytes, .. } = edit {
-            return self.journal_page(cursor.as_deref(), *bytes, page, time_up);
-        }
-        // Nor does reading what became of a proposal.
-        if let Edit::Proposal { proposal, .. } = edit {
-            return self.proposal(*proposal);
-        }
-        let request = request_of(edit)?;
-        self.handle(world, request, Some(author.clone()))
-    }
-
-    /// A page of the journal from its end with `wait` is answered once the editor wrote past it,
-    /// read as `edit` reads one, which the channel asks again in each frame; a proposal with
-    /// `wait`, once it no longer waits, or the level refuses it.
-    fn wait(
-        &self,
-        edit: &Edit,
-        page: Page,
-        time_up: &mut dyn FnMut() -> bool,
-    ) -> Result<Option<Reply>, AppError> {
-        let (cursor, bytes, wait) = match edit {
-            Edit::Journal {
-                cursor,
-                bytes,
-                wait,
-            } => (cursor, bytes, wait),
-            Edit::Proposal { proposal, wait } => {
-                let reply = self.proposal(*proposal)?;
-                let waits =
-                    matches!(&reply, Reply::Proposal { state, why: None } if state == "waiting");
-                return Ok((!(*wait && waits)).then_some(reply));
-            }
-            _ => return Err("only a page of the journal and a proposal wait".into()),
-        };
-        if *wait && let Some(cursor) = cursor {
-            match self.kept_journal()?.at_end(cursor, page.program) {
-                Ok(true) => return Ok(None),
-                Ok(false) => {}
-                Err(fault) => return Ok(Some(Reply::from(fault))),
-            }
-        }
-        self.journal_page(cursor.as_deref(), *bytes, page, time_up)
-            .map(Some)
-    }
-}
-
-/// The files of the level of `editor`, as `world` has it, as the development channel says them.
-fn files_of(editor: &Editor, world: &World) -> Vec<EditorFile> {
-    let ids = world.parts(editor.key()).map(|part| part.id);
-    let ids = std::iter::once(".").chain(ids);
-    ids.zip(editor.files(world))
-        .map(|(id, file)| EditorFile {
-            id: id.to_owned(),
-            path: file.display().to_string(),
-        })
-        .collect()
-}
-
-/// The prefabs of `assets` that a level of the files `level` can place: the scenes and the scene
-/// files but those, each named by its source file, in their order; a file of several scenes,
-/// as a glTF file may be, names each by the file and the scene's name, `props.glb: tree`, which
-/// `scenes` resolves, or its asset ID where it cannot.
-fn prefabs(
-    assets: &CookedAssets,
-    level: &[AssetId],
-    scenes: &mut SceneLibrary,
-    registry: &slime_reflect::Registry,
-) -> Vec<(AssetId, String)> {
-    let mut prefabs: Vec<(AssetId, String)> = assets
-        .manifest()
-        .iter()
-        .filter(|(id, entry)| !level.contains(id) && entry.kind.is_scene())
-        .map(|(id, entry)| (id, entry.source.clone()))
-        .collect();
-    prefabs.sort_by(|a, b| a.1.cmp(&b.1));
-    let shared: Vec<bool> = prefabs
-        .iter()
-        .map(|(_, source)| prefabs.iter().filter(|(_, other)| other == source).count() > 1)
-        .collect();
-    for ((id, name), shared) in prefabs.iter_mut().zip(shared) {
-        if shared {
-            let scene = scenes
-                .resolve(registry, *id)
-                .map_or_else(|_| id.to_string(), |scene| scene.name().to_owned());
-            *name = format!("{name}: {scene}");
-        }
-    }
-    prefabs
-}
-
 #[cfg(test)]
 mod tests {
     use std::ffi::OsString;
+    use std::fs;
 
     use slime_app::{Host, HostConfig};
-    use slime_assets::AssetKind;
+    use slime_assets::{AssetId, AssetKind, CookedAssets};
+    use slime_channel::page::Page;
+    use slime_channel::{Edit, StepAuthor, actions};
 
     use uwui::declaration::{ParameterKind, Value};
 
+    use super::opening::prefabs;
+    use super::operations::REPEATERS;
     use super::*;
+    use crate::operation;
     use crate::signature::tests::agent;
 
     /// No agent turns the editor's listening for agents on or off by the operation's name: the
@@ -2388,19 +678,19 @@ mod tests {
     fn no_agent_runs_the_operation_that_listens_for_agents() {
         let yard = Yard::new("listens");
         let (mut host, mut session) = yard.start(&[]).expect("started");
-        session.shared.borrow_mut().window = true;
+        session.windowed = true;
         let refused =
             run(&mut host, &mut session, 1, "file.listen_for_agents", &[]).expect_err("refused");
         assert!(
             refused.to_string().contains("the person's alone"),
             "{refused}"
         );
-        assert!(session.shared.borrow().window_operations.is_empty());
+        assert!(session.shared.borrow().operations.len() == 0);
         let listen = Request::run("file.listen_for_agents", &[]);
         session
             .handle(host.world_mut(), listen, Some(Author::Person))
             .expect("the person's");
-        assert_eq!(session.shared.borrow().window_operations.len(), 1);
+        assert_eq!(session.shared.borrow().operations.len(), 1);
     }
 
     /// The prefabs that a level can place: the scenes and the scene files of the cooked data but the
@@ -2717,15 +1007,15 @@ mod tests {
         };
         edit(&mut host, &mut session, &chosen).expect("selected");
         for window in [false, true] {
-            session.shared.borrow_mut().window = window;
+            session.windowed = window;
             run(&mut host, &mut session, 1, "edit.copy", &[]).expect("copied");
             run(&mut host, &mut session, 1, "edit.paste", &[]).expect("pasted");
-            assert!(session.shared.borrow().clipboard.is_none());
-            assert_eq!(session.shared.borrow().copies, 0);
+            assert!(session.shared.borrow().clipboard.text().is_none());
+            assert_eq!(session.shared.borrow().clipboard.copies(), 0);
             edit(&mut host, &mut session, &chosen).expect("selected");
         }
         person(&mut host, &mut session, Request::run("edit.copy", &[]));
-        assert_eq!(session.shared.borrow().copies, 1);
+        assert_eq!(session.shared.borrow().clipboard.copies(), 1);
         let why = run(&mut host, &mut session, 2, "edit.paste", &[]).expect_err("nothing");
         assert!(why.to_string().contains("copied nothing"), "{why}");
         session.sessions(&|_| false);
@@ -2753,7 +1043,7 @@ mod tests {
         let (outcome, says) = told(run(&mut host, &mut session, 1, "file.save", &[]));
         assert_eq!(outcome, actions::DONE);
         assert!(says.starts_with("the level is written, whole"), "{says}");
-        session.shared.borrow_mut().window = true;
+        session.windowed = true;
         let (outcome, _) = told(run(&mut host, &mut session, 1, "view.palette", &[]));
         assert_eq!(outcome, actions::GIVEN);
         let (outcome, _) = told(run(&mut host, &mut session, 1, "file.quit", &[]));
@@ -3214,7 +1504,7 @@ mod tests {
         );
         let labels: Vec<String> = {
             let shared = session.shared.borrow();
-            let steps = shared.done.iter().chain(&shared.undone);
+            let steps = shared.history.done().iter().chain(shared.history.undone());
             steps.map(|step| step.label.clone()).collect()
         };
         assert_eq!(labels[0], labels[2], "its own last, not the other's");
@@ -3254,11 +1544,12 @@ mod tests {
         }
         let kept = |by: Author| {
             session
+                .repeats
                 .last
                 .iter()
                 .any(|(each, _)| *each == Some(by.clone()))
         };
-        assert_eq!(session.last.len(), REPEATERS);
+        assert_eq!(session.repeats.last.len(), REPEATERS);
         assert!(kept(Author::Person));
         assert!(kept(agent(REPEATERS - 1)) && !kept(agent(0)));
     }

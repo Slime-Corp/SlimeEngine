@@ -18,7 +18,6 @@ mod play;
 mod program;
 mod proposal;
 mod proposal_bar;
-mod recent;
 mod saving;
 mod seen;
 mod session;
