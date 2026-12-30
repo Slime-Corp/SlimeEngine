@@ -27,7 +27,8 @@ pub(crate) struct Search {
     /// By rank, whether the body left its range.
     left: Vec<bool>,
     tree: Tree,
-    found: Vec<(u32, u32)>,
+    /// Each as [`Contact::pair`] gives it.
+    found: Vec<u64>,
     contacts: Vec<Contact>,
 }
 
@@ -49,7 +50,7 @@ impl Search {
         if !self.leave_ranges(team, state, axes) {
             return;
         }
-        self.tree.build(state.ranges.iter().copied());
+        self.tree.build(&state.ranges);
         let blocks = self.left.chunks(BODIES).enumerate();
         let found = team.map(blocks, |(block, left)| {
             let mut found = Vec::new();
@@ -66,19 +67,19 @@ impl Search {
     }
 
     /// Adds to `found` the pairs of this body, which left its range, with all that its new one overlaps.
-    fn look_around(&self, rank: usize, state: &State, walls: &Walls, found: &mut Vec<(u32, u32)>) {
+    fn look_around(&self, rank: usize, state: &State, walls: &Walls, found: &mut Vec<u64>) {
         let (range, slot) = (&state.ranges[rank], state.slot_of[rank]);
         self.tree.overlapping(range, |other| {
             let (other_slot, other_left) =
                 (state.slot_of[other as usize], self.left[other as usize]);
             // Two that both left theirs find each other twice.
             if other_slot != slot && (!other_left || slot < other_slot) {
-                found.push((slot.min(other_slot), slot.max(other_slot)));
+                found.push(Contact::pair_of(slot.min(other_slot), slot.max(other_slot)));
             }
         });
-        walls
-            .tree()
-            .overlapping(range, |wall| found.push((slot, wall | WALL)));
+        walls.tree().overlapping(range, |wall| {
+            found.push(Contact::pair_of(slot, wall | WALL))
+        });
     }
 
     /// Gives a new range to each body that may leave its own within the step, and says whether there is one.
@@ -113,16 +114,15 @@ impl Search {
         self.contacts.clear();
         let mut found = self.found.iter().copied().peekable();
         for contact in &state.contacts {
-            while let Some((body, other)) = found.next_if(|&pair| pair < contact.pair()) {
-                self.contacts.push(Contact::new(body, other));
+            while let Some(pair) = found.next_if(|&pair| pair < contact.pair()) {
+                self.contacts.push(Contact::of_pair(pair));
             }
             let again = found.next_if_eq(&contact.pair()).is_some();
             if again || (stayed(contact.body) && stayed(contact.other)) {
                 self.contacts.push(*contact);
             }
         }
-        self.contacts
-            .extend(found.map(|(body, other)| Contact::new(body, other)));
+        self.contacts.extend(found.map(Contact::of_pair));
         std::mem::swap(&mut self.contacts, &mut state.contacts);
     }
 }

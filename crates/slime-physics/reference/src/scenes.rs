@@ -112,8 +112,7 @@ fn hill(count: usize, side: usize) -> Scene {
     let bodies = (0..count)
         .map(|rank| {
             let (layer, place) = (rank / (side * side), rank % (side * side));
-            let along =
-                |place: usize| (place as f64 - (side - 1) as f64 / 2.0) * 0.7;
+            let along = |place: usize| (place as f64 - (side - 1) as f64 / 2.0) * 0.7;
             Body {
                 position: DVec3::new(
                     along(place % side) + 0.1 * draw(0, rank),

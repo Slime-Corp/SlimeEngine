@@ -151,3 +151,22 @@ fn the_hash_sees_the_last_bit_of_every_part_of_a_body() {
     hashes.dedup();
     assert_eq!(hashes.len(), 10);
 }
+
+#[test]
+fn a_body_that_is_gone_leaves_nothing_to_the_step_that_follows() {
+    let walls = ground();
+    let mut world = world();
+    world.add(at(0.0, 0.5, 0.0)).unwrap();
+    let fast = Body {
+        linear_velocity: DVec3::new(0.0, 40.0, 30.0),
+        ..at(9.0, 5.0, 0.0)
+    };
+    let gone = world.add(fast).unwrap();
+    run(&mut world, &walls, 10);
+    world.remove(gone);
+    let copy = world.snapshot();
+    let expected = hashes(&mut world, &walls, 5);
+    let mut other = common::world();
+    other.restore(&copy);
+    assert_eq!(hashes(&mut other, &walls, 5), expected);
+}

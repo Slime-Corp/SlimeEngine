@@ -68,9 +68,19 @@ impl Contact {
         }
     }
 
-    /// What orders the contacts, and names one.
-    pub fn pair(&self) -> (u32, u32) {
-        (self.body, self.other)
+    /// What orders the contacts, and names one: the body, then the other. One number, which sorts faster than two.
+    pub fn pair(&self) -> u64 {
+        Self::pair_of(self.body, self.other)
+    }
+
+    /// The [`pair`](Self::pair) of these two.
+    pub fn pair_of(body: u32, other: u32) -> u64 {
+        u64::from(body) << 32 | u64::from(other)
+    }
+
+    /// The contact of this [`pair`](Self::pair), of two boxes that have not touched yet.
+    pub fn of_pair(pair: u64) -> Self {
+        Self::new((pair >> 32) as u32, pair as u32)
     }
 
     /// The wall's rank, if the other is one.

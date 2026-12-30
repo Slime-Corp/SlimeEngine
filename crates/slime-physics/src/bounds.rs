@@ -76,66 +76,101 @@ struct Node {
 }
 
 /// Boxes in a tree of halves: what overlaps a box is found without looking at them all.
+///
+/// They are put in the order of a curve that goes through all of space, on which what is near is most often near too (G. M. Morton, "A
+/// Computer Oriented Geodetic Data Base", 1966; for a tree of boxes, C. Lauterbach and others, "Fast BVH Construction on GPUs", 2009), and
+/// each node holds half of its parent's: one sort in all, where to look for the best cut of each node takes several times as long.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tree {
     nodes: Vec<Node>,
     /// The index and the bounds of each box, leaf after leaf.
     items: Vec<(u32, Bounds)>,
+    /// Where each box is on the curve, then its index in the last 32 bits: one number, which sorts faster than two.
+    order: Vec<u128>,
+}
+
+/// How many parts the curve cuts each axis in: as many as three times fit in a `u64`.
+const PARTS: f64 = (1 << 21) as f64;
+
+/// The bits of a number below 2²¹, each followed by two zeros.
+fn spread(number: u64) -> u64 {
+    let mut bits = number;
+    for (shift, mask) in [
+        (32, 0x001f_0000_0000_ffff),
+        (16, 0x001f_0000_ff00_00ff),
+        (8, 0x100f_00f0_0f00_f00f),
+        (4, 0x10c3_0c30_c30c_30c3),
+        (2, 0x1249_2492_4924_9249),
+    ] {
+        bits = (bits | bits << shift) & mask;
+    }
+    bits
 }
 
 impl Tree {
     /// Holds these boxes in the place of what it held.
-    pub fn build(&mut self, boxes: impl Iterator<Item = Bounds>) {
-        self.nodes.clear();
-        self.items.clear();
-        self.items.extend(
-            boxes
-                .enumerate()
-                .map(|(index, bounds)| (index as u32, bounds)),
-        );
-        if !self.items.is_empty() {
-            self.split(0, self.items.len());
-        }
-    }
-
-    /// Adds the node of the items from `start` to `end`, and those below it. Each level halves the items: its depth is that of their
-    /// count's logarithm.
-    fn split(&mut self, start: usize, end: usize) {
-        let items = &mut self.items[start..end];
-        let mut bounds = Bounds::EMPTY;
+    pub fn build(&mut self, boxes: &[Bounds]) {
         let mut middles = Bounds::EMPTY;
-        for (_, item) in items.iter() {
-            bounds = bounds.union(*item);
-            let middle = item.middle();
+        for bounds in boxes {
+            let middle = bounds.middle();
             middles = middles.union(Bounds {
                 min: middle,
                 max: middle,
             });
         }
+        // One scale for the three axes, along which boxes are as large. All in one place, any order is as good.
+        let widest = (middles.max - middles.min).max_element();
+        let scale = if widest > 0.0 {
+            (PARTS - 1.0) / widest
+        } else {
+            0.0
+        };
+        self.order.clear();
+        self.order
+            .extend(boxes.iter().zip(0..).map(|(bounds, index)| {
+                // Cut to a whole number, and what is no number to 0, by `as`.
+                let [x, y, z] = ((bounds.middle() - middles.min) * scale)
+                    .to_array()
+                    .map(|along| spread(along as u64));
+                u128::from(x | y << 1 | z << 2) << 32 | index
+            }));
+        self.order.sort_unstable();
+        self.items.clear();
+        let ordered = self.order.iter();
+        self.items
+            .extend(ordered.map(|&place| (place as u32, boxes[place as u32 as usize])));
+        self.nodes.clear();
+        if !self.items.is_empty() {
+            self.split(0, self.items.len());
+        }
+    }
+
+    /// Adds the node of the items from `start` to `end`, and those below it, and gives its bounds. Each level halves the items: its depth is
+    /// that of their count's logarithm.
+    fn split(&mut self, start: usize, end: usize) -> Bounds {
         let node = self.nodes.len();
-        if items.len() <= LEAF {
+        let count = end - start;
+        if count <= LEAF {
+            let items = self.items[start..end].iter();
+            let bounds = items.fold(Bounds::EMPTY, |all, (_, item)| all.union(*item));
             self.nodes.push(Node {
                 bounds,
                 next: start as u32,
-                count: items.len() as u32,
+                count: count as u32,
             });
-            return;
+            return bounds;
         }
-        let axis = (middles.max - middles.min).max_position();
-        let half = items.len() / 2;
-        // By the index where two are level: one order whatever the sort does.
-        items.select_nth_unstable_by(half, |(i, a), (j, b)| {
-            let along = a.middle()[axis].total_cmp(&b.middle()[axis]);
-            along.then(i.cmp(j))
-        });
         self.nodes.push(Node {
-            bounds,
+            bounds: Bounds::EMPTY,
             next: 0,
             count: 0,
         });
-        self.split(start, start + half);
+        let half = start + count / 2;
+        let first = self.split(start, half);
         self.nodes[node].next = self.nodes.len() as u32;
-        self.split(start + half, end);
+        let bounds = first.union(self.split(half, end));
+        self.nodes[node].bounds = bounds;
+        bounds
     }
 
     /// Calls `found` with the index of each box that overlaps `bounds`.
@@ -194,7 +229,7 @@ mod tests {
         for count in [0, 1, 4, 5, 9, 700] {
             let boxes = scattered(count);
             let mut tree = Tree::default();
-            tree.build(boxes.iter().copied());
+            tree.build(&boxes);
             for asked in scattered(50).iter().chain(&[Bounds::EMPTY]) {
                 let mut found = Vec::new();
                 tree.overlapping(asked, |index| found.push(index));
@@ -214,7 +249,7 @@ mod tests {
             min: DVec3::ZERO,
             max: DVec3::ONE,
         };
-        tree.build(std::iter::repeat_n(one, 1000));
+        tree.build(&[one; 1000]);
         let mut found = 0;
         tree.overlapping(&one, |_| found += 1);
         assert_eq!(found, 1000);
