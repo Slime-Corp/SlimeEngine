@@ -61,8 +61,8 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **wgpu, until each system's backend equals it:** the same tests and images pass on both, and time, memory and start are at least as good, on a graphics card. Windows keeps wgpu until Direct3D 12 has been judged on one: WARP tells neither speed nor a driver's faults.
 - **No message from the validation layers,** in every test: Vulkan's with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen; Direct3D 12's debug layer with
   its checks on the GPU. A test makes such a fault on purpose.
-- **The order of threads, lifetimes, states and memory are tested without a driver,** by random sequences: a run on lavapipe seldom meets the bad ones.
-- **What no test here sees is said** in the release notes: cards of NVIDIA and Intel (owner: none is rented).
+- **The order of threads, lifetimes, states and memory are tested without a driver,** by random sequences.
+- **What no test here sees is said** in the release notes: cards of NVIDIA and Intel (owner: none is rented), and all others not run.
 - **wgpu then stays as a reference in a workspace apart,** by the last commit of the engine that drew with it.
 
 ## See also

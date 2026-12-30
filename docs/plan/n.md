@@ -10,7 +10,7 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 
 ## Decided by the owner on 2026-12-31
 
-- **Windows 11 alone,** [from its version 24H2](../rules/engine/platforms.md#not-built-yet): GitHub's `windows-2025`, on the same base, has all that is asked without the Agility SDK, read by the framing's trial.
+- **[Windows 11 alone](../rules/engine/platforms.md#not-built-yet).** In practice from its version 24H2, which the virtual machine of N11 needs too: GitHub's `windows-2025`, on the same base, has all that is asked without the Agility SDK.
 - **Judged on the owner's machines alone:** the PC on Linux and the Steam Deck, for N10; the PC's AMD card on Windows, in the virtual machine that the owner starts, for N11 and N14. No machine is rented: NVIDIA's cards and Intel's stay untried, and the release notes say so.
 - **`unsafe` in `slime-gfx`,** [in its backends alone](../rules/engine/lints.md#unsafe).
 
