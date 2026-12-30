@@ -586,11 +586,15 @@ if runs windowed; then
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example world -- --assets "$cooked/first" --frames 120 ||
         { cat "$runtime/yuna_check.log"; exit 1; }
-    # Once more, losing its GPU device: it must draw the whole world again with a new one, or it fails.
+    # Once more, losing its GPU device at the first of these frames: it must draw the whole world again
+    # with a new one, or it fails, and let game time go on, which floats the ring.
     # And the example that shows a world in a few lines.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        timeout -k 10 120 cargo run --locked --example world -- --assets "$cooked/first" --frames 20 --lose-device-at 10 ||
+        timeout -k 10 120 cargo run --locked --example world -- --assets "$cooked/first" --frames 20 --lose-device-at 1 2>&1 |
+        tee "$runtime/lost.log" ||
         { cat "$runtime/yuna_check.log"; exit 1; }
+    grep -q "ring_lowest=0" "$runtime/lost.log" ||
+        { echo "game time did not go on after the lost GPU device"; exit 1; }
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example overlook -- "$cooked/first" 60 ||
         { cat "$runtime/yuna_check.log"; exit 1; }

@@ -16,7 +16,7 @@ use slime_render::{AntiAliasing, Camera, Sky, Viewport};
 use slime_world::{Entity, Hidden, Meshes, PersistentId, SceneLibrary, World};
 
 use crate::show::{Picture, Seen};
-use crate::stage::Stage;
+use crate::stage::{LOSE_IN_OPEN, Stage};
 
 const SIZE: u32 = 128;
 const HOW_TO_COOK: &str = "cook them with the cooker";
@@ -195,7 +195,14 @@ fn a_lost_device_leaves_the_world_as_it_was_shown() {
     let handles = |stage: &Stage| stage.drawing().expect("open").cache().report().handles;
     let [now, soon, _] = handles(&played.stage);
     assert!(now > 0 && soon > 0, "the first meshes, then the rest");
-    // The new device lost before anything is shown: the next one still knows what was hidden.
+    // Lost before anything is shown, then another while the stage opens with it: the next one still
+    // knows what was hidden.
+    let mut played = played.lose();
+    LOSE_IN_OPEN.set(true);
+    let (gpu, format) = (played.gpu.clone(), TextureFormat::Rgba8UnormSrgb);
+    let opened = played.stage.open(&gpu, format, &world, Vec::new());
+    opened.expect_err("the device is lost");
+    drop(gpu);
     let mut played = played.lose();
     played.reopen(&world, Vec::new());
     played

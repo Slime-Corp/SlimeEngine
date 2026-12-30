@@ -21,8 +21,8 @@ pub struct WorldOptions {
     /// (`docs/rules/engine/hot-reload.md`). The game's rules follow the scenes that change
     /// themselves.
     pub watch: bool,
-    /// The number of frames after which the run stops, counted from the first that draws the world
-    /// whole ([`Stage::whole`]), for the checks that run a program for a while; the run fails if none
+    /// The number of frames after which the run stops, counted once the world is drawn whole
+    /// ([`Stage::whole`]), those while it loads again after a lost device left out, for the checks that run a program for a while; the run fails if none
     /// did.
     /// [`AppConfig::frame_limit`](slime_app::AppConfig::frame_limit) counts every frame.
     pub frame_limit: Option<u64>,
@@ -40,6 +40,9 @@ pub struct WorldOptions {
 /// nothing while the game is paused and nothing asks for a frame, unless what the game shows moves
 /// then ([`Show::moves_while_paused`]); and answers tools: the views, their settings, the reports
 /// `assets` and `views`, and what is drawn at a pixel.
+///
+/// The hold on game time ([`Context::hold`]) is the presentation's: it sets it as the world starts to
+/// load and lets it go once the world is drawn whole, one that the game set included.
 pub struct WorldPresentation<S> {
     show: S,
     stage: Stage,

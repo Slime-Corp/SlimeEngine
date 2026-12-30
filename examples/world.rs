@@ -67,8 +67,8 @@
 //! `assets` beside the program if it holds a manifest, as where CI ships it, and
 //! `target/cooked/examples` otherwise.
 //!
-//! `--frames <count>` closes it after that many frames, counted from the first that drew the whole
-//! world, every mesh loaded, and the run fails if none did; with `--headless`, after that many frames.
+//! `--frames <count>` closes it after that many frames, counted once the whole world is drawn, every
+//! mesh loaded, and the run fails if none was; with `--headless`, after that many frames.
 //!
 //! `--lose-device-at <frame>` loses the GPU device after that many of these frames, to see it go on.
 //!

@@ -95,6 +95,12 @@ enum Hidden {
     Loading(Vec<AssetHandle>),
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Whether the next stage that opens loses its device half-way, as a driver may.
+    pub(crate) static LOSE_IN_OPEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 impl fmt::Debug for Stage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Stage")
@@ -239,6 +245,10 @@ impl Stage {
         first: Vec<AssetId>,
     ) -> Result<(), AppError> {
         let renderer = Renderer::new(gpu, format)?;
+        #[cfg(test)]
+        if LOSE_IN_OPEN.take() {
+            gpu.lose();
+        }
         let requests = self.requests.take();
         self.whole = false;
         if requests.is_some() {
