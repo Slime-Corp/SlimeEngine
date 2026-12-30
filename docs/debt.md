@@ -365,7 +365,7 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Three AMD GPUs and two CPU drivers have run the engine.**
   The image tests' tolerances (ADR-0030), the measurements up to 2026-12-14 and the samples' looks come from an RX 6900 XT (RADV on Linux, AMD's driver on Windows), lavapipe and WARP; the owner's machine is an RX 9070 XT since 2026-12-18, beside a Ryzen 7 7800X3D's own.
   NVIDIA's and Intel's GPUs are untried, and stay so for now, the owner having no other machine (ADR-0097).
-  A GPU rented in the cloud, a Steam Deck, or contributors would end it.
+  The Steam Deck is measured at [N10](plan/n.md#the-steps); the owner rents no GPU for that work (2026-12-31), so contributors would end the rest.
   The ratios that scale the hardware tiers' budgets to the RX 6900 XT are estimates from public benchmarks until the tiers' machines are measured ([ADR-0114](adr/0114-hardware-tiers-and-the-gpus-limits.md)).
   The owner's GPU also draws the owner's desktop, whose work moves its figures ([`benches/README.md`](../benches/README.md#reading-the-figures)).
 - **The scenes' passes take an RX 9070 XT 1.4 to 2.7 times what they took the RX 6900 XT, multisampling most of it** ([its measure](measurements.md#calibration-rx-9070-xt-and-ryzen-7-7800x3d), [ADR-0060](adr/0060-resolving-the-samples-weighed-by-their-brightness.md)).
