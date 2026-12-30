@@ -79,7 +79,7 @@ struct Node {
 ///
 /// They are put in the order of a curve that goes through all of space, on which what is near is most often near too (G. M. Morton, "A
 /// Computer Oriented Geodetic Data Base", 1966; for a tree of boxes, C. Lauterbach and others, "Fast BVH Construction on GPUs", 2009), and
-/// each node holds half of its parent's: one sort in all, where to look for the best cut of each node takes several times as long.
+/// each node holds half of its parent's: one sort, or a few where one box is very far from the others, where to look for the best cut of each node takes several times as long.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tree {
     nodes: Vec<Node>,

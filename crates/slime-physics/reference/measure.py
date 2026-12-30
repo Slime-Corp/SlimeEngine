@@ -84,7 +84,7 @@ def main():
     for _ in range(rounds):
         for scene in scenes:
             for build, library, threads, cores in RUNS:
-                # Jolt's other builds, and more threads than the engine's lowest machine has, on one scene: they tell the same on the others.
+                # Jolt's other builds, and more threads than the engine's lowest machine has, on one scene alone, to keep the whole short.
                 if scene != "large" and (build != "double" or threads == 16):
                     continue
                 program = HERE / f"target/{build}/release/slime-physics-reference"

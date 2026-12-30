@@ -2,7 +2,7 @@
 # Builds Jolt, its source taken through Nix, for the program beside this script:
 #   double  positions in double precision and the same bits on every machine, as slime-physics
 #   single  positions in single precision, the same bits on every machine
-#   usual   positions in single precision, as Jolt is built unless told otherwise: the bits follow the machine
+#   usual   positions in single precision, as Jolt is built unless told otherwise, but for what is said below: the bits follow the machine
 # Usage, with CMake and a C++ compiler: build-jolt.sh [double|single|usual ...]
 set -euo pipefail
 cd "$(dirname "$0")"

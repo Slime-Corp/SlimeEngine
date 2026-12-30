@@ -912,7 +912,8 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **More heaps fall than in Jolt.** Of 3,200 loose heaps of five crates born apart and dropped, over eight draws, 10 have lost a crate after 10 s, 1 in Jolt 5.7.0
   (`slime-physics-reference standing`). Followed at step 5, with the pile that rocks as it is made.
 - **Eight threads give 3.9 times one, where Jolt has 4.4,** and one great heap 3.7 for 4.5 ([measured](measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d)): the solver, cut in over a hundred
-  stages, gains least. On a loaded machine, a thread that the system takes away holds the others: steps of 7 to 10 ms were seen, longer than Jolt's. Followed at step 4.
+  stages, gains least. `World::step` takes every thread, two a core, on which the worst steps are longer than on one a core.
+  On a loaded machine, a thread that the system takes away holds the others: steps of 7 to 20 ms were seen, longer than Jolt's. Followed at step 4.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 

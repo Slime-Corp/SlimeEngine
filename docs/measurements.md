@@ -7485,7 +7485,7 @@ How to read it:
   had put its walls through its heaps, by mistake: here they stand between.
 - 4 threads are held to 4 cores, 6 to 6; 8 have the processor's 8 cores, 16 its 16 threads.
 - *Double* holds positions as `slime-physics` does and gives the same bits on every machine; *single* gives the same bits too; *usual* is Jolt as it is built unless told
-  otherwise: single precision, bits that follow the machine, and the instruction FMA, which the two others do without and `slime-physics` uses.
+  otherwise, but for the optimisation across files, off in the three: single precision, bits that follow the machine, and the instruction FMA, which the two others do without and `slime-physics` uses.
 - Neither copy holds what never moves.
 - A limit is given for a Ryzen 7 5800X: 1.1 ms, physics' half of a large step, are 663 µs here, by the trial's ratio of 1.66, the sternest of the calibration's.
 
@@ -7531,10 +7531,13 @@ What it says:
 
 - **The budget's three counts pass once settled,** at worst: 900 in motion on four cores take 50 % of the 663 µs, 1,500 on eight threads 63 %, 2,000 on eight threads 80 %. The first two pass as they are made too;
   2,000 made at once are over by 3 % at worst. On four cores, which no tier asks, 2,000 are over at worst by 3 % settled and 27 % made. A single heap of 2,000 is over at worst on every count of threads.
-- **1,000 loose bodies pass on every core,** 416 µs at worst for 480, where both libraries of the trial were over.
-- **Settled, a step takes a fifth less than Jolt's on one to six cores,** and a tenth less on eight threads, at the same precision and with the same bits everywhere. Beside Jolt as it is usually built, 10 to 15 % less, then 2 %.
-- **Jolt gains more from many threads:** 4.4 times on eight, 3.9 here. On eight threads its worst steps are shorter, and so are its usual ones where fewer bodies move or heaps are made; at sixteen the two are level, Jolt better
-  at worst. In a single great heap it is ahead from six cores on. With 900 or 1,000 bodies, eight threads give nothing over six here.
+- **On sixteen threads, which `World::step` takes on this processor, the worst steps are longer than on eight:** 618 µs settled, within the limit, and 948 made, over by 43 %. `World::step_on` asks for eight.
+- **1,000 loose bodies pass on eight threads,** 416 µs at worst for 480, where both libraries of the trial were over.
+- **The large world, settled, takes a fifth less than in Jolt on one to six cores,** at 900, 1,500 and 2,000 in motion, at the same precision and with the same bits everywhere. On eight threads it takes a tenth less at 1,500 and
+  2,000, as much at 900. Beside Jolt as it is usually built, 2,000 take 10 to 15 % less on one and four, and 2 % less on eight.
+- **The single heap is near Jolt's on one thread and four cores,** 4 and 10 % less, settled, and behind from six: 17 % more on eight threads, 44 % more as it is made. Twenty boxes on a floor take 12 % more on one thread.
+- **Jolt gains more from many threads:** on eight, 4.4 times for the large world, 3.9 here. There its worst steps are shorter in the large world and in the heap, and its usual ones as heaps are made. On sixteen the two are level
+  once settled, and Jolt ahead as heaps are made. With 900 or 1,000 bodies, eight threads give nothing over six here.
 - **A copy takes 11 µs, where Jolt's takes 375,** and is put back in 15 µs, for 500.
 - **Bodies in the air** cost 9 % more than Jolt's on one thread, and a third less on eight.
 - **Heaps that lose a box within 10 s,** of 3,200: 10 here, 1 with Jolt.
