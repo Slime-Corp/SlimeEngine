@@ -81,7 +81,9 @@ Measured from [Stage 10a](../../ROADMAP.md#stage-10a--large-worlds--012).
 
 - **The *creation bench*:** fixed tasks done in the engine and in the rival engine by the same person and agents, the
   quality judged blind. 4 times less waiting for the machine; 2.5 times less human time, whose bias is written beside each
-  figure. ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
+  figure; solo human hours per accepted asset (retakes and integration included) are recorded beside them (owner, 2026-12-30;
+  [solo production](solo-production.md#provenance-status-and-three-tier-checks)).
+  ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md))
 - **The *agent bench*, at each release:** the same tasks given to the same agents in the engine and in its rivals, each with
   its own tools for agents. The goal, provisional: at least the best's success, on fewer tokens. Agents of several providers
   run it, a cheap or local model among them. Before the first run come a command that makes a new game, and cooking that

@@ -13,8 +13,9 @@ shows is made, in the editor, in Blender or elsewhere. It concerns `slime-world`
   Houdini or a terrain generator, reach the engine through files.
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md),
   [ADR-0239](../../adr/0239-content-made-outside-and-maps-in-the-editor.md))
-- **What is beyond the engine stays the games':** people scanned and actors, under contract and with their consent; capture
-  sessions; libraries of assets and sounds, the licence checked for each asset.
+- **What is beyond the engine stays the games':** people scanned and actors, under contract and with their consent; external
+  optical capture studios; and libraries of assets and sounds, the licence checked for each asset. Multi-take solo capture
+  sessions moved into the editor on 2026-12-30 ([solo capture](capture.md), owner).
   ([ADR-0239](../../adr/0239-content-made-outside-and-maps-in-the-editor.md))
 
 ## Not built yet
@@ -54,8 +55,9 @@ At [Stage 10a](../../ROADMAP.md#stage-10a--large-worlds--012).
 
 At Stage 10a too.
 
-- **While a world is made,** graphs of rules generate terrain, rivers, roads, vegetation, villages and buildings. Their
-  result is frozen, then changed by hand. ([ADR-0217](../../adr/0217-worlds-by-density-generated-and-destroyed.md))
+- **While a world is made,** graphs of rules generate terrain, rivers, roads, vegetation, villages, buildings and their
+  interiors (interiors added: owner, 2026-12-30). Their result is frozen, then changed by hand.
+  ([ADR-0217](../../adr/0217-worlds-by-density-generated-and-destroyed.md))
 - **While a game runs,** the GPU adds small details from a seed, the same each time. A game may also generate levels or
   whole worlds from a seed, the same on every machine and in replays; online, the seed is sent, not the data. This runs in
   the background, within the budgets of frames.
@@ -101,6 +103,7 @@ At Stage 10a too.
 
 ## See also
 
-- [Characters](characters.md): who makes them, and how a face or a body is captured
+- [Characters](characters.md) and [solo capture](capture.md): who makes characters, and solo multi-take capture
+- [Solo production](solo-production.md): provenance manifests, editorial status, three-tier checks and what stays outside
 - [Scenes, prefabs and levels of several files](scenes.md): a level's files, and their merge
 - [Assets asked for, loaded, copied and dropped](loading.md): the share of a frame that loads may take

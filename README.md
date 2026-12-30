@@ -7,7 +7,7 @@
 SlimeEngine is a general-purpose, modular game engine written in Rust, its source public. It aims to
 be a complete platform (runtime, asset pipeline, native editor and SDK) for linear narrative
 games first, then open-world games, then large online worlds.
-It is free until a game earns 1 M$, with a royalty above, and made first for a small team helped by AI agents;
+It is free until a game earns 1 M$, with a royalty above, and made first for a solo creator or a small team, helped by AI agents;
 [`docs/ROADMAP.md`](docs/ROADMAP.md#vision) says whom it is for and when it opens.
 
 ## Status

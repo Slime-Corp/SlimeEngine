@@ -11,8 +11,9 @@ design or a change of direction. What each system must reach is on [another page
 
 - **The engine is judged as a whole,** against Unreal, Unity and Godot, and is to be better as a whole, never on one feature
   alone. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
-- **It is made first for a small team helped by AI agents,** making games of the class that large studios make. The tools of large
-  teams come later. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
+- **It is made first for a solo creator or a small team, helped by AI agents (owner, 2026-12-30),** making games of the
+  class that large studios make. Large-team tools come later. Refused: small teams alone, and rewriting Blender inside the
+  engine. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
 - **Until it opens, the owner's games direct it.** A need from outside enters only if it is general. Other uses, as film or
   architecture, are welcome, but no feature enters for them alone.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
@@ -69,9 +70,11 @@ design or a change of direction. What each system must reach is on [another page
 - **Art comes first from libraries under CC0,** as Poly Haven or Kenney, and from scans that the owner takes. What cannot be found
   is commissioned, first for the 2D game sold and one stylised scene of reference. Captured faces are those of volunteers who consented in writing.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
-- **Agents and tools that generate serve where the provenance is clean** ([which models](dependencies.md)): agents assemble scenes
-  and make variations. The assets' credits mark each asset that a model made.
-  ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
+- **The engine is neutral on how a game authors its source assets (owner, 2026-12-30; amends
+  [ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md)):** models in the engine or its official tools keep
+  [strict licence and training-data rules](dependencies.md#fonts-and-learned-models); a game's generative 3D or synthetic
+  voices are judged by the quality bar alone, with an optional AI flag in
+  [provenance manifests](solo-production.md#provenance-status-and-three-tier-checks).
 - **The engine's logo is not under the code's licence:** its author keeps its rights. It may be shown, unchanged, to refer to
   SlimeEngine; it may not be another project's, a fork's included, nor suggest that a project is SlimeEngine or endorsed by it.
   ([ADR-0184](../../adr/0184-the-engines-logo.md))
