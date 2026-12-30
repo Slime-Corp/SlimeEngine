@@ -1,6 +1,7 @@
 //! Where one may walk: what stands in the way ([`Collider`]) and where the ground ends
-//! ([`Bounds`]). The ground is flat; what stands on it may be walked on too, a step of stairs or an
-//! upper floor. Slopes come with the engine's physics, which will take this module's place.
+//! ([`Bounds`]). The ground is flat but where a [`Mound`] raises or hollows it; what stands on it may
+//! be walked on too, a step of stairs or an upper floor. The engine's physics will take this module's
+//! place.
 //!
 //! Places on the ground are x and z in metres: x to the east, z to the south.
 
@@ -54,6 +55,38 @@ pub struct Bounds {
 }
 
 impl Component for Bounds {}
+
+/// A rise of the ground around its entity's origin, or a hollow, that one walks over: an oval turned
+/// with its entity, of its full height in the middle and level with the ground at its rim. Where
+/// several meet, their heights add up. The mesh of the ground is made of the same oval
+/// (`place/wood_plan.py`), and what stands on it is placed at its height.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(name = "open_world::Mound")]
+pub struct Mound {
+    /// From its middle to its rim along the entity's x axis, in metres.
+    #[reflect(range(above = 0.0), unit = "m")]
+    pub half_x: f32,
+    /// From its middle to its rim along the entity's z axis, in metres.
+    #[reflect(range(above = 0.0), unit = "m")]
+    pub half_z: f32,
+    /// How high it rises in its middle, in metres; below zero, how deep it goes.
+    #[reflect(unit = "m")]
+    pub height: f32,
+}
+
+impl Component for Mound {}
+
+impl Mound {
+    /// How much it raises the ground at `offset` from its middle, along its own axes.
+    fn rise(&self, offset: DVec2) -> f64 {
+        let far = DVec2::new(
+            offset.x / f64::from(self.half_x),
+            offset.y / f64::from(self.half_z),
+        );
+        let left = (1.0 - far.length_squared()).max(0.0);
+        f64::from(self.height) * left * left
+    }
+}
 
 /// A [`Collider`] where the world places it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -273,10 +306,23 @@ fn obstacles_that(world: &World, keep: impl Fn(Entity, &Collider) -> bool) -> Ve
     found
 }
 
-/// How high the ground of `world` is, in metres; `None` in a world without [`Bounds`].
-pub(crate) fn height(world: &World) -> Option<f64> {
+/// How high the ground of `world` is at `at`, in metres; `None` in a world without [`Bounds`].
+pub fn ground_height(world: &World, at: DVec2) -> Option<f64> {
     let (entity, _) = world.query::<&Bounds>().next()?;
-    Some(world.global_transform(entity)?.translation.y)
+    let level = world.global_transform(entity)?.translation.y;
+    let mut rises: Vec<f64> = world
+        .query::<&Mound>()
+        .filter_map(|(entity, mound)| {
+            let placed = world.global_transform(entity)?;
+            let axis = placed.rotation * slime_math::Vec3::X;
+            let along = DVec2::new(axis.x.into(), axis.z.into()).normalize_or_zero();
+            let middle = DVec2::new(placed.translation.x, placed.translation.z);
+            Some(mound.rise(within(along, at - middle)))
+        })
+        .collect();
+    // A sum depends on its order, and the world's storage on whether a save was loaded.
+    rises.sort_by(f64::total_cmp);
+    Some(level + rises.iter().sum::<f64>())
 }
 
 /// The nearest place to `at` within the ground of `world`, a circle of `radius` whole; `at` in a
@@ -319,6 +365,63 @@ mod tests {
         half_z: 0.5,
         height: 3.0,
     };
+
+    /// The height of the ground at `at`, of a world whose ground is at 1 m and holds `mounds`.
+    fn height_at(mounds: &[(Transform, Mound)], at: DVec2) -> f64 {
+        let mut world = World::new();
+        let ground = world.spawn();
+        world.insert(ground, Transform::from_translation(DVec3::Y));
+        let (half_x, half_z) = (50.0, 50.0);
+        world.insert(ground, Bounds { half_x, half_z });
+        for &(transform, mound) in mounds {
+            let entity = world.spawn();
+            world.insert(entity, transform);
+            world.insert(entity, mound);
+        }
+        world.update_transforms();
+        ground_height(&world, at).expect("a ground")
+    }
+
+    #[test]
+    fn a_mound_is_highest_in_its_middle_and_level_at_its_rim() {
+        let mound = Mound {
+            half_x: 4.0,
+            half_z: 2.0,
+            height: 0.8,
+        };
+        let mut placed = Transform::from_translation(DVec3::new(10.0, 0.0, 5.0));
+        let middle = DVec2::new(10.0, 5.0);
+        let rise = |placed, x, z| height_at(&[(placed, mound)], middle + DVec2::new(x, z)) - 1.0;
+        for (x, z, expected) in [
+            (0.0, 0.0, 0.8),
+            (2.0, 0.0, 0.45),
+            (0.0, 1.0, 0.45),
+            (4.0, 0.0, 0.0),
+            (0.0, 3.0, 0.0),
+        ] {
+            assert!((rise(placed, x, z) - expected).abs() < 1e-6, "{x}, {z}");
+        }
+        // Turned by an eighth, its long axis goes from the south-west to the north-east.
+        placed.rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
+        let half = 2.0_f64.sqrt();
+        assert!((rise(placed, half, -half) - 0.45).abs() < 1e-6);
+        assert!(rise(placed, half, half).abs() < 1e-6);
+    }
+
+    #[test]
+    fn mounds_and_hollows_add_up() {
+        let mound = |height| Mound {
+            half_x: 4.0,
+            half_z: 4.0,
+            height,
+        };
+        let all = [
+            (Transform::IDENTITY, mound(1.5)),
+            (Transform::IDENTITY, mound(-0.5)),
+        ];
+        assert!((height_at(&all, DVec2::ZERO) - 2.0).abs() < 1e-6);
+        assert!((height_at(&all, DVec2::new(9.0, 0.0)) - 1.0).abs() < 1e-9);
+    }
 
     #[test]
     fn what_is_near_is_what_can_be_met_there() {

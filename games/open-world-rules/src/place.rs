@@ -3,7 +3,7 @@
 use slime_assets::AssetId;
 use slime_world::{Component, Entity, PersistentId, SceneLibrary, World};
 
-use crate::ground::{Bounds, Collider};
+use crate::ground::{Bounds, Collider, Mound};
 use crate::person::{Look, Person};
 use crate::simulation::Notice;
 use crate::station::{self, Cable, Door, Hoist, ShownWhen, Station, Use};
@@ -23,6 +23,7 @@ pub fn register(world: &mut World) {
     world.register::<Door>();
     world.register::<Hoist>();
     world.register::<Look>();
+    world.register::<Mound>();
     world.register::<Notice>();
     world.register::<Person>();
     world.register::<ShownWhen>();
@@ -115,6 +116,15 @@ mod tests {
             world.insert(entity, collider);
             every_leaf_is_set_and_read_back::<Collider>(&mut world, entity);
         }
+        world.insert(
+            entity,
+            Mound {
+                half_x: 3.0,
+                half_z: 4.0,
+                height: -0.5,
+            },
+        );
+        every_leaf_is_set_and_read_back::<Mound>(&mut world, entity);
         world.insert(
             entity,
             Hoist {

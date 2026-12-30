@@ -162,7 +162,7 @@ pub(crate) fn walk(world: &mut World, movement: Vec2, seconds: f32) {
         .iter()
         .filter(|floor| floor.push_out(to, radius).is_some())
         .map(Obstacle::top)
-        .chain(ground::height(world))
+        .chain(ground::ground_height(world, to))
         .reduce(f64::max)
         .unwrap_or(feet);
     let seconds_long = f64::from(seconds);
@@ -192,7 +192,7 @@ mod tests {
     use slime_math::{DVec3, Vec3};
 
     use super::*;
-    use crate::ground::{Bounds, Collider};
+    use crate::ground::{Bounds, Collider, Mound};
 
     const STEP: f32 = 1.0 / 60.0;
     const WALKER: Person = Person {
@@ -368,6 +368,42 @@ mod tests {
         }
         let stopped = at(&world, person);
         assert!(stopped.y == 0.0 && stopped.z > -0.9, "{stopped}");
+    }
+
+    #[test]
+    fn a_person_follows_the_slopes_of_a_mound() {
+        let (mut world, person) = world(&[]);
+        let ground = world.spawn();
+        world.insert(ground, Transform::IDENTITY);
+        let (half_x, half_z) = (20.0, 20.0);
+        world.insert(ground, Bounds { half_x, half_z });
+        let mound = world.spawn();
+        world.insert(
+            mound,
+            Transform::from_translation(DVec3::new(0.0, 0.0, -5.0)),
+        );
+        let (half_x, half_z, height) = (4.0, 4.0, 0.8);
+        world.insert(
+            mound,
+            Mound {
+                half_x,
+                half_z,
+                height,
+            },
+        );
+        world.update_transforms();
+        let mut highest = 0.0_f64;
+        for _ in 0..240 {
+            walk(&mut world, FORWARD, STEP);
+            world.update_transforms();
+            let stands = at(&world, person);
+            let under = ground::ground_height(&world, DVec2::new(stands.x, stands.z));
+            assert!((stands.y - under.expect("a ground")).abs() < 1e-6);
+            highest = highest.max(stands.y);
+        }
+        assert!((highest - 0.8).abs() < 0.01, "{highest}");
+        let beyond = at(&world, person);
+        assert!(beyond.y == 0.0 && beyond.z < -9.0, "{beyond}");
     }
 
     #[test]
