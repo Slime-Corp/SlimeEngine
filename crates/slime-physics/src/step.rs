@@ -25,10 +25,11 @@ use crate::wide::LANES;
 /// How far, in metres, a point where two boxes touch may be from where they touched at the last step and be the same one.
 const SAME_POINT: f32 = 0.02;
 
-/// In how many parts a body makes its turn of a step, at least and at most, and between the two how far its axis wanders in each, in
-/// radians.
-const TURN_PARTS: std::ops::RangeInclusive<f64> = 2.0..=32.0;
+/// In how many parts a body makes its turn of a step, at most, and how far its axis wanders in each, in radians. One that wanders less than
+/// `TURN_WHOLE` makes it at once; the others, in two parts at least.
+const TURN_PARTS: f64 = 32.0;
 const TURN_PART: f64 = 0.5;
+const TURN_WHOLE: f64 = 0.05;
 
 /// How many bodies, and how many contacts, a thread takes at once: some microseconds of work. They never follow the count of threads.
 pub(crate) const BODIES: usize = 64;
@@ -547,32 +548,39 @@ impl Turning {
         let inertia = matter.inertia.as_dvec3();
         let momentum = spin * inertia;
         let [x, y, z] = inertia.to_array();
-        // The two axes other than the middle one.
+        // The two axes other than the middle one, each with the turn around it.
+        type Around = fn(f64) -> DQuat;
+        let along_x: (DVec3, Around) = (DVec3::X, DQuat::from_rotation_x);
+        let along_y: (DVec3, Around) = (DVec3::Y, DQuat::from_rotation_y);
+        let along_z: (DVec3, Around) = (DVec3::Z, DQuat::from_rotation_z);
         let (one, other, middle) = if (x - y) * (y - z) >= 0.0 {
-            (DVec3::X, DVec3::Z, y)
+            (along_x, along_z, y)
         } else if (y - x) * (x - z) >= 0.0 {
-            (DVec3::Y, DVec3::Z, x)
+            (along_y, along_z, x)
         } else {
-            (DVec3::X, DVec3::Y, z)
+            (along_x, along_y, z)
         };
         let rate = |axis: DVec3| 1.0 / inertia.dot(axis) - 1.0 / middle;
-        let (rate_one, rate_other) = (rate(one), rate(other));
+        let (rate_one, rate_other) = (rate(one.0), rate(other.0));
         // How fast the axis leaves the middle one. It follows from the momentum, which stays: with a count of parts that changed from step to
         // step, the energy would drift.
         let wandering = momentum.length() * (rate_one * rate_other).abs().sqrt();
-        let parts = (wandering * seconds / TURN_PART)
-            .ceil()
-            .clamp(*TURN_PARTS.start(), *TURN_PARTS.end());
+        let wandering = wandering * seconds;
+        let parts = if wandering <= TURN_WHOLE {
+            1.0
+        } else {
+            (wandering / TURN_PART).ceil().clamp(2.0, TURN_PARTS)
+        };
         let part = seconds / parts;
         let mut own = DQuat::IDENTITY;
         for _ in 0..parts as usize {
-            for (axis, by) in [
+            for ((axis, around), by) in [
                 (one, 0.5 * part * rate_one),
                 (other, part * rate_other),
                 (one, 0.5 * part * rate_one),
             ] {
                 let along = (own.inverse() * momentum).dot(axis);
-                own = own * DQuat::from_scaled_axis(axis * (along * by));
+                own = own * around(along * by);
             }
         }
         Self {
