@@ -3,7 +3,7 @@
 Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backends.md), framed on 2026-12-30, are read first.
 
 - **Goal.** The engine draws the same images by its own code, at least as fast, on Linux and Windows; wgpu is gone.
-- **Why now.** The owner's exception of 2026-12-30 to [the pause](../PLAN.md#in-progress), for this work alone: Stage 9a is built on it, and so is what the place of `games/open-world` gains then. The place itself [does not wait for it](../rules/engine/test-game-open-world.md).
+- **Why now.** The owner brought this work forward on 2026-12-30: Stage 9a is built on it, and so is what the place of `games/open-world` gains then. The place itself [does not wait for it](../rules/engine/test-game-open-world.md).
 - **Not here.** Every feature of Stage 9a: compute, indirect draws, drawing by mesh shaders, tables of materials, rays. HDR output, several windows, several queues. Metal.
 - **What it will not do by itself:** make the place fast. [Its time goes to its pixels and lamps](../debt.md#the-first-test-games-street).
 - **Crates.** `slime-gfx`; `slime-render`'s graph; `slime-app`'s `drawing`; a tool that compiles shaders.
@@ -13,7 +13,7 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 - **[Windows 11 alone](../rules/engine/platforms.md#not-built-yet).** In practice from its version 24H2, which the virtual machine of N11 needs too: GitHub's `windows-2025`, on the same base, has all that is asked without the Agility SDK.
 - **Judged on the owner's machines alone:** the PC on Linux and the Steam Deck, for N10; the PC's AMD card on Windows, in the virtual machine that the owner starts, for N11 and N14. No machine is rented: NVIDIA's cards and Intel's stay untried, and the release notes say so.
 - **`unsafe` in `slime-gfx`,** [in its backends alone](../rules/engine/lints.md#unsafe).
-- **The go to build,** for all the steps below, from now, during [the pause](../PLAN.md#in-progress), beside M7.4. [Their place](../rules/engine/stages.md#the-order-up-to-08) once the pause ends is beside physics.
+- **The go to build,** for all the steps below, from now, beside M7.4. [Their place](../rules/engine/stages.md#the-order-up-to-08) is beside physics.
 - **Vulkan withdrawn on Windows,** and the engine's own shaders kept compiled in the repository.
 
 ## The steps
