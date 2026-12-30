@@ -11,6 +11,8 @@ branch `m7.5a1-boxes-that-pile`.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
+[O1](plan/o1.md), the editor's state cut by owner, is taken since 2026-12-30 on the branch `o1-editor-state`.
+
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
 Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.

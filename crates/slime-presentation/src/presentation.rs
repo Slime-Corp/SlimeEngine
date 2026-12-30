@@ -22,8 +22,8 @@ pub struct WorldOptions {
     /// themselves.
     pub watch: bool,
     /// The number of frames after which the run stops, counted once the world is drawn whole
-    /// ([`Stage::whole`]), those while it loads again after a lost device left out, for the checks that run a program for a while; the run fails if none
-    /// did.
+    /// ([`Stage::whole`]), those while it loads again after a lost device left out, for the checks
+    /// that run a program for a while; the run fails if none did.
     /// [`AppConfig::frame_limit`](slime_app::AppConfig::frame_limit) counts every frame.
     pub frame_limit: Option<u64>,
     /// The frame, counted as those of `frame_limit`, after which the GPU device is lost on purpose, to
