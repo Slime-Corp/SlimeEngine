@@ -355,7 +355,7 @@ if runs lint || [ "$part" = --fast ]; then
     # The engine runs headless: these crates are what a server or a tool without a window builds.
     # Every edge but tests', on every platform and with every feature; the tree is read first, so
     # that a failure of cargo stops the check rather than passing it.
-    data_dependencies=$(cargo tree --locked -p slime-files -p slime-color -p slime-math -p slime-reflect \
+    data_dependencies=$(cargo tree --locked -p slime-files -p slime-color -p slime-math -p slime-physics -p slime-reflect \
         -p slime-serialize -p slime-assets -p slime-world -e normal,build \
         --target all --all-features --prefix none)
     # The simulation's host names no key, whose types are uwui's (ADR-0407): an input is
@@ -404,6 +404,11 @@ if runs headless; then
     cargo test --locked --release -p slime-math
     # Without the vector instructions, as on ARM: numbers one after the other, the same bits.
     RUSTFLAGS="-C target-cpu=x86-64" cargo test --locked -p slime-math --target-dir target/any-x86-64
+
+    step "The engine's physics gives in a release build the bits of a debug one, and holds its piles for a minute (docs/rules/engine/physics.md)"
+    cargo test --locked --release -p slime-physics
+    RUSTFLAGS="-C target-cpu=x86-64" cargo test --locked --release -p slime-physics --test golden \
+        --target-dir target/any-x86-64
 
     step "Source assets (each with a metadata file of its own, ADR-0069)"
     cargo run --locked -p slime-cook -- check examples/assets

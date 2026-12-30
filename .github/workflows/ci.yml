@@ -285,9 +285,9 @@ jobs:
       # Clippy builds nothing that the release build shares; the flags do not change its lints.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      # The bits of the engine's mathematics, which the debug build's tests compare in `windows (tests)`.
-      - name: The engine's mathematics in a release build
-        run: cargo test --locked --release -p slime-math
+      # The bits of the engine's mathematics and physics, which the debug build's tests compare in `windows (tests)`.
+      - name: The engine's mathematics and physics in a release build
+        run: cargo test --locked --release -p slime-math -p slime-physics
       - name: Build the examples and the game for checks by hand
         run: |
           cargo build --locked --release --examples

@@ -884,6 +884,33 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **With `--watch`, after the cooked data is cleaned, a reload that the game refuses leaves it unable to save** ([M6c.7](plan/m6c.7.md), with cooking from the editor).
   `SceneLibrary::reload` forgets the changed scenes before the game accepts them, and the files of the old manifest are gone.
 
+## Physics
+
+What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No game uses it yet; [M7.5a](plan/m7.5a.md)'s steps follow each.
+
+- **A fast body passes through a thin wall.** What touches is looked for once a step, where the step begins: a contact foreseen stops what comes straight at a wall,
+  and nothing holds a body that spins or slips past its edge; near a rim, the 2 mm by which two boxes may pass each other add to it. No test tries it. Followed at step 2.
+- **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
+  that comes fast to a step of more than 2 mm is stopped by it before it is there. Followed at step 2.
+- **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
+  both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
+- **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
+  No game asks for it yet.
+- **Walls are built whole, and one changed makes every body look again for its neighbours** (`Search::update`, `src/near.rs`). A door that moves is not a wall yet, and pushes nothing. Followed at step 1, with shapes changed while running.
+- **The tree of the bodies is built whole as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves. Followed at step 1, on the figures of M7.5a2.
+- **A pile rocks as it is made, and what is heavy sinks in what is light.** Set down face on face, the top of ten crates sways by 2.5 to 4 mm in the first half-second and that of twenty by up to 17 mm; both then
+  come to rest. A crate sinks by 8 mm in all under another a hundred times heavier, by 8 cm under one a thousand times heavier, and leaps by 30 cm once that one is taken off, higher if it is made light in its place. Followed at step 5.
+- **Small boxes do not pile.** The sway and the sinking are the same for every size: ten cubes of 4 cm fall in some seconds, those of 6 cm stand, at 60 steps a second. Shorter steps help. Followed at step 5.
+- **What gives all back may gain energy:** a cube with a restitution of 1, alone in a closed room, has up to one and a half times its energy after a minute, and less than it had later. No game asks for it yet. Followed at step 5.
+- **A bounce shorter than a sub-step gives nothing back,** under a pull a hundred times the Earth's or more with steps of 10 ms, and a long step gives back less: 5 % less height at 0.1 s, 0.3 % at a sixtieth.
+  A blow is sent back once a step (`Batch::end_bounce`). Followed at step 2.
+- **A bar hundreds of metres long and a few millimetres thick never rests,** and enters the floor by some of its thickness: 500 m by 10 by 1 mm, by half-sizes. Lengths up to fifty times the thickness are tested. Followed at step 5.
+- **A box with three unlike sides gains energy past some 30 radians a step,** 2,000 rad/s at a sixtieth. No game asks for it yet.
+- **A hundred crates put at one place are thrown apart at 100 m/s,** each contact opening at 3 m/s at most, and through a floor of a metre. Followed at step 5.
+- **On a wall two kilometres thick, a pile moves by up to 2 mm in a minute:** the way to the wall's centre is an `f32`. Followed at step 1, with grounds.
+- **Bodies that touch while they fall together go down a little faster than calculation says,** by 1 cm in the first second: the pull is added sub-step by sub-step.
+- **Its time is not measured.** Read on a loaded machine, a step of ten piled crates took some 15 µs. Followed at M7.5a2.
+
 ## Left by the review of the architecture before M6d.10
 
 A review of 2026-11-16 read the code against what contributors, a change and a failure ask of it; it built and ran nothing, and its counts come from searches.

@@ -1,29 +1,58 @@
 # Physics
 
-Concerns: `docs/minutes-of-play.md`, `games/hunnawood`
+Concerns: `crates/slime-physics`, `docs/minutes-of-play.md`, `games/hunnawood`
 
-How bodies will fall, collide and carry each other: the engine's own library, `slime-physics`, what judges it, and what a
-game may ask. Nothing of it is built: today a game works out its own collisions. It is written in [five steps](../../plan/m7.5a.md),
-M7.5a, and enters games with [M7.8](../../plan/m7.8.md).
+How bodies fall, collide and carry each other: the engine's own library, [`slime-physics`](../../../crates/slime-physics/README.md), what
+judges it, and what a game may ask. It is written in [five steps](../../plan/m7.5a.md), M7.5a, and enters games with
+[M7.8](../../plan/m7.8.md): until then a game works out its own collisions.
+
+## The library
+
+- **The engine writes it (owner, 2026-12-29),** for every game, 2D ones included. Refused: Jolt, a library in C++
+  chosen on 2026-12-25 ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md)), which was recommended again,
+  its large step to be measured once more; and Jolt first, ours later, since cars, walkers and blows would then be tuned twice.
+- **It stands on the engine's mathematics and its [pool of tasks](tasks.md) alone:** it knows neither the world, nor the
+  renderer. A server and a test run it.
+- **Others' code may be read, and is not copied.** Jolt and Box3D are under the MIT licence: a method learnt there is named in a comment; a line
+  copied would keep its licence.
+
+## The same bits, put back too
+
+- **A step gives [the same bits on every system](tasks.md#the-same-bits-on-every-system)** and in every build.
+  Checked by `tests/golden.rs`.
+- **A world is a state and a scratch.** The state is all that the next step depends on, what holds the contacts included; a copy takes it
+  whole. No step reads what another left in the scratch. A field forgotten by the copy or by the hash does not compile;
+  one put in the scratch by mistake fails `tests/copies.rs`.
+- **Contacts are taken in the order of their bodies' slots,** the places that last as long as a body, never in that of a tree. Each point keeps its place
+  from one step to the next: a pile whose points change order shakes.
+- **No file holds a state.** ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
+
+## Where bodies are
+
+- **Positions are in double precision, on a grid of 2⁻¹⁹ m, some 2 µm.** The difference of two is then exact, and a heap falls to the same
+  bits 100 km away. What the grid leaves of a move is kept for the next, or a slow body would never leave its place. Refused:
+  positions left free, whose roundings differ from place to place.
+- **Walls are apart from worlds,** given to each step: several worlds share them, held once, and a copy leaves them out.
+- **A contact holds its own idea of the masses that it parts:** a time of a body's own will change them there. A "down" of its own will replace
+  the world's in `src/step.rs` and `src/near.rs`, which take for granted that two bodies are pulled alike.
+
+## What holds a pile
+
+- **Contacts are damped springs, solved once in each of eight sub-steps.** The loss that this gives to pushes is what stills a pile. Refused, each tried:
+  hard contacts, under which a pile of five never rests; four sub-steps of two passes, which cost as much and shake sooner; contacts taken one way
+  then the other, which throws a pile down.
+- **A pile sinks a little for it:** 0.04 mm for each crate borne, twice that between two crates; the top of ten goes down by 3.9 mm.
+- **Friction goes back slowly to what it usually is,** or a pile sways for minutes; faster, a crate creeps down slopes.
+- **A blow is given back at the speed foreseen for the whole contact,** never corner by corner, which would turn a crate that lands almost flat.
+
+- **A body turns by steps that keep its energy,** touched or not, and its momentum when nothing touches it (`Turning`, `src/step.rs`). Refused: one spin for the whole step, which threw long beams away. Checked by `tests/long.rs`.
+- **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor, [nearly always](../../debt.md#physics).
 
 ## Not built yet
 
-### The library
-
-- **The engine writes it, from now on (owner, 2026-12-29),** for every game, 2D ones included. Refused: Jolt, a library in C++
-  chosen on 2026-12-25 ([ADR-0369](../../adr/0369-jolt-for-physics-behind-the-engines-own-layer.md)), which was recommended again,
-  its large step to be measured once more; and Jolt first, ours later, since cars, walkers and blows would then be tuned twice.
-- **`slime-physics` holds it,** on the engine's mathematics and its [pool of tasks](tasks.md) alone: it knows neither the world, nor the
-  renderer. A server and a test run it.
-- **Positions are in double precision, and [the bits the same on every system](tasks.md#the-same-bits-on-every-system),** on one
-  thread as on sixteen. [One floor of processor](tiers.md#the-processor) on `x86-64`.
-  ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
-- **Its state can be copied, put back and run on to the same bits,** contacts included. No file holds that state.
-  ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **What no library tried can do is designed in from the first step:** a time and a "down" of a body's own, blows between bodies of
-  unlike times, walls shared with a second world and held once.
-- **Others' code may be read, and is not copied.** Jolt and Box3D are under the MIT licence: a method learnt there is named in a comment; a line
-  copied would keep its licence.
+  unlike times.
+- **The same bits on one thread as on sixteen,** with [M7.5a2](../../plan/m7.5a.md). One thread alone today.
 
 ### What judges it
 
