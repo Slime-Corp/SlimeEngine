@@ -95,7 +95,9 @@ changes. In `slime-editor` (`play.rs`, `session.rs`).
 - **Keep a value:** a value read in the running game made a step of the level, at
   [M6c.5f](../../plan/m6c.5f.md). ([ADR-0155](../../adr/0155-the-editors-design.md))
 - **Rewinding,** in development builds, at [M7.6](../../plan/m7.6.md): the last seconds are kept; a
-  person or an agent goes back, steps frame by frame, reads each value at each instant, then plays on.
+  person or an agent goes back, steps frame by frame, reads each value at each instant, then plays on. Stages 7–8 add live
+  parameter replay and a one-button repro bundle (owner, 2026-12-30;
+  [solo production](solo-production.md#game-feel-repro-capture-saves-post-launch-and-official-modules)).
   ([ADR-0209](../../adr/0209-platforms-the-editor-and-agents.md))
 - **Play on a device,** at [Stage 9b](../../ROADMAP.md#stage-9b--content-production--011): in one action, the editor builds the
   game for a paired device, sends it, starts it and keeps driving it.

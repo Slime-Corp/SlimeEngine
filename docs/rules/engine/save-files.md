@@ -87,7 +87,9 @@ No game on the engine has had its first release.
 - **An update of a game never breaks what its players made:** saves; characters and other creations; the story's
   choices; a car's settings; key bindings; ghosts and races kept, which hold poses. They are converted for ever; cooked
   data is made again. ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
-- **A game keeps a fixture of each version shipped,** and CI loads them all.
+- **A game keeps a fixture of each version shipped,** and CI loads them all. From Stage 9b, part 1, CI also checks
+  persisted reflected schemas and fails when a layout changes without a version bump and migration fixture (owner,
+  2026-12-30; [solo production](solo-production.md#game-feel-repro-capture-saves-post-launch-and-official-modules)).
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 - **A change of the engine that would break a shipped game's saves** comes with the upgrade that brings them forward,
   even before the engine's 1.0. ([ADR-0100](../../adr/0100-updates-of-shipped-games.md))

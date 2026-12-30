@@ -105,6 +105,9 @@ its program, turns one into the other; `slime-assets` reads what it writes.
 - **A game's [screens in files](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/screens.md),** KDL too, are read by the cooker from uwui's second stage.
   ([ADR-0225](../../adr/0225-layouts-written-in-kdl-reached-from-code-by-their-names.md),
   [ADR-0357](../../adr/0357-screens-written-in-rust-in-files-for-games-interfaces-from-uwuis-second-stage.md))
+- **Clip loudness normalisation and game-configured incremental technical checks** extend the cooker (Stages 7 and 9b,
+  owner, 2026-12-30); provenance manifests and editorial status stay outside `<file>.meta` ([solo
+  production](solo-production.md#provenance-status-and-three-tier-checks)).
 
 ## See also
 

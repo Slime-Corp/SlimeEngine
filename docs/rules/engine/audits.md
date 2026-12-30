@@ -98,8 +98,10 @@ or closes one of them.
 - **The release's checklist** joins [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#releasing), "Releasing", with the release of
   0.7, [M6c.9](../../plan/m6c.9.md). Until then it stands above alone.
   ([ADR-0177](../../adr/0177-audits-and-releases.md))
-- **Packages signed and built reproducibly** come at [Stage 11](../../ROADMAP.md#stage-11--production-readiness--014-then-10);
-  until then they are debt. ([ADR-0177](../../adr/0177-audits-and-releases.md))
+- **Packages signed and built reproducibly** come at [Stage 11](../../ROADMAP.md#stage-11--production-readiness--014-then-10),
+  beside CLI crash symbolication and deduplication (owner, 2026-12-30;
+  [solo production](solo-production.md#game-feel-repro-capture-saves-post-launch-and-official-modules)); until then they are debt.
+  ([ADR-0177](../../adr/0177-audits-and-releases.md))
 - **After 1.0, the checklist gains** the façade, [the part of the engine's API promised stable](aims.md), checked by a tool, and
   the fixes carried to the previous minor version. ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md))
 

@@ -15,7 +15,7 @@ characters' bodies have [pages of their own](#see-also).
   without seeing an image; and an automatic check, without a window.
   ([ADR-0349](../../adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md))
 - **Its crate brings the format and the check;** the preview and the tools close the stage at the latest. The graph of its domain, as
-  that of materials or of sounds, comes with its stage. Stage 11 keeps the full editors, and their polish.
+  that of materials or of characters' AI, comes with its stage; the procedural sound graph waits for Stage 11 (owner, 2026-12-30). Stage 11 keeps the full editors, and their polish.
   ([ADR-0349](../../adr/0349-each-system-arrives-whole-its-format-its-preview-its-tools-for-agents-and-its-check.md))
 - **A promise is a budget,** checked in CI where it can be. The stage that builds a system measures it; until then, its figure is a
   target. ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
@@ -48,8 +48,10 @@ characters' bodies have [pages of their own](#see-also).
 
 ### Sound, fights, characters
 
-- **Sound is the engine's own, and complete.** Music follows the action, from [M7.11](../../plan/m7.11.md);
-  a graph makes sounds by procedure, which no milestone holds yet. Bridges to FMOD and Wwise are optional crates.
+- **Sound is the engine's own, and complete.** Music follows the action, from [M7.11](../../plan/m7.11.md); loudness
+  normalisation and bus ducking come in Stages 7 and 9b, and the procedural sound graph moves to Stage 11 beside the full
+  sound editor ([solo production](solo-production.md#audio-mix-basics-and-procedural-sound), owner, 2026-12-30). Bridges to
+  FMOD and Wwise are optional crates.
   ([ADR-0208](../../adr/0208-the-engines-promises-and-systems.md))
 - **Each animation has a track of combat,** at Stage 9b: a blow's start, its active frames and its recovery, the zones that hit, when it
   may be cancelled, its stops on impact. The simulation reads it, and replays it the same.
