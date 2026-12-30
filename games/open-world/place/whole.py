@@ -93,7 +93,7 @@ def part(name, path, at):
     x, y, _ = at.translation
     x0, x1, z0, z1 = WOOD
     in_wood = x0 < x < x1 and z0 < -y < z1
-    return "wood" if in_wood or path.startswith("pieces/st_wood_") else "street"
+    return "wood" if in_wood or path.startswith(("pieces/st_wood_", "st_wood_")) else "street"
 
 
 def main():
