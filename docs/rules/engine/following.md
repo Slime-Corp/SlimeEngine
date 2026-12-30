@@ -50,6 +50,10 @@ CI, the editor, `slime-app` or `slime-platform`. How the engine drives uwui, as 
   Pluto is still to change.
 - **It takes the editor, the games and the examples** to uwui as it is then, with the versions of accesskit and rmcp that uwui uses, and
   ends when the editor runs whole on it. [What waits for it](stages.md) is listed with the engine's stages.
+- **AccessKit will be `uwui-accesskit`'s alone,** the owner decided on 2026-12-30; uwui has not merged it yet. That crate will hand on none of AccessKit's types, and speak itself to
+  the systems' screen readers: the engine tells it of each window, opened, given the keyboard, drawn, closed. The port brings this; a fix taken before it on `slime-engine` does not.
+  `accesskit_winit` then goes, and rmcp alone still moves on both sides together. If winit still opens the engine's windows, Windows asks for more: `WM_GETOBJECT`, a screen reader's question to a
+  window, is to be caught in winit's window itself, by `unsafe` code, which [waits for the owner](lints.md#unsafe).
 - **The editor moves panel by panel.** Each panel not yet rewritten is built again as a whole when one signal changes, a count of its
   changes (uwui's `Children::live`).
 - **From uwui's Stage 2 on, which follows the port,** a milestone of the engine does the same at the end of each of uwui's stages: it moves
@@ -67,7 +71,7 @@ Today the engine opens its window [with winit](windows.md), and uwui's desktop h
 - **One platform after the other, Linux first.** Each moves once the layer passes, there, the engine's tests of a window's life and its
   budget of pacing. winit leaves the engine with the last.
 - **On macOS, the engine stays on winit** until after uwui's 1.0: what is left of uwui's layer there, the keyboard first, waits for it.
-- **The clipboard, the input methods and the screen readers come with the layer,** and `slime-platform`'s own go. Until then, the items of
+- **The clipboard and the input methods come with the layer,** and `slime-platform`'s own go. Until then, the items of
   [`debt.md`](../../debt.md) that winit causes wait.
 - **Code of `slime-platform` that moves into uwui** passes under MIT OR Apache-2.0 at that port, [with the owner's go](licence.md).
 
