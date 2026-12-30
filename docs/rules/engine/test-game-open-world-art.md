@@ -14,7 +14,7 @@ How the place of [the test game](test-game-open-world.md) is made, and the bar t
 
 ## Not built yet
 
-- **The street is made again as near to a photograph as can be, its pieces modelled by hand in Blender, not by scripts (owner, 2026-12-30):** [one corner first](../../plan/m7.4.md), then the rest at its level. A piece made so has its `.blend` as its
+- **The street is made again as near to a photograph as can be, its pieces modelled by hand in Blender, not by scripts (owner, 2026-12-30):** [one corner first](../../plan/m7.4.md), then the rest at its level, the whole in one Blender file before any of it enters the engine (owner, 2026-12-31). A piece made so has its `.blend` as its
   source; the scripts keep the others, and the scene files.
 - **A model made so enters the engine in three steps (owner, 2026-12-30):** the owner approves it on sight; a second look, by one who did not make it, says what still lacks realism; the owner chooses what is corrected.
 - **The best studios' work is what it must beat, not what it comes near (owner, 2026-12-30).** The time that takes is no argument against a choice. What is below it is said, and never called better
