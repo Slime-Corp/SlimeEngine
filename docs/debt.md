@@ -908,7 +908,7 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   No component of the engine's refers to an entity yet.
   Followed at [M7.12](plan/m7.12.md), or sooner by the first level whose deletions a person waits for.
 - **A game's own kinds of assets need a cooking program of their own** ([ADR-0351](adr/0351-an-asset-kind-by-its-name-declared-by-its-importer.md)).
-  The program `slime-cook` and the editor, which cooks its data when it is missing (`crates/slime-editor/src/session.rs`), run the engine's importers alone.
+  The program `slime-cook` and the editor, which cooks its data when it is missing (`crates/slime-editor/src/session/opening.rs`), run the engine's importers alone.
   A game that adds an importer calls `slime_cook::Cooker` from a program of its own, and cooks before it opens its editor.
   Of its own cook, the editor tells the error alone, neither the warnings nor the files that no importer reads.
   No game has a kind of its own yet; followed by the first milestone that gives one to a game or to an official module.
@@ -972,7 +972,7 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
 - **Four public functions return their errors as text.**
   `SceneLight::check` in `slime-assets` and three of the editor's window return `Result<_, String>`, against [ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md); a caller cannot tell their cases apart.
   Followed by each milestone that touches one of them; a check once none is left.
-  The editor's three are in [O1](plan/o1.md)'s way.
+  The editor's three draw its window without a window of the system, for the images and the benchmarks: followed by [the editor's port onto uwui](rules/engine/following.md), which rewrites them.
 - **The cooker never removes what no source makes any more.**
   The directory of cooked data grows with every change of a source (`crates/slime-cook/src/cook.rs`).
   Followed at [M7.6](plan/m7.6.md), part 2.
@@ -1021,7 +1021,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **A cache of assets past its budget of textures looks for what to drop at each frame.**
   While what the frame draws holds more than the budget, `AssetCache::keep_within_budgets` lists every mesh's textures again and drops nothing (`crates/slime-render/src/cache.rs`).
   Followed at [M7.6](plan/m7.6.md), part 2.
-- **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
+- **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session/opening.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
   Followed at [M6c.7](plan/m6c.7.md).
 - ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
 - **Emptying a parent, and marking scattered values, cost more than they did** (`World::set_parent`, `World::get_mut`): 22 ns a child where it was 6, 21 ns a light where it was 14 ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).

@@ -106,9 +106,9 @@ editor's other panels come with Stage 6c's next milestones.
 - `run(&Program)`: the editor's program, which a game's editor package calls with the game's level,
   key, cooked data and types, and the `editor` example with the yard's. An application of
   `slime-app` whose simulation is the editor's core and whose presentation is its window, both
-  sharing a value that the core writes and the window reads, the window asking the core through
-  requests that one handler answers, as it answers the development channel's; its frames run on
-  demand (`AppConfig::on_demand`). It opens the level, keeps its journal in the user's data
+  sharing a value each part of which one side changes and the other reads (`src/shared.rs`), the
+  window asking the core through requests that one handler answers, as it answers the development
+  channel's; its frames run on demand (`AppConfig::on_demand`). It opens the level, keeps its journal in the user's data
   directory, one per level's file, held by this program alone, and recovers it as it starts when it
   holds steps that the level's file does not; a journal that it cannot read, play again or write
   stops it, and one of a later version is left as it is. It opens another level by `file.open`,

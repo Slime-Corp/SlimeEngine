@@ -12,7 +12,7 @@ image.
   to stop; its *host*, what runs it, decides what that means. ([ADR-0107](../../adr/0107-the-execution-model.md))
 - **The presentation is what the player sees and hears.** It reads the world and its own state, as the camera's, never the
   simulation's fields: what both need is a component of the world.
-  [The editor's window](editor-program.md#the-window-and-the-core) is the one exception.
+  [The editor's window](editor-state.md) is the one exception.
   ([ADR-0121](../../adr/0121-a-game-as-a-simulation-and-a-presentation.md))
 - **State that a step reads lives in the world,** or in a system registered as state, as physics will be.
   ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
