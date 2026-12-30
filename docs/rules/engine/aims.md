@@ -68,7 +68,8 @@ design or a change of direction. What each system must reach is on [another page
 ## Art and the logo
 
 - **Art comes first from libraries under CC0,** as Poly Haven or Kenney, and from scans that the owner takes. What cannot be found
-  is commissioned, first for the 2D game sold and one stylised scene of reference. Captured faces are those of volunteers who consented in writing.
+  is commissioned, first for the 2D game sold and one stylised scene of reference; the first test game's is
+  [made in Blender](test-game-open-world.md#its-art) (owner, 2026-12-30). Captured faces are those of volunteers who consented in writing.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 - **The engine is neutral on how a game authors its source assets (owner, 2026-12-30; amends
   [ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md)):** models in the engine or its official tools keep
@@ -85,8 +86,8 @@ design or a change of direction. What each system must reach is on [another page
   what the stage in progress needs, and every stage ends with them grown and run.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md),
   [ADR-0346](../../adr/0346-three-games-lead-realistic-in-two-views-stylised-action-2d-a-minute-of-play-for-the-others.md))
-- **`games/open-world` takes *Hunna Wood*'s place** at [M7.4](../../plan/m7.4.md): today's
-  zone and its assets, without the game's identity, story or characters. *Hunna Wood* leaves for a private repository,
+- **`games/open-world` takes *Hunna Wood*'s place** at [M7.4](../../plan/m7.4.md), as [a game of its own](test-game-open-world.md) (owner, 2026-12-30), no longer
+  today's zone under another name. *Hunna Wood* leaves for a private repository,
   under the engine's licence, its assets still under CC0, and resumes when the engine is ready, as a client from outside.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 - **The realistic open world is played in the first and the third person,** changed at any moment, from
