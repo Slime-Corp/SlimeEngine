@@ -1,9 +1,20 @@
-"""New Slime, beyond the street: the blocks that go on, the low city, the elevated highway, downtown. Written in the world's axes: x east, z south.
-The air is painted: what is far keeps a part of its own light and takes the horizon's for the rest, as the real air does. So each layer is made twice, for the day and for the night."""
+"""New Slime, beyond the street: the blocks that go on, the low city on its hills, the interstate in its cut, downtown. Written in the world's axes: x east, z south;
+what is built at 0 stands on the ground of `relief`. The air is painted: what is far keeps a part of its own light and takes the horizon's for the rest, as the real air does. So each layer is made twice, for the day and for the night."""
 
+import relief
 from core import *
 
-AIR = {"day": (7600, 7900, 8300), "night": (0.082, 0.080, 0.098)}
+# What far things fade to: the horizon of the game's sky, `src/light.rs`. The storm has washed the air: half of a
+# thing's own light is left at 6 km.
+AIR = {"day": (8300, 8900, 9600), "night": (0.060, 0.075, 0.12)}
+REACH = 9000
+
+
+def clear_at(far):
+    """How much of its own light a thing keeps through `far` metres of air."""
+    return max(0.05, round(math.exp(-far / REACH), 2))
+
+
 MATERIALS.update(
     {
         "city stone": P(0.44, 0.37, 0.28, r=0.9),
@@ -34,11 +45,48 @@ MATERIALS.update(
 
 
 class City(M):
-    """A mesh whose paints take the air of its layer."""
+    """A mesh whose paints take the air of its layer, and whose things stand on the ground of the town: what is placed or
+    turned rises as one with the ground under its middle, what is laid flat follows the slopes."""
 
     def __init__(self):
         super().__init__()
         self.clear, self.time = 1.0, "day"
+        self.held = 0  # within how many things that stand already
+
+    @contextlib.contextmanager
+    def turned(self, degrees, to=(0, 0, 0)):
+        x, y, z = to
+        lift = 0 if self.held else relief.height(x, -y)
+        self.held += 1
+        with super().turned(degrees, (x, y, z + lift)):
+            yield
+        self.held -= 1
+
+    def standing(self, build, at, *more, **named):
+        with self.turned((0, 0, 0), (at[0], at[1], 0)):
+            build(*more[:1], (0, 0, at[2]), *more[1:], **named)
+
+    def box(self, size, at, paint):
+        self.standing(super().box, at, size, paint)
+
+    def soft(self, size, at, paint, edge=0.03):
+        self.standing(super().soft, at, size, paint, edge)
+
+    def lathe(self, profile, at, paint, sides=20):
+        self.standing(super().lathe, at, profile, paint, sides)
+
+    def cyl(self, r, h, at, paint, top=None, axis="z", sides=16):
+        with self.turned((0, 0, 0), (at[0], at[1], 0)):
+            super().cyl(r, h, (0, 0, at[2]), paint, top, axis, sides)
+
+    def flat(self, x0, x1, y0, y1, z, paint):
+        if self.held:
+            super().flat(x0, x1, y0, y1, z, paint)
+            return
+        nx, ny = max(1, math.ceil((x1 - x0) / 8)), max(1, math.ceil((y1 - y0) / 8))
+        verts = [(x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, z) for j in range(ny + 1) for i in range(nx + 1)]
+        w = nx + 1
+        self.add(verts, [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(ny) for i in range(nx)], paint)
 
     def air(self, paint):
         """The name of `paint` seen through the layer's air."""
@@ -59,6 +107,8 @@ class City(M):
         return name
 
     def add(self, verts, faces, paint):
+        if not self.held:
+            verts = [(v[0], v[1], v[2] + relief.height(v[0], -v[1])) for v in verts]
         super().add(verts, faces, self.air(paint))
 
     def b(self, x, z, w, d, y0, y1, paint):
@@ -406,7 +456,6 @@ def gold_spire(m, x, z, h, w=44, seed=0):
     for k in range(9):
         t = k / 9
         q = w * 0.9 * (1 - t)
-        m.turned
         y = h + k * 5.2
         with m.turned((0, 0, 45), (x, -z, y)):
             for s in (-1, 1):
@@ -530,26 +579,20 @@ def podium_flats(m, x, z, turn, seed, w=52, d=20):
             m.box((1.6, 1.6, 1.1), (-w / 2 + 4 + k * 6, pick.uniform(-4, 4), h), "city white")
 
 
-ROAD = [(-720, 60), (-420, 118), (-220, 152), (-60, 178), (60, 190), (200, 196), (420, 190)]
+def by_interstate(z, x, far):
+    """Whether the interstate passes within `far` metres: nothing grows there."""
+    return abs(z - relief.interstate(x)) < far
 
 
-def by_highway(x, z, far):
-    """Whether the highway passes within `far` metres: nothing grows there."""
-    return any(
-        a <= x <= c and abs(b + (d - b) * (x - a) / (c - a) - z) < far
-        for (a, b), (c, d) in zip(ROAD, ROAD[1:])
-    )
-
-
-def woods(m, x0, x1, z0, z1, count, seed, h=(8, 15)):
+def woods(m, x0, x1, z0, z1, count, seed, h=(15, 26), wide=(5, 10)):
     """Crowns that touch: from afar the town is a forest with towers in it. Each is a dome of a few faces."""
     pick = random.Random(seed)
     for _ in range(count):
         x, z = pick.uniform(x0, x1), pick.uniform(z0, z1)
-        if by_highway(x, z, 24):
+        if by_interstate(z, x, 42) or abs(x) < 9:
             continue
-        r, k = pick.uniform(4.5, 9), pick.uniform(*h)
-        m.clear = max(0.05, round(math.exp(-math.hypot(x, z) / 2300), 2))
+        r, k = pick.uniform(*wide), pick.uniform(*h)
+        m.clear = clear_at(math.hypot(x, z))
         n = 7
         o = pick.uniform(0, 6)
         paint = pick.choice(("oak a", "oak b", "oak c", "plane b", "needle b"))
@@ -644,8 +687,8 @@ def clump(m, x, z, r, h, seed):
         m,
         x,
         z,
-        r * (0.95 if pine else 1.25),
-        h * (1.55 if pine else 1.15),
+        r * (1.2 if pine else 1.75),
+        h * (2.5 if pine else 1.9),
         seed,
         "pine" if pine else "broad",
         230 if far < 130 else 96 if far < 230 else 40 if far < 380 else 27,
@@ -719,7 +762,7 @@ def shops(m, x, z, turn, w, h, d, seed, body=None, sign=None, tone="sign red", l
 
 
 def tank_tower(m, x, z, h=34, word="NEW SLIME"):
-    """The water of a town, on six legs, with its name."""
+    """The water of a mill, on six legs, with its name."""
     for a in (math.tau * k / 6 for k in range(6)):
         m.tube(
             [
@@ -727,12 +770,12 @@ def tank_tower(m, x, z, h=34, word="NEW SLIME"):
                 (x + math.cos(a) * 4.6, -z + math.sin(a) * 4.6, h),
             ],
             0.35,
-            "city white",
+            "hopper grey",
             5,
         )
-    m.cyl(0.8, h, (x, -z, 0), "city white", sides=8)
+    m.cyl(0.8, h, (x, -z, 0), "hopper grey", sides=8)
     m.lathe(
-        [(0.8, -4), (4.4, -2), (6.2, 1.5), (6.2, 6.5), (4.6, 9), (0.4, 10.6)], (x, -z, h), "city white", 22
+        [(0.8, -4), (4.4, -2), (6.2, 1.5), (6.2, 6.5), (4.6, 9), (0.4, 10.6)], (x, -z, h), "hopper grey", 22
     )
     m.tube(
         [
@@ -740,7 +783,7 @@ def tank_tower(m, x, z, h=34, word="NEW SLIME"):
             for a in (math.tau * k / 22 for k in range(23))
         ],
         0.16,
-        "city white",
+        "hopper grey",
         4,
     )
     a = math.atan2(z, x)
@@ -757,25 +800,19 @@ def tank_tower(m, x, z, h=34, word="NEW SLIME"):
     beacon(m, x, z, h + 11.6)
 
 
-def steeple(m, x, z, turn=0):
+def church(m, x, z, turn=0):
+    """A church of a quarter: brick, a short square tower, a spire of shingles."""
     with m.turned((0, 0, turn), (x, -z, 0)):
-        m.box((10, 22, 8), (0, 6, 0), "city white")
-        m.prism([(-5.6, 7.9), (5.6, 7.9), (0, 13)], -5.4, 17.4, "city white", "roof grey")
-        m.box((4.4, 4.4, 15), (0, -6, 0), "city white")
-        m.box((3.4, 3.4, 4), (0, -6, 15), "city white")
-        m.cyl(2.3, 13, (0, -6, 19), "roof grey", 0.05, sides=8)
-        m.box((0.16, 0.16, 1.8), (0, -6, 31.6), "gold")
-        m.box((0.9, 0.16, 0.16), (0, -6, 32.6), "gold")
+        m.box((10, 20, 6.4), (0, 6, 0), "city brick")
+        m.prism([(-5.6, 6.3), (5.6, 6.3), (0, 11)], -4.4, 16.4, "city brick", "shingle c")
+        m.box((3.6, 3.6, 9.4), (0, -5, 0), "city brick")
+        m.box((3.9, 3.9, 0.3), (0, -5, 9.3), "city stone")
+        m.cyl(2.3, 6, (0, -5, 9.6), "shingle c", 0.05, sides=4)
+        m.box((0.14, 0.14, 1.4), (0, -5, 15.3), "city white")
+        m.box((0.8, 0.14, 0.14), (0, -5, 16.0), "city white")
         for s in (-1, 1):
-            m.quad(s * 1.0 - 0.4, s * 1.0 + 0.4, 15.6, 18, -7.75, "city dark")
-
-
-def smoke_stacks(m, x, z):
-    for k in range(3):
-        m.cyl(2.2, 52, (x + k * 9, -z, 0), "city brick", 1.6, sides=14)
-        m.cyl(1.75, 5, (x + k * 9, -z, 46), "city white", 1.68, sides=14)
-        beacon(m, x + k * 9, z, 53)
-    m.b(x + 8, z + 14, 44, 20, 0, 16, "city brick")
+            for k in range(4):
+                m.box((0.08, 1.0, 2.8), (s * 5.02, k * 4.2, 2), "city glass c")
 
 
 def parking_deck(m, x, z, turn, w=42, d=30, n=5):
@@ -918,62 +955,22 @@ def flank_plain(m, x0, x1, z, h, seed):
             m.quad(0, w, h - 0.5, h - 0.1, -0.03, "city stone")
 
 
-def flank_mural(m, x0, x1, z, h):
-    """The town's name on the first wall that one sees when leaving the street."""
-    w = x1 - x0
-    with m.turned((0, 0, 180), (x1, -z + 0.05, 0)):
-        top = h - 0.9
-        m.painted(0.3, w - 0.3, 1.2, top, -0.02, "teal")
-        m.quad(0.3, w - 0.3, 1.2, 1.5, -0.05, "cream")
-        m.quad(0.3, w - 0.3, top - 0.22, top, -0.05, "cream")
-        c, R = w * 0.5, min(5.6, top - 1.5)
-        for k in range(9):  # a sun and its rays, behind the name
-            a, b = math.pi * (k + 0.15) / 9, math.pi * (k + 0.62) / 9
-
-            def r(t):
-                return min(
-                    (w / 2 - 0.35) / max(abs(math.cos(t)), 1e-6), (top - 1.75) / max(math.sin(t), 1e-6)
-                )
-
-            m.add(
-                [
-                    (c, -0.06, 1.5),
-                    (c + math.cos(a) * r(a), -0.06, 1.5 + math.sin(a) * r(a)),
-                    (c + math.cos(b) * r(b), -0.06, 1.5 + math.sin(b) * r(b)),
-                ],
-                [(2, 1, 0)],
-                "peach",
-            )
-        n = 24
-        m.add(
-            [(c, -0.12, 1.5)]
-            + [
-                (c + math.cos(math.pi * i / n) * R * 0.52, -0.12, 1.5 + math.sin(math.pi * i / n) * R * 0.52)
-                for i in range(n + 1)
-            ],
-            [(0, i + 1, i + 2)[::-1] for i in range(n)],
-            "orange",
-        )
-        m.text("NEW SLIME", (c + 0.09, -0.18, 2.2 - 0.09), 1.7, "navy", "slab", 0, wide=w * 0.84)
-        m.text("NEW SLIME", (c, -0.24, 2.2), 1.7, "cream", "slab", 0, wide=w * 0.84)
-        m.text("WELCOME TO", (c, -0.18, min(top - 1.0, 4.5)), 0.55, "cream", "poster", 0)
-        m.quad(0, w, 0, 0.7, -0.024, "city concrete")
-        m.tube([(0.15, -0.1, h), (0.15, -0.1, 0.2)], 0.06, "city dark", 6)
-        for a, b in ((1.5, 0.7), (6.2, 0.5)):
-            m.quad(a, a + 0.9, 0.1, 0.1 + b, -0.05, "city stone")
-
-
 def near(m, time):
-    """What Ledger Street becomes past the fallen tree: a crossing, two blocks, then the highway passes over."""
-    layer(m, time, 0.985)
-    m.flat(-5.6 + 0, 5.6, -175, -54, 0.004, "street")
+    """What Ledger Street becomes past the fallen tree: a crossing, two blocks of low shops, trees; and the crossing street, over the ravine to the mills and up into the west."""
+    layer(m, time, 0.99)
+    m.flat(-5.6, 5.6, -322, -54, 0.004, "street")
     for s in (-1, 1):
-        for a, b in ((52, 62), (74, 122), (134, 170)):
+        for a, b in ((52, 62), (74, 122), (134, 322)):
             m.flat(*sorted((s * 3.2, s * 6.2)), -b, -a, 0.016, "paving b")
-    m.flat(-60, 60, -73, -63, 0.006, "street")
+    m.flat(-260, 230, -73, -63, 0.006, "street")
+    for a, b in ((-250, -7), (7, 48), (76, 225)):
+        for z in (62.4, 74.6):
+            m.flat(a, b, -z - 0.8, -z + 0.8, 0.016, "paving b")
     m.flat(-90, 60, -133, -123, 0.006, "street")
     for q in (-0.12, 0.12):
-        m.flat(q - 0.06, q + 0.06, -170, -54, 0.018, "road yellow")
+        m.flat(q - 0.06, q + 0.06, -322, -54, 0.018, "road yellow")
+        m.flat(8, 230, -68 + q - 0.06, -68 + q + 0.06, 0.018, "road yellow")
+        m.flat(-260, -8, -68 + q - 0.06, -68 + q + 0.06, 0.018, "road yellow")
     for i in range(9):
         for a in (59.4, 74.4, 119.4, 134.4):
             m.flat(-2.6 + i * 0.6, -2.25 + i * 0.6, -a - 2.4, -a, 0.018, "road white")
@@ -987,14 +984,14 @@ def near(m, time):
                 sign, tone = BLOCK[n % len(BLOCK)]
                 n += 1
                 pick = random.Random(n * 31)
-                if n not in (4, 12):
+                if n not in (4, 8, 12):
                     shops(
                         m,
                         side * 6.2,
                         z + w / 2,
                         -90 * side,
                         w - 0.1,
-                        pick.choice((7.4, 10.4, 10.4, 13.6)),
+                        pick.choice((4.9, 5.4, 7.4, 8.2)),
                         14,
                         n,
                         sign=sign,
@@ -1024,17 +1021,26 @@ def near(m, time):
         ((-4.8, 84), (4.8, 96), (-4.8, 106), (4.8, 140), (-4.8, 158), (-24, 60), (-36, 61), (-14, 61))
     ):
         clump(m, x, z, 2.6, 7, i)
+    pick = random.Random(5)
+    for _ in range(150):  # the trees behind the shops, above their roofs
+        x, z = pick.choice((-1, 1)) * pick.uniform(24, 100), pick.uniform(94, 235)
+        if x > 30 and z < 142:
+            continue
+        clump(m, x, z, pick.uniform(3.4, 5.4), pick.uniform(8.5, 13), pick.randrange(9999))
+    for _ in range(34):  # and those of the street once the shops end
+        s, z = pick.choice((-1, 1)), pick.uniform(172, 318)
+        clump(m, s * pick.uniform(9, 22), z, pick.uniform(3, 5), pick.uniform(8, 12), pick.randrange(9999))
 
     def first(n):
-        return random.Random(n * 31).choice((7.4, 10.4, 10.4, 13.6))
+        return random.Random(n * 31).choice((4.9, 5.4, 7.4, 8.2))
 
-    flank_mural(m, 6.3, 20.2, 75, first(9))
+    flank_plain(m, 6.3, 20.2, 75, first(6), 7)
     flank_plain(m, -20.2, -6.3, 75, first(1), 4)
-    for a, b in ((7.6, 58), (-58, -7.6)):
+    for a, b in ((7.6, 32.8), (-58, -7.6)):
         m.flat(a, b, -61.8, -52.2, 0.006, "lawn")
     pick = random.Random(12)
     for _ in range(46):
-        x = pick.choice((-1, 1)) * pick.uniform(8, 50)
+        x = pick.choice((-pick.uniform(8, 50), pick.uniform(8, 32)))
         z = pick.uniform(53, 61.5)
         q = pick.uniform(0.5, 2.2)
         n_ = 7
@@ -1058,7 +1064,7 @@ def near(m, time):
             75,
             180,
             w - 0.2,
-            (7.4, 10.4, 7.4, 13.6)[i],
+            (5.4, 7.4, 6.8, 8.2)[i],
             14,
             50 + i,
             sign=("AUTO GLASS", "THRIFT", "TABERNACLE", "UNION HALL")[i],
@@ -1066,83 +1072,47 @@ def near(m, time):
         )
 
 
-def highway(m, time):
-    """Interstate 9 on its columns: signs, lamps, a queue that goes home."""
-    layer(m, time, 0.93)
-    path = ROAD
-    H = 9.5
-    fine = []
-    for (a, b), (c, d) in zip(path, path[1:]):
-        fine += [(a + (c - a) * t / 8, b + (d - b) * t / 8) for t in range(8)]
-    fine.append(path[-1])
-    left, right = [], []
-    for i, (x, z) in enumerate(fine):
-        p, q = fine[max(0, i - 1)], fine[min(len(fine) - 1, i + 1)]
-        l = math.hypot(q[0] - p[0], q[1] - p[1])
-        nx, nz = -(q[1] - p[1]) / l, (q[0] - p[0]) / l
-        left.append((x - nx * 11, z - nz * 11))
-        right.append((x + nx * 11, z + nz * 11))
+def interstate(m, time):
+    """Interstate 9, below the streets that cross it: one sees its masts, its signs, the fences of the bridge."""
+    layer(m, time, 0.96)
 
-    def strip(A, B, y0, y1, paint):
-        v = [(x, -z, y0) for x, z in A] + [(x, -z, y1) for x, z in B]
-        n = len(A)
-        m.add(v, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)], paint)
+    def strip(a, b, y, paint, x0=-700, x1=700):
+        xs = [x0 + (x1 - x0) * i / 70 for i in range(71)]
+        v = [(x, -relief.interstate(x) - b, y) for x in xs] + [(x, -relief.interstate(x) - a, y) for x in xs]
+        m.add(v, [(i, i + 1, 72 + i, 71 + i) for i in range(70)], paint)
 
-    strip(left, left, H - 1.6, H + 1.0, "city concrete")
-    strip(right[::-1], right[::-1], H - 1.6, H + 1.0, "city concrete")
-    strip(right, left, H, H, "asphalt far")
-    strip(left, right, H - 1.6, H - 1.6, "city concrete")
-    mid = [((a + c) / 2, (b + d) / 2) for (a, b), (c, d) in zip(left, right)]
-    strip(mid, mid, H, H + 0.9, "city concrete")
-    strip(mid[::-1], mid[::-1], H, H + 0.9, "city concrete")
-    for i, (x, z) in enumerate(fine):
-        p, q = fine[max(0, i - 1)], fine[min(len(fine) - 1, i + 1)]
-        t = math.degrees(math.atan2(-(q[1] - p[1]), q[0] - p[0]))
-        with m.turned((0, 0, t), (x, -z, 0)):
-            if abs(x) > 9:
-                m.box((1.8, 3.4, H - 3.4), (0, 0, 0), "city concrete")
-                m.prism(
-                    [(-1, H - 3.4), (1, H - 3.4), (1, H - 1.6), (-1, H - 1.6)], -9.5, 9.5, "city concrete"
-                )
-            m.cyl(0.14, 11, (0, 0, H), "city dark", sides=6)
-            for s in (-1, 1):
-                m.box((2.2, 0.4, 0.16), (0, s * 1.6, H + 11), "city dark")
-            if NIGHT(m):
-                for s in (-1, 1):
-                    m.box((1.0, 0.5, 0.1), (0, s * 2, H + 10.9), "street glow")
-    for i, (x, z) in enumerate(fine[:-1]):  # the queue comes back to the city; few leave it
-        c, d = fine[i + 1]
-        l = math.hypot(c - x, d - z)
-        t = math.degrees(math.atan2(-(d - z), c - x))
-        for k in range(int(l / 7.4)):
-            pick = random.Random(i * 50 + k)
-            u = k * 7.4 / l
-            X, Z = x + (c - x) * u, z + (d - z) * u
-            nx, nz = -(d - z) / l, (c - x) / l
-            for lane, turn, share in ((-3.4, -90, 0.72), (-7.2, -90, 0.6), (3.6, 90, 0.10)):
-                if pick.random() < share:
-                    small_car(
-                        m,
-                        X + nx * lane + pick.uniform(-1, 1),
-                        Z + nz * lane,
-                        t + turn,
-                        i * 97 + k * 7 + int(lane),
-                        H,
-                        True,
-                    )
-    for x, z, t, words in (
-        (-18, 183.5, 5, ("INTERSTATE 9\nNEW SLIME", "EXIT 9\nLEDGER ST")),
-        (-300, 139, 10, ("DOWNTOWN  3", "EXIT 8\nMILL RD")),
-    ):
-        with m.turned((0, 0, t), (x, -z, H)):
-            for s in ():
-                m.cyl(0.3, 9, (s * 11.4, 0, 0), "steel", sides=8)
-            m.box((0.5, 0.5, 9), (-11, 11, 0), "steel")
-            m.box((0.5, 0.5, 9), (11, 11, 0), "steel")
-            m.box((22, 0.5, 0.6), (0, 11, 8.4), "steel")
-            for q, w in zip((-5, 5), words):
-                m.box((9, 0.3, 4), (q, 10.6, 5.6), "sign green")
-                m.text(w, (q, 10.4, 6.2), 2.6, "white a", "plain", 0.05, wide=8)
+    strip(-21, 21, 0.05, "asphalt far")
+    for lane in range(-5, 6):
+        strip(lane * 3.6 - 0.1, lane * 3.6 + 0.1, 0.09, "road white")
+    z0 = relief.interstate(0)
+    for x in range(-690, 700, 12):
+        m.b(x, relief.interstate(x), 12.2, 0.5, 0, 1.0, "city concrete")
+    with m.turned((0, 0, 0), (0, -z0, 0)):  # the street's bridge; the cut below is lower than the street
+        up = -relief.height(0, z0)
+        m.box((16, 80, 1.4), (0, 0, up - 1.4), "city concrete")
+        m.box((11.2, 80, 0.02), (0, 0, up), "street")
+        for y in (-20, 0, 20):
+            m.box((15, 1.2, up - 1.4), (0, y, 0), "city concrete")
+        for s in (-1, 1):
+            m.box((0.3, 80, 0.9), (s * 7.8, 0, up), "city concrete")
+            for k in range(33):
+                m.box((0.06, 0.06, 1.8), (s * 7.8, -40 + k * 2.5, up + 0.9), "steel")
+            for h in (1.2, 1.8, 2.7):
+                m.box((0.05, 80, 0.05), (s * 7.8, 0, up + h), "steel")
+    for k, x in enumerate(range(-640, 700, 160)):
+        far = 40 if k % 2 else -40
+        x, z = x + 24, relief.interstate(x + 24) + far
+        m.clear = clear_at(math.hypot(x, z))
+        m.cyl(0.42, 45, (x, -z, 0), "steel mast", 0.18, sides=8)
+        m.cyl(1.9, 0.5, (x, -z, 44.4), "city dark", sides=12)
+        if NIGHT(m):
+            m.cyl(1.8, 0.2, (x, -z, 44.2), "street glow", sides=12)
+    m.clear = 0.96
+    for z, side, word in ((296, 1, "SOUTH"), (310, -1, "NORTH")):
+        m.cyl(0.07, 4.6, (side * 7.2, -z, 0), "steel", sides=6)
+        m.box((1.9, 0.06, 1.5), (side * 7.2, -z + 0.08, 3.0), "sign blue")
+        with m.turned((0, 0, 180), (side * 7.2, -z + 0.12, 0)):
+            m.text(f"{word}\n9", (0, 0, 3.15), 1.15, "white a", "plain", 0.01, wide=1.6)
 
 
 def low_city(m, time):
@@ -1238,224 +1208,203 @@ def low_city(m, time):
                 )
                 X += q
 
-    for i, x in enumerate(range(-86, -520, -78)):
-        for j, z in enumerate(range(-240, 420, 62)):
-            road = (
-                60 + (x + 720) * (118 - 60) / 300
-                if x < -420
-                else 118 + (x + 420) * 34 / 200
-                if x < -220
-                else 152 + (x + 220) * 26 / 160
-            )
-            if abs(z - road) < 44 or (x > -120 and -90 < z < 90):
-                continue
-            m.clear = round(math.exp(-math.hypot(x, z) / 2600), 2)
-            block(
-                x,
-                z,
-                66,
-                50,
-                pick.choices(("homes", "works", "shops", "garden", "podium"), (5, 2, 2, 2, 1.4))[0],
-            )
-            lamp_row(m, [(x + 38.5, z + 24, 1), (x - 20, z + 29, 1)], 8)
-    for x in range(-20, 330, 78):
-        for z in (250, 312, 374):
-            m.clear = round(math.exp(-math.hypot(x, z) / 2600), 2)
-            block(
-                x,
-                z,
-                66,
-                50,
-                pick.choices(("homes", "works", "shops", "garden", "podium"), (1, 1.5, 3, 1, 3))[0],
-            )
-            lamp_row(m, [(x + 38.5, z + 24, 1)], 8)
-    for x in range(124, 530, 78):  # the east, behind the warehouses
-        for z in range(-240, 240, 62):
-            m.clear = round(math.exp(-math.hypot(x, z) / 2600), 2)
-            block(
-                x,
-                z,
-                66,
-                50,
-                pick.choices(("homes", "works", "shops", "garden", "podium"), (6, 2.5, 0.8, 2, 1))[0],
-            )
-            lamp_row(m, [(x + 38.5, z + 24, 1)], 8)
-    for x in range(-420, 100, 78):  # the north, behind the mills
-        for z in range(-172, -520, -62):
-            if x < -70 and z > -260:
-                continue
-            m.clear = round(math.exp(-math.hypot(x, z) / 2600), 2)
-            block(x, z, 66, 50, pick.choices(("homes", "works", "garden"), (6, 2, 2))[0])
+    m.flat(-5.6, 5.6, -900, -401, 0.004, "street")  # Ledger Street, past the interstate
+    for s in (-1, 1):
+        m.flat(*sorted((s * 5.6, s * 7.4)), -900, -401, 0.016, "paving b")
+    HOMES, WORKS, MIXED = (6, 2, 0.6, 1.6, 0.2), (1, 6, 1, 0.6, 0.4), (2, 1.5, 2.4, 1.2, 2)
+    quarters = (  # the middles of their blocks: along x, along z, what they are made of
+        (range(-164, -560, -78), (-232, -170, -108, -20, 33, 108, 170, 232, 290), HOMES),
+        ((-45, 45, 123, 201, 279), (262,), MIXED),
+        (range(165, 560, 78), (-232, -170, -108, -20, 33), WORKS),
+        (range(165, 560, 78), (108, 170, 232), HOMES),
+        ((-45, 45, 123, 201, 279, 357, 435, -123, -201, -279, -357, -435), (436, 498, 560), MIXED),
+        ((-420, -342, -264, -186, -108, -30, 48, 126, 204, 282), (-216, -278, -340, -402, -464), HOMES),
+    )
+    for xs, zs, shares in quarters:
+        for x in xs:
+            for z in zs:
+                if shares is HOMES and -200 < x < 120 and -250 < z < -140 and abs(x - 62) < 60:
+                    continue  # the ravine goes on to the north
+                m.clear = clear_at(math.hypot(x, z))
+                block(x, z, 66, 50, pick.choices(("homes", "works", "shops", "garden", "podium"), shares)[0])
+                lamp_row(m, [(x + 38.5, z + 24, 1)], 8)
     for k, (x0, x1, z0, z1, count) in enumerate(
         (
-            (-560, 330, 400, 520, 330),
-            (-700, -520, -330, 420, 330),
-            (520, 700, -260, 420, 300),
-            (-460, 560, -640, -500, 330),
-            (-520, -90, -260, 380, 90),
-            (330, 520, 240, 420, 90),
+            (-560, 560, 400, 640, 420),
+            (-760, -540, -520, 420, 420),
+            (540, 760, -520, 420, 420),
+            (-560, 560, -660, -480, 420),
+            (-520, -128, -260, 316, 210),
+            (128, 540, -260, 316, 170),
+            (-420, 320, -480, -196, 170),
         )
     ):
         woods(m, x0, x1, z0, z1, count, 60 + k)
-    m.clear = 0.93
-    tank_tower(m, -150, 6)
-    steeple(m, -108, 44, 60)
-    smoke_stacks(m, -330, -150)
-    parking_deck(m, -74, 236, 20)
-    tall_sign(m, -96, 150, 24, "FOOD GAS\nLODGING", "sign red", turn=35)
-    tall_sign(m, 34, 158, 26, "PARKWAY\nMOTORS", "sign blue", turn=0)
-    m.clear = 0.88
-    tank_tower(m, -420, 260, 40, "WEST END")
+    m.clear = 0.97
+    church(m, -118, 38, 60)
+    church(m, 128, 92, -90)
+    parking_deck(m, -74, 210, 0)
+    tall_sign(m, -96, 172, 24, "FOOD GAS\nLODGING", "sign red", turn=35)
+    tall_sign(m, 34, 186, 20, "PARKWAY\nMOTORS", "sign blue", turn=0)
+    m.clear = 0.94
+    tank_tower(m, -420, 262, 40, "WEST END")
 
 
 def downtown(m, time):
-    """The towers, to the south, and a second cluster to the west."""
+    """The towers: downtown to the south, two kilometres away; a second cluster to the west, a third far in the north; none to the east."""
     pick = random.Random(77)
-    layer(m, time, 0.72)
-    for k in range(150):  # what surrounds them: offices, homes, decks, lower as one goes away
-        x = pick.gauss(-150, 210)
-        z = pick.uniform(470, 760)
-        near_ = math.exp(-(((x + 130) / 190) ** 2))
-        h = pick.uniform(12, 26) + near_ * pick.uniform(5, 62)
-        m.clear = round(math.exp(-math.hypot(x, z) / 2300), 2)
+    layer(m, time, 0.8)
+
+    def body(x, z, h, k):
+        m.clear = clear_at(math.hypot(x, z))
         kind = pick.random()
         if kind < 0.45:
             prewar(
-                m,
-                x,
-                z,
-                h,
-                pick.uniform(18, 34),
-                pick.uniform(16, 26),
-                0,
-                k,
-                pick.choice(("city brick", "city buff", "city brown", "city stone")),
-                pick.random() < 0.12,
-            )
+                m, x, z, h, pick.uniform(20, 38), pick.uniform(18, 30), 0, k,
+                pick.choice(("city brick", "city buff", "city brown", "city stone")), pick.random() < 0.10,
+            )  # fmt: skip
         elif kind < 0.8:
             shaft(
-                m,
-                x,
-                z,
-                pick.uniform(20, 40),
-                pick.uniform(18, 28),
-                0,
-                h,
-                pick.choice(("city concrete", "city white", "city dark")),
-                0,
-                4,
-                3.9,
+                m, x, z, pick.uniform(22, 44), pick.uniform(20, 30), 0, h,
+                pick.choice(("city concrete", "city white", "city dark")), 0, 4, 3.9,
                 pick.choice(("ribbon", "piers", "curtain")),
-                pick.choice(("city glass", "city glass b", "city glass c")),
-                0.2,
-                k,
-            )
+                pick.choice(("city glass", "city glass b", "city glass c")), 0.2, k,
+            )  # fmt: skip
         elif kind < 0.9:
             flats(m, x, z, h * 1.2, seed=k)
         else:
             parking_deck(m, x, z, 0)
-    layer(m, time, 0.70)
-    deco(m, -78, 800, 205, 40, "city buff", 0, 1)
-    pyramid_top(m, -190, 860, 236, 42, "city pink", 45, 2)
-    slab(m, -44, 880, 150, 46, 30, "city glass", "city dark", 0, 3)
-    gold_spire(m, 40, 830, 232, 42, 31)
-    drum(m, -130, 760, 158, 18, 4)
-    slant(m, -262, 800, 176, 38, 34, 0, 5)
-    slab(m, -330, 880, 140, 40, 40, "city glass b", "city white", 12, 6)
-    flats(m, -300, 740, 118, 34, 22, 0, 7)
-    unfinished(m, 108, 742, 88)
-    deco(m, -8, 930, 142, 34, "city stone", 0, 8, False)
-    slab(m, -240, 930, 190, 36, 36, "city glass c", "city dark", 0, 9, "piers")
-    slant(m, 100, 860, 104, 34, 30, 0, 10)
-    prewar(m, -30, 740, 78, 40, 28, 0, 11, "city buff")
-    prewar(m, -170, 730, 92, 36, 26, 0, 12, "city stone")
-    slab(m, -400, 800, 88, 50, 26, "city glass", "city concrete", 0, 13, "ribbon")
-    flats(m, 130, 760, 74, 30, 20, 0, 14, "city concrete")
-    deco(m, -130, 960, 170, 38, "city brown", 0, 15)
-    layer(m, time, 0.74)
-    W_ = [
-        (-780, -40, "slab", 124),
-        (-840, 30, "pyr", 150),
-        (-760, 70, "flats", 92),
-        (-820, -110, "slant", 108),
-        (-740, 10, "pre", 58),
-        (-880, -30, "deco", 132),
-        (-770, 140, "slab2", 84),
-        (-800, -190, "pre", 52),
-        (-730, -90, "flats", 66),
-        (-860, 110, "slab", 98),
-    ]
-    for i, (x, z, k, h) in enumerate(W_):
-        dict(
-            slab=lambda: slab(m, x, z, h, 30, 40, turn=0, seed=20 + i),
-            slab2=lambda: slab(m, x, z, h, 26, 40, "city glass b", "city white", 0, 20 + i, "ribbon"),
-            pyr=lambda: pyramid_top(m, x, z, h, 34, "city buff", 45, 20 + i),
-            flats=lambda: flats(m, x, z, h, 28, 20, 90, 20 + i),
-            slant=lambda: slant(m, x, z, h, 32, 30, 90, 20 + i),
-            pre=lambda: prewar(m, x, z, h, 26, 30, 0, 20 + i),
-            deco=lambda: deco(m, x, z, h, 32, "city stone", 0, 20 + i),
-        )[k]()
-    for k in range(60):
-        x, z = pick.uniform(-900, -560), pick.uniform(-330, 420)
-        h = pick.uniform(8, 34)
-        m.clear = round(math.exp(-math.hypot(x, z) / 2300), 2)
-        prewar(
-            m,
-            x,
-            z,
-            h,
-            pick.uniform(16, 32),
-            pick.uniform(18, 32),
-            0,
-            300 + k,
-            pick.choice(("city brick", "city buff", "city brown", "city concrete")),
-            pick.random() < 0.08,
-        )
+
+    for k in range(26):  # what stands between: new flats, old workshops made into homes, a hospital
+        x, z = pick.uniform(-420, 330), pick.uniform(600, 900)
+        if abs(x) > 24:
+            body(x, z, pick.uniform(17, 44), 900 + k)
+    for k in range(150):  # the feet of the towers, lower as one goes away
+        x, z = pick.gauss(-300, 420), pick.uniform(1180, 1960)
+        body(x, z, pick.uniform(14, 30) + math.exp(-(((x + 280) / 330) ** 2)) * pick.uniform(5, 80), k)
+
+    def tower(build, x, z, h, *more):
+        """`x` and `z` as the towers stand to one another; the tallest is a little east of the street's end."""
+        x, z = -30 + (x - 40) * 1.75, 1750 + (z - 830) * 1.3
+        m.clear = clear_at(math.hypot(x, z))
+        build(m, x, z, h, *more)
+
+    tower(deco, -78, 800, 226, 44, "city buff", 0, 1)
+    tower(pyramid_top, -190, 860, 252, 46, "city pink", 45, 2)
+    tower(slab, -44, 880, 176, 50, 32, "city glass", "city dark", 0, 3)
+    tower(gold_spire, 40, 830, 214, 44, 31)
+    tower(drum, -130, 760, 200, 25, 4)
+    tower(slant, -262, 800, 214, 42, 36, 0, 5)
+    tower(slab, -330, 880, 168, 44, 44, "city glass b", "city white", 12, 6)
+    tower(flats, -300, 740, 140, 36, 24, 0, 7)
+    tower(unfinished, 108, 742, 112)
+    tower(deco, -8, 930, 172, 38, "city stone", 0, 8, False)
+    tower(slab, -240, 930, 228, 40, 40, "city glass c", "city dark", 0, 9, "piers")
+    tower(slant, 84, 860, 132, 38, 34, 0, 10)
+    tower(prewar, -30, 740, 98, 44, 30, 0, 11, "city buff")
+    tower(prewar, -170, 730, 112, 40, 28, 0, 12, "city stone")
+    tower(slab, -400, 800, 118, 54, 28, "city glass", "city concrete", 0, 13, "ribbon")
+    tower(flats, 120, 790, 98, 32, 22, 0, 14, "city concrete")
+    tower(deco, -130, 960, 206, 42, "city brown", 0, 15)
+    tower(slab, 4, 790, 134, 46, 30, "city glass b", "city concrete", 0, 16, "ribbon")
+    tower(slab, -220, 750, 150, 44, 30, "city glass", "city stone", 0, 17, "piers")
+    tower(slant, -100, 900, 186, 38, 34, 0, 18)
+
+    def there(bearing, far):
+        """What is seen in the direction `bearing`, clockwise from the north."""
+        return far * math.sin(math.radians(bearing)), -far * math.cos(math.radians(bearing))
+
+    for k in range(22):  # the second cluster, newer: glass, flats
+        x, z = there(258 + 16 * k / 21 + pick.uniform(-0.5, 0.5), pick.uniform(2300, 2620))
+        m.clear = clear_at(math.hypot(x, z))
+        h = pick.uniform(100, 170) + 66 * (k % 5 == 2)
+        (
+            lambda: slab(m, x, z, h, 34, 44, "city glass b", "city white", 0, 20 + k),
+            lambda: flats(m, x, z, h, 32, 24, 90, 20 + k),
+            lambda: slant(m, x, z, h, 36, 34, 90, 20 + k),
+            lambda: slab(m, x, z, h, 30, 44, "city glass", "city dark", 0, 20 + k, "ribbon"),
+            lambda: pyramid_top(m, x, z, h, 38, "city buff", 45, 20 + k),
+        )[k % 5]()
+    for k in range(46):
+        x, z = there(pick.uniform(252, 282), pick.uniform(1700, 2500))
+        body(x, z, pick.uniform(14, 48), 300 + k)
+    for k in range(14):  # the third, outlines
+        x, z = there(332 + 12 * k / 13 + pick.uniform(-0.3, 0.3), pick.uniform(4600, 5200))
+        m.clear = clear_at(math.hypot(x, z))
+        m.b(x, z, pick.uniform(34, 50), pick.uniform(30, 40), 0, pick.uniform(95, 172), pick.choice(("city glass", "city concrete", "city glass b", "city buff")))
+    x, z = there(322, 3200)  # the mast of the television
+    m.clear = clear_at(3200)
+    for k in range(8):
+        m.cyl(1.7 - k * 0.12, 40, (x, -z, k * 40), "sign red" if k % 2 == 0 else "city white", 1.6 - k * 0.12, sides=6)
+        if k % 2:
+            beacon(m, x, z, k * 40 + 40)
+
+
+def lines(first, last, near):
+    """Where the ground is cut between `first` and `last`: every 8 m close to `near`, wider and wider away from it."""
+    out = []
+    for way, end in ((-1, first), (1, last)):
+        at, step = near, 8.0
+        while (end - at) * way > 0:
+            out.append(at)
+            at += way * step
+            if abs(at - near) > 200:
+                step *= 1.16
+        out.append(end)
+    return out
 
 
 def land(m, time):
-    """The ground, ring after ring, until it is only air."""
-    layer(m, time, 0.97)
-    rings = [0, 60, 120, 200, 300, 420, 560, 740, 980, 1300, 1800, 2600, 4200]
-    n = 32
-    for a, b in zip(rings, rings[1:]):
-        m.clear = max(0.04, round(math.exp(-((a + b) / 2) / 1500), 2))
-        v = [
-            (math.cos(math.tau * k / n) * r, math.sin(math.tau * k / n) * r, -0.05)
-            for r in (a, b)
-            for k in range(n)
-        ]
-        m.add(v, [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)], "land")
-    for k, (r, h) in enumerate(((1700, 16), (2300, 30), (3100, 52))):  # woods, and a line of hills
-        m.clear = (0.30, 0.20, 0.11)[k]
-        N = 120
-        pick = random.Random(k)
+    """The ground that nothing else covers, its hills, and the forest of the horizon."""
+    layer(m, time, 1)
+    hole = (33, 88, -139, 139)  # where the ravine has a ground of its own
+    xs = sorted({*lines(-6400, 6400, 0), hole[0], hole[1]})
+    zs = sorted({*lines(-6400, 6400, 0), *range(320, 440, 6), hole[2], hole[3]})
+    at = {}
+
+    def corner(x, z):
+        far = math.hypot(x, z)
+        low = 0.10 + 0.0012 * max(0, far - 120)
+        return x, -z, relief.height(x, z) - low
+
+    m.held += 1  # its corners say how high they are
+    for x0, x1 in zip(xs, xs[1:]):
+        for z0, z1 in zip(zs, zs[1:]):
+            x, z = (x0 + x1) / 2, (z0 + z1) / 2
+            if hole[0] < x < hole[1] and hole[2] < z < hole[3]:
+                continue
+            far = math.hypot(x, z)
+            m.clear = clear_at(far)
+            for c in ((x0, z0), (x1, z0), (x1, z1), (x0, z1)):
+                if c not in at:
+                    at[c] = corner(*c)
+            four = [at[c] for c in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))]
+            m.add(four, [(0, 1, 2, 3)], "land" if far < 620 else "tree far")
+    m.held -= 1
+    pick = random.Random(9)
+    for k, (a, b, count, wide) in enumerate(((620, 1000, 900, (9, 16)), (1000, 1700, 1300, (13, 24)), (1700, 2700, 1300, (20, 38)))):
+        for _ in range(count):  # the forest that the town is built in
+            t, r = pick.uniform(0, math.tau), math.sqrt(pick.uniform(a * a, b * b))
+            woods(m, *(q for c in (math.cos(t) * r, math.sin(t) * r) for q in (c, c)), 1, pick.randrange(1 << 30), (17, 30), wide)
+    for k, (r, h) in enumerate(((3000, 44), (4300, 74), (6000, 118))):  # ridges, their edge made of trees
+        m.clear = clear_at(r)
+        n = 420
         p = [pick.uniform(0, 6) for _ in range(5)]
-        H = [
-            h
-            * (
-                0.55
-                + 0.3 * math.sin(i * 0.21 + p[0])
-                + 0.2 * math.sin(i * 0.53 + p[1])
-                + 0.06 * math.sin(i * 1.9 + p[2])
-            )
-            for i in range(N)
+        turn = [math.tau * i / n for i in range(n)]
+        top = [
+            relief.height(math.cos(t) * r, -math.sin(t) * r)
+            + h * (0.62 + 0.22 * math.sin(3 * t + p[0]) + 0.16 * math.sin(7 * t + p[1]) + 0.07 * math.sin(17 * t + p[2]))
+            + pick.uniform(0, 9)
+            for t in turn
         ]
-        H[-1] = H[0]
-        v = [
-            (math.cos(math.tau * i / N) * r, math.sin(math.tau * i / N) * r, y)
-            for i in range(N)
-            for y in (-1, H[i])
-        ]
-        m.add(
-            v,
-            [(2 * i, 2 * ((i + 1) % N), 2 * ((i + 1) % N) + 1, 2 * i + 1)[::-1] for i in range(N)],
-            "tree far",
-        )
+        v = [(math.cos(t) * r, math.sin(t) * r, y) for t, high in zip(turn, top) for y in (-60, high)]
+        m.held += 1
+        m.add(v, [(2 * i, 2 * ((i + 1) % n), 2 * ((i + 1) % n) + 1, 2 * i + 1)[::-1] for i in range(n)], "tree far")
+        m.held -= 1
 
 
-MATERIALS["land"] = P(0.105, 0.105, 0.072, r=0.95)
-LAYERS = dict(land=land, near=near, highway=highway, low=low_city, downtown=downtown)
+MATERIALS["land"] = P(0.088, 0.103, 0.050, r=0.95)
+LAYERS = dict(land=land, near=near, interstate=interstate, low=low_city, downtown=downtown)
 
 
 def add_to(T):

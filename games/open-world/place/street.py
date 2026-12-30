@@ -1138,8 +1138,8 @@ def grate(m):
 
 
 def ground(m):
-    m.flat(-60, 60, -110, 60, -0.04, "earth")
-    m.flat(3, 36, -52, 52, 0.004, "worn street")
+    m.flat(-60, 33, -110, 60, -0.04, "earth")
+    m.flat(3, 33, -52, 52, 0.004, "worn street")
     m.flat(-34, -3, -52, 52, 0.002, "court")
 
 

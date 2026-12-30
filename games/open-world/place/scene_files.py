@@ -45,6 +45,16 @@ def aim(yaw, pitch):
     return f"{{ x = {math.cos(a) * math.sin(p):.7f}, y = {math.sin(a) * math.cos(p):.7f}, z = {-math.sin(a) * math.sin(p):.7f}, w = {math.cos(a) * math.cos(p):.7f} }}"
 
 
+def lean(deg, slope):
+    """Turned by `deg` about the vertical, then laid on a ground that rises by `slope` along x and along z."""
+    x, z = slope
+    long = math.sqrt(1 + x * x + z * z)  # the ground's normal is (-x, 1, -z) / long
+    half = math.sqrt((1 + 1 / long) / 2)
+    a, c = -z / long / 2 / half, x / long / 2 / half  # from the vertical to it, about (a, 0, c)
+    s_, c_ = math.sin(math.radians(deg) / 2), math.cos(math.radians(deg) / 2)
+    return f"{{ x = {a * c_ - c * s_:.7f}, y = {half * s_:.7f}, z = {c * c_ + a * s_:.7f}, w = {half * c_:.7f} }}"
+
+
 def key(k):
     return k if re.fullmatch(r"\w+", k) else f'"{k}"'
 
@@ -112,6 +122,7 @@ class Scene:
         extra="",
         mesh_only=False,
         changed="",
+        slope=None,
     ):
         k = key(name or self.label(piece))
         self.used.add((piece, mesh_only))
@@ -119,7 +130,7 @@ class Scene:
         if x or y or z or deg % 360 or stretch:
             t += (
                 f'[entities.{k}.changed.".".Transform]\ntranslation = {v(x, y, z)}\n'
-                + (f"rotation = {q(deg)}\n" if deg % 360 else "")
+                + (f"rotation = {lean(deg, slope)}\n" if slope else f"rotation = {q(deg)}\n" if deg % 360 else "")
                 + (f"stretch = {v(*stretch)}\n" if stretch else "")
                 + "\n"
             )
@@ -288,12 +299,18 @@ in_sky = true
 """
 
 
-def place(s, half_x, half_z, at, yaw):
+def place(s, x0, x1, z0, z1, relief, at, yaw):
+    """The ground from `x0` to `x1` and from `z0` to `z1`, the heights of `relief` on it; the person `at` x and z."""
     s.raw(
         '[entities.station.components]\n"open_world::Station" = { time = "Night", power = false, fuse = "Lost" }\n"open_world::Notice" = {}\n'
     )
     s.raw(
-        f'[entities.bounds.components.Transform]\ntranslation = {v(0, 0, 0)}\n\n[entities.bounds.components]\n"open_world::Bounds" = {{ half_x = {n(half_x)}, half_z = {n(half_z)} }}\n'
+        f'[entities.bounds.components.Transform]\ntranslation = {v((x0 + x1) / 2, 0, (z0 + z1) / 2)}\n\n[entities.bounds.components]\n"open_world::Bounds" = {{ half_x = {n((x1 - x0) / 2)}, half_z = {n((z1 - z0) / 2)} }}\n'
+    )
+    rows = [relief.heights[i : i + relief.columns] for i in range(0, len(relief.heights), relief.columns)]
+    heights = "".join("  " + ", ".join(f"{h:.3f}".rstrip("0").rstrip(".") + (".0" if h == int(h) else "") for h in row) + ",\n" for row in rows)
+    s.raw(
+        f'[entities.relief.components.Transform]\ntranslation = {v(relief.x0, 0, relief.z0)}\n\n[entities.relief.components."open_world::Relief"]\nstep = 1.0\ncolumns = {relief.columns}\nheights = [\n{heights}]\n'
     )
     s.raw(SKY)
     s.put(

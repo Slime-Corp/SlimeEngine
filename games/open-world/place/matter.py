@@ -713,6 +713,66 @@ def _():  # a wood seen from far: heaps of leaves
     )
 
 
+def fallen(seed, count, needles, side):
+    """Last autumn's leaves as they lie: oak, tulip tree and beech, needles between; each with its brown and its tilt. It repeats."""
+    n, big = 2048, 4096
+    rng = np.random.default_rng(seed)
+    layers = [Image.new("F", (big, big), v) for v in (0, 0.10, 0.06, 0.035, 0, 0)]
+    pens = [ImageDraw.Draw(q) for q in layers]
+    browns = np.array([(0.46, 0.27, 0.13), (0.36, 0.20, 0.10), (0.27, 0.155, 0.085), (0.55, 0.37, 0.20), (0.42, 0.31, 0.20)])
+    lobes = {
+        "oak": [(0, 0.03), (0.12, 0.16), (0.2, 0.09), (0.36, 0.33), (0.45, 0.13), (0.62, 0.36), (0.7, 0.14), (0.86, 0.2), (1, 0.0)],
+        "tulip": [(0, 0.04), (0.06, 0.36), (0.34, 0.40), (0.46, 0.27), (0.9, 0.36), (0.8, 0.0)],
+        "beech": [(0, 0.02), (0.2, 0.2), (0.45, 0.27), (0.75, 0.17), (1, 0)],
+    }
+    kinds = rng.choice(["oak", "oak", "beech", "beech", "tulip", "needle"], count + needles)
+    for k in range(count + needles):
+        needle = k % (1 + count // max(1, needles)) == 0 if needles < count else rng.random() < needles / (count + needles)
+        at, t = rng.random(2), rng.random() * 2 * np.pi
+        d = np.array([np.cos(t), np.sin(t)])
+        p = np.array([-d[1], d[0]])
+        depth = 0.5 + 0.5 * k / (count + needles)
+        if needle or kinds[k] == "needle":
+            long = rng.uniform(0.09, 0.18) / side
+            shapes = [[at, at + d * long + p * w * long, at + d * long + p * (w * long + 0.0022 / side), at + p * 0.0022 / side] for w in (-0.06, 0.05)]
+            color, tilts = np.array((0.50, 0.29, 0.13)) * rng.uniform(0.7, 1.15) * depth, [(0, 0), (0, 0)]
+        else:
+            long = rng.uniform(0.07, 0.135) / side
+            color = browns[rng.integers(len(browns))] * rng.uniform(0.75, 1.2) * depth
+            shapes = [[at + d * a * long + p * b * s * long * rng.uniform(0.9, 1.1) for a, b in lobes[kinds[k]]] for s in (1, -1)]
+            lean, fold = rng.normal(0, 0.16, 2), rng.uniform(-0.1, 0.3)
+            tilts = [lean + p * fold, lean - p * fold]
+        over = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if -0.06 < at[0] + i < 1.06 and -0.06 < at[1] + j < 1.06]
+        for h, (shape, tilt) in enumerate(zip(shapes, tilts)):
+            values = (1, *(color * (1 - 0.13 * h)), *tilt)
+            for i, j in over:
+                points = [((q[0] + i) * big, (q[1] + j) * big) for q in shape]
+                for pen, v in zip(pens, values):
+                    pen.polygon(points, fill=float(v))
+    a, r, g, b, x, y = (np.asarray(q).reshape(n, 2, n, 2).mean((1, 3)) for q in layers)
+    q = np.sqrt(x * x + y * y + 1)
+    earth = (1 - a)[..., None] * np.array([0.10, 0.06, 0.035])
+    lit = np.dstack([r, g, b]) - earth
+    return lit + earth, np.stack([x / q, -y / q, 1 / q], -1), 0.88 + 0 * a
+
+
+@matter("litter", 3.2, 2048)
+def _():  # the floor of a wood of leaves and pines
+    c, normal, r = fallen(301, 5200, 2600, 3.2)
+    return c * (1 + 0.10 * noise(2048, 302, 1, 7, 0.8))[..., None], normal, r
+
+
+@matter("furrows", 1.0, 1024, 0.016)
+def _():  # the bark of an old oak or tulip tree: ridges that part and meet again
+    n = 1024
+    bend = noise(n, 311, 1, 5, 1.2) * 9
+    v, u = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
+    ridge = map_coordinates(noise(n, 312, 4, 11, 0.2, 0.2), [v, u + bend], order=1, mode="wrap")
+    fine = noise(n, 313, 30, 300, 0.5, 0.4)
+    top = np.clip(np.abs(ridge) * 1.5, 0, 1) ** 0.7
+    return tone(0.62 * (0.34 + 0.66 * top) * (1 + 0.11 * fine), 1.04, 1, 0.95), top + 0.07 * fine, 0.95 + 0.01 * fine
+
+
 def level(*parts):
     """The share of the picture that is lower than each point: 0 to 1, evenly."""
     a = sum(parts)

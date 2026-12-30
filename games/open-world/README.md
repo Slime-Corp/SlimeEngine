@@ -64,6 +64,8 @@ games/open-world/place/make.sh scenes                            # the scene fil
 |---|---|
 | `core.py` | the shapes, the letters, the paints and the export that the others build with; `wear.py`, `apart.py`: how a piece ages, how faces that would flicker are drawn apart |
 | `matter.py`, `matters.json` | the pictures of the matters, and which paint wears which |
+| `relief.py` | how the ground rises and falls: the ravine that is walked, its paths and its creek, the hills of the town, the interstate's cut |
+| `woods.py`, `wood_plan.py` | the wood of the ravine: its pieces, and where each stands |
 | `road.py`, `rail.py`, `lane.py`, `street.py`, `yard.py` | the ground, the crossing, the lane, what stands outside, the filling station's yard |
 | `buildings.py`, `club.py`, `motel.py`, `fronts.py`, `props.py` | the buildings, their insides, their fronts, what furnishes them |
 | `cars.py`, `trees.py`, `usa.py`, `city.py` | vehicles, plants, what such a street holds, the town beyond |
