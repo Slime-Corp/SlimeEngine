@@ -101,7 +101,8 @@ impl ShownLevel {
         self.selection = editor.selection().to_vec();
     }
 
-    /// Lists `prefabs`, as if the cooked data held them.
+    /// Lists `prefabs`, as if the cooked data held them: for the tests, the window's too, which cook
+    /// nothing.
     #[cfg(test)]
     pub(crate) fn hold_prefabs(&mut self, prefabs: Vec<(AssetId, String)>) {
         self.prefabs = prefabs;

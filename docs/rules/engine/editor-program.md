@@ -1,6 +1,6 @@
 # The editor: its program and its operations
 
-Concerns: `crates/slime-editor/src/program.rs`, `crates/slime-editor/src/session.rs`,
+Concerns: `crates/slime-editor/src/program.rs`, `crates/slime-editor/src/session.rs`, `crates/slime-editor/src/session`,
 `crates/slime-editor/src/window.rs`, `crates/slime-editor/src/window`, `crates/slime-editor/src/operation.rs`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**

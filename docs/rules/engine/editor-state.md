@@ -1,7 +1,7 @@
 # The editor's state: which side changes what
 
 Concerns: `crates/slime-editor/src/shared.rs`, `crates/slime-editor/src/session.rs`, `crates/slime-editor/src/session`,
-`crates/slime-editor/src/window/requests.rs`, `crates/slime-editor/src/window/setup.rs`
+`crates/slime-editor/src/window.rs`, `crates/slime-editor/src/window/requests.rs`, `crates/slime-editor/src/window/setup.rs`
 
 What the editor's core, which holds the level and its steps, shows its window, and how the window has it change something. For
 whoever adds to either, or moves a part of the state.
@@ -10,8 +10,8 @@ whoever adds to either, or moves a part of the state.
   propose. It is the one exception to the rule that [a presentation reads the world alone](simulation.md): this state is never
   saved with the level, replicated nor undone.
 - **The window changes nothing of the level itself: it asks the core,** by typed requests (`Request`). One handler answers them and
-  the tools' (`Session::handle`), so that a person and an agent act the same way; only [a page of the
-  journal](editor-journal.md) is read apart. A failure is told to the person in the window, to an agent in its answer.
+  the tools' (`Session::handle`), so that a person and an agent act the same way. Two reads that change nothing go apart: [a page of the
+  journal](editor-journal.md), and what became of [a proposal](editor-agents.md), which an agent may wait for. A failure is told to the person in the window, to an agent in its answer.
 - **Each part of the shared value has one side that changes it:** a type with private fields, whose methods that change it are seen by
   that side's modules alone, so that the compiler refuses the other's. It does not refuse a part replaced whole, nor a queue emptied by
   the side that fills it: neither is ever written. Refused: a flat value that either side writes, where a
