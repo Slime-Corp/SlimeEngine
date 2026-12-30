@@ -37,7 +37,7 @@ Two tracks side by side, a session each:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [M7.2b2](plan/m7.2b2.md), the same bits
      on every system, on `games/open-world`; [M7.5d1](plan/m7.5d1.md), the surface's layers, which begins with a framing; then the rest of [M7.4](plan/m7.4.md), the place within budgets of its own and *Hunna Wood* gone.
-     Meanwhile the car takes shape in Blender.
+     Before them all, since the pause above, the whole place is modelled in Blender.
   3. Then [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; [M7.6](plan/m7.6.md), the step; [M7.7](plan/m7.7.md), actions and gamepads; [M7.9](plan/m7.9.md),
      cameras; [M7.5b](plan/m7.5b.md), clips; [M7.5d](plan/m7.5d.md), the shader's three layers, a design session; [M7.10](plan/m7.10.md), animation; [M7.5c](plan/m7.5c.md), sound's
      importer and mixer; [M7.11](plan/m7.11.md), sound.
