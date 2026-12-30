@@ -67,44 +67,52 @@ pub(crate) fn round(
 /// A contact holds each shape on its side of the plane across its direction. As seen from where it is, a ball that rolls to the next slab of its
 /// floor has the slab's edge before it, and would jump over it; from where it goes, the slab is under it. So, for two shapes apart: the
 /// direction from where they go, if the whole way is clear of its plane; or else that in which they first touch, as two balls of billiards do; or else, when
-/// they pass each other around a corner, that of the start. None lets one pass through the other.
+/// they pass each other around a corner, that of the start. Each parts the two where the step begins.
+///
+/// Nothing if they are farther apart than `reach`, which the length of the way never passes.
 fn foreseen<F: Copy>(
     facing: impl Fn(f32) -> F,
     gap: impl Fn(&F, f32) -> f32,
     is_face: impl Fn(&F) -> bool,
     radius: f32,
-) -> F {
+    way: f32,
+    reach: f32,
+) -> Option<F> {
     let here = facing(0.0);
     let apart = gap(&here, 0.0);
+    if apart > reach {
+        return None;
+    }
     // What a face slides over without stopping, as between two boxes.
     let step = STEP.min(0.1 * radius);
-    if apart <= -step {
-        return here;
+    // What is still, or nearly, sees the same thing from both ends of its way.
+    if apart <= -step || way <= 0.1 * step {
+        return Some(here);
     }
     let there = facing(1.0);
     // Those that touch keep the direction that they have, or a ball that rolls over another would be pushed on.
     if (apart > 0.0 || is_face(&there)) && gap(&there, 0.0) > -step && gap(&there, 1.0) > -step {
-        return there;
+        return Some(there);
     }
     if apart <= 0.0 {
-        return here;
+        return Some(here);
     }
     // The gap along a straight way goes down, then up: Newton's method comes to its zero from before, and never passes it.
     let (mut share, mut now) = (0.0, here);
     for _ in 0..TOUCHES {
         let left = gap(&now, share);
         if left <= 0.1 * step {
-            return now;
+            return Some(now);
         }
         let closing = left - gap(&now, share + 1.0);
         share += left / closing;
         // Not a number, or below zero, where they go away from each other.
         if !(0.0..=1.0).contains(&share) || closing <= 0.0 {
-            return here;
+            return Some(here);
         }
         now = facing(share);
     }
-    now
+    Some(now)
 }
 
 /// At which share of the way two shapes touch, whose gap is `before` at its start and `after` at its end; 0 if they do already, or never will.
@@ -323,7 +331,9 @@ fn on_box(shape: &Turned, other: &Turned, offset: Vec3, way: Vec3, reach: f32) -
         gap_of,
         |facing| is_face(facing.normal),
         radius,
-    );
+        way.length(),
+        reach,
+    )?;
     let normal = other.axes * facing.normal;
     let share = touching(gap_of(&facing, 0.0), gap_of(&facing, 1.0));
     let touch = moved(share);
@@ -417,7 +427,9 @@ fn on_round(first: &Turned, second: &Turned, offset: Vec3, way: Vec3, reach: f32
         gap_of,
         |_| false,
         least,
-    );
+        way.length(),
+        reach,
+    )?;
     let towards = &(normal, s, t);
     let share = touching(gap_of(towards, 0.0), gap_of(towards, 1.0));
     let touch = offset + way * share;

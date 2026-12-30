@@ -3,9 +3,11 @@
 
 mod common;
 
+use std::time::Duration;
+
 use common::{G, Random, STEP, at, boxed, floor, ground, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Shape, Surface, Wall, Walls};
+use slime_physics::{Body, BodyId, Settings, Shape, Surface, Wall, Walls, World};
 
 const BALL: Shape = Shape::Ball { radius: 0.3 };
 
@@ -442,4 +444,206 @@ fn capsules_land_and_lie_still() {
             assert!(now.angular_velocity.length() < 5e-3, "{seed}: {now:?}");
         }
     }
+}
+
+/// Two capsules side by side along z, or along x, `apart` from the middle, their centres `height` high.
+fn logs(shape: Shape, apart: f64, height: f64, along_x: bool) -> [Body; 2] {
+    let along_z = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    [-apart, apart].map(|aside| {
+        let (x, z) = if along_x { (0.0, aside) } else { (aside, 0.0) };
+        Body {
+            shape,
+            rotation: if along_x {
+                Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * along_z
+            } else {
+                along_z
+            },
+            mass: 10.0,
+            ..at(x, height, z)
+        }
+    })
+}
+
+#[test]
+fn round_things_bear_and_are_borne() {
+    let crate_of = |half_size: Vec3, mass: f32, height: f64| Body {
+        shape: boxed(half_size),
+        mass,
+        ..at(0.0, height, 0.0)
+    };
+    let rod = Shape::Capsule {
+        half_length: 0.4,
+        radius: 0.1,
+    };
+    // A crate a hundred times as heavy as each of the three balls under it.
+    let mut on_balls = vec![crate_of(Vec3::new(0.7, 0.1, 0.7), 1_000.0, 0.5)];
+    on_balls.extend([0.0_f64, 2.1, 4.2].map(|turn| Body {
+        shape: Shape::Ball { radius: 0.2 },
+        mass: 10.0,
+        ..at(0.4 * turn.cos(), 0.2, 0.4 * turn.sin())
+    }));
+    // Five crates, each on two logs across those below.
+    let mut parted = Vec::new();
+    for level in 0..5 {
+        let height = 0.6 * f64::from(level);
+        parted.extend(logs(rod, 0.4, height + 0.1, level % 2 == 1));
+        parted.push(crate_of(Vec3::new(0.6, 0.2, 0.6), 20.0, height + 0.4));
+    }
+    // Logs piled in a wedge, four, three, two and one, between two posts.
+    let mut wedge = Vec::new();
+    for row in 0..4 {
+        for column in 0..4 - row {
+            let across = 0.2 * (f64::from(column) + 0.5 * f64::from(row)) - 0.3;
+            let [mut log, _] = logs(rod, 0.0, 0.1 + 0.1 * 3.0_f64.sqrt() * f64::from(row), false);
+            log.position.x = across;
+            wedge.push(log);
+        }
+    }
+    let post = |x: f64| Wall {
+        position: DVec3::new(x, 0.5, 0.0),
+        rotation: Quat::IDENTITY,
+        shape: boxed(Vec3::new(0.1, 0.5, 0.5)),
+        surface: Surface::default(),
+    };
+    let level = Wall {
+        position: DVec3::Y * -1.0,
+        shape: boxed(Vec3::new(10.0, 1.0, 10.0)),
+        ..post(0.0)
+    };
+    let walls = Walls::new([level, post(-0.5), post(0.5)]).unwrap();
+    for (name, bodies, walls, sinks) in [
+        ("a crate on balls", on_balls, ground(), 0.012),
+        ("crates parted by logs", parted, ground(), 0.021),
+        ("a wedge of logs", wedge, walls, 0.004),
+    ] {
+        for rate in [30, 60] {
+            let mut world = World::new(Settings {
+                step: Duration::from_secs(1) / rate,
+                ..Settings::default()
+            })
+            .unwrap();
+            let ids: Vec<_> = bodies
+                .iter()
+                .map(|&body| world.add(body).unwrap())
+                .collect();
+            let places = |world: &World| -> Vec<DVec3> {
+                let of = |&id: &BodyId| world.body(id).unwrap().position;
+                ids.iter().map(of).collect()
+            };
+            let farthest = |places: &[DVec3], before: &[DVec3]| {
+                let ways = places.iter().zip(before).map(|(a, b)| a.distance(*b));
+                ways.fold(0.0, f64::max)
+            };
+            let begun = places(&world);
+            run(&mut world, &walls, 3 * rate as usize);
+            let settled = places(&world);
+            let sunk = farthest(&settled, &begun);
+            assert!(sunk < sinks, "{name}: {sunk} m as it settles, at {rate} Hz");
+            run(&mut world, &walls, 20 * rate as usize);
+            let moved = farthest(&places(&world), &settled);
+            assert!(moved < 1e-4, "{name}: {moved} m once still, at {rate} Hz");
+        }
+    }
+}
+
+#[test]
+fn a_rod_that_hangs_over_a_rim_stays() {
+    let table = Wall {
+        position: DVec3::Y * -0.5,
+        rotation: Quat::IDENTITY,
+        shape: boxed(Vec3::new(0.5, 0.5, 1.0)),
+        surface: Surface::default(),
+    };
+    let walls = Walls::new([table]).unwrap();
+    // Its middle is on the table, by a little on one side, or it is longer than the table is wide.
+    for (half_length, aside) in [(0.6, 0.4), (1.6, 0.0), (1.6, 0.3)] {
+        let mut world = world();
+        let rod = Body {
+            shape: Shape::Capsule {
+                half_length,
+                radius: 0.15,
+            },
+            rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            ..at(aside, 0.15, 0.0)
+        };
+        let id = world.add(rod).unwrap();
+        for step in 0..1_200 {
+            world.step(&walls);
+            let moved = world.body(id).unwrap().position.distance(rod.position);
+            assert!(moved < 2e-4, "{moved} m off after {step} steps, {aside}");
+        }
+    }
+}
+
+#[test]
+fn no_ball_goes_through_a_thin_wall() {
+    // A room whose walls are 2 cm thick, in which each ball bounces for two seconds.
+    let bouncy = Surface {
+        friction: 0.3,
+        restitution: 0.9,
+        ..Surface::default()
+    };
+    let walls = [DVec3::X, DVec3::Y, DVec3::Z].into_iter().flat_map(|axis| {
+        [-3.0, 3.0].map(|place| Wall {
+            position: axis * place,
+            rotation: Quat::IDENTITY,
+            shape: boxed(Vec3::splat(3.2) - axis.as_vec3() * 3.19),
+            surface: bouncy,
+        })
+    });
+    let walls = Walls::new(walls).unwrap();
+    let mut random = Random(1);
+    let mut vector = |most: f64| {
+        DVec3::new(
+            random.within(most),
+            random.within(most),
+            random.within(most),
+        )
+    };
+    for radius in [0.02_f32, 0.1, 0.5] {
+        for _ in 0..if cfg!(debug_assertions) { 20 } else { 400 } {
+            let mut world = world();
+            let id = world
+                .add(Body {
+                    position: vector(2.0),
+                    shape: Shape::Ball { radius },
+                    linear_velocity: vector(1.0).normalize() * 83.0,
+                    surface: bouncy,
+                    ..Body::default()
+                })
+                .unwrap();
+            for _ in 0..120 {
+                world.step(&walls);
+                let body = world.body(id).unwrap();
+                // In a corner, three walls push at once, and it may enter one a little.
+                let reached = body.position.abs().max_element();
+                assert!(reached < 3.0, "{reached} m from the middle: {body:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_ball_on_a_much_larger_one_is_held_by_its_own_radius() {
+    // What holds from rolling follows the radius of what rolls, not that of the great round wall under it.
+    let great = Wall {
+        position: DVec3::Y * -500.0,
+        rotation: Quat::IDENTITY,
+        shape: Shape::Ball { radius: 500.0 },
+        surface: Surface::default(),
+    };
+    let mut world = world();
+    let id = world
+        .add(Body {
+            shape: BALL,
+            linear_velocity: DVec3::X,
+            angular_velocity: Vec3::Z * (-1.0 / 0.3),
+            surface: surface(0.6, 0.1),
+            ..at(0.0, 0.3, 0.0)
+        })
+        .unwrap();
+    run(&mut world, &Walls::new([great]).unwrap(), 60);
+    let speed = world.body(id).unwrap().linear_velocity.x;
+    let expected = 1.0 - 0.1 * G * 5.0 / 7.0;
+    assert!((speed - expected).abs() < 0.01, "{speed} for {expected}");
 }
