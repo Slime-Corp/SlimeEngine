@@ -20,6 +20,8 @@ mod scene_file;
 mod scene_upgrade;
 mod steps;
 mod storage;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 mod transform;
 mod unload;
 mod world;

@@ -25,3 +25,6 @@ tracing.workspace = true
 # What development builds read that a build for shipping leaves out: the scenes that an editor's
 # Play hands a game as private copies (ADR-0164), which `slime-app`'s `development` feature turns on.
 development = []
+# The check of every part of a component, for the tests of the crates that have components of their
+# own: turned on by their dev-dependencies alone.
+test-support = []
