@@ -104,7 +104,7 @@ always called "uwui's" here.
 - **Packages and updates, at Stage 9b, are one tool for games and applications:** patches that download only what changed,
   expansions as packages added to an installed game. ([ADR-0100](../../adr/0100-updates-of-shipped-games.md),
   [ADR-0173](../../adr/0173-the-platforms-of-applications.md))
-- **Stage 9c keeps what the engine's own GPU backends open,** as several queues, mesh shaders and upscalers. The backends come
+- **Stage 9c keeps what the engine's own GPU backends open,** as several queues and upscalers. The backends come
   sooner, before the port. ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 - **The C ABI and the C++ SDK wait for Stage 11,** derived from an API that the editor and the game will have proven.
   ([ADR-0097](../../adr/0097-an-audit-pass-and-a-foundations-pass-before-stage-6.md))

@@ -68,7 +68,7 @@ frame's passes, each with the targets that it draws into and reads; the order fo
 
 - **A graph open to games,** in Stage 9a's first milestone: passes that a game registers; buffers and compute shaders in
   the graph; a size drawn apart from the size shown; targets kept from one frame to the next. Its model of resources
-  will be ready for the engine's own backends, which [place the barriers themselves](gpu-backends.md) and let targets share memory. Until
+  will be ready for the engine's own backends, which [place the barriers themselves](gpu-backends.md); targets that share memory come with this graph. Until
   then, a game adds no pass. ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 - **More points for drawings, for games too,** come with it; the two of today serve the editor and the tools.
   ([ADR-0115](../../adr/0115-what-the-gpu-layer-gives-the-editor.md))
