@@ -106,7 +106,9 @@ fn a_place_has_one_relief_at_most_whose_heights_are_numbers() {
     for no_number in ["nan", "inf"] {
         let refused = started(&relief("hills", no_number));
         assert!(
-            refused.as_ref().is_err_and(|why| why.contains("not a number")),
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("not a number")),
             "{refused:?}"
         );
     }
