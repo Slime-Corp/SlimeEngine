@@ -17,11 +17,8 @@ After the editor's port onto uwui, since it draws panels. After [M6c.6b](m6c.6b.
   - The tools' watch told of changes by notify 8.2.1, once polling's cost is measured on Windows;
     a scan again when its queue overflows; polling as its fallback.
   - Files dropped on Windows and X11 imported; the interface's images asked of the asset cache.
-  - The zone's kit: its Blender script exports pieces of terrain and one prefab per variant of
-    tree, rock and prop, with its collider; an agent converts the scatter into placements once,
-    through the editor's operations; the zone's tests on the kit, and a new save fixture, which
-    [ADR-0100](../adr/0100-updates-of-shipped-games.md) allows before the game's first release, said
-    in the game's README.
+  - The place's kit: [its pieces](m7.4.md), which the scene file places since M7.4a, each made a prefab with its collider, one per variant, found in the asset browser; the zone's tests on
+    the kit, and a new save fixture, which [ADR-0100](../adr/0100-updates-of-shipped-games.md) allows before the game's first release, said in the game's README.
   - In [`debt.md`](../debt.md): winit's drag and drop makes Windows' main thread a single-threaded COM
     apartment, which Stage 7's audio must not start as a multi-threaded one.
 - **Done when.** Thumbnails found in the cache after a restart; tests of the watch: a file written,
