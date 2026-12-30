@@ -86,6 +86,8 @@ fetch() {
 }
 
 # Several downloads at once: of many small files, most of the time goes in waiting for an answer.
+# The list is read from a string: `wait -n` would also give back a process that wrote it, in the place of
+# a download, whose failure would then pass.
 at_once=8
 running=0
 fetched=0
@@ -111,7 +113,7 @@ while [[ -z $failed ]] && IFS=$'\t' read -r kind path _ sha256 published mirror;
   fetch "$path" "$sha256" "$mirror" "$published" &
   running=$((running + 1))
   fetched=$((fetched + 1))
-done < <(grep -v '^#' "$list")
+done <<<"$(grep -v '^#' "$list")"
 for ((; running > 0; running--)); do
   wait -n || failed=1
 done
