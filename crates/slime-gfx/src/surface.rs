@@ -153,8 +153,8 @@ impl Surface {
     /// first, as [`Gpu::restore`] says, then created again with the new device, for targets of the
     /// new surface's [`format`](Self::format), which another adapter may change; using one of the
     /// lost device's with it panics. The size is the surface's last, limited to what the lost device
-    /// accepted until the window is next resized. Applications built on `slime-app` choose with
-    /// `AppConfig` whether the run does it for them (ADR-0075).
+    /// accepted until the window is next resized. Applications built on `slime-app` say
+    /// whether the run does it for them (`Presentation::restores_lost_device`, ADR-0075).
     ///
     /// # Errors
     ///
