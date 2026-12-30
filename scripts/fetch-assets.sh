@@ -7,7 +7,7 @@
 # are fetched, for example:
 #   scripts/fetch-assets.sh                     # everything, the sources of the zone's Blender script too
 #   scripts/fetch-assets.sh zone/               # what the cooker cooks
-#   scripts/fetch-assets.sh --game open-world   # the pieces of the open world's place
+#   scripts/fetch-assets.sh --game open-world   # the pieces and the matters of the open world's place
 # Before fetching anything, it checks the whole list, and refuses an asset under another licence
 # than CC0-1.0. It needs curl and sha256sum, which Git for Windows provides too.
 set -euo pipefail
@@ -67,9 +67,31 @@ matches() {
   [[ -f $1 ]] && echo "$2  $1" | sha256sum --check --quiet --status
 }
 
+# Downloads the file `$1`, whose SHA-256 is `$2`, from the first of the addresses that follow that gives it.
+fetch() {
+  local path=$1 sha256=$2 target=$assets/$1 address
+  shift 2
+  mkdir -p "$(dirname "$target")"
+  for address in "$@"; do
+    if curl --fail --silent --show-error --location --retry 3 --output "$target.part" "$address" &&
+      matches "$target.part" "$sha256"; then
+      mv "$target.part" "$target"
+      return
+    fi
+    echo "$path: $address did not give the file listed" >&2
+  done
+  rm -f "$target.part"
+  echo "$path: no address gave the file listed" >&2
+  return 1
+}
+
+# Several downloads at once: of many small files, most of the time goes in waiting for an answer.
+at_once=8
+running=0
 fetched=0
 kept=0
-while IFS=$'\t' read -r kind path _ sha256 published mirror; do
+failed=
+while [[ -z $failed ]] && IFS=$'\t' read -r kind path _ sha256 published mirror; do
   [[ $kind == file ]] || continue
   if (($# > 0)); then
     wanted=
@@ -78,25 +100,20 @@ while IFS=$'\t' read -r kind path _ sha256 published mirror; do
     done
     [[ -n $wanted ]] || continue
   fi
-  target=$assets/$path
-  if matches "$target" "$sha256"; then
+  if matches "$assets/$path" "$sha256"; then
     kept=$((kept + 1))
     continue
   fi
-  mkdir -p "$(dirname "$target")"
-  for address in "$mirror" "$published"; do
-    if curl --fail --silent --show-error --location --retry 3 --output "$target.part" "$address" &&
-      matches "$target.part" "$sha256"; then
-      mv "$target.part" "$target"
-      break
-    fi
-    echo "$path: $address did not give the file listed" >&2
-  done
-  rm -f "$target.part"
-  matches "$target" "$sha256" || {
-    echo "$path: no address gave the file listed" >&2
-    exit 1
-  }
+  if ((running == at_once)); then
+    wait -n || failed=1
+    running=$((running - 1))
+  fi
+  fetch "$path" "$sha256" "$mirror" "$published" &
+  running=$((running + 1))
   fetched=$((fetched + 1))
 done < <(grep -v '^#' "$list")
+for ((; running > 0; running--)); do
+  wait -n || failed=1
+done
+[[ -z $failed ]] || exit 1
 echo "$assets: $fetched fetched, $kept already there"
