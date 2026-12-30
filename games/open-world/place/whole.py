@@ -3,8 +3,9 @@
 
     blender --background --factory-startup --python whole.py -- <file.blend>
 
-It holds the place by day, its lamps out. The pieces are instances, sorted in four collections; the file finds the
-pictures of the matters where they are, in `assets/matter`. Nothing is read back from it.
+It holds the place by day, its power on and its lamps out. The pieces are instances, sorted in four collections; the
+pictures of the matters are in the file, which stands alone. Nothing is read back from it, and a file that exists is never
+written over: someone may have worked in it.
 """
 
 import os
@@ -15,10 +16,11 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
-HIDDEN = ("Night", "LampsOn", "PowerOff")
+HIDDEN = ("Night", "LampsOn", "PowerOff", "FuseLost")
 # What far things glow with, their painted air (`city.AIR`), is in candelas a square metre, as the game's sky: here the
 # sky is about 1.
 SKY = 8900
+WOOD = (33.0, 86.0, -52.0, 63.0)  # where the ravine is walked: x, then z, from and to
 _scenes, _pieces = {}, {}
 
 
@@ -44,8 +46,8 @@ def placed(transform):
     return Matrix.LocRotScale(Vector((x, -z, y)), Quaternion((w, a, -c, b)), Vector((p, r, q)) * k)
 
 
-def pieces_of(path, at):
-    """Every piece that a scene file places, however deep, and where."""
+def pieces_of(path, at, changed):
+    """Every piece that a scene file places, however deep, and where; `changed` is what the one that places it changes in it."""
     if path.endswith(".glb"):
         yield path, at
         return
@@ -56,12 +58,16 @@ def pieces_of(path, at):
         entity = entities[name]
         own = entity.get("components", {}).get("Transform") or entity.get("changed", {}).get(".", {}).get("Transform", {})
         parent = entity.get("parent")
-        return (where(parent) if parent else at) @ placed(own)
+        door = {**entity.get("components", {}), **changed.get(name, {})}.get("open_world::Door")
+        turned = Matrix.Rotation(door.get("turned", 0.0), 4, "Z") if door else Matrix()
+        return (where(parent) if parent else at) @ placed(own) @ turned
 
     for name, entity in entities.items():
-        when = {**entity.get("components", {}), **entity.get("added", {}).get(".", {})}.get("open_world::ShownWhen")
-        if "prefab" in entity and when not in HIDDEN:
-            yield from pieces_of(held["assets"][entity["prefab"]]["path"], where(name))
+        components = {**entity.get("components", {}), **entity.get("added", {}).get(".", {})}
+        if components.get("open_world::ShownWhen") in HIDDEN:
+            continue
+        for asset in [entity["prefab"]] if "prefab" in entity else components.get("Meshes", {}).get("ids", []):
+            yield from pieces_of(held["assets"][asset]["path"], where(name), entity.get("changed", {}))
 
 
 def piece(path):
@@ -75,26 +81,25 @@ def piece(path):
                 home.objects.unlink(item)
             held.objects.link(item)
         _pieces[path] = held
-        known = {}
-        for image in list(bpy.data.images):  # each piece brings its own copy of a matter
-            first = known.setdefault(os.path.realpath(bpy.path.abspath(image.filepath)), image)
-            if first is not image:
-                image.user_remap(first)
-                bpy.data.images.remove(image)
     return _pieces[path]
 
 
-def part(name, path):
+def part(name, path, at):
     """The collection that an entity of the place goes in."""
-    if "garage" in name:
-        return "garage"
     if path.startswith("pieces/st_city_"):
         return "town"
-    return "wood" if path.startswith(("pieces/st_wood_", "st_wood_")) else "street"
+    if "garage" in name:
+        return "garage"
+    x, y, _ = at.translation
+    x0, x1, z0, z1 = WOOD
+    in_wood = x0 < x < x1 and z0 < -y < z1
+    return "wood" if in_wood or path.startswith("pieces/st_wood_") else "street"
 
 
 def main():
     target = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
+    if os.path.exists(target):
+        sys.exit(f"{target} exists, and may hold someone's work: name another file")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     parts = {}
     for name in ("street", "garage", "wood", "town"):
@@ -106,22 +111,23 @@ def main():
         when = entity.get("added", {}).get(".", {}).get("open_world::ShownWhen")
         if "prefab" not in entity or when in HIDDEN:
             continue
-        path = held["assets"][entity["prefab"]]["path"]
-        at = placed(entity.get("changed", {}).get(".", {}).get("Transform", {}))
-        for file, there in pieces_of(path, at):
+        path, changed = held["assets"][entity["prefab"]]["path"], entity.get("changed", {})
+        at = placed(changed.get(".", {}).get("Transform", {}))
+        for file, there in pieces_of(path, at, changed):
             item = bpy.data.objects.new(name, None)
             item.instance_type, item.instance_collection = "COLLECTION", piece(file)
             item.matrix_world = there
             item.empty_display_size = 0.2
-            parts[part(name, path)].objects.link(item)
+            parts[part(name, path, at)].objects.link(item)
             count += 1
     for material in bpy.data.materials:
         if " day " in material.name and material.node_tree:
             for node in material.node_tree.nodes:
                 if node.type == "BSDF_PRINCIPLED":
                     node.inputs["Emission Strength"].default_value /= SKY
+    bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=target, compress=True)
-    print(f"WHOLE {count} pieces placed, {len(_pieces)} different, {os.path.getsize(target) >> 20} MB")
+    print(f"WHOLE {count} pieces placed, {len(_pieces)} different, {len(bpy.data.images)} pictures, {os.path.getsize(target) >> 20} MB")
 
 
 main()
