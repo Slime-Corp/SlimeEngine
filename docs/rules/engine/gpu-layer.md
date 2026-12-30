@@ -77,18 +77,18 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
 
 ## Not built yet
 
-- **The engine's own backends replace wgpu:** Vulkan and Direct3D 12 behind `slime-gfx`'s own types, just before
+- **The engine's own backends replace wgpu:** Vulkan, then Direct3D 12, behind `slime-gfx`'s own types, [by these rules](gpu-backends.md), before
   [the engine is ported onto uwui](following.md). Metal comes with the engine's support of macOS. Until then, the engine
   keeps wgpu and the door. ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 - **The engine then lends uwui its device as any host does** ([what a host lends](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu.md)).
   ([ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
-- **The path on OpenGL goes** before [uwui's Stage 2](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md) draws its effects, each of which would be written
+- **The path on OpenGL goes** once uwui draws on the engine's own Vulkan ([N9](../../plan/n.md#the-steps)), and in any case before [uwui's Stage 2](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md) draws its effects, each of which would be written
   and tested twice. CI's part `gles` goes with it, and so does the canvas's second store, a texture from which it reads
   its items there.
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 
 - **Shaders are compiled ahead (owner, 2026-12-29),** with these backends: from WGSL, naga makes SPIR-V for Vulkan, and DXC the signed code that Direct3D 12
-  reads. The cooker does it for a game's shaders, the build for the engine's. A shipped game holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
+  reads. The cooker does it for a game's shaders; the engine's own are kept compiled in the repository, where a test compiles them again (owner, 2026-12-31). A shipped game holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
   a driver without shader model 6 gives an error at the start. The editor and a development build keep both compilers, to reload a shader. Tried on
   2026-12-29: the renderer's seven shaders, compiled so on Linux. Refused: compiling as a game starts, which keeps two libraries in each game. A mod cannot bring a shader
   that the engine's tools have not compiled.

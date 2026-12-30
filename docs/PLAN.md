@@ -14,6 +14,8 @@ M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-ope
 [one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The runtime's and the editor's next milestones wait until the owner finds the whole place finished, not this corner alone, then says which comes first (owner, 2026-12-30).** M7.5a3 and O3, begun, are paused too. What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once the place is modelled.
 
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, is the one exception that the owner made to that pause. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1, what a pass declares, is taken on the branch `n1-passes-declare`.
+
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
 O1 is done since 2026-12-30: [each part of the editor's state has one owner](rules/engine/editor-state.md).
@@ -28,9 +30,9 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 ## What follows
 
-Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself and what the owner allows for it.
+Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself, what the owner allows for it, and [N](plan/n.md).
 
-Two tracks side by side, a session each:
+Two tracks side by side, a session each, and beside them [the GPU backends](plan/n.md), under way:
 
 - The editor and its tools: [O3](plan/o3.md), the development channel in a windowed run, tested, taken on the branch `o3-windowed-channel`.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:

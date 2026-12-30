@@ -54,6 +54,7 @@ may panic is written. What is an error and what is a panic is on [the page of er
 - **`slime-tasks` holds the `unsafe` code of work shared between threads (owner, 2026-12-29),** in one small module; every other crate, physics
   included, reaches the cores through its safe functions. Refused: rayon, six packages with threads of their own, which know nothing of
   [the pool's priorities](tasks.md); and the standard library's scoped threads, started again at each call, 100 µs at best.
+- **`slime-gfx` calls Vulkan and Direct3D 12 by `unsafe` code (owner, 2026-12-31),** in [its backends](gpu-backends.md) alone, once they are built: what it gives the other crates stays safe.
 - **The bench beside Jolt calls C++ (owner, 2026-12-30),** in `crates/slime-physics/reference/src/jolt.rs` alone, a program apart that the engine never holds. `slime-physics` itself has no `unsafe` code.
 
 ## Panics
