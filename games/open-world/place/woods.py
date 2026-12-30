@@ -435,7 +435,7 @@ def creek(m):
         a, b = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]
         long = math.dist(a, b)
         sx, sz = (b[1] - a[1]) / long, -(b[0] - a[0]) / long
-        y = relief.creek_bed(z) + 0.26
+        y = relief.creek_bed(z) + relief.hills(x, z) + 0.26
         left.append((x - sx * 2.1, -(z - sz * 2.1), y))
         right.append((x + sx * 2.1, -(z + sz * 2.1), y))
     n = len(line)

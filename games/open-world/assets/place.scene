@@ -5060,7 +5060,7 @@ translation = { x = 60.6, y = -3.95, z = -28.3 }
 prefab = "st_wood_manhole"
 
 [entities."wood manhole 1".changed.".".Transform]
-translation = { x = 68.0, y = -4.0414, z = -14.6 }
+translation = { x = 68.0, y = -4.42324, z = -14.6 }
 
 [entities."wood manhole 1".added."."]
 "open_world::Collider" = { Box = { half_x = 0.55, half_z = 0.55, height = 1.15 } }
@@ -5069,7 +5069,7 @@ translation = { x = 68.0, y = -4.0414, z = -14.6 }
 prefab = "st_wood_manhole"
 
 [entities."wood manhole 2".changed.".".Transform]
-translation = { x = 69.4, y = -4.5536, z = 42.0 }
+translation = { x = 69.4, y = -4.5988, z = 42.0 }
 
 [entities."wood manhole 2".added."."]
 "open_world::Collider" = { Box = { half_x = 0.55, half_z = 0.55, height = 1.15 } }
@@ -5216,7 +5216,7 @@ translation = { x = 49.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 81".changed.".".Transform]
-translation = { x = 49.0, y = 0.0, z = 62.55 }
+translation = { x = 52.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 81".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5225,7 +5225,7 @@ translation = { x = 49.0, y = 0.0, z = 62.55 }
 prefab = "st_chain_link"
 
 [entities."chain link 82".changed.".".Transform]
-translation = { x = 52.0, y = 0.0, z = -51.6 }
+translation = { x = 55.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 82".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5234,7 +5234,7 @@ translation = { x = 52.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 83".changed.".".Transform]
-translation = { x = 55.0, y = 0.0, z = -51.6 }
+translation = { x = 58.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 83".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5243,7 +5243,7 @@ translation = { x = 55.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 84".changed.".".Transform]
-translation = { x = 58.0, y = 0.0, z = -51.6 }
+translation = { x = 61.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 84".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5252,7 +5252,7 @@ translation = { x = 58.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 85".changed.".".Transform]
-translation = { x = 61.0, y = 0.0, z = -51.6 }
+translation = { x = 64.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 85".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5261,7 +5261,7 @@ translation = { x = 61.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 86".changed.".".Transform]
-translation = { x = 64.0, y = 0.0, z = -51.6 }
+translation = { x = 67.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 86".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5270,7 +5270,7 @@ translation = { x = 64.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 87".changed.".".Transform]
-translation = { x = 67.0, y = 0.0, z = -51.6 }
+translation = { x = 70.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 87".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5279,7 +5279,7 @@ translation = { x = 67.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 88".changed.".".Transform]
-translation = { x = 70.0, y = 0.0, z = -51.6 }
+translation = { x = 73.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 88".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5288,7 +5288,7 @@ translation = { x = 70.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 89".changed.".".Transform]
-translation = { x = 73.0, y = 0.0, z = -51.6 }
+translation = { x = 76.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 89".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5297,7 +5297,7 @@ translation = { x = 73.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 90".changed.".".Transform]
-translation = { x = 76.0, y = 0.0, z = -51.6 }
+translation = { x = 76.0, y = 0.0, z = 62.55 }
 
 [entities."chain link 90".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5306,7 +5306,7 @@ translation = { x = 76.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 91".changed.".".Transform]
-translation = { x = 76.0, y = 0.0, z = 62.55 }
+translation = { x = 79.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 91".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5315,7 +5315,7 @@ translation = { x = 76.0, y = 0.0, z = 62.55 }
 prefab = "st_chain_link"
 
 [entities."chain link 92".changed.".".Transform]
-translation = { x = 79.0, y = 0.0, z = -51.6 }
+translation = { x = 79.0, y = 0.0, z = 62.55 }
 
 [entities."chain link 92".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5324,7 +5324,7 @@ translation = { x = 79.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 93".changed.".".Transform]
-translation = { x = 79.0, y = 0.0, z = 62.55 }
+translation = { x = 82.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 93".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5333,7 +5333,7 @@ translation = { x = 79.0, y = 0.0, z = 62.55 }
 prefab = "st_chain_link"
 
 [entities."chain link 94".changed.".".Transform]
-translation = { x = 82.0, y = 0.0, z = -51.6 }
+translation = { x = 82.0, y = 0.0, z = 62.55 }
 
 [entities."chain link 94".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5342,7 +5342,7 @@ translation = { x = 82.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 95".changed.".".Transform]
-translation = { x = 82.0, y = 0.0, z = 62.55 }
+translation = { x = 85.0, y = 0.0, z = -51.6 }
 
 [entities."chain link 95".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5351,7 +5351,7 @@ translation = { x = 82.0, y = 0.0, z = 62.55 }
 prefab = "st_chain_link"
 
 [entities."chain link 96".changed.".".Transform]
-translation = { x = 85.0, y = 0.0, z = -51.6 }
+translation = { x = 85.0, y = 0.0, z = 62.55 }
 
 [entities."chain link 96".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5360,7 +5360,8 @@ translation = { x = 85.0, y = 0.0, z = -51.6 }
 prefab = "st_chain_link"
 
 [entities."chain link 97".changed.".".Transform]
-translation = { x = 85.0, y = 0.0, z = 62.55 }
+translation = { x = 45.0, y = 0.0, z = 62.55 }
+stretch = { x = 0.33333, y = 1.0, z = 1.0 }
 
 [entities."chain link 97".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
@@ -5372,15 +5373,6 @@ prefab = "st_chain_link"
 translation = { x = 50.0, y = 0.0, z = 62.55 }
 
 [entities."chain link 98".added."."]
-"open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
-
-[entities."chain link 99"]
-prefab = "st_chain_link"
-
-[entities."chain link 99".changed.".".Transform]
-translation = { x = 44.0, y = 0.0, z = 62.55 }
-
-[entities."chain link 99".added."."]
 "open_world::Collider" = { Box = { half_x = 1.5, half_z = 0.04, height = 1.8 } }
 
 [entities."body 12".components.Transform]
@@ -14419,7 +14411,7 @@ prefab = "st_wood_granite_a"
 
 [entities."wood granite a 1".changed.".".Transform]
 translation = { x = 68.4, y = -3.8176, z = 8.4 }
-rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+rotation = { x = 0.0021071, y = 0.1734794, z = 0.0440341, w = 0.9838503 }
 
 [entities."wood granite a 1".added."."]
 "open_world::Collider" = { Box = { half_x = 1.38, half_z = 0.968, height = 1.05 } }
@@ -14429,7 +14421,7 @@ prefab = "st_wood_granite_c"
 
 [entities."wood granite c 1".changed.".".Transform]
 translation = { x = 78.4, y = -2.0694, z = -6.0 }
-rotation = { x = 0.0, y = 0.9848078, z = 0.0, w = -0.1736482 }
+rotation = { x = -0.1400269, y = 0.9744033, z = -0.0375613, w = -0.1718136 }
 
 [entities."wood granite c 1".added."."]
 "open_world::Collider" = { Box = { half_x = 2.024, half_z = 1.144, height = 0.62 } }
@@ -14439,6 +14431,7 @@ prefab = "st_wood_granite_b"
 
 [entities."wood granite b 1".changed.".".Transform]
 translation = { x = 55.6, y = -3.7396, z = -8.0 }
+rotation = { x = 0.0029150, y = 0.0000000, z = -0.0477108, w = 0.9988569 }
 
 [entities."wood granite b 1".added."."]
 "open_world::Collider" = { Box = { half_x = 0.69, half_z = 0.484, height = 0.55 } }
@@ -14448,7 +14441,7 @@ prefab = "st_wood_granite_a"
 
 [entities."wood granite a 2".changed.".".Transform]
 translation = { x = 52.6, y = -4.5, z = 14.0 }
-rotation = { x = 0.0, y = 0.5000000, z = 0.0, w = 0.8660254 }
+rotation = { x = 0.0014013, y = 0.4999973, z = -0.0029437, w = 0.8660208 }
 
 [entities."wood granite a 2".added."."]
 "open_world::Collider" = { Box = { half_x = 1.38, half_z = 0.968, height = 1.05 } }
@@ -14458,7 +14451,7 @@ prefab = "st_wood_granite_c"
 
 [entities."wood granite c 2".changed.".".Transform]
 translation = { x = 76.0, y = -2.826, z = 22.0 }
-rotation = { x = 0.0, y = 0.9063078, z = 0.0, w = 0.4226183 }
+rotation = { x = -0.1205295, y = 0.8969297, z = 0.0778512, w = 0.4182452 }
 
 [entities."wood granite c 2".added."."]
 "open_world::Collider" = { Box = { half_x = 2.024, half_z = 1.144, height = 0.62 } }
@@ -14468,7 +14461,7 @@ prefab = "st_wood_granite_b"
 
 [entities."wood granite b 2".changed.".".Transform]
 translation = { x = 40.8, y = -3.686, z = 50.0 }
-rotation = { x = 0.0, y = 0.5735764, z = 0.0, w = 0.8191520 }
+rotation = { x = 0.0532426, y = 0.5716037, z = -0.0635001, w = 0.8163346 }
 
 [entities."wood granite b 2".added."."]
 "open_world::Collider" = { Box = { half_x = 0.69, half_z = 0.484, height = 0.55 } }
@@ -14478,7 +14471,7 @@ prefab = "st_wood_granite_a"
 
 [entities."wood granite a 3".changed.".".Transform]
 translation = { x = 66.6, y = -3.6818, z = -36.0 }
-rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+rotation = { x = -0.0128605, y = 0.0871426, z = 0.0116678, w = 0.9960445 }
 
 [entities."wood granite a 3".added."."]
 "open_world::Collider" = { Box = { half_x = 1.38, half_z = 0.968, height = 1.05 } }

@@ -1284,13 +1284,13 @@ def downtown(m, time):
         body(x, z, pick.uniform(14, 30) + math.exp(-(((x + 280) / 330) ** 2)) * pick.uniform(5, 80), k)
 
     def tower(build, x, z, h, *more):
-        """`x` and `z` as the towers stand to one another; the tallest is a little east of the street's end."""
+        """`x` and `z` as the towers stand to one another; the tallest is a little west of the street's end."""
         x, z = -30 + (x - 40) * 1.75, 1750 + (z - 830) * 1.3
         m.clear = clear_at(math.hypot(x, z))
         build(m, x, z, h, *more)
 
     tower(deco, -78, 800, 226, 44, "city buff", 0, 1)
-    tower(pyramid_top, -190, 860, 252, 46, "city pink", 45, 2)
+    tower(pyramid_top, -190, 860, 190, 46, "city pink", 45, 2)
     tower(slab, -44, 880, 176, 50, 32, "city glass", "city dark", 0, 3)
     tower(gold_spire, 40, 830, 214, 44, 31)
     tower(drum, -130, 760, 200, 25, 4)

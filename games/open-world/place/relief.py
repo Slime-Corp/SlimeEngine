@@ -50,7 +50,7 @@ BED = bend(CREEK, 1.0)
 
 
 def creek_bed(z):
-    """How deep the creek's bed is: 1.1 % down to the south."""
+    """How deep the creek's bed is: 1 % down to the south."""
     return -4.6 - 1.2 * (z + 54) / 117
 
 
@@ -162,9 +162,9 @@ def ravine_at(x, z):
 class Grid:
     """Heights at every metre, and what is between them, as the rules of the game read it (`Relief`)."""
 
-    def __init__(self, x0, x1, z0, z1):
+    def __init__(self, x0, x1, z0, z1, high=ravine_at):
         self.x0, self.z0, self.columns, self.rows = x0, z0, x1 - x0 + 1, z1 - z0 + 1
-        self.heights = [round(ravine_at(x, z), 3) + 0.0 for z in range(z0, z1 + 1) for x in range(x0, x1 + 1)]
+        self.heights = [round(high(x, z), 3) + 0.0 for z in range(z0, z1 + 1) for x in range(x0, x1 + 1)]
 
     def at(self, x, z):
         u, w = x - self.x0, z - self.z0
@@ -186,8 +186,13 @@ def ravine():
 
 
 def beyond():
-    """All of it, with what is only seen, past the two culverts."""
-    return _grids.setdefault("all", None) or _grids.update(all=Grid(32, 88, -140, 140)) or _grids["all"]
+    """All of it, with what is only seen, past the two culverts: there the town's hills carry it."""
+    return _grids.setdefault("all", None) or _grids.update(all=Grid(32, 88, -140, 140, lambda x, z: ravine_at(x, z) + hills(x, z))) or _grids["all"]
+
+
+def hills(x, z):
+    """How much the town's hills lift the ravine: nothing where one walks."""
+    return 0.0 if RAIL[0] < z < 75 else town(x, z)
 
 
 # ---- the town
@@ -226,5 +231,5 @@ def town(x, z):
 def height(x, z):
     """How high the ground is, anywhere."""
     if 32 <= x <= 88 and -140 <= z <= 140:
-        return town(x, z) * (0 if -64.5 < z < 75 else 1) + beyond().at(x, z)
+        return beyond().at(x, z)
     return town(x, z)

@@ -39,6 +39,11 @@ def lay(add, block, s, low):
         """What lies on the ground, as the ground leans."""
         add(piece, x, z, deg, y, slope=slope(x, z), **more)
 
+    def sunk(piece, x, z, wide, deg=0, y=0):
+        """What stands upright on a slope, deep enough that none of its foot, `wide` across, hangs above it."""
+        foot = [(x + wide * math.cos(t) / 2, z + wide * math.sin(t) / 2) for t in (math.tau * k / 16 for k in range(16))]
+        add(piece, x, z, deg, y + min(0.0, min(ground.at(*p) for p in foot) - ground.at(x, z)))
+
     path = lambda p: nearest_path(*p)[0]
     creek = lambda p: from_creek(*p)[0]
     mouths = [(CULVERT, at + 3 * looks, 5.5) for at, looks, _ in PORTALS.values()]
@@ -50,8 +55,8 @@ def lay(add, block, s, low):
     (bx, bz), (nx, nz) = BRIDGES
     s.put("st_wood_bridge", bx, -4.15, bz)
     s.put("st_wood_sewer", nx, -3.95, nz)
-    add("st_wood_manhole", 68.0, -14.6)
-    add("st_wood_manhole", 69.4, 42.0)
+    sunk("st_wood_manhole", 68.0, -14.6, 1.2)
+    sunk("st_wood_manhole", 69.4, 42.0, 1.2)
     add("st_wood_outfall", 35.0, 18.0, y=-0.15)
     add("st_wood_gate", 32.6, 32.0, 90)
     s.put("st_wood_gate_shut", 47.0, 0, 62.55, 0)
@@ -61,13 +66,12 @@ def lay(add, block, s, low):
     # The fences on the two banks: what closes the wood is seen, never felt alone.
     for x in range(34, 86, 3):
         s.put("st_chain_link", x, 0, -51.6, 0)
-        if not (45.4 < x < 48.6 or 49 < x < 75):
+        if x < 45 or x > 75:
             s.put("st_chain_link", x, 0, 62.55, 0)
+    s.put("st_chain_link", 45, 0, 62.55, 0, stretch=(1 / 3, 1, 1))  # to the gate, and from it to the parapet
     s.put("st_chain_link", 50, 0, 62.55, 0)
-    s.put("st_chain_link", 44, 0, 62.55, 0)
     block(32.6, 85.6, -52, -51.4, low, -0.1)
     block(32.6, 85.6, 62.4, 62.7, low, -0.1)
-    # The sides of the two paved ways across the creek keep one from falling through what holds them up.
 
     # ---- the trees: each kind where it grows
     def kind(p):
@@ -91,7 +95,7 @@ def lay(add, block, s, low):
             add("st_pine_" + pick.choice("abc"), x, z, turn(), y=-0.15, stretch=(h * 1.25, q, h * 1.25))
         else:
             add("st_wood_" + k, x, z, turn(), y=-0.12, stretch=(h, h, h))
-    trunks = [(x, z, 1.4) for x, z in big] + held
+    trunks = [(x, z, 0) for x, z in big] + held  # as far from them as from one another
     young = scatter(pick, WALKED, 2.9, 3000, trunks, lambda p: path(p) > 1.7 and creek(p) > 2.6)
     for x, z in young:
         h = pick.uniform(0.75, 1.25)
@@ -102,7 +106,7 @@ def lay(add, block, s, low):
         return min(p[0] - 33, 85.4 - p[0], p[1] + 51.5, 62.7 - p[1])
 
     shrubs = scatter(
-        pick, WALKED, 1.5, 4200, [(x, z, 0.9) for x, z in big] + held,
+        pick, WALKED, 1.5, 4200, trunks,
         lambda p: path(p) > 2.5 and creek(p) > 2.4 and (edge(p) < 3.2 or pick.random() < 0.10),
     )  # fmt: skip
     for x, z in shrubs:
@@ -112,7 +116,7 @@ def lay(add, block, s, low):
     for i in range(17):
         for j in range(36):
             x, z = 34.4 + i * 3.1, -50 + j * 3.15
-            if x > 84.6 or z > 61.5 or creek((x, z)) < 3.4 or path((x, z)) < 1.8 or steep((x, z)) > 0.62:
+            if creek((x, z)) < 3.4 or path((x, z)) < 1.8 or steep((x, z)) > 0.62:
                 continue
             x, z = x + pick.uniform(-0.25, 0.25), z + pick.uniform(-0.25, 0.25)
             laid("st_wood_floor_" + pick.choice("aabbccd"), x, z, pick.choice((0, 90, 180, 270)), y=0.012 + 0.0005 * (count % 7))
@@ -122,7 +126,7 @@ def lay(add, block, s, low):
     for x, z, d in ((50, 9, 0), (74.4, -22, 40), (42.6, -28, 90), (56.4, 44, 200)):
         add("st_wood_stump", x, z, d)
     for x, z, k, d in ((68.4, 8.4, "a", 20), (78.4, -6, "c", 200), (55.6, -8, "b", 0), (52.6, 14, "a", 60), (76, 22, "c", 130), (40.8, 50, "b", 70), (66.6, -36, "a", 10)):
-        add("st_wood_granite_" + k, x, z, d, y=-0.12)
+        laid("st_wood_granite_" + k, x, z, d, y=-0.12)
     # Kudzu takes the banks that have the sun: the railway's, and the corner behind the station.
     for x, z, k, d in ((38, -48.6, "b", 0), (45, -48.4, "a", 0), (51.6, -48.4, "b", 180), (73, -48.6, "a", 0), (79.4, -48.4, "b", 0), (35.6, 46, "a", 90), (35.8, 52, "b", 90), (36.6, 58.6, "a", 40), (35.4, -20, "b", 90), (35.4, -42, "a", 90)):
         laid("st_wood_kudzu_" + k, x, z, d, y=-0.05)
