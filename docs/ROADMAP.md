@@ -139,7 +139,7 @@ In uwui's repository, in [its roadmap](https://github.com/Slime-Corp/uwui/blob/m
 
 **Goal.** Measure the rivals of the [quality bar](quality-bar.md) before the stages that are judged against them, as M6d.0 did for uwui (ADR-0220).
 
-- *Hunna Wood* moved, first, to a private repository of its own, as a client from outside; `games/open-world` in its place, with the present zone and its assets, without *Hunna Wood*'s identity, story or characters; the tests, benchmarks and measures moved to it (ADR-0219)
+- *Hunna Wood* moved to a private repository of its own, as a client from outside; `games/open-world` in its place, [a game of its own](rules/engine/test-game-open-world.md); the tests, benchmarks and measures moved to it (ADR-0219; the owner, 2026-12-30)
 - A tool that measures a game on PC from outside, on the owner's machine and the Steam Deck, against the [rivals](#rivals) (ADR-0215)
 - The light sensor's bench, which times input to photon
 - A tool of blind tests
@@ -155,7 +155,7 @@ The stage runs beside Stage 7: its first item, [M7.4](plan/m7.4.md), beside the 
 **Goal.** What a game needs beyond rendering, built on a proper concurrency model.
 
 Its design, its trial and its first foundations are done, and its beginning is cut; what follows is cut when each part begins (ADR-0373). Each line below names the milestones
-that bring it, in [`plan/`](plan/); [`PLAN.md`](PLAN.md) gives their order. Before anything is skinned, [the shader's three layers](plan/m7.5d.md) are designed.
+that bring it, in [`plan/`](plan/); [`PLAN.md`](PLAN.md) gives their order. Before anything is skinned, [the shader's three layers](plan/m7.5d.md) are designed; [the surface's](plan/m7.5d1.md) come first, beside physics.
 
 - Job system, grown from Stage 6a's task pool (ADR-0107): dependencies, loops split across threads, work stealing if a measurement asks for it **[M7.6]**
 - The rule of arrival: what changes the simulation enters as a step begins, the first where it is ready, or one fixed ahead where every machine runs the whole simulation; what serves the image alone arrives when it is ready; the stage's first work in the background follows it (ADR-0217) **[M7.2b1, done]**
