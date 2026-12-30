@@ -104,3 +104,11 @@ harness = false
 name = "windowed_lifecycle"
 harness = false
 test = false
+
+# A tool drives a windowed run through its development channel: `scripts/check.sh` runs it in a
+# headless Yuna too.
+[[test]]
+name = "windowed_channel"
+harness = false
+test = false
+required-features = ["development"]
