@@ -930,6 +930,7 @@ What the street of [`games/open-world`](../games/open-world/README.md) costs and
   moves the story, the fuse and the panel, is one of its kind, and the side to which a door opens is the place's, not the save's. Followed at M7.4b, which places by hand.
 - **A run saved where the place is changed since may hold its person:** they are pushed out of a new wall, but not from between several (`person.rs`). Seen from 12 places of the club, filled in M7.4a before anyone had the game; any later change of
   the place can do the same. The nearest place with room, found as the run is resumed, would settle it. Followed at M7.4b.
+- **Twelve black slats hang in the street before the club**, nine metres from the sign that they belong to (`club_bulbs`, in `street.py`). They leave when its pieces are next published, as a piece built again must match the release that the game fetches. Followed at M7.4c.
 - **The ground ends behind the buildings at a limit that stops the person and that nothing shows** (`Bounds`). A fence or a bank would say why. Followed at M7.4c.
 - **The scripts that make it are long and terse** (`games/open-world/place`, 19,000 lines): a piece is a run of measures under short names. Only its pieces' looks were judged. No check runs them: a piece built again is judged by eye.
 - **The editor draws the place's day, night, lamps on and lamps off at once,** as it does not know what `ShownWhen` hides; it says so by two suns. It also opens on all that is drawn, the town beyond too, where the street is a speck. Followed at [M6c.7](plan/m6c.7.md).
