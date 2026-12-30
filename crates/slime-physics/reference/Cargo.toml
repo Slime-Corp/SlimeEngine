@@ -12,6 +12,13 @@ publish = false
 slime-math = { path = "../../slime-math" }
 slime-physics = { path = ".." }
 
+# As the engine's crates.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
 # As a game ships.
 [profile.release]
 lto = "fat"

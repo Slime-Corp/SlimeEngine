@@ -5,6 +5,7 @@
 //!
 //! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead.
 
+#[expect(unsafe_code, reason = "Jolt is C++, called through a thin layer in C")]
 mod jolt;
 mod scenes;
 
