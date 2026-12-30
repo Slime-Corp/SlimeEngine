@@ -58,6 +58,21 @@ pub(crate) const BOUNCE_PASSES: usize = 2;
 /// The linear and the angular part of each side of a batch.
 type Touched = [[WideVec3; 2]; 2];
 
+/// `yes` in the lanes where `where_above` is above zero, `no` in the others: to add nothing would still turn a −0 into a 0.
+#[inline(always)]
+fn chosen(where_above: Wide, yes: &Touched, no: &Touched) -> Touched {
+    [0, 1].map(|side| {
+        [0, 1].map(|part| {
+            let (yes, no) = (yes[side][part], no[side][part]);
+            WideVec3 {
+                x: where_above.above_zero(yes.x, no.x),
+                y: where_above.above_zero(yes.y, no.y),
+                z: where_above.above_zero(yes.z, no.z),
+            }
+        })
+    })
+}
+
 /// Numbers of a body, on one line of the cache: a linear part, then an angular one.
 ///
 /// Several threads change those of several bodies at once, a contact at a time, and which bodies follows the contacts: no borrow says that
@@ -396,30 +411,45 @@ impl Batch {
         let mut touched = self.gather(&moving.speeds);
         let ways = self.gather(&moving.ways);
         let hard = Wide::splat(1.0);
-        let passes = if self.struck == Wide::ZERO {
-            1
-        } else {
-            STRUCK_PASSES
-        };
-        for pass in 0..passes {
-            // Past the first, only what was struck: what a contact does never follows those that it shares a batch with.
-            let pushed = if pass == 0 { hard } else { self.struck };
-            for rank in 0..4 {
-                let points = &self.points[rank];
-                let gap = points.gap + points.lever.along(&self.normal, &ways);
-                let opening = (gap * Wide::splat(softness.rate)).max(Wide::splat(-OPENING));
-                let asked = gap.above_zero(gap * Wide::splat(1.0 / seconds), opening);
-                let share = gap.above_zero(hard, Wide::splat(softness.share));
-                self.push_point(&mut touched, rank, asked, share, pushed);
+        self.press_once(&mut touched, &ways, softness, seconds, hard);
+        if self.struck != Wide::ZERO {
+            // Past the first pass, only what was struck: what a contact does never follows those that it shares a batch with.
+            let once = touched;
+            for _ in 1..STRUCK_PASSES {
+                self.press_once(&mut touched, &ways, softness, seconds, self.struck);
             }
+            touched = chosen(self.struck, &touched, &once);
         }
         self.hold(&mut touched);
         self.scatter(&touched, &moving.speeds);
     }
 
+    /// Pushes once at each point, in the lanes where `pushed` is above zero.
+    #[inline(always)]
+    fn press_once(
+        &mut self,
+        touched: &mut Touched,
+        ways: &Touched,
+        softness: Softness,
+        seconds: f32,
+        pushed: Wide,
+    ) {
+        for rank in 0..4 {
+            let points = &self.points[rank];
+            let gap = points.gap + points.lever.along(&self.normal, ways);
+            let opening = (gap * Wide::splat(softness.rate)).max(Wide::splat(-OPENING));
+            let asked = gap.above_zero(gap * Wide::splat(1.0 / seconds), opening);
+            let share = gap.above_zero(Wide::splat(1.0), Wide::splat(softness.share));
+            self.push_point(touched, rank, asked, share, pushed);
+        }
+    }
+
     /// Sends back what was struck fast. The points that nothing presses yet wait.
     pub fn bounce(&mut self, speeds: &[Pair]) {
-        let mut touched = self.gather(speeds);
+        let before = self.gather(speeds);
+        let mut touched = before;
+        // The lanes where something is sent back: a blow elsewhere must leave the others as they are, to the sign of a zero.
+        let mut sent = Wide::ZERO;
         for rank in (0..STRUCK_PASSES).flat_map(|_| 0..4) {
             let points = &self.points[rank];
             let struck = points.push.min(points.bounce);
@@ -429,8 +459,9 @@ impl Batch {
             let more = push - points.push;
             self.push(&mut touched, &self.normal, &points.lever, more);
             self.points[rank].push = push;
+            sent = sent.max(struck);
         }
-        self.scatter(&touched, speeds);
+        self.scatter(&chosen(sent, &touched, &before), speeds);
     }
 
     /// Forgets the blows sent back: what they pushed is not to be given again, and each is sent back once.
@@ -616,5 +647,92 @@ impl Hold {
             friction: self.friction + (held.friction - self.friction) * USUAL,
             twist: self.twist + (held.twist - self.twist) * USUAL,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A body of 1 kg that never turns, or a wall.
+    fn side(rank: u32, inverse_mass: f32, linear: Vec3) -> Side {
+        Side {
+            rank,
+            inverse_mass,
+            inverse_inertia: Mat3::ZERO,
+            linear,
+            angular: Vec3::ZERO,
+        }
+    }
+
+    /// Its four points at the body's middle, along an axis that holds a −0.
+    fn on_the_wall(body: Side, gap: f32, push: f32, restitution: f32, closing: f32) -> Prepared {
+        let point = |_| {
+            Some(Meeting {
+                arms: [Vec3::ZERO; 2],
+                gap,
+                push,
+            })
+        };
+        Prepared {
+            sides: [body, side(2, 0.0, Vec3::ZERO)],
+            offset: Vec3::ZERO,
+            normal: Vec3::new(-0.0, 1.0, 0.0),
+            points: std::array::from_fn(point),
+            friction: 0.0,
+            restitution,
+            closing,
+            hold: Hold::default(),
+            usual: Hold::default(),
+        }
+    }
+
+    /// The bits of the first body's speed once `work` is done, its contact alone in its batch, then beside another.
+    fn alone_and_beside(
+        slow: &Prepared,
+        fast: &Prepared,
+        work: impl Fn(&mut Batch, &Moving),
+    ) -> [[u32; 6]; 2] {
+        [false, true].map(|beside| {
+            let mut batch = Batch::new(2);
+            batch.set(0, slow);
+            if beside {
+                batch.set(1, fast);
+            }
+            let speeds = [slow, fast].map(|contact| contact.sides[0].linear);
+            let moving = Moving {
+                speeds: speeds
+                    .into_iter()
+                    .chain([Vec3::ZERO])
+                    .map(|linear| Pair::new(linear, Vec3::ZERO))
+                    .collect(),
+                ways: (0..3).map(|_| Pair::default()).collect(),
+            };
+            work(&mut batch, &moving);
+            moving.speeds[0].get().map(f32::to_bits)
+        })
+    }
+
+    #[test]
+    fn a_blow_leaves_the_sign_of_a_zero_to_the_contacts_of_its_batch() {
+        let seconds = 1.0 / 480.0;
+        let softness = Softness::new(seconds);
+        // It goes away from the wall, sideways by −0: its push goes down to nothing.
+        let slow = side(0, 1.0, Vec3::new(-0.0, -100.0, 0.0));
+        let slow = on_the_wall(slow, -0.1, 10.0, 0.0, 0.0);
+        let fast = side(1, 1.0, Vec3::new(0.0, 10.0, 0.0));
+        let fast = on_the_wall(fast, 0.0, 0.0, 1.0, 10.0);
+        let [alone, beside] = alone_and_beside(&slow, &fast, |batch, moving| {
+            batch.press(moving, softness, seconds);
+        });
+        assert_eq!(alone, beside, "pressed");
+        let still = side(0, 1.0, Vec3::new(-0.0, 0.0, 0.0));
+        let still = on_the_wall(still, 0.0, 1.0, 0.0, 0.0);
+        let [untouched, sent] = alone_and_beside(&still, &fast, |batch, moving| {
+            batch.points[0].push.0[1] = 1.0;
+            batch.bounce(&moving.speeds);
+        });
+        assert_eq!(untouched, sent, "sent back");
+        assert_eq!(sent[0], (-0.0_f32).to_bits(), "left as it was");
     }
 }
