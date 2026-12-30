@@ -40,6 +40,9 @@ What the first test game is, and when it takes over. [How its art is made](test-
 
 ## Not built yet
 
+- **What nobody can reach is as credible as what they walk in (owner, 2026-12-30):** the homes, the industry, the downtown and the horizon have the measures, the matters, the plants and the variety of a real town, by day,
+  by night and after the storm, for the place shows what the engine can do. Today's layers are grey shapes on bare ground. Refused: an inside behind a door that never opens, which nobody sees; what a window shows counts.
+
 - **It is beautiful before it replaces *Hunna Wood* (owner, 2026-12-30):** the best that the engine can draw at that time, accepted by the owner on sight. Glass, fog and realistic light, from
   Stage 9a, are not waited for. Refused: the forest of *Hunna Wood* kept as a scene of measure.
 - **It has a real wood of its own (owner, 2026-12-30),** a park or a dense edge at the street's end, where leaves are measured once *Hunna Wood* has left. Refused, for this measure: a forest made by a program for the tests alone. The [test worlds](worlds-content.md) of Stage 10a stay generated.
