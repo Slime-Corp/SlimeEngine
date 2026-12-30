@@ -4,8 +4,8 @@ The engine's own physics: bodies that fall, strike, slide and pile, a step at a 
 
 ## Status
 
-Begun. Boxes alone, moved by forces or never moving, on one thread. What comes, in five steps, is in
-[its milestones](../../docs/plan/m7.5a.md): other shapes and questions to the world, thin walls that nothing passes, joints, every core. No
+Begun. Boxes alone, moved by forces or never moving, on every core. What comes, in five steps, is in
+[its milestones](../../docs/plan/m7.5a.md): other shapes and questions to the world, thin walls that nothing passes, joints. No
 game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak meanwhile is in [the debt](../../docs/debt.md#physics).
 
 ## Role
@@ -49,7 +49,7 @@ assert!((height - 0.5).abs() < 0.001);
 # Ok::<(), slime_physics::Refused>(())
 ```
 
-- `World`: `add`, `remove`, `set` and `body` its bodies; `step` among some walls; `snapshot`, `restore` and `hash`.
+- `World`: `add`, `remove`, `set` and `body` its bodies; `step` among some walls, or `step_on` a count of threads; `snapshot`, `restore` and `hash`.
 - `Walls`: built once, given to each step, of one world or of several.
 - `Refused`: why a body, a wall or a setting was not taken. The bounds of each are in its documentation.
 
@@ -62,9 +62,12 @@ The documentation of each item holds its contracts.
 1. `near.rs`: which boxes are near each other. A body has a *range*, larger than itself, and is looked for again only once it leaves it;
    `bounds.rs` holds the tree of boxes that this asks.
 2. `collide.rs`: where two boxes touch, up to four points, each found again from one step to the next.
-3. `colours.rs`: which contacts share no body, eight of which are then solved at once, in the registers of `wide.rs`.
+3. `colours.rs`: which contacts share no body, eight of which are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
 4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once.
 5. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.
+
+The threads of the engine's pool share each part, by blocks of bodies or of contacts, and [stay awake](../slime-tasks/README.md) from one to the next. Their count changes no
+bit: [the rules](../../docs/rules/engine/physics.md#on-every-core) say how.
 
 `state.rs` holds all that the next step depends on, and is what a copy takes; `Scratch`, in `step.rs`, holds the rest, which each step
 makes again. [The rules](../../docs/rules/engine/physics.md) that a change must keep say why.
@@ -75,14 +78,29 @@ makes again. [The rules](../../docs/rules/engine/physics.md) that a change must 
 - `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
 - `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
 - `tests/copies.rs`: a world put back as it was.
+- `tests/threads.rs`: the same bits on 1, 2, 4, 8 and 16 threads, on the scenes that Jolt runs too.
 - `tests/bounds.rs`: what is refused, and the worst that is taken.
 - `tests/golden.rs`: hashes kept, the same on every system, in debug and in release.
 
 The long ones run in a release build alone: `cargo test --release -p slime-physics`.
 
+## Beside Jolt
+
+`reference/`, a workspace apart, runs the same scenes on this crate and on Jolt, the library that it is judged against, which no crate nor program of the engine's sees. Jolt's source comes
+through Nix; CMake and a C++ compiler build it. No check of the project builds this workspace. From its folder, inside `nix develop`:
+
+```sh
+./build-jolt.sh double single usual
+for variant in double single usual; do JOLT_VARIANT=$variant cargo build --release --locked --target-dir target/$variant; done
+./measure.py                                              # the times of both, on a quiet machine, as a table
+target/double/release/slime-physics-reference standing ours  # how many heaps of five fall after they were made; `jolt` too
+```
+
+`src/scenes.rs` says what each scene is. The figures are in [the measurements](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d).
+
 ## Dependencies
 
-`slime-math` alone, whose functions give the same bits everywhere.
+`slime-math`, whose functions give the same bits everywhere, and `slime-tasks`, the engine's threads.
 
 ## Must not
 

@@ -22,6 +22,11 @@ machine. The pool is `slime-tasks`.
 - **Shared work borrows what its caller holds,** and `map` returns once no thread uses it any more: to change an array on every core, it
   is given the array's blocks. This asks for `unsafe` code, which `slime-tasks` alone holds, [the owner's choice](lints.md#unsafe).
   Checked by its tests, under Miri too. ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
+- **What is cut in many short stages asks for a team,** `slime_tasks::team`: its threads stay awake from one stage to the next, and sleep once the call returns.
+  A step of physics has over a hundred stages, and would lose half a millisecond waking threads. It is held for some milliseconds at most: its threads
+  take no other task. Refused: threads awake after any task, which burn a core for nothing.
+- **What several threads write where no borrow can part them is atomic,** `Relaxed`, each stage's end giving the order: the bodies' speeds in physics. It costs
+  what plain numbers do, and a fault gives a wrong number, never undefined behaviour.
 - **`slime-tasks` depends on the standard library alone,** at the bottom of the workspace.
   ([ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md))
 
@@ -83,7 +88,7 @@ follows the images: the late steps that a long frame drops, and when a pause, a 
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **A lint refuses, in a simulation's code,** the system's functions of mathematics, a loop over a
   `HashMap`, a clock and the system's randomness. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
-- **The pool's threads all run under the same floating-point flags,** and [physics](physics.md#not-built-yet) keeps the same
+- **The pool's threads all run under the same floating-point flags,** and [physics](physics.md#on-every-core) keeps the same
   bits on any count of them. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **Randomness is a function, never a shared generator.** A draw is made from the run's seed and a key that the game gives: by
   default the use's name, the step, the entity's identity, never its handle, and the draw's rank in that use. Online, a draw

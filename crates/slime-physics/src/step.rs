@@ -1,6 +1,14 @@
 //! One step of a world.
+//!
+//! Each part of it is cut in blocks, which the threads take as they are free. The blocks' size never follows the count of threads, a block writes
+//! what no other of its time reads or writes, and what several found is put together in the blocks' order: the result is that
+//! of one thread, to the last bit.
+
+use std::ops::Range;
+use std::sync::Mutex;
 
 use slime_math::{DQuat, DVec3, Mat3, Quat, Quaternion, Real, Vec3, Vector3};
+use slime_tasks::{Priority, Team};
 
 use crate::body::{bounded_position, bounded_spin, bounded_velocity, on_grid};
 use crate::collide::{Manifold, Point, Turned, boxes};
@@ -8,18 +16,32 @@ use crate::colours::{Colours, NO_CONTACT};
 use crate::contact::{Contact, Touch};
 use crate::near::{Other, REACH, Search, turn_reach};
 use crate::solve::{
-    Batch, Meeting, Moving, Prepared, SUB_STEPS, Side, Softness, bounce, pair, vectors,
+    BOUNCE_PASSES, Batch, Meeting, Moved, Moving, Pair, Prepared, SUB_STEPS, Side, Softness,
 };
-use crate::state::{Matter, Pose, State};
+use crate::state::{Matter, Pose, State, Velocity};
 use crate::walls::Walls;
+use crate::wide::LANES;
 
 /// How far, in metres, a point where two boxes touch may be from where they touched at the last step and be the same one.
 const SAME_POINT: f32 = 0.02;
 
-/// In how many parts a body makes its turn of a step, at least and at most, and between the two how far its axis wanders in each, in
-/// radians.
-const TURN_PARTS: std::ops::RangeInclusive<f64> = 2.0..=32.0;
+/// In how many parts a body makes its turn of a step, at most, and how far its axis wanders in each, in radians. One that wanders less than
+/// `TURN_WHOLE` makes it at once; the others, in two parts at least.
+const TURN_PARTS: f64 = 32.0;
 const TURN_PART: f64 = 0.5;
+const TURN_WHOLE: f64 = 0.05;
+
+/// How many bodies, and how many contacts, a thread takes at once: some microseconds of work. They never follow the count of threads.
+pub(crate) const BODIES: usize = 64;
+const CONTACTS: usize = 32;
+
+/// How many bodies are worth one more thread: with fewer, the threads would wait for each other longer than they work.
+const BODIES_A_THREAD: usize = 64;
+
+/// On how many threads a step of so many bodies runs, `most` at most.
+fn threads_for(bodies: usize, most: usize) -> usize {
+    bodies.div_ceil(BODIES_A_THREAD).min(most).max(1)
+}
 
 /// What a step works out and no other reads: kept only so that its memory is.
 #[derive(Debug, Default)]
@@ -28,9 +50,14 @@ pub(crate) struct Scratch {
     /// By rank, the axes of the bodies as the step begins, and the inverse of their inertia along the world's.
     axes: Vec<Mat3>,
     inverse_inertias: Vec<Mat3>,
-    met: Vec<Met>,
-    /// The contacts of `met`: the rank there, that of the body and that of the other.
-    touching: Vec<(u32, u32, Option<u32>)>,
+    /// By contact of the state's, what is there if its boxes touch or are about to.
+    met: Vec<Option<Met>>,
+    /// The contacts that are there: the rank of each in `met`.
+    touching: Vec<u32>,
+    /// By block of the state's contacts, how many of those before it are there.
+    touching_before: Vec<usize>,
+    /// The ranks of the body and of the other of each, none for a wall.
+    sides: Vec<(u32, Option<u32>)>,
     colours: Colours,
     batches: Vec<Batch>,
     moving: Moving,
@@ -39,10 +66,8 @@ pub(crate) struct Scratch {
 }
 
 /// A contact whose boxes touch or are about to.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Met {
-    /// Its rank among the state's.
-    contact: u32,
     /// From the body to the other.
     normal: Vec3,
     /// Where they touch, and the push that begins each point.
@@ -53,202 +78,283 @@ struct Met {
     restitution: f32,
 }
 
+/// What the threads do at once in the sub-steps, one stage after the other. Each is cut in blocks that share no body.
+#[derive(Clone, Debug)]
+enum Stage {
+    /// Moves the bodies by their speeds, or pulls them, or both in that order.
+    Bodies { moves: bool, pulls: bool },
+    /// Goes through these blocks of [`Colours`].
+    Contacts(Work, Range<usize>),
+}
+
+/// What is done with a batch.
+#[derive(Clone, Copy, Debug)]
+enum Work {
+    Repeat,
+    Press,
+    Bounce,
+    EndBounce,
+}
+
 impl Scratch {
-    /// Runs one step of `state` among these walls. What it does depends on these two alone.
-    pub fn step(&mut self, state: &mut State, walls: &Walls) {
-        self.axes.clear();
-        self.axes.extend(
-            state
-                .poses
-                .iter()
-                .map(|pose| Mat3::from_quat(pose.rotation)),
-        );
-        self.search.update(state, walls, &self.axes);
-        self.meet(state, walls);
-        self.solve(state);
-        self.move_bodies(state);
+    /// Moves the bodies of `state` by one step, on so many threads at most.
+    pub fn step(&mut self, state: &mut State, walls: &Walls, threads: usize) {
+        let threads = threads_for(state.poses.len(), threads);
+        slime_tasks::team(Priority::Frame, threads, |team| {
+            self.begin(team, state);
+            self.search.update(team, state, walls, &self.axes);
+            self.meet(team, state, walls);
+            self.prepare(team, state);
+            self.solve(team, state);
+            self.keep(team, state);
+            self.move_bodies(team, state);
+        });
+    }
+
+    /// Works out what a step reads of each body.
+    fn begin(&mut self, team: &Team, state: &State) {
+        let count = state.poses.len();
+        self.axes.resize(count, Mat3::IDENTITY);
+        self.inverse_inertias.resize(count, Mat3::IDENTITY);
+        self.moving.speeds.resize_with(count + 1, Pair::default);
+        self.moving.ways.resize_with(count + 1, Pair::default);
+        // The walls' own, which nothing writes afterwards.
+        self.moving.speeds[count] = Pair::default();
+        self.moving.ways[count] = Pair::default();
+        let axes = self.axes.chunks_mut(BODIES);
+        let inertias = self.inverse_inertias.chunks_mut(BODIES);
+        let speeds = self.moving.speeds[..count].chunks_mut(BODIES);
+        let ways = self.moving.ways[..count].chunks_mut(BODIES);
+        let blocks = axes.zip(inertias).zip(speeds.zip(ways)).enumerate();
+        team.map(blocks, |(block, ((axes, inertias), (speeds, ways)))| {
+            for (place, rank) in (block * BODIES..).take(axes.len()).enumerate() {
+                let velocity = &state.velocities[rank];
+                axes[place] = Mat3::from_quat(state.poses[rank].rotation);
+                inertias[place] = state.matters[rank].inverse_inertia(&axes[place]);
+                speeds[place] = Pair::new(velocity.linear.as_vec3(), velocity.angular);
+                ways[place] = Pair::default();
+            }
+        });
     }
 
     /// Finds where the boxes near each other touch.
-    fn meet(&mut self, state: &mut State, walls: &Walls) {
-        self.met.clear();
-        self.touching.clear();
-        self.met_something.clear();
-        self.met_something.resize(state.poses.len(), false);
+    fn meet(&mut self, team: &Team, state: &mut State, walls: &Walls) {
         let mut contacts = std::mem::take(&mut state.contacts);
-        for (rank, contact) in contacts.iter_mut().enumerate() {
-            let body = state.rank(contact.body);
-            let other = Other::of(contact, body, state, walls, &self.axes);
-            let first = Turned {
-                axes: self.axes[body],
-                half_size: state.matters[body].half_size,
-            };
-            let reach = reach(state, body, &other);
-            let before = contact
-                .touches
-                .map(|touch| touch.touched.then(|| first.axes * touch.at));
-            let manifold = boxes(&first, &other.shape, other.offset, reach, &before);
-            if manifold.points().is_empty() {
-                // What pressed them is over.
-                *contact = Contact::new(contact.body, contact.other);
-                continue;
-            }
-            self.met_something[body] = true;
-            if let Some(other) = other.rank {
-                self.met_something[other] = true;
-            }
-            self.touching.push((
-                self.met.len() as u32,
-                body as u32,
-                other.rank.map(|rank| rank as u32),
-            ));
-            let (one, two) = (state.matters[body].surface, other.surface);
-            self.met.push(Met {
-                contact: rank as u32,
-                normal: manifold.normal,
-                points: again(contact, &manifold, &first.axes),
-                offset: other.offset,
-                friction: (one.friction * two.friction).sqrt(),
-                restitution: if one.restitution > two.restitution {
-                    one.restitution
+        self.met.resize(contacts.len(), None);
+        let blocks = contacts
+            .chunks_mut(CONTACTS)
+            .zip(self.met.chunks_mut(CONTACTS));
+        let (state_now, axes) = (&*state, &self.axes);
+        let sides = team.map(blocks, |(contacts, met)| {
+            let mut sides = Vec::with_capacity(contacts.len());
+            for (rank, (contact, met)) in contacts.iter_mut().zip(met).enumerate() {
+                let body = state_now.rank(contact.body);
+                let other = Other::of(contact, body, state_now, walls, axes);
+                *met = Met::of(contact, body, &other, state_now, axes);
+                if met.is_some() {
+                    let other = other.rank.map(|rank| rank as u32);
+                    sides.push((rank as u32, (body as u32, other)));
                 } else {
-                    two.restitution
-                },
-            });
-        }
-        state.contacts = contacts;
-    }
-
-    /// Works out the speeds that the contacts leave to the bodies, and how far they move meanwhile.
-    fn solve(&mut self, state: &mut State) {
-        let bodies = state.poses.len();
-        let seconds = state.duration as f32 / SUB_STEPS as f32;
-        self.colours.group(&self.touching, bodies);
-        self.inverse_inertias.clear();
-        self.inverse_inertias.extend(
-            self.axes
-                .iter()
-                .zip(&state.matters)
-                .map(|(axes, matter)| matter.inverse_inertia(axes)),
-        );
-        self.moving.speeds.clear();
-        self.moving.speeds.extend(
-            state
-                .velocities
-                .iter()
-                .map(|velocity| pair(velocity.linear.as_vec3(), velocity.angular)),
-        );
-        self.moving.speeds.push(pair(Vec3::ZERO, Vec3::ZERO));
-        self.moving.ways.clear();
-        self.moving
-            .ways
-            .resize(bodies + 1, pair(Vec3::ZERO, Vec3::ZERO));
-        self.prepare(state);
-
-        let softness = Softness::new(seconds);
-        for _ in 0..SUB_STEPS {
-            self.pull(state.pull * seconds);
-            for batch in &self.batches {
-                batch.repeat(&mut self.moving.speeds);
-            }
-            for batch in &mut self.batches {
-                batch.press(&mut self.moving, softness, seconds);
-            }
-            for (way, speed) in self.moving.ways.iter_mut().zip(&self.moving.speeds) {
-                for (way, speed) in way.iter_mut().zip(speed) {
-                    *way = speed.mul_add(seconds, *way);
+                    // What pressed them is over.
+                    *contact = Contact::new(contact.body, contact.other);
                 }
             }
-            bounce(&mut self.batches, &mut self.moving.speeds);
+            sides
+        });
+        state.contacts = contacts;
+
+        self.touching.clear();
+        self.touching_before.clear();
+        self.sides.clear();
+        self.met_something.clear();
+        self.met_something.resize(state.poses.len(), false);
+        for (block, sides) in sides.into_iter().enumerate() {
+            self.touching_before.push(self.touching.len());
+            for (rank, (body, other)) in sides {
+                self.touching.push((block * CONTACTS) as u32 + rank);
+                self.sides.push((body, other));
+                self.met_something[body as usize] = true;
+                if let Some(other) = other {
+                    self.met_something[other as usize] = true;
+                }
+            }
         }
-        self.keep(state);
+        self.colours.group(&self.sides, state.poses.len());
     }
 
     /// Fills the batches with what the contacts are as the step begins.
-    fn prepare(&mut self, state: &State) {
+    fn prepare(&mut self, team: &Team, state: &State) {
         let walls = state.poses.len() as u32;
-        self.batches.clear();
-        for (rank, group) in self.colours.groups.iter().enumerate() {
-            let on_walls = rank >= self.colours.between_bodies;
-            let mut batch = Batch::new(walls);
-            for (lane, &met) in group.iter().enumerate() {
-                if met == NO_CONTACT {
-                    continue;
-                }
-                let (_, body, other) = self.touching[met as usize];
-                let met = &self.met[met as usize];
-                let contact = &state.contacts[met.contact as usize];
-                let side = |rank: u32| {
-                    let (linear, angular) = vectors(&self.moving.speeds[rank as usize]);
-                    Side {
-                        rank,
-                        inverse_mass: state.matters[rank as usize].inverse_mass,
-                        inverse_inertia: self.inverse_inertias[rank as usize],
-                        linear,
-                        angular,
-                    }
-                };
-                let wall = Side {
-                    rank: walls,
-                    inverse_mass: 0.0,
-                    inverse_inertia: Mat3::ZERO,
-                    linear: Vec3::ZERO,
-                    angular: Vec3::ZERO,
-                };
-                let points = met.points.map(|point| {
-                    point.map(|(point, push)| Meeting {
-                        arms: [point.at, point.at - met.offset],
-                        gap: point.gap,
-                        push,
-                    })
-                });
-                batch.set(
-                    lane,
-                    &Prepared {
-                        sides: [side(body), other.map_or(wall, side)],
-                        offset: met.offset,
-                        normal: met.normal,
-                        points,
-                        friction: met.friction,
-                        restitution: met.restitution,
-                        // Two bodies are pulled alike.
-                        closing: if on_walls {
-                            state.pull.dot(met.normal)
-                        } else {
-                            0.0
-                        },
-                        hold: contact.hold,
-                        usual: contact.usual,
-                    },
-                );
+        self.batches
+            .resize_with(self.colours.groups.len(), Batch::default);
+        let on_walls = self.colours.between_bodies;
+        let blocks = blocks(&mut self.batches, &self.colours.blocks);
+        let groups = self.colours.blocks.iter().zip(blocks);
+        let (touching, sides, met) = (&self.touching, &self.sides, &self.met);
+        let (speeds, inverse_inertias) = (&self.moving.speeds, &self.inverse_inertias);
+        let side = |rank: u32| {
+            let (linear, angular) = speeds[rank as usize].vectors();
+            Side {
+                rank,
+                inverse_mass: state.matters[rank as usize].inverse_mass,
+                inverse_inertia: inverse_inertias[rank as usize],
+                linear,
+                angular,
             }
-            self.batches.push(batch);
-        }
+        };
+        team.map(groups, |(ranks, batches)| {
+            for (rank, batch) in ranks.clone().zip(batches) {
+                *batch = Batch::new(walls);
+                for (lane, &place) in self.colours.groups[rank].iter().enumerate() {
+                    if place == NO_CONTACT {
+                        continue;
+                    }
+                    let contact = touching[place as usize] as usize;
+                    let (body, other) = sides[place as usize];
+                    let met = met[contact].as_ref().expect("a contact that is there");
+                    let wall = || Side {
+                        rank: walls,
+                        inverse_mass: 0.0,
+                        inverse_inertia: Mat3::ZERO,
+                        linear: Vec3::ZERO,
+                        angular: Vec3::ZERO,
+                    };
+                    let points = met.points.map(|point| {
+                        point.map(|(point, push)| Meeting {
+                            arms: [point.at, point.at - met.offset],
+                            gap: point.gap,
+                            push,
+                        })
+                    });
+                    batch.set(
+                        lane,
+                        &Prepared {
+                            sides: [side(body), other.map_or_else(wall, side)],
+                            offset: met.offset,
+                            normal: met.normal,
+                            points,
+                            friction: met.friction,
+                            restitution: met.restitution,
+                            // Two bodies are pulled alike.
+                            closing: if rank >= on_walls {
+                                state.pull.dot(met.normal)
+                            } else {
+                                0.0
+                            },
+                            hold: state.contacts[contact].hold,
+                            usual: state.contacts[contact].usual,
+                        },
+                    );
+                }
+            }
+        });
     }
 
-    /// Adds this to the speed of each body that meets something.
-    fn pull(&mut self, speed: Vec3) {
-        for (pair, met) in self.moving.speeds.iter_mut().zip(&self.met_something) {
-            if *met {
-                pair[0] += speed.x;
-                pair[1] += speed.y;
-                pair[2] += speed.z;
+    /// Works out the speeds that the contacts leave to the bodies, and how far they move meanwhile.
+    fn solve(&mut self, team: &Team, state: &State) {
+        if self.batches.is_empty() {
+            return;
+        }
+        let seconds = state.duration as f32 / SUB_STEPS as f32;
+        let (pull, softness) = (state.pull * seconds, Softness::new(seconds));
+        let stages = self.stages();
+        let bodies = state.poses.len();
+        let counts: Vec<usize> = stages
+            .iter()
+            .map(|stage| match stage {
+                Stage::Bodies { .. } => bodies.div_ceil(BODIES),
+                Stage::Contacts(_, blocks) => blocks.len(),
+            })
+            .collect();
+        // One thread at a time has a block: none waits for these locks.
+        let blocks: Vec<_> = blocks(&mut self.batches, &self.colours.blocks)
+            .into_iter()
+            .map(Mutex::new)
+            .collect();
+        let (moving, met_something) = (&self.moving, &self.met_something);
+        team.rounds(&counts, |stage, block| match &stages[stage] {
+            &Stage::Bodies { moves, pulls } => {
+                for rank in (block * BODIES..bodies).take(BODIES) {
+                    if met_something[rank] {
+                        moving.advance(rank, moves.then_some(seconds), pulls.then_some(pull));
+                    }
+                }
+            }
+            Stage::Contacts(work, range) => {
+                let mut batches = blocks[range.start + block]
+                    .lock()
+                    .expect("no thread panicked with it");
+                for batch in batches.iter_mut() {
+                    match work {
+                        Work::Repeat => batch.repeat(&moving.speeds),
+                        Work::Press => batch.press(moving, softness, seconds),
+                        Work::Bounce if batch.bounces => batch.bounce(&moving.speeds),
+                        Work::EndBounce if batch.bounces => batch.end_bounce(),
+                        Work::Bounce | Work::EndBounce => {}
+                    }
+                }
+            }
+        });
+    }
+
+    /// All that the sub-steps do, in order.
+    fn stages(&self) -> Vec<Stage> {
+        let bounces = self.batches.iter().any(|batch| batch.bounces);
+        let rounds = &self.colours.rounds;
+        let mut stages = vec![Stage::Bodies {
+            moves: false,
+            pulls: true,
+        }];
+        let all = |stages: &mut Vec<Stage>, work: Work| {
+            stages.extend(
+                rounds
+                    .iter()
+                    .map(|round| Stage::Contacts(work, round.clone())),
+            );
+        };
+        for sub_step in 1..=SUB_STEPS {
+            all(&mut stages, Work::Repeat);
+            all(&mut stages, Work::Press);
+            // The pull of the next sub-step, at once if nothing comes between.
+            let pulls = sub_step < SUB_STEPS;
+            stages.push(Stage::Bodies {
+                moves: true,
+                pulls: pulls && !bounces,
+            });
+            if bounces {
+                for _ in 0..BOUNCE_PASSES {
+                    all(&mut stages, Work::Bounce);
+                }
+                stages.push(Stage::Contacts(
+                    Work::EndBounce,
+                    0..self.colours.blocks.len(),
+                ));
+                if pulls {
+                    stages.push(Stage::Bodies {
+                        moves: false,
+                        pulls,
+                    });
+                }
             }
         }
+        stages
     }
 
     /// Writes in the contacts what held them.
-    fn keep(&self, state: &mut State) {
-        for (group, batch) in self.colours.groups.iter().zip(&self.batches) {
-            for (lane, &met) in group.iter().enumerate() {
-                if met == NO_CONTACT {
-                    continue;
-                }
-                let met = &self.met[met as usize];
-                let contact = &mut state.contacts[met.contact as usize];
-                let to_body =
-                    self.axes[state.slots[contact.body as usize].rank as usize].transpose();
-                let kept = batch.kept(lane);
+    fn keep(&self, team: &Team, state: &mut State) {
+        let blocks = state
+            .contacts
+            .chunks_mut(CONTACTS)
+            .zip(self.met.chunks(CONTACTS))
+            .zip(&self.touching_before);
+        let slots = &state.slots;
+        team.map(blocks, |((contacts, met), &before)| {
+            let there = contacts.iter_mut().zip(met);
+            let there = there.filter_map(|(contact, met)| Some((contact, met.as_ref()?)));
+            for ((contact, met), &place) in there.zip(&self.colours.places[before..]) {
+                let place = place as usize;
+                let kept = self.batches[place / LANES].kept(place % LANES);
+                let to_body = self.axes[slots[contact.body as usize].rank as usize].transpose();
                 contact.touches = [0, 1, 2, 3].map(|rank| {
                     met.points[rank].map_or(Touch::default(), |(point, _)| Touch {
                         at: to_body * point.at,
@@ -259,44 +365,105 @@ impl Scratch {
                 contact.hold = kept.hold;
                 contact.usual = contact.usual.after(kept.hold);
             }
-        }
+        });
     }
 
     /// Moves the bodies: those that met something by what the contacts left them, the others along their parabola.
-    fn move_bodies(&self, state: &mut State) {
-        let seconds = state.duration;
-        let pull = state.pull.as_dvec3();
-        for (rank, pose) in state.poses.iter_mut().enumerate() {
-            let (velocity, matter) = (&mut state.velocities[rank], &state.matters[rank]);
-            let way = if self.met_something[rank] {
-                let (mut way, mut turn) = vectors(&self.moving.ways[rank]);
-                let (mut linear, mut angular) = vectors(&self.moving.speeds[rank]);
-                if ![way, turn, linear, angular]
-                    .iter()
-                    .all(|part| part.is_finite())
-                {
-                    // A tonne thrown at 100 km/s on a speck: the pushes are past what an `f32` holds. The body stops where it is.
-                    (way, turn, linear, angular) = Default::default();
-                }
-                velocity.linear = linear.as_dvec3();
-                let before = pose.rotation;
-                pose.rotation = turned(before, turn);
-                velocity.angular = spin_held(before, pose.rotation, angular, matter, seconds);
-                way.as_dvec3()
-            } else {
-                let way = velocity.linear * seconds + pull * (0.5 * seconds * seconds);
-                velocity.linear += pull * seconds;
-                spin_freely(pose, &mut velocity.angular, matter, seconds);
-                way
-            };
-            // What the grid leaves of the way is kept for the next: a slow body goes as far as its speed says, however short the steps.
-            let way = way + pose.rest.as_dvec3();
-            let whole = on_grid(way);
-            pose.rest = (way - whole).as_vec3();
-            pose.position = bounded_position(pose.position + whole);
-            velocity.linear = bounded_velocity(velocity.linear);
-            velocity.angular = bounded_spin(velocity.angular);
+    fn move_bodies(&self, team: &Team, state: &mut State) {
+        let (seconds, pull) = (state.duration, state.pull.as_dvec3());
+        let matters = &state.matters;
+        let blocks = state
+            .poses
+            .chunks_mut(BODIES)
+            .zip(state.velocities.chunks_mut(BODIES))
+            .enumerate();
+        team.map(blocks, |(block, (poses, velocities))| {
+            let bodies = poses.iter_mut().zip(velocities);
+            for (rank, (pose, velocity)) in (block * BODIES..).zip(bodies) {
+                let held = self.met_something[rank].then(|| self.moving.of(rank));
+                move_body(pose, velocity, &matters[rank], held, pull, seconds);
+            }
+        });
+    }
+}
+
+/// Cuts the batches in these blocks, which hold them all, in order.
+fn blocks<'a>(mut batches: &'a mut [Batch], blocks: &[Range<usize>]) -> Vec<&'a mut [Batch]> {
+    let cut = blocks.iter().map(|block| {
+        batches
+            .split_off_mut(..block.len())
+            .expect("as many batches as the blocks hold")
+    });
+    cut.collect()
+}
+
+/// Moves a body by one step: by what the contacts left it, its speeds and its way, if it met something; along its parabola otherwise.
+fn move_body(
+    pose: &mut Pose,
+    velocity: &mut Velocity,
+    matter: &Matter,
+    held: Option<Moved>,
+    pull: DVec3,
+    seconds: f64,
+) {
+    let way = if let Some(mut held) = held {
+        if !held.is_finite() {
+            // A tonne thrown at 100 km/s on a speck: the pushes are past what an `f32` holds. The body stops where it is.
+            held = Moved::default();
         }
+        velocity.linear = held.linear.as_dvec3();
+        let before = pose.rotation;
+        pose.rotation = turned(before, held.turn);
+        velocity.angular = spin_held(before, pose.rotation, held.angular, matter, seconds);
+        held.way.as_dvec3()
+    } else {
+        let way = velocity.linear * seconds + pull * (0.5 * seconds * seconds);
+        velocity.linear += pull * seconds;
+        spin_freely(pose, &mut velocity.angular, matter, seconds);
+        way
+    };
+    // What the grid leaves of the way is kept for the next: a slow body goes as far as its speed says, however short the steps.
+    let way = way + pose.rest.as_dvec3();
+    let whole = on_grid(way);
+    pose.rest = (way - whole).as_vec3();
+    pose.position = bounded_position(pose.position + whole);
+    velocity.linear = bounded_velocity(velocity.linear);
+    velocity.angular = bounded_spin(velocity.angular);
+}
+
+impl Met {
+    /// Where the boxes of this contact touch or are about to, if they are.
+    fn of(
+        contact: &Contact,
+        body: usize,
+        other: &Other,
+        state: &State,
+        axes: &[Mat3],
+    ) -> Option<Self> {
+        let first = Turned {
+            axes: axes[body],
+            half_size: state.matters[body].half_size,
+        };
+        let reach = reach(state, body, other);
+        let before = contact
+            .touches
+            .map(|touch| touch.touched.then(|| first.axes * touch.at));
+        let manifold = boxes(&first, &other.shape, other.offset, reach, &before);
+        if manifold.points().is_empty() {
+            return None;
+        }
+        let (one, two) = (state.matters[body].surface, other.surface);
+        Some(Self {
+            normal: manifold.normal,
+            points: again(contact, &manifold, &first.axes),
+            offset: other.offset,
+            friction: (one.friction * two.friction).sqrt(),
+            restitution: if one.restitution > two.restitution {
+                one.restitution
+            } else {
+                two.restitution
+            },
+        })
     }
 }
 
@@ -386,32 +553,39 @@ impl Turning {
         let inertia = matter.inertia.as_dvec3();
         let momentum = spin * inertia;
         let [x, y, z] = inertia.to_array();
-        // The two axes other than the middle one.
+        // The two axes other than the middle one, each with the turn around it.
+        type Around = fn(f64) -> DQuat;
+        let along_x: (DVec3, Around) = (DVec3::X, DQuat::from_rotation_x);
+        let along_y: (DVec3, Around) = (DVec3::Y, DQuat::from_rotation_y);
+        let along_z: (DVec3, Around) = (DVec3::Z, DQuat::from_rotation_z);
         let (one, other, middle) = if (x - y) * (y - z) >= 0.0 {
-            (DVec3::X, DVec3::Z, y)
+            (along_x, along_z, y)
         } else if (y - x) * (x - z) >= 0.0 {
-            (DVec3::Y, DVec3::Z, x)
+            (along_y, along_z, x)
         } else {
-            (DVec3::X, DVec3::Y, z)
+            (along_x, along_y, z)
         };
         let rate = |axis: DVec3| 1.0 / inertia.dot(axis) - 1.0 / middle;
-        let (rate_one, rate_other) = (rate(one), rate(other));
+        let (rate_one, rate_other) = (rate(one.0), rate(other.0));
         // How fast the axis leaves the middle one. It follows from the momentum, which stays: with a count of parts that changed from step to
         // step, the energy would drift.
         let wandering = momentum.length() * (rate_one * rate_other).abs().sqrt();
-        let parts = (wandering * seconds / TURN_PART)
-            .ceil()
-            .clamp(*TURN_PARTS.start(), *TURN_PARTS.end());
+        let wandering = wandering * seconds;
+        let parts = if wandering <= TURN_WHOLE {
+            1.0
+        } else {
+            (wandering / TURN_PART).ceil().clamp(2.0, TURN_PARTS)
+        };
         let part = seconds / parts;
         let mut own = DQuat::IDENTITY;
         for _ in 0..parts as usize {
-            for (axis, by) in [
+            for ((axis, around), by) in [
                 (one, 0.5 * part * rate_one),
                 (other, part * rate_other),
                 (one, 0.5 * part * rate_one),
             ] {
                 let along = (own.inverse() * momentum).dot(axis);
-                own = own * DQuat::from_scaled_axis(axis * (along * by));
+                own = own * around(along * by);
             }
         }
         Self {
@@ -454,4 +628,16 @@ fn spin_held(before: Quat, after: Quat, angular: Vec3, matter: &Matter, seconds:
     }
     let spin = before.as_dquat().inverse() * angular.as_dvec3();
     (after.as_dquat() * Turning::new(matter, spin, seconds).spin()).as_vec3()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_large_world_takes_every_thread_and_a_small_one_the_callers_alone() {
+        let threads = |bodies| threads_for(bodies, 8);
+        assert_eq!([0, 1, 64, 65, 2_000].map(threads), [1, 1, 1, 2, 8]);
+        assert_eq!(threads_for(2_000, 0), 1);
+    }
 }

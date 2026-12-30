@@ -3175,6 +3175,7 @@ name = "slime-physics"
 version = "0.6.0"
 dependencies = [
  "slime-math",
+ "slime-tasks",
 ]
 
 [[package]]

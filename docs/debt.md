@@ -897,7 +897,7 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
   No game asks for it yet.
 - **Walls are built whole, and one changed makes every body look again for its neighbours** (`Search::update`, `src/near.rs`). A door that moves is not a wall yet, and pushes nothing. Followed at step 1, with shapes changed while running.
-- **The tree of the bodies is built whole as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves. Followed at step 1, on the figures of M7.5a2.
+- **The tree of the bodies is built whole, on one thread, as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves: one sort of 2,000 bodies. Followed at step 1.
 - **A pile rocks as it is made, and what is heavy sinks in what is light.** Set down face on face, the top of ten crates sways by 2.5 to 4 mm in the first half-second and that of twenty by up to 17 mm; both then
   come to rest. A crate sinks by 8 mm in all under another a hundred times heavier, by 8 cm under one a thousand times heavier, and leaps by 30 cm once that one is taken off, higher if it is made light in its place. Followed at step 5.
 - **Small boxes do not pile.** The sway and the sinking are the same for every size: ten cubes of 4 cm fall in some seconds, those of 6 cm stand, at 60 steps a second. Shorter steps help. Followed at step 5.
@@ -909,7 +909,13 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **A hundred crates put at one place are thrown apart at 100 m/s,** each contact opening at 3 m/s at most, and through a floor of a metre. Followed at step 5.
 - **On a wall two kilometres thick, a pile moves by up to 2 mm in a minute:** the way to the wall's centre is an `f32`. Followed at step 1, with grounds.
 - **Bodies that touch while they fall together go down a little faster than calculation says,** by 1 cm in the first second: the pull is added sub-step by sub-step.
-- **Its time is not measured.** Read on a loaded machine, a step of ten piled crates took some 15 µs. Followed at M7.5a2.
+- **More heaps fall than in Jolt.** Of 3,200 loose heaps of five crates born apart and dropped, over eight draws, 10 have lost a crate after 10 s, 1 in Jolt 5.7.0
+  (`slime-physics-reference standing`). Followed at step 5, with the pile that rocks as it is made.
+- **Eight threads give 3.9 times one, where Jolt has 4.4,** and one great heap 3.7 for 4.5 ([measured](measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d)): the solver, cut in over a hundred
+  stages, gains least. `World::step` takes every thread, two a core, on which the worst steps are longer than on one a core.
+  On a loaded machine, a thread that the system takes away holds the others: steps of 7 to 20 ms were seen, longer than Jolt's. Followed at step 4.
+- **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
+  its scenes are built by `tests/threads.rs`.
 
 ## Left by the review of the architecture before M6d.10
 

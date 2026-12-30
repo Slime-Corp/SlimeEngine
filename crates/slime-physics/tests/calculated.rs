@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use common::{G, STEP, at, floor, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Settings, Surface, World};
+use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
 
 fn surface(friction: f32, restitution: f32) -> Surface {
     Surface {
@@ -338,4 +338,38 @@ fn a_slow_body_goes_as_far_as_its_speed_says_however_short_the_steps() {
             );
         }
     }
+}
+
+#[test]
+fn what_falls_far_away_changes_nothing_here() {
+    // Three crates that slide and settle, alone, then with crates that strike the ground a hundred metres away, step after step.
+    let here = |far: usize| {
+        let mut world = world();
+        let ids: Vec<_> = (0..3)
+            .map(|rank| {
+                let height = 0.52 + 1.03 * f64::from(rank);
+                let body = Body {
+                    linear_velocity: DVec3::new(0.7, 0.0, 0.2),
+                    ..at(0.1 * f64::from(rank), height, 0.0)
+                };
+                world.add(body).unwrap()
+            })
+            .collect();
+        for rank in 0..far {
+            let place = 100.0 + 3.0 * rank as f64;
+            world.add(at(place, 3.0 + 0.8 * rank as f64, 0.0)).unwrap();
+        }
+        let floor = Wall {
+            position: DVec3::new(0.0, -0.5, 0.0),
+            rotation: Quat::IDENTITY,
+            half_size: Vec3::new(500.0, 0.5, 500.0),
+            surface: Surface::default(),
+        };
+        let walls = Walls::new([floor]).unwrap();
+        run(&mut world, &walls, 120);
+        ids.iter()
+            .map(|&id| world.body(id).unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(here(12), here(0));
 }
