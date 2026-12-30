@@ -150,12 +150,11 @@ names again first, since one of them may have settled it. Once answered, it goes
   A window larger than the device's largest image is drawn at that size (`Surface::resize`).
   A shader or pipeline that the driver rejects is an error: `GfxError::Shader` or `GfxError::Pipeline` on Direct3D 12; `GfxError::DeviceLost` on Vulkan, where wgpu takes the driver's failure for a lost device.
   A surface that the graphics API refuses to configure counts as lost (ADR-0025); not tested, as nothing the tests control makes a conformant driver refuse one.
-- **A lost GPU device is replaced only for the applications that ask for it** (ADR-0075; issue [#2](https://github.com/Slime-Corp/SlimeEngine/issues/2)).
-  The others stop with an error; winit allows one event loop per process, so carrying on means starting the process again.
-  An application that asks drops and creates its GPU objects again itself, as *Hunna Wood* does.
+- **A lost GPU device is replaced only for the presentations that say so** (ADR-0075; issue [#2](https://github.com/Slime-Corp/SlimeEngine/issues/2)): the engine's own, `slime-presentation`, and the editor's.
+  A program that writes its own without it, as the examples `scene`, `window` and `interface`, stops with an error; winit allows one event loop per process, so carrying on means starting the process again.
   A real driver reset is checked by hand only; on Linux, the game goes on after one only where the compositor survives it, as KDE Plasma's KWin does and niri does not (seen in October 2026, ADR-0075).
   A restore that fails in a windowed run is not tested, nothing making one fail there; so nothing tests that `run` then returns the application's error first (ADR-0103).
-  Followed at [K1](plan/k1.md).
+  Not followed yet.
 - **Three behaviours of wgpu 30 are worked around, and not reported to its authors** ([ADR-0103](adr/0103-a-lost-device-is-recovered-wherever-the-loss-is-found.md)).
   wgpu holds a device invalid before it reports the loss, without a way to ask, and reports the use of objects created in between as a misuse: the engine asks with a buffer of 4 bytes after each creation, and once after each draw of uwui through its door (ADR-0244).
   `slime-app`'s bridge, which draws uwui through that door and cannot ask, fills the buffer of a canvas's items that it grows through its mapping, which a buffer made on a lost device refuses: wgpu would refuse to write it through the queue, a misuse that no loss excuses.
@@ -311,9 +310,8 @@ names again first, since one of them may have settled it. Once answered, it goes
   It reads each mesh whole at its first cast in a world that names it, to know its box; a read of the bounds alone would spare it.
   It reads the cooked data that its `Picker` was made with, not again when that changes.
   Lines are not picked.
-  *Hunna Wood* does not pick yet: a tool's picking in it is refused.
   Scripted input has no mouse: an agent picks through the MCP server's `pick` tool.
-  Followed at [K1](plan/k1.md).
+  Not followed yet.
 - **What a client draws into a view is lines and instances, in the scene and over the image** ([ADR-0129](adr/0129-drawing-for-the-editor.md), [ADR-0161](adr/0161-the-open-step-and-the-handles.md)), and **an outline around instances** ([ADR-0159](adr/0159-picking-and-the-selection.md)), for which a frame resolves the scene's depth.
   Over the image, only the unlit kind's instances are drawn; the others are left out without a warning.
   They are drawn with a depth target as large as the view's output, whichever rectangle the view draws into.
@@ -501,12 +499,14 @@ names again first, since one of them may have settled it. Once answered, it goes
   Loading a save of 8 000 adopted placements takes 16 s in a release build; writing back 20 000 overrides that a file gives one placement, 0.6 s.
   Both are older than scene layout 2, and far past what a level or a run holds today.
   Followed at [M7.6](plan/m7.6.md), part 4.
-- **After a lost device, what is hidden loads only once shown** (ADR-0084): the cache loads what is drawn.
-  In *Hunna Wood*, a key taken or a door opened before the loss shows a few frames after R shows them again.
-  Followed at [K1](plan/k1.md).
-- **A zone loaded again with `--watch` changes in parts.**
+- **A level loaded again with `--watch` changes in parts.**
   Its entities change at once; the meshes, materials and textures that the cache holds, when its reload ends; new meshes, once their batch is loaded.
-  Followed at [K1](plan/k1.md).
+  The rules take the scenes, and the presentation the rest, each by its own watch: changing them together asks the rules to wait for the renderer, which a run without a window does not have.
+  It shows for a few frames, while a developer edits.
+  Not followed yet.
+- **The dev overlay's panels of the views and of the world are put together twice,** in *Hunna Wood* and in the example `world`.
+  A game that copies the first is the third.
+  Followed at [M7.4](plan/m7.4.md), which writes that game.
 - **The tests that edit every leaf of every component are written twice** (ADR-0085): once in `slime-world` for its components, once in *Hunna Wood* for the game's.
   They are about fifty lines that choose another value for a leaf.
   One copy would need a test-support crate, or a feature of `slime-world` that only tests enable; neither is worth it yet.
@@ -945,11 +945,9 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   Until then such an importer writes the IDs in its source, or derives them; a cook refuses two assets under one ID, and does not see an ID that changes from one cook to the next.
   Followed with the item above.
   Followed at [M7.5b](plan/m7.5b.md).
-- **Restoring a device does not check that the program let the old one go.**
-  Direct3D 12 opens no device while a removed one lives in the process ([`ARCHITECTURE.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/ARCHITECTURE.md#losing-the-gpu)); `slime-gfx`'s restore trusts that no clone of the old `Gpu` remains.
-  No check of CI loses a device on Direct3D 12 with a window.
-  Not followed yet; cheap within a milestone that touches `slime-gfx`.
-  Followed at [K1](plan/k1.md).
+- **No check of CI loses a device on Direct3D 12 with a window,** which opens no device while a removed one lives in the process.
+  `slime-gfx` logs an error when a clone of the old `Gpu` remains; an object that wgpu alone holds is not seen.
+  Not followed yet.
 - **The renderer's lane of loads looks for its next task among all that wait.**
   `drain` (`crates/slime-render/src/loads.rs`) scans every waiting task under one lock of the process, and a load makes a task per mesh and per texture: a cost that grows with the square of the tasks waiting, inferred, not measured.
   The lane and the task pool are the process's: tests that load take turns.

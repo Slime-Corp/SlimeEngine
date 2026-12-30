@@ -25,7 +25,8 @@ repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/eng
 - **The window:** `slime-platform`, the only engine crate that uses winit.
 - **Running a game:** `slime-sim` hosts the *simulation*, a game's rules stepped at a fixed rate on the world, without a screen;
   `slime-app` drives it with a *presentation*, what the player sees. It owns the main loop, draws uwui's interfaces on the engine's
-  device, and serves tools through `slime-channel`.
+  device, and serves tools through `slime-channel`. `slime-presentation` is the presentation that the engine gives: it shows a world from the
+  camera that a game says ([its rules](rules/engine/presentation.md)).
 - **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-editor` edits levels; `slime-devui` is the
   overlay of a running program, and `slime-look` the look that both draw in; `slime-mcp` lets an AI agent drive one.
 - **Clients:** `games/`, `examples/`, `benches/`, through the public API only.
@@ -47,7 +48,7 @@ Dependencies point one way, down the list above, without a cycle. `cargo tree -p
   A game opens the manifest and loads by ID, in the background; `slime-render`'s asset cache copies what comes to the GPU within a budget
   a frame, and drops what nothing holds.
 - **A frame.** `slime-app` gives the window's events to the interface, then to the simulation, which runs the steps that are due, each
-  changing the world by its rules and commands. The presentation reads the world; `slime-world-render` makes the list of what is seen,
+  changing the world by its rules and commands. The presentation, most often `slime-presentation`'s, reads the world; `slime-world-render` makes the list of what is seen,
   `slime-render` draws it, and the interface is drawn over. Nothing changed: no frame.
 - **A save.** The world written as a document, `slime-world` and `slime-serialize`, by the IDs that last; the game writes it whole through
   `slime-files`. Loading spawns the scenes again, then puts back what changed.
@@ -60,7 +61,7 @@ Rules that cross the crates: [who owns what, and what is bounded](rules/engine/o
 
 ## Where to start reading
 
-1. The [`README.md`](../README.md), then `examples/` ([what each shows](../examples/README.md)): `window`, then `scene`, then `world`.
+1. The [`README.md`](../README.md), then `examples/` ([what each shows](../examples/README.md)): `window`, then `scene`, then `overlook` and `world`.
 2. `crates/slime-app/src/lib.rs`: a game's program, from its start to its end.
 3. `crates/slime-world/src/lib.rs`: what a game's things are.
 4. The README of the crate that you are about to change, and the pages that `scripts/rules.py <path>` names.

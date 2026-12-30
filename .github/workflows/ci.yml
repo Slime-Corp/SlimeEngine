@@ -320,7 +320,7 @@ jobs:
       - name: Gather the programs for checks by hand, with DXC beside them and their data cooked
         run: |
           mkdir -p target/windows
-          cp target/release/examples/{hello,headless,window,offscreen,interface,widgets,scene,world}.exe target/windows/
+          cp target/release/examples/{hello,headless,window,offscreen,interface,widgets,scene,overlook,world}.exe target/windows/
           # The licenses of the parts of Noto fonts that interface.exe embeds, and of Geist, Geist
           # Mono and Lucide, which widgets.exe embeds, and scene.exe, world.exe and hunnawood.exe in
           # their dev overlay (ADR-0133, ADR-0150, ADR-0152).

@@ -199,7 +199,7 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
   `docs/adr/0255-the-clipboard-through-the-outputs-and-the-hosts-questions.md`); and,
   with the `accessibility` feature, screen readers get
   what changed in what it means; `gpu_lost` and `gpu_restored` when the run replaces a lost GPU
-  device, which a game asks for with `AppConfig::restore_lost_device`: it drops its GPU objects in
+  device, which a presentation says with `restores_lost_device` that it goes on with: it drops its GPU objects in
   the first, before the new device opens, and creates them again in the second
   (`docs/adr/0075-recovering-from-a-lost-gpu-device.md`); `stop` once. Only windowed runs call it.
   - A `start` can fail: it returns `Result<(), AppError>`, where `AppError` is any boxed error (`?`
@@ -281,8 +281,8 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
     `docs/adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md`);
     `Context::lose_surface` gives it up on purpose, for tests, as `Gpu::lose` loses a device.
     After a loss for good, the run stops like after an exit request, both `stop` methods included
-    (`docs/adr/0022-losing-the-gpu-device.md`), unless the device was lost and the game set
-    `AppConfig::restore_lost_device`: the run then opens a new device and goes on. It gives up at a loss that comes after three new devices within five minutes, and when no
+    (`docs/adr/0022-losing-the-gpu-device.md`), unless the device was lost and the
+    presentation `restores_lost_device`: the run then opens a new device and goes on. It gives up at a loss that comes after three new devices within five minutes, and when no
     device should or can replace the lost one; it does not try when it is stopping anyway. A loss
     that the presentation meets, an error of a lost device that it passes to
     `Context::exit_with_error` or returns from `gpu_restored`, is the run's to handle, as one the
@@ -300,8 +300,7 @@ if slime_app::run(&mut (), &mut Sky, &config).is_err() {
 - `AppConfig`: the window (`None`, the default, runs headless), the frame limit, how the
   simulation's host cuts time (`host`, a `HostConfig`: the fixed step, the most fixed steps per
   frame, the longest frame delta), the most frames per second, whether frames run only when
-  something asks for one (`on_demand`, as the editor's program runs), the present mode and whether a
-  windowed run replaces a lost GPU device (`restore_lost_device`); each field's rustdoc gives its
+  something asks for one (`on_demand`, as the editor's program runs) and the present mode; each field's rustdoc gives its
   default. Write it as a struct literal ending with `..AppConfig::default()`.
 - `Context`: what each method of the presentation receives: what the host's `Control` does, and what the run adds to
   it, the window (`window`), the GPU that draws into it (`gpu`) and the format of its images

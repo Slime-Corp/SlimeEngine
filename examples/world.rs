@@ -3,28 +3,27 @@
 //! `examples/assets/lamp.scene`, a prefab made of the sample's meshes, the second lamp red and the
 //! fourth without its light (`docs/adr/0095-cooked-scene-files.md`). Its rules, a simulation, spawn
 //! it in the world that the simulation's host keeps, through a library of the cooked scenes
-//! (`Simulation::start`, `SceneLibrary::of`, `World::spawn_scene`). A presentation, which reads the
-//! world and never writes it, shows it: an asset cache asks for its meshes and loads them in the
-//! background, holding them while the world names them (`slime_render::AssetCache`,
-//! `docs/adr/0128-asset-requests.md`), and `slime-world-render` draws it (`FrameBuilder`), the
-//! file's first directional light given once, to the sky as its sun and to the lights. The glowing
+//! (`Simulation::start`, `SceneLibrary::of`, `World::spawn_scene`). The engine's presentation, which
+//! reads the world and never writes it, shows it (`slime_presentation::WorldPresentation`,
+//! `docs/rules/engine/presentation.md`): it loads its meshes in the background, game time held until
+//! they are drawn, and draws it, the file's first directional light given once, to the sky as its sun
+//! and to the lights. The example completes it (`slime_presentation::Show`): the glowing
 //! ring rises from where it rests and falls back at the fixed step, its light with it, and each
 //! frame draws it between its last two places (`World::interpolated_transform`). The camera turns
 //! around the scene, and a second view, orthographic, draws a map of it from above in the window's
 //! top right corner (`docs/adr/0126-views-apart-from-the-renderer.md`, `Projection::Orthographic`,
-//! `ViewDraw::viewport`). A window's edge dragged stretches the views' images until the size has
+//! `Seen::place`). A window's edge dragged stretches the views' images until the size has
 //! held still for `slime_render::RESIZE_DELAY`, as when it is let go; they then make their targets
 //! at the new size.
 //!
 //! Besides the yard, the example draws into the yard's view a grid on the ground, hidden by what
 //! stands in front of it, and an icon above each light, facing the camera, through an unlit
 //! blended material (`Renderer::create_unlit_material`); a click selects the entity drawn under
-//! the cursor, picked by the GPU (`docs/adr/0130-picking.md`, `View::pick`), and Tab the next
+//! the cursor, picked by the GPU (`docs/adr/0130-picking.md`, `Stage::pick_at`), and Tab the next
 //! entity that places meshes, whose box both views draw over their image
-//! (`docs/adr/0129-drawing-for-the-editor.md`, `ViewDraw::drawings`). For the tools that drive it,
-//! the views are named `yard` and `map`: a tool captures one (`Presentation::views`), picks in it
-//! (`Presentation::pick`) and changes its settings (`Presentation::view_settings`), and reads two
-//! reports (`Presentation::reports`), `assets`, the cache's requests and its memory against its
+//! (`docs/adr/0129-drawing-for-the-editor.md`, `Seen::drawings`). For the tools that drive it, the
+//! views are named `yard` and `map`: the presentation lets a tool capture one, pick in it and change
+//! its settings, and read two reports, `assets`, the cache's requests and its memory against its
 //! budgets, and `views`, the views' statistics.
 //!
 //! F2 shows the dev overlay's world panel (`slime_devui::WorldPanel`), which lists the entities by
@@ -39,9 +38,8 @@
 //! Ctrl+C quits, but Escape first leaves a field of the panels or closes a list of theirs that is
 //! open, and, while a panel holds the focus, gives it back to the yard.
 //!
-//! After a lost GPU device, it goes on: the new asset cache loads again the meshes that the frame
-//! builder's handles hold (`AssetCache::into_requests`), the views are made again with their
-//! settings, and the world is untouched.
+//! After a lost GPU device, it goes on: the presentation loads the meshes again and makes the views
+//! again with their settings, the example its icons, and the world is untouched.
 //!
 //! When it quits, it saves its world (`docs/adr/0125-saves-per-scene.md`, `World::save`): what the
 //! run changed since the example settled the world that it spawns at the start (`World::settle`),
@@ -60,7 +58,7 @@
 //! ```sh
 //! cargo run -p slime-cook -- cook examples/assets target/cooked/examples
 //! cargo run --example world
-//! cargo run --example world -- --frames 120      # closes after 120 frames that drew the whole world
+//! cargo run --example world -- --frames 120      # closes 120 frames after it drew the whole world
 //! cargo run --example world -- --headless --frames 600   # the world without a window, 600 frames
 //! cargo run --example world -- --watch           # draws again what changes in the cooked data
 //! ```
@@ -69,17 +67,20 @@
 //! `assets` beside the program if it holds a manifest, as where CI ships it, and
 //! `target/cooked/examples` otherwise.
 //!
-//! `--frames <count>` closes it after that many frames that drew the whole world, every mesh
-//! loaded, and the run fails if none did; with `--headless`, after that many frames.
+//! `--frames <count>` closes it after that many frames, counted once the whole world is drawn, every
+//! mesh loaded, and the run fails if none was; with `--headless`, after that many frames.
+//!
+//! `--lose-device-at <frame>` loses the GPU device after that many of these frames, to see it go on.
 //!
 //! `--headless` runs the world without a window: nothing is drawn, the ring floats, and the run
 //! says how far it went. With a window or without, a run longer than one rise and fall of the ring
 //! fails if the ring did not float.
 //!
-//! With `--watch`, a change of the cooked data, as `slime-cook watch` makes it, is drawn, with a
-//! window or without: the cache loads again the meshes, materials and textures that changed
-//! (`AssetCache::reload`), and a scene that changed, the lamp that the yard places among them,
-//! carries the run into the world spawned anew from it (`SceneLibrary::reload`, `World::carry`):
+//! With `--watch`, a change of the cooked data, as `slime-cook watch` makes it, is taken: in a
+//! window, the presentation loads again the meshes, materials and textures that changed, and the
+//! renderer's shaders as their files do; with a window or without, a scene that changed, the lamp
+//! that the yard places among them, carries the run into the world spawned anew from it
+//! (`SceneLibrary::reload`, `World::carry`):
 //! every lamp follows the lamp but where the yard overrides it. Scenes that changed but cannot be
 //! spawned are logged, and the run goes on as it was.
 
@@ -101,31 +102,34 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use slime_app::{
-    AppConfig, AppError, Context, GameCommand, PickAnswer, Presentation, Reflected, ShownView,
-    Simulation, SimulationContext, StepContext, uwui,
+    AppConfig, AppError, Context, GameCommand, Simulation, SimulationContext, StepContext, uwui,
 };
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_color::LinearColor;
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec, ValueEditor, WorldPanel};
-use slime_gfx::{AddressMode, Filter, Gpu, RenderTarget, SamplerDescriptor, TextureFormat};
+use slime_gfx::{AddressMode, Filter, RenderTarget, SamplerDescriptor, TextureFormat};
 use slime_math::{DVec3, Vec3};
 use slime_platform::{ButtonState, Event, KeyCode, KeyEvent, MouseButton, WindowConfig};
+use slime_presentation::{Drawing, Picture, Seen, Show, Stage, WorldOptions, WorldPresentation};
 use slime_reflect::Reflect;
 use slime_render::{
-    AlphaMode, AssetCache, AssetRequests, Camera, DrawList, Drawings, Instance, Line, Material,
-    Mesh, MeshData, Pick, Projection, RenderStats, Renderer, SampledTexture, Scene, UnlitData,
-    View, ViewDraw, ViewSettings, Viewport, facing,
+    AlphaMode, AssetCache, Camera, DrawList, Instance, Line, Material, Mesh, MeshData, Projection,
+    SampledTexture, UnlitData, Viewport, facing,
 };
 use slime_world::{Entity, Light, Meshes, PersistentId, SceneLibrary, Tick, Transform, World};
-use slime_world_render::FrameBuilder;
+use slime_world_render::Frame;
 use uwui::style::FlexDirection;
 use uwui::tree::{Element, Ui};
 
 use sample_scene::{BLOOM, EXPOSURE, SKY};
 use yard::YARD;
 
-const USAGE: &str = "usage: world [--assets <directory>] [--frames <count>] [--headless] [--watch]";
+const USAGE: &str = "usage: world [--assets <directory>] [--frames <count>] \
+                     [--lose-device-at <frame>] [--headless] [--watch]";
 
+/// How to make the cooked data that the example reads.
+const HOW_TO_COOK: &str =
+    "for the sample: cargo run -p slime-cook -- cook examples/assets target/cooked/examples";
 /// The key the yard is spawned under: its entities' identities start with it.
 const KEY: &str = "yard";
 /// How high the ring rises above where the file puts it, in metres: never below, where it rests
@@ -140,7 +144,7 @@ const TURN_SPEED: f32 = 0.2;
 const MAP_SIDE: f32 = 0.3;
 const MAP_MARGIN: f32 = 0.05;
 /// The names of the yard's view and of the map's, by which a tool captures them and changes their
-/// settings, in the order of `YardView::views` and `YardView::settings`.
+/// settings, in the order that they are drawn in.
 const VIEWS: [&str; 2] = ["yard", "map"];
 /// How high the grid lies above the ground, in metres, so that the ground does not hide it, its
 /// lines' color, and their width, in pixels.
@@ -183,18 +187,9 @@ enum Order {
     TakeScenes,
 }
 
-/// What the example shows of the yard: the renderer and its asset cache while there is a GPU, the
-/// camera turning around the yard, the map drawn from above, and the dev overlay's world panel.
+/// What the example shows of the yard: the camera turning around it, the map drawn from above, and
+/// the dev overlay's panels.
 struct YardView {
-    /// The renderer, while there is a GPU.
-    renderer: Option<Renderer>,
-    /// The views of the camera turning around the yard and of the map, while there is a GPU.
-    views: Option<(View, View)>,
-    /// Their settings, which the overlay and a tool change, and which their views take at each
-    /// frame: those made again after a lost device keep them.
-    settings: [ViewSettings; 2],
-    /// Where the last frame drew them into the window's image, by their names.
-    shown: Vec<ShownView>,
     /// The dev overlay: its world panel, shown with F2, and its panel of the views, which edits
     /// their settings, shown with F3.
     overlay: Overlay,
@@ -204,48 +199,19 @@ struct YardView {
     editors: [ValueEditor; 2],
     /// The revision of what the panel of the views shows.
     views_revision: u64,
-    /// The renderer's asset cache, while there is a GPU.
-    cache: Option<AssetCache>,
-    /// The requests of the cache of a lost device, which the frame builder's handles hold, for the
-    /// cache made with the new one to load again (`AssetCache::into_requests`).
-    requests: Option<AssetRequests>,
-    /// The cooked data that the cache loads from, the last that the watch gave: a cache made
-    /// after a lost device loads from it.
-    cached: CookedAssets,
-    builder: FrameBuilder,
-    /// The frame that `extract` built, which `render` draws, and the cameras of the yard's view
-    /// and of the map.
-    scene: Option<(Scene, Camera, Camera)>,
-    /// Whether that frame draws the whole world: every mesh it names held by the cache.
-    whole: bool,
     /// The point the camera looks at, how far from it the yard reaches, and the world's structure
     /// when the yard was framed, which framing it again waits for.
     framing: (DVec3, f32),
     framed: Option<Tick>,
     /// How far the camera has turned around the scene, in radians.
     yaw: f32,
-    /// How many frames drew the whole world.
-    drawn: u64,
-    /// The number of frames that draw the whole world after which the example closes itself, if
-    /// `--frames` gives one; a run that sets one fails if no frame did.
-    frame_limit: Option<u64>,
-    /// With `--watch`, what tells the cache when the cooked data changes.
-    watch: Option<ManifestWatch>,
     /// The square and the material of the lights' icons, while there is a GPU.
     icon: Option<(Mesh, Material)>,
     /// The entity whose box both views draw over their image, and whether Tab asked for the next.
     selected: Option<Entity>,
     select_next: bool,
-    /// Where the cursor is over the window, in its pixels, and the picking of the last click, whose
-    /// answer selects what it found.
+    /// Where the cursor is over the window, in its pixels.
     cursor: (f64, f64),
-    click: Option<Pick>,
-    /// The pickings that tools asked for, each with where its answer goes.
-    picks: Vec<(Pick, PickAnswer)>,
-    /// What the example draws into each view besides the yard, built by `extract`: in the yard's, a
-    /// grid on the ground and an icon above each light, facing the camera; in both, the box of the
-    /// selected entity, over the image.
-    drawings: [Drawings; 2],
 }
 
 impl Yard {
@@ -326,51 +292,15 @@ impl Yard {
 }
 
 impl YardView {
-    /// Makes the renderer and its cache with the GPU device of `ctx`.
-    fn open(&mut self, ctx: &Context) -> Result<(), AppError> {
-        if let (Some(gpu), Some(format)) = (ctx.gpu(), ctx.surface_format()) {
-            let renderer = Renderer::new(gpu, format)?;
-            self.views = Some((
-                renderer.create_view(gpu, "yard")?,
-                renderer.create_view(gpu, "map")?,
-            ));
-            let requests = self.requests.take().unwrap_or_default();
-            self.cache = Some(AssetCache::with_requests(
-                &renderer,
-                self.cached.clone(),
-                requests,
-            ));
-            self.icon = Some(icon(gpu, &renderer)?);
-            self.renderer = Some(renderer);
-        }
-        Ok(())
-    }
-
-    /// Does what the overlay's panels were asked since the last frame: the world panel's edits sent
-    /// to the host, the views' settings set.
-    fn act_in_overlay(&mut self, ctx: &mut Context) {
-        let mut actions = self.overlay.take_actions();
-        for command in self.panel.act(&mut actions) {
-            if let Err(full) = ctx.send(command) {
-                self.panel.refused(&full);
-            }
-        }
-        for (editor, settings) in self.editors.iter_mut().zip(&mut self.settings) {
-            editor.apply(&actions, settings);
-        }
-    }
-
     /// Builds the overlay's panels that show.
-    fn build_overlay(&mut self, world: &World) {
+    fn build_overlay(&mut self, stage: &Stage, world: &World) {
         if let Some(slot) = self.overlay.slot(self.world_panel) {
             self.panel.build(self.overlay.ui_mut(), slot, world);
         }
         let Some(slot) = self.overlay.slot(self.views_panel) else {
             return;
         };
-        let sizes = self.views.as_ref().map_or([None; 2], |(yard, map)| {
-            [yard.render_size(), map.render_size()]
-        });
+        let sizes = VIEWS.map(|name| stage.render_size(name));
         self.views_revision += 1;
         let mut slots = [None; 2];
         self.overlay
@@ -386,32 +316,10 @@ impl YardView {
                     slots[index] = Some(children.add_slot(name, column));
                 }
             });
-        for ((editor, settings), (slot, name)) in self
-            .editors
-            .iter_mut()
-            .zip(&self.settings)
-            .zip(slots.into_iter().zip(VIEWS))
-        {
+        for (editor, (slot, name)) in self.editors.iter_mut().zip(slots.into_iter().zip(VIEWS)) {
             if let Some(slot) = slot {
-                editor.build(self.overlay.ui_mut(), slot, name, settings);
+                editor.build(self.overlay.ui_mut(), slot, name, &stage.settings(name));
             }
-        }
-    }
-
-    /// With `--watch`, once nothing loads, has the cache load again the meshes, materials and
-    /// textures that changed in the cooked data, keeping the rest.
-    fn watch(&mut self, ctx: &Context) {
-        let (Some(watch), Some(gpu), Some(cache)) = (&mut self.watch, ctx.gpu(), &mut self.cache)
-        else {
-            return;
-        };
-        if cache.loading() > 0 || cache.reloading() {
-            return;
-        }
-        // The yard's rules warn when the cooked data cannot be read.
-        if let Ok(Some(assets)) = watch.poll(Instant::now()) {
-            self.cached = assets.clone();
-            cache.reload(gpu, assets);
         }
     }
 }
@@ -575,16 +483,19 @@ impl Simulation for Yard {
     }
 }
 
-impl Presentation for YardView {
-    fn start(&mut self, ctx: &mut Context, _world: &World) -> Result<(), AppError> {
-        self.open(ctx)?;
-        if self.frame_limit == Some(0) {
-            ctx.request_exit();
-        }
+impl Show for YardView {
+    fn opened(
+        &mut self,
+        _ctx: &mut Context,
+        _world: &World,
+        stage: &mut Stage,
+        _restored: bool,
+    ) -> Result<(), AppError> {
+        self.icon = stage.drawing().map(icon).transpose()?;
         Ok(())
     }
 
-    fn on_event(&mut self, ctx: &mut Context, event: &Event) -> bool {
+    fn on_event(&mut self, ctx: &mut Context, stage: &mut Stage, event: &Event) -> bool {
         // The overlay's interface took F2 and F3, which show and hide its panels, the keys that its
         // fields and its focus take, Escape leaving a field or closing a list among them, and the
         // presses on its panels: they do not reach the yard. Tab reaches it until F6 gives a
@@ -604,23 +515,44 @@ impl Presentation for YardView {
             Event::MouseButton {
                 button: MouseButton::Left,
                 state: ButtonState::Pressed,
-            } => self.click = self.pick_at_cursor(),
+            } if self.cursor.0 >= 0.0 && self.cursor.1 >= 0.0 => {
+                stage.pick_at(self.cursor.0 as u32, self.cursor.1 as u32);
+            }
             _ => {}
         }
         // The yard's rules read no input.
         false
     }
 
+    /// The click selects what it found, or nothing.
+    fn picked(&mut self, entity: Option<Entity>) {
+        self.selected = entity;
+    }
+
     fn ui(&mut self) -> Option<&mut Ui> {
         Some(self.overlay.ui_mut())
     }
 
-    fn update(&mut self, ctx: &mut Context, _world: &World) {
-        self.act_in_overlay(ctx);
+    /// Does what the overlay's panels were asked since the last frame: the world panel's edits sent
+    /// to the host, the views' settings set.
+    fn update(&mut self, ctx: &mut Context, _world: &World, stage: &mut Stage) {
+        let mut actions = self.overlay.take_actions();
+        for command in self.panel.act(&mut actions) {
+            if let Err(full) = ctx.send(command) {
+                self.panel.refused(&full);
+            }
+        }
+        for (editor, name) in self.editors.iter_mut().zip(VIEWS) {
+            editor.apply(&actions, stage.settings_mut(name));
+        }
     }
 
-    fn extract(&mut self, ctx: &mut Context, world: &World) {
-        self.watch(ctx);
+    fn picture(
+        &mut self,
+        ctx: &mut Context,
+        world: &World,
+        _stage: &mut Stage,
+    ) -> Result<Picture, AppError> {
         self.yaw += TURN_SPEED * ctx.time().real().delta().as_secs_f32();
         // Framed again when the yard's structure moves, as when the run is carried into new scenes.
         if self.framed != Some(world.structure()) {
@@ -630,9 +562,6 @@ impl Presentation for YardView {
         for refused in ctx.refused() {
             self.panel.refused(&refused.error);
         }
-        let (Some(gpu), Some(cache)) = (ctx.gpu(), self.cache.as_mut()) else {
-            return;
-        };
         let (center, radius) = self.framing;
         let (sin, cos) = self.yaw.sin_cos();
         let distance = f64::from(radius) * 2.2;
@@ -654,259 +583,91 @@ impl Presentation for YardView {
             near: radius / 1000.0,
             ..Camera::default()
         };
-        let frame = match self
-            .builder
-            .build(world, cache, gpu, ctx.time().game().alpha())
-        {
-            Ok(frame) => frame,
-            Err(error) => {
-                ctx.exit_with_error(error);
-                return;
-            }
-        };
-        self.whole = frame.loading == 0;
+        let mut corner = Seen::new(VIEWS[1], map);
+        corner.place = map_corner;
+        let mut picture = Picture::seen_from(camera);
+        picture.views = vec![Seen::new(VIEWS[0], camera), corner];
+        picture.sky = Some(SKY);
+        picture.exposure = EXPOSURE;
+        picture.bloom = BLOOM;
+        Ok(picture)
+    }
+
+    /// Draws into the yard's view a grid on the ground and an icon above each light, facing the
+    /// camera; into both, the box of the selected entity, over the image.
+    fn built(
+        &mut self,
+        ctx: &mut Context,
+        world: &World,
+        stage: &mut Stage,
+        frame: &mut Frame,
+        views: &mut [Seen],
+    ) -> Result<(), AppError> {
         if std::mem::take(&mut self.select_next) {
             self.selected = next_with_meshes(world, self.selected);
         }
-        // The pickings that came back: the click's selects what it found, or nothing; a tool's
-        // is given its entity. One that cannot answer, on a lost device, gives up.
-        if let Some(picked) = self.click.as_ref().and_then(|pick| pick.take(gpu)) {
-            self.click = None;
-            if let Ok(picked) = picked {
-                self.selected = Entity::from_bits(picked.at(0, 0));
+        self.selected = self.selected.filter(|&entity| world.contains(entity));
+        let selected = match (self.selected, stage.drawing()) {
+            (Some(entity), Some(open)) => {
+                box_lines(world, open.cache(), entity, ctx.time().game().alpha())
             }
-        }
-        let mut waiting = Vec::new();
-        for (pick, answer) in self.picks.drain(..) {
-            match pick.take(gpu) {
-                Some(Ok(picked)) => answer.give(Entity::from_bits(picked.at(0, 0))),
-                Some(Err(error)) => tracing::warn!("a tool's picking failed: {error}"),
-                None => waiting.push((pick, answer)),
-            }
-        }
-        self.picks = waiting;
-        if self.selected.is_some_and(|entity| !world.contains(entity)) {
-            self.selected = None;
-        }
-        let selected = self.selected.map_or_else(Vec::new, |entity| {
-            box_lines(world, cache, entity, ctx.time().game().alpha())
-        });
-        let lights = frame.lights.iter().filter_map(|(_, light)| match light {
-            slime_render::Light::Point(light) => Some(light.position),
-            slime_render::Light::Spot(light) => Some(light.position),
-            _ => None,
-        });
-        let icons = self
-            .icon
-            .as_ref()
-            .map_or_else(Vec::new, |(square, material)| {
-                lights
-                    .map(|light| {
-                        let above = light + DVec3::Y * ICON_SIDE;
-                        icon_facing(square, material, above, camera.eye)
-                    })
-                    .collect()
-            });
-        self.drawings = [
-            Drawings {
-                in_scene: DrawList {
-                    lines: grid(self.framing),
-                    instances: icons,
-                },
-                over_image: DrawList {
-                    lines: selected.clone(),
-                    ..DrawList::default()
-                },
-                ..Drawings::default()
-            },
-            Drawings {
-                over_image: DrawList {
-                    lines: selected,
-                    ..DrawList::default()
-                },
-                ..Drawings::default()
-            },
-        ];
-        let mut scene = frame.scene(camera.eye);
-        scene.exposure = EXPOSURE;
-        scene.bloom = BLOOM;
-        self.scene = Some((scene, camera, map));
-        self.build_overlay(world);
-    }
-
-    fn render(&mut self, ctx: &mut Context, target: &RenderTarget) {
-        // What a tool captures is what this frame draws.
-        self.shown.clear();
-        let (Some(gpu), Some(renderer), Some((yard, map)), Some((scene, camera, map_camera))) = (
-            ctx.gpu(),
-            self.renderer.as_mut(),
-            self.views.as_mut(),
-            self.scene.take(),
-        ) else {
-            return;
+            _ => Vec::new(),
         };
-        yard.set_settings(self.settings[0]);
-        map.set_settings(self.settings[1]);
-        let mut draws = vec![ViewDraw::new(yard, camera, target)];
-        draws[0].drawings = Some(&self.drawings[0]);
-        let side = (target.width().min(target.height()) as f32 * MAP_SIDE) as u32;
-        let margin = (side as f32 * MAP_MARGIN) as u32;
-        // A window too small for a map draws none.
-        if side > 0 {
-            let mut corner = ViewDraw::new(map, map_camera, target);
-            corner.viewport = Some(Viewport {
-                x: target.width() - side - margin,
-                y: margin,
-                width: side,
-                height: side,
+        for view in &mut *views {
+            view.drawings.over_image.lines.clone_from(&selected);
+        }
+        if let (Some(yard), Some((square, material))) = (views.first_mut(), &self.icon) {
+            let eye = yard.camera.eye;
+            let lights = frame.lights.iter().filter_map(|(_, light)| match light {
+                slime_render::Light::Point(light) => Some(light.position),
+                slime_render::Light::Spot(light) => Some(light.position),
+                _ => None,
             });
-            corner.drawings = Some(&self.drawings[1]);
-            draws.push(corner);
+            yard.drawings.in_scene = DrawList {
+                lines: grid(self.framing),
+                instances: lights
+                    .map(|light| icon_facing(square, material, light + DVec3::Y * ICON_SIDE, eye))
+                    .collect(),
+            };
         }
-        if let Err(error) = renderer.render(gpu, &scene, &mut draws) {
-            ctx.exit_with_error(error);
-            return;
-        }
-        self.shown = VIEWS
-            .into_iter()
-            .zip(&draws)
-            .map(|(name, draw)| {
-                let viewport = draw
-                    .viewport
-                    .unwrap_or_else(|| Viewport::whole(draw.target));
-                ShownView {
-                    name: name.to_owned(),
-                    x: viewport.x,
-                    y: viewport.y,
-                    width: viewport.width,
-                    height: viewport.height,
-                }
-            })
-            .collect();
-        // Over the views.
-        if let Err(error) = self.overlay.draw(gpu, target) {
-            ctx.exit_with_error(error);
-            return;
-        }
-        if self.whole {
-            self.drawn += 1;
-        }
-        if self.frame_limit.is_some_and(|limit| self.drawn >= limit) {
-            ctx.request_exit();
-        }
-    }
-
-    fn views(&self) -> Vec<ShownView> {
-        self.shown.clone()
-    }
-
-    fn pick(&mut self, view: &str, (x, y): (u32, u32), answer: PickAnswer) -> Result<(), String> {
-        let index = VIEWS
-            .iter()
-            .position(|name| *name == view)
-            .ok_or_else(|| format!("the example draws no view `{view}`"))?;
-        let views = self
-            .views
-            .as_mut()
-            .ok_or("the example has no GPU device to pick with")?;
-        let view = if index == 0 {
-            &mut views.0
-        } else {
-            &mut views.1
-        };
-        self.picks.push((view.pick(pixel(x, y)), answer));
+        self.build_overlay(stage, world);
         Ok(())
     }
 
-    fn reports(&self) -> Vec<(String, Reflected)> {
-        let mut reports = Vec::new();
-        if let Some(cache) = &self.cache {
-            reports.push(("assets".to_owned(), Reflected::new(&cache.report())));
+    fn draw_over(
+        &mut self,
+        _ctx: &mut Context,
+        stage: &mut Stage,
+        target: &RenderTarget,
+    ) -> Result<(), AppError> {
+        if let Some(open) = stage.drawing() {
+            self.overlay.draw(open.gpu(), target)?;
         }
-        if let Some((yard, map)) = &self.views {
-            let stats: Vec<(String, RenderStats)> = VIEWS
-                .into_iter()
-                .map(str::to_owned)
-                .zip([yard.stats(), map.stats()])
-                .collect();
-            reports.push(("views".to_owned(), Reflected::new(&stats)));
-        }
-        reports
-    }
-
-    fn view_settings(&self, name: &str) -> Option<Reflected> {
-        let index = VIEWS.iter().position(|&view| view == name)?;
-        Some(Reflected::new(&self.settings[index]))
-    }
-
-    fn set_view_settings(&mut self, name: &str, settings: &Reflected) -> Result<(), String> {
-        let index = VIEWS
-            .iter()
-            .position(|&view| view == name)
-            .ok_or_else(|| format!("the example has no view `{name}`"))?;
-        self.settings[index] = settings.get().map_err(|error| error.to_string())?;
         Ok(())
     }
 
-    fn gpu_lost(&mut self, _ctx: &mut Context) {
-        // Every GPU object goes, the frame not drawn with them; the world stays as it is.
-        self.renderer = None;
-        self.views = None;
-        self.shown.clear();
+    /// The camera turns at real time.
+    fn moves_while_paused(&self) -> bool {
+        true
+    }
+
+    fn lost(&mut self) {
         self.overlay.release();
-        self.requests = self.cache.take().map(AssetCache::into_requests);
-        self.scene = None;
-        self.builder.release();
         self.icon = None;
-        self.drawings = Default::default();
-        // Their views are gone: no answer comes.
-        self.click = None;
-        self.picks.clear();
-    }
-
-    fn gpu_restored(&mut self, ctx: &mut Context, _world: &World) -> Result<(), AppError> {
-        self.open(ctx)
-    }
-
-    fn stop(&mut self, ctx: &mut Context) {
-        tracing::info!(drawn = self.drawn, "the yard's frames");
-        if self.frame_limit.is_some_and(|limit| limit > 0) && self.drawn == 0 {
-            ctx.exit_with_error("no frame drew the whole world");
-        }
     }
 }
 
-impl YardView {
-    /// The picking of the pixel under the cursor in the last view that the last frame drew there;
-    /// none outside the views.
-    fn pick_at_cursor(&mut self) -> Option<Pick> {
-        let (x, y) = self.cursor;
-        if x < 0.0 || y < 0.0 {
-            return None;
-        }
-        let (x, y) = (x as u32, y as u32);
-        let shown = self.shown.iter().rev().find(|shown| {
-            (shown.x..shown.x + shown.width).contains(&x)
-                && (shown.y..shown.y + shown.height).contains(&y)
-        })?;
-        let views = self.views.as_mut()?;
-        let view = if shown.name == VIEWS[0] {
-            &mut views.0
-        } else {
-            &mut views.1
-        };
-        Some(view.pick(pixel(x - shown.x, y - shown.y)))
-    }
-}
-
-/// The area of the one pixel at `(x, y)` of a view's rectangle.
-fn pixel(x: u32, y: u32) -> Viewport {
-    Viewport {
-        x,
-        y,
-        width: 1,
-        height: 1,
-    }
+/// The square in the top right corner of an image of `width` × `height` pixels where the map is
+/// drawn; none in an image too small for one.
+fn map_corner(width: u32, height: u32) -> Option<Viewport> {
+    let side = (width.min(height) as f32 * MAP_SIDE) as u32;
+    let margin = (side as f32 * MAP_MARGIN) as u32;
+    (side > 0).then(|| Viewport {
+        x: width - side - margin,
+        y: margin,
+        width: side,
+        height: side,
+    })
 }
 
 /// A grid on the ground around the yard that `framing` gives, its point and its reach: a line each
@@ -924,8 +685,9 @@ fn icon_facing(square: &Mesh, material: &Material, position: DVec3, eye: DVec3) 
 }
 
 /// The square of the lights' icons and its material, unlit and blended, a bright disc whose edge
-/// fades over a texel, drawn by `renderer`.
-fn icon(gpu: &Gpu, renderer: &Renderer) -> Result<(Mesh, Material), AppError> {
+/// fades over a texel, made with `drawing`.
+fn icon(drawing: &Drawing) -> Result<(Mesh, Material), AppError> {
+    let (gpu, renderer) = (drawing.gpu(), drawing.renderer());
     let middle = ICON_TEXELS as f32 / 2.0;
     let texels: Vec<u8> = (0..ICON_TEXELS * ICON_TEXELS)
         .flat_map(|index| {
@@ -1033,10 +795,7 @@ fn main() -> ExitCode {
     let assets = match CookedAssets::open(&directory) {
         Ok(assets) => assets,
         Err(error) => {
-            eprintln!(
-                "{error}\nfor the sample: cargo run -p slime-cook -- cook examples/assets \
-                 target/cooked/examples"
-            );
+            eprintln!("{error}\n{HOW_TO_COOK}");
             return ExitCode::FAILURE;
         }
     };
@@ -1048,21 +807,19 @@ fn main() -> ExitCode {
         // Without a window, every frame counts; with one, the example counts the frames that drew
         // the whole world itself.
         frame_limit: options.frame_limit.filter(|_| options.headless),
-        restore_lost_device: true,
         ..AppConfig::default()
     };
-    // Each half follows the cooked data: the rules its scenes, the view its meshes and materials.
-    let watch = || {
-        options
-            .watch
-            .then(|| ManifestWatch::new(&assets, Instant::now()))
-    };
+    // Each half follows the cooked data: the rules its scenes, the presentation its meshes and
+    // materials.
+    let watch = options
+        .watch
+        .then(|| ManifestWatch::new(&assets, Instant::now()));
     let mut yard = Yard {
         scenes: SceneLibrary::of(assets.clone()),
         assets: assets.clone(),
         ring: None,
         floated: (f64::INFINITY, f64::NEG_INFINITY),
-        watch: watch(),
+        watch,
         changed: None,
     };
     let mut overlay = Overlay::new();
@@ -1080,38 +837,29 @@ fn main() -> ExitCode {
         corner: Corner::TopStart,
         size: [400.0, 640.0],
     });
-    let mut view = YardView {
-        renderer: None,
-        views: None,
-        settings: [ViewSettings::default(); 2],
-        shown: Vec::new(),
+    let view = YardView {
         overlay,
         world_panel,
         views_panel,
         panel: WorldPanel::default(),
         editors: Default::default(),
         views_revision: 0,
-        cache: None,
-        requests: None,
-        cached: assets.clone(),
-        builder: FrameBuilder::new(Some(SKY)),
-        scene: None,
-        whole: false,
         framing: (DVec3::ZERO, 1.0),
         framed: None,
         yaw: 0.6,
-        drawn: 0,
-        frame_limit: options.frame_limit,
-        watch: watch(),
         icon: None,
         selected: None,
         select_next: false,
         cursor: (0.0, 0.0),
-        click: None,
-        picks: Vec::new(),
-        drawings: Default::default(),
     };
-    match slime_app::run(&mut yard, &mut view, &config) {
+    let shown = WorldOptions {
+        watch: options.watch,
+        frame_limit: options.frame_limit,
+        lose_device_at: options.lose_device_at,
+        how_to_cook: HOW_TO_COOK.to_owned(),
+    };
+    let mut presentation = WorldPresentation::new(assets, shown, view);
+    match slime_app::run(&mut yard, &mut presentation, &config) {
         Ok(()) => ExitCode::SUCCESS,
         // `run` has logged the error with its causes.
         Err(_) => ExitCode::FAILURE,
@@ -1123,6 +871,8 @@ fn main() -> ExitCode {
 struct Options {
     assets: Option<PathBuf>,
     frame_limit: Option<u64>,
+    /// The frame that draws the whole world after which the example loses its GPU device.
+    lose_device_at: Option<u64>,
     headless: bool,
     /// Whether the example draws again what changes in the cooked data.
     watch: bool,
@@ -1138,13 +888,19 @@ fn parse_options() -> Result<Options, String> {
             }
             Some("--headless") => options.headless = true,
             Some("--watch") => options.watch = true,
-            Some("--frames") => {
-                let value = arguments.next().ok_or("--frames needs a value")?;
+            Some(name @ ("--frames" | "--lose-device-at")) => {
+                let value = arguments
+                    .next()
+                    .ok_or_else(|| format!("{name} needs a value"))?;
                 let count = value
                     .to_str()
                     .and_then(|value| value.parse().ok())
                     .ok_or_else(|| format!("invalid frame count `{}`", value.display()))?;
-                options.frame_limit = Some(count);
+                if name == "--frames" {
+                    options.frame_limit = Some(count);
+                } else {
+                    options.lose_device_at = Some(count);
+                }
             }
             _ => return Err(format!("unknown argument `{}`", argument.display())),
         }

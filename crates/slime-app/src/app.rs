@@ -68,12 +68,6 @@ pub struct AppConfig {
     /// ignore it. Default: [`PresentMode::Mailbox`], which never makes a frame wait for the
     /// display, and is replaced by [`PresentMode::Fifo`] on windows that do not offer it.
     pub present_mode: PresentMode,
-    /// With a window, whether the run opens a new GPU device when it loses its own, and lets the
-    /// presentation create its GPU objects again ([`Presentation::gpu_restored`]), rather than
-    /// stopping (ADR-0075). Headless runs ignore it: they open no GPU. Default: `false`, so that a
-    /// game that does not create its objects again stops cleanly, with
-    /// [`GfxError::DeviceLost`](slime_gfx::GfxError::DeviceLost).
-    pub restore_lost_device: bool,
     /// Whether a frame runs only when something asks for one, the loop waiting meanwhile, as an
     /// editor does (`docs/adr/0156-the-editors-window-and-its-operations.md`): an event of the
     /// window, a request of the development channel or its work that waits for a frame, the
@@ -102,7 +96,6 @@ impl Default for AppConfig {
             controls: Controls::new(),
             max_frame_rate: 60,
             present_mode: PresentMode::default(),
-            restore_lost_device: false,
             on_demand: false,
         }
     }
@@ -211,8 +204,9 @@ impl Default for AppConfig {
 ///   holding its frames meanwhile
 ///   (`docs/adr/0264-the-lifecycle-before-each-targets-size-a-lost-surface-made-again-within-a-budget-m6d5e-cut-in-two.md`).
 ///   After a loss that stops it, the run stops like after an exit request: the frame in progress
-///   finishes, without drawing, and the `stop` methods are called. A game that sets [`AppConfig::restore_lost_device`] goes on
-///   with a new device instead ([`Presentation::gpu_lost`], [`Presentation::gpu_restored`]): its
+///   finishes, without drawing, and the `stop` methods are called. A presentation that
+///   [`restores_lost_device`](Presentation::restores_lost_device) goes on with a new device instead
+///   ([`Presentation::gpu_lost`], [`Presentation::gpu_restored`]): its
 ///   run returns `GfxError::DeviceLost` at a loss that comes after three new devices within five
 ///   minutes, and `GfxError::CannotRestore`, or the error of opening a device, when none replaces
 ///   the lost one.

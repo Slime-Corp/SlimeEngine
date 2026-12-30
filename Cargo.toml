@@ -141,6 +141,7 @@ slime-gfx = { path = "crates/slime-gfx" }
 slime-look = { path = "crates/slime-look" }
 slime-math = { path = "crates/slime-math" }
 slime-platform = { path = "crates/slime-platform" }
+slime-presentation = { path = "crates/slime-presentation" }
 slime-reflect = { path = "crates/slime-reflect" }
 slime-reflect-derive = { path = "crates/slime-reflect-derive" }
 slime-serialize = { path = "crates/slime-serialize" }

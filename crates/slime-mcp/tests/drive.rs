@@ -3,7 +3,7 @@
 //! view without shadows, without anti-aliasing and at half its size, steps it, reads the hero,
 //! changes a value, walks the hero with a scripted key, saves and loads its run, opens the dev
 //! overlay's panels, sets the speed of game time with one's slider and the hero's direction with
-//! the world panel, captures the game's image, finds it at rest while paused, waits for its world
+//! the world panel, captures the game's image, picks the hero in it, finds it at rest while paused, waits for its world
 //! panel to close as a command closes it, then finds it at rest hidden, its game time running,
 //! reads its log and stops it (`docs/adr/0122-the-development-channel.md`,
 //! `docs/adr/0152-the-dev-overlay-on-the-engines-interface.md`,
@@ -188,6 +188,13 @@ fn main() {
     // The zone drawn, not a cleared image: many colors.
     let colors: std::collections::HashSet<&[u8]> = pixels.chunks(4).collect();
     assert!(colors.len() > 1000, "{} colors", colors.len());
+    // The camera looks at the hero's shoulders: what the middle of its view draws is the hero, or
+    // part of it (`docs/rules/engine/presentation.md`).
+    let (picked, _) = session.tool(
+        "pick",
+        json!({ "view": "hero", "x": width / 2, "y": height / 2 }),
+    );
+    assert!(picked[0].starts_with("hero"), "{picked:?}");
     // Paused, its zone drawn and its overlay's panels open, the game is at rest: none of its
     // threads wakes in ten seconds, so it draws nothing. A frame of the zone takes seconds on a CPU
     // driver: the last one asked may still run.

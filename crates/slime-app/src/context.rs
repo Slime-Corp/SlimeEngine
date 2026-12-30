@@ -27,7 +27,8 @@ use crate::controls::Hands;
 /// The run stops for other reasons too, which [`Context::exit_requested`] says: another thread
 /// stopped it ([`Stopper`](crate::Stopper)), the window was closed, the process received a termination signal, the tool that started the game with a token
 /// ended (with the `development` feature, `slime_channel::TOKEN_ENV_VAR`), the GPU device was lost
-/// and not replaced ([`AppConfig::restore_lost_device`]), or the window's surface was lost for
+/// and not replaced
+/// ([`Presentation::restores_lost_device`](crate::Presentation::restores_lost_device)), or the window's surface was lost for
 /// good. A stop, a signal and the end of the tool show there as soon as they come; a loss, between frames
 /// only.
 #[derive(Debug)]
@@ -225,8 +226,8 @@ impl Context<'_> {
     ///
     /// An error that is, or is caused by, the loss of the GPU device ([`GfxError::DeviceLost`]),
     /// once the device of [`Context::gpu`] is lost, does not stop the run: the loss is the run's to
-    /// handle, as when the engine finds it. It opens a new device, as
-    /// [`AppConfig::restore_lost_device`] asks, or stops with
+    /// handle, as when the engine finds it. It opens a new device, if the presentation goes on with
+    /// one ([`Presentation::restores_lost_device`](crate::Presentation::restores_lost_device)), or stops with
     /// [`RunError::Gfx`](crate::RunError::Gfx). The error is logged at the `debug` level. An error
     /// that hides its cause, a message made of it, cannot be told from another one: it stops the
     /// run.

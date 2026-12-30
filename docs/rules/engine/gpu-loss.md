@@ -13,8 +13,8 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
   are called, and `run` returns `RunError::Gfx` with `GfxError::DeviceLost`, which says why (`LossKind`).
   ([ADR-0022](../../adr/0022-losing-the-gpu-device.md),
   [ADR-0075](../../adr/0075-recovering-from-a-lost-gpu-device.md))
-- **A program chooses to go on with a new device,** by `AppConfig::restore_lost_device`, off by default. It then makes its
-  GPU objects again itself: the engine keeps no copy of what it sent to the GPU.
+- **A presentation says that it goes on with a new device** (`Presentation::restores_lost_device`), and does not by default. It then
+  makes its GPU objects again itself: the engine keeps no copy of what it sent to the GPU. [The engine's own](presentation.md) does.
   ([ADR-0072](../../adr/0072-stage-4b-live-assets.md), [ADR-0075](../../adr/0075-recovering-from-a-lost-gpu-device.md))
 - **It does so in two calls, between frames.** `Presentation::gpu_lost` drops every object of the lost device and every clone
   of its `Gpu`, the loads included, whatever their state. The run releases its own, opens the new device and makes the

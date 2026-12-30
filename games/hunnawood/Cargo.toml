@@ -26,6 +26,8 @@ slime-files.workspace = true
 slime-gfx.workspace = true
 slime-math.workspace = true
 slime-platform.workspace = true
+# Shows the world: the game adds its camera, its skies and what glows.
+slime-presentation.workspace = true
 # Describes the game's components, as every component is (ADR-0080).
 slime-reflect.workspace = true
 slime-render.workspace = true
