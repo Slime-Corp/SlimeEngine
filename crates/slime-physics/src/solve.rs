@@ -224,8 +224,8 @@ pub(crate) struct Batch {
     usual_twist: Wide,
     friction: Wide,
     pub bounces: bool,
-    /// Whether two of these bodies come fast to each other.
-    pub struck: bool,
+    /// Above zero for the contacts whose bodies come fast to each other.
+    struck: Wide,
 }
 
 /// One side of a contact, as it is prepared.
@@ -322,7 +322,7 @@ impl Batch {
             points.gap.0[lane] = meeting.gap;
             points.push.0[lane] = meeting.push;
             let blow = contact.blow(meeting, gained);
-            self.struck |= blow > 0.0;
+            self.struck.0[lane] = self.struck.0[lane].max(blow);
             points.bounce.0[lane] = contact.restitution * blow;
             self.bounces |= points.bounce.0[lane] > 0.0;
         }
@@ -396,14 +396,22 @@ impl Batch {
         let mut touched = self.gather(&moving.speeds);
         let ways = self.gather(&moving.ways);
         let hard = Wide::splat(1.0);
-        let passes = if self.struck { STRUCK_PASSES } else { 1 };
-        for rank in (0..passes).flat_map(|_| 0..4) {
-            let points = &self.points[rank];
-            let gap = points.gap + points.lever.along(&self.normal, &ways);
-            let opening = (gap * Wide::splat(softness.rate)).max(Wide::splat(-OPENING));
-            let asked = gap.above_zero(gap * Wide::splat(1.0 / seconds), opening);
-            let share = gap.above_zero(hard, Wide::splat(softness.share));
-            self.push_point(&mut touched, rank, asked, share);
+        let passes = if self.struck == Wide::ZERO {
+            1
+        } else {
+            STRUCK_PASSES
+        };
+        for pass in 0..passes {
+            // Past the first, only what was struck: what a contact does never follows those that it shares a batch with.
+            let pushed = if pass == 0 { hard } else { self.struck };
+            for rank in 0..4 {
+                let points = &self.points[rank];
+                let gap = points.gap + points.lever.along(&self.normal, &ways);
+                let opening = (gap * Wide::splat(softness.rate)).max(Wide::splat(-OPENING));
+                let asked = gap.above_zero(gap * Wide::splat(1.0 / seconds), opening);
+                let share = gap.above_zero(hard, Wide::splat(softness.share));
+                self.push_point(&mut touched, rank, asked, share, pushed);
+            }
         }
         self.hold(&mut touched);
         self.scatter(&touched, &moving.speeds);
@@ -435,13 +443,20 @@ impl Batch {
     }
 
     /// Brings the speed at which each of these points opens to `−asked` at least, by this share of the push that it takes. As much is
-    /// kept of the push that the point has.
+    /// kept of the push that the point has. Where `pushed` is not above zero, the point is left as it is.
     #[inline(always)]
-    fn push_point(&mut self, touched: &mut Touched, rank: usize, asked: Wide, share: Wide) {
+    fn push_point(
+        &mut self,
+        touched: &mut Touched,
+        rank: usize,
+        asked: Wide,
+        share: Wide,
+        pushed: Wide,
+    ) {
         let points = &self.points[rank];
         let speed = points.lever.along(&self.normal, touched);
         let push = share * (points.push - points.mass * (speed + asked));
-        let push = push.max(Wide::ZERO);
+        let push = pushed.above_zero(push.max(Wide::ZERO), points.push);
         let more = push - points.push;
         self.push(touched, &self.normal, &points.lever, more);
         self.points[rank].push = push;

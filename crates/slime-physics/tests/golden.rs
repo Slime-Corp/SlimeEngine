@@ -63,7 +63,7 @@ fn worlds() -> [(&'static str, World); 3] {
 }
 
 const GOLDEN: [(&str, u64); 3] = [
-    ("falling", 0x7521_fd97_e05f_2ff7),
+    ("falling", 0x2813_fd06_dff3_0b44),
     ("piled", 0x1ad4_acc8_46db_fe97),
     ("alone", 0x4d01_5493_0b4e_5080),
 ];
