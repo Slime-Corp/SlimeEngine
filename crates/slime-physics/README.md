@@ -64,7 +64,7 @@ The documentation of each item holds its contracts.
 2. `collide.rs`: where two boxes touch, up to four points, each found again from one step to the next.
 3. `colours.rs`: which contacts share no body, eight of which are then solved at once, in the registers of `wide.rs`.
 4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once.
-5. The bodies move. One that touches nothing follows its exact path.
+5. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.
 
 `state.rs` holds all that the next step depends on, and is what a copy takes; `Scratch`, in `step.rs`, holds the rest, which each step
 makes again. [The rules](../../docs/rules/engine/physics.md) that a change must keep say why.
@@ -73,6 +73,7 @@ makes again. [The rules](../../docs/rules/engine/physics.md) that a change must 
 
 - `tests/calculated.rs`: what calculation gives exactly, a fall, a bounce, a slope, a blow, a spin.
 - `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
+- `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
 - `tests/copies.rs`: a world put back as it was.
 - `tests/bounds.rs`: what is refused, and the worst that is taken.
 - `tests/golden.rs`: hashes kept, the same on every system, in debug and in release.

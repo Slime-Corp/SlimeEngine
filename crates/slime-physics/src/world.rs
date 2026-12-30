@@ -19,7 +19,8 @@ const DURATIONS: std::ops::RangeInclusive<Duration> =
 pub struct Settings {
     /// What pulls every body, in m/s², at most 10⁴ along each axis.
     pub pull: Vec3,
-    /// How long each step lasts, from 0.1 ms to 0.1 s. Longer than a thirtieth of a second, a pile holds less well.
+    /// How long each step lasts, from 0.1 ms to 0.1 s. Longer than a thirtieth of a second, a pile holds less well; at 0.1 s,
+    /// ten crates fall.
     pub step: Duration,
 }
 

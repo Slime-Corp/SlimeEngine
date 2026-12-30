@@ -49,7 +49,10 @@ pub(crate) const NOBODY: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pose {
+    /// On the grid.
     pub position: DVec3,
+    /// How much farther it is, less than a grain, which nothing but its next move reads.
+    pub rest: Vec3,
     pub rotation: Quat,
 }
 
@@ -172,6 +175,7 @@ impl State {
         self.slot_of.push(slot);
         self.poses.push(Pose {
             position: body.position,
+            rest: Vec3::ZERO,
             rotation: body.rotation,
         });
         self.velocities.push(Velocity {
@@ -188,13 +192,24 @@ impl State {
     pub fn set(&mut self, rank: usize, body: &Body) {
         self.poses[rank] = Pose {
             position: body.position,
+            rest: Vec3::ZERO,
             rotation: body.rotation,
         };
         self.velocities[rank] = Velocity {
             linear: body.linear_velocity,
             angular: body.angular_velocity,
         };
+        let before = self.matters[rank];
         self.matters[rank] = Matter::new(body.half_size, body.mass, body.surface);
+        if body.mass != before.mass || body.half_size != before.half_size {
+            // What pushed a body of ten tonnes would throw one of a kilogram away.
+            let slot = self.slot_of[rank];
+            for contact in &mut self.contacts {
+                if contact.body == slot || contact.other == slot {
+                    *contact = Contact::new(contact.body, contact.other);
+                }
+            }
+        }
     }
 
     pub fn remove(&mut self, rank: usize) {
@@ -276,8 +291,14 @@ impl State {
         for slot in slot_of {
             hash.word(u64::from(*slot));
         }
-        for Pose { position, rotation } in poses {
+        for Pose {
+            position,
+            rest,
+            rotation,
+        } in poses
+        {
             hash.place(*position);
+            hash.vector(*rest);
             hash.rotation(*rotation);
         }
         for Velocity { linear, angular } in velocities {

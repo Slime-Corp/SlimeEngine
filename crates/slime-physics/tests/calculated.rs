@@ -3,9 +3,11 @@
 
 mod common;
 
+use std::time::Duration;
+
 use common::{G, STEP, at, floor, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Surface};
+use slime_physics::{Body, Settings, Surface, World};
 
 fn surface(friction: f32, restitution: f32) -> Surface {
     Surface {
@@ -309,5 +311,31 @@ fn a_plank_that_tumbles_keeps_its_momentum_and_its_energy() {
             body == plank,
             "only the middle axis turns over"
         );
+    }
+}
+
+#[test]
+fn a_slow_body_goes_as_far_as_its_speed_says_however_short_the_steps() {
+    for (step, steps) in [(100, 10_000), (1_000, 1_000), (16_667, 60)] {
+        for speed in [1e-5, 0.000_3, 0.005, 0.01, 1.0] {
+            let settings = Settings {
+                pull: Vec3::ZERO,
+                step: Duration::from_micros(step),
+            };
+            let mut world = World::new(settings).unwrap();
+            let id = world
+                .add(Body {
+                    linear_velocity: DVec3::X * speed,
+                    ..Body::default()
+                })
+                .unwrap();
+            run(&mut world, &nothing(), steps);
+            let way = world.body(id).unwrap().position.x;
+            let expected = speed * step as f64 * 1e-6 * steps as f64;
+            assert!(
+                (way - expected).abs() < 2e-6,
+                "{way} m for {expected}, steps of {step} µs"
+            );
+        }
     }
 }

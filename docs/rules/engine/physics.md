@@ -19,10 +19,10 @@ judges it, and what a game may ask. It is written in [five steps](../../plan/m7.
 ## The same bits, put back too
 
 - **A step gives [the same bits on every system](tasks.md#the-same-bits-on-every-system)** and in every build.
-  Checked by `tests/golden.rs`, on Linux and Windows, in debug and in release.
+  Checked by `tests/golden.rs`.
 - **A world is a state and a scratch.** The state is all that the next step depends on, what holds the contacts included; a copy takes it
-  whole. No step reads what another left in the scratch. A new field forgotten by the copy or by the hash does not compile;
-  one put in the scratch by mistake fails `tests/copies.rs`, which puts a state back in a world that knew another past.
+  whole. No step reads what another left in the scratch. A field forgotten by the copy or by the hash does not compile;
+  one put in the scratch by mistake fails `tests/copies.rs`.
 - **Contacts are taken in the order of their bodies' slots,** the places that last as long as a body, never in that of a tree. Each point keeps its place
   from one step to the next: a pile whose points change order shakes.
 - **No file holds a state.** ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
@@ -30,21 +30,23 @@ judges it, and what a game may ask. It is written in [five steps](../../plan/m7.
 ## Where bodies are
 
 - **Positions are in double precision, on a grid of 2⁻¹⁹ m, some 2 µm.** The difference of two is then exact, and a heap falls to the same
-  bits 100 km away. The price: a body slower than some 0.06 mm/s stays where it is. Refused: positions left free, whose
-  roundings differ from place to place.
+  bits 100 km away. What the grid leaves of a move is kept for the next, or a slow body would never leave its place. Refused:
+  positions left free, whose roundings differ from place to place.
 - **Walls are apart from worlds,** given to each step: several worlds share them, held once, and a copy leaves them out.
-- **A contact holds its own idea of the masses that it parts,** and a body's pull is read at one place: a time and a "down" of a body's own
-  will change them there.
+- **A contact holds its own idea of the masses that it parts:** a time of a body's own will change them there. A "down" of its own will replace
+  the world's in `src/step.rs` and `src/near.rs`, which take for granted that two bodies are pulled alike.
 
 ## What holds a pile
 
 - **Contacts are damped springs, solved once in each of eight sub-steps.** The loss that this gives to pushes is what stills a pile. Refused, each tried:
-  overlaps opened apart from hard contacts, under which a pile of five never rests; four sub-steps with a second pass to take the opening's
-  speed away, which costs as much and shakes sooner; contacts taken one way then the other, which throws a pile down.
-- **A pile sinks a little for it:** 0.04 mm for each crate borne, twice that between two crates; the top of ten goes down by 3.9 mm, then nothing moves.
-- **Friction goes back slowly to what it usually is,** or a pile sways for minutes; faster, a crate creeps down a slope.
-- **A blow is given back at the speed foreseen for the whole contact,** never corner by corner: a crate that lands almost flat would turn a little
-  more at each bounce.
+  hard contacts, under which a pile of five never rests; four sub-steps of two passes, which cost as much and shake sooner; contacts taken one way
+  then the other, which throws a pile down.
+- **A pile sinks a little for it:** 0.04 mm for each crate borne, twice that between two crates; the top of ten goes down by 3.9 mm.
+- **Friction goes back slowly to what it usually is,** or a pile sways for minutes; faster, a crate creeps down slopes.
+- **A blow is given back at the speed foreseen for the whole contact,** never corner by corner, which would turn a crate that lands almost flat.
+
+- **A body turns by steps that keep its momentum and its energy,** touched or not (`Turning`, `src/step.rs`). Refused: one spin for the whole step, which threw long beams away. Checked by `tests/long.rs`.
+- **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor.
 
 ## Not built yet
 

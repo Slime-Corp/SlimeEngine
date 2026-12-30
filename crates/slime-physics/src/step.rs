@@ -1,6 +1,6 @@
 //! One step of a world.
 
-use slime_math::{Mat3, Quaternion, Real, Vec3, Vector3};
+use slime_math::{DQuat, DVec3, Mat3, Quat, Quaternion, Real, Vec3, Vector3};
 
 use crate::body::{bounded_position, bounded_spin, bounded_velocity, on_grid};
 use crate::collide::{Manifold, Point, Turned, boxes};
@@ -15,6 +15,9 @@ use crate::walls::Walls;
 
 /// How far, in metres, a point where two boxes touch may be from where they touched at the last step and be the same one.
 const SAME_POINT: f32 = 0.02;
+
+/// In how many parts a body that nothing holds makes its turn of a step.
+const TURN_PARTS: usize = 2;
 
 /// What a step works out and no other reads: kept only so that its memory is.
 #[derive(Debug, Default)]
@@ -276,8 +279,7 @@ impl Scratch {
                 velocity.linear = linear.as_dvec3();
                 let before = pose.rotation;
                 pose.rotation = turned(before, turn);
-                let momentum = momentum(matter.inertia, before, angular);
-                velocity.angular = spin(matter.inertia, pose.rotation, momentum);
+                velocity.angular = spin_held(before, pose.rotation, angular, matter, seconds);
                 way.as_dvec3()
             } else {
                 let way = velocity.linear * seconds + pull * (0.5 * seconds * seconds);
@@ -285,7 +287,11 @@ impl Scratch {
                 spin_freely(pose, &mut velocity.angular, matter, seconds);
                 way
             };
-            pose.position = bounded_position(pose.position + on_grid(way));
+            // What the grid leaves of the way is kept for the next: a slow body goes as far as its speed says, however short the steps.
+            let way = way + pose.rest.as_dvec3();
+            let whole = on_grid(way);
+            pose.rest = (way - whole).as_vec3();
+            pose.position = bounded_position(pose.position + whole);
             velocity.linear = bounded_velocity(velocity.linear);
             velocity.angular = bounded_spin(velocity.angular);
         }
@@ -353,38 +359,90 @@ fn turned<T: Real>(rotation: Quaternion<T>, turn: Vector3<T>) -> Quaternion<T> {
     (Quaternion::from_scaled_axis(turn) * rotation).normalize()
 }
 
-/// The angular momentum, in the world's axes, of a body turned so that spins so.
-fn momentum<T: Real>(inertia: Vector3<T>, rotation: Quaternion<T>, spin: Vector3<T>) -> Vector3<T> {
-    rotation * (rotation.inverse() * spin * inertia)
+/// How a body that no torque turns goes on turning, by itself.
+struct Turning {
+    /// The turn, along the body's own axes, that is not around its angular momentum.
+    own: DQuat,
+    /// Its angular momentum along its axes, as the time begins.
+    momentum: DVec3,
+    /// How hard it is to turn around its middle axis.
+    middle: f64,
+    inertia: DVec3,
 }
 
-/// The spin of a body turned so that has this angular momentum.
-fn spin<T: Real>(inertia: Vector3<T>, rotation: Quaternion<T>, momentum: Vector3<T>) -> Vector3<T> {
-    rotation * (rotation.inverse() * momentum / inertia)
+impl Turning {
+    /// For a body that spins so, along its own axes, during `seconds`.
+    ///
+    /// The energy is parted in three, whose motions are each known exactly: a turn around the angular momentum, as if the body were as hard to
+    /// turn around every axis as around its middle one, and one around each of the two others for what these differ by. They are made one
+    /// after the other, the first of the last two in two halves (Dullweber, Leimkuhler and McLachlan, "Symplectic splitting methods for
+    /// rigid body molecular dynamics", 1997). The momentum is kept, and the energy does not run away. A turn made with one
+    /// spin for the whole step, and the spin worked out again from the momentum, throws a long beam away: its thin axis is hundreds of times
+    /// easier to turn around, and multiplies the least error.
+    fn new(matter: &Matter, spin: DVec3, seconds: f64) -> Self {
+        let inertia = matter.inertia.as_dvec3();
+        let momentum = spin * inertia;
+        let [x, y, z] = inertia.to_array();
+        // The two axes other than the middle one.
+        let (one, other, middle) = if (x - y) * (y - z) >= 0.0 {
+            (DVec3::X, DVec3::Z, y)
+        } else if (y - x) * (x - z) >= 0.0 {
+            (DVec3::Y, DVec3::Z, x)
+        } else {
+            (DVec3::X, DVec3::Y, z)
+        };
+        let rate = |axis: DVec3| 1.0 / inertia.dot(axis) - 1.0 / middle;
+        let (rate_one, rate_other) = (rate(one), rate(other));
+        let part = seconds / TURN_PARTS as f64;
+        let mut own = DQuat::IDENTITY;
+        for _ in 0..TURN_PARTS {
+            for (axis, by) in [
+                (one, 0.5 * part * rate_one),
+                (other, part * rate_other),
+                (one, 0.5 * part * rate_one),
+            ] {
+                let along = (own.inverse() * momentum).dot(axis);
+                own = own * DQuat::from_scaled_axis(axis * (along * by));
+            }
+        }
+        Self {
+            own: own.normalize(),
+            momentum,
+            middle,
+            inertia,
+        }
+    }
+
+    /// The spin that it ends with, along its own axes.
+    fn spin(&self) -> DVec3 {
+        self.own.inverse() * self.momentum / self.inertia
+    }
 }
 
-/// Turns a body that nothing touches. Its angular momentum stays as it is, and its spin follows from it as the body turns: the axis of
-/// what is not a cube wanders, and the energy, bounded by the momentum, never runs away. In `f64`: the roundings of an `f32` go one way, and
-/// would take a thousandth of the momentum in a minute.
+/// Turns a body that nothing touches: its angular momentum stays, and the axis of what is not a cube wanders around it. In `f64`: the
+/// roundings of an `f32` go one way, and would take a thousandth of the momentum in a minute.
 fn spin_freely(pose: &mut Pose, angular: &mut Vec3, matter: &Matter, seconds: f64) {
     if *angular == Vec3::ZERO {
         return;
     }
-    let (inertia, mut rotation) = (matter.inertia.as_dvec3(), pose.rotation.as_dquat());
-    let mut now = angular.as_dvec3();
+    let (rotation, spin) = (pose.rotation.as_dquat().normalize(), angular.as_dvec3());
     if matter.turns_alike() {
-        rotation = turned(rotation, now * seconds);
-    } else {
-        rotation = rotation.normalize();
-        let momentum = momentum(inertia, rotation, now);
-        let part = seconds / SUB_STEPS as f64;
-        for _ in 0..SUB_STEPS {
-            // By the spin halfway, which the spin now leads to.
-            let halfway = turned(rotation, spin(inertia, rotation, momentum) * (0.5 * part));
-            rotation = turned(rotation, spin(inertia, halfway, momentum) * part);
-        }
-        now = spin(inertia, rotation, momentum);
+        pose.rotation = turned(rotation, spin * seconds).as_quat();
+        return;
     }
+    let turning = Turning::new(matter, rotation.inverse() * spin, seconds);
+    let around = rotation * turning.momentum * (seconds / turning.middle);
+    let rotation = (turned(rotation, around) * turning.own).normalize();
     pose.rotation = rotation.as_quat();
-    *angular = now.as_vec3();
+    *angular = (rotation * turning.spin()).as_vec3();
+}
+
+/// The spin of a body that something touches, once it turned from `before` to `after` spinning so: along its own axes, it changes as if
+/// it were alone. What touches it already turned it otherwise, in the sub-steps.
+fn spin_held(before: Quat, after: Quat, angular: Vec3, matter: &Matter, seconds: f64) -> Vec3 {
+    if angular == Vec3::ZERO || matter.turns_alike() {
+        return angular;
+    }
+    let spin = before.as_dquat().inverse() * angular.as_dvec3();
+    (after.as_dquat() * Turning::new(matter, spin, seconds).spin()).as_vec3()
 }

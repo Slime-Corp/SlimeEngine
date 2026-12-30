@@ -14,6 +14,9 @@ use slime_math::{Mat3, Vec3};
 /// piled face against face, a rounding would otherwise choose, one step this one and the next step that one.
 const PREFERENCE: f32 = 0.001;
 
+/// How high a step, in metres, is not yet one that stops what comes to it: more than a pile sinks in its floor.
+const STEP: f32 = 0.002;
+
 /// How far a point may go in a step, in metres, and be the same one.
 const SAME: f32 = 0.005;
 
@@ -124,6 +127,21 @@ fn widest_gap(first: &Turned, second: &Turned, offset: Vec3, reach: f32) -> Opti
     let gaps_second = in_second.abs() - second.half_size - sizes_across * first.half_size;
     let (face, other_face) = (gaps_first.max_position(), gaps_second.max_position());
     if gaps_first[face] > reach || gaps_second[other_face] > reach {
+        return None;
+    }
+    // Two boxes that overlap by less than a step, or not yet, along two directions of one's faces, only pass each other at an edge: a crate
+    // that slides goes over the next slab of its floor, and does not stop against its side.
+    let (widest, gaps) = if gaps_first[face] > gaps_second[other_face] {
+        (face, gaps_first)
+    } else {
+        (other_face, gaps_second)
+    };
+    let least = first
+        .half_size
+        .min_element()
+        .min(second.half_size.min_element());
+    let step = STEP.min(0.1 * least);
+    if gaps[widest] > -step && (0..3).any(|axis| axis != widest && gaps[axis].abs() < step) {
         return None;
     }
     let towards = |axis: Vec3, along: f32| if along < 0.0 { -axis } else { axis };

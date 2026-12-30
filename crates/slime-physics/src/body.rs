@@ -74,11 +74,11 @@ impl Default for Surface {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     /// The place of its centre, in metres, at most 10¹² along each axis. It is kept to the nearest of a grid whose step is 2⁻¹⁹ m, some
-    /// 2 µm: a body slower than a grain a step, about 0.06 mm a second at 60 steps a second, stays where it is.
+    /// 2 µm: what is left of a move is added to the next.
     pub position: DVec3,
-    /// Its rotation, of any length but zero: it is brought back to one.
+    /// Its rotation, brought back to a length of one. One so short or so long that its square is 0 or infinite in an `f32` is refused.
     pub rotation: Quat,
-    /// Half its size along each of its axes, in metres, from 1 mm to 1 km.
+    /// Half its size along each of its axes, in metres, from 1 mm to 1 km. Boxes smaller than some 6 cm do not stay piled ten high.
     pub half_size: Vec3,
     /// Its mass in kilograms, from 10⁻⁶ to 10⁹, spread evenly through the box.
     pub mass: f32,
@@ -132,7 +132,7 @@ pub struct BodyId {
 pub enum Refused {
     /// A position that is not a number, or too far.
     Position,
-    /// A rotation of no length, or that is not a number.
+    /// A rotation of no length, or too long, or that is not a number.
     Rotation,
     /// A side too short, too long, or that is not a number.
     Size,

@@ -83,7 +83,7 @@ follows the images: the late steps that a long frame drops, and when a pause, a 
   ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **A lint refuses, in a simulation's code,** the system's functions of mathematics, a loop over a
   `HashMap`, a clock and the system's randomness. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
-- **The pool's threads all run under the same floating-point flags,** and [physics](physics.md#the-library) keeps the same
+- **The pool's threads all run under the same floating-point flags,** and [physics](physics.md#not-built-yet) keeps the same
   bits on any count of them. ([ADR-0366](../../adr/0366-the-same-bits-on-every-system-by-default.md))
 - **Randomness is a function, never a shared generator.** A draw is made from the run's seed and a key that the game gives: by
   default the use's name, the step, the entity's identity, never its handle, and the draw's rank in that use. Online, a draw
