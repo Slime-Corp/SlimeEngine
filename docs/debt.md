@@ -884,6 +884,21 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **With `--watch`, after the cooked data is cleaned, a reload that the game refuses leaves it unable to save** ([M6c.7](plan/m6c.7.md), with cooking from the editor).
   `SceneLibrary::reload` forgets the changed scenes before the game accepts them, and the files of the old manifest are gone.
 
+## Physics
+
+What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No game uses it yet; [M7.5a](plan/m7.5a.md)'s steps follow each.
+
+- **A fast body passes through a thin wall.** What touches is looked for once a step, where the step begins: a contact foreseen stops what comes straight at a wall,
+  and nothing holds a body that spins or slips past its edge. No test tries it. Followed at step 2.
+- **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them.
+  Followed at step 2.
+- **Walls are built whole, and one changed makes every body look again for its neighbours** (`Search::update`, `src/near.rs`). A door that moves is not a wall yet, and pushes nothing. Followed at step 1, with shapes changed while running.
+- **The tree of the bodies is built whole as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves. Followed at step 1, on the figures of M7.5a2.
+- **A pile rocks as it is made, and what is heavy sinks in what is light.** Set down face on face, the top of ten crates sways by 1 mm in the first second and that of twenty by 14 mm; both then come to rest.
+  A crate sinks by 8 mm in all under another a hundred times heavier, by 8 cm under one a thousand times heavier. Followed at step 5.
+- **Bodies that touch while they fall together go down a little faster than calculation says,** by 1 cm in the first second: the pull is added sub-step by sub-step.
+- **Its time is not measured.** Read on a loaded machine, a step of ten piled crates took some 15 µs. Followed at M7.5a2.
+
 ## Left by the review of the architecture before M6d.10
 
 A review of 2026-11-16 read the code against what contributors, a change and a failure ask of it; it built and ran nothing, and its counts come from searches.

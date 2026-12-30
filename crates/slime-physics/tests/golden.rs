@@ -1,0 +1,76 @@
+//! The golden hashes: those of worlds that ran, the same on every system and in every build.
+//!
+//! One that changes says that worlds no longer do what they did, to the last bit: games that replay or compare what they kept see it. When
+//! the change is meant, the test prints the hashes to keep.
+#![allow(clippy::unwrap_used, reason = "a test fails by panicking")]
+
+mod common;
+
+use common::{at, heap, run, world};
+use slime_math::{DVec3, Quat, Vec3};
+use slime_physics::{Body, Surface, Wall, Walls, World};
+
+/// A floor, and a slope that throws what falls on it aside.
+fn slope() -> Walls {
+    let level = Wall {
+        position: DVec3::new(0.0, -0.5, 0.0),
+        rotation: Quat::IDENTITY,
+        half_size: Vec3::new(50.0, 0.5, 50.0),
+        surface: Surface::default(),
+    };
+    let slope = Wall {
+        position: DVec3::new(0.3, 0.2, -0.2),
+        rotation: Quat::from_scaled_axis(Vec3::new(0.3, 0.2, -0.5)),
+        half_size: Vec3::new(1.5, 0.2, 1.0),
+        surface: Surface {
+            friction: 0.2,
+            restitution: 0.5,
+        },
+    };
+    Walls::new([level, slope]).unwrap()
+}
+
+/// Each world once it ran: a heap that falls on a slope, crates that lean on each other, bodies that spin alone.
+fn worlds() -> [(&'static str, World); 3] {
+    let walls = slope();
+    let mut falling = world();
+    for body in heap(60) {
+        falling.add(body).unwrap();
+    }
+    run(&mut falling, &walls, 240);
+
+    let mut piled = world();
+    for rank in 0..10 {
+        let body = Body {
+            rotation: Quat::from_rotation_y(0.3 * rank as f32),
+            ..at(
+                20.0 + 0.02 * f64::from(rank % 3),
+                0.5 + f64::from(rank),
+                0.0,
+            )
+        };
+        piled.add(body).unwrap();
+    }
+    run(&mut piled, &walls, 600);
+
+    let mut alone = common::weightless();
+    for body in heap(20) {
+        let position = body.position * 100.0;
+        alone.add(Body { position, ..body }).unwrap();
+    }
+    run(&mut alone, &common::nothing(), 600);
+    [("falling", falling), ("piled", piled), ("alone", alone)]
+}
+
+const GOLDEN: [(&str, u64); 3] = [
+    ("falling", 0x302f_de6e_79dd_c257),
+    ("piled", 0x9332_13b4_0c6b_c4f0),
+    ("alone", 0xe9ef_f589_a4f8_229a),
+];
+
+#[test]
+fn worlds_run_to_the_bits_kept_here() {
+    let found = worlds().map(|(name, world)| (name, world.hash()));
+    let lines = found.map(|(name, hash)| format!("    (\"{name}\", {hash:#x}),\n"));
+    assert_eq!(found, GOLDEN, "the hashes are now:\n{}", lines.concat());
+}

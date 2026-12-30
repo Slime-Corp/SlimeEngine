@@ -1,0 +1,15 @@
+[package]
+name = "slime-physics"
+description = "SlimeEngine's physics: bodies that fall, strike, slide and pile, with the same bits on every system."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The engine's mathematics, and nothing else (docs/rules/engine/physics.md).
+[dependencies]
+slime-math.workspace = true

@@ -3169,6 +3169,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slime-physics"
+version = "0.6.0"
+dependencies = [
+ "slime-math",
+]
+
+[[package]]
 name = "slime-platform"
 version = "0.6.0"
 dependencies = [
