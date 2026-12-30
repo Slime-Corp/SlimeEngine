@@ -298,7 +298,7 @@ impl std::fmt::Debug for GpuTimer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{RenderPassDescriptor, TextureFormat};
+    use crate::{ColorTarget, RenderPassDescriptor, TextureFormat};
     use slime_color::LinearColor;
 
     #[test]
@@ -315,13 +315,8 @@ mod tests {
         let target = gpu
             .create_render_target("timed", 4, 4, TextureFormat::Rgba8UnormSrgb)
             .expect("the GPU has memory for it");
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: Some(&timer),
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
         let in_flight = || {
             timer
                 .slots
@@ -364,13 +359,8 @@ mod tests {
         let target = gpu
             .create_render_target("timed", 4, 4, TextureFormat::Rgba8UnormSrgb)
             .expect("the GPU has memory for it");
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: Some(&timer),
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
         let in_flight = || {
             timer
                 .slots

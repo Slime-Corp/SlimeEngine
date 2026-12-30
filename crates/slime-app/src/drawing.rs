@@ -13,8 +13,10 @@ mod canvas;
 mod gpu;
 mod lists;
 
-use slime_gfx::{GfxError, Gpu, GpuId, RenderTarget, Texture, TextureFormat, WgpuLoan};
-use uwui::display::{DisplayList, ImageKey};
+use std::collections::HashMap;
+
+use slime_gfx::{GfxError, Gpu, GpuId, PassUse, RenderTarget, Texture, TextureFormat, WgpuLoan};
+use uwui::display::{DisplayList, ImageKey, Primitive};
 use uwui::text::Fonts;
 use uwui_render::UiStats;
 use uwui_render::canvas::{Canvas, CanvasStats};
@@ -68,6 +70,16 @@ pub enum InterfaceImage<'a> {
     Target(&'a RenderTarget),
 }
 
+impl<'a> InterfaceImage<'a> {
+    /// What the pass that draws it declares: nothing for a texture, into which nothing draws.
+    fn declared(self) -> Option<PassUse<'a>> {
+        match self {
+            Self::Texture(_) => None,
+            Self::Target(target) => Some(PassUse::SampledTarget(target)),
+        }
+    }
+}
+
 impl InterfaceRenderer {
     /// What draws interfaces into targets of `format`, the window's
     /// ([`Context::surface_format`](crate::Context::surface_format)) for a windowed program, its
@@ -79,7 +91,7 @@ impl InterfaceRenderer {
     /// [`GfxError::Pipeline`] if the driver refuses the canvas's shader or pipeline, and
     /// [`GfxError::DeviceLost`] once the device is lost.
     pub fn new(gpu: &Gpu, format: TextureFormat) -> Result<Self, GfxError> {
-        let renderer = gpu.with_wgpu(LABEL, |loan| {
+        let renderer = gpu.with_wgpu(LABEL, &[], &[], |loan| {
             UiRenderer::new(loan.device, loan.queue, WgpuLoan::texture_format(format))
         })??;
         Ok(Self {
@@ -113,7 +125,20 @@ impl InterfaceRenderer {
         target: &RenderTarget,
     ) -> Result<UiStats, GfxError> {
         gpu.id().owns(self.made_with, "an interface renderer");
-        gpu.with_wgpu(LABEL, |loan| {
+        // The list's images, each asked for once, before the pass, which declares them.
+        let mut given = HashMap::new();
+        for item in list.items() {
+            if let Primitive::Image(image) = &item.primitive {
+                given
+                    .entry(image.image)
+                    .or_insert_with(|| images(image.image));
+            }
+        }
+        let uses: Vec<_> = given
+            .values()
+            .filter_map(|image| image.and_then(InterfaceImage::declared))
+            .collect();
+        gpu.with_wgpu(LABEL, &[target], &uses, |loan| {
             let texture = loan.objects.target(target);
             let objects = &loan.objects;
             let view = |image| match image {
@@ -129,7 +154,7 @@ impl InterfaceRenderer {
                 &mut context,
                 fonts,
                 list,
-                |key| images(key).map(view),
+                |key| given.get(&key).copied().flatten().map(view),
                 texture,
             )
         })?
@@ -158,7 +183,11 @@ impl InterfaceRenderer {
         target: &RenderTarget,
     ) -> Result<CanvasStats, GfxError> {
         gpu.id().owns(self.made_with, "an interface renderer");
-        gpu.with_wgpu(LABEL, |loan| {
+        let uses: Vec<_> = images
+            .iter()
+            .filter_map(|&image| image.declared())
+            .collect();
+        gpu.with_wgpu(LABEL, &[target], &uses, |loan| {
             let texture = loan.objects.target(target);
             let objects = &loan.objects;
             let views: Vec<_> = images
@@ -183,7 +212,8 @@ impl InterfaceRenderer {
 mod tests {
     use uwui::Rect;
     use uwui::color::Color;
-    use uwui::display::BoxPrimitive;
+    use uwui::display::{BoxPrimitive, ImageKind, ImagePrimitive};
+    use uwui_render::canvas::{ImageId, ImagePart, ImageQuad, PixelRect};
     use uwui_render::parts::SHADER;
 
     use super::canvas::CanvasRenderer;
@@ -235,6 +265,81 @@ mod tests {
         assert!(matches!(error, GfxError::DeviceLost { .. }), "{error:?}");
     }
 
+    /// What its groups hold is declared to the door, which panics at a target that is not: the
+    /// target of a view, drawn by a list, by a canvas, and twice, beside a texture and an image that
+    /// the program does not give, each asked for once.
+    #[test]
+    fn an_interface_declares_the_targets_that_it_samples() {
+        let gpu = gpu();
+        let target = |label| {
+            gpu.create_render_target(label, 8, 8, FORMAT)
+                .expect("the GPU has memory for it")
+        };
+        let (view, window) = (target("view"), target("window"));
+        let green = slime_color::LinearColor::rgb(0.0, 1.0, 0.0);
+        gpu.render(
+            &slime_gfx::RenderPassDescriptor::new(&[slime_gfx::ColorTarget::cleared(&view, green)]),
+            |_pass| {},
+        );
+        let texture = gpu
+            .create_texture("blue", 1, 1, FORMAT, &[0, 0, 255, 255])
+            .expect("the GPU has memory for it");
+        let mut list = DisplayList::new();
+        // Two pixels wide each, side by side.
+        for (column, key) in [(0, 1), (1, 2), (2, 1), (3, 3)] {
+            list.push(
+                ImagePrimitive {
+                    rect: Rect::new(2.0 * column as f32, 0.0, 2.0, 8.0),
+                    image: ImageKey(key),
+                    part: Rect::new(0.0, 0.0, 1.0, 1.0),
+                    kind: ImageKind::Color,
+                    color: Color::linear(1.0, 1.0, 1.0),
+                },
+                None,
+            );
+        }
+        let mut renderer = InterfaceRenderer::new(&gpu, FORMAT).expect("the renderer is made");
+        let mut asked = Vec::new();
+        let give = |ImageKey(key)| {
+            asked.push(key);
+            match key {
+                1 => Some(InterfaceImage::Target(&view)),
+                2 => Some(InterfaceImage::Texture(&texture)),
+                _ => None,
+            }
+        };
+        renderer
+            .draw(&gpu, &Fonts::new(), &list, give, &window)
+            .expect("drawn");
+        assert_eq!(asked, [1, 2, 3], "each asked for once");
+        let shown = |target: &RenderTarget| {
+            let image = gpu.read_render_target(target).expect("read back");
+            [0, 2, 4, 6].map(|x| <[u8; 3]>::try_from(&image.pixels[x * 4..][..3]).expect("three"))
+        };
+        let (green, blue, nothing) = ([0, 255, 0], [0, 0, 255], [0; 3]);
+        assert_eq!(shown(&window), [green, blue, green, nothing]);
+
+        let mut canvas = Canvas::new();
+        canvas.draw_image(&ImageQuad {
+            rect: PixelRect::new(0.0, 0.0, 8.0, 8.0),
+            image: ImageId(0),
+            part: ImagePart {
+                x: 0.0,
+                y: 0.0,
+                width: 1.0,
+                height: 1.0,
+            },
+            kind: uwui_render::canvas::ImageKind::Color,
+            color: Color::linear(1.0, 1.0, 1.0),
+            clip: None,
+        });
+        let panel = target("panel");
+        renderer
+            .draw_canvas(&gpu, &canvas, &[InterfaceImage::Target(&view)], &panel)
+            .expect("drawn");
+        assert_eq!(shown(&panel), [green; 4]);
+    }
+
     #[test]
     #[should_panic(expected = "an interface renderer of another GPU device used with this one")]
     fn a_renderer_drawn_with_another_device_is_refused() {
@@ -252,7 +357,7 @@ mod tests {
     fn a_broken_shader_of_the_canvas_stays_out_of_the_door() {
         let gpu = gpu();
         let refused = gpu
-            .with_wgpu("checked", |loan| {
+            .with_wgpu("checked", &[], &[], |loan| {
                 let mut canvas =
                     CanvasRenderer::new(loan.device, loan.queue, WgpuLoan::texture_format(FORMAT))
                         .expect("the canvas is made");

@@ -14,10 +14,11 @@ use std::time::{Duration, Instant};
 use slime_assets::CookedTexture;
 use slime_gfx::{
     AddressMode, BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource,
-    BindingType, Blend, ComparisonSampler, CullMode, DepthBias, DepthCompare, DepthState,
-    DepthTarget, Filter, FragmentState, GfxError, Gpu, Readback, RenderPass, RenderPassDescriptor,
-    RenderPipeline, RenderPipelineDescriptor, RenderTarget, Sampler, SamplerDescriptor,
-    ShaderModule, ShaderStages, StorageBuffer, Texture, TextureFormat, UniformBuffer, Uploader,
+    BindingType, Blend, ColorTarget, ComparisonSampler, CullMode, DepthBias, DepthCompare,
+    DepthState, DepthTarget, Filter, FragmentState, GfxError, Gpu, Readback, RenderPass,
+    RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, RenderTarget, Sampler,
+    SamplerDescriptor, ShaderModule, ShaderStages, StorageBuffer, Texture, TextureFormat,
+    UniformBuffer, Uploader,
 };
 use slime_math::{DAffine3, DMat4, DVec3, Mat3, Mat4, Vec3, Vec4};
 
@@ -33,7 +34,7 @@ use crate::drawings::{
 };
 use crate::environment::{Environment, brdf_table};
 use crate::error::RenderError;
-use crate::graph::{ColorId, Draws, Graph, Imported, PassDeclaration, scaled_side};
+use crate::graph::{ColorId, Draws, Graph, Imported, PassDeclaration, TargetId, scaled_side};
 use crate::kind::{MaterialKind, PhysicallyBased, Unlit};
 use crate::light::{LIGHT_VALUES_SIZE, Light, MAX_LIGHTS, NO_TILE, SpotLight};
 use crate::material::{Material, MaterialData, MaterialParts, PHYSICALLY_BASED, UNLIT, UnlitData};
@@ -1218,8 +1219,7 @@ impl Renderer {
         // Bound in the place of either atlas until a light casts shadows into it, the scene shader
         // reading no tile of it then.
         let no_atlas = gpu.create_depth_target("no shadow atlas", 1, 1)?;
-        let shadow_group =
-            shadow_group(gpu, &shadow_layout, &no_atlas, &shadow_sampler, &no_atlas)?;
+        let shadow_group = shadow_group(gpu, &shadow_layout, [&no_atlas; 2], &shadow_sampler)?;
         let shadow_view_stride = SHADOW_VIEW_SIZE.next_multiple_of(gpu.uniform_offset_alignment());
         let fragment_entries = |types: &[BindingType]| -> Vec<BindGroupLayoutEntry> {
             (0..)
@@ -1808,9 +1808,8 @@ impl Renderer {
             self.shadow_group = shadow_group(
                 gpu,
                 &self.layouts.shadow,
-                self.cascade_atlas.as_ref().unwrap_or(&self.no_atlas),
+                self.shadow_atlases(),
                 &self.shadow_sampler,
-                self.spot_atlas.as_ref().unwrap_or(&self.no_atlas),
             )?;
             self.shadow_group_atlases = atlases;
         }
@@ -2508,6 +2507,13 @@ impl Renderer {
         })
     }
 
+    /// What `shadow_group` holds once it follows the atlases: the cascades' atlas and the spot
+    /// lights', or the texel in the place of one not yet created.
+    fn shadow_atlases(&self) -> [&DepthTarget; 2] {
+        [&self.cascade_atlas, &self.spot_atlas]
+            .map(|atlas| atlas.as_ref().unwrap_or(&self.no_atlas))
+    }
+
     /// Records the passes of `draw`'s view, which `prepared` worked out, and keeps their
     /// statistics in the view.
     fn record_view(&self, gpu: &Gpu, scene: &Scene, draw: &mut ViewDraw<'_>, prepared: Prepared) {
@@ -2518,15 +2524,12 @@ impl Renderer {
         let frame = view.frame.as_ref().expect("prepared");
         let mut stats = RenderStats::default();
         // In the order `declare_frame` imports them.
-        let mut imported = vec![Imported::Color(target)];
-        for (drawn, atlas) in [
-            (prepared.shape.shadow, &self.cascade_atlas),
-            (prepared.shape.spot_shadows, &self.spot_atlas),
-        ] {
-            if let (true, Some(atlas)) = (drawn, atlas) {
-                imported.push(Imported::Depth(atlas));
-            }
-        }
+        let [cascades, spots] = self.shadow_atlases();
+        let mut imported = vec![
+            Imported::Color(target),
+            Imported::Depth(cascades),
+            Imported::Depth(spots),
+        ];
         if let (true, Some(depth)) = (prepared.shape.over_image, &view.over_image_depth) {
             imported.push(Imported::Depth(depth));
         }
@@ -2629,13 +2632,9 @@ impl Renderer {
         let extra = groups
             .drawings
             .map_or(&[][..], |drawings| &drawings.in_scene.instances[..]);
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(LinearColor::BLACK),
-            depth: Some(&depth),
-            timer: None,
-            resolve: None,
-        };
+        // It uses no other image: its groups hold buffers and the materials' textures.
+        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets).with_depth(&depth);
         gpu.render(&pass, |render_pass| {
             render_pass.set_bind_group(0, groups.frame, &[]);
             render_pass.set_bind_group(2, groups.instances, &[]);
@@ -2988,12 +2987,10 @@ impl Renderer {
             .iter()
             .map(|declaration| {
                 // The transient render target the pass declares at `slot` of its reads.
-                let read = |slot: usize| declaration.reads[slot].map(|target| graph.color(target));
+                let read = |slot: usize| graph.color(declaration.reads[slot]);
                 // The transient depth target it declares there.
                 let depth = |slot: usize| {
-                    BindingResource::DepthTarget(
-                        graph.depth(declaration.reads[slot].expect("declared")),
-                    )
+                    BindingResource::DepthTarget(graph.depth(declaration.reads[slot]))
                 };
                 // The groups bind from 0, but the outline mask's, at its binding in group 3.
                 let mut first = 0;
@@ -3008,7 +3005,7 @@ impl Renderer {
                     Pass::Resolve => (
                         "resolve".to_owned(),
                         &self.layouts.resolve,
-                        vec![BindingResource::RenderTarget(read(0).expect("declared"))],
+                        vec![BindingResource::RenderTarget(read(0))],
                         None,
                     ),
                     Pass::DepthResolve => (
@@ -3030,7 +3027,7 @@ impl Renderer {
                         "outline".to_owned(),
                         &self.layouts.outline,
                         vec![
-                            BindingResource::RenderTarget(read(0).expect("declared")),
+                            BindingResource::RenderTarget(read(0)),
                             BindingResource::UniformBuffer(outline_settings),
                         ],
                         None,
@@ -3040,7 +3037,7 @@ impl Renderer {
                         format!("bloom down {level}"),
                         &self.layouts.bloom_down,
                         vec![
-                            BindingResource::RenderTarget(read(0).expect("declared")),
+                            BindingResource::RenderTarget(read(0)),
                             BindingResource::Sampler(&self.bloom_sampler),
                         ],
                         None,
@@ -3057,29 +3054,26 @@ impl Renderer {
                             format!("bloom up {level}"),
                             &self.layouts.bloom_up,
                             vec![
-                                BindingResource::RenderTarget(read(0).expect("declared")),
+                                BindingResource::RenderTarget(read(0)),
                                 BindingResource::Sampler(&self.bloom_sampler),
-                                BindingResource::RenderTarget(read(1).expect("declared")),
+                                BindingResource::RenderTarget(read(1)),
                             ],
                             Some(weight),
                         )
                     }
-                    // The scene's light and the blurred copy; without the bloom, the scene's light
-                    // again: any texture does, since the pass then mixes it in by 0.
-                    Pass::ToneMapping => {
-                        let hdr = read(0).expect("declared");
-                        (
-                            "tone mapping".to_owned(),
-                            &self.layouts.tone_mapping,
-                            vec![
-                                BindingResource::RenderTarget(hdr),
-                                BindingResource::RenderTarget(read(1).unwrap_or(hdr)),
-                                BindingResource::Sampler(&self.bloom_sampler),
-                                BindingResource::UniformBuffer(tone_mapping_settings),
-                            ],
-                            None,
-                        )
-                    }
+                    // The scene's light and the blurred copy, the last read; without the bloom, the
+                    // scene's light again: any texture does, since the pass then mixes it in by 0.
+                    Pass::ToneMapping => (
+                        "tone mapping".to_owned(),
+                        &self.layouts.tone_mapping,
+                        vec![
+                            BindingResource::RenderTarget(read(0)),
+                            BindingResource::RenderTarget(read(declaration.reads.len() - 1)),
+                            BindingResource::Sampler(&self.bloom_sampler),
+                            BindingResource::UniformBuffer(tone_mapping_settings),
+                        ],
+                        None,
+                    ),
                 };
                 let (label, layout, mut resources, weight) = entries;
                 let weight = weight
@@ -3145,10 +3139,8 @@ fn declare_frame(shape: Shape) -> Graph {
     let mut graph = Graph::new(shape.width, shape.height);
     // Given to `Graph::record` in this order.
     let output = graph.import_color("output");
-    let cascade_atlas = shape.shadow.then(|| graph.import_depth("cascades' atlas"));
-    let spot_atlas = shape
-        .spot_shadows
-        .then(|| graph.import_depth("spot shadow atlas"));
+    let cascade_atlas = graph.import_depth("cascades' atlas");
+    let spot_atlas = graph.import_depth("spot shadow atlas");
     let over_depth = shape
         .over_image
         .then(|| graph.import_depth("depth over the image"));
@@ -3166,7 +3158,11 @@ fn declare_frame(shape: Shape) -> Graph {
     } else {
         (hdr, graph.transient_depth("scene depth"))
     };
-    let pass = |pass, draws, reads| PassDeclaration { pass, draws, reads };
+    let pass = |pass, draws, reads: &[TargetId]| PassDeclaration {
+        pass,
+        draws,
+        reads: reads.to_vec(),
+    };
     // Each pass that draws one triangle over its target clears it: a clear reads nothing back on
     // GPUs that keep targets in tiles.
     let cleared = |target| Draws::Color {
@@ -3175,16 +3171,17 @@ fn declare_frame(shape: Shape) -> Graph {
         clear: true,
         resolve: None,
     };
-    if let Some(atlas) = cascade_atlas {
-        graph.add_pass(pass(Pass::Shadow, Draws::Depth(atlas), [None, None]));
+    if shape.shadow {
+        graph.add_pass(pass(Pass::Shadow, Draws::Depth(cascade_atlas), &[]));
     }
-    if let Some(atlas) = spot_atlas {
-        graph.add_pass(pass(Pass::SpotShadows, Draws::Depth(atlas), [None, None]));
+    if shape.spot_shadows {
+        graph.add_pass(pass(Pass::SpotShadows, Draws::Depth(spot_atlas), &[]));
     }
     // The sky pass draws every pixel that no surface covers; without it, they stay as the clear
     // leaves them, black. The scene pass binds both atlases, or a texel in the place of one not
-    // yet created, whether their passes run or not: its shader reads no tile that the frame did
-    // not draw.
+    // yet created, and so declares both, whether their passes run or not: its shader reads no tile
+    // that the frame did not draw.
+    let atlases = [cascade_atlas.into(), spot_atlas.into()];
     graph.add_pass(pass(
         Pass::Scene,
         Draws::Color {
@@ -3193,7 +3190,7 @@ fn declare_frame(shape: Shape) -> Graph {
             clear: true,
             resolve: None,
         },
-        [cascade_atlas.map(Into::into), spot_atlas.map(Into::into)],
+        &atlases,
     ));
     // Over the scene, keeping its light and its depths: the sky is drawn only where the depth
     // target still holds the farthest depth, where no surface was drawn, sample by sample, so that
@@ -3207,7 +3204,7 @@ fn declare_frame(shape: Shape) -> Graph {
                 clear: false,
                 resolve: None,
             },
-            [None, None],
+            &[],
         ));
     }
     // A client's drawings in the scene, over its surfaces and its sky, so that what writes no depth
@@ -3222,7 +3219,7 @@ fn declare_frame(shape: Shape) -> Graph {
                 clear: false,
                 resolve: None,
             },
-            [cascade_atlas.map(Into::into), spot_atlas.map(Into::into)],
+            &atlases,
         ));
     }
     // The outline's mask, once the scene's depth is whole, compared with it at one sample per
@@ -3234,7 +3231,7 @@ fn declare_frame(shape: Shape) -> Graph {
             graph.add_pass(pass(
                 Pass::DepthResolve,
                 Draws::Depth(resolved),
-                [Some(depth.into()), None],
+                &[depth.into()],
             ));
             resolved
         } else {
@@ -3250,18 +3247,14 @@ fn declare_frame(shape: Shape) -> Graph {
                 clear: true,
                 resolve: None,
             },
-            [Some(scene_depth.into()), None],
+            &[scene_depth.into()],
         ));
         mask
     });
     // The samples averaged, each weighed by its brightness (ADR-0060), into the target that the
     // later passes read.
     if shape.multisampled {
-        graph.add_pass(pass(
-            Pass::Resolve,
-            cleared(hdr),
-            [Some(samples.into()), None],
-        ));
+        graph.add_pass(pass(Pass::Resolve, cleared(hdr), &[samples.into()]));
     }
     let levels = bloom_levels_of(shape);
     let level_shift = |index: usize| u32::try_from(index + 1).expect("a few levels");
@@ -3288,7 +3281,7 @@ fn declare_frame(shape: Shape) -> Graph {
         graph.add_pass(pass(
             Pass::BloomDown(index),
             cleared(level),
-            [Some(above.into()), None],
+            &[above.into()],
         ));
     }
     for (index, &average) in bloom_up.iter().enumerate().rev() {
@@ -3296,13 +3289,18 @@ fn declare_frame(shape: Shape) -> Graph {
         graph.add_pass(pass(
             Pass::BloomUp(index),
             cleared(average),
-            [Some((*coarser).into()), Some(bloom_down[index].into())],
+            &[(*coarser).into(), bloom_down[index].into()],
         ));
     }
     // The tone-mapping pass clears rather than keeps an output that the view covers: its triangle
     // covers every pixel, and a clear does not read what the window's image held before. A view
     // that draws into a part of its output keeps the rest, which other views draw.
     let blurred = bloom_up.first().or(bloom_down.first()).copied();
+    let lights: Vec<TargetId> = [Some(hdr), blurred]
+        .into_iter()
+        .flatten()
+        .map(TargetId::from)
+        .collect();
     graph.add_pass(pass(
         Pass::ToneMapping,
         Draws::Color {
@@ -3311,7 +3309,7 @@ fn declare_frame(shape: Shape) -> Graph {
             clear: shape.whole,
             resolve: None,
         },
-        [Some(hdr.into()), blurred.map(Into::into)],
+        &lights,
     ));
     // The outline over the view's image, under what a client draws there.
     if let Some(mask) = mask {
@@ -3323,17 +3321,13 @@ fn declare_frame(shape: Shape) -> Graph {
                 clear: false,
                 resolve: None,
             },
-            [Some(mask.into()), None],
+            &[mask.into()],
         ));
     }
     // Over the view's image, in its rectangle, with a depth of its own, cleared first by a pass
     // of its own: a pass that keeps the image clears no depth (ADR-0161).
     if let Some(depth) = over_depth {
-        graph.add_pass(pass(
-            Pass::OverImageDepth,
-            Draws::Depth(depth),
-            [None, None],
-        ));
+        graph.add_pass(pass(Pass::OverImageDepth, Draws::Depth(depth), &[]));
         graph.add_pass(pass(
             Pass::OverImage,
             Draws::Color {
@@ -3342,7 +3336,7 @@ fn declare_frame(shape: Shape) -> Graph {
                 clear: false,
                 resolve: None,
             },
-            [None, None],
+            &[],
         ));
     }
     graph
@@ -3379,9 +3373,8 @@ fn bloom_levels_of(shape: Shape) -> usize {
 fn shadow_group(
     gpu: &Gpu,
     layout: &BindGroupLayout,
-    cascades: &DepthTarget,
+    [cascades, spots]: [&DepthTarget; 2],
     sampler: &ComparisonSampler,
-    spots: &DepthTarget,
 ) -> Result<BindGroup, GfxError> {
     gpu.create_bind_group(
         "shadow atlases",
@@ -4931,6 +4924,12 @@ mod tests {
                     .map(|declaration| declaration.pass)
                     .collect();
                 assert_eq!(passes, expected, "{shape:?}");
+                // The atlases' group, which these two bind, holds both whatever the frame draws.
+                for declaration in graph.declarations() {
+                    if matches!(declaration.pass, Pass::Scene | Pass::AfterSky) {
+                        assert_eq!(declaration.reads.len(), 2, "{shape:?}");
+                    }
+                }
             }
         }
     }

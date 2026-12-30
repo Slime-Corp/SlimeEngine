@@ -13,9 +13,9 @@ mod settled;
 use settled::draw_settled;
 use slime_color::LinearColor;
 use slime_gfx::{
-    AddressMode, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, CullMode,
-    Filter, FloatImage, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
-    RenderTarget, SamplerDescriptor, ShaderStages, TextureFormat,
+    AddressMode, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget,
+    CullMode, Filter, FloatImage, FragmentState, Gpu, PassUse, RenderPassDescriptor,
+    RenderPipelineDescriptor, RenderTarget, SamplerDescriptor, ShaderStages, TextureFormat,
 };
 use slime_math::{DAffine3, DQuat, DVec3, Vec3};
 use slime_render::{
@@ -611,13 +611,8 @@ fn a_view_s_image_is_sampled_by_another_pipeline() {
         .expect("the pipeline is valid");
     let panel = output(&gpu, 64, 48);
     gpu.render(
-        &RenderPassDescriptor {
-            target: &panel,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        },
+        &RenderPassDescriptor::new(&[ColorTarget::cleared(&panel, LinearColor::BLACK)])
+            .with_uses(&[PassUse::SampledTarget(&image)]),
         |pass| {
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &group, &[]);

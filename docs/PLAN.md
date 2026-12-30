@@ -14,7 +14,7 @@ M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-ope
 [one corner near to a photograph](plan/m7.4.md), is being modelled since that day, outside the repository. **The runtime's and the editor's next milestones wait until the owner finds the whole place finished, not this corner alone, then says which comes first (owner, 2026-12-30).** M7.5a3 and O3, begun, are paused too. What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once this corner is modelled.
 
-[N](plan/n.md), the engine's own GPU backends in wgpu's place, is the one exception that the owner made to that pause. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1, what a pass declares, is taken on the branch `n1-passes-declare`.
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, is the one exception that the owner made to that pause. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1 is done since 2026-12-31: [a pass declares all that it uses](rules/engine/gpu-resources.md#drawing-and-reading-back). N2, `slime-gfx`'s own checks and one lock for submissions, is taken on the branch `n2-own-checks`.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 

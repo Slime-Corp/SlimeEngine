@@ -523,11 +523,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   The owner chose sixteen on 2026-10-28.
   Other GPUs are not measured; Direct3D 12 waits for a [check by hand](checks-by-hand.md) on a Windows PC with a graphics card.
   A stall that came back would show as spikes in `render.instances.10k`'s 90th percentile.
-- **The render graph trusts what a pass says it samples from imported targets** (ADR-0041).
-  The groups that sample transient targets are built from the declarations, but the scene pass's group holding the shadow atlases is built by the renderer.
-  A pass that binds an imported target must declare it, or the graph orders it without knowing.
-  The views after a frame's first read the spot lights' atlas, which the first drew, without declaring it: they rely on the order of the submissions, one view after the other ([ADR-0126](adr/0126-views-apart-from-the-renderer.md)).
-  Followed at [M7.6](plan/m7.6.md), part 8.
 - **An orthographic camera's shadows reach the sun's shadow distance from its eye** ([ADR-0126](adr/0126-views-apart-from-the-renderer.md)).
   A map drawn from higher above the ground than that distance shows none.
   Its four cascades are nearly as large, the image's width and height setting them more than their depths (`slime_render::Projection`).

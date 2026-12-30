@@ -7,10 +7,10 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, CullMode, DepthBias,
-    DepthCompare, DepthState, FloatImage, FragmentState, Gpu, MULTISAMPLE_COUNT,
-    RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, RenderTarget, ShaderStages,
-    TextureFormat,
+    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget, CullMode,
+    DepthBias, DepthCompare, DepthState, FloatImage, FragmentState, Gpu, MULTISAMPLE_COUNT,
+    PassUse, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, RenderTarget,
+    ShaderStages, TextureFormat,
 };
 
 /// The width and height of the targets, in pixels.
@@ -113,22 +113,14 @@ fn a_resolved_edge_shows_the_share_of_the_pixel_it_covers() {
     // The rectangles are drawn in one pass and resolved in the next, which draws nothing: the
     // samples stay in the target between passes.
     gpu.submit("rectangles", |commands| {
-        let drawn = RenderPassDescriptor {
-            target: &samples,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK)];
+        let drawn = RenderPassDescriptor::new(&targets);
         commands.render(&drawn, |pass| {
             pass.set_pipeline(&pipeline);
             pass.draw(0..12);
         });
-        let resolving = RenderPassDescriptor {
-            clear: None,
-            resolve: Some(&resolved),
-            ..drawn
-        };
+        let targets = [ColorTarget::kept(&samples).resolved_into(&resolved)];
+        let resolving = RenderPassDescriptor::new(&targets);
         commands.render(&resolving, |_pass| {});
     });
     let image = gpu
@@ -162,13 +154,8 @@ fn the_depth_test_holds_for_each_sample() {
         .create_multisampled_depth_target("depth", WIDTH, HEIGHT)
         .expect("the GPU has memory for it");
     let resolved = resolved_target(&gpu);
-    let pass = RenderPassDescriptor {
-        target: &samples,
-        clear: Some(LinearColor::BLACK),
-        depth: Some(&depth),
-        timer: None,
-        resolve: Some(&resolved),
-    };
+    let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK).resolved_into(&resolved)];
+    let pass = RenderPassDescriptor::new(&targets).with_depth(&depth);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         // The red rectangle, near, then the green one behind it, which shows only where the red
@@ -253,13 +240,8 @@ fn a_pipeline_of_one_sample_does_not_draw_in_a_multisampled_pass() {
     let gpu = gpu();
     let pipeline = pipeline(&gpu, false, None);
     let samples = multisampled_target(&gpu);
-    let pass = RenderPassDescriptor {
-        target: &samples,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| pass.set_pipeline(&pipeline));
 }
 
@@ -271,13 +253,8 @@ fn a_depth_target_of_one_sample_does_not_go_with_a_multisampled_target() {
     let depth = gpu
         .create_depth_target("depth", WIDTH, HEIGHT)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &samples,
-        clear: Some(LinearColor::BLACK),
-        depth: Some(&depth),
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets).with_depth(&depth);
     gpu.render(&pass, |_pass| {});
 }
 
@@ -287,13 +264,8 @@ fn a_target_of_one_sample_is_not_resolved() {
     let gpu = gpu();
     let target = resolved_target(&gpu);
     let resolved = resolved_target(&gpu);
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: Some(&resolved),
-    };
+    let targets = [ColorTarget::cleared(&target, LinearColor::BLACK).resolved_into(&resolved)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |_pass| {});
 }
 
@@ -365,21 +337,15 @@ fn a_later_pass_reads_each_sample_of_a_multisampled_target() {
         .expect("the pipeline is valid");
     let read = resolved_target(&gpu);
     gpu.submit("samples", |commands| {
-        let drawn = RenderPassDescriptor {
-            target: &samples,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK)];
+        let drawn = RenderPassDescriptor::new(&targets);
         commands.render(&drawn, |pass| {
             pass.set_pipeline(&pipeline);
             pass.draw(0..12);
         });
-        let reading = RenderPassDescriptor {
-            target: &read,
-            ..drawn
-        };
+        let targets = [ColorTarget::cleared(&read, LinearColor::BLACK)];
+        let uses = [PassUse::SampledTarget(&samples)];
+        let reading = RenderPassDescriptor::new(&targets).with_uses(&uses);
         commands.render(&reading, |pass| {
             pass.set_pipeline(&reader);
             pass.set_bind_group(0, &group, &[]);
@@ -478,22 +444,15 @@ fn a_later_pass_reads_each_sample_of_a_multisampled_depth_target() {
     gpu.submit("depth samples", |commands| {
         // The red rectangle at depth 0.75 over the first pixel and a half, the green one at 0.25
         // over the rest.
-        let drawn = RenderPassDescriptor {
-            target: &samples,
-            clear: Some(LinearColor::BLACK),
-            depth: Some(&depth),
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK)];
+        let drawn = RenderPassDescriptor::new(&targets).with_depth(&depth);
         commands.render(&drawn, |pass| {
             pass.set_pipeline(&pipeline);
             pass.draw(12..24);
         });
-        let reading = RenderPassDescriptor {
-            target: &read,
-            depth: None,
-            ..drawn
-        };
+        let targets = [ColorTarget::cleared(&read, LinearColor::BLACK)];
+        let uses = [PassUse::SampledDepth(&depth)];
+        let reading = RenderPassDescriptor::new(&targets).with_uses(&uses);
         commands.render(&reading, |pass| {
             pass.set_pipeline(&reader);
             pass.set_bind_group(0, &group, &[]);

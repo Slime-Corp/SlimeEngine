@@ -57,7 +57,7 @@ Drawing a triangle into an offscreen image and reading it back:
 ```rust
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, GfxError, Gpu, RenderPassDescriptor,
+    CullMode, FragmentState, GfxError, Gpu, ColorTarget, RenderPassDescriptor,
     RenderPipelineDescriptor, TextureFormat, VertexAttribute, VertexFormat, VertexLayout,
 };
 
@@ -105,13 +105,8 @@ fn main() -> Result<(), GfxError> {
     let vertices = gpu.create_vertex_buffer("triangle", &bytes)?;
 
     let black = LinearColor::BLACK;
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(black),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, black)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_vertex_buffer(0, &vertices);
@@ -162,7 +157,10 @@ fn main() -> Result<(), GfxError> {
   the budget, as a renderer does after each frame. `Texture::bytes` gives what a texture's levels
   take of the GPU's memory.
 - `Gpu::render` and `Gpu::render_depth` run one pass, through a `RenderPass`, and `Gpu::submit`
-  records several into one submission (ADR-0033). `RenderPass::draw_indexed` draws a range of
+  records several into one submission (ADR-0033). A `RenderPassDescriptor` or a
+  `DepthPassDescriptor` says all that the pass uses: the `ColorTarget` or the depth target that it
+  draws into, and, each a `PassUse`, the other targets that its bind groups hold. Binding a group
+  that holds a target left out panics. `RenderPass::draw_indexed` draws a range of
   instances, from a base vertex (ADR-0117). `RenderPass::set_viewport` draws into part of a
   pass's targets, so that one pass can draw several views side by side, as a shadow atlas holds
   them. `Gpu::read_render_target` and `Gpu::read_float_render_target` copy a target back to the
@@ -172,7 +170,7 @@ fn main() -> Result<(), GfxError> {
   as picking reads its numbers back (ADR-0130).
 - `Gpu::create_multisampled_render_target` and `Gpu::create_multisampled_depth_target` create
   targets of `MULTISAMPLE_COUNT` samples per pixel, which pipelines built `multisampled` draw into;
-  `RenderPassDescriptor::resolve` names the target of one sample that the pass averages them into
+  `ColorTarget::resolve` names the target of one sample that the pass averages them into
   as it ends (ADR-0059); a later pass's shader can also read them sample by sample, at a
   `BindingType::MultisampledTexture` binding (ADR-0060), and a depth target's at a
   `BindingType::MultisampledDepthTexture` one, as the outline's pass that resolves the scene's depth
@@ -183,11 +181,13 @@ fn main() -> Result<(), GfxError> {
   what its shaders write as it is, already encoded, as the interface's canvas blends in sRGB's
   encoding (ADR-0137). A window whose images do not allow it is refused
   (`GfxError::SurfaceWithoutEncoding`).
-- `Gpu::with_wgpu(label, |loan| …)`, behind the `wgpu` feature, is the guarded door (ADR-0244):
+- `Gpu::with_wgpu(label, targets, uses, |loan| …)`, behind the `wgpu` feature, is the guarded door
+  (ADR-0244):
   on a device not lost, it runs the closure on the calling thread, inside error scopes of memory,
   validation and internal errors, and lends it a `WgpuLoan`: the wgpu device, its queue, the
   adapter's downlevel capabilities, an encoder, and `EngineObjects`, the wgpu objects behind the
-  engine's targets and textures, each checked to be of the device. It then submits the encoder
+  engine's targets and textures, each checked to be of the device, and the targets among those that
+  the call declares, to draw into or to sample. It then submits the encoder
   under the engine's lock, marks drawn the targets lent to be drawn into, and asks whether the
   device is still valid: a loss is `GfxError::DeviceLost`, then memory that ran out
   `GfxError::OutOfMemory`, and any other error of wgpu a panic with its message.

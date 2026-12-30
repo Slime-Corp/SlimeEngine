@@ -58,7 +58,7 @@ use slime_app::{AppConfig, AppError, Context, Presentation, uwui};
 use slime_assets::{AssetId, CookedAssets, ManifestWatch};
 use slime_color::LinearColor;
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec, render_figures};
-use slime_gfx::{RenderPassDescriptor, RenderTarget};
+use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget};
 use slime_math::DVec3;
 use slime_platform::{
     ButtonState, Event, KeyCode, KeyEvent, MouseButton, ScrollDelta, WindowConfig,
@@ -516,17 +516,15 @@ impl Presentation for SceneExample {
             // Until the scene is loaded, the frame shows a plain color: the sky's horizon, exposed
             // but not tone mapped.
             let horizon = SKY.horizon;
-            let pass = RenderPassDescriptor {
+            let targets = [ColorTarget::cleared(
                 target,
-                clear: Some(LinearColor::rgb(
+                LinearColor::rgb(
                     horizon.r * EXPOSURE,
                     horizon.g * EXPOSURE,
                     horizon.b * EXPOSURE,
-                )),
-                depth: None,
-                timer: None,
-                resolve: None,
-            };
+                ),
+            )];
+            let pass = RenderPassDescriptor::new(&targets);
             gpu.render(&pass, |_| {});
             return;
         };

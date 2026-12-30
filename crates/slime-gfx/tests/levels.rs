@@ -6,8 +6,8 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, CullMode, Filter,
-    FloatImage, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
+    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget, CullMode,
+    Filter, FloatImage, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
     SamplerDescriptor, ShaderStages, Texture, TextureFormat, f32_to_f16,
 };
 
@@ -144,13 +144,11 @@ fn sample(
             ],
         )
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::rgba(0.0, 0.0, 0.0, 0.0)),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(
+        &target,
+        LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+    )];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);

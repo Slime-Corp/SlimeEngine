@@ -801,7 +801,7 @@ mod memory_budget;
 mod tests {
     use super::memory_budget::{CHILD_ENV, PROBE, run_out_of_memory_in_a_child};
     use super::*;
-    use crate::{RenderPassDescriptor, RenderTarget, TextureFormat};
+    use crate::{ColorTarget, RenderPassDescriptor, RenderTarget, TextureFormat};
     use slime_color::LinearColor;
 
     #[test]
@@ -905,13 +905,8 @@ mod tests {
         );
 
         let black = LinearColor::BLACK;
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(black),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&target, black)];
+        let pass = RenderPassDescriptor::new(&targets);
         gpu.render(&pass, |_pass| {});
         gpu.submit("lost frame", |commands| {
             commands.render(&pass, |_pass| {});
@@ -1094,13 +1089,7 @@ mod tests {
             .expect("a small target fits");
         let red = LinearColor::rgb(1.0, 0.0, 0.0);
         gpu.render(
-            &RenderPassDescriptor {
-                target: &small,
-                clear: Some(red),
-                depth: None,
-                timer: None,
-                resolve: None,
-            },
+            &RenderPassDescriptor::new(&[ColorTarget::cleared(&small, red)]),
             |_pass| {},
         );
         let image = gpu

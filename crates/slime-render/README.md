@@ -36,8 +36,8 @@ over the others, without sorting them by depth, and does not yet blend physicall
   is the renderer's, what each needs alone the view's
   ([ADR-0126](../../docs/adr/0126-views-apart-from-the-renderer.md)).
 - Orders and records each view's passes with a render graph (`src/graph.rs`, private;
-  `docs/adr/0041-render-graph.md`): each pass declares the targets it draws into and the ones it
-  samples, the graph orders the passes by them, creates the targets that live for one frame at the
+  `docs/adr/0041-render-graph.md`): each pass declares the targets it draws into and every one that
+  its bind groups hold, the graph orders the passes by them, creates the targets that live for one frame at the
   size the view draws at, or a fraction of it, and records the passes in order, several
   to a submission. The graph is the renderer's own: games that draw with `slime-gfx` order their passes
   themselves.

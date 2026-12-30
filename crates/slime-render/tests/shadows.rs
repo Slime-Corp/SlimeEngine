@@ -34,7 +34,8 @@ use slime_gfx::{FloatImage, Gpu, RenderTarget, TextureFormat};
 use slime_math::{DAffine3, DVec3, EulerRot, Mat4, Vec3};
 use slime_render::{
     AlphaMode, Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData,
-    Mesh, MeshData, PointLight, Projection, RenderStats, Renderer, Scene, Sky, View, ViewDraw,
+    Mesh, MeshData, PointLight, Projection, RenderStats, Renderer, Scene, Sky, UnlitData, View,
+    ViewDraw, Viewport,
 };
 
 use brdf::Surface;
@@ -658,6 +659,60 @@ fn only_the_first_directional_light_that_casts_shadows_casts_them() {
         from_lamp.map(|channel| channel + SKY),
         "a point light alone",
     );
+}
+
+/// Every frame binds both atlases, or a texel in their place, and declares them, whether its shadow
+/// passes run or not: before any shadow is drawn, with them, and once they stop, when the atlas is
+/// that of an earlier frame. The blended square is drawn after the sky, by a pass that binds them
+/// too, and each frame draws a picking, which binds neither.
+#[test]
+fn a_frame_without_shadows_and_a_picking_declare_what_their_groups_hold() {
+    let mut setup = Setup::new();
+    let white = setup.white.clone();
+    let glass = setup
+        .renderer
+        .create_unlit_material(
+            &setup.gpu,
+            "glass",
+            &UnlitData {
+                color: LinearColor::rgba(1.0, 1.0, 1.0, 0.5),
+                alpha_mode: AlphaMode::Blend,
+                ..UnlitData::default()
+            },
+        )
+        .expect("the GPU has memory for it");
+    let squares = [
+        (&white, floor(8.0)),
+        (&white, blocker(Vec3::new(0.0, 0.0, 1.0), false)),
+        (&glass, blocker(Vec3::new(1.0, 1.0, 0.5), false)),
+    ];
+    let mut draw = |casts_shadows| {
+        let (light, _) = sun(45.0, 0.4);
+        let light = DirectionalLight {
+            casts_shadows,
+            ..light
+        };
+        let _pick = setup.view.pick(Viewport {
+            x: 0,
+            y: 0,
+            width: SIZE,
+            height: SIZE,
+        });
+        let (image, stats) = setup.draw(
+            camera_above(0.0, 0.0),
+            &[Light::Directional(light)],
+            &squares,
+        );
+        (image.pixels, stats.shadow_draw_calls > 0)
+    };
+    let (before, drawn) = draw(false);
+    assert!(!drawn, "no shadow pass");
+    let (shadowed, drawn) = draw(true);
+    assert!(drawn, "a shadow pass");
+    assert!(shadowed != before, "the shadow shows");
+    let (after, drawn) = draw(false);
+    assert!(!drawn, "no shadow pass");
+    assert!(after == before, "nothing is left of the shadow");
 }
 
 #[test]

@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor, TextureFormat,
-    UploadRank, UploadTarget, Uploader, VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
+    ColorTarget, CullMode, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
+    TextureFormat, UploadRank, UploadTarget, Uploader, VertexAttribute, VertexBuffer, VertexFormat,
+    VertexLayout,
 };
 
 /// White triangles from positions in clip space.
@@ -96,13 +97,8 @@ fn ranges_of_buffers_that_an_uploader_brings_draw_once_their_upload_is_done() {
             multisampled: false,
         })
         .expect("the pipeline is valid");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_vertex_buffer(0, &vertices);

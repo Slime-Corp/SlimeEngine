@@ -39,7 +39,7 @@ mod windows {
     use slime_app::{AppConfig, AppError, Context, Presentation};
     use slime_color::LinearColor;
     use slime_gfx::{
-        CullMode, FragmentState, Gpu, RenderPassDescriptor, RenderPipeline,
+        ColorTarget, CullMode, FragmentState, Gpu, RenderPassDescriptor, RenderPipeline,
         RenderPipelineDescriptor, RenderTarget,
     };
     use slime_platform::{Event, WindowConfig};
@@ -115,13 +115,8 @@ mod windows {
 
     impl Behind {
         fn draw(&self, gpu: &Gpu, target: &RenderTarget, triangles: u32) {
-            let pass = RenderPassDescriptor {
-                target,
-                clear: Some(LinearColor::BLACK),
-                depth: None,
-                timer: None,
-                resolve: None,
-            };
+            let targets = [ColorTarget::cleared(target, LinearColor::BLACK)];
+            let pass = RenderPassDescriptor::new(&targets);
             let pipeline = self.pipeline.as_ref().expect("made at the start");
             gpu.render(&pass, |pass| {
                 pass.set_pipeline(pipeline);

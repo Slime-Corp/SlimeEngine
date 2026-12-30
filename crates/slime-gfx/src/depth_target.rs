@@ -3,6 +3,7 @@
 
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::pass_use::ImageId;
 use crate::render_target::MULTISAMPLE_COUNT;
 
 /// The format of every depth target: 32-bit floating-point depth, without stencil. The same on
@@ -33,6 +34,8 @@ pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth3
 pub struct DepthTarget {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
+    /// Its identity, by which a pass declares that it uses it.
+    pub(crate) id: ImageId,
     pub(crate) view: wgpu::TextureView,
     pub(crate) label: String,
     width: u32,
@@ -136,6 +139,7 @@ impl Gpu {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         Ok(DepthTarget {
             gpu: self.id,
+            id: ImageId::new(),
             view,
             label: label.to_owned(),
             width,

@@ -27,7 +27,8 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md),
   [ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
 - **The door keeps the engine's rules on errors.** On a lost device it runs nothing. Each object that it lends is checked
-  to be of this device. It submits what was recorded, then asks whether the device is still valid: a loss is returned
+  to be of this device, and each target to be among those that the caller declares, as [a pass
+  does](gpu-resources.md#drawing-and-reading-back). It submits what was recorded, then asks whether the device is still valid: a loss is returned
   first, then memory that ran out; any other error is a bug, and panics.
   ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md))
 - **What draws through it** records into the *encoder* that it is lent, a list of commands, and leaves the door to submit

@@ -92,7 +92,7 @@ With a window, the presentation draws each frame. This one clears the window to 
 ```rust,no_run
 use slime_app::{AppConfig, Context, Presentation};
 use slime_color::LinearColor;
-use slime_gfx::{RenderPassDescriptor, RenderTarget};
+use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget};
 use slime_platform::WindowConfig;
 
 struct Sky;
@@ -101,13 +101,8 @@ impl Presentation for Sky {
     fn render(&mut self, ctx: &mut Context, target: &RenderTarget) {
         let gpu = ctx.gpu().expect("windowed runs have a GPU");
         let sky = LinearColor::rgb(0.1, 0.3, 0.8);
-        let pass = RenderPassDescriptor {
-            target,
-            clear: Some(sky),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(target, sky)];
+        let pass = RenderPassDescriptor::new(&targets);
         gpu.render(&pass, |_pass| {});
     }
 }

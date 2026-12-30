@@ -1,5 +1,5 @@
 //! The render graph (ADR-0041): the passes of the renderer's frame, each declaring the targets it
-//! draws into and the targets it samples. The graph orders the passes by those targets, creates the
+//! draws into and every target that its bind groups hold. The graph orders the passes by those targets, creates the
 //! *transient* targets (those whose content lives for one frame, at the output's size or a fraction
 //! of it), records the passes in that order, a few to a submission, and gives each pass's GPU time.
 //!
@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    DepthPassDescriptor, DepthTarget, GfxError, Gpu, GpuTimer, RenderPass, RenderPassDescriptor,
-    RenderTarget, TextureFormat,
+    ColorTarget, DepthPassDescriptor, DepthTarget, GfxError, Gpu, GpuTimer, PassUse, RenderPass,
+    RenderPassDescriptor, RenderTarget, TextureFormat,
 };
 
 use crate::renderer::Pass;
@@ -78,15 +78,16 @@ pub(crate) enum Draws {
 }
 
 /// One pass of a graph.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct PassDeclaration {
     /// What to record: [`Graph::record`] hands it back.
     pub(crate) pass: Pass,
     pub(crate) draws: Draws,
-    /// The targets that the pass's bind groups hold, which it samples. They must be every target
-    /// its groups hold: the graph orders the pass after the passes that draw them, and cannot see
-    /// inside a bind group.
-    pub(crate) reads: [Option<TargetId>; 2],
+    /// The targets that the pass's bind groups hold, which it samples: every one of them, whether
+    /// this frame draws into it or not. The graph orders the pass after the passes that draw them,
+    /// and declares them to the GPU layer, which panics at a group that holds another
+    /// ([`PassUse`]).
+    pub(crate) reads: Vec<TargetId>,
 }
 
 impl PassDeclaration {
@@ -107,10 +108,6 @@ impl PassDeclaration {
             Draws::Depth(target) => [Some((target.0, true)), None, None],
         };
         [first, second, third].into_iter().flatten()
-    }
-
-    fn reads(&self) -> impl Iterator<Item = TargetId> {
-        self.reads.into_iter().flatten()
     }
 }
 
@@ -242,7 +239,7 @@ fn order(targets: &[Target], passes: &[PassDeclaration]) -> Result<Vec<usize>, G
     // For each pass, the passes it runs after.
     let mut after: Vec<Vec<usize>> = vec![Vec::new(); passes.len()];
     for (index, pass) in passes.iter().enumerate() {
-        for target in pass.reads() {
+        for &target in &pass.reads {
             if pass.writes().any(|(written, _)| written == target) {
                 return Err(GraphError::SamplesItsTarget {
                     pass: pass.pass,
@@ -303,7 +300,7 @@ fn order(targets: &[Target], passes: &[PassDeclaration]) -> Result<Vec<usize>, G
         let used = !writers[index].is_empty()
             || passes
                 .iter()
-                .any(|pass| pass.reads().any(|read| read.0 == index));
+                .any(|pass| pass.reads.iter().any(|read| read.0 == index));
         if !used && transient(TargetId(index)) {
             return Err(GraphError::Unused {
                 target: target.label.clone(),
@@ -459,7 +456,7 @@ impl Graph {
         let ordered = order(&self.targets, &self.passes)?;
         self.passes = ordered
             .into_iter()
-            .map(|index| self.passes[index])
+            .map(|index| self.passes[index].clone())
             .collect();
         self.compiled = true;
         Ok(())
@@ -577,13 +574,14 @@ impl Graph {
 
     /// Records the passes in order, [`PASSES_PER_SUBMISSION`] to a submission named `label`: for
     /// each, its targets (`imported` gives the imported ones, in the order they were declared)
-    /// cleared or kept, timed by its submission's timer, then `record` with its index and the pass
-    /// to draw.
+    /// cleared or kept, those it reads declared to the GPU layer, timed by its submission's timer,
+    /// then `record` with its index and the pass to draw.
     ///
     /// # Panics
     ///
     /// If the graph is not compiled or its targets not created, or if `imported` does not hold a
-    /// target of the declared kind at each index.
+    /// target of the declared kind at each index. If `record` binds a group that holds a target that
+    /// its pass does not declare that it reads.
     pub(crate) fn record(
         &self,
         gpu: &Gpu,
@@ -592,28 +590,31 @@ impl Graph {
         mut record: impl FnMut(usize, Pass, &mut RenderPass<'_>),
     ) {
         assert!(self.compiled, "the graph is recorded before it is compiled");
-        let color = |target: ColorId| -> &RenderTarget {
-            let target = &self.targets[(target.0).0];
+        let image = |target: TargetId| -> Imported<'_> {
+            let target = &self.targets[target.0];
             match (target.source, &target.created) {
-                (_, Some(Created::Color(created))) => created,
-                (Source::Imported(index), _) => match imported[index] {
-                    Imported::Color(target) => target,
-                    Imported::Depth(_) => panic!("imported target {index} is not a render target"),
-                },
-                _ => panic!("`{}` is not a created render target", target.label),
+                (Source::Imported(index), _) => imported[index],
+                (_, Some(Created::Color(created))) => Imported::Color(created),
+                (_, Some(Created::Depth(created))) => Imported::Depth(created),
+                (_, None) => panic!("`{}` is not created", target.label),
             }
         };
-        let depth = |target: DepthId| -> &DepthTarget {
-            let target = &self.targets[(target.0).0];
-            match (target.source, &target.created) {
-                (_, Some(Created::Depth(created))) => created,
-                (Source::Imported(index), _) => match imported[index] {
-                    Imported::Depth(target) => target,
-                    Imported::Color(_) => panic!("imported target {index} is not a depth target"),
-                },
-                _ => panic!("`{}` is not a created depth target", target.label),
-            }
+        let color = |target: ColorId| match image(target.0) {
+            Imported::Color(target) => target,
+            Imported::Depth(_) => panic!(
+                "`{}` is not a render target",
+                self.targets[(target.0).0].label
+            ),
         };
+        let depth = |target: DepthId| match image(target.0) {
+            Imported::Depth(target) => target,
+            Imported::Color(_) => panic!(
+                "`{}` is not a depth target",
+                self.targets[(target.0).0].label
+            ),
+        };
+        // What each pass declares to the GPU layer, in one buffer for all.
+        let mut uses = Vec::new();
         for (submission, passes) in self.passes.chunks(PASSES_PER_SUBMISSION).enumerate() {
             let timer = self.timers.get(submission);
             gpu.submit(label, |commands| {
@@ -622,29 +623,37 @@ impl Graph {
                     let draw = |render_pass: &mut RenderPass<'_>| {
                         record(index, pass.pass, render_pass);
                     };
+                    uses.clear();
+                    uses.extend(pass.reads.iter().map(|&target| match image(target) {
+                        Imported::Color(target) => PassUse::SampledTarget(target),
+                        Imported::Depth(target) => PassUse::SampledDepth(target),
+                    }));
                     match pass.draws {
                         Draws::Color {
                             target,
                             depth: depth_target,
                             clear,
                             resolve,
-                        } => commands.render(
-                            &RenderPassDescriptor {
-                                target: color(target),
-                                clear: clear.then_some(LinearColor::BLACK),
-                                depth: depth_target.map(depth),
-                                timer,
-                                resolve: resolve.map(color),
-                            },
-                            draw,
-                        ),
-                        Draws::Depth(target) => commands.render_depth(
-                            &DepthPassDescriptor {
-                                depth: depth(target),
-                                timer,
-                            },
-                            draw,
-                        ),
+                        } => {
+                            let mut target = if clear {
+                                ColorTarget::cleared(color(target), LinearColor::BLACK)
+                            } else {
+                                ColorTarget::kept(color(target))
+                            };
+                            target.resolve = resolve.map(color);
+                            let targets = [target];
+                            let mut descriptor =
+                                RenderPassDescriptor::new(&targets).with_uses(&uses);
+                            descriptor.depth = depth_target.map(depth);
+                            descriptor.timer = timer;
+                            commands.render(&descriptor, draw);
+                        }
+                        Draws::Depth(target) => {
+                            let mut descriptor =
+                                DepthPassDescriptor::new(depth(target)).with_uses(&uses);
+                            descriptor.timer = timer;
+                            commands.render_depth(&descriptor, draw);
+                        }
                     }
                 }
             });
@@ -686,14 +695,10 @@ mod tests {
     }
 
     fn pass(pass: Pass, draws: Draws, reads: &[TargetId]) -> PassDeclaration {
-        let mut slots = [None; 2];
-        for (slot, &read) in slots.iter_mut().zip(reads) {
-            *slot = Some(read);
-        }
         PassDeclaration {
             pass,
             draws,
-            reads: slots,
+            reads: reads.to_vec(),
         }
     }
 

@@ -5,6 +5,7 @@ use std::sync::atomic::AtomicBool;
 
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::pass_use::ImageId;
 
 /// The samples per pixel of a multisampled target ([`Gpu::create_multisampled_render_target`],
 /// [`Gpu::create_multisampled_depth_target`]): four, which every driver supports for every format
@@ -163,6 +164,8 @@ impl TextureFormat {
 pub struct RenderTarget {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
+    /// Its identity, by which a pass declares that it uses it.
+    pub(crate) id: ImageId,
     pub(crate) texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
     pub(crate) label: String,
@@ -343,6 +346,7 @@ impl RenderTarget {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         Self {
             gpu,
+            id: ImageId::new(),
             texture,
             view,
             label: label.to_owned(),

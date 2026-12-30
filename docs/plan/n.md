@@ -23,7 +23,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 
 | Step | What it brings | Done when |
 |---|---|---|
-| N1 | a pass declares all that it uses, on wgpu | a frame without shadows, a pick and the interface declare what their groups hold; an image left out panics, in a test |
+| N1 | a pass declares all that it uses, on wgpu | **done** on 2026-12-31: [the rule](../rules/engine/gpu-resources.md#drawing-and-reading-back) |
 | N2 | `slime-gfx`'s own checks, and one lock for submissions | the list of what wgpu refuses today at a draw, a pass, a copy and a creation is written, each with a test that fails with `slime-gfx`'s words |
 | N3 | shaders compiled ahead | every shader of the engine has its SPIR-V, checked by Khronos's validator, and its DXIL, kept as files in the repository, so that building the engine asks for no DXC; a test compiles again, with one version of DXC, and finds the same; a reload still works; wgpu draws from the package's WGSL |
 | N4 | states, numbers, lifetimes, writes and memory, without a driver | random sequences on several threads break no rule; the narrowest limits of known cards are among them |
