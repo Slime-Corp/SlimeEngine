@@ -90,8 +90,8 @@ The long ones run in a release build alone: `cargo test --release -p slime-physi
 through Nix; CMake and a C++ compiler build it. No check of the project builds this workspace. From its folder, inside `nix develop`:
 
 ```sh
-./build-jolt.sh double single
-for variant in double single; do JOLT_VARIANT=$variant cargo build --release --locked --target-dir target/$variant; done
+./build-jolt.sh double single usual
+for variant in double single usual; do JOLT_VARIANT=$variant cargo build --release --locked --target-dir target/$variant; done
 ./measure.py                                              # the times of both, on a quiet machine, as a table
 target/double/release/slime-physics-reference standing ours  # how many heaps of five fall after they were made; `jolt` too
 ```

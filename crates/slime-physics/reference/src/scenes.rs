@@ -9,7 +9,9 @@ pub struct Scene {
     pub bodies: Vec<Body>,
 }
 
-pub const NAMES: [&str; 5] = ["large", "loose", "hill", "fall", "small"];
+pub const NAMES: [&str; 7] = [
+    "large", "modest", "handheld", "loose", "hill", "fall", "small",
+];
 
 const SURFACE: Surface = Surface {
     friction: 0.6,
@@ -139,6 +141,15 @@ pub fn named(name: &str) -> Option<Scene> {
         "large" => Scene {
             walls: street(18_000),
             bodies: heaps(2_000, 0),
+        },
+        // The same world, with the bodies in motion of a game whose lowest tier is the modest one, then the handheld one.
+        "modest" => Scene {
+            walls: street(18_500),
+            bodies: heaps(1_500, 0),
+        },
+        "handheld" => Scene {
+            walls: street(19_100),
+            bodies: heaps(900, 0),
         },
         // Rubble for the image alone, against the walls of the same world.
         "loose" => Scene {

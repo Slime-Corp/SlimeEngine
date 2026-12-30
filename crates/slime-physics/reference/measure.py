@@ -22,12 +22,17 @@ RUNS = [
     ("double", "ours", 1, None),
     ("double", "jolt", 1, None),
     ("single", "jolt", 1, None),
+    ("usual", "jolt", 1, None),
     ("double", "ours", 4, "0-3"),
     ("double", "jolt", 4, "0-3"),
     ("single", "jolt", 4, "0-3"),
+    ("usual", "jolt", 4, "0-3"),
+    ("double", "ours", 6, "0-5"),
+    ("double", "jolt", 6, "0-5"),
     ("double", "ours", 8, None),
     ("double", "jolt", 8, None),
     ("single", "jolt", 8, None),
+    ("usual", "jolt", 8, None),
     ("double", "ours", 16, None),
     ("double", "jolt", 16, None),
 ]
@@ -73,19 +78,22 @@ def run(command):
 
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    scenes = sys.argv[2:] or ["large", "loose", "hill", "fall", "small"]
+    scenes = sys.argv[2:] or ["large", "modest", "handheld", "loose", "hill", "fall", "small"]
     figures = collections.defaultdict(list)
     others = collections.defaultdict(float)
     for _ in range(rounds):
         for scene in scenes:
             for build, library, threads, cores in RUNS:
+                # Jolt's other builds, and more threads than the engine's lowest machine has, on one scene: they tell the same on the others.
+                if scene != "large" and (build != "double" or threads == 16):
+                    continue
                 program = HERE / f"target/{build}/release/slime-physics-reference"
                 command = [program, library, str(threads), scene]
                 if cores:
                     command = ["taskset", "-c", cores, *command]
                 load, told = run(command)
                 name = "slime-physics" if library == "ours" else f"Jolt, {build}"
-                row = (scene, name, f"{threads}, on 4 cores" if cores else str(threads))
+                row = (scene, name, f"{threads}, on {threads} cores" if cores else str(threads))
                 others[row] = max(others[row], load)
                 for line in told.splitlines():
                     what, *times = line.split("\t")[3:]
