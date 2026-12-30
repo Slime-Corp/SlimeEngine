@@ -276,7 +276,8 @@ mod tests {
                     lanes.times(other),
                     std::array::from_fn(|n| a[n] * b[n]),
                 );
-                for k in 0..count {
+                // Miri, which looks at how memory is used rather than at results, would take minutes.
+                for k in 0..if cfg!(miri) { 1 } else { count } {
                     let c = four(k);
                     let expected = std::array::from_fn(|n| a[n].mul_add(b[n], c[n]));
                     let found = lanes.times_plus(other, T::Four::new(c));

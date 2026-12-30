@@ -1,10 +1,13 @@
 #![doc = include_str!("../README.md")]
 
+mod shared;
+
 use std::collections::VecDeque;
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
+
+use shared::SharedWork;
 
 /// How soon a task runs, against the others of the pool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -34,22 +37,29 @@ pub fn run(priority: Priority, task: impl FnOnce() + Send + 'static) {
     pool().run(priority, Box::new(task));
 }
 
-/// `item(i)` for each `i` from 0 to `count`, in order, computed by tasks of `priority` on the
-/// engine's pool and by the calling thread, which takes items too while it waits for the others:
-/// called from a task of the pool, it finishes even when no other thread is free. Each item is
-/// computed once, by whichever thread takes it first; an item worth less than a few microseconds
-/// of work is best grouped with others into one.
+/// `work(item)` for each of `items`, in order, computed by the threads of the engine's pool as tasks of
+/// `priority`, and by the calling thread, which takes items too: called from a task of the pool, it
+/// finishes even when no other thread is free. Each item is computed once, by whichever thread takes it
+/// first.
+///
+/// `items` and `work` may borrow from the caller: `map` returns, or panics, only once no thread uses
+/// them any more. To change an array on every core, its items are the array's blocks, as
+/// `array.chunks_mut(256)` gives them, zipped with those of other arrays where the work needs several.
+/// An item worth less than a few microseconds of work is best grouped with others into one. The size of
+/// a block never follows [`threads`] where the result could: a simulation gives the same bits on any
+/// count of them.
 ///
 /// # Panics
 ///
 /// If an item panics, once every item has been computed or has panicked: the panic of the first
 /// item that panicked, again. If the operating system cannot start the pool's threads.
-pub fn map<T, F>(priority: Priority, count: usize, item: F) -> Vec<T>
+pub fn map<I, T, F>(priority: Priority, items: I, work: F) -> Vec<T>
 where
-    T: Send + 'static,
-    F: Fn(usize) -> T + Send + Sync + 'static,
+    I: IntoIterator<Item: Send>,
+    T: Send,
+    F: Fn(I::Item) -> T + Sync,
 {
-    pool().map(priority, count, item)
+    pool().map(priority, items, work)
 }
 
 /// How many threads the engine's pool has: the machine's logical cores but one, at least one,
@@ -65,6 +75,19 @@ pub fn threads() -> usize {
 
 /// A task: work that a thread of a pool runs once.
 type Task = Box<dyn FnOnce() + Send>;
+
+/// What waits in a queue of a pool.
+enum Queued {
+    Task(Task),
+    /// The work of a [`map`] under way, which any count of threads joins. It leaves the queue once its
+    /// items are all taken, or with the call at the latest.
+    Shared(Arc<SharedWork>),
+}
+
+/// Locks what no code that panics holds locked, or that a panic leaves whole.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// The engine's pool, started by the first task.
 fn pool() -> &'static Pool {
@@ -88,10 +111,33 @@ struct Pool {
 /// The tasks waiting for a thread, by priority, in the order they were given.
 #[derive(Default)]
 struct Queues {
-    frame: VecDeque<Task>,
-    background: VecDeque<Task>,
+    frame: VecDeque<Queued>,
+    background: VecDeque<Queued>,
     /// How many background tasks are running.
     running_background: usize,
+}
+
+impl Queues {
+    fn of(&mut self, priority: Priority) -> &mut VecDeque<Queued> {
+        match priority {
+            Priority::Frame => &mut self.frame,
+            Priority::Background => &mut self.background,
+        }
+    }
+}
+
+/// The next of `queue` to run. Shared work stays there for other threads while it has items.
+fn next(queue: &mut VecDeque<Queued>) -> Option<Queued> {
+    loop {
+        match queue.pop_front()? {
+            Queued::Shared(work) if !work.has_items() => {}
+            Queued::Shared(work) => {
+                queue.push_front(Queued::Shared(Arc::clone(&work)));
+                return Some(Queued::Shared(work));
+            }
+            task @ Queued::Task(_) => return Some(task),
+        }
+    }
 }
 
 impl Pool {
@@ -115,30 +161,21 @@ impl Pool {
         pool
     }
 
-    fn lock(&self) -> MutexGuard<'_, Queues> {
-        // Tasks run outside the lock, and what runs inside it does not panic: a lock poisoned is as
-        // good as whole.
-        self.queues.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     fn run(&self, priority: Priority, task: Task) {
-        let mut queues = self.lock();
-        match priority {
-            Priority::Frame => queues.frame.push_back(task),
-            Priority::Background => queues.background.push_back(task),
-        }
-        drop(queues);
+        lock(&self.queues)
+            .of(priority)
+            .push_back(Queued::Task(task));
         self.ready.notify_one();
     }
 
     /// Runs the tasks queued, a frame task first, for as long as the process lives.
     fn work(&self) {
-        let mut queues = self.lock();
+        let mut queues = lock(&self.queues);
         loop {
-            let (task, background) = if let Some(task) = queues.frame.pop_front() {
+            let (task, background) = if let Some(task) = next(&mut queues.frame) {
                 (task, false)
             } else if queues.running_background < self.background_threads
-                && let Some(task) = queues.background.pop_front()
+                && let Some(task) = next(&mut queues.background)
             {
                 queues.running_background += 1;
                 (task, true)
@@ -150,9 +187,16 @@ impl Pool {
                 continue;
             };
             drop(queues);
-            // A task that panics ends there, not its thread; the panic hook has reported it.
-            let _ = panic::catch_unwind(AssertUnwindSafe(task));
-            queues = self.lock();
+            match task {
+                // A task that panics ends there, not its thread; the panic hook has reported it.
+                Queued::Task(task) => {
+                    if let Err(panic) = panic::catch_unwind(AssertUnwindSafe(task)) {
+                        shared::discard(panic);
+                    }
+                }
+                Queued::Shared(work) => work.help(),
+            }
+            queues = lock(&self.queues);
             if background {
                 queues.running_background -= 1;
                 // A thread that waited while background tasks held their share takes the next.
@@ -163,77 +207,57 @@ impl Pool {
         }
     }
 
-    fn map<T, F>(&self, priority: Priority, count: usize, item: F) -> Vec<T>
+    fn map<I, T, F>(&self, priority: Priority, items: I, work: F) -> Vec<T>
     where
-        T: Send + 'static,
-        F: Fn(usize) -> T + Send + Sync + 'static,
+        I: IntoIterator<Item: Send>,
+        T: Send,
+        F: Fn(I::Item) -> T + Sync,
     {
-        let job = Arc::new(Job {
-            item,
-            count,
-            next: AtomicUsize::new(0),
-            results: Mutex::new((0..count).map(|_| None).collect()),
-            left: Mutex::new(count),
-            done: Condvar::new(),
+        // A place for each item and for each result: a lock that no thread waits for, since one thread
+        // alone takes an index.
+        let items: Vec<_> = items
+            .into_iter()
+            .map(|item| Mutex::new(Some(item)))
+            .collect();
+        let results: Vec<_> = items.iter().map(|_| Mutex::new(None)).collect();
+        let item = |index: usize| {
+            let item = lock(&items[index]).take();
+            let result = work(item.expect("an item is taken once"));
+            *lock(&results[index]) = Some(result);
+        };
+        let done = shared::share(items.len(), &item, |shared| {
+            // The calling thread takes items too: one helper fewer.
+            let helpers = items.len().saturating_sub(1).min(self.threads);
+            if helpers > 0 {
+                lock(&self.queues)
+                    .of(priority)
+                    .push_back(Queued::Shared(Arc::clone(shared)));
+            }
+            for _ in 0..helpers {
+                self.ready.notify_one();
+            }
         });
-        // The calling thread takes items too: one task fewer.
-        for _ in 0..count.saturating_sub(1).min(self.threads) {
-            let job = Arc::clone(&job);
-            self.run(priority, Box::new(move || job.work()));
+        // What no thread took from the queue leaves it with the call that put it there.
+        lock(&self.queues)
+            .of(priority)
+            .retain(|queued| !matches!(queued, Queued::Shared(work) if !work.has_items()));
+        if let Err(panic) = done {
+            panic::resume_unwind(panic);
         }
-        job.work();
-        let mut left = job.left.lock().unwrap_or_else(PoisonError::into_inner);
-        while *left > 0 {
-            left = job.done.wait(left).unwrap_or_else(PoisonError::into_inner);
-        }
-        drop(left);
-        let results =
-            std::mem::take(&mut *job.results.lock().unwrap_or_else(PoisonError::into_inner));
         results
             .into_iter()
-            .map(|result| match result.expect("every item is computed") {
-                Ok(value) => value,
-                Err(panic) => panic::resume_unwind(panic),
+            .map(|result| {
+                let result = result.into_inner().unwrap_or_else(PoisonError::into_inner);
+                result.expect("every item is computed")
             })
             .collect()
-    }
-}
-
-/// The items of one [`map`], which the calling thread and the pool's tasks take one at a time.
-struct Job<T, F> {
-    item: F,
-    count: usize,
-    /// The next item to take.
-    next: AtomicUsize,
-    /// Each item's value, or its panic, once computed.
-    results: Mutex<Vec<Option<thread::Result<T>>>>,
-    /// How many items are not computed yet, and the condition that tells when none are.
-    left: Mutex<usize>,
-    done: Condvar,
-}
-
-impl<T, F: Fn(usize) -> T> Job<T, F> {
-    /// Computes items until none is left to take.
-    fn work(&self) {
-        loop {
-            let index = self.next.fetch_add(1, Ordering::Relaxed);
-            if index >= self.count {
-                return;
-            }
-            let result = panic::catch_unwind(AssertUnwindSafe(|| (self.item)(index)));
-            self.results.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
-            let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
-            *left -= 1;
-            if *left == 0 {
-                self.done.notify_all();
-            }
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Barrier;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -336,12 +360,12 @@ mod tests {
     #[test]
     fn map_gives_each_item_in_order_and_finishes_inside_a_task_of_a_busy_pool() {
         let pool = Pool::start(2);
-        let squares = pool.map(Priority::Frame, 100, |index| index * index);
+        let squares = pool.map(Priority::Frame, 0..100, |index| index * index);
         assert_eq!(
             squares,
             (0..100).map(|index| index * index).collect::<Vec<_>>()
         );
-        assert!(pool.map(Priority::Frame, 0, |index| index).is_empty());
+        assert!(pool.map(Priority::Frame, 0..0, |index| index).is_empty());
         // Inside a task, with the pool's other thread held: the task takes every item itself.
         let hold = Arc::new(Barrier::new(2));
         {
@@ -358,7 +382,7 @@ mod tests {
         pool.run(
             Priority::Frame,
             Box::new(move || {
-                let values = inner.map(Priority::Background, 10, |index| index + 1);
+                let values = inner.map(Priority::Background, 0..10, |index| index + 1);
                 sums.send(values.iter().sum::<usize>())
                     .expect("the test waits");
             }),
@@ -368,26 +392,231 @@ mod tests {
     }
 
     #[test]
+    fn map_reads_and_writes_what_its_caller_only_lends() {
+        let pool = Pool::start(3);
+        let steps = [1.0, 2.0, 3.0];
+        let mut places = vec![0.0; 130];
+        let mut turns = vec![0_usize; 130];
+        for _ in 0..5 {
+            // Two arrays cut in the same blocks, each written by one item alone.
+            let blocks = places.chunks_mut(16).zip(turns.chunks_mut(16)).enumerate();
+            let lengths = pool.map(Priority::Frame, blocks, |(index, (places, turns))| {
+                for (place, turn) in places.iter_mut().zip(turns.iter_mut()) {
+                    *place += steps[index % steps.len()];
+                    *turn += 1;
+                }
+                places.len()
+            });
+            assert_eq!(lengths.iter().sum::<usize>(), 130);
+        }
+        for (index, (place, turn)) in places.iter().zip(&turns).enumerate() {
+            assert_eq!(*place, 5.0 * steps[index / 16 % steps.len()]);
+            assert_eq!(*turn, 5);
+        }
+    }
+
+    #[test]
+    fn map_returns_only_once_no_thread_uses_what_it_borrows_even_after_a_panic() {
+        let pool = Pool::start(1);
+        let both = Barrier::new(2);
+        let caller = thread::current().id();
+        let written = AtomicUsize::new(0);
+        // The calling thread's item panics at once, while a thread of the pool still holds the other.
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            pool.map(Priority::Frame, 0..2, |_| {
+                both.wait();
+                assert!(thread::current().id() != caller, "the caller's item panics");
+                thread::sleep(Duration::from_millis(50));
+                written.store(1, Ordering::Relaxed);
+            })
+        }));
+        assert!(result.is_err());
+        assert_eq!(written.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn map_leaves_nothing_in_the_queue_of_a_pool_whose_threads_are_all_held() {
+        let pool = Pool::start(1);
+        let hold = Arc::new(Barrier::new(2));
+        let held = Arc::clone(&hold);
+        pool.run(
+            Priority::Frame,
+            Box::new(move || {
+                held.wait();
+                held.wait();
+            }),
+        );
+        hold.wait();
+        for priority in [Priority::Frame, Priority::Background] {
+            for _ in 0..10 {
+                pool.map(priority, 0..4, |_| ());
+            }
+        }
+        let queues = lock(&pool.queues);
+        assert_eq!((queues.frame.len(), queues.background.len()), (0, 0));
+        drop(queues);
+        hold.wait();
+    }
+
+    #[test]
+    fn map_drops_each_item_and_each_result_once() {
+        let pool = Pool::start(2);
+        let counted = Arc::new(());
+        let items = vec![Arc::clone(&counted); 20];
+        let results = pool.map(Priority::Frame, items, |item| item);
+        assert_eq!(Arc::strong_count(&counted), 21);
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            pool.map(
+                Priority::Frame,
+                results.iter().enumerate(),
+                |(index, item)| {
+                    assert!(index % 2 == 0, "every second item panics");
+                    Arc::clone(item)
+                },
+            )
+        }));
+        assert!(result.is_err());
+        drop(results);
+        assert_eq!(Arc::strong_count(&counted), 1);
+    }
+
+    #[test]
+    fn a_map_inside_a_map_borrows_from_both() {
+        let pool = Pool::start(3);
+        let mut table = vec![vec![0; 50]; 10];
+        pool.map(
+            Priority::Frame,
+            table.iter_mut().enumerate(),
+            |(row, cells)| {
+                pool.map(Priority::Frame, cells.chunks_mut(7), |cells| {
+                    cells.fill(row)
+                });
+            },
+        );
+        for (row, cells) in table.iter().enumerate() {
+            assert!(cells.iter().all(|&cell| cell == row));
+        }
+    }
+
+    /// Counts itself in `arrived`, then says whether `count` have come in time.
+    fn meet(arrived: &(Mutex<usize>, Condvar), count: usize) -> bool {
+        let mut here = lock(&arrived.0);
+        *here += 1;
+        arrived.1.notify_all();
+        let wait = arrived
+            .1
+            .wait_timeout_while(here, PATIENCE, |here| *here < count);
+        !wait.unwrap().1.timed_out()
+    }
+
+    #[test]
+    fn every_sleeping_thread_of_the_pool_joins_a_map() {
+        let pool = Pool::start(3);
+        // Long enough for the pool's threads to be asleep.
+        thread::sleep(Duration::from_millis(20));
+        let arrived = Default::default();
+        // Each item waits for the three others, so that four threads hold one at once.
+        let met = pool.map(Priority::Frame, 0..4, |_| meet(&arrived, 4));
+        assert_eq!(met, [true; 4]);
+    }
+
+    #[test]
+    fn a_map_that_ends_leaves_the_others_in_the_queue() {
+        let pool = Pool::start(1);
+        let hold = Arc::new(Barrier::new(2));
+        let held = Arc::clone(&hold);
+        pool.run(
+            Priority::Frame,
+            Box::new(move || {
+                held.wait();
+            }),
+        );
+        let arrived = Default::default();
+        let met = pool.map(Priority::Frame, 0..2, |index| {
+            // The calling thread's: it alone takes items until the pool's is let go.
+            if index == 0 {
+                // Ends while the pool's one thread is held, so that the outer map waits in the queue.
+                pool.map(Priority::Frame, 0..2, |_| ());
+                hold.wait();
+            }
+            meet(&arrived, 2)
+        });
+        assert_eq!(met, [true; 2]);
+    }
+
+    #[test]
+    fn a_background_map_leaves_a_thread_of_the_pool_free() {
+        let pool = Pool::start(3);
+        let caller = thread::current().id();
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        pool.map(Priority::Background, 0..60, |_| {
+            let of_the_pool = usize::from(thread::current().id() != caller);
+            let now = inside.fetch_add(of_the_pool, Ordering::Relaxed) + of_the_pool;
+            most.fetch_max(now, Ordering::Relaxed);
+            thread::sleep(Duration::from_millis(1));
+            inside.fetch_sub(of_the_pool, Ordering::Relaxed);
+        });
+        assert!(most.load(Ordering::Relaxed) <= 2);
+    }
+
+    /// What a panic gives, which panics in turn as it is dropped.
+    struct PanicsAgain;
+
+    impl Drop for PanicsAgain {
+        fn drop(&mut self) {
+            panic!("a panic's own panic");
+        }
+    }
+
+    #[test]
+    fn what_a_panic_gives_may_panic_as_it_is_dropped() {
+        let pool = Pool::start(1);
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            pool.map(Priority::Frame, 0..4, |index| match index {
+                1 => panic!("item 1 panics"),
+                3 => panic::panic_any(PanicsAgain),
+                _ => (),
+            })
+        }));
+        let panic = result.expect_err("the panic of item 1 comes back");
+        assert_eq!(panic.downcast_ref::<&str>(), Some(&"item 1 panics"));
+        // A task's leaves its thread to the next.
+        pool.run(
+            Priority::Background,
+            Box::new(|| panic::panic_any(PanicsAgain)),
+        );
+        let (ran, after) = mpsc::channel();
+        pool.run(
+            Priority::Background,
+            Box::new(move || ran.send(()).expect("the test waits")),
+        );
+        assert!(after.recv_timeout(PATIENCE).is_ok());
+    }
+
+    #[test]
     fn map_panics_again_with_the_panic_of_an_item_once_every_item_is_done() {
         let pool = Pool::start(2);
         let done = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&done);
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            pool.map(Priority::Frame, 8, move |index| {
-                assert!(index != 3, "item 3 panics");
+            pool.map(Priority::Frame, 0..8, move |index| {
+                assert!(index != 3 && index != 5, "item {index} panics");
                 counted.fetch_add(1, Ordering::Relaxed);
             })
         }));
         let panic = result.expect_err("the panic of item 3 comes back");
-        assert_eq!(panic.downcast_ref::<&str>(), Some(&"item 3 panics"));
-        assert_eq!(done.load(Ordering::Relaxed), 7, "the others were computed");
+        assert_eq!(
+            panic.downcast_ref::<String>().map(String::as_str),
+            Some("item 3 panics")
+        );
+        assert_eq!(done.load(Ordering::Relaxed), 6, "the others were computed");
     }
 
     #[test]
     fn the_engine_s_pool_keeps_a_core_for_the_main_thread() {
         let cores = thread::available_parallelism().map_or(1, usize::from);
         assert_eq!(threads(), cores.saturating_sub(1).max(1));
-        let values = map(Priority::Frame, 4, |index| index * 2);
+        let values = map(Priority::Frame, 0..4, |index| index * 2);
         assert_eq!(values, [0, 2, 4, 6]);
         let (ran, after) = mpsc::channel();
         run(Priority::Background, move || {

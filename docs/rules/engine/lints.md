@@ -47,6 +47,14 @@ may panic is written. What is an error and what is a panic is on [the page of er
 - **Every `unsafe` block has a `// SAFETY:` comment** that explains why it is sound. Every `unsafe` function has a section
   `# Safety` that states what its callers must guarantee. ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md))
 
+- **CI runs the tests of `unsafe` code under Miri,** Rust's interpreter that finds undefined behaviour, where that code can run
+  there: `scripts/check.sh miri`, for `slime-tasks`, in 32 orders of its threads, and `slime-math`. A crate that gains such code joins it.
+  `slime-app`'s calls to the system [do not run there yet](../../debt.md). The benchmarks' allocator, which counts allocations, is exempt.
+  ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md), [ADR-0186](../../adr/0186-counters-and-ratios-in-ci.md))
+- **`slime-tasks` holds the `unsafe` code of work shared between threads (owner, 2026-12-29),** in one small module; every other crate, physics
+  included, reaches the cores through its safe functions. Refused: rayon, six packages with threads of their own, which know nothing of
+  [the pool's priorities](tasks.md); and the standard library's scoped threads, started again at each call, 100 µs at best.
+
 ## Panics
 
 - **Outside tests, a call that may panic says why:** `expect("…")`, whose message names the invariant that it relies on, never a bare
@@ -56,14 +64,7 @@ may panic is written. What is an error and what is a panic is on [the page of er
   it: review checks it, and the tests that damage files catch what review misses.
   ([ADR-0291](../../adr/0291-a-panic-says-why-no-bare-unwrap-outside-tests.md))
 
-## Not built yet
-
-- **CI runs the tests of `unsafe` code under Miri,** Rust's interpreter that finds undefined behaviour, where that code can run
-  there. No job does yet, and no milestone brings one ([known debt](../../debt.md)). The benchmarks' allocator, which counts
-  allocations, is exempt.
-  ([ADR-0005](../../adr/0005-lints-and-unsafe-policy.md), [ADR-0186](../../adr/0186-counters-and-ratios-in-ci.md))
-
 ## See also
 
-- [The task pool](tasks.md): a place where `unsafe` code is expected
+- [The task pool](tasks.md)
 - [Checks and CI](ci.md)

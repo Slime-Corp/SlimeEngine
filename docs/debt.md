@@ -769,7 +769,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   That was the RX 6900 XT; the RX 9070 XT lets the CPU map all of its memory, so the stall does not show there, and stays to check with resizable BAR off ([ADR-0335](adr/0335-budgets-kept-on-the-rx-6900-xt-checked-on-the-measuring-machine-through-ratios-measured-on-the-engines-own-benchmarks.md)).
   A frame of the interface standing still allocates, which `benches/counters.txt` counts without a budget, with its bytes.
   The editor's window does too; `editor.window` counts its allocations alone, not yet its bytes, which no longer follow the length of the repository's path.
-  The benchmarks' allocator does not run under Miri ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)); nor do `slime-app`'s three calls that read Windows' clocks, of which Miri gives the performance counter and its frequency, not the unbiased interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)): no job of CI runs Miri.
+  The benchmarks' allocator does not run under Miri ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)); nor do `slime-app`'s three calls that read Windows' clocks, of which Miri gives the performance counter and its frequency, not the unbiased interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)): CI runs `slime-tasks` and `slime-math` there, not `slime-app`.
   The benchmarks that load in the background report their longest frame, judged against no figure.
   The hierarchy's search is over the editor's interface's budget; M6c.Q3.
   The readers of files are not fuzzed, and a crash leaves no report; M6c.Q4 ([ADR-0176](adr/0176-fuzzing-and-crash-reports.md)).
@@ -971,10 +971,6 @@ A review of the engine's architecture of 2026-11-17, read-only too, added these:
   `slime-tasks`' pool starts its threads once for the process and never stops them, its count fixed, its two queues unbounded (`crates/slime-tasks/src/lib.rs`); the renderer's lane of loads and the asset cache's loads are unbounded too.
   The threads that read standard input, the system's dialogs and Play's log are not joined, nor are those of `uwui-agent-channel`, which serve the development channel.
   Followed at [M7.6](plan/m7.6.md), part 2, for the pool, its queues and the loads. No milestone holds the threads that are not joined yet.
-- **The pool takes only work that owns its data.**
-  `slime_tasks::map` and `run` ask for `'static` work (`crates/slime-tasks/src/lib.rs`): a system that walks the world on every core cannot borrow it there, and would copy it or share it by reference counts.
-  M7.0b's trial went round it with `unsafe`: that code, or a library that holds it, belongs in the pool alone, and is put to the owner first ([ADR-0005](adr/0005-lints-and-unsafe-policy.md)).
-  Followed at [M7.5a](plan/m7.5a.md), whose first milestones need it ([ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md)).
 - **Four public functions return their errors as text.**
   `SceneLight::check` in `slime-assets` and three of the editor's window return `Result<_, String>`, against [ADR-0282](adr/0282-errors-logging-assertions-uwuis-public-enumerations-open-to-new-cases.md); a caller cannot tell their cases apart.
   Followed by each milestone that touches one of them; a check once none is left.

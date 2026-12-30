@@ -75,7 +75,7 @@ jobs:
     uses: ./.github/workflows/compositors.yml
 
   # Every check, in the same Nix shell that contributors use: a local run of scripts/check.sh does
-  # what these five jobs do together (docs/adr/0007-documentation-tooling-and-ci.md).
+  # what these five jobs and `miri` do together (docs/adr/0007-documentation-tooling-and-ci.md).
   # Each runs one part of the script, side by side, each within the owner's limit of 20 minutes
   # (docs/adr/0123-the-linux-checks-in-two-jobs.md, docs/adr/0155-the-editors-design.md,
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
@@ -133,6 +133,19 @@ jobs:
           key: hunnawood-cooked-${{ runner.os }}-${{ runner.arch }}-${{ steps.cooker.outputs.hash }}
       # Without the flag, an incomplete flake.lock would be completed with an unpinned revision.
       - run: nix develop --no-update-lock-file --command scripts/check.sh ${{ matrix.part }}
+
+  # The script's part `miri`, in the shell that holds a nightly Rust, which needs nothing of the
+  # development shell's.
+  miri:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: check (miri)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - run: nix develop --no-update-lock-file .#miri --command scripts/check.sh miri
 
   # What can only be checked on Windows: running the build, the tests and the samples there. The
   # checks that do not depend on the platform (formatting, rustdoc, dependencies, links) and
@@ -340,7 +353,7 @@ jobs:
   # wait for would be required by nobody: it refuses that too.
   all:
     name: all checks
-    needs: [changes, documents, compositors, check, windows, windows-release]
+    needs: [changes, documents, compositors, check, miri, windows, windows-release]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -2,7 +2,6 @@
 //! compressed for the GPU.
 
 use slime_color::{linear_to_srgb8, srgb8_to_linear};
-use std::sync::Arc;
 
 use slime_tasks::Priority;
 
@@ -293,26 +292,20 @@ fn encode(variant: CompressionVariant, level: &Image) -> Vec<u8> {
     let row_bytes = variant.bytes_per_row(level.width) as usize;
     let texel_row_bytes = level.width as usize * 4;
     let bands = (4 * (slime_tasks::threads() + 1)).min(block_rows);
-    let rows_per_band = block_rows.div_ceil(bands);
-    // The tasks own what they read: a copy of the level, small beside the time to encode it.
-    let texels = Arc::new(level.rgba.clone());
-    let width = level.width;
+    let band_bytes = block_rows.div_ceil(bands) * 4 * texel_row_bytes;
     slime_tasks::map(
         Priority::Background,
-        block_rows.div_ceil(rows_per_band),
-        move |band| {
-            let first = band * rows_per_band;
-            let rows = rows_per_band.min(block_rows - first);
-            let start = first * 4 * texel_row_bytes;
-            let texels = &texels[start..start + rows * 4 * texel_row_bytes];
+        level.rgba.chunks(band_bytes),
+        |texels| {
+            let rows = texels.len() / (4 * texel_row_bytes);
             let mut blocks = vec![0; rows * row_bytes];
             compress_rgba8(
                 variant,
                 texels,
                 &mut blocks,
-                width,
+                level.width,
                 rows as u32 * 4,
-                width * 4,
+                level.width * 4,
             );
             blocks
         },

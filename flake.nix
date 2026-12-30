@@ -141,6 +141,21 @@
           # Tells scripts/compositors.sh that it runs in this shell.
           SLIME_COMPOSITORS = "1";
         });
+
+        # Miri, Rust's interpreter that finds undefined behaviour, which Rust's nightly versions alone
+        # have, for `scripts/check.sh miri`: `nix develop .#miri`. Nothing else is built with that version.
+        miri = pkgs.mkShell {
+          packages = [
+            (pkgs.rust-bin.nightly."2026-12-27".minimal.override {
+              extensions = [
+                "miri"
+                "rust-src"
+              ];
+            })
+          ];
+          # Tells scripts/check.sh that it runs in this shell.
+          SLIME_MIRI = "1";
+        };
       };
     };
 }
