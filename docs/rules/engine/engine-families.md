@@ -1,6 +1,6 @@
 # What an agent asks of a game, its world and the editor
 
-Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`
+Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`, `crates/slime-app/src/channel`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
@@ -26,7 +26,10 @@ documentation of `Request` and `Edit` says what each request does. Two more are 
   the window minimized, which would hide the mark that names the agent.
   ([ADR-0343](../../adr/0343-m6d9a3b-cut-in-three-an-agent-looks-or-acts-the-rest-the-starting-tools-passes-drawn-from-its-token.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
-- **It is sorted too in `slime-app`,** by two functions of `channel.rs`: `changes_an_editor`, for what waits while a person
+- **Each family is answered in a file of its own,** under `crates/slime-app/src/channel`, from the one `match` of
+  `DevChannel::reply`, without a wildcard: a request forgotten does not compile. Refused: a registry of answers, which would tell it
+  only once the program runs.
+- **It is sorted too in `slime-app`,** by two functions of `channel/requests.rs`: `changes_an_editor`, for what waits while a person
   drags in an editor, and `asks_a_frame`, for what a run at rest shows only in a frame more.
   ([ADR-0381](../../adr/0381-an-input-a-named-value-placed-in-its-step-a-games-own-commands-and-the-frame-after-a-change.md),
   [M6d.9b2](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#m6d9b2--agents-run-the-declared-actions))

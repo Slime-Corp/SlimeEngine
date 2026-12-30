@@ -4,39 +4,32 @@
 //! where the person turned listening on answers the agents that the person allows
 //! (`docs/adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md`).
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::io::{IsTerminal as _, Write as _};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
-use slime_channel::page::{Listing, Page, Pager, cut};
 use slime_channel::{
-    AGENTS_ENV_VAR, AGENTS_LISTEN, ANNOUNCEMENT, Agent, AgentLimit, Author, ComponentText,
-    Decision, Door, Edit, EntitySummary, Event, Fault, GameState, GameTime, Grants, Incoming,
-    Level, Listener, MAX_WAITS, Named, Reply, Request, TOKEN_ENV_VAR, Token, ViewSummary, actions,
-    busy, in_rounds, interface, not_allowed, within,
+    AGENTS_ENV_VAR, AGENTS_LISTEN, ANNOUNCEMENT, Agent, AgentLimit, Author, Decision, Door, Edit,
+    GameTime, Grants, Incoming, Level, Listener, Reply, Request, TOKEN_ENV_VAR, Token, in_rounds,
+    not_allowed, within,
 };
-use slime_gfx::{Gpu, Image, RenderTarget};
 use slime_platform::KeyCode;
-use slime_reflect::{Kind, Path, Registry, Value};
-use slime_serialize::{Composer, Document, Mode};
-use slime_sim::Control;
-use slime_world::{Command, Entity, Identities, Name, PersistentId, SceneLibrary, World};
-use uwui::agents::actions::{Asked, Offer, barred};
 use uwui::agents::consent::Person;
-use uwui::agents::{Answer, WaitId, Waiting, Waits};
-use uwui::declaration::Actions;
+use uwui::agents::{WaitId, Waits};
 use uwui::host::TargetId;
-use uwui::tree::Ui;
 
 use crate::context::AppHost;
 use crate::editing::Rules;
-use crate::game::{PickAnswer, PickSlot, Presentation, Reflected, ShownView};
-use crate::log_lines;
+use crate::game::{PickSlot, Presentation, ShownView};
 
+mod actions;
+mod editing;
+mod interface;
+mod play;
 mod requests;
-use requests::{asks_a_frame, changes_an_editor, changes_what_shows, edited, is_capture, waits};
+mod world;
+use requests::{asks_a_frame, changes_an_editor, changes_what_shows, is_capture, waits};
 
 /// How many frames the measurements of the frames' times cover.
 const FRAMES_MEASURED: usize = 120;
@@ -123,6 +116,20 @@ pub(crate) struct DevChannel {
     published: Option<GameTime>,
     /// The listener's count of subscriptions started, as the last publication found it.
     subscriptions: u64,
+}
+
+/// What the requests that a frame answers reach.
+struct Reach<'a, 'r> {
+    host: &'a mut AppHost,
+    /// The game's rules, or the editor's.
+    rules: &'a mut Rules<'r>,
+    presentation: &'a mut dyn Presentation,
+    /// The views that the last frame drew, whose settings `presentation` gives.
+    views: Vec<ShownView>,
+    /// How many frames ran.
+    frames: u64,
+    /// Whether the run has a window.
+    windowed: bool,
 }
 
 /// The grants that the person gave agents on `program`, kept in the user's state directory,
@@ -319,7 +326,28 @@ impl DevChannel {
             host.sim.control().steps_asked(),
         );
         self.tell_steps(run, asked == 0);
-        // What waits and changed nothing yet, and its tool cancelled.
+        self.answer_cancelled(presentation);
+        self.answer_picks(host.sim.world());
+        let mut reach = Reach {
+            host,
+            rules,
+            presentation,
+            views,
+            frames,
+            windowed,
+        };
+        self.answer_edits(&mut reach);
+        in_rounds(
+            self,
+            REQUESTS_BUDGET,
+            |channel| channel.listener.round(),
+            |channel, incoming, share| channel.take(incoming, &mut reach, share),
+        );
+        self.answer_proposal(&mut reach);
+    }
+
+    /// Answers what waits and changed nothing yet, and its tool cancelled.
+    fn answer_cancelled(&mut self, presentation: &mut dyn Presentation) {
         for (incoming, _) in self
             .picks
             .extract_if(.., |(incoming, _)| incoming.cancelled())
@@ -355,134 +383,6 @@ impl DevChannel {
                     self.elements.cancel(ui, wait);
                 }
                 incoming.cancel();
-            }
-        }
-        let mut waiting = Vec::new();
-        for (incoming, slot) in self.picks.drain(..) {
-            // Counted before the answer is looked for: once the presentation let go of it, no
-            // answer can come after.
-            let alone = Arc::strong_count(&slot) == 1;
-            let answer = slot.lock().unwrap_or_else(PoisonError::into_inner).take();
-            match answer {
-                Some(entity) => incoming.answer(picked(host.sim.world(), entity)),
-                // The presentation dropped it: no answer comes.
-                None if alone => incoming.answer(failed(
-                    "the game gave no answer: its GPU, the view or the world went away, or its log says why",
-                )),
-                None => waiting.push((incoming, slot)),
-            }
-        }
-        self.picks = waiting;
-        // The edits that waited, in their order, once they no longer do.
-        while !rules.edits_wait()
-            && let Some(incoming) = self.edits.pop_front()
-        {
-            let reply = self.reply(
-                host,
-                rules,
-                presentation,
-                &views,
-                frames,
-                &incoming,
-                windowed,
-                REQUESTS_BUDGET,
-            );
-            incoming.answer(reply);
-        }
-        in_rounds(
-            self,
-            REQUESTS_BUDGET,
-            |channel| channel.listener.round(),
-            |channel, incoming, share| {
-                channel.take(
-                    incoming,
-                    host,
-                    rules,
-                    presentation,
-                    &views,
-                    frames,
-                    windowed,
-                    share,
-                );
-            },
-        );
-        if let Some(incoming) = self.next_proposal(rules, host) {
-            let reply = self.reply(
-                host,
-                rules,
-                presentation,
-                &views,
-                frames,
-                &incoming,
-                windowed,
-                REQUESTS_BUDGET,
-            );
-            incoming.answer(reply);
-            // The next one runs in a frame of its own, once the simulation takes it.
-            if !self.proposals.is_empty() {
-                let next = rules.proposals_wait().unwrap_or_else(Instant::now);
-                self.check_next_at(next, host);
-            }
-        }
-    }
-
-    /// Has the next proposal checked `at`, in a frame of its own.
-    fn check_next_at(&mut self, at: Instant, host: &mut AppHost) {
-        self.proposal_due = Some(at);
-        host.context().request_frame_at(at);
-    }
-
-    /// Holds the key `code` down for the agent of the session numbered `session`, or lets go of it:
-    /// it stays down while another session holds it.
-    fn hold_key(&mut self, host: &mut AppHost, session: u64, code: KeyCode, down: bool) {
-        self.keys.retain(|key| *key != (session, code));
-        if down {
-            self.keys.push((session, code));
-        }
-        if down || !self.keys.iter().any(|(_, key)| *key == code) {
-            host.hold(code, down);
-        }
-    }
-
-    /// The step that an agent proposes and that `rules` check in this frame, if one: none
-    /// while an edit waits, whose end runs the next frame, nor while the simulation rests from the
-    /// check before ([`Editing::proposals_wait`](crate::Editing::proposals_wait)), at the end of which `host` gives a frame.
-    /// The others of its session go behind those of the other sessions, so that they take turns.
-    fn next_proposal(&mut self, rules: &Rules<'_>, host: &mut AppHost) -> Option<Incoming> {
-        if self.proposals.is_empty() {
-            return None;
-        }
-        if rules.edits_wait() || !self.edits.is_empty() {
-            host.context().request_frame();
-            return None;
-        }
-        if let Some(until) = rules.proposals_wait()
-            && until > Instant::now()
-        {
-            self.check_next_at(until, host);
-            return None;
-        }
-        let next = self.proposals.pop_front()?;
-        let (same, others): (VecDeque<_>, VecDeque<_>) = std::mem::take(&mut self.proposals)
-            .into_iter()
-            .partition(|each| each.session() == next.session());
-        self.proposals = others;
-        self.proposals.extend(same);
-        Some(next)
-    }
-
-    /// Answers the steps asked for that have all run, `run` being the count of those run, and the
-    /// others too once game time ran again, `dropped`, which dropped them.
-    fn tell_steps(&mut self, run: u64, dropped: bool) {
-        for (incoming, until) in std::mem::take(&mut self.steps) {
-            if run >= until {
-                incoming.answer(Reply::Done);
-            } else if dropped {
-                incoming.answer(failed(
-                    "game time runs again: the steps not run yet were dropped",
-                ));
-            } else {
-                self.steps.push((incoming, until));
             }
         }
     }
@@ -601,21 +501,7 @@ impl DevChannel {
     /// Takes `incoming`, a request that a tool made: answers it, or keeps it until what it waits
     /// for comes, as [`DevChannel::answer`] says. A page of a list takes at most `share` of time,
     /// past its floor of visits.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what a request reaches: the host, the game's two halves, and the frame's views"
-    )]
-    fn take(
-        &mut self,
-        incoming: Incoming,
-        host: &mut AppHost,
-        rules: &mut Rules<'_>,
-        presentation: &mut dyn Presentation,
-        views: &[ShownView],
-        frames: u64,
-        windowed: bool,
-        share: Duration,
-    ) {
+    fn take(&mut self, incoming: Incoming, reach: &mut Reach<'_, '_>, share: Duration) {
         if matches!(
             incoming.request(),
             Request::Edit {
@@ -626,28 +512,30 @@ impl DevChannel {
             return;
         }
         // An edit waits while the simulation says so, and behind those that wait already.
-        if changes_an_editor(incoming.request()) && (rules.edits_wait() || !self.edits.is_empty()) {
+        if changes_an_editor(incoming.request())
+            && (reach.rules.edits_wait() || !self.edits.is_empty())
+        {
             self.edits.push_back(incoming);
             return;
         }
         if let Request::Edit { edit } = incoming.request()
             && waits(edit)
         {
-            self.wait(incoming, rules, share);
+            self.wait(incoming, reach.rules, share);
             return;
         }
         if matches!(
             incoming.request(),
             Request::Interface {
-                request: interface::Request::Wait { .. }
+                request: slime_channel::interface::Request::Wait { .. }
             }
         ) {
-            self.wait_on_interface(incoming, presentation, share);
+            self.wait_on_interface(incoming, reach.presentation, share);
             return;
         }
-        if is_capture(incoming.request()) && windowed {
+        if is_capture(incoming.request()) && reach.windowed {
             // No agent takes anything of the window while the person is asked (ADR-0333).
-            if asks_person(presentation) {
+            if asks_person(reach.presentation) {
                 incoming.answer(failed(ASKS_PERSON));
             } else {
                 self.captures.push(incoming);
@@ -655,136 +543,20 @@ impl DevChannel {
             return;
         }
         if let Request::Pick { view, x, y } = incoming.request() {
-            match pick(presentation, views, view, (*x, *y), windowed) {
+            let (views, windowed) = (&reach.views, reach.windowed);
+            match play::pick(reach.presentation, views, view, (*x, *y), windowed) {
                 Ok(slot) => self.picks.push((incoming, slot)),
                 Err(message) => incoming.answer(failed(message)),
             }
             return;
         }
-        let reply = self.reply(
-            host,
-            rules,
-            presentation,
-            views,
-            frames,
-            &incoming,
-            windowed,
-            share,
-        );
+        let reply = self.reply(reach, &incoming, share);
         if matches!(incoming.request(), Request::Step { .. }) && reply == Reply::Done {
-            let control = host.sim.control();
+            let control = reach.host.sim.control();
             let until = control.time().game().steps() + u64::from(control.steps_asked());
             self.steps.push((incoming, until));
         } else {
             incoming.answer(reply);
-        }
-    }
-
-    /// Asks `rules` the request that waits, `incoming`, within `share` of time: answers it,
-    /// or holds it while it waits, past [`MAX_WAITS`] of its connection answering it `BUSY`. A
-    /// wait cancelled frees its place at once; the tools' turn in the next frame answers it so, or
-    /// [`DevChannel::answer_waits`] before it asks it again.
-    fn wait(&mut self, incoming: Incoming, rules: &Rules<'_>, share: Duration) {
-        let Request::Edit { edit } = incoming.request() else {
-            unreachable!("only an editor's requests wait");
-        };
-        if let Some(reply) = waited(rules.wait(edit, incoming.page(), &mut within(share))) {
-            incoming.answer(reply);
-            return;
-        }
-        if self.held_of(&incoming) < MAX_WAITS {
-            self.waits.push(incoming);
-        } else {
-            incoming.answer(Reply::from(busy()));
-        }
-    }
-
-    /// Asks uwui the wait on the presentation's interface that `incoming` makes, within `share` of
-    /// time: refuses it on a target that the window does not draw, or without an interface;
-    /// answers it when it is met now; holds it otherwise, until a check finds it met
-    /// ([`DevChannel::check_interface`]), but past [`MAX_WAITS`] of its connection, where uwui lets
-    /// it go at once and it is answered `BUSY`, as the journal's wait is.
-    fn wait_on_interface(
-        &mut self,
-        incoming: Incoming,
-        presentation: &mut dyn Presentation,
-        share: Duration,
-    ) {
-        let Request::Interface { request } = incoming.request() else {
-            unreachable!("only the interface's waits are asked of uwui");
-        };
-        let interface::Request::Wait { target, .. } = request else {
-            unreachable!("only the interface's waits are asked of uwui");
-        };
-        // The engine draws one target into its window, as a capture says: a wait on another
-        // would never end.
-        if TargetId(*target) != TargetId::MAIN {
-            let message = format!(
-                "the game's window draws target {} alone: target {target} shows nowhere",
-                TargetId::MAIN.0
-            );
-            incoming.answer(failed(message));
-            return;
-        }
-        let Some(ui) = presentation.ui() else {
-            incoming.answer(failed(NO_INTERFACE));
-            return;
-        };
-        let page = incoming.page();
-        match uwui::agents::wait(ui, &mut self.elements, request, page, within(share)) {
-            Ok(Waiting::Reply(reply)) => incoming.answer(Reply::Interface { reply }),
-            Ok(Waiting::Held(wait)) if self.held_of(&incoming) >= MAX_WAITS => {
-                self.elements.cancel(ui, wait);
-                incoming.answer(Reply::from(busy()));
-            }
-            Ok(Waiting::Held(wait)) => self.on_elements.push((incoming, wait)),
-            // A way of waiting that uwui gained and that the engine does not hold yet.
-            Ok(_) => incoming.answer(Reply::from(Fault::new(
-                Fault::NO_METHOD,
-                "the engine does not hold this wait of the interface yet",
-            ))),
-            Err(fault) => incoming.answer(Reply::from(fault)),
-        }
-    }
-
-    /// After a point of a frame where the presentation may have framed its interface, its
-    /// extraction and its drawing (`Presentation::ui`): answers the waits on its elements that
-    /// uwui finds met, within half the requests' budget parted among them, and those of them that
-    /// their tools cancelled meanwhile `CANCELLED`; the other cancelled waits are answered at the
-    /// tools' turn in the next frame. Reads nothing while none waits, and uwui reads
-    /// nothing in a frame where no element changed, nor while the interface holds a change not
-    /// framed yet, which a later point of the frame, or a later frame, frames.
-    pub(crate) fn check_interface(&mut self, presentation: &mut dyn Presentation) {
-        if self.on_elements.is_empty() {
-            return;
-        }
-        let Some(ui) = presentation.ui() else {
-            return;
-        };
-        let met = self.elements.check(ui, TargetId::MAIN).met;
-        if met.is_empty() {
-            return;
-        }
-        let share = REQUESTS_BUDGET / 2 / u32::try_from(met.len()).unwrap_or(u32::MAX);
-        for met in met {
-            let Some(at) = self
-                .on_elements
-                .iter()
-                .position(|(_, wait)| *wait == met.wait)
-            else {
-                continue;
-            };
-            let (incoming, _) = self.on_elements.remove(at);
-            // A wait changes nothing: cancelled, it is answered so, whatever it found.
-            if incoming.cancelled() {
-                incoming.cancel();
-                continue;
-            }
-            let Request::Interface { request } = incoming.request() else {
-                unreachable!("only the interface's waits are asked of uwui");
-            };
-            let reply = uwui::agents::met(ui, request, &met, incoming.page(), within(share));
-            incoming.answer(reply.map_or_else(Reply::from, |reply| Reply::Interface { reply }));
         }
     }
 
@@ -809,77 +581,6 @@ impl DevChannel {
             .count()
     }
 
-    /// Once a frame's simulation ran, after all that may have changed what they wait for: asks
-    /// `rules` the requests that wait for a change of the simulation again, those that ask the same page
-    /// once, within the requests' budget parted among them; answers those that it answers, and
-    /// holds the rest, but those that their tools cancelled, answered so. Asks nothing while none
-    /// waits.
-    pub(crate) fn answer_waits(&mut self, rules: &Rules<'_>) {
-        if self.waits.is_empty() {
-            return;
-        }
-        // Those cancelled since the tools' turn, answered so rather than asked.
-        for incoming in self.waits.extract_if(.., |incoming| incoming.cancelled()) {
-            incoming.cancel();
-        }
-        let held = std::mem::take(&mut self.waits);
-        let share = REQUESTS_BUDGET / u32::try_from(held.len().max(1)).unwrap_or(u32::MAX);
-        // Each page asked, and its answer, which the waits that ask it again share.
-        let mut asked: Vec<(&Edit, slime_channel::page::Page, Option<Reply>)> = Vec::new();
-        let mut replies = Vec::with_capacity(held.len());
-        for incoming in &held {
-            let Request::Edit { edit } = incoming.request() else {
-                unreachable!("only an editor's requests wait");
-            };
-            let page = incoming.page();
-            let reply = match asked
-                .iter()
-                .find(|(other, other_page, _)| *other == edit && *other_page == page)
-            {
-                Some((.., reply)) => reply.clone(),
-                None => {
-                    let reply = waited(rules.wait(edit, page, &mut within(share)));
-                    asked.push((edit, page, reply.clone()));
-                    reply
-                }
-            };
-            replies.push(reply);
-        }
-        drop(asked);
-        for (reply, incoming) in replies.into_iter().zip(held) {
-            match reply {
-                Some(reply) => incoming.answer(reply),
-                None => self.waits.push(incoming),
-            }
-        }
-    }
-
-    /// At the end of a frame, after its presentation: tells each connection subscribed to
-    /// `play/time` how game time stands in `control`, when it changed since the last frame, or when a
-    /// subscription started since, whose first value it is; builds nothing while no connection
-    /// subscribed. At the end, so that what changed it in the frame, a request, the game's input,
-    /// its presentation that lets go of game time, is told without a frame more
-    /// (`docs/adr/0254-events-declared-in-the-welcome-replaced-in-the-carrier-published-at-the-frames-end.md`).
-    pub(crate) fn publish(&mut self, control: &slime_sim::Control) {
-        // The count of subscriptions read before whether one wants the event: a subscription
-        // counted in it is counted in what `wants` reads.
-        let subscriptions = self.listener.subscriptions();
-        if !self.listener.wants(Event::TIME) {
-            self.published = None;
-            return;
-        }
-        let time = GameTime {
-            paused: control.paused(),
-            speed: control.speed(),
-            held: control.held(),
-        };
-        if self.published != Some(time) || self.subscriptions != subscriptions {
-            self.listener.publish(&Event::Time(time));
-            self.published = Some(time);
-            self.subscriptions = subscriptions;
-        }
-    }
-
     /// Whether a capture waits for this frame's image.
     pub(crate) fn wants_capture(&self) -> bool {
         !self.captures.is_empty()
@@ -900,326 +601,78 @@ impl DevChannel {
             || self.listener.waiting()
     }
 
-    /// Answers the captures that wait with `target`, the frame's image, drawn and not yet shown, or
-    /// with the part of it that one of `views` draws, or that an element of `ui` shows in; refuses
-    /// them while the prompt asks the person. The image holds neither the prompt nor the mark,
-    /// drawn over it afterwards (`crate::app::Frames::draw_person`).
-    pub(crate) fn capture(
-        &mut self,
-        gpu: &Gpu,
-        target: &RenderTarget,
-        views: &[ShownView],
-        ui: Option<&Ui>,
-    ) {
-        if ui.is_some_and(|ui| ui.asks_person(TargetId::MAIN)) {
-            for incoming in self.captures.drain(..) {
-                incoming.answer(failed(ASKS_PERSON));
-            }
-            return;
-        }
-        let image = gpu.read_render_target(target);
-        // The whole image, shared by every capture of it.
-        let mut whole: Option<Arc<Vec<u8>>> = None;
-        for incoming in self.captures.drain(..) {
-            let image = match &image {
-                Ok(image) => image,
-                Err(error) => {
-                    incoming.answer(failed(error));
-                    continue;
-                }
-            };
-            let part = match incoming.request() {
-                Request::Capture { view } if view.is_empty() => {
-                    let reply = Reply::Image {
-                        width: image.width,
-                        height: image.height,
-                    };
-                    let pixels = whole.get_or_insert_with(|| Arc::new(image.pixels.clone()));
-                    incoming.answer_with(reply, Arc::clone(pixels));
-                    continue;
-                }
-                Request::Capture { view } => views
-                    .iter()
-                    .find(|shown| shown.name == *view)
-                    .cloned()
-                    .ok_or_else(|| no_view(view, views)),
-                Request::Interface {
-                    request: interface::Request::CaptureElement { element },
-                } => shown_element(ui, element),
-                _ => unreachable!("only captures wait for the frame's image"),
-            };
-            let reply = part.and_then(|part| {
-                cropped(image, &part).ok_or_else(|| {
-                    format!(
-                        "`{}` lies outside the image, of {} × {} pixels",
-                        part.name, image.width, image.height
-                    )
-                })
-            });
-            match reply {
-                Ok((width, height, pixels)) => {
-                    let reply = match incoming.request() {
-                        Request::Interface { .. } => Reply::Interface {
-                            reply: interface::Reply::Image { width, height },
-                        },
-                        _ => Reply::Image { width, height },
-                    };
-                    incoming.answer_with(reply, Arc::new(pixels));
-                }
-                Err(message) => incoming.answer(failed(message)),
-            }
-        }
-    }
-
-    /// The reply to `incoming`'s request, a page of a list taking at most `share` of time past its
-    /// floor of visits.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what the requests reach: the host, the game's two halves, and the frame's views"
-    )]
-    fn reply(
-        &mut self,
-        host: &mut AppHost,
-        rules: &mut Rules<'_>,
-        presentation: &mut dyn Presentation,
-        views: &[ShownView],
-        frames: u64,
-        incoming: &Incoming,
-        windowed: bool,
-        share: Duration,
-    ) -> Reply {
+    /// The reply to `incoming`'s request, by its family's own file, a page of a list taking at most
+    /// `share` of time past its floor of visits.
+    fn reply(&mut self, reach: &mut Reach<'_, '_>, incoming: &Incoming, share: Duration) -> Reply {
         let request = incoming.request();
-        let control = host.sim.control_mut();
+        let control = reach.host.sim.control_mut();
         if asks_a_frame(request) {
             // As a wake, which a hidden window heeds too.
             control.waker().wake();
         }
         // While the person is asked, no agent changes what they look at, whichever way it asks; the
         // editor goes on driving the game that it plays, for the person.
-        if changes_what_shows(request) && !incoming.for_the_person() && asks_person(presentation) {
+        if changes_what_shows(request)
+            && !incoming.for_the_person()
+            && asks_person(reach.presentation)
+        {
             return failed(ASKS_PERSON);
         }
         match request {
             Request::State => Reply::State {
-                state: self.state(host, presentation, views, frames),
+                state: self.state(reach),
             },
-            Request::Pause => {
-                control.pause();
-                Reply::Done
-            }
-            Request::Resume => {
-                control.resume();
-                // Told at once: paused again in this frame, game time counts the steps asked next
-                // from where it stands, before those that wait here.
-                let run = control.time().game().steps();
-                self.tell_steps(run, true);
-                Reply::Done
-            }
-            Request::Step { steps } => {
-                if !control.paused() {
-                    return failed("game time runs: pause it first");
-                }
-                if control.steps_asked().checked_add(*steps).is_none() {
-                    return failed("more steps than game time counts are asked already");
-                }
-                control.ask_steps(*steps);
-                Reply::Done
-            }
-            Request::Speed { speed } => {
-                let speeds = Control::SPEEDS;
-                if !speeds.contains(speed) {
-                    return failed(format!(
-                        "{speed} is no speed: a number from {} to {} is",
-                        speeds.start(),
-                        speeds.end()
-                    ));
-                }
-                control.set_speed(*speed);
-                Reply::Done
-            }
-            Request::Stop => {
-                control.request_exit();
-                Reply::Done
-            }
-            // It would hide the question from the person.
-            Request::Minimize if asks_person(presentation) => failed(ASKS_PERSON),
-            Request::Minimize => match host.shell.window() {
-                Some(window) => {
-                    window.minimize();
-                    Reply::Done
-                }
-                None => failed("the game runs without a window"),
-            },
-            // The editor's alone, which plays the game: an agent would limit another.
-            Request::LimitAgent { .. } if !incoming.for_the_person() => {
-                failed("what an agent may do is the person's to say, at the game's mark")
-            }
+            Request::Pause => play::pause(control),
+            Request::Resume => self.resume(control),
+            Request::Step { steps } => play::step(control, *steps),
+            Request::Speed { speed } => play::set_speed(control, *speed),
+            Request::Stop => play::stop(control),
+            Request::Minimize => play::minimize(reach),
             Request::LimitAgent { agent, client, to } => {
-                let (agent, client) = (Named::new(agent, ""), Named::new(client, ""));
-                match to {
-                    AgentLimit::LookOnly => self.listener.look_only(&agent, &client),
-                    AgentLimit::Detached => self.listener.detach_agent(&agent, &client),
-                }
-                Reply::Done
+                self.limit_agent(incoming, agent, client, *to)
             }
             Request::Entities {
                 filter,
                 cursor,
                 limit,
                 bytes,
-            } => entities(
-                host.sim.world(),
-                filter,
-                cursor.as_deref(),
-                incoming.page().within(*limit, *bytes),
-                within(share),
-            )
-            .unwrap_or_else(Reply::from),
+            } => {
+                let (world, cursor) = (reach.host.sim.world(), cursor.as_deref());
+                let page = incoming.page().within(*limit, *bytes);
+                world::entities(world, filter, cursor, page, within(share))
+                    .unwrap_or_else(Reply::from)
+            }
             Request::Entity { entity } => {
-                entity_text(host.sim.world(), entity).unwrap_or_else(failed)
+                world::entity_text(reach.host.sim.world(), entity).unwrap_or_else(failed)
             }
             Request::SetProperty {
                 entity,
                 component,
                 path,
                 value,
-            } => {
-                let set = set_property(
-                    rules,
-                    &mut host.sim,
-                    &author(incoming),
-                    entity,
-                    component,
-                    path,
-                    value,
-                );
-                if set.is_ok() {
-                    self.log(
-                        incoming,
-                        format_args!("set `{path}` of `{component}` of {entity:?}"),
-                    );
-                }
-                set.map_or_else(failed, |()| Reply::Done)
-            }
-            Request::Press { .. } if asks_person(presentation) => failed(ASKS_PERSON),
-            Request::Press { key } | Request::Release { key } => {
-                let Some(code) = KeyCode::from_name(key) else {
-                    return failed(format!(
-                        "no key `{key}`: keys are named by their position, `KeyW`, `Escape`"
-                    ));
-                };
-                let down = matches!(request, Request::Press { .. });
-                self.hold_key(host, incoming.session(), code, down);
-                Reply::Done
-            }
-            Request::Report { name } => {
-                report(presentation, name).map_or_else(failed, |text| Reply::Report { text })
-            }
+            } => self.set_property(reach, incoming, entity, component, path, value),
+            Request::Press { key } => self.press(reach, incoming.session(), key),
+            Request::Release { key } => self.release(reach.host, incoming.session(), key),
+            Request::Report { name } => play::report(reach.presentation, name)
+                .map_or_else(failed, |text| Reply::Report { text }),
             Request::SetViewSettings { view, path, value } => {
-                set_view_settings(host.sim.world(), presentation, views, view, path, value)
+                let (world, views) = (reach.host.sim.world(), &reach.views);
+                play::set_view_settings(world, reach.presentation, views, view, path, value)
                     .map_or_else(failed, |()| Reply::Done)
             }
-            Request::Capture { .. }
-            | Request::Interface {
-                request: interface::Request::CaptureElement { .. },
-            } => {
-                debug_assert!(!windowed, "a windowed run's capture waits for its image");
-                failed("a run without a window shows no image")
-            }
-            Request::Interface { request } => {
-                let act = request.told();
-                if act.is_some() {
-                    host.shell.acts(incoming.agent());
-                }
-                let reply = answer_interface(
-                    presentation,
-                    request,
-                    incoming.session(),
-                    incoming.page(),
-                    within(share),
-                );
-                if let Some(act) = act
-                    && !matches!(reply, Reply::Failed { .. })
-                {
-                    self.log(incoming, format_args!("{act} in the interface"));
-                }
-                reply
-            }
-            Request::Actions { request } => {
-                let act = request.told();
-                if act.is_some() {
-                    host.shell.acts(incoming.agent());
-                }
-                let reply = answer_actions(
-                    host.sim.world_mut(),
-                    rules,
-                    presentation,
-                    request,
-                    incoming.agent(),
-                    incoming.page(),
-                    within(share),
-                )
-                .map_or_else(Reply::from, |reply| Reply::Actions { reply });
-                if let Some(act) = act
-                    && !matches!(reply, Reply::Failed { .. })
-                {
-                    self.log(incoming, format_args!("{act}"));
-                }
-                reply
-            }
+            Request::Capture { .. } => play::no_image(reach.windowed),
+            Request::Interface { request } => self.interface(reach, incoming, request, share),
+            Request::Actions { request } => self.actions(reach, incoming, request, share),
             Request::Pick { .. } => unreachable!("`answer` asks the presentation to pick"),
             Request::Logs {
                 after,
                 limit,
                 bytes,
-            } => {
-                let (lines, partial) =
-                    log_lines::page(*after, incoming.page().within(*limit, *bytes));
-                Reply::Logs { lines, partial }
-            }
-            Request::Save { file } => rules
-                .save(host.sim.world(), std::path::Path::new(file))
-                .map_or_else(
-                    |error| failed(crate::error_chain(&*error)),
-                    |()| Reply::Done,
-                ),
-            Request::Load { file } => {
-                let file = std::path::Path::new(file);
-                match host.sim.load(rules.simulation(), file) {
-                    Ok(()) => {
-                        self.log(incoming, format_args!("loaded a save into the world"));
-                        Reply::Done
-                    }
-                    Err(error) => failed(crate::error_chain(&*error)),
-                }
-            }
-            Request::Edit { edit } => {
-                let reply = rules
-                    .edit(
-                        host.sim.world_mut(),
-                        edit,
-                        &author(incoming),
-                        incoming.page(),
-                        &mut within(share),
-                    )
-                    .unwrap_or_else(|error| failed(crate::error_chain(&*error)));
-                if let Some(edited) = edited(edit)
-                    && !matches!(reply, Reply::Failed { .. })
-                {
-                    self.log(incoming, format_args!("{edited}"));
-                }
-                passed(reply, incoming.agent(), incoming.level())
-            }
-            Request::Apply { commands } => {
-                let (applied, reply) = apply(&mut host.sim, rules, &author(incoming), commands);
-                if applied > 0 {
-                    self.log(
-                        incoming,
-                        format_args!("applied {applied} commands to the world"),
-                    );
-                }
-                reply
-            }
+            } => play::logs(*after, incoming.page().within(*limit, *bytes)),
+            Request::Save { file } => play::save(reach, file),
+            Request::Load { file } => self.load(reach, incoming, file),
+            Request::Edit { edit } => self.edit(reach, incoming, edit, share),
+            Request::Apply { commands } => self.apply(reach, incoming, commands),
         }
     }
 
@@ -1237,53 +690,6 @@ impl DevChannel {
             tracing::debug!(?agent, session, "the tool that drives the program {what}");
         } else {
             tracing::info!(?agent, ?client, session, "an agent {what}");
-        }
-    }
-
-    /// The game's state between two steps, after `frames` frames, the last of which drew
-    /// `views`, whose settings `presentation` gives.
-    fn state(
-        &self,
-        host: &AppHost,
-        presentation: &dyn Presentation,
-        views: &[ShownView],
-        frames: u64,
-    ) -> GameState {
-        let control = host.sim.control();
-        let (real, game) = (control.time().real(), control.time().game());
-        let milliseconds = |time: Duration| time.as_secs_f64() * 1000.0;
-        let measured = self.frames.len().max(1) as f64;
-        GameState {
-            frame: frames,
-            paused: control.paused(),
-            held: control.held(),
-            speed: control.speed(),
-            steps: game.steps(),
-            game_seconds: game.elapsed().as_secs_f64(),
-            real_seconds: real.elapsed().as_secs_f64(),
-            frame_ms: self.frames.iter().copied().map(milliseconds).sum::<f64>() / measured,
-            longest_frame_ms: self
-                .frames
-                .iter()
-                .copied()
-                .map(milliseconds)
-                .fold(0.0, f64::max),
-            entities: host.sim.world().len() as u64,
-            views: views
-                .iter()
-                .map(|shown| ViewSummary {
-                    name: shown.name.clone(),
-                    settings: presentation
-                        .view_settings(&shown.name)
-                        .map(|settings| reflected_text(&settings))
-                        .unwrap_or_default(),
-                })
-                .collect(),
-            reports: presentation
-                .reports()
-                .into_iter()
-                .map(|(name, _)| name)
-                .collect(),
         }
     }
 }
@@ -1306,34 +712,9 @@ fn taken_away(decision: Decision, others: Option<Level>) -> Option<AgentLimit> {
     }
 }
 
-/// `reply`, an editor's, as `agent`, of `level`, gets it: the token of the game that the editor
-/// plays becomes the pass that lets that agent alone, by its names, in there at its level, so that
-/// the game gives it no more than the editor does. The agent learns nothing that would let it in as
-/// the editor.
-fn passed(reply: Reply, agent: &Agent, level: Level) -> Reply {
-    let Reply::Played { address, token } = reply else {
-        return reply;
-    };
-    match token.parse::<Token>() {
-        Ok(token) => Reply::Played {
-            address,
-            token: token
-                .for_agent(level, &agent.agent, &agent.client)
-                .to_string(),
-        },
-        Err(error) => failed(format!("the game's token does not read: {error}")),
-    }
-}
-
 /// The author of what `incoming` changes: its agent.
 fn author(incoming: &Incoming) -> Author {
     Author::Agent(incoming.agent().clone())
-}
-
-/// The reply of what [`Editing::wait`](crate::Editing::wait) answered: none while it waits, a
-/// refusal saying why it cannot answer.
-fn waited(answered: Result<Option<Reply>, crate::AppError>) -> Option<Reply> {
-    answered.unwrap_or_else(|error| Some(failed(crate::error_chain(&*error))))
 }
 
 /// Whether the prompt asks the person on the window's interface.
@@ -1348,495 +729,26 @@ fn failed(why: impl ToString) -> Reply {
     Reply::refused(why.to_string())
 }
 
-/// Why a request that names `view` fails when the frame drew `views`, none of which is named so.
-fn no_view(view: &str, views: &[ShownView]) -> String {
-    format!(
-        "the frame draws no view `{view}`: it draws {}",
-        named(views)
-    )
-}
-
-/// The names of `views`, as a message gives them.
-fn named(views: &[ShownView]) -> String {
-    let names: Vec<&str> = views.iter().map(|shown| shown.name.as_str()).collect();
-    if names.is_empty() {
-        "none by name".to_owned()
-    } else {
-        format!("`{}`", names.join("`, `"))
-    }
-}
-
-/// `reflected` as a document in the engine's notation.
-fn reflected_text(reflected: &Reflected) -> String {
-    let mut composer = Composer::new(&reflected.registry);
-    composer
-        .put(&[], &reflected.ty, &reflected.value)
-        .and_then(|()| composer.finish())
-        .unwrap_or_else(|error| format!("# cannot be written: {error}"))
-}
-
-/// The report of `presentation`'s named `name`, as a document in the engine's notation.
-fn report(presentation: &dyn Presentation, name: &str) -> Result<String, String> {
-    let reports = presentation.reports();
-    match reports.iter().find(|(named, _)| named == name) {
-        Some((_, report)) => Ok(reflected_text(report)),
-        None => {
-            let names: Vec<&str> = reports.iter().map(|(named, _)| named.as_str()).collect();
-            Err(format!(
-                "the game gives no report `{name}`: it gives {}",
-                if names.is_empty() {
-                    "none".to_owned()
-                } else {
-                    format!("`{}`", names.join("`, `"))
-                }
-            ))
-        }
-    }
-}
-
-/// Sets the part at `path` of the settings of `presentation`'s view `view`, one of `views`, to
-/// `text`, a value in the engine's notation, which the settings' reflection checks; `world` names
-/// the entities that a value may refer to.
-fn set_view_settings(
-    world: &World,
-    presentation: &mut dyn Presentation,
-    views: &[ShownView],
-    view: &str,
-    path: &str,
-    text: &str,
-) -> Result<(), String> {
-    if !views.iter().any(|shown| shown.name == view) {
-        return Err(no_view(view, views));
-    }
-    let mut settings = presentation
-        .view_settings(view)
-        .ok_or_else(|| format!("the game does not give the settings of its view `{view}`"))?;
-    let path: Path = path
-        .parse()
-        .map_err(|error| format!("`{path}` is no property path: {error}"))?;
-    let ty = settings
-        .registry
-        .type_at(&settings.ty, &settings.value, &path)
-        .map_err(|error| error.to_string())?;
-    let value = read_value(&settings.registry, &ty, text, &Identities(world))?;
-    settings
-        .registry
-        .set(&settings.ty, &mut settings.value, &path, value)
-        .map_err(|error| error.to_string())?;
-    presentation.set_view_settings(view, &settings)
-}
-
-/// Why a request on the interface fails in a game that has none.
-const NO_INTERFACE: &str = "the game has no interface that tools read: its presentation gives \
-                            none, or it runs without a window";
-
-/// What `presentation`'s interface answers to `request` of the agent of the session numbered
-/// `agent`, as uwui answers its family
-/// (`docs/adr/0259-the-interfaces-family-in-uwui-agent-answered-by-uwui-an-elements-style-by-its-own-request.md`),
-/// a refusal as a failure; a capture, which waits for the frame's image, is not one of them.
-fn answer_interface(
-    presentation: &mut dyn Presentation,
-    request: &interface::Request,
-    agent: u64,
-    page: Page,
-    time_up: impl FnMut() -> bool,
-) -> Reply {
-    let Some(ui) = presentation.ui() else {
-        return failed(NO_INTERFACE);
-    };
-    match uwui::agents::answer(ui, request, agent, page, time_up) {
-        Ok(Answer::Reply(reply)) => Reply::Interface { reply },
-        Ok(Answer::Capture(_)) => unreachable!("a capture waits for the frame's image"),
-        // An answer that uwui gained and that the engine does not carry yet.
-        Ok(_) => Reply::from(Fault::new(
-            Fault::NO_METHOD,
-            "the engine does not carry this answer of the interface yet",
-        )),
-        Err(error) => Reply::from(error),
-    }
-}
-
-/// What `agent` is answered of the actions that the program declares: an editor's, which `rules`
-/// run and say what came of; a game's, which its interface declares and is given; none in a game
-/// without an interface. What the interface keeps for the person is refused of both
-/// ([`barred`]).
-fn answer_actions(
-    world: &mut World,
-    rules: &mut Rules<'_>,
-    presentation: &mut dyn Presentation,
-    request: &actions::Request,
-    agent: &Agent,
-    page: Page,
-    time_up: impl FnMut() -> bool,
-) -> Result<actions::Reply, Fault> {
-    let none = Actions::default();
-    let offer = match (rules.actions(), presentation.ui()) {
-        (Some(offer), _) => offer,
-        (None, Some(ui)) => {
-            return uwui::agents::actions::answer(ui, request, agent.session, page, time_up);
-        }
-        (None, None) => Offer {
-            actions: &none,
-            windowed: false,
-            unavailable: HashMap::new(),
-        },
-    };
-    let (call, target) = match uwui::agents::actions::read(&offer, request, page, time_up)? {
-        Asked::Listed(reply) => return Ok(reply),
-        Asked::Run { call, target } => (call, target),
-    };
-    match presentation.ui() {
-        Some(ui) => {
-            barred(ui, call.name(), target)?;
-        }
-        None if target.is_some() => return Err(Fault::new(Fault::REFUSED, NO_INTERFACE)),
-        None => {}
-    }
-    rules
-        .run(world, call, &Author::Agent(agent.clone()))
-        .map_err(|error| Fault::new(Fault::REFUSED, crate::error_chain(&*error)))
-}
-
-/// The part of the window's image where the element at `path` of `ui` shows, or why it shows
-/// nowhere: the engine draws one target into its window, `TargetId::MAIN`.
-fn shown_element(ui: Option<&Ui>, path: &str) -> Result<ShownView, String> {
-    let ui = ui.ok_or(NO_INTERFACE)?;
-    let shown = uwui::agents::shown(ui, path).map_err(|fault| fault.message)?;
-    if shown.target != TargetId::MAIN {
-        return Err(format!(
-            "the element `{path}` stands on target {}, which the game's window does not draw",
-            shown.target.0
-        ));
-    }
-    Ok(ShownView {
-        name: path.to_owned(),
-        x: shown.x,
-        y: shown.y,
-        width: shown.width,
-        height: shown.height,
-    })
-}
-
-/// The part of `image` that `view` covers, cut at the image's edges, as a presentation's views of
-/// an earlier frame may pass them: its width, its height and its pixels, rows from top to bottom,
-/// four bytes each; `None` when the view covers none of the image.
-fn cropped(image: &Image, view: &ShownView) -> Option<(u32, u32, Vec<u8>)> {
-    let right = view.x.saturating_add(view.width).min(image.width);
-    let bottom = view.y.saturating_add(view.height).min(image.height);
-    if view.x >= right || view.y >= bottom {
-        return None;
-    }
-    let row_bytes = (right - view.x) as usize * 4;
-    let pixels = (view.y..bottom)
-        .flat_map(|row| {
-            let start = (row as usize * image.width as usize + view.x as usize) * 4;
-            &image.pixels[start..start + row_bytes]
-        })
-        .copied()
-        .collect();
-    Some((right - view.x, bottom - view.y, pixels))
-}
-
-/// Asks `presentation` to pick at `(x, y)` of the view named `view` among `views`, or of the whole
-/// image when `view` is empty, where the last view drawn there is picked; returns where its answer
-/// comes, or why it cannot pick there.
-fn pick(
-    presentation: &mut dyn Presentation,
-    views: &[ShownView],
-    view: &str,
-    (x, y): (u32, u32),
-    windowed: bool,
-) -> Result<PickSlot, String> {
-    if !windowed {
-        return Err("a run without a window shows no image to pick in".to_owned());
-    }
-    let inside = |shown: &&ShownView| {
-        (shown.x..shown.x + shown.width).contains(&x)
-            && (shown.y..shown.y + shown.height).contains(&y)
-    };
-    let (name, at) = if view.is_empty() {
-        let shown = views.iter().rev().find(inside).ok_or_else(|| {
-            format!(
-                "no view of the game is drawn at ({x}, {y}): it draws {}",
-                named(views)
-            )
-        })?;
-        (&shown.name, (x - shown.x, y - shown.y))
-    } else {
-        let shown = views
-            .iter()
-            .find(|shown| shown.name == view)
-            .ok_or_else(|| no_view(view, views))?;
-        if x >= shown.width || y >= shown.height {
-            return Err(format!(
-                "({x}, {y}) lies outside the view `{view}`, of {} × {} pixels",
-                shown.width, shown.height
-            ));
-        }
-        (&shown.name, (x, y))
-    };
-    let (answer, slot) = PickAnswer::new();
-    presentation.pick(name, at, answer)?;
-    Ok(slot)
-}
-
-/// The reply that names `entity` of `world`, found by a picking, or nothing: an entity destroyed
-/// since it was drawn is nothing.
-fn picked(world: &World, entity: Option<Entity>) -> Reply {
-    match entity.filter(|&entity| world.contains(entity)) {
-        Some(entity) => Reply::Picked {
-            entity: summary(world, entity),
-            found: true,
-        },
-        None => Reply::Picked {
-            entity: EntitySummary {
-                identity: String::new(),
-                name: String::new(),
-                cut: Vec::new(),
-            },
-            found: false,
-        },
-    }
-}
-
-/// The entity of `world` and its name, as a list of entities gives it.
-fn summary(world: &World, entity: Entity) -> EntitySummary {
-    EntitySummary {
-        identity: world
-            .persistent_id(entity)
-            .map(|id| id.to_string())
-            .unwrap_or_default(),
-        name: world
-            .get::<Name>(entity)
-            .map(|name| name.0.clone())
-            .unwrap_or_default(),
-        cut: Vec::new(),
-    }
-}
-
-/// A page of the entities of `world` whose name or identity holds `filter`, whatever its case,
-/// from `cursor`, none for the list's start, in the order of the world's slots: bounded by `page`
-/// and `time_up`, each slot read counted as a visit, its texts cut to fit
-/// (`docs/adr/0260-a-long-list-read-by-pages-a-cursor-bound-to-its-maker-pages-bounded-by-time-m6d9a1b3b-cut-in-two.md`).
-fn entities(
-    world: &World,
-    filter: &str,
-    cursor: Option<&str>,
-    page: Page,
-    time_up: impl FnMut() -> bool,
-) -> Result<Reply, Fault> {
-    let filter = filter.to_lowercase();
-    let listing = Listing {
-        list: "entities",
-        filter: &filter,
-    };
-    let after = match cursor {
-        None => None,
-        Some(cursor) => match listing.place(cursor, page.program, world.number())?[..] {
-            [] => None,
-            [slot] => Some(u32::try_from(slot).map_err(|_| {
-                Fault::new(
-                    Fault::BAD_PARAMS,
-                    format!("`{cursor}` is not a cursor of this list"),
-                )
-            })?),
-            _ => {
-                return Err(Fault::new(
-                    Fault::BAD_PARAMS,
-                    format!("`{cursor}` is not a cursor of this list"),
-                ));
-            }
-        },
-    };
-    let mut pager = Pager::new(page, time_up);
-    let mut slots = world.entities_after(after);
-    let (mut entities, mut last) = (Vec::new(), after);
-    while pager.visit() {
-        let Some((slot, entity)) = slots.next() else {
-            return Ok(Reply::Entities {
-                entities,
-                next: None,
-            });
-        };
-        let Some(entity) = entity else {
-            last = Some(slot);
-            continue;
-        };
-        let mut found = summary(world, entity);
-        if !(found.identity.to_lowercase().contains(&filter)
-            || found.name.to_lowercase().contains(&filter))
-        {
-            last = Some(slot);
-            continue;
-        }
-        for (field, text) in [("identity", &mut found.identity), ("name", &mut found.name)] {
-            if cut(text, page.text_bytes()) {
-                found.cut.push(field.to_owned());
-            }
-        }
-        if !pager.take(&found) {
-            // Left for the next page.
-            break;
-        }
-        entities.push(found);
-        last = Some(slot);
-    }
-    // The page ended before the slots did: the next starts after the last read, or from the
-    // first.
-    let place: Vec<u64> = last.map(u64::from).into_iter().collect();
-    Ok(Reply::Entities {
-        entities,
-        next: Some(listing.cursor(page.program, world.number(), &place)),
-    })
-}
-
-/// The entity of `world` whose persistent identity is `identity`, and that identity.
-fn find(world: &World, identity: &str) -> Result<(Entity, PersistentId), String> {
-    let id: PersistentId = identity
-        .parse()
-        .map_err(|error| format!("`{identity}` is no persistent identity: {error}"))?;
-    let entity = world
-        .find(&id)
-        .ok_or_else(|| format!("no entity alive has the persistent identity `{identity}`"))?;
-    Ok((entity, id))
-}
-
-/// The entity of `world` named `identity`, its parent and its components as text.
-fn entity_text(world: &World, identity: &str) -> Result<Reply, String> {
-    let (entity, _) = find(world, identity)?;
-    let names = Identities(world);
-    let components = world
-        .component_names(entity)
-        .into_iter()
-        .filter_map(|name| {
-            let value = world.component_value(entity, name)?;
-            let mut composer = Composer::new(world.registry()).naming(&names);
-            let text = composer
-                .put(&[], name, &value)
-                .and_then(|()| composer.finish())
-                .unwrap_or_else(|error| format!("# cannot be written: {error}"));
-            Some(ComponentText {
-                name: name.to_owned(),
-                value: text,
-            })
-        })
-        .collect();
-    let parent = world
-        .parent(entity)
-        .and_then(|parent| world.persistent_id(parent))
-        .map(|id| id.to_string())
-        .unwrap_or_default();
-    Ok(Reply::Entity {
-        entity: summary(world, entity),
-        parent,
-        components,
-    })
-}
-
-/// Sets the part at `path` of the component of `world`'s entity `identity` to `text`, a value in the
-/// engine's notation, as a command of `author` does between two steps, through `rules`
-/// ([`Rules::apply_for`]).
-fn set_property(
-    rules: &mut Rules<'_>,
-    host: &mut slime_sim::Host,
-    author: &Author,
-    identity: &str,
-    component: &str,
-    path: &str,
-    text: &str,
-) -> Result<(), String> {
-    let world = host.world();
-    let (entity, id) = find(world, identity)?;
-    let path: Path = path
-        .parse()
-        .map_err(|error| format!("`{path}` is no property path: {error}"))?;
-    let current = world
-        .component_value(entity, component)
-        .ok_or_else(|| format!("`{identity}` holds no component `{component}`"))?;
-    let registry = world.registry();
-    let ty_name = registry
-        .get(component)
-        .map(|registration| registration.info().name.clone())
-        .ok_or_else(|| format!("no component type `{component}`"))?;
-    let ty = registry
-        .type_at(&ty_name, &current, &path)
-        .map_err(|error| error.to_string())?;
-    let value = read_value(registry, &ty, text, &Identities(world))?;
-    let command = Command::SetProperty {
-        entity: id,
-        component: ty_name,
-        path,
-        value,
-    };
-    rules
-        .apply_for(host, command, author)
-        .map_err(|error| crate::error_chain(&*error))
-}
-
-/// The value of the type named `ty` that `text`, in the engine's notation, writes. An option is
-/// given as its value, or as `[]` for none.
-fn read_value(
-    registry: &Registry,
-    ty: &str,
-    text: &str,
-    names: &Identities<'_>,
-) -> Result<Value, String> {
-    let read = |ty: &str, text: &str| -> Result<Value, String> {
-        let document = format!("value = {text}\n");
-        Document::parse(registry, &document, Mode::Strict)
-            .and_then(|mut document| document.read(&["value"], ty, Some(names)))
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| "no value".to_owned())
-    };
-    let option = registry
-        .get(ty)
-        .and_then(|registration| match &registration.info().kind {
-            Kind::Option(inner) => Some(inner.clone()),
-            _ => None,
-        });
-    match option {
-        // `[]`, or `[value]`, as documents write options elsewhere than in fields; else the value.
-        Some(inner) => read(ty, text)
-            .or_else(|_| read(&inner, text).map(|value| Value::Option(Some(Box::new(value))))),
-        None => read(ty, text),
-    }
-}
-
-/// Applies `commands` of `author`, the texts of the world's commands, each read as `world` is when
-/// it comes, through the library of scenes of `rules` for those that place a prefab, and applied
-/// by them ([`Rules::apply_for`]), in their order
-/// (`docs/adr/0165-editing-while-playing.md`): it fails at the first that cannot be read or that the
-/// rules refuse, those after it not applied. Also how many were applied.
-fn apply(
-    host: &mut slime_sim::Host,
-    rules: &mut Rules<'_>,
-    author: &Author,
-    commands: &[String],
-) -> (usize, Reply) {
-    for (index, text) in commands.iter().enumerate() {
-        let read = {
-            let mut none = SceneLibrary::new();
-            let scenes = rules.scenes().unwrap_or(&mut none);
-            Command::read(text, host.world(), scenes)
-        };
-        let applied = read.map_err(|error| error.to_string()).and_then(|command| {
-            rules
-                .apply_for(host, command, author)
-                .map_err(|error| crate::error_chain(&*error))
-        });
-        if let Err(why) = applied {
-            let left = commands.len() - index - 1;
-            let why = format!("command {index}: {why}; the commands after it, {left}, not applied");
-            return (index, failed(why));
-        }
-    }
-    (commands.len(), Reply::Done)
-}
-
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+    use std::sync::Arc;
 
+    use slime_channel::page::Page;
+    use slime_channel::{EntitySummary, Fault, MAX_WAITS, Named, actions, interface};
+    use slime_gfx::Image;
+    use slime_world::{Entity, Name, World};
+    use uwui::agents::actions::Offer;
+    use uwui::declaration::Actions;
+    use uwui::tree::Ui;
+
+    use super::actions::answer_actions;
+    use super::editing::passed;
+    use super::interface::{NO_INTERFACE, answer_interface, shown_element};
+    use super::play::{cropped, pick, picked, reflected_text, report, set_view_settings};
+    use super::world::entities;
     use super::*;
+    use crate::game::{PickAnswer, Reflected};
     use crate::{Editing, Simulation};
 
     /// [`Editing::edit`] of an editor that edits nothing.
@@ -3290,15 +2202,16 @@ mod tests {
             assert!(Instant::now() < until, "the wait never came");
             std::thread::sleep(Duration::from_millis(1));
         };
-        let views = Vec::new();
         bench.channel.take(
             incoming,
-            &mut bench.host,
-            &mut Rules::Editor(&mut Journal),
-            &mut panel,
-            &views,
-            0,
-            true,
+            &mut Reach {
+                host: &mut bench.host,
+                rules: &mut Rules::Editor(&mut Journal),
+                presentation: &mut panel,
+                views: Vec::new(),
+                frames: 0,
+                windowed: true,
+            },
             REQUESTS_BUDGET,
         );
         assert_eq!(bench.held(), (MAX_WAITS / 2 + 1, MAX_WAITS / 2));
