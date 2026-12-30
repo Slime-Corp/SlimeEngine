@@ -10,6 +10,7 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# The engine's mathematics, and nothing else (docs/rules/engine/physics.md).
+# The engine's mathematics and its pool of tasks, and nothing else (docs/rules/engine/physics.md).
 [dependencies]
 slime-math.workspace = true
+slime-tasks.workspace = true

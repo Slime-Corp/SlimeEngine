@@ -108,8 +108,16 @@ impl World {
     }
 
     /// Moves the bodies by one step, among these walls. They may be others than at the last step: what rested on one that is gone falls.
+    ///
+    /// The calling thread does it, with the threads of the engine's pool that are free: as many as the bodies are worth.
     pub fn step(&mut self, walls: &Walls) {
-        self.scratch.step(&mut self.state, walls);
+        self.step_on(usize::MAX, walls);
+    }
+
+    /// As [`step`](Self::step), on so many threads at most, the calling one included. Their count changes how long a step takes, and
+    /// not one bit of what it gives.
+    pub fn step_on(&mut self, threads: usize, walls: &Walls) {
+        self.scratch.step(&mut self.state, walls, threads);
     }
 
     /// The world as it is now.

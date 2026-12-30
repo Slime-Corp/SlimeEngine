@@ -56,11 +56,10 @@ impl Walls {
             });
         }
         let mut tree = Tree::default();
-        tree.build(
-            fixed
-                .iter()
-                .map(|wall| Bounds::of_box(wall.position, &wall.axes, wall.half_size)),
-        );
+        let bounds = fixed
+            .iter()
+            .map(|wall| Bounds::of_box(wall.position, &wall.axes, wall.half_size));
+        tree.build(&bounds.collect::<Vec<_>>());
         Ok(Self {
             walls: fixed,
             tree,

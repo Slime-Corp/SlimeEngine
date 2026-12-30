@@ -1,13 +1,17 @@
 #![doc = include_str!("../README.md")]
 
 mod shared;
+mod team;
 
 use std::collections::VecDeque;
+use std::hint;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 
-use shared::SharedWork;
+use shared::{Panic, SharedWork};
+pub use team::Team;
+use team::{Given, OverOnDrop};
 
 /// How soon a task runs, against the others of the pool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -60,6 +64,22 @@ where
     F: Fn(I::Item) -> T + Sync,
 {
     pool().map(priority, items, work)
+}
+
+/// `work(team)`, on the calling thread, with up to `threads − 1` threads of the engine's pool beside it, which stay awake until it
+/// returns: what `work` gives to the [`Team`] reaches them in less than a microsecond, where [`map`] wakes threads
+/// that sleep, in some 5 µs. For a work of a few milliseconds at most, cut in many short stages: a
+/// thread that waits for the next one keeps its core.
+///
+/// The threads come as they are free, as tasks of `priority`: the work never waits for one, and is done by those that are there. With
+/// `threads` at 1, or at 0, the calling thread is alone.
+///
+/// # Panics
+///
+/// If `work` panics, once no thread of the pool follows it any more. If the operating system cannot start the pool's
+/// threads.
+pub fn team<T>(priority: Priority, threads: usize, work: impl FnOnce(&Team) -> T) -> T {
+    pool().team(priority, threads, work)
 }
 
 /// How many threads the engine's pool has: the machine's logical cores but one, at least one,
@@ -213,44 +233,117 @@ impl Pool {
         T: Send,
         F: Fn(I::Item) -> T + Sync,
     {
-        // A place for each item and for each result: a lock that no thread waits for, since one thread
-        // alone takes an index.
-        let items: Vec<_> = items
-            .into_iter()
-            .map(|item| Mutex::new(Some(item)))
-            .collect();
-        let results: Vec<_> = items.iter().map(|_| Mutex::new(None)).collect();
-        let item = |index: usize| {
-            let item = lock(&items[index]).take();
-            let result = work(item.expect("an item is taken once"));
-            *lock(&results[index]) = Some(result);
-        };
-        let done = shared::share(items.len(), &item, |shared| {
-            // The calling thread takes items too: one helper fewer.
-            let helpers = items.len().saturating_sub(1).min(self.threads);
-            if helpers > 0 {
-                lock(&self.queues)
-                    .of(priority)
-                    .push_back(Queued::Shared(Arc::clone(shared)));
-            }
-            for _ in 0..helpers {
-                self.ready.notify_one();
-            }
+        compute(items, work, |count, item| {
+            // Taken out of the queue however this ends.
+            let _taken_out = TakeOutOnDrop(self, priority);
+            shared::share(count, item, |shared| {
+                // The calling thread takes items too: one helper fewer.
+                self.offer(priority, shared, count.saturating_sub(1));
+            })
+        })
+    }
+
+    fn team<T>(&self, priority: Priority, threads: usize, work: impl FnOnce(&Team) -> T) -> T {
+        let helpers = threads.saturating_sub(1).min(self.threads);
+        let given = Given::default();
+        let _taken_out = TakeOutOnDrop(self, priority);
+        let mut result = None;
+        // The items of this work are the threads that follow; the calling thread takes, once the team is
+        // over, those that nobody took, which end at once.
+        let done = shared::share(helpers, &|_| given.follow(), |shared| {
+            let _over = OverOnDrop(&given);
+            self.offer(priority, shared, helpers);
+            result = Some(work(&Team::new(&given, helpers)));
         });
-        // What no thread took from the queue leaves it with the call that put it there.
-        lock(&self.queues)
-            .of(priority)
-            .retain(|queued| !matches!(queued, Queued::Shared(work) if !work.has_items()));
         if let Err(panic) = done {
             panic::resume_unwind(panic);
         }
-        results
-            .into_iter()
-            .map(|result| {
-                let result = result.into_inner().unwrap_or_else(PoisonError::into_inner);
-                result.expect("every item is computed")
-            })
-            .collect()
+        result.expect("the work ran")
+    }
+
+    /// Queues shared work, for so many threads at most.
+    fn offer(&self, priority: Priority, shared: &Arc<SharedWork>, helpers: usize) {
+        let helpers = helpers.min(self.threads);
+        if helpers > 0 {
+            lock(&self.queues)
+                .of(priority)
+                .push_back(Queued::Shared(Arc::clone(shared)));
+        }
+        for _ in 0..helpers {
+            self.ready.notify_one();
+        }
+    }
+}
+
+/// Takes out of a queue, as it is dropped, the shared work whose items are all taken: what no thread took leaves it with the call that
+/// put it there.
+struct TakeOutOnDrop<'a>(&'a Pool, Priority);
+
+impl Drop for TakeOutOnDrop<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.queues)
+            .of(self.1)
+            .retain(|queued| !matches!(queued, Queued::Shared(work) if !work.has_items()));
+    }
+}
+
+/// `work(item)` for each of `items`, in order: `share` has each index below a count done once, by any thread.
+fn compute<I, T, F>(
+    items: I,
+    work: F,
+    share: impl FnOnce(usize, &(dyn Fn(usize) + Sync)) -> Result<(), Panic>,
+) -> Vec<T>
+where
+    I: IntoIterator<Item: Send>,
+    T: Send,
+    F: Fn(I::Item) -> T + Sync,
+{
+    // A place for each item and for each result: a lock that no thread waits for, since one thread
+    // alone takes an index.
+    let items: Vec<_> = items
+        .into_iter()
+        .map(|item| Mutex::new(Some(item)))
+        .collect();
+    let results: Vec<_> = items.iter().map(|_| Mutex::new(None)).collect();
+    let done = share(items.len(), &|index| {
+        let item = lock(&items[index]).take();
+        let result = work(item.expect("an item is taken once"));
+        *lock(&results[index]) = Some(result);
+    });
+    if let Err(panic) = done {
+        panic::resume_unwind(panic);
+    }
+    results
+        .into_iter()
+        .map(|result| {
+            let result = result.into_inner().unwrap_or_else(PoisonError::into_inner);
+            result.expect("every item is computed")
+        })
+        .collect()
+}
+
+/// How a thread waits for what comes within microseconds: awake first, then letting any other thread have its core.
+#[derive(Default)]
+struct Patience {
+    waited: u32,
+}
+
+impl Patience {
+    /// How many times it looks again at once, some microseconds in all.
+    const AWAKE: u32 = 200;
+
+    /// Whether what is waited for may still come sooner than a thread falls asleep and wakes.
+    fn lasts(&self) -> bool {
+        self.waited < Self::AWAKE
+    }
+
+    fn wait(&mut self) {
+        if self.lasts() {
+            self.waited += 1;
+            hint::spin_loop();
+        } else {
+            thread::yield_now();
+        }
     }
 }
 
@@ -623,5 +716,141 @@ mod tests {
             ran.send(()).expect("the test waits")
         });
         assert!(after.recv_timeout(PATIENCE).is_ok());
+    }
+
+    #[test]
+    fn a_team_s_works_follow_each_other_and_write_what_they_borrow() {
+        let pool = Pool::start(3);
+        for threads in 0..6 {
+            let mut numbers = vec![0_usize; 100];
+            let sum = pool.team(Priority::Frame, threads, |team| {
+                for _ in 0..4 {
+                    team.map(numbers.chunks_mut(9), |numbers| {
+                        numbers.iter_mut().for_each(|number| *number += 1);
+                    });
+                }
+                team.map(numbers.chunks(9), |numbers| numbers.iter().sum::<usize>())
+            });
+            assert_eq!(sum.iter().sum::<usize>(), 400, "{threads} threads");
+        }
+        let queues = lock(&pool.queues);
+        assert_eq!(queues.frame.len(), 0);
+    }
+
+    #[test]
+    fn a_round_begins_once_the_one_before_it_is_done() {
+        let pool = Pool::start(3);
+        // Each cell of a round is written from its neighbours of the round before, without any lock.
+        let counts = [7, 1, 0, 7, 3, 7];
+        for threads in [1, 2, 4] {
+            let cells: Vec<Vec<AtomicUsize>> = counts
+                .iter()
+                .map(|&count| (0..count).map(|_| AtomicUsize::new(0)).collect())
+                .collect();
+            let total = |round: usize| {
+                let cells = cells[round].iter();
+                cells.map(|cell| cell.load(Ordering::Relaxed)).sum()
+            };
+            pool.team(Priority::Frame, threads, |team| {
+                team.rounds(&counts, |round, item| {
+                    let before = if round == 0 { 1 } else { total(round - 1) };
+                    cells[round][item].store(before + 1, Ordering::Relaxed);
+                });
+            });
+            let totals: Vec<usize> = (0..counts.len()).map(total).collect();
+            assert_eq!(totals, [14, 15, 0, 7, 24, 175], "{threads} threads");
+        }
+    }
+
+    #[test]
+    fn every_thread_of_a_team_takes_part_in_a_round() {
+        let pool = Pool::start(3);
+        let arrived = Default::default();
+        let met = AtomicUsize::new(0);
+        pool.team(Priority::Frame, 4, |team| {
+            team.rounds(&[1, 4], |round, _| {
+                if round == 1 && meet(&arrived, 4) {
+                    met.fetch_add(1, Ordering::Relaxed);
+                }
+            });
+        });
+        assert_eq!(met.load(Ordering::Relaxed), 4);
+    }
+
+    #[test]
+    fn a_team_is_no_larger_than_asked() {
+        let pool = Pool::start(3);
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        pool.team(Priority::Frame, 2, |team| {
+            team.map(0..20, |_| {
+                let now = inside.fetch_add(1, Ordering::Relaxed) + 1;
+                most.fetch_max(now, Ordering::Relaxed);
+                thread::sleep(Duration::from_millis(1));
+                inside.fetch_sub(1, Ordering::Relaxed);
+            });
+        });
+        assert!(most.load(Ordering::Relaxed) <= 2);
+    }
+
+    #[test]
+    fn a_team_works_alone_while_the_pool_s_threads_are_held() {
+        let pool = Pool::start(1);
+        let hold = Arc::new(Barrier::new(2));
+        let held = Arc::clone(&hold);
+        pool.run(
+            Priority::Frame,
+            Box::new(move || {
+                held.wait();
+                held.wait();
+            }),
+        );
+        hold.wait();
+        let done = AtomicUsize::new(0);
+        pool.team(Priority::Frame, 2, |team| {
+            team.rounds(&[5, 5], |_, _| {
+                done.fetch_add(1, Ordering::Relaxed);
+            });
+        });
+        assert_eq!(done.load(Ordering::Relaxed), 10);
+        assert_eq!(lock(&pool.queues).frame.len(), 0);
+        hold.wait();
+    }
+
+    #[test]
+    fn a_panic_in_a_team_comes_back_and_leaves_its_threads_to_the_next() {
+        let pool = Pool::start(2);
+        let panics = |work: &dyn Fn(&Team)| {
+            let result = panic::catch_unwind(AssertUnwindSafe(|| {
+                pool.team(Priority::Frame, 3, work);
+            }));
+            *result
+                .expect_err("the panic comes back")
+                .downcast::<&str>()
+                .unwrap()
+        };
+        assert_eq!(panics(&|_| panic!("the work's")), "the work's");
+        let of_an_item = panics(&|team| {
+            team.map(0..5, |item| {
+                if item == 3 {
+                    panic!("an item's");
+                }
+            });
+        });
+        assert_eq!(of_an_item, "an item's");
+        let of_a_round = panics(&|team| {
+            team.rounds(&[4, 4, 4], |round, item| {
+                if (round, item) == (1, 2) {
+                    panic!("a round's");
+                }
+                assert!(round < 2, "the round before it was not done");
+            });
+        });
+        assert_eq!(of_a_round, "a round's");
+        let sum: usize = pool
+            .team(Priority::Frame, 3, |team| team.map(0..4, |item| item))
+            .iter()
+            .sum();
+        assert_eq!(sum, 6);
+        assert_eq!(lock(&pool.queues).frame.len(), 0);
     }
 }
