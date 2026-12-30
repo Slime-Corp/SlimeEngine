@@ -8,7 +8,7 @@ mod common;
 #[path = "../reference/src/scenes.rs"]
 mod scenes;
 
-use common::{at, world};
+use common::{at, boxed, world};
 use scenes::Scene;
 use slime_math::{DVec3, Quat, Vec3};
 use slime_physics::{Body, Surface, Walls, World};
@@ -52,17 +52,17 @@ fn everything(count: usize) -> Scene {
         let (x, z) = (f64::from(rank % 8) - 3.5, f64::from(rank / 8) - 3.5);
         slime_physics::Wall {
             position: DVec3::new(4.0 * x, -0.5, 4.0 * z),
-            half_size: Vec3::new(2.0, 0.5, 2.0),
+            shape: boxed(Vec3::new(2.0, 0.5, 2.0)),
             ..slab
         }
     }));
     let plate = Body {
-        half_size: Vec3::new(5.0, 0.2, 5.0),
+        shape: boxed(Vec3::new(5.0, 0.2, 5.0)),
         mass: 2_000.0,
         ..at(0.0, 0.3, 0.0)
     };
     scene.bodies = vec![plate];
-    let mut bodies = common::heap(count);
+    let mut bodies = common::mixed(count);
     for (rank, body) in bodies.iter_mut().enumerate() {
         // Over the plate and beyond its rim, some still in the air at the end.
         let (column, layer) = (rank % 169, rank / 169);
@@ -72,11 +72,12 @@ fn everything(count: usize) -> Scene {
             f64::from(column as u32 / 13) - 6.0,
         );
         if rank % 5 == 0 {
-            body.half_size = Vec3::new(0.6, 0.05, 0.1);
+            body.shape = boxed(Vec3::new(0.6, 0.05, 0.1));
             body.angular_velocity = Vec3::new(3.0, 9.0, -5.0);
             body.surface = Surface {
                 friction: 0.1,
                 restitution: 0.8,
+                ..Surface::default()
             };
         }
         if rank % 7 == 0 {

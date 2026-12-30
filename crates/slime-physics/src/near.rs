@@ -1,4 +1,4 @@
-//! Which boxes are near enough to touch within the step.
+//! Which shapes are near enough to touch within the step.
 //!
 //! Each body has a *range*, a box larger than it by [`MARGIN`]: as long as what it may reach within a step stays inside, its
 //! neighbours are those of the last step. A body that leaves its range gets another, and its neighbours are looked for again.
@@ -10,14 +10,15 @@ use crate::body::Surface;
 use crate::bounds::{Bounds, Tree};
 use crate::collide::Turned;
 use crate::contact::{Contact, WALL};
+use crate::shape::Shape;
 use crate::state::State;
 use crate::step::BODIES;
 use crate::walls::Walls;
 
-/// How far from each other, in metres, two still boxes are already looked at: their contact is then ready as they touch.
+/// How far from each other, in metres, two still shapes are already looked at: their contact is then ready as they touch.
 pub(crate) const REACH: f32 = 0.02;
 
-/// How much larger than what a body may reach its range is, in metres. Larger, more boxes that do not touch are looked at; smaller,
+/// How much larger than what a body may reach its range is, in metres. Larger, more shapes that do not touch are looked at; smaller,
 /// neighbours are looked for more often.
 const MARGIN: f64 = 0.05;
 
@@ -33,9 +34,9 @@ pub(crate) struct Search {
 }
 
 /// The most that a turn may bring any point of a body closer to something within a step, in metres.
-pub(crate) fn turn_reach(angular: Vec3, half_size: Vec3, seconds: f32) -> f32 {
-    // Half a turn or more brings a corner to the other side at the farthest.
-    (angular.length() * seconds).min(2.0) * half_size.length()
+pub(crate) fn turn_reach(angular: Vec3, shape: &Shape, seconds: f32) -> f32 {
+    // Half a turn or more brings a corner to the other side at the farthest. What is around the core turns with it, and is as large on every side.
+    (angular.length() * seconds).min(2.0) * shape.core().length()
 }
 
 impl Search {
@@ -93,11 +94,14 @@ impl Search {
         let any_left = team.map(blocks, |(block, (ranges, left))| {
             for (rank, (range, left)) in (block * BODIES..).zip(ranges.iter_mut().zip(&mut *left)) {
                 let (velocity, matter) = (velocities[rank], matters[rank]);
-                let turn = turn_reach(velocity.angular, matter.half_size, seconds as f32);
-                let reached = Bounds::of_box(poses[rank].position, &axes[rank], matter.half_size)
-                    .swept(velocity.linear * seconds)
-                    .swept(fall)
-                    .grown(f64::from(REACH + turn));
+                let turn = turn_reach(velocity.angular, &matter.shape, seconds as f32);
+                let reached = Bounds::around(
+                    poses[rank].position,
+                    &Turned::new(&matter.shape, axes[rank]),
+                )
+                .swept(velocity.linear * seconds)
+                .swept(fall)
+                .grown(f64::from(REACH + turn));
                 *left = !range.contains(&reached);
                 if *left {
                     *range = reached.grown(MARGIN);
@@ -144,10 +148,7 @@ impl Other {
         if let Some(wall) = contact.wall() {
             let wall = walls.get(wall);
             return Self {
-                shape: Turned {
-                    axes: wall.axes,
-                    half_size: wall.half_size,
-                },
+                shape: wall.shape,
                 offset: (wall.position - here).as_vec3(),
                 surface: wall.surface,
                 rank: None,
@@ -155,10 +156,7 @@ impl Other {
         }
         let other = state.rank(contact.other);
         Self {
-            shape: Turned {
-                axes: axes[other],
-                half_size: state.matters[other].half_size,
-            },
+            shape: Turned::new(&state.matters[other].shape, axes[other]),
             offset: (state.poses[other].position - here).as_vec3(),
             surface: state.matters[other].surface,
             rank: Some(other),

@@ -10,30 +10,35 @@
 
 use slime_math::{Mat3, Vec3};
 
+use crate::shape::Shape;
+
 /// How much better, in metres, a direction must be than those tried before it. Between two that are level, as when two crates are
 /// piled face against face, a rounding would otherwise choose, one step this one and the next step that one.
-const PREFERENCE: f32 = 0.001;
+pub(crate) const PREFERENCE: f32 = 0.001;
 
 /// How high a step, in metres, is not yet one that stops what comes to it: more than a pile sinks in its floor.
-const STEP: f32 = 0.002;
+pub(crate) const STEP: f32 = 0.002;
 
 /// How far a point may go in a step, in metres, and be the same one.
 const SAME: f32 = 0.005;
 
 /// Below this sine of the angle between two edges, they are parallel: the faces' directions say all that theirs would.
-const PARALLEL: f32 = 0.01;
+pub(crate) const PARALLEL: f32 = 0.01;
 
-/// A box, turned. Its place is told apart.
+/// A shape, turned. Its place is told apart.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Turned {
     pub axes: Mat3,
+    /// Of its core, the whole of a box.
     pub half_size: Vec3,
+    /// How far it goes around its core, 0 for a box.
+    pub radius: f32,
 }
 
-/// A point where two boxes touch or are about to.
+/// A point where two shapes touch or are about to.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Point {
-    /// From the centre of the first box, in the world's axes, halfway between the two surfaces.
+    /// From the centre of the first, in the world's axes, halfway between the two surfaces.
     pub at: Vec3,
     /// The gap between the two surfaces along the normal, below zero where they overlap.
     pub gap: f32,
@@ -195,6 +200,18 @@ fn cosines_at(cosines: &Mat3, row: usize, column: usize) -> f32 {
 }
 
 impl Turned {
+    pub fn new(shape: &Shape, axes: Mat3) -> Self {
+        Self {
+            axes,
+            half_size: shape.core(),
+            radius: shape.radius(),
+        }
+    }
+
+    pub fn is_ball(&self) -> bool {
+        self.half_size == Vec3::ZERO
+    }
+
     fn axes_array(&self) -> [Vec3; 3] {
         [self.axes.x_axis, self.axes.y_axis, self.axes.z_axis]
     }
@@ -437,6 +454,7 @@ mod tests {
         Turned {
             axes: Mat3::from_quat(Quat::from_scaled_axis(turn)),
             half_size,
+            radius: 0.0,
         }
     }
 
@@ -494,6 +512,7 @@ mod tests {
         let second = Turned {
             axes: Mat3::from_quat(diagonal),
             half_size: CUBE,
+            radius: 0.0,
         };
         let floor = turned(Vec3::new(5.0, 0.5, 5.0), Vec3::ZERO);
         let height = 0.5 + 0.75_f32.sqrt() + 0.01;

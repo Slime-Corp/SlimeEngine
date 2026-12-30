@@ -1,13 +1,14 @@
-//! What two boxes near each other keep from one step to the next.
+//! What two shapes near each other keep from one step to the next.
 
 use slime_math::Vec3;
 
+use crate::collide::Turned;
 use crate::hash::Hash;
 
 /// The bit of [`Contact::other`] that says that it is a wall.
 pub(crate) const WALL: u32 = 1 << 31;
 
-/// Two boxes near each other: a body, and another body or a wall.
+/// Two shapes near each other: a body, and another body or a wall.
 ///
 /// The impulses that held them at the last sub-step are the first guess of the next step's: a pile, whose lowest crates bear the
 /// others, is held by what many steps found.
@@ -23,9 +24,58 @@ pub(crate) struct Contact {
     pub hold: Hold,
     /// What held them over the last steps, the latest counting the most.
     pub usual: Hold,
+    /// What held them from rolling on each other at the last sub-step, if one is round: given to `other`, in the world's axes, in N·m·s.
+    pub rolling: Vec3,
 }
 
-/// What holds two boxes from sliding on each other.
+/// How a contact is solved: by how many points it may have, a push at each costing as much whether there is one or not.
+///
+/// It follows from the two shapes alone. Contacts of unlike kinds are not solved at once: what one does would follow those that it is with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// Two boxes.
+    #[default]
+    Flat,
+    /// A capsule, and anything but a ball.
+    Long,
+    /// A ball, and anything.
+    Ball,
+}
+
+impl Kind {
+    pub const ALL: [Self; 3] = [Self::Flat, Self::Long, Self::Ball];
+
+    pub fn of(first: &Turned, second: &Turned) -> Self {
+        if first.radius == 0.0 && second.radius == 0.0 {
+            Self::Flat
+        } else if first.is_ball() || second.is_ball() {
+            Self::Ball
+        } else {
+            Self::Long
+        }
+    }
+
+    /// How many points it may have.
+    pub fn points(self) -> usize {
+        match self {
+            Self::Flat => 4,
+            Self::Long => 2,
+            Self::Ball => 1,
+        }
+    }
+}
+
+/// The two sides of a contact that is there, as it is solved.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Link {
+    /// The rank of the body.
+    pub body: u32,
+    /// The rank of the other, none for a wall.
+    pub other: Option<u32>,
+    pub kind: Kind,
+}
+
+/// What holds two shapes from sliding on each other.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Hold {
     /// Given to the contact's `other`, in the world's axes, in N·s.
@@ -34,7 +84,7 @@ pub(crate) struct Hold {
     pub twist: f32,
 }
 
-/// A point where two boxes touch.
+/// A point where two shapes touch.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Touch {
     /// From the centre of the contact's `body`, along that body's axes.
@@ -46,7 +96,7 @@ pub(crate) struct Touch {
 }
 
 impl Contact {
-    /// Two boxes that have not touched yet.
+    /// Two shapes that have not touched yet.
     pub fn new(body: u32, other: u32) -> Self {
         Self {
             body,
@@ -54,6 +104,7 @@ impl Contact {
             touches: [Touch::default(); 4],
             hold: Hold::default(),
             usual: Hold::default(),
+            rolling: Vec3::ZERO,
         }
     }
 
@@ -66,6 +117,7 @@ impl Contact {
             hold.friction *= share;
             hold.twist *= share;
         }
+        self.rolling *= share;
     }
 
     /// What orders the contacts, and names one: the body, then the other. One number, which sorts faster than two.
@@ -78,7 +130,7 @@ impl Contact {
         u64::from(body) << 32 | u64::from(other)
     }
 
-    /// The contact of this [`pair`](Self::pair), of two boxes that have not touched yet.
+    /// The contact of this [`pair`](Self::pair), of two shapes that have not touched yet.
     pub fn of_pair(pair: u64) -> Self {
         Self::new((pair >> 32) as u32, pair as u32)
     }
@@ -95,6 +147,7 @@ impl Contact {
             touches,
             hold,
             usual,
+            rolling,
         } = self;
         hash.word(u64::from(*body) << 32 | u64::from(*other));
         for Touch { at, push, touched } in touches {
@@ -106,5 +159,6 @@ impl Contact {
             hash.vector(*friction);
             hash.number(*twist);
         }
+        hash.vector(*rolling);
     }
 }

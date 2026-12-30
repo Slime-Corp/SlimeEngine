@@ -3,13 +3,13 @@
 
 mod common;
 
-use common::{Random, at, ground, nothing, run, weightless, world};
+use common::{Random, at, boxed, ground, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
 use slime_physics::{Body, Surface, Wall, Walls};
 
 /// The energy of a body that turns and moves, a height above the ground included.
 fn energy(body: &Body) -> f64 {
-    let half = body.half_size.as_dvec3();
+    let half = common::half_size(body).as_dvec3();
     let squares = half * half;
     let inertia = DVec3::new(
         squares.y + squares.z,
@@ -48,7 +48,7 @@ fn long_and_flat_things_land_and_lie_still() {
             let mut world = world();
             let body = Body {
                 rotation: Quat::from_scaled_axis(vector(3.0).as_vec3()),
-                half_size,
+                shape: boxed(half_size),
                 mass: 10.0,
                 angular_velocity: vector(3.0).as_vec3(),
                 ..at(0.0, 2.0, 0.0)
@@ -95,7 +95,7 @@ fn what_spins_alone_keeps_its_energy_whatever_its_shape() {
                 )
             };
             let body = Body {
-                half_size,
+                shape: boxed(half_size),
                 rotation: Quat::from_scaled_axis(vector(3.0).as_vec3()),
                 angular_velocity: vector(20.0).as_vec3(),
                 ..Body::default()
@@ -122,7 +122,7 @@ fn what_spins_fast_keeps_its_energy_too() {
             for _ in 0..20 {
                 let mut within = || random.within(spin);
                 let body = Body {
-                    half_size,
+                    shape: boxed(half_size),
                     angular_velocity: DVec3::new(within(), within(), within()).as_vec3(),
                     ..Body::default()
                 };
@@ -152,10 +152,11 @@ fn a_crate_slides_over_a_floor_in_several_pieces() {
         let slab = |rank: i32, half: f32| Wall {
             position: DVec3::new(wide * f64::from(rank), -0.5, 0.0),
             rotation: Quat::IDENTITY,
-            half_size: Vec3::new(half, 0.5, 50.0),
+            shape: boxed(Vec3::new(half, 0.5, 50.0)),
             surface: Surface {
                 friction,
                 restitution: 0.0,
+                ..Surface::default()
             },
         };
         let whole = Walls::new([slab(0, 500.0)]).unwrap();
@@ -165,11 +166,12 @@ fn a_crate_slides_over_a_floor_in_several_pieces() {
                 // A little before the first seam.
                 let before = f64::from(half) + 0.05 + 0.003 * f64::from(start);
                 let body = Body {
-                    half_size: Vec3::splat(half),
+                    shape: boxed(Vec3::splat(half)),
                     linear_velocity: DVec3::X * speed,
                     surface: Surface {
                         friction,
                         restitution: 0.0,
+                        ..Surface::default()
                     },
                     ..at(0.5 * wide - before, f64::from(half), 0.0)
                 };

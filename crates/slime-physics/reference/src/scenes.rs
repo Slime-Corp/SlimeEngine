@@ -1,7 +1,7 @@
 //! The scenes, made once for both libraries.
 
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Surface, Wall};
+use slime_physics::{Body, Shape, Surface, Wall};
 
 /// What a world is made of.
 pub struct Scene {
@@ -9,13 +9,14 @@ pub struct Scene {
     pub bodies: Vec<Body>,
 }
 
-pub const NAMES: [&str; 7] = [
-    "large", "modest", "handheld", "loose", "hill", "fall", "small",
+pub const NAMES: [&str; 9] = [
+    "large", "balls", "modest", "handheld", "loose", "hill", "shapes", "fall", "small",
 ];
 
 const SURFACE: Surface = Surface {
     friction: 0.6,
     restitution: 0.0,
+    rolling: 0.01,
 };
 
 /// A number between −0.5 and 0.5, always the same for the same three, the kind below 4.
@@ -27,11 +28,15 @@ fn random(draw: u64, kind: u64, rank: usize) -> f64 {
     ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64 - 0.5
 }
 
+fn boxed(half_size: Vec3) -> Shape {
+    Shape::Box { half_size }
+}
+
 fn wall(position: DVec3, half_size: Vec3) -> Wall {
     Wall {
         position,
         rotation: Quat::IDENTITY,
-        half_size,
+        shape: boxed(half_size),
         surface: SURFACE,
     }
 }
@@ -68,7 +73,7 @@ const SIZES: [Vec3; 3] = [
     Vec3::splat(0.22),
 ];
 
-/// Heaps of five boxes, one every 6 m, between the walls of the street: the trial's, where a third were balls. Each draw puts them a
+/// Heaps of five boxes, one every 6 m, between the walls of the street: the trial's, a third of which [were balls](with_balls). Each draw puts them a
 /// little otherwise.
 pub fn heaps(count: usize, draw: u64) -> Vec<Body> {
     let side = (count as f64 / 5.0).sqrt().ceil() as usize;
@@ -85,13 +90,33 @@ pub fn heaps(count: usize, draw: u64) -> Vec<Body> {
                     place(heap / side, 1),
                 ),
                 rotation: Quat::from_rotation_y(random(draw, 2, rank) as f32),
-                half_size: SIZES[rank % 3],
+                shape: boxed(SIZES[rank % 3]),
                 mass: 5.0,
                 surface: SURFACE,
                 ..Body::default()
             }
         })
         .collect()
+}
+
+/// The same bodies, one of three a ball: the trial's, of its radius.
+fn with_balls(mut scene: Scene) -> Scene {
+    for body in scene.bodies.iter_mut().skip(2).step_by(3) {
+        body.shape = Shape::Ball { radius: 0.22 };
+    }
+    scene
+}
+
+/// The same bodies, one of three a ball and one a capsule.
+fn with_every_shape(scene: Scene) -> Scene {
+    let mut scene = with_balls(scene);
+    for body in scene.bodies.iter_mut().skip(1).step_by(3) {
+        body.shape = Shape::Capsule {
+            half_length: 0.15,
+            radius: 0.15,
+        };
+    }
+    scene
 }
 
 /// Boxes that fall into one pit, `side` by `side` a layer: one heap, where each holds the next.
@@ -124,7 +149,7 @@ fn hill(count: usize, side: usize) -> Scene {
                     along(place / side) + 0.1 * random(0, 1, rank),
                 ),
                 rotation: Quat::from_rotation_y(random(0, 2, rank) as f32),
-                half_size: SIZES[rank % 3],
+                shape: boxed(SIZES[rank % 3]),
                 mass: 5.0,
                 surface: SURFACE,
                 ..Body::default()
@@ -142,6 +167,8 @@ pub fn named(name: &str) -> Option<Scene> {
             walls: street(18_000),
             bodies: heaps(2_000, 0),
         },
+        // The same, a third of the bodies balls: what the trial of 2026-12-25 had.
+        "balls" => with_balls(named("large")?),
         // The same world, with the bodies in motion of a game whose lowest tier is the modest one, then the handheld one.
         "modest" => Scene {
             walls: street(18_500),
@@ -158,6 +185,8 @@ pub fn named(name: &str) -> Option<Scene> {
         },
         // The most that touches at once: 2,000 in one pit.
         "hill" => hill(2_000, 16),
+        // The same pit, a third of the bodies balls and a third capsules.
+        "shapes" => with_every_shape(hill(2_000, 16)),
         // All in the air at first, spinning, each leaving its place at every step.
         "fall" => {
             let mut scene = Scene {

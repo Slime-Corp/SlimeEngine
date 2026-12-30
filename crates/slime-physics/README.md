@@ -17,14 +17,14 @@ game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak mea
 ## Entry points
 
 ```rust
-use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
+use slime_physics::{Body, Settings, Shape, Surface, Wall, Walls, World};
 use slime_math::{DVec3, Quat, Vec3};
 
 // A floor whose top is at the height 0, and a crate dropped from two metres above it.
 let floor = Wall {
     position: DVec3::new(0.0, -0.5, 0.0),
     rotation: Quat::IDENTITY,
-    half_size: Vec3::new(50.0, 0.5, 50.0),
+    shape: Shape::Box { half_size: Vec3::new(50.0, 0.5, 50.0) },
     surface: Surface::default(),
 };
 let walls = Walls::new([floor]).map_err(|(_, refused)| refused)?;
