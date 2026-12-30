@@ -19,6 +19,8 @@
 //! A contact holds against sliding, and against turning around its normal, at one place, in the middle of its points, by at most what its
 //! pushes and its friction allow.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use slime_math::{Mat3, Vec3};
 
 use crate::contact::Hold;
@@ -51,24 +53,44 @@ const BOUNCE_FROM: f32 = 1.0;
 const STRUCK_PASSES: usize = 8;
 
 /// How many times the contacts of a blow send back what they received, one after the other.
-const BOUNCE_PASSES: usize = 2;
+pub(crate) const BOUNCE_PASSES: usize = 2;
 
 /// The linear and the angular part of each side of a batch.
 type Touched = [[WideVec3; 2]; 2];
 
 /// Numbers of a body, on one line of the cache: a linear part, then an angular one.
-pub(crate) type Pair = [f32; LANES];
+///
+/// Several threads change those of several bodies at once, a contact at a time, and which bodies follows the contacts: no borrow says that
+/// they are not the same. The [colours](crate::colours) do, and each number is atomic: a fault there would give a wrong speed, never
+/// undefined behaviour. The processor reads and writes them as any other number, and in no order: the end of a round gives it.
+#[derive(Debug, Default)]
+#[repr(align(32))]
+pub(crate) struct Pair([AtomicU32; 6]);
 
-/// The two vectors as a [`Pair`].
-pub(crate) fn pair(linear: Vec3, angular: Vec3) -> Pair {
-    let ([a, b, c], [d, e, f]) = (linear.to_array(), angular.to_array());
-    [a, b, c, d, e, f, 0.0, 0.0]
-}
+impl Pair {
+    pub fn new(linear: Vec3, angular: Vec3) -> Self {
+        let ([a, b, c], [d, e, f]) = (linear.to_array(), angular.to_array());
+        Self([a, b, c, d, e, f].map(|number| AtomicU32::new(number.to_bits())))
+    }
 
-/// The two vectors of a [`Pair`].
-pub(crate) fn vectors(pair: &Pair) -> (Vec3, Vec3) {
-    let [a, b, c, d, e, f, ..] = *pair;
-    (Vec3::new(a, b, c), Vec3::new(d, e, f))
+    #[inline(always)]
+    pub fn get(&self) -> [f32; 6] {
+        let [a, b, c, d, e, f] = &self.0;
+        [a, b, c, d, e, f].map(|number| f32::from_bits(number.load(Ordering::Relaxed)))
+    }
+
+    #[inline(always)]
+    pub fn set(&self, numbers: [f32; 6]) {
+        for (place, number) in self.0.iter().zip(numbers) {
+            place.store(number.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    /// The linear part, and the angular one.
+    pub fn vectors(&self) -> (Vec3, Vec3) {
+        let [a, b, c, d, e, f] = self.get();
+        (Vec3::new(a, b, c), Vec3::new(d, e, f))
+    }
 }
 
 /// What the sub-steps change: by rank, then once more for the walls, which nothing moves.
@@ -78,6 +100,56 @@ pub(crate) struct Moving {
     pub speeds: Vec<Pair>,
     /// How far each body moved and turned since the step began.
     pub ways: Vec<Pair>,
+}
+
+/// How a body moves, once the sub-steps are done.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Moved {
+    pub linear: Vec3,
+    pub angular: Vec3,
+    /// How far it went and turned since the step began.
+    pub way: Vec3,
+    pub turn: Vec3,
+}
+
+impl Moved {
+    pub fn is_finite(&self) -> bool {
+        [self.linear, self.angular, self.way, self.turn]
+            .iter()
+            .all(|part| part.is_finite())
+    }
+}
+
+impl Moving {
+    /// Moves a body for these seconds, then adds `pull` to its speed.
+    #[inline(always)]
+    pub fn advance(&self, rank: usize, seconds: Option<f32>, pull: Option<Vec3>) {
+        let mut speed = self.speeds[rank].get();
+        if let Some(seconds) = seconds {
+            let mut way = self.ways[rank].get();
+            for (way, speed) in way.iter_mut().zip(speed) {
+                *way = speed.mul_add(seconds, *way);
+            }
+            self.ways[rank].set(way);
+        }
+        if let Some(pull) = pull {
+            for (speed, pull) in speed.iter_mut().zip(pull.to_array()) {
+                *speed += pull;
+            }
+            self.speeds[rank].set(speed);
+        }
+    }
+
+    pub fn of(&self, rank: usize) -> Moved {
+        let (linear, angular) = self.speeds[rank].vectors();
+        let (way, turn) = self.ways[rank].vectors();
+        Moved {
+            linear,
+            angular,
+            way,
+            turn,
+        }
+    }
 }
 
 /// How a contact opens an overlap: as a damped spring would, whatever the masses that it parts.
@@ -305,7 +377,7 @@ impl Batch {
     }
 
     /// Gives the bodies again what held them at the end of the last sub-step.
-    pub fn repeat(&self, speeds: &mut [Pair]) {
+    pub fn repeat(&self, speeds: &[Pair]) {
         let mut touched = self.gather(speeds);
         for points in &self.points {
             self.push(&mut touched, &self.normal, &points.lever, points.push);
@@ -320,7 +392,7 @@ impl Batch {
 
     /// Pushes at each point so that its gap closes within the sub-step by no more than it has, and that an overlap opens softly; then
     /// holds, by what those pushes allow.
-    pub fn press(&mut self, moving: &mut Moving, softness: Softness, seconds: f32) {
+    pub fn press(&mut self, moving: &Moving, softness: Softness, seconds: f32) {
         let mut touched = self.gather(&moving.speeds);
         let ways = self.gather(&moving.ways);
         let hard = Wide::splat(1.0);
@@ -334,11 +406,11 @@ impl Batch {
             self.push_point(&mut touched, rank, asked, share);
         }
         self.hold(&mut touched);
-        self.scatter(&touched, &mut moving.speeds);
+        self.scatter(&touched, &moving.speeds);
     }
 
     /// Sends back what was struck fast. The points that nothing presses yet wait.
-    pub fn bounce(&mut self, speeds: &mut [Pair]) {
+    pub fn bounce(&mut self, speeds: &[Pair]) {
         let mut touched = self.gather(speeds);
         for rank in (0..STRUCK_PASSES).flat_map(|_| 0..4) {
             let points = &self.points[rank];
@@ -428,13 +500,13 @@ impl Batch {
     #[inline(always)]
     fn gather(&self, pairs: &[Pair]) -> Touched {
         self.sides.map(|ranks| {
-            let mut parts = [Wide::ZERO; LANES];
+            let mut parts = [Wide::ZERO; 6];
             for (lane, rank) in ranks.into_iter().enumerate() {
-                for (part, number) in parts.iter_mut().zip(&pairs[rank as usize]) {
-                    part.0[lane] = *number;
+                for (part, number) in parts.iter_mut().zip(pairs[rank as usize].get()) {
+                    part.0[lane] = number;
                 }
             }
-            let [a, b, c, d, e, f, ..] = parts;
+            let [a, b, c, d, e, f] = parts;
             [WideVec3 { x: a, y: b, z: c }, WideVec3 { x: d, y: e, z: f }]
         })
     }
@@ -442,21 +514,19 @@ impl Batch {
     /// Gives the bodies back what [`gather`](Self::gather) took. The walls, the last of `pairs`, are left as
     /// they are: a push past what an `f32` holds, which their mass does not turn into 0, would otherwise reach all that touches them.
     #[inline(always)]
-    fn scatter(&self, touched: &Touched, pairs: &mut [Pair]) {
+    fn scatter(&self, touched: &Touched, pairs: &[Pair]) {
         let walls = pairs.len() - 1;
         for (ranks, [linear, angular]) in self.sides.iter().zip(touched) {
             for (lane, &rank) in ranks.iter().enumerate() {
                 if rank as usize != walls {
-                    pairs[rank as usize] = [
+                    pairs[rank as usize].set([
                         linear.x.0[lane],
                         linear.y.0[lane],
                         linear.z.0[lane],
                         angular.x.0[lane],
                         angular.y.0[lane],
                         angular.z.0[lane],
-                        0.0,
-                        0.0,
-                    ];
+                    ]);
                 }
             }
         }
@@ -531,17 +601,5 @@ impl Hold {
             friction: self.friction + (held.friction - self.friction) * USUAL,
             twist: self.twist + (held.twist - self.twist) * USUAL,
         }
-    }
-}
-
-/// Sends back all that was struck fast in these batches, in several passes.
-pub(crate) fn bounce(batches: &mut [Batch], speeds: &mut [Pair]) {
-    for _ in 0..BOUNCE_PASSES {
-        for batch in batches.iter_mut().filter(|batch| batch.bounces) {
-            batch.bounce(speeds);
-        }
-    }
-    for batch in batches.iter_mut().filter(|batch| batch.bounces) {
-        batch.end_bounce();
     }
 }
