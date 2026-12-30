@@ -19,6 +19,9 @@ machine. The pool is `slime-tasks`.
 - **A task never waits for another,** which could be queued behind it. Who needs the results of several calls
   `slime_tasks::map`, whose calling thread takes its share: it ends even when a task calls it.
   ([ADR-0107](../../adr/0107-the-execution-model.md), [ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md))
+- **Shared work borrows what its caller holds,** and `map` returns once no thread uses it any more: to change an array on every core, it
+  is given the array's blocks. This asks for `unsafe` code, which `slime-tasks` alone holds, [the owner's choice](lints.md#unsafe).
+  Checked by its tests, under Miri too. ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
 - **`slime-tasks` depends on the standard library alone,** at the bottom of the workspace.
   ([ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md))
 
@@ -26,12 +29,10 @@ machine. The pool is `slime-tasks`.
 
 ### The pool
 
-At [M7.6](../../plan/m7.6.md), part 2, but for work that borrows, which comes first in [physics](../../plan/m7.5a.md). Until then, a task owns what it reads, the pool lives as
-long as the process, and nothing bounds its queues ([known debt](../../debt.md)).
+At [M7.6](../../plan/m7.6.md), part 2. Until then, the pool lives as long as the process, and nothing bounds the tasks that wait in its
+queues ([known debt](../../debt.md)).
 
-- **It runs work that borrows the caller's data, and tasks that wait for others.** Borrowed work is joined before the borrow
-  ends. It asks for `unsafe` code, in `slime-tasks`, which has none today, or for a library that holds it: the owner chooses
-  first. ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
+- **It runs tasks that wait for others.** ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
 - **Its threads end with it.** ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
 - **Every queue has a bound, and says what happens there:** who asks waits, is refused, or is told of the loss, never a
   silence. ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))

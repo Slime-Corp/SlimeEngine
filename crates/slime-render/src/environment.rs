@@ -290,14 +290,13 @@ pub(crate) fn environment_levels(sky: &Sky) -> Vec<Vec<f32>> {
 /// The environment's levels from its first, `base`: each next level half the size of the one
 /// before and prefiltered for its roughness (see the module's documentation).
 fn prefiltered_levels(base: CubeMap) -> Vec<Vec<f32>> {
-    let chain = Arc::new(base.chain());
+    let chain = base.chain();
     let mut levels = vec![chain[0].rgba()];
     for (level, &count) in PREFILTER_SAMPLES.iter().enumerate().skip(1) {
         let roughness = level as f32 / (ENVIRONMENT_LEVELS - 1) as f32;
         let samples = prefilter_samples(roughness, count, chain[0].size);
         let size = chain[0].size >> level;
-        let chain = Arc::clone(&chain);
-        let prefiltered = CubeMap::from_fn(size, move |face, x, y| {
+        let prefiltered = CubeMap::from_fn(size, |face, x, y| {
             let n = texel_direction(face, x as f32 + 0.5, y as f32 + 0.5, size).normalize();
             let (t, b) = n.any_orthonormal_pair();
             let mut sum = Vec3::ZERO;
@@ -419,9 +418,9 @@ struct CubeMap {
 
 impl CubeMap {
     /// A cube map whose texel (x, y) of each face is `texel(face, x, y)`, computed in parallel.
-    fn from_fn(size: u32, texel: impl Fn(usize, u32, u32) -> Vec3 + Send + Sync + 'static) -> Self {
+    fn from_fn(size: u32, texel: impl Fn(usize, u32, u32) -> Vec3 + Sync) -> Self {
         let face_texels = (size * size) as usize;
-        let texels = computed_in_parallel(6 * face_texels, move |index| {
+        let texels = computed_in_parallel(6 * face_texels, |index| {
             let (face, within) = (index / face_texels, index % face_texels);
             texel(face, within as u32 % size, within as u32 / size)
         });
@@ -430,16 +429,15 @@ impl CubeMap {
 
     /// This map, then each next level half its size, each texel the average of the four it
     /// covers, down to faces of one texel.
-    fn chain(self) -> Vec<Arc<CubeMap>> {
-        let mut chain = vec![Arc::new(self)];
-        while chain.last().is_some_and(|level| level.size > 1) {
-            let level = Arc::clone(chain.last().expect("the chain is not empty"));
+    fn chain(self) -> Vec<CubeMap> {
+        let mut chain = vec![self];
+        while let Some(level) = chain.last().filter(|level| level.size > 1) {
             let size = level.size / 2;
-            let halved = CubeMap::from_fn(size, move |face, x, y| {
+            let halved = CubeMap::from_fn(size, |face, x, y| {
                 let at = |dx, dy| level.texel(face, 2 * x + dx, 2 * y + dy);
                 (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4.0
             });
-            chain.push(Arc::new(halved));
+            chain.push(halved);
         }
         chain
     }
@@ -474,7 +472,7 @@ impl CubeMap {
 
 /// The radiance along `direction` at the level of detail `lod` of `chain`, blended between the two
 /// nearest levels.
-fn sample_chain(chain: &[Arc<CubeMap>], direction: Vec3, lod: f32) -> Vec3 {
+fn sample_chain(chain: &[CubeMap], direction: Vec3, lod: f32) -> Vec3 {
     let lod = lod.clamp(0.0, (chain.len() - 1) as f32);
     let lower = lod.floor() as usize;
     let upper = (lower + 1).min(chain.len() - 1);
@@ -492,7 +490,7 @@ fn sample_chain(chain: &[Arc<CubeMap>], direction: Vec3, lod: f32) -> Vec3 {
 pub(crate) static BRDF_TABLE: LazyLock<Vec<f32>> = LazyLock::new(|| {
     let size = BRDF_TABLE_SIZE;
     let last = (size - 1) as f32;
-    computed_in_parallel((size * size) as usize, move |index| {
+    computed_in_parallel((size * size) as usize, |index| {
         let (i, j) = (index as u32 % size, index as u32 / size);
         let n_dot_v = (i as f32 / last).max(SMALLEST_N_DOT_V);
         let (a, b) = brdf_scale_and_bias(n_dot_v, j as f32 / last, BRDF_TABLE_SAMPLES);
@@ -507,13 +505,10 @@ pub(crate) static BRDF_TABLE: LazyLock<Vec<f32>> = LazyLock::new(|| {
 /// and by the calling thread (`slime_tasks::map`), in contiguous runs of values, several for each
 /// thread, so that the threads share work that costs more in some places than in others: whatever
 /// thread computes a value, it is the same.
-fn computed_in_parallel<T: Send + 'static>(
-    count: usize,
-    value: impl Fn(usize) -> T + Send + Sync + 'static,
-) -> Vec<T> {
+fn computed_in_parallel<T: Send>(count: usize, value: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let runs = (4 * (slime_tasks::threads() + 1)).clamp(1, count.max(1));
     let run = count.div_ceil(runs).max(1);
-    slime_tasks::map(Priority::Frame, count.div_ceil(run), move |index| {
+    slime_tasks::map(Priority::Frame, 0..count.div_ceil(run), |index| {
         (index * run..((index + 1) * run).min(count))
             .map(&value)
             .collect::<Vec<T>>()

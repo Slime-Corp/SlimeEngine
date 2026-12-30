@@ -8,9 +8,9 @@ a frame waits for ([ADR-0107](../../docs/adr/0107-the-execution-model.md)).
 Partial. One pool of threads, started by the first task, as many as the machine's logical cores but
 one, at least one; tasks of two priorities, *frame* and *background*, a free thread taking a frame
 task first, background tasks never holding every thread of a pool of two or more; items computed in
-parallel, the calling thread taking its share. No dependencies between tasks, no loops split for the
-caller, no work stealing: Stage 7's job system grows them from this pool when a measurement asks for
-them.
+parallel, borrowed from the caller if need be, the calling thread taking its share. No dependencies
+between tasks, no work stealing: Stage 7's job system grows them from this pool when a measurement asks
+for them.
 
 ## Role
 
@@ -32,13 +32,22 @@ slime_tasks::run(Priority::Background, || {
 });
 // The items of a computation that this frame waits for, in order, the calling thread taking its
 // share: here, sixteen squares.
-let squares = slime_tasks::map(Priority::Frame, 16, |index| index * index);
+let squares = slime_tasks::map(Priority::Frame, 0..16, |index| index * index);
 assert_eq!(squares[15], 225);
+// An array changed in place, a block of it at a time.
+let mut heights = vec![1.0; 1000];
+slime_tasks::map(Priority::Frame, heights.chunks_mut(256), |block| {
+    for height in block {
+        *height *= 0.5;
+    }
+});
+assert!(heights.iter().all(|&height| height == 0.5));
 ```
 
 - `run(priority, task)` queues a task, which a free thread runs once.
-- `map(priority, count, item)` computes `item(i)` for each `i` on the pool and on the calling
-  thread, and gives them in order; it finishes when called from a task too.
+- `map(priority, items, work)` computes `work(item)` for each item on the pool and on the calling
+  thread, and gives the results in order. Both may borrow from the caller. It finishes when called from a
+  task too.
 - `threads()` says how many threads the pool has.
 - `Priority`: `Frame` or `Background`.
 
@@ -47,6 +56,11 @@ The documentation of each item holds its contracts.
 ## Dependencies
 
 None: the standard library alone, at the bottom of the workspace, so that every crate can use it.
+
+## `unsafe` code
+
+In `src/shared.rs` alone, whose documentation gives the rule that makes it sound: the compiler cannot
+follow what a caller lends to other threads. `scripts/check.sh miri` runs the crate's tests under Miri.
 
 ## Must not
 
