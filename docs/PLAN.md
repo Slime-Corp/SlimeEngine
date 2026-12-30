@@ -29,7 +29,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 Two tracks side by side, a session each:
 
-- The editor and its tools: [O3](plan/o3.md), the development channel in a windowed run, tested.
+- The editor and its tools: [O3](plan/o3.md), the development channel in a windowed run, tested, taken on the branch `o3-windowed-channel`.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [M7.4](plan/m7.4.md), `games/open-world`, in plain blocks first; [M7.2b2](plan/m7.2b2.md), the same bits
