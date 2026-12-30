@@ -920,7 +920,7 @@ What the street of [`games/open-world`](../games/open-world/README.md) costs and
 
 - **By night, it takes about 21 ms of the RX 9070 XT at 3840 × 2160, about 9 by day** (the wood and the town around it counted, 2026-12-30), where 240 images a second leave 4. Its lamps are near one another, so that each pixel is lit by most of the sixteen lights drawn; the vertices
   of what is far are all drawn. Followed at [M7.4b](plan/m7.4.md), which sets the place's budgets, then at Stage 9a.
-- **It is past four of the five budgets of *Hunna Wood*'s zone** ([the bar](quality-bar.md)): 9.1 million triangles for 1, 2,560 pieces placed for 800, 57 spot lights for 6, and 656 MiB cooked for 320; its textures, about 130 MiB, are within. Every triangle has corners
+- **It is past four of the five budgets of *Hunna Wood*'s zone** ([the bar](quality-bar.md)): 9.1 million triangles for 1, 2,560 pieces placed for 800, 57 spot lights for 6, and 656 MiB cooked for 320; its textures, 146 MiB, are within. Every triangle has corners
   of its own, as it is flat, and no piece has a lighter version for far away. Followed at M7.4b.
 - **Of its 66 lamps, sixteen light at once,** the nearest: one that comes among them, or leaves, shows as one walks. Followed at Stage 9a, whose method takes many lights.
 - **Fine things shimmer as one walks:** leaves, wires, lines on the ground seen at a slant. Nothing smooths what moves from an image to the next, and textures are read without anisotropic filtering. Followed at Stage 9a.

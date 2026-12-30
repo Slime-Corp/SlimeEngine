@@ -39,10 +39,10 @@ def lay(add, block, s, low):
         """What lies on the ground, as the ground leans."""
         add(piece, x, z, deg, y, slope=slope(x, z), **more)
 
-    def sunk(piece, x, z, wide, deg=0, y=0):
+    def sunk(piece, x, z, wide):
         """What stands upright on a slope, deep enough that none of its foot, `wide` across, hangs above it."""
         foot = [(x + wide * math.cos(t) / 2, z + wide * math.sin(t) / 2) for t in (math.tau * k / 16 for k in range(16))]
-        add(piece, x, z, deg, y + min(0.0, min(ground.at(*p) for p in foot) - ground.at(x, z)))
+        add(piece, x, z, 0, min(0.0, min(ground.at(*p) for p in foot) - ground.at(x, z)))
 
     path = lambda p: nearest_path(*p)[0]
     creek = lambda p: from_creek(*p)[0]
