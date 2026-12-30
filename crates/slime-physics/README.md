@@ -1,0 +1,91 @@
+# slime-physics
+
+The engine's own physics: bodies that fall, strike, slide and pile, a step at a time, to the same bits on every system.
+
+## Status
+
+Begun. Boxes alone, moved by forces or never moving, on one thread. What comes, in five steps, is in
+[its milestones](../../docs/plan/m7.5a.md): other shapes and questions to the world, thin walls that nothing passes, joints, every core. No
+game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak meanwhile is in [the debt](../../docs/debt.md#physics).
+
+## Role
+
+- Moves the bodies of a *world* by its pull, by what they strike and by what holds them, among *walls*, which nothing moves.
+- Copies a world whole, puts it back, and runs on from there to the same bits.
+- Knows neither the game's world of entities, nor the renderer, nor a file: a server and a test run it.
+
+## Entry points
+
+```rust
+use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
+use slime_math::{DVec3, Quat, Vec3};
+
+// A floor whose top is at the height 0, and a crate dropped from two metres above it.
+let floor = Wall {
+    position: DVec3::new(0.0, -0.5, 0.0),
+    rotation: Quat::IDENTITY,
+    half_size: Vec3::new(50.0, 0.5, 50.0),
+    surface: Surface::default(),
+};
+let walls = Walls::new([floor]).map_err(|(_, refused)| refused)?;
+let mut world = World::new(Settings::default())?;
+let dropped = Body { position: DVec3::new(0.0, 2.5, 0.0), ..Body::default() };
+let id = world.add(dropped)?;
+for _ in 0..30 {
+    world.step(&walls);
+}
+// A copy, put back: the world runs on again to the same bits.
+let copy = world.snapshot();
+let mut run = || {
+    world.restore(&copy);
+    for _ in 0..90 {
+        world.step(&walls);
+    }
+    world.hash()
+};
+assert_eq!(run(), run());
+let height = world.body(id).unwrap().position.y;
+assert!((height - 0.5).abs() < 0.001);
+# Ok::<(), slime_physics::Refused>(())
+```
+
+- `World`: `add`, `remove`, `set` and `body` its bodies; `step` among some walls; `snapshot`, `restore` and `hash`.
+- `Walls`: built once, given to each step, of one world or of several.
+- `Refused`: why a body, a wall or a setting was not taken. The bounds of each are in its documentation.
+
+The documentation of each item holds its contracts.
+
+## How a step goes
+
+`src/step.rs` runs it, in this order. Each part is a file whose first lines say its method and where it comes from.
+
+1. `near.rs`: which boxes are near each other. A body has a *range*, larger than itself, and is looked for again only once it leaves it;
+   `bounds.rs` holds the tree of boxes that this asks.
+2. `collide.rs`: where two boxes touch, up to four points, each found again from one step to the next.
+3. `colours.rs`: which contacts share no body, eight of which are then solved at once, in the registers of `wide.rs`.
+4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once.
+5. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.
+
+`state.rs` holds all that the next step depends on, and is what a copy takes; `Scratch`, in `step.rs`, holds the rest, which each step
+makes again. [The rules](../../docs/rules/engine/physics.md) that a change must keep say why.
+
+## How it is judged
+
+- `tests/calculated.rs`: what calculation gives exactly, a fall, a bounce, a slope, a blow, a spin.
+- `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
+- `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
+- `tests/copies.rs`: a world put back as it was.
+- `tests/bounds.rs`: what is refused, and the worst that is taken.
+- `tests/golden.rs`: hashes kept, the same on every system, in debug and in release.
+
+The long ones run in a release build alone: `cargo test --release -p slime-physics`.
+
+## Dependencies
+
+`slime-math` alone, whose functions give the same bits everywhere.
+
+## Must not
+
+- Read in a step what another left in its scratch, or anything but the state and the walls: a world put back would run on otherwise.
+- Follow the order of a tree, of a thread or of a hash map: contacts are taken in the order of their bodies' slots.
+- Call the system's functions of mathematics, or hold `unsafe` code.

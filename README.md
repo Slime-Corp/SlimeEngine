@@ -157,7 +157,7 @@ trim-paths = "object"
 The main gaps. [`docs/ROADMAP.md`](docs/ROADMAP.md) says which stage brings what; the smaller gaps
 are in [`docs/debt.md`](docs/debt.md).
 
-- No audio, physics or animation.
+- No audio or animation. Physics [has begun](crates/slime-physics/README.md), boxes alone, and no game uses it.
 - Screen readers read the examples' interfaces; games leave them out until Stage 7, runtime systems.
 - The editor is not finished: [`docs/ROADMAP.md`](docs/ROADMAP.md#stage-6c--the-editor--07) lists
   what Stage 6c still brings, the inspector among it.
