@@ -3066,9 +3066,13 @@ dependencies = [
  "slime-gfx",
  "slime-look",
  "slime-math",
+ "slime-platform",
+ "slime-presentation",
  "slime-reflect",
  "slime-render",
  "slime-world",
+ "slime-world-render",
+ "tracing",
  "uwui",
 ]
 
