@@ -546,7 +546,7 @@ script's comments say what each step checks, and why.
 |---|---|
 | `lint` | what reads the code without running it: formatting; clippy for Linux and for Windows; rustdoc; `cargo deny`; who may depend on whom; the commit of uwui; the documents. It needs the network |
 | `headless` | the build, the tests, and every run that needs neither a compositor nor the sample game's zone: the sample cooked twice to the same bytes, the game built for shipping |
-| `windowed` | the examples, agents' sessions and the windowed lifecycle test, in headless Yuna compositors |
+| `windowed` | the examples, agents' sessions, the windowed lifecycle test and that of the development channel in a window, in headless Yuna compositors |
 | `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
 | `gles` | the engine's drawing of uwui on wgpu's OpenGL ES backend |
 | `miri` | the `unsafe` code of `slime-tasks` and `slime-math` under Miri, Rust's interpreter that finds undefined behaviour. The part enters a shell of its own, `nix develop .#miri`, which holds the nightly Rust that Miri needs |
