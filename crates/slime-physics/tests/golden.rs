@@ -2,6 +2,9 @@
 //!
 //! One that changes says that worlds no longer do what they did, to the last bit: games that replay or compare what they kept see it. When
 //! the change is meant, the test prints the hashes to keep.
+//!
+//! Each world has two: that of its whole state, then that of where its bodies are and how they move, worked out here. The first alone changes
+//! when a state holds something more, and the second then says that the bodies still do the same.
 #![allow(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 mod common;
@@ -62,15 +65,35 @@ fn worlds() -> [(&'static str, World); 3] {
     [("falling", falling), ("piled", piled), ("alone", alone)]
 }
 
-const GOLDEN: [(&str, u64); 3] = [
-    ("falling", 0x2813_fd06_dff3_0b44),
-    ("piled", 0x1ad4_acc8_46db_fe97),
-    ("alone", 0x4d01_5493_0b4e_5080),
+/// The hash of where the bodies of a world are and of how they move (FNV-1a, by whole numbers of 64 bits).
+fn motion(world: &World) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for (_, body) in world.bodies() {
+        let places = [body.position, body.linear_velocity].map(|place| place.to_array());
+        let turns = [
+            body.rotation.to_array().to_vec(),
+            body.angular_velocity.to_array().to_vec(),
+        ];
+        let places = places.into_iter().flatten().map(f64::to_bits);
+        let turns = turns.into_iter().flatten();
+        for bits in places.chain(turns.map(|number| u64::from(number.to_bits()))) {
+            hash = (hash ^ bits).wrapping_mul(0x0000_0100_0000_01b3);
+            hash ^= hash >> 32;
+        }
+    }
+    hash
+}
+
+const GOLDEN: [(&str, u64, u64); 3] = [
+    ("falling", 0x2813_fd06_dff3_0b44, 0x73a6_3bdd_7e16_1a74),
+    ("piled", 0x1ad4_acc8_46db_fe97, 0x3cd6_c36d_8bf0_6037),
+    ("alone", 0x4d01_5493_0b4e_5080, 0xc97e_a248_4887_3ee9),
 ];
 
 #[test]
 fn worlds_run_to_the_bits_kept_here() {
-    let found = worlds().map(|(name, world)| (name, world.hash()));
-    let lines = found.map(|(name, hash)| format!("    (\"{name}\", {hash:#x}),\n"));
+    let found = worlds().map(|(name, world)| (name, world.hash(), motion(&world)));
+    let lines =
+        found.map(|(name, hash, motion)| format!("    (\"{name}\", {hash:#x}, {motion:#x}),\n"));
     assert_eq!(found, GOLDEN, "the hashes are now:\n{}", lines.concat());
 }
