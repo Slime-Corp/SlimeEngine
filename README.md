@@ -97,6 +97,8 @@ slime-reflect = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6
 slime-render = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0" }
 slime-world = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0" }
 slime-world-render = { git = "https://github.com/Slime-Corp/SlimeEngine", tag = "v0.6.0" }
+# On `main` and from 0.7 on: the engine's presentation of a world, shown from the game's camera.
+# slime-presentation = { git = "https://github.com/Slime-Corp/SlimeEngine", branch = "main" }
 # A game's interface (`Presentation::ui`), drawn through the renderer's canvas in 0.6. On `main` and
 # from 0.7 on, these two lines go: `slime-app` gives both crates again, as `slime_app::uwui` and
 # `slime_app::uwui_render`, and draws with its `InterfaceRenderer`. A game that named uwui itself

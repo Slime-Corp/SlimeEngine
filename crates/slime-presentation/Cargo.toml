@@ -1,0 +1,28 @@
+[package]
+name = "slime-presentation"
+description = "SlimeEngine's presentation of a world: its views, loads, lost GPU, changed files and tools, to which a game adds its camera and what it draws of its own."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slime-app.workspace = true
+# The cooked data that the world's meshes come from, and what tells that it changed.
+slime-assets.workspace = true
+slime-gfx.workspace = true
+# The window's events, which the game receives.
+slime-platform.workspace = true
+slime-render.workspace = true
+slime-world.workspace = true
+slime-world-render.workspace = true
+tracing.workspace = true
+
+# The tests draw the examples' sample, cooked.
+[dev-dependencies]
+slime-cook.workspace = true
+slime-math.workspace = true

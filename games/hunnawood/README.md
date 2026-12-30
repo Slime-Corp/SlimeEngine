@@ -236,7 +236,7 @@ identity.
 | `main.rs` | The program: the command line, the world built before the window opens, a new run or the save resumed, and the rules and the screen run with `slime_app::run` |
 | `lib.rs` | The library: its modules, and the two parts that a host runs |
 | `simulation.rs` | The rules as a simulation (`slime_app::Simulation`): the hero walked at each fixed step as the actions ask, where the player looks kept from its input, rest, restart, saving with F5 and when the game stops, never after a panic, loading with F9, Escape, and with `--watch` the run carried into the scenes that changed; a save resumed from its file, or set aside |
-| `screen.rs` | What the player sees as a presentation (`slime_app::Presentation`): the view made when the window opens and again with a new GPU device, with its settings, which a tool reads and changes, the camera, game time held until the zone is drawn, the dev overlay, in a build with the `development` feature, and its keys, F3 and F4, and with `--watch` the cooked data and the shaders loaded again |
+| `screen.rs` | What the player sees, completing the engine's presentation of a world (`slime_presentation::Show`, [its rules](../../docs/rules/engine/presentation.md)): the hero's view and its camera, the hero's meshes loaded before the first frame, both skies made ahead, and the dev overlay, in a build with the `development` feature, with its keys, F3 and F4 |
 | `assets.rs` | Where the cooked data is, and the IDs of the zone's scene file and the hero, from their metadata files |
 | `saves.rs` | The save: where its file is, held by one copy of the game at a time, what it holds and how it is read and written, and a run resumed from it once it is checked; a run carried into the scenes that changed on disk, or started again when the zone's layout changed |
 | `rules.rs` | The rules, as functions over the world and without the GPU: the hero's movement, its heading, and its collisions, as a circle on the ground against the colliders that are not hidden and the zone's edge; the key, the door, the campfire and the time of day |
@@ -244,7 +244,7 @@ identity.
 | `zone.rs` | The zone spawned in the world from its scene file, and the game's components that its nodes carry; where its colliders stand on the ground, boxes turned about the vertical and cylinders, the size of its ground, where the hero starts and the places of the key, the door and the campfire, read from the world; the tests of the cooked zone |
 | `controls.rs` | What the player can do, as named actions, the table that says which key does each (`slime_app::Controls`), and the movement that the actions ask for |
 | `camera.rs` | The camera behind the hero along where the player looks, coming nearer when a collider would stand between them |
-| `view.rs` | What the player sees: the renderer, the asset cache (`slime_render::AssetCache`), which loads the hero's meshes before the first frame and the rest in the background, and a frame builder for each time of day (`slime_world_render::FrameBuilder`): by day, the overcast sky, the zone's sun behind its clouds; by night, a dark sky around the moon's disc, the zone's moon showing in the sky; the fire that flickers, its light in the frame and its materials, and the key that pulses at night, their materials found by name in the cooked data and changed at each frame (`Material::set_values`); each frame built from the world when the screen extracts, and drawn without it |
+| `light.rs` | How the zone is lit: by day, the overcast sky, the zone's sun behind its clouds; by night, a dark sky around the moon's disc, the zone's moon showing in the sky; the exposures; the fire that flickers, its light in the frame and its materials, and the key that pulses at night, their materials found by name in the cooked data and changed at each frame (`Material::set_values`) |
 | `overlay.rs` | The dev overlay, in a build with the `development` feature (`slime_devui::Overlay`): what each frame costs, the settings of the view, and the speed of game time, with buttons that lose the GPU device and the window's surface on purpose, and the world panel, whose edits the screen sends to the host as commands, in time for the image of their frame; drawn through `slime-app`'s bridge, `slime_app::InterfaceRenderer` |
 
 The rules run at the engine's fixed step, 1/60 s of game time, so that a game plays the same on
@@ -252,12 +252,12 @@ every machine and at every speed; the world draws the hero between its last two 
 of a step that the frame comes after the last one (`GameTime::alpha`), so that it moves smoothly at
 any frame rate, and the camera turns on real time, at the frame's rate. A restart, made between two
 steps, is drawn at once. The rules need no GPU, so that their tests run anywhere, in worlds of their
-own. The screen holds game time until the zone is drawn, so that the hero does not walk where the
-player cannot see: a hold of its own (`Context::hold`), apart from the pause that the player and the
-tools set. Paused, its zone drawn and nothing loading, the screen sets its frames on demand
+own. The engine's presentation holds game time until the zone is drawn whole, so that the hero does
+not walk where the player cannot see: a hold of its own (`Context::hold`), apart from the pause that the player and the
+tools set. Paused, its zone drawn and nothing loading, it sets the frames on demand
 (`Context::set_on_demand`): it draws when a key, a tool, the camera turning or a new size of the
 window asks for a frame, and none of its threads wakes otherwise
-([ADR-0185](../../docs/adr/0185-rest-checked-in-ci.md)); with `--frames` or `--watch`, it keeps
+([ADR-0185](../../docs/adr/0185-rest-checked-in-ci.md)); with `--frames` or `--watch`, the game keeps
 its frames. Hidden, on Wayland under a compositor that sends no signal to a hidden window, or
 minimized on Windows, it draws nothing and game time stands still, paused or not, but for a frame
 that a tool asks for
@@ -267,8 +267,8 @@ colliders it overlaps, so that no step carries the hero through a thin collider 
 The hero's meshes load before the first frame, so that its first shadows, which change the shape of
 the frame, do not come in the middle of the zone's load
 ([ADR-0074](../../docs/adr/0074-uploading-textures-without-holding-up-frames.md)); meanwhile the zone
-starts loading and both skies are computed. Each time of day has its frame builder, which keeps the
-environment of its sky; the other time's is computed from a world that holds only that time's
+starts loading and both skies are computed. The engine keeps the
+environments of the last two skies; each is computed from a world that holds only its time's
 lights, so that resting by the campfire computes none.
 
 Of the workarounds that the first game, *Nightwatch*, found for what the engine did not give, the
@@ -413,9 +413,9 @@ door and reaches the terrace, and starts again from the same state; the save com
 resumed, from which the walk goes on to the terrace, and the fixture of 0.3, a save of an earlier
 version of the engine; a run changed (an oak removed, a lantern dimmed, the key hidden), saved and
 resumed, which saves again to the same bytes and goes on the same for 300 steps; a walk to the door
-without the key, which it stops; and the hero kept out of every collider. In `src/view.rs`: the
-campfire's light, which flickers, and the materials that glow; and the hero, asked for after the
-zone but at a higher priority, loaded before it. In `src/simulation.rs`: the fixture
+without the key, which it stops; and the hero kept out of every collider. In `src/light.rs`: the
+campfire's light, which flickers, and the materials that glow. In `src/screen.rs`: the hero, asked
+for after the zone but at a higher priority, loaded before it. In `src/simulation.rs`: the fixture
 of 0.3, set aside, which leaves no run to resume. They need the cooked zone, so `cargo test` leaves
 them out: `scripts/check.sh` fetches and cooks it, then runs them, and after the commands above,
 `cargo test -p hunnawood -- --ignored` does. Two more are measurements: what reading, resolving and

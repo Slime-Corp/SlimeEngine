@@ -68,6 +68,12 @@ pub struct Asked {
     pub speed: Option<f64>,
 }
 
+impl Default for DevOverlay {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DevOverlay {
     /// The overlay, its panels hidden.
     pub fn new() -> Self {

@@ -34,6 +34,7 @@ use slime_app::AppConfig;
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_files::HeldFile;
 use slime_platform::WindowConfig;
+use slime_presentation::{WorldOptions, WorldPresentation};
 use slime_world::SceneLibrary;
 
 const USAGE: &str = "usage: hunnawood [--assets <directory>] [--frames <count>] [--night] \
@@ -100,23 +101,21 @@ fn main() -> ExitCode {
             ..WindowConfig::default()
         }),
         controls: controls::table(),
-        // The game counts its frames itself: those that draw the zone.
-        // It goes on after a lost GPU device, with a new one (ADR-0075).
-        restore_lost_device: true,
         ..AppConfig::default()
     };
     // Each part follows the cooked data with `--watch`: the rules carry the run into the scenes
-    // that change, the screen loads again what it draws.
+    // that change, the presentation loads again what it draws.
     let watch = options
         .watch
         .then(|| (ManifestWatch::new(&cooked, Instant::now()), cooked.clone()));
     let mut rules = HunnaWood::new((world, game), layout, scenes, save_file, watch);
-    let mut screen = Screen::new(
-        cooked,
-        options.frame_limit,
-        options.lose_device_at,
-        options.watch,
-    );
+    let shown = WorldOptions {
+        watch: options.watch,
+        frame_limit: options.frame_limit,
+        lose_device_at: options.lose_device_at,
+        how_to_cook: assets::HOW_TO_COOK.to_owned(),
+    };
+    let mut screen = WorldPresentation::new(cooked, shown, Screen::default());
     match slime_app::run(&mut rules, &mut screen, &config) {
         Ok(()) => ExitCode::SUCCESS,
         // `run` has logged the error with its causes.

@@ -30,7 +30,7 @@ The crates concerned are `slime-cook`, `slime-assets`, `slime-render` and `slime
   new material, and sets them again. ([ADR-0076](../../adr/0076-hot-reload-of-cooked-data.md))
 - **The rest loads in the background:** what was drawn is drawn until the reload ends, then replaced at once, between two
   frames. ([ADR-0072](../../adr/0072-stage-4b-live-assets.md), [ADR-0084](../../adr/0084-what-the-world-draws.md))
-- **The presentation,** the part of a game that draws, looks for a change only once its scene is shown and no reload goes
+- **The [presentation](presentation.md),** the part of a game that draws, looks for a change only once its scene is shown and no reload goes
   on: a new reload would stop the one under way. ([ADR-0076](../../adr/0076-hot-reload-of-cooked-data.md))
 - **A reload that fails** keeps what the program had, and the log says why.
   ([ADR-0072](../../adr/0072-stage-4b-live-assets.md), [ADR-0089](../../adr/0089-scenes-and-prefabs.md))
@@ -62,7 +62,7 @@ The crates concerned are `slime-cook`, `slime-assets`, `slime-render` and `slime
 ## The renderer's shaders
 
 - **They are WGSL files embedded in the program,** beside the renderer's Rust code. With `--watch`, *Hunna Wood* and the
-  `scene` example read them from `crates/slime-render/src` while they run. Where that directory is not, as beside a shipped
+  examples `scene` and `world` read them from `crates/slime-render/src` while they run. Where that directory is not, as beside a shipped
   game, the program says so once and draws with the embedded ones.
   ([ADR-0077](../../adr/0077-hot-reload-of-shaders.md))
 - **All the pipelines are made again, or none:** a shader that does not compile, or does not fit its data, keeps the old

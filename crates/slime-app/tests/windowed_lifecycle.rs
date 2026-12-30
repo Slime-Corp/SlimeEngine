@@ -215,6 +215,18 @@ mod linux {
     }
 
     impl Presentation for Recorder {
+        fn restores_lost_device(&self) -> bool {
+            matches!(
+                self.scenario,
+                "device-restored"
+                    | "lost-again"
+                    | "lost-unrecorded"
+                    | "lost-in-gpu-restored"
+                    | "loss-returned-by-render"
+                    | "lost-soon-after-each-restore"
+            )
+        }
+
         fn ui(&mut self) -> Option<&mut uwui::tree::Ui> {
             self.ui.as_mut()
         }
@@ -463,11 +475,9 @@ mod linux {
             | "lost-unrecorded"
             | "lost-in-gpu-restored"
             | "loss-returned-by-render" => {
-                config.restore_lost_device = true;
                 config.frame_limit = Some(STOP_FRAME + 10);
             }
             "lost-soon-after-each-restore" => {
-                config.restore_lost_device = true;
                 config.frame_limit = Some(STOP_FRAME + 30);
             }
             "rests" => config.frame_limit = Some(REST_FRAME + 10),

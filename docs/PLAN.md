@@ -9,7 +9,7 @@ What is in progress, then what follows, in order. Each milestone to come has its
 [M7.5a](plan/m7.5a.md), the engine's physics: the pool's shared work borrows the caller's data since 2026-12-30. Its first milestone, M7.5a1, boxes that pile, is taken on the
 branch `m7.5a1-boxes-that-pile`.
 
-[K1](plan/k1.md), a presentation given by the engine, is taken since 2026-12-30 on the branch `k1-presentation`. The shape of what games are offered waits for the owner's choice.
+K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
@@ -24,7 +24,7 @@ Two tracks side by side, a session each:
 - The editor and its tools: [O1](plan/o1.md), the editor's state cut by owner; [O2](plan/o2.md), the development channel, a file for each family.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
-  2. Beside physics' first steps, what a game needs to receive it: [K1](plan/k1.md), a presentation given by the engine; [M7.4](plan/m7.4.md), `games/open-world` in *Hunna Wood*'s
+  2. Beside physics' first steps, what a game needs to receive it: [M7.4](plan/m7.4.md), `games/open-world` in *Hunna Wood*'s
      place; [M7.2b2](plan/m7.2b2.md), the same bits on every system.
   3. Then [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; [M7.6](plan/m7.6.md), the step; [M7.7](plan/m7.7.md), actions and gamepads; [M7.9](plan/m7.9.md),
      cameras; [M7.5b](plan/m7.5b.md), clips; [M7.5d](plan/m7.5d.md), the shader's three layers, a design session; [M7.10](plan/m7.10.md), animation; [M7.5c](plan/m7.5c.md), sound's

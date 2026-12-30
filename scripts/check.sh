@@ -586,6 +586,14 @@ if runs windowed; then
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example world -- --assets "$cooked/first" --frames 120 ||
         { cat "$runtime/yuna_check.log"; exit 1; }
+    # Once more, losing its GPU device: it must draw the whole world again with a new one, or it fails.
+    # And the example that shows a world in a few lines.
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 120 cargo run --locked --example world -- --assets "$cooked/first" --frames 20 --lose-device-at 10 ||
+        { cat "$runtime/yuna_check.log"; exit 1; }
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 120 cargo run --locked --example overlook -- "$cooked/first" 60 ||
+        { cat "$runtime/yuna_check.log"; exit 1; }
     # An agent's session through the MCP server captures each of its two views, the yard and the map
     # (ADR-0126), shows the map's normals, a setting of the view (ADR-0127), reads its reports
     # (ADR-0128) and picks an entity at a pixel (ADR-0130). The test needs a compositor, so it is
