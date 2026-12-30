@@ -38,6 +38,11 @@ const CONTACTS: usize = 32;
 /// How many bodies are worth one more thread: with fewer, the threads would wait for each other longer than they work.
 const BODIES_A_THREAD: usize = 64;
 
+/// On how many threads a step of so many bodies runs, `most` at most.
+fn threads_for(bodies: usize, most: usize) -> usize {
+    bodies.div_ceil(BODIES_A_THREAD).min(most).max(1)
+}
+
 /// What a step works out and no other reads: kept only so that its memory is.
 #[derive(Debug, Default)]
 pub(crate) struct Scratch {
@@ -94,8 +99,8 @@ enum Work {
 impl Scratch {
     /// Moves the bodies of `state` by one step, on so many threads at most.
     pub fn step(&mut self, state: &mut State, walls: &Walls, threads: usize) {
-        let worth = 1 + state.poses.len() / BODIES_A_THREAD;
-        slime_tasks::team(Priority::Frame, threads.min(worth), |team| {
+        let threads = threads_for(state.poses.len(), threads);
+        slime_tasks::team(Priority::Frame, threads, |team| {
             self.begin(team, state);
             self.search.update(team, state, walls, &self.axes);
             self.meet(team, state, walls);
@@ -623,4 +628,16 @@ fn spin_held(before: Quat, after: Quat, angular: Vec3, matter: &Matter, seconds:
     }
     let spin = before.as_dquat().inverse() * angular.as_dvec3();
     (after.as_dquat() * Turning::new(matter, spin, seconds).spin()).as_vec3()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_large_world_takes_every_thread_and_a_small_one_the_callers_alone() {
+        let threads = |bodies| threads_for(bodies, 8);
+        assert_eq!([0, 1, 64, 65, 2_000].map(threads), [1, 1, 1, 2, 8]);
+        assert_eq!(threads_for(2_000, 0), 1);
+    }
 }
