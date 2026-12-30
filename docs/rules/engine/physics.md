@@ -46,7 +46,7 @@ judges it, and what a game may ask. It is written in [five steps](../../plan/m7.
 - **A blow is given back at the speed foreseen for the whole contact,** never corner by corner, which would turn a crate that lands almost flat.
 
 - **A body turns by steps that keep its energy,** touched or not, and its momentum when nothing touches it (`Turning`, `src/step.rs`). Refused: one spin for the whole step, which threw long beams away. Checked by `tests/long.rs`.
-- **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor.
+- **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor, [nearly always](../../debt.md#physics).
 
 ## Not built yet
 

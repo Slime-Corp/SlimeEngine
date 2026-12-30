@@ -892,6 +892,10 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   and nothing holds a body that spins or slips past its edge; near a rim, the 2 mm by which two boxes may pass each other add to it. No test tries it. Followed at step 2.
 - **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
   that comes fast to a step of more than 2 mm is stopped by it before it is there. Followed at step 2.
+- **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
+  both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
+- **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
+  No game asks for it yet.
 - **Walls are built whole, and one changed makes every body look again for its neighbours** (`Search::update`, `src/near.rs`). A door that moves is not a wall yet, and pushes nothing. Followed at step 1, with shapes changed while running.
 - **The tree of the bodies is built whole as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves. Followed at step 1, on the figures of M7.5a2.
 - **A pile rocks as it is made, and what is heavy sinks in what is light.** Set down face on face, the top of ten crates sways by 2.5 to 4 mm in the first half-second and that of twenty by up to 17 mm; both then
