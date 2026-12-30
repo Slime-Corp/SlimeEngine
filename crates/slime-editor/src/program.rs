@@ -13,7 +13,7 @@ use slime_world::World;
 
 use crate::session::{DIRECTORY, Session};
 use crate::shared::Shared;
-use crate::window::Window;
+use crate::window::{Setup, Window};
 
 /// What a program of the editor gives [`run`]: a game's editor package, which knows the game's
 /// types (`docs/adr/0110-how-the-editor-runs-a-games-code.md`), or the engine's example.
@@ -222,18 +222,6 @@ pub fn run(program: &Program) -> ExitCode {
             .join(DIRECTORY)
             .join(format!("{}.recent", program.name))
     });
-    // One choice of keys for every program of the editor: a person's hands are the same.
-    shared.borrow_mut().keys =
-        slime_files::state_directory().map(|directory| directory.join(DIRECTORY).join("keys"));
-    // One file of speeds for every program, by level.
-    shared.borrow_mut().speeds =
-        slime_files::state_directory().map(|directory| directory.join(DIRECTORY).join("speeds"));
-    // A layout for each program, the project's.
-    shared.borrow_mut().layout = slime_files::state_directory().map(|directory| {
-        directory
-            .join(DIRECTORY)
-            .join(format!("{}.layout.kdl", program.name))
-    });
     let headless = options.headless;
     let frames = options.frames;
     let mut session = Session::new(program, options, shared.clone(), recent, journals());
@@ -251,11 +239,9 @@ pub fn run(program: &Program) -> ExitCode {
     let ran = if headless {
         slime_app::run_editor(&mut session, &mut (), &config)
     } else {
-        let mut state = shared.borrow_mut();
-        state.window = true;
-        state.dialogs = std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_none();
-        drop(state);
-        let mut window = Window::new(shared);
+        session.set_windowed(true);
+        let dialogs = std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_none();
+        let mut window = Window::new(shared, Setup::of(program, dialogs).kept());
         let ran = slime_app::run_editor(&mut session, &mut window, &config);
         // The window that panicked writes nothing of its state as it drops (ADR-0298).
         if matches!(ran, Err(slime_app::RunError::Panicked(_))) {

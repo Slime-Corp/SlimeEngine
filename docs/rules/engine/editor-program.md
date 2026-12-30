@@ -1,12 +1,12 @@
-# The editor: its program, its window and its operations
+# The editor: its program and its operations
 
-Concerns: `crates/slime-editor/src/program.rs`, `crates/slime-editor/src/session.rs`,
+Concerns: `crates/slime-editor/src/program.rs`, `crates/slime-editor/src/session.rs`, `crates/slime-editor/src/session`,
 `crates/slime-editor/src/window.rs`, `crates/slime-editor/src/window`, `crates/slime-editor/src/operation.rs`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 
-How the editor is built, how its window and agents reach the level, and what an action added to it must say. How a change is made
-and undone is on [the core's page](editor-core.md); what a user does in a level, on [its own](editor-level.md).
+How the editor is built, and what an action added to it must say. What its core and its window share is on [a page of its
+own](editor-state.md). How a change is made and undone is on [the core's page](editor-core.md); what a user does in a level, on [its own](editor-level.md).
 
 ## The program
 
@@ -24,17 +24,6 @@ and undone is on [the core's page](editor-core.md); what a user does in a level,
   editor. ([ADR-0110](../../adr/0110-how-the-editor-runs-a-games-code.md), [ADR-0134](../../adr/0134-the-editors-core.md))
 - **`slime-editor` names no type of a game.** It reaches a game's components through [reflection](reflection.md) alone, so that it
   serves every game. ([ADR-0110](../../adr/0110-how-the-editor-runs-a-games-code.md))
-
-## The window and the core
-
-- **The window reads the core in a value that they share,** which the core writes: what is selected, the history, the steps not
-  yet written to the level's files, Play's state. It is the one exception to the rule that [a presentation reads the world alone](simulation.md): this
-  state is never saved, replicated nor undone. ([ADR-0155](../../adr/0155-the-editors-design.md))
-- **The window changes nothing itself: it asks the core,** by typed requests (`Request`). One handler answers them and the tools',
-  so that a person and an agent act the same way; only [a page of the journal](editor-journal.md) is read apart. A failure is told
-  to the person in the window, to an agent in its answer. ([ADR-0155](../../adr/0155-the-editors-design.md),
-  [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md),
-  [ADR-0267](../../adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md))
 
 ## Operations
 

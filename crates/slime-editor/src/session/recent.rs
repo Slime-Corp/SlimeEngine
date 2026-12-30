@@ -2,13 +2,75 @@
 //! (`docs/adr/0156-the-editors-window-and-its-operations.md`): a file of the user's state
 //! directory, one whole path per line, the last opened first.
 
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::level::{MAX_FILE, as_line};
 
+/// The levels opened last, the last first, by their whole paths, and the file that keeps them. The
+/// core alone changes them; the window lists them.
+#[derive(Debug, Default)]
+pub(crate) struct Recent {
+    levels: Vec<PathBuf>,
+    /// None to keep no list past the run.
+    file: Option<PathBuf>,
+}
+
+impl Recent {
+    /// No level yet, those to come kept in `file`.
+    pub(super) fn kept_in(file: Option<PathBuf>) -> Self {
+        Self {
+            levels: Vec::new(),
+            file,
+        }
+    }
+
+    /// The levels, the last opened first.
+    pub(crate) fn levels(&self) -> &[PathBuf] {
+        &self.levels
+    }
+
+    /// Reads the file, if the list has one, and gives whether it does not exist yet, as at the
+    /// first run of a program.
+    pub(super) fn start(&mut self) -> bool {
+        let Some(file) = &self.file else {
+            return false;
+        };
+        let first = fs::symlink_metadata(file).is_err();
+        match read(file) {
+            Ok(levels) => self.levels = levels,
+            // Not written over: set aside, or left as it is.
+            Err(error) => match slime_files::set_aside(file, "unreadable") {
+                Ok(aside) => tracing::warn!(
+                    file = %file.display(), %error, aside = %aside.display(),
+                    "the recent levels cannot be read, and are set aside"
+                ),
+                Err(_) => {
+                    tracing::warn!(
+                        file = %file.display(), %error,
+                        "the recent levels cannot be read, and are not kept"
+                    );
+                    self.file = None;
+                }
+            },
+        }
+        first
+    }
+
+    /// Puts `whole`, a level just opened, first, and writes the list.
+    pub(super) fn opened(&mut self, whole: &Path) {
+        self.levels = opened(&self.levels, whole);
+        if let Some(file) = &self.file
+            && let Err(error) = write(file, &self.levels)
+        {
+            tracing::warn!(file = %file.display(), %error, "the recent levels cannot be written");
+        }
+    }
+}
+
 /// How many levels the list keeps.
-pub(crate) const KEPT: usize = 10;
+const KEPT: usize = 10;
 
 /// The levels that `file` lists; none when it does not exist. A line that is empty is passed over.
 ///
@@ -29,7 +91,7 @@ pub(crate) fn read(file: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 /// `levels` with `opened` first, once, and at most [`KEPT`] of them.
-pub(crate) fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
+fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
     std::iter::once(opened.to_owned())
         .chain(levels.iter().filter(|level| *level != opened).cloned())
         .take(KEPT)
@@ -42,7 +104,7 @@ pub(crate) fn opened(levels: &[PathBuf], opened: &Path) -> Vec<PathBuf> {
 /// # Errors
 ///
 /// When the directory cannot be made or the file written.
-pub(crate) fn write(file: &Path, levels: &[PathBuf]) -> io::Result<()> {
+fn write(file: &Path, levels: &[PathBuf]) -> io::Result<()> {
     let mut text = String::new();
     for level in levels {
         if let Some(level) = as_line(level) {
@@ -55,8 +117,6 @@ pub(crate) fn write(file: &Path, levels: &[PathBuf]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use super::*;
 
     #[test]

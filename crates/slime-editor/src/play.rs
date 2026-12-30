@@ -24,7 +24,7 @@ use slime_channel::{
 
 use crate::program::{Build, Played};
 
-mod output;
+pub(crate) mod output;
 mod sources;
 
 use output::{Log, lines_of};

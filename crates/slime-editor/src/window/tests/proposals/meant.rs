@@ -200,6 +200,6 @@ fn a_bar_at_rest_asks_for_no_frame() {
         yard.frame_at(at);
     }
     assert!(!yard.model.ui.needs_frame(TargetId::MAIN));
-    assert_eq!(yard.shared.borrow().draft_due, None);
+    assert_eq!(yard.shared.borrow().proposals.due(), None);
     assert!(!yard.model.viewports_drew(|_| true));
 }

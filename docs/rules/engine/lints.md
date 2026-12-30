@@ -30,7 +30,7 @@ may panic is written. What is an error and what is a panic is on [the page of er
 - **A file holds at most 1,000 lines, and a function 100, tests and benchmarks left out** (owner): past that, nobody reads it whole before changing it. `scripts/lengths.py`
   checks it on Rust code. Those longer when the check came are in `scripts/lengths.txt`, and may only shrink: what is new goes elsewhere. The script
   cannot tell a line raised or added in that list from one that follows what moved: the review looks at each.
-  [O1](../../plan/o1.md) cuts the editor's, [M7.6](../../plan/m7.6.md) the renderer's.
+  What builds the elements of the editor's window is cut by [its port onto uwui](following.md), the renderer by [M7.6](../../plan/m7.6.md).
 - **It bounds a size, not the quality of a cut.** A file is cut by responsibility, never in two halves that must be read together. Refused: a lower bound on
   the size of a file, or a count of fields, which push code around without making it clearer.
 

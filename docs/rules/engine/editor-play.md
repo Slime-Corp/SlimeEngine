@@ -1,11 +1,11 @@
 # Play: a game run, edited and built again from the editor
 
-Concerns: `crates/slime-editor/src/play.rs`, `crates/slime-editor/src/session.rs`
+Concerns: `crates/slime-editor/src/play.rs`, `crates/slime-editor/src/session/play.rs`
 
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
 How the editor starts a game on the level that it edits, what reaches that game while it runs, and what happens when its code
-changes. In `slime-editor` (`play.rs`, `session.rs`).
+changes. In `slime-editor` (`play.rs`, `session/play.rs`).
 
 ## The game's process
 

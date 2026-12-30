@@ -15,7 +15,8 @@ use uwui::tree::{Element, ElementId, Role, Ui};
 
 use crate::pane::Pane;
 use crate::proposal::{Draft, Side};
-use crate::shared::{Request, ShownProposal};
+use crate::session::ShownProposal;
+use crate::shared::Request;
 
 /// The bar's largest width, in logical pixels: a line of text that reads at a glance.
 pub(crate) const WIDTH: f32 = 640.0;

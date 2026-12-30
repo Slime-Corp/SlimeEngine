@@ -12,7 +12,7 @@ on the branch `m7.5a2-bodies-on-several-cores`.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
-[O1](plan/o1.md), the editor's state cut by owner, is taken since 2026-12-30 on the branch `o1-editor-state`.
+O1 is done since 2026-12-30: [each part of the editor's state has one owner](rules/engine/editor-state.md).
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
@@ -24,7 +24,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 Two tracks side by side, a session each:
 
-- The editor and its tools: [O1](plan/o1.md), the editor's state cut by owner; [O2](plan/o2.md), the development channel, a file for each family.
+- The editor and its tools: [O2](plan/o2.md), the development channel, a file for each family.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [M7.4](plan/m7.4.md), `games/open-world` in *Hunna Wood*'s
