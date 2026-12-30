@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
-# what they are. CI runs it unchanged, inside the Nix development shell, in five jobs side by side
+# what they are. CI runs it unchanged, inside the Nix development shell, in six jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
@@ -9,29 +9,30 @@
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
 # cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
 # `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
-# nothing else builds (ADR-0247). Without an argument, it runs the five parts, one after the other. What
-# checks uwui alone is in its own repository. `docs` checks the links
+# nothing else builds (ADR-0247), and `... scripts/check.sh miri`, the `unsafe` code of the crates that
+# Miri can run, in a shell of its own, which the script enters. Without an argument, it runs the six
+# parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 #
 # `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
 # the workspace is built. It ends by naming what it left out, and never says that a change is ready to
-# merge: that takes the five parts.
+# merge: that takes the six parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | docs | --fast) ;;
+    all | lint | headless | windowed | game | gles | miri | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|miri|docs]" >&2
         exit 2
         ;;
 esac
 # The Nix development shell sets this variable (flake.nix). Without the shell, the GPU tests and the
 # samples would fail only after minutes of other checks.
-[ "$part" = docs ] || : "${SLIME_LAVAPIPE_ICD:?run this script inside nix develop}"
+case "$part" in docs | miri) ;; *) : "${SLIME_LAVAPIPE_ICD:?run this script inside nix develop}" ;; esac
 # The checks render on lavapipe, which VK_DRIVER_FILES names: a choice of drivers that the user's
 # environment makes, as `VK_LOADER_DRIVERS_SELECT=*radeon*`, would hide it from the Vulkan loader.
 unset VK_LOADER_DRIVERS_SELECT VK_LOADER_DRIVERS_DISABLE
@@ -803,6 +804,21 @@ if runs gles; then
         cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
 fi
 
+if runs miri; then
+    step "The \`unsafe\` code of slime-tasks and slime-math under Miri, which finds undefined behaviour (docs/rules/engine/lints.md)"
+    # Miri needs a nightly Rust, which its own shell holds, so that nothing else is built with one. The
+    # pool's threads live as long as the process, which Miri would call a leak. Each seed is another
+    # order of the threads.
+    miri='
+        MIRIFLAGS="-Zmiri-ignore-leaks -Zmiri-many-seeds=0..32" cargo miri test --locked -p slime-tasks --lib
+        cargo miri test --locked -p slime-math --lib lanes'
+    if [ -n "${SLIME_MIRI:-}" ]; then
+        CARGO_TARGET_DIR=target/miri bash -euc "$miri"
+    else
+        CARGO_TARGET_DIR=target/miri nix develop --no-update-lock-file .#miri --command bash -euc "$miri"
+    fi
+fi
+
 if runs lint || [ "$part" = docs ] || [ "$part" = --fast ]; then
     step "Documentation links"
     # Tracked and new, non-ignored Markdown files. External links are not checked: they fail for
@@ -829,7 +845,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, game and gles run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, game, gles and miri run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac
