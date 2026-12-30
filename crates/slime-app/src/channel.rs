@@ -367,7 +367,7 @@ impl DevChannel {
                 Some(entity) => incoming.answer(picked(host.sim.world(), entity)),
                 // The presentation dropped it: no answer comes.
                 None if alone => incoming.answer(failed(
-                    "the game gave no answer: its GPU was lost, or its view or its world replaced",
+                    "the game gave no answer: its GPU was lost, or the view or the world went away",
                 )),
                 None => waiting.push((incoming, slot)),
             }
