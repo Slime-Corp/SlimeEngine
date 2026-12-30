@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use open_world_rules::{Door, Use};
+use open_world_rules::{Door, Opens, Use};
 use slime_math::{DVec3, Quat};
 use slime_world::Transform;
 
@@ -74,8 +74,13 @@ fn no_door_bars_the_way_once_open() {
     }
     let mut barring = Vec::new();
     for (door, held, hangs) in doors {
-        let ways = [held.swing, -held.swing];
-        for &turned in if held.one_way { &ways[..1] } else { &ways } {
+        let wide = held.swing.abs();
+        let ways: &[f32] = match held.opens {
+            Opens::Away => &[wide, -wide],
+            Opens::Positive => &[wide],
+            Opens::Negative => &[-wide],
+        };
+        for &turned in ways {
             let mut open = hangs;
             open.rotation = Quat::from_rotation_y(turned);
             world.insert(door, open);

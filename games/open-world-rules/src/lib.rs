@@ -14,5 +14,5 @@ pub use person::{Look, Person, look, person, step_to};
 pub use place::{PLACE, register, start};
 pub use simulation::{Notice, OpenWorld, notice};
 pub use station::{
-    Act, Cable, Door, Fuse, Hoist, ShownWhen, Station, Time, Use, station, within_reach,
+    Act, Cable, Door, Fuse, Hoist, Opens, ShownWhen, Station, Time, Use, station, within_reach,
 };

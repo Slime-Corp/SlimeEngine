@@ -1,7 +1,8 @@
 //! The game's saves: one file, `open-world/save.toml` in the user's data directory unless the
 //! program is given another. It holds what the run changed of a new run, and the version of the
 //! game that wrote it. It says nothing of the place it was made in: a run goes on in the place as an
-//! update left it, and a person whom a new wall stands on is pushed out of it at the next step.
+//! update left it, and a person whom a new wall stands on is pushed out of it at the next step, if there is room beside
+//! it.
 //!
 //! A save that cannot be resumed is set aside, never written over
 //! (`docs/rules/engine/save-files.md`).

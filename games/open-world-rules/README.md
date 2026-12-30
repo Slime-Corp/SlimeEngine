@@ -24,7 +24,7 @@ of its place, what a step of game time does, the player's orders and the saves.
 
 `tests/played.rs` plays the real place from its scene files, step by step, from a seed, and asks the world at each
 step. `tests/reached.rs` walks everywhere that a person can go, and refuses a door or a thing to use that is offered from
-none of these places.
+none of these places, a place from which no way leads back, and a door that bars the way once open.
 
 ```rust
 use open_world_rules::{OpenWorld, PLACE};

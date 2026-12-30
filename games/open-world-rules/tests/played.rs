@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use open_world_rules::actions::{FORWARD, LOOK, RIGHT, USE};
 use open_world_rules::{
-    Act, Bounds, Cable, Fuse, Hoist, OpenWorld, ShownWhen, Station, Time, Use, look,
+    Act, Bounds, Cable, Door, Fuse, Hoist, OpenWorld, ShownWhen, Station, Time, Use, look,
     obstacles_near, person, saves, station, within_reach,
 };
 use slime_math::{DVec2, DVec3, atan2};
@@ -333,7 +333,14 @@ fn the_power_comes_back_in_a_run_saved_and_resumed() {
 fn the_save_kept_is_resumed_and_its_run_finished() {
     let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/save.toml");
     let (mut host, mut rules) = place::started();
+    let open = |world: &World| world.query::<&Door>().filter(|(_, door)| door.open).count();
+    let open_before = open(host.world());
     host.load(&mut rules, &kept).expect("resumed");
+    let (body, _) = person(host.world()).expect("a person");
+    let stands = on_ground(host.world(), body);
+    let kept_at = DVec2::new(24.557_882_547_310_13, 15.961_951_533_932_664);
+    assert_eq!(stands, kept_at, "where the person was");
+    assert_eq!(open(host.world()), open_before + 2, "two doors left open");
     let (_, station) = one::<Station>(host.world());
     assert_eq!((station.fuse, station.power), (Fuse::InPanel, true));
     rules_hold(host.world());

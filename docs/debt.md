@@ -926,7 +926,9 @@ What the street of [`games/open-world`](../games/open-world/README.md) costs and
 - **Fine things shimmer as one walks:** leaves, wires, lines on the ground seen at a slant. Nothing smooths what moves from an image to the next, and textures are read without anisotropic filtering. Followed at Stage 9a.
 - **Three things stand in for light that the engine does not carry yet:** the ceilings glow a little; metals are half metal at most, as they would reflect a sky that is not there; and a bare lamp is one or more spots, as its light would cross walls. They leave at Stage 9a.
 - **The things of the place are named by their count** (`door in 3`, in `scene_files.py`), and a save finds them by these names: once one is added before others, a run saved earlier gives each its neighbour's state, a door open for another. Nothing worse, as what
-  moves the story, the fuse and the panel, is one of its kind. Followed at M7.4b, which places by hand.
+  moves the story, the fuse and the panel, is one of its kind, and the side to which a door opens is the place's, not the save's. Followed at M7.4b, which places by hand.
+- **A run saved where the place is changed since may hold its person:** they are pushed out of a new wall, but not from between several (`person.rs`). Seen from 12 places of the club, filled in M7.4a before anyone had the game; any later change of
+  the place can do the same. The nearest place with room, found as the run is resumed, would settle it. Followed at M7.4b.
 - **The ground ends behind the buildings at a limit that stops the person and that nothing shows** (`Bounds`). A fence or a bank would say why. Followed at M7.4c.
 - **The scripts that make it are long and terse** (`games/open-world/place`, 19,000 lines): a piece is a run of measures under short names. Only its pieces' looks were judged. No check runs them: a piece built again is judged by eye.
 - **The editor draws the place's day, night, lamps on and lamps off at once,** as it does not know what `ShownWhen` hides; it says so by two suns. It also opens on all that is drawn, the town beyond too, where the street is a speck. Followed at [M6c.7](plan/m6c.7.md).

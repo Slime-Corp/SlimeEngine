@@ -160,7 +160,7 @@ class Scene:
         a = math.radians(opened)
         turned = (
             f'[entities.@.changed.hinge."open_world::Door"]\nopen = true\nturned = {n(a)}\nswing = {n(a)}\n'
-            + ("one_way = true\n" if one_way else "")
+            + (f'opens = "{"Positive" if a > 0 else "Negative"}"\n' if one_way else "")
             + "\n"
             if opened
             else ""
@@ -239,7 +239,7 @@ def piece_scenes():
         w = style(name, WIDE) or 0.86
         s = Scene(name + ".scene", "A door: its hinge turns, its leaf hangs from it.")
         s.raw(
-            f'[entities.hinge.components.Transform]\ntranslation = {v(-w / 2, 0, 0)}\n\n[entities.hinge.components]\nDriven = ["Transform"]\n"open_world::Door" = {{ open = false, turned = 0.0, swing = 1.5, one_way = false }}\n'
+            f'[entities.hinge.components.Transform]\ntranslation = {v(-w / 2, 0, 0)}\n\n[entities.hinge.components]\nDriven = ["Transform"]\n"open_world::Door" = {{ open = false, turned = 0.0, swing = 1.5, opens = "Away" }}\n'
         )
         s.put(
             name + "_leaf",

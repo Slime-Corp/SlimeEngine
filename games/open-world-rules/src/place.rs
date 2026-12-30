@@ -84,7 +84,7 @@ mod tests {
     use slime_world::testing::every_leaf_is_set_and_read_back;
 
     use super::*;
-    use crate::station::{Fuse, Time};
+    use crate::station::{Fuse, Opens, Time};
 
     #[test]
     fn every_part_of_every_component_is_edited_through_its_path() {
@@ -132,7 +132,7 @@ mod tests {
                 open: false,
                 turned: 0.5,
                 swing: 1.6,
-                one_way: false,
+                opens: Opens::Negative,
             },
         );
         every_leaf_is_set_and_read_back::<Door>(&mut world, entity);

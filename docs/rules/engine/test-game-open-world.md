@@ -16,7 +16,7 @@ What the first test game is, and when it takes over. [How its art is made](test-
 - **A test plays the real place, step by step, from a seed, and asks the world after each step** (`tests/played.rs`): a game that reaches its end may have broken its rules on the way. The same inputs give the
   same bits.
 - **Another test walks everywhere** (`tests/reached.rs`): each door, and each thing that is used, is offered from a place that a person reaches on foot; every place leads back, or a run saved there would be lost; and
-  no door, once open, bars the way. One that would on one side opens to the other alone (`Door::one_way`).
+  no door, once open, bars the way. One that would on one side opens to the other alone (`Door::opens`).
 - **A run goes on in a place that changed since its save.** Refused: *Hunna Wood*'s way, which sets such a save aside; while the place is being made, every change would end every run.
 - **Each piece is a file of its own, which a scene file places.** One made again takes its file and keeps its asset ID, so that nothing is placed again. Refused: the place in one mesh, which
   [the editor](../../plan/m6c.7.md) could not arrange.
