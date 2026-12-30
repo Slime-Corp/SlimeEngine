@@ -14,6 +14,10 @@ use slime_world::{Entity, Meshes, Transform, World};
 
 mod picker;
 
+/// How many skies' environments a [`FrameBuilder`] keeps at most, 1 MiB of the GPU's memory each: the
+/// one drawn, and the one that a game goes back to.
+pub const ENVIRONMENTS: usize = 2;
+
 pub use picker::{Hit, Picker};
 
 /// Builds, at each frame, what the renderer draws of a world: the instances of the meshes its
@@ -41,8 +45,8 @@ pub use picker::{Hit, Picker};
 ///   left out, with a warning that names its entity when it is first left out.
 /// - An entity that holds [`Hidden`](slime_world::Hidden), or one of whose ancestors does
 ///   ([`World::is_hidden`]), is not drawn, nor is its light.
-/// - The sky the game gives ([`FrameBuilder::new`]) is drawn around the first directional light
-///   drawn that shows in the sky (`in_sky`), as its sun: that light is given once, to the sky and
+/// - The sky the game gives ([`FrameBuilder::new`], [`FrameBuilder::set_sky`]) is drawn around the
+///   first directional light drawn that shows in the sky (`in_sky`), as its sun: that light is given once, to the sky and
 ///   first to the lights, so that its shadows are the ones drawn when it casts any. When several
 ///   show in the sky, the first in the world's order, which destroying entities can change, is the
 ///   sun, and a warning is logged.
@@ -63,12 +67,15 @@ pub use picker::{Hit, Picker};
 /// its ancestors that did, which the world reads at once but between two steps after a change of
 /// parent or a teleport, when it walks the entity's ancestors ([`World::interpolated_transform`]). Making the sky's environment again costs what
 /// [`Environment::new`] does, tens of milliseconds: a sun that moves at every frame
-/// makes it again at every frame.
+/// makes it again at every frame. The builder keeps the last [`ENVIRONMENTS`] that it made, so that a
+/// game that goes from one sky to another and back, as from day to night, makes each once; it makes
+/// one ahead of the frame that draws it when told to ([`FrameBuilder::prepare_sky`]).
 pub struct FrameBuilder {
     /// The sky the game gives, without its sun.
     sky: Option<Sky>,
-    /// The environment made last, with the sky, its sun included, that it was made from.
-    environment: Option<(Sky, Environment)>,
+    /// The environments made last, each with the sky, its sun included, that it was made from: the
+    /// last drawn at the end, [`ENVIRONMENTS`] at most.
+    environments: Vec<(Sky, Environment)>,
     /// Whether the warning of several suns was logged, since the world last had one at most.
     warned: bool,
     /// The entities whose lights the frame built last left out: each is said when it is first
@@ -137,7 +144,7 @@ impl FrameBuilder {
     pub fn new(sky: Option<Sky>) -> Self {
         Self {
             sky,
-            environment: None,
+            environments: Vec::new(),
             warned: false,
             left_out: HashSet::new(),
             hidden: HashSet::new(),
@@ -153,10 +160,70 @@ impl FrameBuilder {
         self.hidden = hidden;
     }
 
-    /// Drops the sky's environment, a GPU object, which the next frame makes again: what a game does
+    /// Draws the world around `sky` from the next frame on, as [`FrameBuilder::new`] says.
+    pub fn set_sky(&mut self, sky: Option<Sky>) {
+        self.sky = sky;
+    }
+
+    /// Makes the environment of `sky` around the sun that `world` gives it now, if the builder does
+    /// not hold it: a frame of a world with the same sun, drawn around `sky` later
+    /// ([`FrameBuilder::set_sky`]), then waits for none. `world` may hold lights alone.
+    ///
+    /// # Errors
+    ///
+    /// As [`Environment::new`].
+    pub fn prepare_sky(&mut self, gpu: &Gpu, world: &World, sky: Sky) -> Result<(), RenderError> {
+        let (mut lights, mut left_out) = (Vec::new(), Vec::new());
+        let (sun, _) = world_lights(world, 1.0, &self.hidden, &mut lights, &mut left_out);
+        self.environment(gpu, sky, sun).map(drop)
+    }
+
+    /// The environment of `sky` around `sun`, made if the builder does not hold it, in the place of
+    /// the one drawn the longest ago once it holds [`ENVIRONMENTS`].
+    fn environment(
+        &mut self,
+        gpu: &Gpu,
+        sky: Sky,
+        sun: Option<DirectionalLight>,
+    ) -> Result<Environment, RenderError> {
+        // The sky reads its sun's direction, color and illuminance only: a sun whose shadows
+        // change, as a game that fits them to its camera at each frame does, keeps the sky.
+        let sun = sun.map(|sun| DirectionalLight {
+            casts_shadows: false,
+            shadow_distance: DirectionalLight::default().shadow_distance,
+            ..sun
+        });
+        let wanted = Sky { sun, ..sky };
+        let held = self
+            .environments
+            .iter()
+            .position(|(made, _)| *made == wanted);
+        let last = match held {
+            Some(index) => self.environments.remove(index),
+            None => (wanted, Environment::new(gpu, &wanted)?),
+        };
+        if self.environments.len() == ENVIRONMENTS {
+            self.environments.remove(0);
+        }
+        let environment = last.1.clone();
+        self.environments.push(last);
+        Ok(environment)
+    }
+
+    /// Gives the meshes that the builder holds `priority` from now on; those that the world names
+    /// later are asked for at [`Priority::Now`]. A program that made its cache again after a lost
+    /// device puts them after what it asks for itself, which its first frame draws, then gives them
+    /// `Now` again.
+    pub fn set_priority(&self, priority: Priority) {
+        for handle in self.handles.values() {
+            handle.set_priority(priority);
+        }
+    }
+
+    /// Drops the skies' environments, GPU objects, which the next frame makes again: what a game does
     /// when its device is lost, with its asset cache and its renderer.
     pub fn release(&mut self) {
-        self.environment = None;
+        self.environments.clear();
     }
 
     /// Builds what the renderer draws of `world` at `fraction` of the time from the last fixed step
@@ -255,30 +322,14 @@ impl FrameBuilder {
         }
         self.warned = suns > 1;
 
-        match self.sky {
-            None => self.environment = None,
-            Some(sky) => {
-                // The sky reads its sun's direction, color and illuminance only: a sun whose shadows
-                // change, as a game that fits them to its camera at each frame does, keeps the sky.
-                let sun = sun.map(|sun| DirectionalLight {
-                    casts_shadows: false,
-                    shadow_distance: DirectionalLight::default().shadow_distance,
-                    ..sun
-                });
-                let wanted = Sky { sun, ..sky };
-                if self.environment.as_ref().map(|(made, _)| *made) != Some(wanted) {
-                    let environment = Environment::new(gpu, &wanted)?;
-                    self.environment = Some((wanted, environment));
-                }
-            }
-        }
+        let environment = match self.sky {
+            None => None,
+            Some(sky) => Some(self.environment(gpu, sky, sun)?),
+        };
         Ok(Frame {
             instances,
             lights,
-            environment: self
-                .environment
-                .as_ref()
-                .map(|(_, environment)| environment.clone()),
+            environment,
             loading,
             errors,
             sun: sun.is_some(),
@@ -455,6 +506,36 @@ mod tests {
         assert_eq!(sun.map(|sun| sun.illuminance), Some(3.0));
         assert_eq!(lights.len(), 3);
         assert!(matches!(lights[0].1, Light::Directional(light) if light.illuminance == 3.0));
+    }
+
+    /// From day to night and back, each sky is made once; a third takes the place of the one drawn the
+    /// longest ago.
+    #[test]
+    fn the_last_two_skies_are_kept() {
+        let gpu = Gpu::new().expect("a GPU adapter must be available");
+        let sky = |nits: f32| Sky {
+            zenith: LinearColor::rgb(nits, nits, nits),
+            horizon: LinearColor::rgb(nits, nits, nits),
+            ground: LinearColor::rgb(nits, nits, nits),
+            sun: None,
+        };
+        let mut builder = FrameBuilder::new(None);
+        let held = |builder: &FrameBuilder| -> Vec<f32> {
+            let skies = builder.environments.iter();
+            skies.map(|(sky, _)| sky.zenith.r).collect()
+        };
+        for nits in [1.0, 2.0] {
+            builder
+                .prepare_sky(&gpu, &World::new(), sky(nits))
+                .expect("the sky is made");
+        }
+        assert_eq!(held(&builder), [1.0, 2.0]);
+        builder.environment(&gpu, sky(1.0), None).expect("held");
+        assert_eq!(held(&builder), [2.0, 1.0], "the last drawn is last");
+        builder.environment(&gpu, sky(3.0), None).expect("made");
+        assert_eq!(held(&builder), [1.0, 3.0]);
+        builder.release();
+        assert_eq!(held(&builder), []);
     }
 
     /// A light of an entity that an editor hid is left out as `Hidden` leaves it out

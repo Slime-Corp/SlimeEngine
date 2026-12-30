@@ -1278,6 +1278,7 @@ dependencies = [
  "slime-gfx",
  "slime-math",
  "slime-platform",
+ "slime-presentation",
  "slime-reflect",
  "slime-render",
  "slime-serialize",
@@ -3113,6 +3114,7 @@ dependencies = [
  "slime-look",
  "slime-math",
  "slime-platform",
+ "slime-presentation",
  "slime-reflect",
  "slime-render",
  "slime-world",
@@ -3181,6 +3183,23 @@ dependencies = [
  "tracing",
  "uwui-types",
  "winit",
+]
+
+[[package]]
+name = "slime-presentation"
+version = "0.6.0"
+dependencies = [
+ "slime-app",
+ "slime-assets",
+ "slime-color",
+ "slime-cook",
+ "slime-gfx",
+ "slime-math",
+ "slime-platform",
+ "slime-render",
+ "slime-world",
+ "slime-world-render",
+ "tracing",
 ]
 
 [[package]]

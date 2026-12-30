@@ -52,6 +52,10 @@ pub struct Gpu {
     /// another thread submits while it waits for the GPU, as threads that load a scene do
     /// (ADR-0074).
     pub(crate) submissions: Arc<RwLock<()>>,
+    /// Counts the clones of this `Gpu`, which each hold one: nothing else does, where wgpu's
+    /// callbacks hold `loss` too. What replaces a lost device asks it that none is left
+    /// ([`Lost::of`]).
+    pub(crate) clones: Arc<()>,
 }
 
 /// The identity of a GPU device, which no other device that the process opens has, and which each
@@ -134,9 +138,32 @@ impl Lost {
                 ),
             });
         }
+        let kept = gpu.other_clones();
+        if kept > 0 {
+            tracing::error!(
+                kept,
+                "clones of the lost GPU device are still held as a new one opens: on Direct3D 12, \
+                 it cannot open on the same GPU; the program drops them, its loads and its threads \
+                 included, when it is told of the loss"
+            );
+        }
         Ok(Self {
             software: gpu.software,
             adapter_name: gpu.adapter_name.clone(),
+        })
+    }
+
+    /// Whether the adapter that `info` describes may replace the lost one: a CPU one replaces no
+    /// hardware one, whose program would draw several times slower without anyone choosing it.
+    fn accepts(&self, info: &wgpu::AdapterInfo) -> Result<(), GfxError> {
+        if info.device_type != wgpu::DeviceType::Cpu || self.software {
+            return Ok(());
+        }
+        Err(GfxError::CannotRestore {
+            reason: format!(
+                "the only adapter left, {}, renders on the CPU, where the lost device was {}",
+                info.name, self.adapter_name
+            ),
         })
     }
 }
@@ -204,8 +231,8 @@ impl Gpu {
     /// process, and would offer only another adapter. Every object must then be created again with
     /// the new device; using one of the lost device's with it panics. A program that draws into a
     /// window replaces its device with [`Surface::restore`](crate::Surface::restore) instead, which
-    /// opens one that can draw into the window. Applications built on `slime-app` choose with
-    /// `AppConfig` whether the run does it for them (ADR-0075).
+    /// opens one that can draw into the window. Applications built on `slime-app` say
+    /// whether the run does it for them (`Presentation::restores_lost_device`, ADR-0075).
     ///
     /// # Errors
     ///
@@ -221,6 +248,11 @@ impl Gpu {
         let instance = self.instance.clone();
         let lost = Lost::of(self)?;
         Self::open(&instance, None, Some(&lost)).map(|(gpu, _adapter)| gpu)
+    }
+
+    /// How many other clones of this `Gpu` live.
+    fn other_clones(&self) -> usize {
+        Arc::strong_count(&self.clones) - 1
     }
 
     /// Loses the device on purpose, as a driver reset would: every object it created can no longer
@@ -251,17 +283,7 @@ impl Gpu {
         .map_err(|error| GfxError::NoAdapter(Box::new(error)))?;
         let info = adapter.get_info();
         let software = info.device_type == wgpu::DeviceType::Cpu;
-        if let Some(lost) = lost
-            && software
-            && !lost.software
-        {
-            return Err(GfxError::CannotRestore {
-                reason: format!(
-                    "the only adapter left, {}, renders on the CPU, where the lost device was {}",
-                    info.name, lost.adapter_name
-                ),
-            });
-        }
+        lost.map_or(Ok(()), |lost| lost.accepts(&info))?;
         tracing::info!(
             name = %info.name,
             api = ?info.backend,
@@ -340,6 +362,7 @@ impl Gpu {
             software,
             loss,
             submissions: Arc::default(),
+            clones: Arc::default(),
         };
         Ok((gpu, adapter))
     }
@@ -967,6 +990,18 @@ mod tests {
         } else {
             assert!(restored.is_ok(), "{restored:?}");
         }
+    }
+
+    /// What a replaced device's restore says of the program, which should have let it go.
+    #[test]
+    fn a_clone_still_held_is_counted_and_a_dropped_one_is_not() {
+        let gpu =
+            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        assert_eq!(gpu.other_clones(), 0, "nothing of the engine's own counts");
+        let kept = gpu.clone();
+        assert_eq!(gpu.other_clones(), 1);
+        drop(kept);
+        assert_eq!(gpu.other_clones(), 0);
     }
 
     #[test]

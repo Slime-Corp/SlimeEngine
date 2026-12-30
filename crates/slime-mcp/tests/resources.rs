@@ -615,7 +615,7 @@ fn main() {
         let started = run.tool("start_game", json!({ "command": command }));
         run.pid = rest::pid(&started, &game);
         run.cursor = None;
-        run.wait_for("the zone is drawn", SETTLE);
+        run.wait_for("the world is drawn whole", SETTLE);
         std::thread::sleep(GAME_LOADS);
         memory(run.pid).print("the game on its zone, running");
         if let Some(sensor) = &options.power {

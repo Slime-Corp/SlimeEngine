@@ -17,8 +17,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use slime_app::{
-    AppError, Context, Host, HostConfig, InterfaceImage, InterfaceRenderer, PickAnswer,
-    Presentation, Reflected, ShownView,
+    AppError, Context, Host, HostConfig, InterfaceRenderer, PickAnswer, Presentation, Reflected,
+    ShownView,
 };
 use slime_channel::Author;
 use slime_devui::WorldPanel;
@@ -32,7 +32,7 @@ use uwui::Rect;
 use uwui::action::{Action, ActionKind, FieldValue, Origin, SurfaceInput};
 use uwui::color::Color;
 use uwui::declaration::{Call, Value};
-use uwui::display::{BoxPrimitive, DisplayList, ImageKey};
+use uwui::display::{BoxPrimitive, DisplayList};
 use uwui::dock::{Dock, Target};
 use uwui::host::{ReadId, TargetId, TargetSize};
 use uwui::preferences::Preferences;
@@ -2445,7 +2445,7 @@ impl Offscreen {
                 &self.gpu,
                 self.model.ui.fonts(),
                 &self.display,
-                |key| viewport_image(viewports, key),
+                |key| viewport::shown(viewports, key),
                 &self.target,
             )
             .map(drop)
@@ -3131,7 +3131,7 @@ impl Presentation for Window {
             gpu,
             model.ui.fonts(),
             display,
-            |key| viewport_image(viewports, key),
+            |key| viewport::shown(viewports, key),
             target,
         ) {
             ctx.exit_with_error(error);
@@ -3215,6 +3215,10 @@ impl Presentation for Window {
         Ok(())
     }
 
+    fn restores_lost_device(&self) -> bool {
+        true
+    }
+
     fn gpu_lost(&mut self, _ctx: &mut Context) {
         // Every GPU object goes; the viewports are made again once the device is. The pickings of
         // the lost device go with it, a tool's told that no answer came.
@@ -3230,16 +3234,6 @@ impl Presentation for Window {
         }
         Ok(())
     }
-}
-
-/// The image of the viewport whose key in the display list is `key`, if one has it.
-fn viewport_image(viewports: &[Viewport], key: ImageKey) -> Option<InterfaceImage<'_>> {
-    viewports
-        .iter()
-        .enumerate()
-        .find(|&(pane, _)| viewport::image_key(pane) == key)
-        .and_then(|(_, viewport)| viewport.image())
-        .map(InterfaceImage::Target)
 }
 
 #[cfg(test)]

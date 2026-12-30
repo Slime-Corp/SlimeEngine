@@ -58,13 +58,13 @@ pub(crate) fn run_windowed(
     let frames = Frames::new(config, &host);
     let ui_waker = host.sim.control().waker().task_waker();
     let mut driver = WindowedDriver {
+        restore_lost_device: presentation.restores_lost_device(),
         rules,
         presentation,
         host,
         frames,
         surface: None,
         present_mode: config.present_mode,
-        restore_lost_device: config.restore_lost_device,
         restores: Budget::default(),
         frame_period: Duration::from_secs(1) / config.max_frame_rate,
         last_frame: now,
@@ -103,7 +103,7 @@ struct WindowedDriver<'a, 'r, P> {
     /// The window's surface; the GPU that draws into it is in the host's context.
     surface: Option<Surface>,
     present_mode: PresentMode,
-    /// Whether a lost device is replaced (`AppConfig::restore_lost_device`); cleared when the run
+    /// Whether a lost device is replaced (`Presentation::restores_lost_device`); cleared when the run
     /// gives up replacing it.
     restore_lost_device: bool,
     /// When the run opened the devices that replaced lost ones, within `RESTORE_WINDOW`.
@@ -499,7 +499,7 @@ impl<P: Presentation> WindowedDriver<'_, '_, P> {
         self.held(now)
     }
 
-    /// When the GPU device is lost and the game chose to replace it, lets the presentation drop its
+    /// When the GPU device is lost and the presentation goes on with a new one, lets the presentation drop its
     /// objects of the lost device (`Presentation::gpu_lost`), releases the run's own, opens a new
     /// device for the window and lets the presentation create its objects again
     /// (`Presentation::gpu_restored`), between frames. Does nothing when the run is stopping

@@ -7,8 +7,8 @@
 //! its rules and its saves, and the two parts that a host runs
 //! (`docs/adr/0121-a-game-as-a-simulation-and-a-presentation.md`): its rules as a simulation,
 //! [`HunnaWood`], which changes the world on game time from the player's actions, without a GPU or
-//! a window; and what the player sees as a presentation, [`Screen`], which reads the world and
-//! never writes it.
+//! a window; and what the player sees, [`Screen`], which completes the engine's presentation of a
+//! world, reads the world and never writes it.
 //!
 //! W, A, S and D move (Z, Q, S and D on a French keyboard), the left and right arrows turn where
 //! the player looks, E rests by the campfire, which turns the day to night and back, R starts
@@ -19,12 +19,12 @@
 //! and out.
 
 mod camera;
+mod light;
 #[cfg(feature = "development")]
 mod overlay;
-mod view;
 
 // How the game lights its zone by day, which its editor lights it with too.
-pub use view::{BLOOM, DAY_EXPOSURE, OVERCAST};
+pub use light::{BLOOM, DAY_EXPOSURE, OVERCAST};
 
 pub mod assets;
 pub mod controls;

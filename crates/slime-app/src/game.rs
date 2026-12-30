@@ -212,9 +212,18 @@ pub trait Presentation {
         Err(format!("the game does not pick in its view `{view}`"))
     }
 
+    /// Whether the presentation goes on with a new GPU device when the run loses its own (ADR-0075):
+    /// the run then opens one, between [`gpu_lost`](Self::gpu_lost) and
+    /// [`gpu_restored`](Self::gpu_restored), which drop and create the presentation's GPU objects,
+    /// rather than stop. Asked once, as the run starts. The default does not: a presentation that
+    /// does not create its objects again stops cleanly, with
+    /// [`GfxError::DeviceLost`](slime_gfx::GfxError::DeviceLost).
+    fn restores_lost_device(&self) -> bool {
+        false
+    }
+
     /// Called between frames when the GPU device was lost and the run is about to open a new one,
-    /// as a game asks with
-    /// [`AppConfig::restore_lost_device`](crate::AppConfig::restore_lost_device): the presentation
+    /// if the presentation [goes on with one](Self::restores_lost_device): the presentation
     /// drops every GPU object it made with the lost device, which [`Context::gpu`] still is, and
     /// every clone of that `Gpu`, its loads in progress included, whatever their state. The run
     /// then releases its own and opens the new device, which Direct3D 12 does only once nothing

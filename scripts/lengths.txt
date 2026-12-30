@@ -26,11 +26,10 @@
 141 crates/slime-editor/src/session.rs follow_play
 151 crates/slime-editor/src/session.rs open
 158 crates/slime-editor/src/session.rs run_operation
-3244 crates/slime-editor/src/window.rs
+3238 crates/slime-editor/src/window.rs
 153 crates/slime-editor/src/window.rs open_menu
 147 crates/slime-editor/src/window.rs prepare_viewports
 147 crates/slime-editor/src/window.rs run_window_operations
-105 crates/slime-gfx/src/gpu.rs open
 112 crates/slime-gfx/src/pipeline.rs create_render_pipeline
 135 crates/slime-gfx/src/texture.rs stage_texture
 143 crates/slime-mcp/src/describe.rs describe
@@ -51,7 +50,6 @@
 116 crates/slime-serialize/src/document.rs fields
 196 crates/slime-serialize/src/document.rs value
 125 crates/slime-serialize/src/document.rs value
-110 crates/slime-world-render/src/lib.rs build
 1119 crates/slime-world/src/command.rs
 157 crates/slime-world/src/command.rs apply
 175 crates/slime-world/src/command.rs read_with
@@ -80,5 +78,3 @@
 120 examples/interface.rs build
 107 examples/scene.rs build_overlay
 107 examples/scene.rs extract
-1153 examples/world.rs
-114 examples/world.rs extract

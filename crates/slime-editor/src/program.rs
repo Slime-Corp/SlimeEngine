@@ -246,7 +246,6 @@ pub fn run(program: &Program) -> ExitCode {
             width: 1280,
             height: 800,
         }),
-        restore_lost_device: true,
         ..AppConfig::default()
     };
     let ran = if headless {

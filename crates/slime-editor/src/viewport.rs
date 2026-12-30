@@ -10,6 +10,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use slime_app::InterfaceImage;
 use slime_assets::{AssetId, CookedAssets};
 use slime_color::LinearColor;
 use slime_gfx::{AddressMode, Filter, Gpu, RenderTarget, SamplerDescriptor, TextureFormat};
@@ -33,6 +34,12 @@ use crate::program::Lighting;
 /// display list, which its surface shows.
 pub(crate) fn image_key(pane: usize) -> ImageKey {
     ImageKey(1 + pane as u64)
+}
+
+/// The image of the one of `viewports` whose key in the display list is `key`, if one has it.
+pub(crate) fn shown(viewports: &[Viewport], key: ImageKey) -> Option<InterfaceImage<'_>> {
+    let pane = (0..viewports.len()).find(|&pane| image_key(pane) == key)?;
+    viewports[pane].image().map(InterfaceImage::Target)
 }
 
 /// The name by which tools capture the viewport of the pane `pane`, from 0, change its settings and

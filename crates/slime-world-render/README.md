@@ -23,7 +23,8 @@ world places (`docs/adr/0130-picking.md`).
   environment around the directional light that shows in the sky, given once to the sky and to
   the lights.
 - Keeps no world and no mesh on the GPU: the world keeps what is drawn, the cache its GPU objects.
-  It keeps the sky's environment, which it makes again when the sky or its sun changes, and the
+  It keeps the environments of the last two skies, of which it makes one when a sky or its sun is new to
+  it, or ahead when told (`FrameBuilder::prepare_sky`), and the
   handles of the meshes the world names, which hold nothing of the GPU's; given a cache that did not
   issue them, as one made again without the requests of a lost device's, it asks that cache again.
 - Numbers each instance with its entity, for picking by the GPU, and picks by the CPU: its `Picker`
@@ -67,7 +68,7 @@ fn draw(
   whose `scene(near)` is the renderer's `Scene`, its lights the nearest to a point that the game
   gives first when they are more than the renderer draws, with how many meshes still load and each
   mesh that failed since the last frame, with why.
-- `FrameBuilder::release` drops the environment when the device is lost.
+- `FrameBuilder::release` drops the environments when the device is lost.
 - `FrameBuilder::set_hidden` and `Picker::set_hidden` leave entities out of the frames, and out of
   the casts and the boxes, besides those that `Hidden` hides: the editor's, which its user hid
   (`docs/adr/0169-the-eye-and-the-lock.md`).
@@ -96,6 +97,6 @@ The rustdoc holds the contracts: what is drawn, and what building a frame costs.
 ## Must not
 
 - Keep a copy of a world's state between frames: the world is the source of truth. What it keeps,
-  the sky's environment, the handles of the meshes that the world names, the entities whose lights
+  the skies' environments, the handles of the meshes that the world names, the entities whose lights
   it warned of and the picker's meshes, holds none of the world's values.
 - Be a dependency of `slime-world` or `slime-render`: neither knows the other (ADR-0079).

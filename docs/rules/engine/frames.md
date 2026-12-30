@@ -34,7 +34,9 @@ Programs on uwui alone follow [uwui's page](https://github.com/Slime-Corp/uwui/b
   `Context::request_frame_at` for a given time, or a `Waker` from another thread.
   ([ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md), [ADR-0158](../../adr/0158-the-viewport.md))
 - **A game keeps its schedule, and rests by its own choice,** through `Context::set_on_demand`, as while it is paused.
-  The engine never decides it: what a paused game still moves in real time would freeze without a word.
+  The run never decides it: what a paused game still moves in real time would freeze without a word. The engine's
+  [presentation](presentation.md) rests a paused game by default, and a game that moves something then says so
+  (`Show::moves_while_paused`).
   ([ADR-0185](../../adr/0185-rest-checked-in-ci.md))
 - **The frame that ends a rest** represents the time since what asked for it, not the whole wait; else what moves in
   real time would jump. ([ADR-0185](../../adr/0185-rest-checked-in-ci.md))

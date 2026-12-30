@@ -123,7 +123,7 @@ for inputs in apart in-a-row; do
         --level "$work/yard.scene" --assets target/cooked/examples --journal "$work/yard.journal"
     scripts/compositor-input.py give "$inputs"
     finish "editor, $inputs"
-    start "game, $inputs" "the zone is drawn" "$game" --new --save "$work/run.save"
+    start "game, $inputs" "the world is drawn whole" "$game" --new --save "$work/run.save"
     scripts/compositor-input.py give "$inputs"
     finish "game, $inputs" --frame "$game_frame"
 done

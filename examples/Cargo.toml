@@ -27,6 +27,7 @@ slime-editor.workspace = true
 slime-gfx.workspace = true
 slime-math.workspace = true
 slime-platform.workspace = true
+slime-presentation.workspace = true
 # The component that the `interface` example's world counts its presses in (ADR-0143).
 slime-reflect.workspace = true
 slime-render.workspace = true
@@ -58,6 +59,10 @@ path = "offscreen.rs"
 [[example]]
 name = "scene"
 path = "scene.rs"
+
+[[example]]
+name = "overlook"
+path = "overlook.rs"
 
 [[example]]
 name = "world"

@@ -142,7 +142,7 @@ measure() {
         --command-name "$name, launched" --export-json "$work/$name.launch.json" "$1 --help"
     grep -m1 -o "GPU adapter name=[^=]*api" "$log" | sed 's/ api$//' || true
     # A run that quits after its first frame may end before its level is drawn whole.
-    summary "$log" "$work/$name.launch.json" "the first image is presented" "the zone is drawn"
+    summary "$log" "$work/$name.launch.json" "the first image is presented" "the world is drawn whole"
 }
 
 # Runs the editor named $1, whose command follows, until its log says that it drew its level
