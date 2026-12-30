@@ -3191,6 +3191,7 @@ version = "0.6.0"
 dependencies = [
  "slime-app",
  "slime-assets",
+ "slime-color",
  "slime-cook",
  "slime-gfx",
  "slime-math",

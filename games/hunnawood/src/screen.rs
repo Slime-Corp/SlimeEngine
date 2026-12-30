@@ -68,6 +68,7 @@ impl Show for Screen {
         stage: &mut Stage,
         restored: bool,
     ) -> Result<(), AppError> {
+        rules::hero_in(world).ok_or("the world has no hero")?;
         for night in [false, true] {
             stage.prepare_sky(&lights_at(world, night), sky(night))?;
         }

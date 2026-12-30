@@ -423,7 +423,8 @@ spawning the zone cost, and, on a GPU, what building a frame of the zone's world
 
 ## Dependencies
 
-The engine's crates only: `slime-app`, `slime-gfx`, `slime-platform`, `slime-render`;
+The engine's crates only: `slime-app`, `slime-gfx`, `slime-platform`, `slime-render`; `slime-presentation`, which
+shows its world;
 `slime-devui` for the dev overlay and its world panel, engine tooling, with the `development`
 feature, whose panel of statistics is built of the elements of `uwui`, given again by `slime-app`; `slime-assets`, which reads the cooked
 zone; `slime-color`, for the colors of its lights and skies; `slime-files`, which writes the save

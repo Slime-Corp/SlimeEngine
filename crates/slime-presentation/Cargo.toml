@@ -24,5 +24,6 @@ tracing.workspace = true
 
 # The tests draw the examples' sample, cooked.
 [dev-dependencies]
+slime-color.workspace = true
 slime-cook.workspace = true
 slime-math.workspace = true

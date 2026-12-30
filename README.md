@@ -73,7 +73,7 @@ cargo run --quiet -p slime-mcp  # the MCP server through which an agent drives a
 ```
 
 Each CI run on GitHub also publishes the `hello`, `headless`, `window`, `offscreen`, `interface`,
-`widgets`, `scene` and `world` examples and the `hunnawood` game built for Windows, to try without a
+`widgets`, `scene`, `overlook` and `world` examples and the `hunnawood` game built for Windows, to try without a
 toolchain; the GitHub release of each version since 0.1 carries what that version had.
 
 The tests run on your own GPU; CI runs them on drivers that render on the CPU, lavapipe on Linux and

@@ -122,8 +122,8 @@ pub trait Show {
         Ok(())
     }
 
-    /// Called with the answer of a picking that the game asked for ([`Stage::pick_at`]), a frame or
-    /// more later: the entity drawn there, if one is.
+    /// Called with the answer of a picking that the game asked for ([`Stage::pick_at`], which says when
+    /// none comes), a frame or more later: the entity drawn there, if one is.
     fn picked(&mut self, entity: Option<Entity>) {
         let _ = entity;
     }

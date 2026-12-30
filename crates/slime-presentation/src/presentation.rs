@@ -21,12 +21,13 @@ pub struct WorldOptions {
     /// (`docs/rules/engine/hot-reload.md`). The game's rules follow the scenes that change
     /// themselves.
     pub watch: bool,
-    /// The number of frames that draw the world whole after which the run stops, for the checks that
-    /// run a program for a while; the run fails if none did.
+    /// The number of frames after which the run stops, counted from the first that draws the world
+    /// whole ([`Stage::whole`]), for the checks that run a program for a while; the run fails if none
+    /// did.
     /// [`AppConfig::frame_limit`](slime_app::AppConfig::frame_limit) counts every frame.
     pub frame_limit: Option<u64>,
-    /// The frame that draws the world whole after which the GPU device is lost on purpose, to check
-    /// that the program goes on with a new one.
+    /// The frame, counted as those of `frame_limit`, after which the GPU device is lost on purpose, to
+    /// check that the program goes on with a new one.
     pub lose_device_at: Option<u64>,
     /// How to make the cooked data, told to the user when the world cannot be loaded.
     pub how_to_cook: String,
@@ -36,8 +37,9 @@ pub struct WorldOptions {
 /// its rules ([`slime_app::run`]) and completes with what it shows, a [`Show`]. It opens the views
 /// that the game's pictures name and loads what the world draws; holds game time until the world is
 /// drawn whole; goes on after a lost GPU device; draws again what changes on disk, when asked; draws
-/// nothing while the game is paused and nothing asks for a frame; and answers tools: the views, their
-/// settings, the reports `assets` and `views`, and what is drawn at a pixel.
+/// nothing while the game is paused and nothing asks for a frame, unless what the game shows moves
+/// then ([`Show::moves_while_paused`]); and answers tools: the views, their settings, the reports
+/// `assets` and `views`, and what is drawn at a pixel.
 pub struct WorldPresentation<S> {
     show: S,
     stage: Stage,
@@ -152,11 +154,13 @@ impl<S: Show> WorldPresentation<S> {
     fn after_frame(&mut self, ctx: &mut Context) {
         let whole = self.stage.whole();
         if let Some(loading) = &mut self.loading {
+            if whole && !loading.is_shown() {
+                ctx.hold(false);
+            }
             loading.drew(whole);
         }
         if whole {
             self.drawn += 1;
-            ctx.hold(false);
             if self.options.lose_device_at == Some(self.drawn)
                 && let Some(open) = self.stage.drawing()
             {

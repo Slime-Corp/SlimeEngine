@@ -58,7 +58,7 @@
 //! ```sh
 //! cargo run -p slime-cook -- cook examples/assets target/cooked/examples
 //! cargo run --example world
-//! cargo run --example world -- --frames 120      # closes after 120 frames that drew the whole world
+//! cargo run --example world -- --frames 120      # closes 120 frames after it drew the whole world
 //! cargo run --example world -- --headless --frames 600   # the world without a window, 600 frames
 //! cargo run --example world -- --watch           # draws again what changes in the cooked data
 //! ```
@@ -67,8 +67,8 @@
 //! `assets` beside the program if it holds a manifest, as where CI ships it, and
 //! `target/cooked/examples` otherwise.
 //!
-//! `--frames <count>` closes it after that many frames that drew the whole world, every mesh
-//! loaded, and the run fails if none did; with `--headless`, after that many frames.
+//! `--frames <count>` closes it after that many frames, counted from the first that drew the whole
+//! world, every mesh loaded, and the run fails if none did; with `--headless`, after that many frames.
 //!
 //! `--lose-device-at <frame>` loses the GPU device after that many of these frames, to see it go on.
 //!
@@ -76,10 +76,11 @@
 //! says how far it went. With a window or without, a run longer than one rise and fall of the ring
 //! fails if the ring did not float.
 //!
-//! With `--watch`, a change of the cooked data, as `slime-cook watch` makes it, is taken, with a
-//! window or without: the presentation loads again the meshes, materials and textures that changed,
-//! and the renderer's shaders as their files do, and a scene that changed, the lamp that the yard places among them,
-//! carries the run into the world spawned anew from it (`SceneLibrary::reload`, `World::carry`):
+//! With `--watch`, a change of the cooked data, as `slime-cook watch` makes it, is taken: in a
+//! window, the presentation loads again the meshes, materials and textures that changed, and the
+//! renderer's shaders as their files do; with a window or without, a scene that changed, the lamp
+//! that the yard places among them, carries the run into the world spawned anew from it
+//! (`SceneLibrary::reload`, `World::carry`):
 //! every lamp follows the lamp but where the yard overrides it. Scenes that changed but cannot be
 //! spawned are logged, and the run goes on as it was.
 

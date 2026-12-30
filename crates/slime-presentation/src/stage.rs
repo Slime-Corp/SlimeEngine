@@ -150,7 +150,8 @@ impl Stage {
     }
 
     /// Whether the world was drawn whole, every mesh that it names loaded or failed, since the run
-    /// started or a new GPU device opened.
+    /// started or a new GPU device opened: it stays so when the world names a mesh later, which shows
+    /// once loaded.
     pub fn whole(&self) -> bool {
         self.whole
     }
@@ -189,7 +190,8 @@ impl Stage {
 
     /// Asks which entity is drawn at pixel `(x, y)` of the window's image, in the last view drawn
     /// there: [`Show::picked`](crate::Show::picked) receives the answer. Outside every view, nothing
-    /// is asked, and nothing answered.
+    /// is asked, and nothing answered; nor is anything when the view is no longer drawn before the
+    /// answer comes, the GPU device is lost or another world takes the place of the one drawn.
     pub fn pick_at(&mut self, x: u32, y: u32) {
         let hit = self.scene_views().rev().find(|(_, at)| {
             (at.x..at.x + at.width).contains(&x) && (at.y..at.y + at.height).contains(&y)
@@ -243,17 +245,18 @@ impl Stage {
             self.hidden = Hidden::Wanted;
             self.builder.set_priority(Priority::Soon);
         }
-        let mut cache =
+        let cache =
             AssetCache::with_requests(&renderer, self.assets.clone(), requests.unwrap_or_default());
-        self.first = cache.request(gpu, first, Priority::Now).into_handles();
-        // The frame is not drawn: it asks for what the world draws.
-        let asked = self.builder.build(world, &mut cache, gpu, 1.0)?;
-        self.note_failures(asked.errors);
-        self.drawing = Some(Drawing {
+        // Kept before anything else can fail: this device lost too, its requests go to the next.
+        let open = self.drawing.insert(Drawing {
             gpu: gpu.clone(),
             renderer,
             cache,
         });
+        self.first = open.cache.request(gpu, first, Priority::Now).into_handles();
+        // The frame is not drawn: it asks for what the world draws.
+        let asked = self.builder.build(world, &mut open.cache, gpu, 1.0)?;
+        self.note_failures(asked.errors);
         Ok(())
     }
 
@@ -295,6 +298,11 @@ impl Stage {
         {
             self.failed = Some(error);
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_failed(&self) -> bool {
+        self.failed.is_some()
     }
 
     /// Whether what loads may still show the world.
@@ -638,6 +646,8 @@ impl Stage {
         }
         self.builder.release();
         self.hidden = Hidden::Nothing;
+        // A load that the loss failed misses no data; one that fails for its own reason fails again.
+        self.failed = None;
         if let Some(open) = self.drawing.take() {
             self.requests = Some(open.cache.into_requests());
         }

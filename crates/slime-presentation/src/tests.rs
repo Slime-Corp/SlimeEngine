@@ -9,9 +9,10 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use slime_assets::{AssetId, CookedAssets};
-use slime_gfx::{Gpu, Image, RenderTarget, TextureFormat};
+use slime_color::LinearColor;
+use slime_gfx::{GfxError, Gpu, Image, RenderTarget, TextureFormat};
 use slime_math::DVec3;
-use slime_render::{AntiAliasing, Camera, Viewport};
+use slime_render::{AntiAliasing, Camera, Sky, Viewport};
 use slime_world::{Entity, Hidden, Meshes, PersistentId, SceneLibrary, World};
 
 use crate::show::{Picture, Seen};
@@ -65,6 +66,13 @@ fn picture() -> Picture {
         ..Camera::default()
     });
     picture.exposure = std::f32::consts::PI / 100_000.0;
+    // An environment of the GPU's, which must not outlive its device.
+    picture.sky = Some(Sky {
+        zenith: LinearColor::WHITE,
+        horizon: LinearColor::WHITE,
+        ground: LinearColor::BLACK,
+        sun: None,
+    });
     picture
 }
 
@@ -174,16 +182,27 @@ fn a_lost_device_leaves_the_world_as_it_was_shown() {
     played.stage.settings_mut("main").anti_aliasing = AntiAliasing::Off;
     played.stage.settings_mut("map").shadows = false;
     let before = played.settle(&world);
+    // A picking that the lost device drew: it goes with it.
+    played.stage.pick_at(SIZE / 2, SIZE / 2);
+    played.frame(&world, picture());
 
     let mut played = played.lose();
     assert!(played.stage.drawing().is_none() && !played.stage.settled());
     assert!(played.stage.shown().is_empty(), "no view is drawn");
-    played.reopen(&world, Vec::new());
+    assert!(!played.stage.picking());
+    played.reopen(&world, meshes_of(&world, node(&world, "floor")));
     assert!(!played.stage.whole());
+    let handles = |stage: &Stage| stage.drawing().expect("open").cache().report().handles;
+    let [now, soon, _] = handles(&played.stage);
+    assert!(now > 0 && soon > 0, "the first meshes, then the rest");
+    // The new device lost before anything is shown: the next one still knows what was hidden.
+    let mut played = played.lose();
+    played.reopen(&world, Vec::new());
     played
         .stage
         .wait_for_first()
         .expect("nothing is waited for");
+    assert_eq!(handles(&played.stage)[1], 0, "all is urgent from now on");
     let after = played.settle(&world);
     assert!(before.pixels == after.pixels, "the same image");
     assert_eq!(
@@ -195,6 +214,35 @@ fn a_lost_device_leaves_the_world_as_it_was_shown() {
     for id in meshes_of(&world, ring) {
         assert!(cache.mesh(id).is_some(), "what is hidden is loaded again");
     }
+}
+
+/// A device lost while the world loads for the first time fails its loads: the run goes on with the
+/// next one, no data being missing.
+#[test]
+fn a_loss_during_the_first_load_does_not_stop_the_run() {
+    let world = yard();
+    let mut played = Played::open(sample(), &world, Vec::new());
+    assert!(!played.stage.whole(), "the world still loads");
+    played.gpu.lose();
+    let mut waited = 0;
+    while !played.stage.has_failed() {
+        assert!(waited < 10_000, "the loads fail with the device");
+        waited += 1;
+        std::thread::sleep(Duration::from_millis(1));
+        played.stage.poll();
+    }
+    let error = played.stage.check_loads().expect_err("the device is lost");
+    assert!(
+        matches!(
+            error.downcast_ref::<GfxError>(),
+            Some(GfxError::DeviceLost { .. })
+        ),
+        "the loss, which the run handles, not the data: {error}"
+    );
+    let mut played = played.lose();
+    played.reopen(&world, Vec::new());
+    played.stage.wait_for_first().expect("the loads start anew");
+    played.settle(&world);
 }
 
 /// Once shown, a world that names a mesh that cannot be loaded goes on without it; before, the run
@@ -233,6 +281,11 @@ fn a_missing_mesh_stops_the_run_only_before_the_world_is_shown() {
     world.insert(stray, slime_world::Transform::IDENTITY);
     world.insert(stray, meshes);
     world.update_transforms();
+    played.settle(&world);
+    // Nor does it stop the run when a new device loads the world again.
+    let mut played = played.lose();
+    played.reopen(&world, Vec::new());
+    played.stage.wait_for_first().expect("the world was shown");
     played.settle(&world);
 }
 
