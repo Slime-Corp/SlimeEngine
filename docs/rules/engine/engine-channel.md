@@ -1,6 +1,6 @@
 # The channel to a running game or editor
 
-Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`
+Concerns: `crates/slime-channel`, `crates/slime-app/src/channel.rs`, `crates/slime-app/src/channel`
 
 **A draft: [the ADRs rule](../README.md#pages-not-checked-yet), not this page.**
 

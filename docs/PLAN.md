@@ -17,6 +17,8 @@ K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentatio
 
 O1 is done since 2026-12-30: [each part of the editor's state has one owner](rules/engine/editor-state.md).
 
+O2 is done since 2026-12-30: [each family of an agent's requests is answered in a file of its own](rules/engine/engine-families.md#every-request).
+
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
 Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.
@@ -27,7 +29,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 Two tracks side by side, a session each:
 
-- The editor and its tools: [O2](plan/o2.md), the development channel, a file for each family.
+- The editor and its tools: [O3](plan/o3.md), the development channel in a windowed run, tested, taken on the branch `o3-windowed-channel`.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [M7.4](plan/m7.4.md), `games/open-world`, in plain blocks first; [M7.2b2](plan/m7.2b2.md), the same bits
