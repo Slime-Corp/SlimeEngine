@@ -6,7 +6,7 @@ of its place, what a step of game time does, the player's orders and the saves.
 ## Role
 
 - Registers the game's component types (`register`), which the game's scene files name `open_world::…`: the person,
-  the ground and what stands on it, doors, the station's state, what shows when, what is used and what for, the hoist.
+  the ground, its slopes and what stands on it, doors, the station's state, what shows when, what is used and what for, the hoist.
 - Runs as a simulation of [`slime-sim`](../../crates/slime-sim/README.md) (`OpenWorld`): the person walks, climbs steps, opens doors,
   uses what is within reach, and the hoist goes up and down, in steps of game time; between two steps, a run is started, saved,
   loaded, or carried into scenes that changed.

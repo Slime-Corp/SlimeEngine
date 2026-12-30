@@ -192,7 +192,7 @@ mod tests {
     use slime_math::{DVec3, Vec3};
 
     use super::*;
-    use crate::ground::{Bounds, Collider, Mound};
+    use crate::ground::{Bounds, Collider, Relief};
 
     const STEP: f32 = 1.0 / 60.0;
     const WALKER: Person = Person {
@@ -371,37 +371,39 @@ mod tests {
     }
 
     #[test]
-    fn a_person_follows_the_slopes_of_a_mound() {
+    fn a_person_follows_the_slopes_of_the_ground() {
         let (mut world, person) = world(&[]);
         let ground = world.spawn();
         world.insert(ground, Transform::IDENTITY);
         let (half_x, half_z) = (20.0, 20.0);
         world.insert(ground, Bounds { half_x, half_z });
-        let mound = world.spawn();
+        // Across their way, from 2 m to 8 m before them: a bank, then a hollow.
+        let relief = world.spawn();
+        let first = DVec3::new(-4.0, 0.0, -8.0);
+        world.insert(relief, Transform::from_translation(first));
         world.insert(
-            mound,
-            Transform::from_translation(DVec3::new(0.0, 0.0, -5.0)),
-        );
-        let (half_x, half_z, height) = (4.0, 4.0, 0.8);
-        world.insert(
-            mound,
-            Mound {
-                half_x,
-                half_z,
-                height,
+            relief,
+            Relief {
+                step: 2.0,
+                columns: 5,
+                heights: [0.0, -1.0, 0.8, 0.0]
+                    .iter()
+                    .flat_map(|&row| [row; 5])
+                    .collect(),
             },
         );
         world.update_transforms();
-        let mut highest = 0.0_f64;
+        let (mut lowest, mut highest) = (0.0_f64, 0.0_f64);
         for _ in 0..240 {
             walk(&mut world, FORWARD, STEP);
             world.update_transforms();
             let stands = at(&world, person);
             let under = ground::ground_height(&world, DVec2::new(stands.x, stands.z));
             assert!((stands.y - under.expect("a ground")).abs() < 1e-6);
-            highest = highest.max(stands.y);
+            (lowest, highest) = (lowest.min(stands.y), highest.max(stands.y));
         }
-        assert!((highest - 0.8).abs() < 0.01, "{highest}");
+        assert!((highest - 0.8).abs() < 0.03, "{highest}");
+        assert!((lowest + 1.0).abs() < 0.03, "{lowest}");
         let beyond = at(&world, person);
         assert!(beyond.y == 0.0 && beyond.z < -9.0, "{beyond}");
     }

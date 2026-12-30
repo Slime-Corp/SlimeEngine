@@ -3,7 +3,7 @@
 use slime_assets::AssetId;
 use slime_world::{Component, Entity, PersistentId, SceneLibrary, World};
 
-use crate::ground::{Bounds, Collider, Mound};
+use crate::ground::{Bounds, Collider, Relief};
 use crate::person::{Look, Person};
 use crate::simulation::Notice;
 use crate::station::{self, Cable, Door, Hoist, ShownWhen, Station, Use};
@@ -23,9 +23,9 @@ pub fn register(world: &mut World) {
     world.register::<Door>();
     world.register::<Hoist>();
     world.register::<Look>();
-    world.register::<Mound>();
     world.register::<Notice>();
     world.register::<Person>();
+    world.register::<Relief>();
     world.register::<ShownWhen>();
     world.register::<Station>();
     world.register::<Use>();
@@ -65,6 +65,10 @@ pub(crate) fn check(world: &World) -> Result<(), String> {
     }
     one::<Station>(world, "station")?;
     one::<Bounds>(world, "ground")?;
+    let reliefs = world.query::<&Relief>().count();
+    if reliefs > 1 {
+        return Err(format!("it has {reliefs} reliefs, not one at most"));
+    }
     Ok(())
 }
 
@@ -118,13 +122,13 @@ mod tests {
         }
         world.insert(
             entity,
-            Mound {
-                half_x: 3.0,
-                half_z: 4.0,
-                height: -0.5,
+            Relief {
+                step: 2.0,
+                columns: 2,
+                heights: vec![0.5, -0.5],
             },
         );
-        every_leaf_is_set_and_read_back::<Mound>(&mut world, entity);
+        every_leaf_is_set_and_read_back::<Relief>(&mut world, entity);
         world.insert(
             entity,
             Hoist {

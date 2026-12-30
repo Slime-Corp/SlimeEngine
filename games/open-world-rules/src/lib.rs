@@ -9,7 +9,7 @@ mod place;
 mod simulation;
 mod station;
 
-pub use ground::{Bounds, Collider, Mound, Obstacle, ground_height, obstacles, obstacles_near};
+pub use ground::{Bounds, Collider, Obstacle, Relief, ground_height, obstacles, obstacles_near};
 pub use person::{Look, Person, look, person, step_to};
 pub use place::{PLACE, register, start};
 pub use simulation::{Notice, OpenWorld, notice};
