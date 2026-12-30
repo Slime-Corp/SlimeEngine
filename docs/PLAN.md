@@ -10,8 +10,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 [`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in seven milestones. The first, M7.5a3, balls and capsules, is taken on the branch
 `m7.5a3-balls-and-capsules`.
 
-M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-open-world.md), [`games/open-world`](../games/open-world/README.md), is played in a whole place, whose look the owner accepted. The rest of
-[M7.4](plan/m7.4.md) waits for [M7.5d1](plan/m7.5d1.md).
+M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-open-world.md), [`games/open-world`](../games/open-world/README.md), is played in a whole place, whose look the owner accepted. M7.4b,
+[one corner near to a photograph](plan/m7.4.md), is being modelled since that day, outside the repository. **The runtime's and the editor's next milestones wait until the owner finds it finished, then says which comes first (owner, 2026-12-30).**
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
