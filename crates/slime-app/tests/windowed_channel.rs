@@ -96,7 +96,7 @@ mod linux {
         picking: Option<(PickAnswer, u32)>,
         /// In `at-rest`, whether the next drawing asks for a frame.
         asks: bool,
-        /// In `asked`, how many images were drawn while the prompt showed, on the first GPU device.
+        /// In `asked`, how many images were drawn while the prompt showed.
         prompted: u32,
         device_lost: bool,
     }
@@ -174,6 +174,12 @@ mod linux {
 
         fn extract(&mut self, ctx: &mut Context, _world: &World) {
             let frame = ctx.time().real().index();
+            // Once the prompt was drawn with this device, and before the frame acquires its image:
+            // no drawing of the prompt meets the loss, which would drop what draws it.
+            if self.scenario == "asked" && self.prompted == 3 && !self.device_lost {
+                ctx.gpu().expect("a windowed run").lose();
+                self.device_lost = true;
+            }
             // The frame after the one that gave the surface up draws no image.
             if self.scenario == "surface-lost" && self.surface_lost && !self.shown {
                 self.show_the_button(frame);
@@ -201,14 +207,7 @@ mod linux {
                 resolve: None,
             };
             gpu.render(&pass, |_| {});
-            if self.scenario == "asked" && self.prompt().0 && !self.device_lost {
-                // Once the prompt was drawn with this device.
-                self.prompted += 1;
-                if self.prompted == 3 {
-                    gpu.lose();
-                    self.device_lost = true;
-                }
-            }
+            self.prompted += u32::from(self.prompt().0);
             println!("render {frame}");
             if self.scenario == "surface-lost" && self.held > 0 && !self.surface_lost {
                 ctx.lose_surface();
@@ -421,6 +420,29 @@ mod linux {
             yuna_msg(&["request", &request]).unwrap_or_else(|error| panic!("{error}"));
         }
 
+        /// What the screen shows of its window, as Yuna captures it: its pixels, as a PNG holds them.
+        fn seen(&self) -> Vec<u8> {
+            let file = self.directory.join("window.png");
+            let to = file.to_str().expect("UTF-8");
+            let arguments = ["call", "capture", "--window", &self.window, "--to", to];
+            yuna_msg(&arguments).unwrap_or_else(|error| panic!("{error}"));
+            let image = BufReader::new(fs::File::open(&file).expect("captured"));
+            let mut image = png::Decoder::new(image).read_info().expect("a PNG");
+            let mut pixels = vec![0; image.output_buffer_size().expect("its size")];
+            image.next_frame(&mut pixels).expect("its pixels");
+            pixels
+        }
+
+        /// An agent that attaches without the token, so that the game asks the person about it: what
+        /// comes of it.
+        fn agent_attaches(&self) -> thread::JoinHandle<Result<(), ChannelError>> {
+            let address = self.address.clone();
+            thread::spawn(move || {
+                let agent = Named::new("an agent", "1");
+                Client::attach(&address, None, &agent, &tool(), |_| {}).map(|_| ())
+            })
+        }
+
         /// What the game printed and logged, for a failure's message.
         fn told(&self) -> String {
             let lines = self.lines.lock().expect("whole").join("\n");
@@ -545,7 +567,8 @@ mod linux {
     }
 
     /// A window minimized, which its compositor signals no more, runs a frame for what a tool asks,
-    /// and those that it takes to answer it, with nothing else to ask for them.
+    /// and those that it takes to answer it, with nothing else to ask for them; and one for an agent
+    /// that comes without the token, which has the person asked.
     fn hidden(game: Game) {
         assert_eq!(game.ask(&Request::Pause), Reply::Done);
         game.window("minimise");
@@ -561,7 +584,23 @@ mod linux {
                 .all(|[one, next]| next.at - one.at >= HIDDEN_FRAMES_APART),
             "the window is hidden, its frames run for the tool alone: {frames:?}"
         );
+        game.until_quiet();
+        let from = game.printed();
+        let attaching = game.agent_attaches();
+        game.until("a frame for the agent", |lines| {
+            updates(&lines[from..]).first().copied()
+        });
+        // The next frame's update sees what that one showed.
+        game.state();
+        game.state();
+        let shows = game.updates(from).last().expect("frames").prompt;
+        assert!(shows, "the person is asked: {}", game.told());
         assert_eq!(game.ask(&Request::Stop), Reply::Done);
+        let refused = attaching.join().expect("joined");
+        assert!(
+            matches!(refused, Err(ChannelError::Io(_))),
+            "the agent sees the end: {refused:?}"
+        );
         game.ends();
     }
 
@@ -660,11 +699,8 @@ mod linux {
     /// press for a while once the window takes the focus. The agent still asking as the window closes
     /// is let go.
     fn asked(game: Game) {
-        let address = game.address.clone();
-        let attaching = thread::spawn(move || {
-            let agent = Named::new("an agent", "1");
-            Client::attach(&address, None, &agent, &tool(), |_| {}).map(|_| ())
-        });
+        let without = game.seen();
+        let attaching = game.agent_attaches();
         let prompted = game.until("the prompt", |lines| {
             updates(lines).into_iter().find(|update| update.prompt)
         });
@@ -681,6 +717,14 @@ mod linux {
                 .filter(|update| drawn && update.prompt && update.answers)
                 .copied()
         });
+        let until = Instant::now() + PATIENCE;
+        while game.seen() == without {
+            assert!(
+                Instant::now() < until,
+                "the window shows no prompt once the device is replaced: {}",
+                game.told()
+            );
+        }
         game.window("minimise");
         game.until_quiet();
         let from = game.printed();
