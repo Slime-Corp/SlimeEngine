@@ -28,7 +28,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 ## What follows
 
-Nothing here starts, nor starts again, before the pause above ends.
+Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself and what the owner allows for it.
 
 Two tracks side by side, a session each:
 
