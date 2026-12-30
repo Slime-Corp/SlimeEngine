@@ -78,6 +78,8 @@ surface must give. All of it is in the crate `slime-render`. How images are prep
 - **The surface comes first (owner, 2026-12-30),** at [M7.5d1](../../plan/m7.5d1.md): *matters*, materials laid one over another on a surface, as metal, paint, rust and dust, each tiling, with masks that belong to
   one piece and cost little memory. [The test game](test-game-open-world-art.md) shares its matters between its pieces already, one on each surface, and waits for these layers to give each piece wear of its own. Refused: a set of textures for each piece, about 64 MiB at 4K (computed), of
   which the handheld tier's 4 GB hold 64.
+- **These layers have a place for water, snow and dirt from the start (owner, 2026-12-30),** whose amount comes from the weather and the place: dry under an awning, wet beside it, puddles where the ground is low. The street tries it with a wet
+  ground and puddles; the weather whole, snow and seasons come at [Stage 10a](../../ROADMAP.md#stage-10a--large-worlds--012). Refused: matters made first, then taken up again for the rain.
 - **What these layers must allow:** a surface with clear coat, anisotropy, sheen, transmission and thin film; and, from
   every layer, the position at the previous frame, for motion vectors. Stage 9a brings these surfaces.
   ([ADR-0330](../../adr/0330-reflections-materials-models-motion-vectors-and-haptics-written-into-the-roadmap.md))

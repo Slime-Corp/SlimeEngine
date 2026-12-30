@@ -95,10 +95,12 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
 
 ## Not built yet
 
-- **Runners of CI at the owner's,** on the Steam Deck and on a desktop GPU, measure what is measured by hand today,
+- **A runner of CI at the owner's,** on the Steam Deck, measures what is measured by hand today,
   before [Stage 7](../../PLAN.md)'s criteria are judged (M7.16).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
+- **The desktop GPU is the owner's machine, while it rests (owner, 2026-12-30),** at [G1](../../plan/g1.md), before the large work on the image. It measures `main` alone, never the code of a pull request, which strangers may open on
+  a public repository; it stops as soon as the owner comes back, and names the commit that slowed the image. Refused: a machine bought for it, whose card would be another; measures by hand alone, which find a slowdown weeks late.
 
 ## See also
 
