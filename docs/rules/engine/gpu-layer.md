@@ -88,7 +88,7 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 
 - **Shaders are compiled ahead (owner, 2026-12-29),** with these backends: from WGSL, naga makes SPIR-V for Vulkan, and DXC the signed code that Direct3D 12
-  reads. The cooker does it for a game's shaders, the build for the engine's. A shipped game holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
+  reads. The cooker does it for a game's shaders; the engine's are kept compiled in the repository. A shipped game holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
   a driver without shader model 6 gives an error at the start. The editor and a development build keep both compilers, to reload a shader. Tried on
   2026-12-29: the renderer's seven shaders, compiled so on Linux. Refused: compiling as a game starts, which keeps two libraries in each game. A mod cannot bring a shader
   that the engine's tools have not compiled.

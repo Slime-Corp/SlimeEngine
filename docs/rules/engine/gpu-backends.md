@@ -23,8 +23,8 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 ### Vulkan, Direct3D 12, shaders
 
-- **Vulkan 1.3,** with `VK_EXT_mesh_shader` and `robustBufferAccess2`, always on, so that what a shader reads out of a buffer is zeros. `robustBufferAccess` alone may give the bytes of a neighbour in the same memory. N5 reads
-  which cards with mesh shaders lack it: if any counts, naga writes its checks into the shaders, for every card.
+- **Vulkan 1.3,** with `VK_EXT_mesh_shader` and `robustBufferAccess2`, always on, so that what a shader reads out of a buffer is zeros. `robustBufferAccess` alone may give any bytes of that buffer's memory, its padding included. N3 reads
+  which cards with mesh shaders lack it: if any counts, naga writes the checks into the shaders, for every card, by `ReadZeroSkipWrite`.
 - **A range past the index buffer is refused by `slime-gfx`.** In Direct3D 12, no buffer is bound by a *root descriptor*, whose bounds nothing checks.
 - **Direct3D 12 with mesh shaders.** The version of its shaders, and so Windows 10, [waits for the owner](../../plan/n.md#waiting-for-the-owner).
 - **SPIR-V is written as version 1.4:** naga's 1.6 is refused by Khronos's validator.
@@ -52,7 +52,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 ### uwui
 
 - **uwui draws with its own Vulkan and Direct3D 12 renderers,** on the device that the engine lends. wgpu's bridge, `crates/slime-app/src/drawing`, leaves with wgpu, never rewritten.
-- **The engine keeps [what uwui asks of a host](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu.md),** each point with a test, since one missed is undefined behaviour: its draws are submitted in the order in which they were recorded; a
+- **The engine keeps what uwui asks of a host,** in the rustdoc of `uwui-render`'s modules `vulkan` and `d3d12`, each point with a test, since one missed is undefined behaviour: its draws are submitted in the order in which they were recorded; a
   frame never submitted is told to it, after a panic too; its renderer is dropped only once the GPU has finished its frames; after a draw in Direct3D 12, the engine binds its heap and its tables again. uwui numbers its frames as it
   records, the engine as it submits: it has a count of its own.
 
