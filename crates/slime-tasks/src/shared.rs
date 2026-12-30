@@ -11,10 +11,10 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use crate::lock;
+use crate::{Patience, lock};
 
 /// What an item gave as it panicked.
-type Panic = Box<dyn Any + Send>;
+pub(crate) type Panic = Box<dyn Any + Send>;
 
 /// Work cut in items, which threads take one at a time.
 pub(crate) struct SharedWork {
@@ -102,6 +102,15 @@ struct FinishedOnDrop<'a>(&'a SharedWork);
 impl Drop for FinishedOnDrop<'_> {
     fn drop(&mut self) {
         self.0.help();
+        // The last items are nearly done, most often: to sleep and be woken would take longer.
+        let mut patience = Patience::default();
+        while patience.lasts() {
+            // `Acquire`, as below.
+            if self.0.left.load(Ordering::Acquire) == 0 {
+                return;
+            }
+            patience.wait();
+        }
         let (finished, told) = &self.0.done;
         let mut finished = lock(finished);
         // `Acquire`, with the `Release` of each item counted: what the items wrote is seen after.

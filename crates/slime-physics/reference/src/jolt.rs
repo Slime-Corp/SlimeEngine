@@ -1,0 +1,134 @@
+//! Jolt, through the C layer of `shim/jolt.cpp`.
+
+use std::ffi::c_int;
+
+use slime_math::DVec3;
+use slime_physics::Settings;
+
+use crate::scenes::Scene;
+
+#[repr(C)]
+struct RawWorld([u8; 0]);
+
+#[repr(C)]
+struct RawBox {
+    position: [f64; 3],
+    rotation: [f32; 4],
+    linear: [f32; 3],
+    angular: [f32; 3],
+    half_size: [f32; 3],
+    /// 0 for what never moves.
+    mass: f32,
+    friction: f32,
+    restitution: f32,
+}
+
+unsafe extern "C" {
+    fn jolt_new(bodies: u32, threads: u32, pull: *const f32) -> *mut RawWorld;
+    fn jolt_free(world: *mut RawWorld);
+    fn jolt_add(world: *mut RawWorld, id: u32, given: *const RawBox);
+    fn jolt_settle(world: *mut RawWorld);
+    fn jolt_step(world: *mut RawWorld, seconds: f32);
+    fn jolt_position(world: *const RawWorld, id: u32, position: *mut f64);
+    fn jolt_save(world: *mut RawWorld, to: *mut u8, room: u64) -> u64;
+    fn jolt_restore(world: *mut RawWorld, from: *const u8, size: u64) -> c_int;
+}
+
+/// A world of Jolt's, and the last copy taken of it.
+pub struct Jolt {
+    raw: *mut RawWorld,
+    seconds: f32,
+    moving: std::ops::Range<u32>,
+    copy: Vec<u8>,
+    size: usize,
+}
+
+impl Jolt {
+    pub fn new(scene: &Scene, threads: usize) -> Self {
+        let settings = Settings::default();
+        let pull = settings.pull.to_array();
+        let walls = scene.walls.len() as u32;
+        let count = walls + scene.bodies.len() as u32;
+        // SAFETY: the pull is three numbers, which the call only reads.
+        let raw = unsafe { jolt_new(count, threads as u32, pull.as_ptr()) };
+        let still = scene.walls.iter().map(|wall| RawBox {
+            position: wall.position.to_array(),
+            rotation: wall.rotation.to_array(),
+            linear: [0.0; 3],
+            angular: [0.0; 3],
+            half_size: wall.half_size.to_array(),
+            mass: 0.0,
+            friction: wall.surface.friction,
+            restitution: wall.surface.restitution,
+        });
+        let moving = scene.bodies.iter().map(|body| RawBox {
+            position: body.position.to_array(),
+            rotation: body.rotation.to_array(),
+            linear: body.linear_velocity.as_vec3().to_array(),
+            angular: body.angular_velocity.to_array(),
+            half_size: body.half_size.to_array(),
+            mass: body.mass,
+            friction: body.surface.friction,
+            restitution: body.surface.restitution,
+        });
+        for (id, given) in still.chain(moving).enumerate() {
+            // SAFETY: the world is alive, has room for `count` bodies, and is given each identity once.
+            unsafe { jolt_add(raw, id as u32, &given) };
+        }
+        // SAFETY: the world is alive.
+        unsafe { jolt_settle(raw) };
+        Self {
+            raw,
+            seconds: settings.step.as_secs_f32(),
+            moving: walls..count,
+            copy: Vec::new(),
+            size: 0,
+        }
+    }
+
+    pub fn step(&mut self) {
+        // SAFETY: the world is alive, and `&mut self` leaves it to this thread.
+        unsafe { jolt_step(self.raw, self.seconds) }
+    }
+
+    pub fn copy(&mut self) {
+        loop {
+            let room = self.copy.len();
+            // SAFETY: the world is alive, and the copy has the room told.
+            let size = unsafe { jolt_save(self.raw, self.copy.as_mut_ptr(), room as u64) };
+            self.size = size as usize;
+            if self.size <= room {
+                return;
+            }
+            // Room for the contacts to come, or each copy that grows would be made twice.
+            self.copy.resize(self.size * 5 / 4, 0);
+        }
+    }
+
+    pub fn copy_size(&self) -> usize {
+        self.size
+    }
+
+    pub fn restore(&mut self) {
+        // SAFETY: the world is alive, and the copy holds the `size` bytes that `jolt_save` wrote.
+        let done = unsafe { jolt_restore(self.raw, self.copy.as_ptr(), self.size as u64) };
+        assert_eq!(done, 1, "Jolt refused its own copy");
+    }
+
+    pub fn positions(&self) -> Vec<DVec3> {
+        let place = |id| {
+            let mut place = [0.0; 3];
+            // SAFETY: the world is alive and holds this body; the place has room for three numbers.
+            unsafe { jolt_position(self.raw, id, place.as_mut_ptr()) };
+            DVec3::from_array(place)
+        };
+        self.moving.clone().map(place).collect()
+    }
+}
+
+impl Drop for Jolt {
+    fn drop(&mut self) {
+        // SAFETY: made by `jolt_new`, freed once.
+        unsafe { jolt_free(self.raw) }
+    }
+}

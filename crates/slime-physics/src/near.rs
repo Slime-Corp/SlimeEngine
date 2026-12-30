@@ -4,12 +4,14 @@
 //! neighbours are those of the last step. A body that leaves its range gets another, and its neighbours are looked for again.
 
 use slime_math::{Mat3, Vec3};
+use slime_tasks::Team;
 
 use crate::body::Surface;
 use crate::bounds::{Bounds, Tree};
 use crate::collide::Turned;
 use crate::contact::{Contact, WALL};
 use crate::state::State;
+use crate::step::BODIES;
 use crate::walls::Walls;
 
 /// How far from each other, in metres, two still boxes are already looked at: their contact is then ready as they touch.
@@ -25,7 +27,8 @@ pub(crate) struct Search {
     /// By rank, whether the body left its range.
     left: Vec<bool>,
     tree: Tree,
-    found: Vec<(u32, u32)>,
+    /// Each as [`Contact::pair`] gives it.
+    found: Vec<u64>,
     contacts: Vec<Contact>,
 }
 
@@ -37,60 +40,72 @@ pub(crate) fn turn_reach(angular: Vec3, half_size: Vec3, seconds: f32) -> f32 {
 
 impl Search {
     /// Brings the ranges and the contacts of `state` up to date, for a step among these walls.
-    pub fn update(&mut self, state: &mut State, walls: &Walls, axes: &[Mat3]) {
+    pub fn update(&mut self, team: &Team, state: &mut State, walls: &Walls, axes: &[Mat3]) {
         if state.walls != walls.hash() {
             // Every body looks for its neighbours again. What held it on a wall of the same rank stays its first guess: a wall added
             // elsewhere moves no pile.
             state.walls = walls.hash();
             state.ranges.fill(Bounds::EMPTY);
         }
-        if !self.leave_ranges(state, axes) {
+        if !self.leave_ranges(team, state, axes) {
             return;
         }
-        self.tree.build(state.ranges.iter().copied());
-        self.found.clear();
-        for (rank, range) in state.ranges.iter().enumerate() {
-            if !self.left[rank] {
-                continue;
+        self.tree.build(&state.ranges);
+        let blocks = self.left.chunks(BODIES).enumerate();
+        let found = team.map(blocks, |(block, left)| {
+            let mut found = Vec::new();
+            for (rank, _) in (block * BODIES..).zip(left).filter(|(_, left)| **left) {
+                self.look_around(rank, state, walls, &mut found);
             }
-            let slot = state.slot_of[rank];
-            self.tree.overlapping(range, |other| {
-                let (other_slot, other_left) =
-                    (state.slot_of[other as usize], self.left[other as usize]);
-                // Two that both left theirs find each other twice.
-                if other_slot != slot && (!other_left || slot < other_slot) {
-                    self.found
-                        .push((slot.min(other_slot), slot.max(other_slot)));
-                }
-            });
-            walls
-                .tree()
-                .overlapping(range, |wall| self.found.push((slot, wall | WALL)));
-        }
+            found
+        });
+        self.found.clear();
+        self.found.extend(found.into_iter().flatten());
         // By their names, not in the order of the trees, which no copy holds.
         self.found.sort_unstable();
         self.merge(state);
     }
 
+    /// Adds to `found` the pairs of this body, which left its range, with all that its new one overlaps.
+    fn look_around(&self, rank: usize, state: &State, walls: &Walls, found: &mut Vec<u64>) {
+        let (range, slot) = (&state.ranges[rank], state.slot_of[rank]);
+        self.tree.overlapping(range, |other| {
+            let (other_slot, other_left) =
+                (state.slot_of[other as usize], self.left[other as usize]);
+            // Two that both left theirs find each other twice.
+            if other_slot != slot && (!other_left || slot < other_slot) {
+                found.push(Contact::pair_of(slot.min(other_slot), slot.max(other_slot)));
+            }
+        });
+        walls.tree().overlapping(range, |wall| {
+            found.push(Contact::pair_of(slot, wall | WALL))
+        });
+    }
+
     /// Gives a new range to each body that may leave its own within the step, and says whether there is one.
-    fn leave_ranges(&mut self, state: &mut State, axes: &[Mat3]) -> bool {
+    fn leave_ranges(&mut self, team: &Team, state: &mut State, axes: &[Mat3]) -> bool {
         let seconds = state.duration;
         let fall = state.pull.as_dvec3() * (0.5 * seconds * seconds);
-        self.left.clear();
-        for (rank, range) in state.ranges.iter_mut().enumerate() {
-            let (velocity, matter) = (state.velocities[rank], state.matters[rank]);
-            let turn = turn_reach(velocity.angular, matter.half_size, seconds as f32);
-            let reached = Bounds::of_box(state.poses[rank].position, &axes[rank], matter.half_size)
-                .swept(velocity.linear * seconds)
-                .swept(fall)
-                .grown(f64::from(REACH + turn));
-            let leaves = !range.contains(&reached);
-            if leaves {
-                *range = reached.grown(MARGIN);
+        let (poses, velocities, matters) = (&state.poses, &state.velocities, &state.matters);
+        self.left.resize(state.ranges.len(), false);
+        let ranges = state.ranges.chunks_mut(BODIES);
+        let blocks = ranges.zip(self.left.chunks_mut(BODIES)).enumerate();
+        let any_left = team.map(blocks, |(block, (ranges, left))| {
+            for (rank, (range, left)) in (block * BODIES..).zip(ranges.iter_mut().zip(&mut *left)) {
+                let (velocity, matter) = (velocities[rank], matters[rank]);
+                let turn = turn_reach(velocity.angular, matter.half_size, seconds as f32);
+                let reached = Bounds::of_box(poses[rank].position, &axes[rank], matter.half_size)
+                    .swept(velocity.linear * seconds)
+                    .swept(fall)
+                    .grown(f64::from(REACH + turn));
+                *left = !range.contains(&reached);
+                if *left {
+                    *range = reached.grown(MARGIN);
+                }
             }
-            self.left.push(leaves);
-        }
-        self.left.contains(&true)
+            left.contains(&true)
+        });
+        any_left.contains(&true)
     }
 
     /// Makes the contacts those found, and those of the last step between two that stayed in their ranges.
@@ -99,16 +114,15 @@ impl Search {
         self.contacts.clear();
         let mut found = self.found.iter().copied().peekable();
         for contact in &state.contacts {
-            while let Some((body, other)) = found.next_if(|&pair| pair < contact.pair()) {
-                self.contacts.push(Contact::new(body, other));
+            while let Some(pair) = found.next_if(|&pair| pair < contact.pair()) {
+                self.contacts.push(Contact::of_pair(pair));
             }
             let again = found.next_if_eq(&contact.pair()).is_some();
             if again || (stayed(contact.body) && stayed(contact.other)) {
                 self.contacts.push(*contact);
             }
         }
-        self.contacts
-            .extend(found.map(|(body, other)| Contact::new(body, other)));
+        self.contacts.extend(found.map(Contact::of_pair));
         std::mem::swap(&mut self.contacts, &mut state.contacts);
     }
 }
