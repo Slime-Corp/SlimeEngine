@@ -23,7 +23,8 @@ world places (`docs/adr/0130-picking.md`).
   environment around the directional light that shows in the sky, given once to the sky and to
   the lights.
 - Keeps no world and no mesh on the GPU: the world keeps what is drawn, the cache its GPU objects.
-  It keeps the sky's environment, which it makes again when the sky or its sun changes, and the
+  It keeps the environments of the last two skies, of which it makes one when a sky or its sun is new to
+  it, or ahead when told (`FrameBuilder::prepare_sky`), and the
   handles of the meshes the world names, which hold nothing of the GPU's; given a cache that did not
   issue them, as one made again without the requests of a lost device's, it asks that cache again.
 - Numbers each instance with its entity, for picking by the GPU, and picks by the CPU: its `Picker`
