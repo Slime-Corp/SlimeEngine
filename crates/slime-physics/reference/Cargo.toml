@@ -1,0 +1,19 @@
+# slime-physics beside Jolt, the library that it is judged against: a workspace apart, with a lockfile of its own, so that no crate of the
+# engine's and no program sees Jolt through it (docs/rules/engine/physics.md#what-judges-it).
+[workspace]
+
+[package]
+name = "slime-physics-reference"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+slime-math = { path = "../../slime-math" }
+slime-physics = { path = ".." }
+
+# As a game ships.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"
