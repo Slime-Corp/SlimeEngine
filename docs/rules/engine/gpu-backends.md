@@ -26,7 +26,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **Vulkan 1.3,** with `VK_EXT_mesh_shader` and `robustBufferAccess2`, always on, so that what a shader reads out of a buffer is zeros. `robustBufferAccess` alone may give any bytes of that buffer's memory, its padding included. N3 reads
   which cards with mesh shaders lack it: if any counts, naga writes the checks into the shaders, for every card, by `ReadZeroSkipWrite`.
 - **A range past the index buffer is refused by `slime-gfx`.** In Direct3D 12, no buffer is bound by a *root descriptor*, whose bounds nothing checks.
-- **Direct3D 12 with mesh shaders.** The version of its shaders, and so Windows 10, [waits for the owner](../../plan/n.md#waiting-for-the-owner).
+- **Direct3D 12 on [Windows 11 alone](platforms.md#not-built-yet),** with mesh shaders, shader model 6.6 and the *enhanced* barriers, made like Vulkan's. A device that lacks one gives an error at the start.
 - **SPIR-V is written as version 1.4:** naga's 1.6 is refused by Khronos's validator.
 - **What is compiled ahead** holds its code by kind (SPIR-V, DXIL), its bindings and the hash of its source, and does not depend on WGSL: another language may come at Stage 9b. While wgpu draws, it carries the WGSL too, the only thing that wgpu takes on every system.
 - **On Windows, Vulkan is no longer offered** to compare drivers: one backend for each system is one to test. A proposal, put to the owner with the go. The layers that check the calls are turned on by a variable of the engine's, in `WGPU_VALIDATION`'s place.
@@ -34,7 +34,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 ### Order and lifetimes
 
 - **One lock, held by one thread at a time,** covers the end of a submission: the state of each image resolved, its number taken, the commands sent; and the showing of a window's image. Vulkan forbids two threads on one queue, and
-  states resolved in another order than that of the submissions would be wrong.
+  states must be resolved in the order of the submissions.
 - **Each recording keeps its own first and last uses;** at the submission, a short list of barriers goes before it. No caller writes a barrier.
 - **A write takes its place among the submissions,** under the same lock, and goes with the next one. The memory that carries it is free once that submission's number has passed, never by counting frames: loads and programs without a window have none.
 - **A write to a buffer in use waits for what reads it:** a barrier before the copy and one after. A copy of the buffer for each frame on its way replaces the first where it is measured faster.
@@ -62,7 +62,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **No message from the validation layers,** in every test: Vulkan's with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen; Direct3D 12's debug layer with
   its checks on the GPU. A test makes such a fault on purpose and expects the message.
 - **The order of threads, lifetimes, states and memory are tested without a driver,** by random sequences: a run on lavapipe seldom meets the bad ones.
-- **What no test here sees is said** in the release notes: cards of Intel, and whatever has not been run.
+- **What no test here sees is said** in the release notes: cards of NVIDIA and Intel (owner: none is rented).
 - **wgpu then stays as a reference in a workspace apart,** by the last commit of the engine that drew with it.
 
 ## See also

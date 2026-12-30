@@ -14,7 +14,7 @@ M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-ope
 [one corner near to a photograph](plan/m7.4.md), is being modelled since that day, outside the repository. **The runtime's and the editor's next milestones wait until the owner finds the whole place finished, not this corner alone, then says which comes first (owner, 2026-12-30).** M7.5a3 and O3, begun, are paused too. What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once this corner is modelled.
 
-[N](plan/n.md), the engine's own GPU backends in wgpu's place, was framed on 2026-12-30, on the branch `framing-native-gpu`: the one exception that the owner made to that pause. Its first step waits for the owner's go to build.
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, was framed on 2026-12-30, on the branch `framing-native-gpu`: the one exception that the owner made to that pause. The owner answered three of its questions on 2026-12-31; its first step waits for the go to build.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 

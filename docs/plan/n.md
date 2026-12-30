@@ -8,14 +8,16 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 - **What it will not do by itself:** make the place fast. [Its time goes to its pixels and lamps](../debt.md#the-first-test-games-street).
 - **Crates.** `slime-gfx`; `slime-render`'s graph; `slime-app`'s `drawing`; a tool that compiles shaders.
 
+## Decided by the owner on 2026-12-31
+
+- **Windows 11 alone,** [from its version 24H2](../rules/engine/platforms.md#not-built-yet): GitHub's `windows-2025`, on the same base, has all that is asked without the Agility SDK, read by the framing's trial.
+- **Judged on the owner's machines alone:** the PC on Linux and the Steam Deck, for N10; the PC's AMD card on Windows, in the virtual machine that the owner starts, for N11 and N14. No machine is rented: NVIDIA's cards and Intel's stay untried, and the release notes say so.
+- **`unsafe` in `slime-gfx`,** [in its backends alone](../rules/engine/lints.md#unsafe).
+
 ## Waiting for the owner
 
-1. **Windows 10, and Microsoft's Agility SDK.** Shader model 6.6 and the newer barriers are in Windows 11, or in that library, shipped beside each game. Recommended: ship it; `dxcompiler.dll` leaves the same games. Or shader model 6.5 with the old barriers, which
-   Stage 9a would likely replace; or Windows 11 alone, when 20 % of Steam's machines run Windows 10. Needed by N3, which compiles for one model.
-2. **Graphics cards:** the owner's Steam Deck, for N10; the owner's AMD card on Windows, in the virtual machine that the owner starts, for N11 and N14; an hour of a rented machine with an NVIDIA card, for N14. Without a card, wgpu stays on Windows.
-3. **The first [`unsafe`](../rules/engine/lints.md#unsafe) of `slime-gfx`,** for N5. `ash`, `windows`, naga and DXC are [agreed already](../rules/engine/dependencies.md).
-4. **The go to build,** for all the steps below, and their place once the pause ends. Recommended: beside physics, a session each, as they share no crate; before [M7.6](m7.6.md), which touches the same code. With it, two proposals: Vulkan withdrawn on Windows; and the engine's own shaders kept compiled in the repository (N3), where [the owner's rule](../rules/engine/gpu-layer.md#not-built-yet) has the build compile them,
-   which would ask each contributor for DXC.
+**The go to build,** for all the steps below, and their place once the pause ends. Recommended: beside physics, a session each, as they share no crate; before [M7.6](m7.6.md), which touches the same code. With it, two proposals: Vulkan withdrawn on Windows; and the engine's own
+shaders kept compiled in the repository (N3), where [the owner's rule](../rules/engine/gpu-layer.md#not-built-yet) has the build compile them, which would ask each contributor for DXC.
 
 ## The steps
 
@@ -37,7 +39,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 | N11 | Direct3D 12: a first pass, then copies and memory | as N5 and N6, on WARP; then a run on a graphics card |
 | N12 | Direct3D 12: all that is drawn without a window | as N7, on WARP |
 | N13 | Direct3D 12: windows, the loss, uwui | as N8 and N9, on a hosted Windows |
-| N14 | Direct3D 12 judged | the figures below hold on an AMD card, and an NVIDIA one has drawn every test image |
+| N14 | Direct3D 12 judged | the figures below hold on the owner's AMD card, in the virtual machine; the release notes say which cards were never tried |
 | N15 | wgpu gone | no wgpu, bridge, door, FXC nor `dxcompiler.dll` in a game; [mesh shaders asked for at the start](../rules/engine/tiers.md#not-built-yet) on Windows too; the rules' pages say what holds; the reference builds apart |
 
 - **The figures,** wgpu beside, on one commit and one day, the machine quiet: median and 99th percentile of the processor's and the GPU's time, on the benches and on `open-world` by night; video memory; the start, with the driver's cache empty and full. None worse than the noise. The images: [the tolerances of their page](../rules/engine/image-tests.md).

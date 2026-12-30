@@ -53,6 +53,8 @@ every crate that speaks to the system. Applications on uwui alone follow [uwui's
 
 ## Not built yet
 
+- **On Windows, Windows 11 alone (owner, 2026-12-31),** once [the engine's own Direct3D 12](gpu-backends.md) replaces wgpu; until then, nothing refuses Windows 10. From its version 24H2, of 2024: the first whose own runtime has all that
+  this code asks; Microsoft no longer updates those before it. Refused, for Windows 10's sake: Microsoft's Agility SDK in each game, and an older shader model, whose code Stage 9a would replace.
 - **The Steam Deck is a platform of the first rank,** not merely one more machine that runs Linux. Before each game's release,
   Steam's criteria for a verified game are checked on the owner's Steam Deck: controls and their glyphs, sizes of text, sleep
   and wake, the keyboard on screen.
