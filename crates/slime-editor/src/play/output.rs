@@ -3,7 +3,8 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 
-use crate::shared::CONSOLE_LINES;
+/// How many lines of the game's log the console keeps.
+pub(crate) const CONSOLE_LINES: usize = 500;
 
 /// The lines of the game's log that the editor has not taken yet, the last ones: a game that logs
 /// without end, faster than the editor's frames show it, fills neither its memory nor its frames.

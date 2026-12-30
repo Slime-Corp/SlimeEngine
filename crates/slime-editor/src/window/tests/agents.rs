@@ -161,8 +161,11 @@ fn the_palette_that_the_person_types_in_stays_theirs() {
     ] {
         let mut yard = Yard::new("palette-theirs");
         let lamp = slime_assets::AssetId::from_u128(7);
-        yard.shared.borrow_mut().dialogs = false;
-        yard.shared.borrow_mut().prefabs = vec![(lamp, "undone.scene".to_owned())];
+        yard.model.setup.dialogs = false;
+        yard.shared
+            .borrow_mut()
+            .level
+            .hold_prefabs(vec![(lamp, "undone.scene".to_owned())]);
         yard.rename("a");
         run(&mut yard, "view.palette");
         let field = yard.model.ui.focus().expect("the palette's field");

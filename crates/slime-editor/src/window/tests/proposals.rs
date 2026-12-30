@@ -6,7 +6,7 @@ use slime_channel::{Edit, Reply};
 
 use super::*;
 use crate::proposal::{MAX_COMMANDS, MAX_ENTITIES, MAX_TITLE, MAX_WORDS, Side};
-use crate::shared::ShownLook;
+use crate::session::ShownLook;
 
 mod bar;
 mod focus;
@@ -113,7 +113,7 @@ impl Yard {
 
     fn shown_look(&self) -> ShownLook {
         let shared = self.shared.borrow();
-        let look = shared.proposal.as_ref().and_then(|each| each.look.clone());
+        let look = shared.proposals.first().and_then(|each| each.look.clone());
         look.expect("a look")
     }
 
@@ -196,7 +196,7 @@ fn proposing_changes_nothing_of_the_level_whatever_is_sent() {
             yard.host.world().tick(),
             yard.host.world().structure(),
             yard.history(),
-            yard.shared.borrow().unwritten,
+            yard.shared.borrow().history.unwritten(),
             fs::read(&journal).expect("a journal"),
             fs::read(yard.directory.join("yard.scene")).expect("a level"),
         )
@@ -217,7 +217,7 @@ fn proposing_changes_nothing_of_the_level_whatever_is_sent() {
         let answer = yard.ask_as(AGENT, &proposed(commands));
         assert!(answer.is_err(), "{:.80?}", commands.first());
         yard.frame();
-        assert_eq!(yard.shared.borrow().proposal, None);
+        assert_eq!(yard.shared.borrow().proposals.first(), None);
         assert!(read(&yard) == before, "{:.80?}", commands.first());
     }
     let kept = [
@@ -258,7 +258,7 @@ fn a_proposal_shown_then_kept_is_the_agent_s_step() {
     yard.click("Refuse");
     yard.click("Show in the view");
     assert_eq!(yard.state(proposal), ("waiting".to_owned(), None));
-    assert!(yard.shared.borrow().draft.is_none());
+    assert!(yard.shared.borrow().proposals.draft().is_none());
     yard.frame_at(500);
     yard.click("Show in the view");
     assert!(
@@ -287,8 +287,8 @@ fn a_proposal_shown_then_kept_is_the_agent_s_step() {
     assert_eq!(yard.well().as_deref(), Some("new well"));
     {
         let shared = yard.shared.borrow();
-        assert!(shared.proposal.is_none() && shared.draft.is_none());
-        let step = shared.done.last().expect("a step");
+        assert!(shared.proposals.first().is_none() && shared.proposals.draft().is_none());
+        let step = shared.history.done().last().expect("a step");
         assert_eq!(step.label, "Tidy the yard");
         assert_eq!(step.by().as_deref(), Some("agent claude-code"));
     }
@@ -326,7 +326,7 @@ fn a_look_follows_the_level_as_the_person_changes_it() {
     assert!(
         yard.in_bar(moved).is_some(),
         "{:?}",
-        yard.shared.borrow().proposal
+        yard.shared.borrow().proposals.first()
     );
     let second = yard.shown_look();
     assert_ne!(second.answer, first.answer);
@@ -407,7 +407,7 @@ fn the_person_alone_answers_and_an_agent_alone_proposes() {
         commands: vec![named("mine")],
     };
     assert!(yard.person(own).is_err());
-    yard.shared.borrow_mut().window = false;
+    yard.session.set_windowed(false);
     let answer = yard.ask_as(7, &proposed(&[named("a")]));
     assert!(answer.expect_err("no window").contains("no window"));
 }
@@ -426,7 +426,7 @@ fn a_proposal_is_replaced_by_its_agent_and_goes_with_its_session_and_its_level()
     assert_eq!(yard.state(first), ("replaced".to_owned(), None));
     {
         let shared = yard.shared.borrow();
-        let shown = shared.proposal.as_ref().expect("shown");
+        let shown = shared.proposals.first().expect("shown");
         assert_eq!(
             (shown.id, shown.after),
             (second, 1),
@@ -448,7 +448,7 @@ fn a_proposal_is_replaced_by_its_agent_and_goes_with_its_session_and_its_level()
     yard.frame();
     assert!(yard.model.drawn().is_none() && notices(&yard));
     assert_eq!(
-        yard.shared.borrow().proposal.as_ref().map(|each| each.id),
+        yard.shared.borrow().proposals.first().map(|each| each.id),
         Some(other)
     );
     let gone = Edit::Proposal {
@@ -462,7 +462,7 @@ fn a_proposal_is_replaced_by_its_agent_and_goes_with_its_session_and_its_level()
     let (state, why) = yard.state(other);
     assert_eq!(state, "gone");
     assert!(why.is_some());
-    assert!(yard.shared.borrow().proposal.is_none());
+    assert!(yard.shared.borrow().proposals.first().is_none());
 }
 
 /// Past its bounds, a proposal is refused, before it costs anything where that can be told.

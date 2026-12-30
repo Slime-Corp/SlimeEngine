@@ -53,14 +53,18 @@ use crate::picking::{self, Wanted};
 use crate::program::Program;
 use crate::proposal::{self, Draft};
 use crate::proposal_bar::{self, ProposalBar};
-use crate::session::Session;
-use crate::shared::{Asked, BuildMark, Notice, Playing, Request, Shared, ShownStep, origin_of};
+use crate::session::{BuildMark, Playing, Session, ShownStep};
+use crate::shared::{Asked, Request, Shared, origin_of};
 use crate::speeds;
 use crate::viewport::{self, Framing, Level, Marks, Viewport};
 
+mod requests;
+mod setup;
 mod status_bar;
 
-use status_bar::{status, steps_not_written};
+pub(crate) use requests::Requests;
+pub(crate) use setup::Setup;
+use status_bar::status;
 
 /// An entry of a menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -294,6 +298,7 @@ struct Choosing {
 /// GPU: what the tests run.
 pub(crate) struct Model {
     shared: Shared,
+    setup: Setup,
     pub(crate) ui: Ui,
     root: ElementId,
     /// The panels laid out in regions of tabs and floating, and the slot that it builds into
@@ -314,7 +319,9 @@ pub(crate) struct Model {
     bar: Vec<(ElementId, usize)>,
     /// The items of the menus open that open another, each with the one that it opens.
     items: Vec<(ElementId, Menu)>,
-    /// The revision of the shared value that the window last built from.
+    /// How many times the window itself changed what it shows, apart from the core.
+    changed: u64,
+    /// The revision of what the window shows ([`Model::revision`]) that it last built from.
     built: u64,
     /// How many levels the core opened in place of the first when the world panel was last made
     /// for its world: one opened since resets it.
@@ -378,15 +385,14 @@ pub(crate) struct Model {
 }
 
 impl Model {
-    /// The window of the core that shares `shared`, in the editor's look.
-    pub(crate) fn new(shared: Shared) -> Self {
+    /// The window of the core that shares `shared`, which starts with `setup`, in the editor's look.
+    pub(crate) fn new(shared: Shared, mut setup: Setup) -> Self {
         // The look ships Latin and Cyrillic: a name in another writing system takes the system's
         // font for it (`docs/adr/0133-font-files-under-the-open-font-license.md`).
         let mut fonts = Fonts::with_system_fonts();
         look::register_fonts(&mut fonts);
         let mut ui = Ui::new(fonts);
-        let blender = shared
-            .borrow()
+        let blender = setup
             .keys
             .as_deref()
             .and_then(|file| slime_files::read_text(file, crate::level::MAX_FILE).ok())
@@ -395,12 +401,11 @@ impl Model {
         // project's default that cannot be read leaves the layout kept against it alone, and a file
         // that could be neither read nor set aside, or of a later format, is not written over.
         let (default_layout, layout) = {
-            let mut shared = shared.borrow_mut();
-            let (default, told) = panels::default(shared.default_layout);
+            let (default, told) = panels::default(setup.default_layout);
             if told.is_some() {
-                shared.layout = None;
+                setup.layout = None;
             }
-            let kept = match &shared.layout {
+            let kept = match &setup.layout {
                 Some(file) => panels::kept(file, &default),
                 None => panels::Kept {
                     layout: default.layout.clone(),
@@ -409,14 +414,17 @@ impl Model {
                 },
             };
             if !kept.writable {
-                shared.layout = None;
+                setup.layout = None;
             }
-            shared.notices.extend(told.into_iter().chain(kept.notice));
+            for notice in told.into_iter().chain(kept.notice) {
+                shared.borrow_mut().notices.push(notice);
+            }
             (default, kept.layout)
         };
         let root = ui.add_root("editor", RootSettings::on(TargetId::MAIN), column);
         let mut model = Self {
             shared,
+            setup,
             ui,
             root,
             dock: Dock::new(layout),
@@ -428,6 +436,7 @@ impl Model {
             panel: WorldPanel::alone(),
             bar: Vec::new(),
             items: Vec::new(),
+            changed: 0,
             built: u64::MAX,
             opened: 0,
             selected: None,
@@ -485,22 +494,21 @@ impl Model {
     /// telling the user when it cannot.
     fn choose_keys(&mut self, blender: bool) {
         self.set_keys(blender);
-        let file = self.shared.borrow().keys.clone();
-        let Some(file) = file else {
+        let Some(file) = &self.setup.keys else {
             return;
         };
         let written = crate::level::write_whole(
-            &file,
+            file,
             if blender { BLENDER } else { DEFAULT_KEYS }.as_bytes(),
         );
         if let Err(error) = written {
-            self.shared.borrow_mut().notices.push(Notice {
-                failure: true,
-                text: format!(
+            self.shared.tell(
+                true,
+                format!(
                     "the choice of keys is not kept for the next start: {}: {error}",
                     file.display()
                 ),
-            });
+            );
         }
     }
 
@@ -557,15 +565,13 @@ impl Model {
         let made = !requests.is_empty();
         let typing = self.types_over_the_level();
         let mut shared = self.shared.borrow_mut();
-        shared.typing = typing;
+        shared.requests.set_typing(typing);
         shared.requests.extend(requests);
         drop(shared);
         took || made
     }
 
-    /// Whether the person types in a field that is no search ([`State::typing`]).
-    ///
-    /// [`State::typing`]: crate::shared::State::typing
+    /// Whether the person types in a field that is no search ([`Requests::typing`]).
     fn types_over_the_level(&self) -> bool {
         self.ui.typing_in(TargetId::MAIN)
             && self
@@ -673,16 +679,23 @@ impl Model {
     /// structure, the eyes or the level changed, and gives the hierarchy what it shows of them.
     fn follow_the_eyes(&mut self, world: &World) {
         let shared = self.shared.borrow();
-        let key = Some((world.structure(), shared.eyes.revision(), shared.opened));
+        let key = Some((
+            world.structure(),
+            shared.level.eyes().revision(),
+            shared.level.opened(),
+        ));
         if self.eyes == key {
             return;
         }
         self.eyes = key;
-        self.hidden = shared.eyes.hidden_entities(world);
-        self.locked = shared.eyes.locked_entities(world);
+        self.hidden = shared.level.eyes().hidden_entities(world);
+        self.locked = shared.level.eyes().locked_entities(world);
         self.eyes_made += 1;
-        self.hierarchy
-            .set_eyes(shared.eyes.clone(), self.hidden.clone(), self.eyes_made);
+        self.hierarchy.set_eyes(
+            shared.level.eyes().clone(),
+            self.hidden.clone(),
+            self.eyes_made,
+        );
     }
 
     /// The marquee being drawn over a viewport, in pixels of the screen, and the viewport's box.
@@ -721,7 +734,7 @@ impl Model {
     /// a proposal makes of it.
     pub(crate) fn drawn(&self) -> Option<Rc<Draft>> {
         let shared = self.shared.borrow();
-        let (side, draft) = shared.draft.as_ref()?;
+        let (side, draft) = shared.proposals.draft()?;
         (*side == proposal::Side::Proposed).then(|| Rc::clone(draft))
     }
 
@@ -739,7 +752,7 @@ impl Model {
             return false;
         }
         let shared = self.shared.borrow();
-        let look = shared.proposal.as_ref().and_then(|each| each.look.as_ref());
+        let look = shared.proposals.first().and_then(|each| each.look.as_ref());
         let drawn = look.map(|look| look.answer);
         std::mem::replace(&mut self.proposal_drawn, drawn) != drawn
     }
@@ -757,7 +770,7 @@ impl Model {
     pub(crate) fn marks(&self, pane: usize, world: &World, scale: f32) -> Marks {
         let drawn = self.drawn();
         let selection = self.selected_entities(drawn.as_ref().map_or(world, |each| &each.world));
-        let proposed = match &self.shared.borrow().draft {
+        let proposed = match self.shared.borrow().proposals.draft() {
             Some((proposal::Side::Proposed, draft)) => draft.proposed.clone(),
             // The level may have changed since the look was tried.
             Some((proposal::Side::Now, draft)) => {
@@ -905,12 +918,12 @@ impl Model {
     /// Looked up once for each change: a frame asks several times, of thousands at times.
     pub(crate) fn selected_entities(&self, world: &World) -> Rc<[Entity]> {
         let shared = self.shared.borrow();
-        let of = (shared.revision, world.number(), world.structure());
+        let of = (shared.revision.get(), world.number(), world.structure());
         let mut kept = self.found.borrow_mut();
         match &*kept {
             Some((made, entities)) if *made == of => Rc::clone(entities),
             _ => {
-                let selection = shared.selection.iter();
+                let selection = shared.level.selection().iter();
                 let entities: Rc<[Entity]> = selection.filter_map(|id| world.find(id)).collect();
                 *kept = Some((of, Rc::clone(&entities)));
                 entities
@@ -1034,19 +1047,15 @@ impl Model {
                     Entry::Separator => Line::Separator,
                 })
                 .collect(),
-            Menu::Recent => self
-                .shared
-                .borrow()
-                .recent
-                .iter()
-                .map(|level| {
+            Menu::Recent => {
+                let recent = &self.shared.borrow().recent;
+                let line = |level: &PathBuf| {
                     let path = level.display().to_string();
-                    Line::runs(
-                        path.as_str(),
-                        Operation::FileOpen.call_with([path.as_str()]),
-                    )
-                })
-                .collect(),
+                    let open = Operation::FileOpen.call_with([path.as_str()]);
+                    Line::runs(path, open)
+                };
+                recent.levels().iter().map(line).collect()
+            }
             // Each shown, opened where it was or its tab chosen, as an editor's menu of its windows
             // shows one.
             Menu::Panels => PANELS
@@ -1157,7 +1166,7 @@ impl Model {
         };
         let open = |ui: &mut Ui| ui.open_layer("choose", layer, |s| s);
         let layer = self.ui.as_origin(by, open);
-        let dialogs = asks == Asks::Level && self.shared.borrow().dialogs;
+        let dialogs = asks == Asks::Level && self.setup.dialogs;
         let said = match asks {
             Asks::Level if dialogs => CHOOSE,
             Asks::Level => TYPE_THE_PATH,
@@ -1195,7 +1204,7 @@ impl Model {
                     .shared
                     .borrow()
                     .level
-                    .as_deref()
+                    .file()
                     .and_then(Path::file_name)
                     .map_or_else(
                         || "the level's own".to_owned(),
@@ -1220,12 +1229,8 @@ impl Model {
                 return;
             }
         };
-        let mut shared = self.shared.borrow_mut();
-        shared.notices.push(Notice {
-            failure: false,
-            text: said.to_owned(),
-        });
-        shared.revision += 1;
+        self.shared.tell(false, said.to_owned());
+        self.changed += 1;
     }
 
     /// Where the layer that waits for a text stands over a window of `size` logical
@@ -1306,7 +1311,7 @@ impl Model {
             .shared
             .borrow()
             .level
-            .as_deref()
+            .file()
             .and_then(Path::parent)
             // A level named without a directory lies in the current one.
             .map(|directory| match directory.as_os_str().is_empty() {
@@ -1344,19 +1349,19 @@ impl Model {
         match file {
             Some(file) => {
                 self.close_choosing();
-                let mut shared = self.shared.borrow_mut();
                 match file.into_os_string().into_string() {
                     Ok(path) => {
                         let open = Request::Run(Operation::FileOpen.call_with([path]));
+                        let mut shared = self.shared.borrow_mut();
                         shared.requests.push_back(Asked::by_person(open));
                     }
-                    Err(file) => shared.notices.push(Notice {
-                        failure: true,
-                        text: format!(
+                    Err(file) => self.shared.tell(
+                        true,
+                        format!(
                             "{}: the editor opens a level whose path is Unicode text",
                             Path::new(&file).display()
                         ),
-                    }),
+                    ),
                 }
             }
             None if now.saturating_duration_since(opened) < NO_DIALOG => {
@@ -1372,7 +1377,7 @@ impl Model {
     /// Runs the window's operations that the core was asked to run, over a window of `size`
     /// logical pixels: the palette, the sheet of shortcuts, the system's dialog to open a level.
     fn run_window_operations(&mut self, size: [f32; 2], world: &World) {
-        let operations = std::mem::take(&mut self.shared.borrow_mut().window_operations);
+        let operations = self.shared.borrow_mut().operations.take();
         for (call, by) in operations {
             let Some(operation) = Operation::of(&call) else {
                 continue;
@@ -1383,15 +1388,14 @@ impl Model {
             // The channel refuses it while the person types: this one is of a frame in which they
             // started.
             if origin.is_agent() && self.ui.typing_in(TargetId::MAIN) {
-                let mut shared = self.shared.borrow_mut();
-                shared.notices.push(Notice {
-                    failure: false,
-                    text: format!(
+                self.shared.tell(
+                    false,
+                    format!(
                         "An agent asked for `{}` as you were typing: it was left out.",
                         operation.label()
                     ),
-                });
-                shared.revision += 1;
+                );
+                self.changed += 1;
                 continue;
             }
             match operation {
@@ -1403,7 +1407,8 @@ impl Model {
                     let prefabs: Vec<(String, Call)> = self
                         .shared
                         .borrow()
-                        .prefabs
+                        .level
+                        .prefabs()
                         .iter()
                         .map(|(id, name)| {
                             let place = Operation::EditPlace.call_with([id.to_string()]);
@@ -1411,13 +1416,11 @@ impl Model {
                         })
                         .collect();
                     if prefabs.is_empty() {
-                        let mut shared = self.shared.borrow_mut();
-                        shared.notices.push(Notice {
-                            failure: false,
-                            text: "The cooked data holds no prefab that the level can place."
-                                .to_owned(),
-                        });
-                        shared.revision += 1;
+                        self.shared.tell(
+                            false,
+                            "The cooked data holds no prefab that the level can place.".to_owned(),
+                        );
+                        self.changed += 1;
                     } else {
                         self.ui
                             .as_origin(origin, |ui| ui.open_palette_of("Find a prefab", prefabs));
@@ -1453,12 +1456,8 @@ impl Model {
                         } else {
                             format!("`{panel}` lies with `{to}` already.")
                         };
-                        let mut shared = self.shared.borrow_mut();
-                        shared.notices.push(Notice {
-                            failure: true,
-                            text,
-                        });
-                        shared.revision += 1;
+                        self.shared.tell(true, text);
+                        self.changed += 1;
                     }
                 }
                 // Closed where it is, to come back there; nothing for a panel closed already.
@@ -1533,7 +1532,7 @@ impl Model {
             self.ui.set_layer_place(layer, place);
         }
         self.run_window_operations(size, world);
-        let notices = std::mem::take(&mut self.shared.borrow_mut().notices);
+        let notices = self.shared.borrow_mut().notices.take();
         for notice in notices {
             self.ui.notify(Notification {
                 kind: if notice.failure {
@@ -1547,19 +1546,17 @@ impl Model {
             });
         }
         self.follow_flight();
-        let revision = self.shared.borrow().revision;
+        let revision = self.revision();
         if revision != self.built {
             self.built = revision;
             self.follow_the_core(world);
         }
         let shown = self.shows_viewports();
         self.build();
-        if self.shows_viewports() != shown && self.shared.borrow().proposal.is_some() {
+        if self.shows_viewports() != shown && self.shared.borrow().proposals.first().is_some() {
             // The status bar says that a step is proposed where the viewports do not show.
-            let mut shared = self.shared.borrow_mut();
-            shared.revision += 1;
-            self.built = shared.revision;
-            drop(shared);
+            self.changed += 1;
+            self.built = self.revision();
             self.build();
         }
         let now = Instant::now();
@@ -1617,10 +1614,10 @@ impl Model {
     /// Writes the dock's layout to the file of the user's state directory that keeps it, if the
     /// program has one, telling the user once when it cannot.
     fn keep_layout(&mut self) {
-        let Some(file) = self.shared.borrow().layout.clone() else {
+        let Some(file) = &self.setup.layout else {
             return;
         };
-        let kept = panels::keep(&file, &self.default_layout.default, self.dock.layout());
+        let kept = panels::keep(file, &self.default_layout.default, self.dock.layout());
         if let Err(error) = kept {
             tracing::warn!(%error, "the layout is not kept");
             if !std::mem::replace(&mut self.layout_unkept, true) {
@@ -1648,14 +1645,14 @@ impl Model {
             let beside = self.panes[0].beside();
             self.panes.push(beside);
         }
-        self.shared.borrow_mut().revision += 1;
+        self.changed += 1;
     }
 
     /// The paste of `text`, the system's clipboard's as the host read it, or, where it held none
     /// or the host has no clipboard, what the editor copied.
     fn paste(&self, text: Option<String>) -> Request {
         let text = text
-            .or_else(|| self.shared.borrow().clipboard.clone())
+            .or_else(|| self.shared.borrow().clipboard.text().map(str::to_owned))
             .unwrap_or_default();
         Request::Paste {
             label: Operation::EditPaste.label().to_owned(),
@@ -1666,9 +1663,10 @@ impl Model {
     /// Puts what the core copied last on the system's clipboard, once.
     fn put_copy(&mut self) {
         let shared = self.shared.borrow();
-        if shared.copies != self.copies {
-            self.copies = shared.copies;
-            if let Some(text) = &shared.clipboard {
+        let clipboard = &shared.clipboard;
+        if clipboard.copies() != self.copies {
+            self.copies = clipboard.copies();
+            if let Some(text) = clipboard.text() {
                 self.ui.write_clipboard(text);
             }
         }
@@ -1680,11 +1678,11 @@ impl Model {
     fn follow_the_core(&mut self, world: &World) {
         self.put_copy();
         let shared = self.shared.borrow();
-        for (name, why) in shared.unavailable() {
+        for (name, why) in shared.history.unavailable() {
             self.ui.set_unavailable(name, why);
         }
-        if shared.opened != self.opened {
-            self.opened = shared.opened;
+        if shared.level.opened() != self.opened {
+            self.opened = shared.level.opened();
             self.panel = WorldPanel::alone();
             self.hierarchy.opened();
             self.selected = None;
@@ -1697,7 +1695,8 @@ impl Model {
             }
         }
         let selected = shared
-            .selection
+            .level
+            .selection()
             .first()
             .and_then(|identity| world.find(identity));
         if selected != self.selected {
@@ -1720,8 +1719,8 @@ impl Model {
         let mut dock_slot = None;
         let panes = self.panes.len();
         let (playing, mark, played) = {
-            let shared = self.shared.borrow();
-            (shared.play, shared.build, shared.played)
+            let play = &self.shared.borrow().play;
+            (play.stands(), play.build(), play.ran())
         };
         // Made only when the bar is built: this runs at each frame.
         let viewports_show = self.shows_viewports();
@@ -1885,7 +1884,7 @@ impl Model {
             return;
         };
         let shared = self.shared.borrow();
-        if shared.proposal.is_none() {
+        if shared.proposals.first().is_none() {
             let nothing = proposal_bar::Shown::default();
             self.proposal.build(&mut self.ui, slot, None, nothing);
             return;
@@ -1893,7 +1892,7 @@ impl Model {
         let views: Vec<(&Pane, Rect)> = (0..self.panes.len())
             .filter_map(|pane| Some((&self.panes[pane], self.viewport_rect(pane)?)))
             .collect();
-        let unseen = shared.draft.as_ref().map_or(0, |(_, draft)| {
+        let unseen = shared.proposals.draft().map_or(0, |(_, draft)| {
             let hidden = |entity: Entity| self.hidden.contains(&entity);
             // The bar as the last frame laid it out: what it says there only makes it taller.
             let covered = self.ui.rect(slot).unwrap_or_default();
@@ -1905,14 +1904,14 @@ impl Model {
             .fold(0.0, f32::max);
         let shown = proposal_bar::Shown {
             drawn: shared
-                .proposal
-                .as_ref()
+                .proposals
+                .first()
                 .and_then(|each| each.look.as_ref())
                 .is_some_and(|look| self.proposal_drawn == Some(look.answer)),
             unseen,
             view_height: (height / self.scale()).round() as u32,
         };
-        let proposal = shared.proposal.as_ref();
+        let proposal = shared.proposals.first();
         self.proposal.build(&mut self.ui, slot, proposal, shown);
     }
 
@@ -1946,10 +1945,16 @@ impl Model {
         };
         let shared = self.shared.borrow();
         let mut rows = None;
-        self.ui.build(slot, shared.history, |steps| {
+        self.ui.build(slot, shared.history.revision(), |steps| {
             let shown = std::iter::once((None, false))
-                .chain(shared.done.iter().map(|step| (Some(step), false)))
-                .chain(shared.undone.iter().map(|step| (Some(step), true)));
+                .chain(shared.history.done().iter().map(|step| (Some(step), false)))
+                .chain(
+                    shared
+                        .history
+                        .undone()
+                        .iter()
+                        .map(|step| (Some(step), true)),
+                );
             let mut built = Vec::new();
             for (count, (step, undone)) in shown.enumerate() {
                 let label = step.map_or("Before the first step kept".into(), ShownStep::name);
@@ -1995,7 +2000,7 @@ impl Model {
         let Some(rows) = rows else {
             return;
         };
-        let done = shared.done.len();
+        let done = shared.history.done().len();
         drop(shared);
         for (steps, &row) in rows.iter().enumerate() {
             if let Some(mut state) = self.ui.state(row)
@@ -2016,18 +2021,30 @@ impl Model {
         };
         let shared = self.shared.borrow();
         let mut built = false;
-        self.ui.build(slot, shared.console_revision, |lines| {
-            built = true;
-            for (number, line) in shared.console.iter().enumerate() {
-                let label = Element::label(line.as_str()).class("fixed");
-                lines.add(number, label, |_| {});
-            }
-        });
+        self.ui
+            .build(slot, shared.play.console_revision(), |lines| {
+                built = true;
+                for (number, line) in shared.play.console().iter().enumerate() {
+                    let label = Element::label(line.as_str()).class("fixed");
+                    lines.add(number, label, |_| {});
+                }
+            });
         // The last line in sight, as lines come.
         if built {
             drop(shared);
             self.ui.scroll_to(slot, [0.0, f32::MAX]);
         }
+    }
+
+    /// Counted up each time that what the window shows changes, by the core or by the window itself,
+    /// which builds its interface again then.
+    fn revision(&self) -> u64 {
+        self.shared.borrow().revision.get() + self.changed
+    }
+
+    /// The window's title ([`status_bar::title`]).
+    pub(crate) fn title(&self) -> String {
+        status_bar::title(&self.shared.borrow(), self.setup.program)
     }
 
     /// Whether the panel of the viewports shows, as the dock last built it.
@@ -2042,13 +2059,14 @@ impl Model {
     pub(crate) fn framed(&mut self, pane: usize, center: DVec3, radius: f64, aspect: f64) {
         let kept = if self.panes[pane].speed_wanted {
             let shared = self.shared.borrow();
-            let speeds = shared
+            let speeds = self
+                .setup
                 .speeds
                 .as_deref()
                 .and_then(|file| speeds::read(file).ok());
             shared
                 .level
-                .as_deref()
+                .file()
                 .and_then(|level| speeds::of(&speeds?, level))
         } else {
             None
@@ -2074,14 +2092,15 @@ impl Model {
         }
         let ended = flight.is_none();
         self.flight = flight;
-        self.shared.borrow_mut().revision += 1;
+        self.changed += 1;
         let flown = self
             .panes
             .get(self.active)
             .map(|pane| pane.navigation.speed());
         let (file, level) = {
             let shared = self.shared.borrow();
-            (shared.speeds.clone(), shared.level.clone())
+            let level = shared.level.file().map(Path::to_owned);
+            (self.setup.speeds.clone(), level)
         };
         let (true, Some(speed), Some(file), Some(level)) = (ended, flown, file, level) else {
             return;
@@ -2089,36 +2108,14 @@ impl Model {
         let kept = speeds::read(&file)
             .and_then(|speeds| speeds::write(&file, &speeds::flown(&speeds, &level, speed)));
         if let Err(error) = kept {
-            self.shared.borrow_mut().notices.push(Notice {
-                failure: true,
-                text: format!(
+            self.shared.tell(
+                true,
+                format!(
                     "the flying speed is not kept for the next start: {}: {error}",
                     file.display()
                 ),
-            });
+            );
         }
-    }
-
-    /// The window's title: the level's file's name, the steps that the file does not hold, and the
-    /// program.
-    pub(crate) fn title(&self) -> String {
-        let shared = self.shared.borrow();
-        let level = shared
-            .level
-            .as_deref()
-            .and_then(Path::file_name)
-            .map(|name| name.to_string_lossy().into_owned());
-        let mut title = String::new();
-        if let Some(level) = level {
-            title.push_str(&level);
-            if shared.unwritten > 0 {
-                title.push_str(" — ");
-                title.push_str(&steps_not_written(shared.unwritten));
-            }
-            title.push_str(" — ");
-        }
-        title.push_str(shared.program);
-        title
     }
 }
 
@@ -2309,9 +2306,6 @@ impl Offscreen {
     ) -> Result<Self, String> {
         let options = crate::program::parse(program, arguments)?.ok_or("--help opens nothing")?;
         let shared = Shared::default();
-        // As a person sees it, waiting for the dialog that no window opens here.
-        shared.borrow_mut().window = true;
-        shared.borrow_mut().dialogs = true;
         let mut session = Session::new(
             program,
             options,
@@ -2319,10 +2313,12 @@ impl Offscreen {
             None,
             crate::program::journals(),
         );
+        session.set_windowed(true);
         let mut host = Host::new(&HostConfig::default());
         host.start(&mut session)
             .map_err(|error| slime_app::error_chain(&*error))?;
-        let mut model = Model::new(shared);
+        // As a person sees it, waiting for the dialog that no window opens here.
+        let mut model = Model::new(shared, Setup::of(program, true));
         model.ui.set_preferences(Preferences {
             reduced_motion: true,
             ..Preferences::default()
@@ -2457,16 +2453,11 @@ impl Offscreen {
     fn show_level(&mut self) -> Result<(), String> {
         self.update();
         self.frame();
-        let (assets, lighting) = {
-            let shared = self.model.shared.borrow();
-            (shared.assets.clone(), shared.lighting)
-        };
+        let assets = self.model.shared.borrow().level.assets().cloned();
+        let lighting = self.model.setup.lighting;
         let format = TextureFormat::Rgba8UnormSrgb;
         self.level = assets
-            .zip(lighting)
-            .map(|(assets, lighting)| {
-                Level::new(&self.gpu, &self.drawing.renderer, assets, lighting)
-            })
+            .map(|assets| Level::new(&self.gpu, &self.drawing.renderer, assets, lighting))
             .transpose()
             .map_err(|error| error.to_string())?;
         let Some(level) = &mut self.level else {
@@ -2704,6 +2695,8 @@ fn of_the_level(world: &World, draft: Option<&Draft>, found: Vec<Entity>) -> Opt
 /// The editor's window, the presentation of its program.
 pub(crate) struct Window {
     shared: Shared,
+    /// What the interface starts with, once the window is there.
+    setup: Setup,
     model: Option<Model>,
     drawing: Option<Drawing>,
     /// What the viewports share, once a level is open and the GPU there, and the viewport of each
@@ -2739,9 +2732,10 @@ impl Window {
         }
     }
 
-    pub(crate) fn new(shared: Shared) -> Self {
+    pub(crate) fn new(shared: Shared, setup: Setup) -> Self {
         Self {
             shared,
+            setup,
             model: None,
             drawing: None,
             level: None,
@@ -2773,13 +2767,13 @@ impl Window {
         if let Err(error) = window.set_cursor_held(true)
             && !std::mem::replace(&mut self.cursor_refused, true)
         {
-            self.shared.borrow_mut().notices.push(Notice {
-                failure: true,
-                text: format!(
+            self.shared.tell(
+                true,
+                format!(
                     "{}: the cursor stays free, and the camera follows it",
                     slime_app::error_chain(&error)
                 ),
-            });
+            );
         }
     }
 
@@ -2796,9 +2790,8 @@ impl Window {
             return;
         };
         let shared = self.shared.borrow();
-        let (Some(assets), Some(lighting), opened) =
-            (shared.assets.clone(), shared.lighting, shared.opened)
-        else {
+        let lighting = self.setup.lighting;
+        let (Some(assets), opened) = (shared.level.assets().cloned(), shared.level.opened()) else {
             return;
         };
         drop(shared);
@@ -2926,7 +2919,7 @@ impl Window {
         }
         // The look that follows the level, once it rested; the hierarchy's search, once the typing
         // paused.
-        let due = self.shared.borrow().draft_due;
+        let due = self.shared.borrow().proposals.due();
         let waits = due.into_iter().chain(model.search_due());
         let again = again.into_iter().chain(waits).min();
         if let Some(due) = again {
@@ -2982,7 +2975,7 @@ impl Window {
 
 impl Presentation for Window {
     fn start(&mut self, ctx: &mut Context, _world: &World) -> Result<(), AppError> {
-        let mut model = Model::new(self.shared.clone());
+        let mut model = Model::new(self.shared.clone(), self.setup.clone());
         if ctx.window().and_then(slime_platform::Window::color_scheme) == Some(ColorScheme::Light) {
             model.set_colors(Colors::Light);
         }
@@ -3071,7 +3064,7 @@ impl Presentation for Window {
         }
         if model.agents_listening != ctx.listens_for_agents() {
             model.agents_listening = ctx.listens_for_agents();
-            model.shared.borrow_mut().revision += 1;
+            model.changed += 1;
         }
         // The layout written once it stood still, with a level open or not.
         if let Some(due) = model.layout_waits() {
@@ -3281,7 +3274,7 @@ mod tests {
             eprintln!("the system gives no font for Greek here: nothing to fall back on");
             return;
         }
-        let mut model = Model::new(Shared::default());
+        let mut model = Model::new(Shared::default(), Setup::default());
         assert!(drawn_whole(model.ui.fonts_mut()));
     }
 
@@ -3310,6 +3303,8 @@ mod tests {
         session: Session,
         model: Model,
         shared: Shared,
+        /// What each model of the window starts with.
+        setup: Setup,
         /// The system's clipboard, as the yard's host serves it after each frame.
         board: Option<String>,
         /// The window's size, in logical pixels.
@@ -3371,8 +3366,7 @@ mod tests {
                 .expect("options")
                 .expect("not --help");
             let shared = Shared::default();
-            shared.borrow_mut().window = true;
-            shared.borrow_mut().dialogs = true;
+            let setup = Setup::of(&program, true);
             let mut session = Session::new(
                 &program,
                 options,
@@ -3380,10 +3374,11 @@ mod tests {
                 Some(directory.join("editor.recent")),
                 Some(directory.join("journals")),
             );
+            session.set_windowed(true);
             session.check_proposals_within(Duration::MAX, 0);
             let mut host = Host::new(&HostConfig::default());
             host.start(&mut session).expect("the yard opens");
-            let mut model = Model::new(shared.clone());
+            let mut model = Model::new(shared.clone(), setup.clone());
             model.ui.set_preferences(Preferences {
                 reduced_motion: true,
                 ..Preferences::default()
@@ -3394,6 +3389,7 @@ mod tests {
                 session,
                 model,
                 shared,
+                setup,
                 board: None,
                 size: SIZE,
             };
@@ -3465,7 +3461,10 @@ mod tests {
             let shared = self.shared.borrow();
             let labels =
                 |steps: &[ShownStep]| steps.iter().map(|step| step.label.clone()).collect();
-            (labels(&shared.done), labels(&shared.undone))
+            (
+                labels(shared.history.done()),
+                labels(shared.history.undone()),
+            )
         }
 
         /// The rows of the history panel, which shows.
@@ -3579,7 +3578,7 @@ mod tests {
         let entity = yard.host.world().find(&well).expect("the well");
         yard.model.picked(yard.host.world(), &wanted, &[entity]);
         yard.frame();
-        assert_eq!(yard.shared.borrow().selection, [well]);
+        assert_eq!(yard.shared.borrow().level.selection(), [well]);
         assert_eq!(yard.model.selected, Some(entity));
         // A drag: the marquee drawn over the viewport while the button is held, its area asked for
         // as it is let go.
@@ -3651,7 +3650,7 @@ mod tests {
     fn blenders_way_moves_the_buttons_and_is_kept_for_the_next_start() {
         let mut yard = Yard::new("blender");
         let keys = yard.directory.join("state").join("keys");
-        yard.shared.borrow_mut().keys = Some(keys.clone());
+        yard.model.setup.keys = Some(keys.clone());
         let run = |yard: &mut Yard, name: &str| {
             yard.session
                 .handle(
@@ -3731,7 +3730,7 @@ mod tests {
             .pointer_button(MouseButton::Middle, ButtonState::Released);
         yard.frame();
         // A window opened again, as at the next start, takes the choice.
-        let again = Model::new(yard.shared.clone());
+        let again = Model::new(yard.shared.clone(), yard.model.setup.clone());
         assert_eq!(
             bound(&again, MouseButton::Middle, none).as_deref(),
             Some("orbit")
@@ -3860,7 +3859,7 @@ mod tests {
             yard.frame();
             yard.frame();
         };
-        let selected = |yard: &Yard| yard.shared.borrow().selection.clone();
+        let selected = |yard: &Yard| yard.shared.borrow().level.selection().to_vec();
         let x = |yard: &Yard, id: &PersistentId| {
             let world = yard.host.world();
             let entity = world.find(id).expect("alive");
@@ -3901,7 +3900,7 @@ mod tests {
         assert_eq!(x(&yard, &well), 0.0, "where it was");
         assert!((x(&yard, &copy) - 0.5).abs() < 1e-9, "where it was");
         run(&mut yard, "edit.copy");
-        assert!(yard.shared.borrow().clipboard.is_some());
+        assert!(yard.shared.borrow().clipboard.text().is_some());
         run(&mut yard, "edit.paste");
         let [pasted] = selected(&yard).try_into().expect("the paste selected");
         assert_ne!(pasted, group);
@@ -4011,8 +4010,9 @@ mod tests {
         let [group] = yard
             .shared
             .borrow()
-            .selection
-            .clone()
+            .level
+            .selection()
+            .to_vec()
             .try_into()
             .expect("the group selected");
         assert!(near(
@@ -4033,8 +4033,9 @@ mod tests {
         let [created] = yard
             .shared
             .borrow()
-            .selection
-            .clone()
+            .level
+            .selection()
+            .to_vec()
             .try_into()
             .expect("the entity selected");
         assert!(near(
@@ -4133,7 +4134,10 @@ mod tests {
         );
         // The palette of prefabs, and one chosen.
         let lamp = slime_assets::AssetId::from_u128(7);
-        yard.shared.borrow_mut().prefabs = vec![(lamp, "lamp.scene".to_owned())];
+        yard.shared
+            .borrow_mut()
+            .level
+            .hold_prefabs(vec![(lamp, "lamp.scene".to_owned())]);
         run(&mut yard, "edit.choose_prefab");
         assert!(yard.model.ui.palette_open());
         assert!(
@@ -4162,9 +4166,10 @@ mod tests {
     fn shown_authors(yard: &Yard) -> Vec<(String, Option<String>)> {
         let shared = yard.shared.borrow();
         shared
-            .done
+            .history
+            .done()
             .iter()
-            .chain(&shared.undone)
+            .chain(shared.history.undone())
             .map(|step| (step.label.clone(), step.by()))
             .collect()
     }
@@ -4606,7 +4611,7 @@ mod tests {
         run(&mut yard, "play.start");
         run(&mut yard, "play.stop");
         until(&mut yard, "the slow game stops", |yard| {
-            yard.shared.borrow().play == Playing::Stopped
+            yard.shared.borrow().play.stands() == Playing::Stopped
         });
         yard.frame();
         let meaning = yard.model.ui.meaning();
@@ -4665,8 +4670,8 @@ mod tests {
             assert!(
                 started.elapsed() < std::time::Duration::from_secs(30),
                 "{what}: not within half a minute; Play: {:?}; console: {:?}; listening: {:?}",
-                yard.shared.borrow().play,
-                yard.shared.borrow().console,
+                yard.shared.borrow().play.stands(),
+                yard.shared.borrow().play.console(),
                 listening()
             );
             std::thread::sleep(std::time::Duration::from_millis(20));
@@ -4747,12 +4752,13 @@ mod tests {
         // A step made while the game starts reaches it once it runs, after the level as Play
         // wrote it. The press is answered at the next frame.
         yard.frame();
-        assert_eq!(yard.shared.borrow().play, Playing::Starting);
+        assert_eq!(yard.shared.borrow().play.stands(), Playing::Starting);
         yard.rename("early");
         let told = |yard: &Yard, line: &str| {
             yard.shared
                 .borrow()
-                .console
+                .play
+                .console()
                 .iter()
                 .filter(|each| each.contains(line))
                 .count()
@@ -4761,7 +4767,7 @@ mod tests {
             &mut yard,
             "the game runs on the steps not written",
             |yard| {
-                matches!(yard.shared.borrow().play, Playing::Running { .. })
+                matches!(yard.shared.borrow().play.stands(), Playing::Running { .. })
                     && told(yard, "the well is named pump") == 1
                     && told(yard, "the well is named early") == 1
             },
@@ -4826,7 +4832,7 @@ mod tests {
             &mut yard,
             "the game says it is paused at a quarter",
             |yard| {
-                yard.shared.borrow().play
+                yard.shared.borrow().play.stands()
                     == Playing::Running {
                         paused: true,
                         speed: 0.25,
@@ -4836,7 +4842,7 @@ mod tests {
         let pressed = button(&yard, "play.stop");
         click(&mut yard, pressed);
         until(&mut yard, "the game stops", |yard| {
-            yard.shared.borrow().play == Playing::Stopped
+            yard.shared.borrow().play.stands() == Playing::Stopped
         });
         assert_eq!(
             fs::read(&level).expect("the level's file"),
@@ -4850,7 +4856,7 @@ mod tests {
         run(&mut yard, "play.stop");
         let asked = std::time::Instant::now();
         until(&mut yard, "the slow game stops", |yard| {
-            yard.shared.borrow().play == Playing::Stopped
+            yard.shared.borrow().play.stands() == Playing::Stopped
         });
         assert!(asked.elapsed() < std::time::Duration::from_secs(5));
         fs::remove_file(&slow).expect("removed");
@@ -4858,7 +4864,7 @@ mod tests {
         fs::write(yard.directory.join("cooked").join("crash"), "").expect("written");
         run(&mut yard, "play.start");
         until(&mut yard, "the crash is seen", |yard| {
-            yard.shared.borrow().play == Playing::Stopped
+            yard.shared.borrow().play.stands() == Playing::Stopped
         });
         yard.frame();
         assert!(
@@ -4900,7 +4906,8 @@ mod tests {
         let told = |yard: &Yard, line: &str| {
             yard.shared
                 .borrow()
-                .console
+                .play
+                .console()
                 .iter()
                 .filter(|each| each.contains(line))
                 .count()
@@ -4915,14 +4922,15 @@ mod tests {
         // A game that does not build does not play.
         run(&mut yard, "play.start");
         until(&mut yard, "Play ends", |yard| {
-            yard.shared.borrow().play == Playing::Stopped
+            yard.shared.borrow().play.stands() == Playing::Stopped
         });
         yard.frame();
         assert!(shown(&yard, "the game's code does not build"));
         fs::write(&main, WRAPPER.replace("{}", "first")).expect("written");
         run(&mut yard, "play.start");
-        let built = |yard: &Yard| yard.shared.borrow().build == BuildMark::None;
-        let running = |yard: &Yard| matches!(yard.shared.borrow().play, Playing::Running { .. });
+        let built = |yard: &Yard| yard.shared.borrow().play.build() == BuildMark::None;
+        let running =
+            |yard: &Yard| matches!(yard.shared.borrow().play.stands(), Playing::Running { .. });
         // The first build takes a few seconds.
         until(&mut yard, "the game built and running", |yard| {
             running(yard) && built(yard) && told(yard, "the well is named") == 1
@@ -4933,11 +4941,11 @@ mod tests {
             running(yard) && told(yard, "the stub resumes its save") == 1
         });
         assert!(shown(&yard, "starts again where its run stood"));
-        assert_eq!(yard.shared.borrow().build, BuildMark::BuiltAgain);
+        assert_eq!(yard.shared.borrow().play.build(), BuildMark::BuiltAgain);
         // A change that does not build: told, marked, and the game plays on.
         fs::write(&main, "fn main() { not rust }\n").expect("written");
         until(&mut yard, "the build fails", |yard| {
-            yard.shared.borrow().build == BuildMark::Failed
+            yard.shared.borrow().play.build() == BuildMark::Failed
         });
         yard.frame();
         assert!(shown(&yard, "The game's code does not build"));
@@ -4964,7 +4972,7 @@ mod tests {
         assert!(!built(&yard), "marked as built again");
         run(&mut yard, "play.stop");
         until(&mut yard, "the game stops", |yard| {
-            yard.shared.borrow().play == Playing::Stopped
+            yard.shared.borrow().play.stands() == Playing::Stopped
         });
         drop(yard);
         let _ = fs::remove_dir_all(&crate_directory);
@@ -5695,7 +5703,7 @@ mod tests {
         assert!(yard.model.marks(0, yard.host.world(), 1.0).eyes > made);
         assert_eq!(yard.history().0.len(), steps, "no step");
         assert!(
-            yard.shared.borrow().selection.is_empty(),
+            yard.shared.borrow().level.selection().is_empty(),
             "nothing selected"
         );
         // What is created below it is hidden too; deleted, then restored under its identity, it
@@ -5743,7 +5751,10 @@ mod tests {
         yard.model
             .picked(yard.host.world(), &click_at, &[well, lamp]);
         yard.frame();
-        assert!(yard.shared.borrow().selection.is_empty(), "nothing picked");
+        assert!(
+            yard.shared.borrow().level.selection().is_empty(),
+            "nothing picked"
+        );
         // Shown again.
         let (eye, _) = part(&yard, "lamp", "/eye");
         click(&mut yard, eye);
@@ -5933,9 +5944,9 @@ mod tests {
         use uwui::tree::Role;
         let mut yard = Yard::new("layout");
         let file = yard.directory.join("state").join("editor.layout.kdl");
-        yard.shared.borrow_mut().layout = Some(file.clone());
+        yard.setup.layout = Some(file.clone());
         // A start that finds no layout kept: the default, nothing told.
-        yard.model = Model::new(yard.shared.clone());
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         let (default, _) = panels::default(None);
         assert_eq!(yard.model.dock.layout(), &default.layout);
@@ -6026,10 +6037,10 @@ mod tests {
         // The next start shows it as it was left, the window that closed having written it.
         drop(std::mem::replace(
             &mut yard.model,
-            Model::new(Shared::default()),
+            Model::new(Shared::default(), Setup::default()),
         ));
         assert_eq!(kept(&file), arranged);
-        yard.model = Model::new(yard.shared.clone());
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         yard.frame();
         assert_eq!(yard.model.dock.layout(), &arranged);
@@ -6049,7 +6060,7 @@ mod tests {
         assert_eq!(kept(&file), default.layout);
         // A file that cannot be read: set aside, the default shown, the user told.
         std::fs::write(&file, "version 1\nTabs {").expect("written");
-        yard.model = Model::new(yard.shared.clone());
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         assert_eq!(yard.model.dock.layout(), &default.layout);
         let unreadable = yard
@@ -6084,8 +6095,8 @@ mod tests {
     fn a_layout_that_waits_is_written_as_the_model_drops_but_not_once_forgotten() {
         let mut yard = Yard::new("forgotten");
         let file = yard.directory.join("state").join("editor.layout.kdl");
-        yard.shared.borrow_mut().layout = Some(file.clone());
-        yard.model = Model::new(yard.shared.clone());
+        yard.setup.layout = Some(file.clone());
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         run_with(&mut yard, "view.move_panel", &["history", "float"]);
         assert!(yard.model.layout_waits().is_some(), "to be written");
@@ -6093,7 +6104,7 @@ mod tests {
         yard.model.forget_layout();
         drop(std::mem::replace(
             &mut yard.model,
-            Model::new(yard.shared.clone()),
+            Model::new(yard.shared.clone(), yard.setup.clone()),
         ));
         assert!(!file.exists(), "nothing of the state that panicked written");
         // Otherwise, the layout that waits is written as the model drops.
@@ -6102,7 +6113,7 @@ mod tests {
         assert!(yard.model.layout_waits().is_some(), "to be written");
         drop(std::mem::replace(
             &mut yard.model,
-            Model::new(yard.shared.clone()),
+            Model::new(yard.shared.clone(), yard.setup.clone()),
         ));
         assert!(file.exists(), "written as the model drops");
     }
@@ -6123,9 +6134,9 @@ mod tests {
                 .expect("written")
                 .into_boxed_str(),
         );
-        yard.shared.borrow_mut().default_layout = Some(text);
-        yard.shared.borrow_mut().layout = Some(file.clone());
-        yard.model = Model::new(yard.shared.clone());
+        yard.setup.default_layout = Some(text);
+        yard.setup.layout = Some(file.clone());
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         assert_eq!(yard.model.dock.layout(), &project.layout);
         run_with(&mut yard, "view.close_panel", &["history"]);
@@ -6136,14 +6147,14 @@ mod tests {
         assert!(written.contains("default \"garden 1\""), "{written}");
         // The project's default unreadable: the editor's shows, and the layout kept against the
         // project's is neither set aside nor written over.
-        yard.shared.borrow_mut().default_layout = Some("default = [");
-        yard.model = Model::new(yard.shared.clone());
+        yard.setup.default_layout = Some("default = [");
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         assert_eq!(yard.model.dock.layout(), &panels::default(None).0.layout);
         run_with(&mut yard, "view.close_panel", &["console"]);
         drop(std::mem::replace(
             &mut yard.model,
-            Model::new(Shared::default()),
+            Model::new(Shared::default(), Setup::default()),
         ));
         assert_eq!(std::fs::read_to_string(&file).expect("kept"), written);
     }
@@ -6159,8 +6170,8 @@ mod tests {
         let file = state.join("editor.layout.kdl");
         let later = "version 2\nwhat a later editor writes\n";
         fs::write(&file, later).expect("written");
-        yard.shared.borrow_mut().layout = Some(file.clone());
-        yard.model = Model::new(yard.shared.clone());
+        yard.setup.layout = Some(file.clone());
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         assert_eq!(yard.model.dock.layout(), &panels::default(None).0.layout);
         run_with(&mut yard, "view.close_panel", &["history"]);
@@ -6170,7 +6181,7 @@ mod tests {
         run_with(&mut yard, "view.close_panel", &["console"]);
         drop(std::mem::replace(
             &mut yard.model,
-            Model::new(Shared::default()),
+            Model::new(Shared::default(), Setup::default()),
         ));
         assert_eq!(fs::read_to_string(&file).expect("kept"), later);
         assert_eq!(
@@ -6195,8 +6206,8 @@ mod tests {
             fs::set_permissions(&state, fs::Permissions::from_mode(0o755)).expect("open");
             return;
         }
-        yard.shared.borrow_mut().layout = Some(state.join("editor.layout.kdl"));
-        yard.model = Model::new(yard.shared.clone());
+        yard.setup.layout = Some(state.join("editor.layout.kdl"));
+        yard.model = Model::new(yard.shared.clone(), yard.setup.clone());
         yard.frame();
         for panel in ["console", "history"] {
             run_with(&mut yard, "view.close_panel", &[panel]);
@@ -6220,7 +6231,7 @@ mod tests {
     fn the_flying_speed_suits_the_level_shows_and_is_kept() {
         let mut yard = Yard::new("flying");
         let speeds = yard.directory.join("state").join("speeds");
-        yard.shared.borrow_mut().speeds = Some(speeds.clone());
+        yard.model.setup.speeds = Some(speeds.clone());
         // Framed as it opens: a speed of its size.
         yard.model.framed(0, DVec3::ZERO, 400.0, 1.6);
         let first = crate::navigation::level_speed(400.0);
@@ -6254,7 +6265,13 @@ mod tests {
         yard.frame();
         yard.frame();
         assert!(!shown(&yard));
-        let level = yard.shared.borrow().level.clone().expect("a level");
+        let level = yard
+            .shared
+            .borrow()
+            .level
+            .file()
+            .map(Path::to_owned)
+            .expect("a level");
         let kept = speeds::read(&speeds).expect("kept");
         assert_eq!(speeds::of(&kept, &level), Some(flown));
         // The level opened again flies as it was left, whatever its size.
@@ -6516,7 +6533,7 @@ mod tests {
         }
         assert_eq!(yard.history(), before);
         assert!(
-            yard.shared.borrow().selection.is_empty(),
+            yard.shared.borrow().level.selection().is_empty(),
             "selected nothing"
         );
         assert_eq!(yard.model.panel.selected(), None, "the panel follows");
@@ -6551,9 +6568,9 @@ mod tests {
         yard.frame();
         let (done, _) = yard.history();
         assert_eq!(done, ["Rename"]);
-        assert_eq!(yard.shared.borrow().unwritten, 1);
+        assert_eq!(yard.shared.borrow().history.unwritten(), 1);
         assert_eq!(
-            yard.shared.borrow().selection,
+            yard.shared.borrow().level.selection(),
             ["yard/well".parse().expect("an identity")],
             "the world panel's selection is the core's"
         );
@@ -6583,16 +6600,17 @@ mod tests {
         yard.frame();
         yard.frame();
         let shared = yard.shared.borrow();
-        assert_eq!(shared.level.as_deref(), Some(garden.as_path()));
-        assert_eq!(shared.recent.len(), 2);
+        assert_eq!(shared.level.file(), Some(garden.as_path()));
+        assert_eq!(shared.recent.levels().len(), 2);
         assert!(
-            shared.recent[0].ends_with("garden.scene"),
+            shared.recent.levels()[0].ends_with("garden.scene"),
             "{:?}",
-            shared.recent
+            shared.recent.levels()
         );
-        assert!(shared.done.is_empty());
-        let kept = crate::recent::read(&yard.directory.join("editor.recent")).expect("written");
-        assert_eq!(kept, shared.recent);
+        assert!(shared.history.done().is_empty());
+        let kept =
+            crate::session::recent::read(&yard.directory.join("editor.recent")).expect("written");
+        assert_eq!(kept, shared.recent.levels());
         drop(shared);
         assert!(
             yard.directory
@@ -6651,7 +6669,12 @@ mod tests {
         }
 
         fn level(&self) -> PathBuf {
-            self.shared.borrow().level.clone().expect("a level open")
+            self.shared
+                .borrow()
+                .level
+                .file()
+                .map(Path::to_owned)
+                .expect("a level open")
         }
     }
 
@@ -6688,7 +6711,7 @@ mod tests {
     #[test]
     fn a_program_that_a_tool_started_opens_no_dialog_and_waits_for_the_path() {
         let mut yard = Yard::new("driven");
-        yard.shared.borrow_mut().dialogs = false;
+        yard.model.setup.dialogs = false;
         // Run by its name through the development channel, as an agent runs it.
         yard.run_as_an_agent("file.choose").expect("run");
         yard.frame();
@@ -6749,6 +6772,24 @@ mod tests {
         yard.frame();
         assert_eq!(yard.level(), garden);
         assert!(yard.model.ui.element_by_path("choose").is_none());
+    }
+
+    /// A file whose path is not Unicode text opens nothing, and the person is told why.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_chosen_whose_path_is_not_unicode_is_told() {
+        use std::os::unix::ffi::OsStringExt as _;
+        let mut yard = Yard::new("not-unicode");
+        run(&mut yard, "file.choose");
+        yard.model.dialog_wanted().expect("the dialog asked for");
+        let now = Instant::now();
+        yard.model.dialog_opened(DialogId(1), now);
+        let file = PathBuf::from(OsString::from_vec(b"/caf\xe9.scene".to_vec()));
+        yard.model.file_chosen(DialogId(1), Some(file), now);
+        yard.frame();
+        let meaning = yard.model.ui.meaning();
+        let told = |name: &str| name.contains("whose path is Unicode text");
+        assert!(meaning.iter().any(|each| told(&each.name)));
     }
 
     #[test]

@@ -157,7 +157,7 @@ fn a_child_keeps_its_parent_s_file_and_a_group_takes_that_of_its_members() {
     let group = |yard: &mut Yard, entities: &[&str]| {
         yard.select(entities);
         run(yard, "edit.group");
-        let group = yard.shared.borrow().selection[0].to_string();
+        let group = yard.shared.borrow().level.selection()[0].to_string();
         let file = yard.file_of(&group).map(str::to_owned);
         run(yard, "edit.undo");
         file

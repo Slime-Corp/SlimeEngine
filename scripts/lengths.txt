@@ -21,15 +21,12 @@
 359 crates/slime-editor/src/play.rs drive
 1061 crates/slime-editor/src/proposal.rs
 110 crates/slime-editor/src/proposal_bar.rs build
-2362 crates/slime-editor/src/session.rs
-186 crates/slime-editor/src/session.rs answer
-141 crates/slime-editor/src/session.rs follow_play
-151 crates/slime-editor/src/session.rs open
-158 crates/slime-editor/src/session.rs run_operation
-3238 crates/slime-editor/src/window.rs
-153 crates/slime-editor/src/window.rs open_menu
-147 crates/slime-editor/src/window.rs prepare_viewports
-147 crates/slime-editor/src/window.rs run_window_operations
+122 crates/slime-editor/src/session.rs answer
+139 crates/slime-editor/src/session/operations.rs asked_by
+3231 crates/slime-editor/src/window.rs
+149 crates/slime-editor/src/window.rs open_menu
+146 crates/slime-editor/src/window.rs prepare_viewports
+141 crates/slime-editor/src/window.rs run_window_operations
 112 crates/slime-gfx/src/pipeline.rs create_render_pipeline
 135 crates/slime-gfx/src/texture.rs stage_texture
 143 crates/slime-mcp/src/describe.rs describe

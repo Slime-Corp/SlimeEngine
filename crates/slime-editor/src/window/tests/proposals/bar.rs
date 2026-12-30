@@ -147,9 +147,12 @@ fn a_proposal_replaced_again_and_again_can_be_refused() {
     }
     yard.frame_at(1300);
     yard.click("Show in the view");
-    assert!(yard.shared.borrow().draft.is_none(), "shown too soon");
+    assert!(
+        yard.shared.borrow().proposals.draft().is_none(),
+        "shown too soon"
+    );
     yard.click("Refuse");
-    assert!(yard.shared.borrow().proposal.is_none());
+    assert!(yard.shared.borrow().proposals.first().is_none());
 }
 
 /// *Keep* pressed for what the bar said, let go once another agent changed the level and the bar
@@ -309,7 +312,7 @@ fn the_next_agent_s_bar_waits_its_half_second() {
     yard.frame_at(2000);
     let shown = |yard: &Yard| {
         let shared = yard.shared.borrow();
-        shared.proposal.as_ref().map(|each| (each.id, each.after))
+        shared.proposals.first().map(|each| (each.id, each.after))
     };
     assert_eq!(shown(&yard), Some((second, 1)));
     for at in [2000, 2400] {
