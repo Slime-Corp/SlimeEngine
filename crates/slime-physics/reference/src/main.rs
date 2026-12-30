@@ -2,6 +2,8 @@
 //!
 //! Each line gives the scene, the library, its threads, what was timed, then in microseconds the median, the 99th percentile and the worst.
 //! A frame is lost by its worst step: the 99th percentile judges.
+//!
+//! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead.
 
 mod jolt;
 mod scenes;
@@ -102,14 +104,16 @@ impl Times {
     fn tell(mut self, of: &str, what: &str) {
         self.0.sort_by(f64::total_cmp);
         let at = |share: f64| self.0[((self.0.len() - 1) as f64 * share).round() as usize];
-        println!("{of}\t{what}\t{:.1}\t{:.1}\t{:.1}", at(0.5), at(0.99), at(1.0));
+        println!(
+            "{of}\t{what}\t{:.1}\t{:.1}\t{:.1}",
+            at(0.5),
+            at(0.99),
+            at(1.0)
+        );
     }
 }
 
 fn run(of: &str, world: &mut dyn Library) {
-    if std::env::var("STANDING").is_ok() {
-        return standing(of, world);
-    }
     let mut falling = Times::default();
     for _ in 0..SETTLING {
         falling.take(|| world.step());
@@ -132,7 +136,10 @@ fn run(of: &str, world: &mut dyn Library) {
     }
     copies.tell(of, "copy");
     restores.tell(of, "put back");
-    let moved = before.iter().zip(world.positions()).map(|(a, b)| a.distance(b));
+    let moved = before
+        .iter()
+        .zip(world.positions())
+        .map(|(a, b)| a.distance(b));
     let most = moved.fold(0.0, f64::max);
     println!("{of}\tthe most that a body moved while timed, in metres\t{most:.4}");
     if let Some(size) = world.copy_size() {
@@ -141,7 +148,15 @@ fn run(of: &str, world: &mut dyn Library) {
 }
 
 fn main() {
-    let mut arguments = std::env::args().skip(1);
+    let mut arguments = std::env::args().skip(1).peekable();
+    if arguments.next_if_eq("standing").is_some() {
+        let library = arguments.next().unwrap_or_default();
+        if !["ours", "jolt"].contains(&library.as_str()) {
+            eprintln!("usage: slime-physics-reference standing <ours|jolt>");
+            std::process::exit(2);
+        }
+        return standing(&library, 8, 10);
+    }
     let library = arguments.next().unwrap_or_default();
     let threads = arguments.next().and_then(|count| count.parse().ok());
     let (Some(threads), true) = (threads, ["ours", "jolt"].contains(&library.as_str())) else {
@@ -167,25 +182,30 @@ fn main() {
     }
 }
 
-/// How many heaps of five have lost their top, second by second: a pile that stood falls late, or not at all.
-fn standing(of: &str, world: &mut dyn Library) {
-    let start = world.positions();
-    let mut told = String::new();
-    for _ in 0..12 {
-        for _ in 0..60 {
+/// How many of the 400 heaps of five of the large world lose their top within so many seconds, for several draws of where their boxes are.
+fn standing(library: &str, draws: u64, seconds: usize) {
+    let fallen = (0..draws).map(|draw| {
+        let mut scene = scenes::named("large").expect("a scene of this name");
+        scene.bodies = scenes::heaps(2_000, draw);
+        let start: Vec<_> = scene.bodies.iter().map(|body| body.position.y).collect();
+        let threads = cores();
+        let mut world: Box<dyn Library> = if library == "ours" {
+            Box::new(Ours::new(&scene, threads))
+        } else {
+            Box::new(Jolt::new(&scene, threads))
+        };
+        for _ in 0..seconds * 60 {
             world.step();
         }
         let now = world.positions();
-        let fallen = (0..start.len() / 5)
-            .filter(|heap| now[heap * 5 + 4].y < start[heap * 5 + 4].y - 0.8)
-            .count();
-        told += &format!("{fallen} ");
-    }
-    println!("{of}\theaps fallen at each second\t{told}");
-    let now = world.positions();
-    for heap in 0..start.len() / 5 {
-        if now[heap * 5 + 4].y < start[heap * 5 + 4].y - 0.8 {
-            println!("{heap}: {:?}", &now[heap * 5..heap * 5 + 5].iter().map(|p| (p.y * 1000.0).round() / 1000.0).collect::<Vec<_>>());
-        }
-    }
+        // The top of a heap that stands comes down by less, as the gaps between its boxes close.
+        let fallen = |top: &usize| now[*top].y < start[*top] - 0.8;
+        (4..now.len()).step_by(5).filter(fallen).count()
+    });
+    let fallen: Vec<_> = fallen.collect();
+    println!("{library}: heaps fallen after {seconds} s, of 400, for each draw: {fallen:?}");
+}
+
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
 }

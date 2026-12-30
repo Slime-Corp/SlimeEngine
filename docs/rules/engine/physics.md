@@ -36,6 +36,15 @@ judges it, and what a game may ask. It is written in [five steps](../../plan/m7.
 - **A contact holds its own idea of the masses that it parts:** a time of a body's own will change them there. A "down" of its own will replace
   the world's in `src/step.rs` and `src/near.rs`, which take for granted that two bodies are pulled alike.
 
+## On every core
+
+- **The count of threads changes no bit.** A step is cut in blocks whose size never follows it; a block writes what no other of its time reads or writes;
+  what several found is put together in the blocks' order, or sorted. Checked by `tests/threads.rs`, on 1, 2, 4, 8 and 16 threads.
+- **The solver is cut by colours,** groups of contacts that share no body, solved one group after the other, each on every core. Refused: by islands, the heaps that
+  nothing links, each on one thread: a single great heap would then be solved by one thread alone.
+- **What a heap does follows nothing that falls elsewhere,** even when eight contacts that have nothing in common are solved at once: each of the eight keeps to its own passes. A body run
+  again alone will rest on it. Checked by `tests/calculated.rs`.
+
 ## What holds a pile
 
 - **Contacts are damped springs, solved once in each of eight sub-steps.** The loss that this gives to pushes is what stills a pile. Refused, each tried:
@@ -52,7 +61,6 @@ judges it, and what a game may ask. It is written in [five steps](../../plan/m7.
 
 - **What no library tried can do is designed in from the first step:** a time and a "down" of a body's own, blows between bodies of
   unlike times.
-- **The same bits on one thread as on sixteen,** with [M7.5a2](../../plan/m7.5a.md). One thread alone today.
 
 ### What judges it
 
@@ -60,7 +68,7 @@ No official suite of tests was found for physics. So, all four (owner):
 
 - **What calculation gives exactly:** a fall, a bounce, a slope, a spinning body whose axis turns, momentum and energy kept.
 - **The questions of [the trial of 2026-12-25](../../measurements.md#the-questions),** with its limits, those included that Jolt and Rapier missed.
-- **Jolt beside it, as a reference that enters no program:** the same scenes, in a workspace apart, for steadiness and for time. The
+- **Jolt beside it, as a reference that enters no program:** the same scenes, in a workspace apart, `crates/slime-physics/reference`, for steadiness and for time. The
   owner sees the figures at the end of each step.
 - **The faults that Jolt and others have corrected,** read in their notes and their issues, each made a test here: the rare cases that only
   years of games find, the main risk of this choice.

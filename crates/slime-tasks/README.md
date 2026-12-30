@@ -8,7 +8,8 @@ a frame waits for ([ADR-0107](../../docs/adr/0107-the-execution-model.md)).
 Partial. One pool of threads, started by the first task, as many as the machine's logical cores but
 one, at least one; tasks of two priorities, *frame* and *background*, a free thread taking a frame
 task first, background tasks never holding every thread of a pool of two or more; items computed in
-parallel, borrowed from the caller if need be, the calling thread taking its share. No dependencies
+parallel, borrowed from the caller if need be, the calling thread taking its share; teams, threads that
+stay awake from one stage of a work to the next. No dependencies
 between tasks, no work stealing: Stage 7's job system grows them from this pool when a measurement asks
 for them.
 
@@ -48,6 +49,9 @@ assert!(heights.iter().all(|&height| height == 0.5));
 - `map(priority, items, work)` computes `work(item)` for each item on the pool and on the calling
   thread, and gives the results in order. Both may borrow from the caller. It finishes when called from a
   task too.
+- `team(priority, threads, work)` runs `work` on the calling thread, with so many threads at most beside it that stay awake until it
+  returns. The `Team` that it is given has `map`, as above, and `rounds`, for hundreds of short stages that each wait for the one before. For a
+  work of a few milliseconds cut in many parts, as a step of physics: `map` wakes sleeping threads at each call, which takes 5 µs.
 - `threads()` says how many threads the pool has.
 - `Priority`: `Frame` or `Background`.
 

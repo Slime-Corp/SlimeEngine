@@ -22,6 +22,13 @@ machine. The pool is `slime-tasks`.
 - **Shared work borrows what its caller holds,** and `map` returns once no thread uses it any more: to change an array on every core, it
   is given the array's blocks. This asks for `unsafe` code, which `slime-tasks` alone holds, [the owner's choice](lints.md#unsafe).
   Checked by its tests, under Miri too. ([ADR-0365](../../adr/0365-systems-in-the-order-written-each-loop-on-every-core.md))
+- **What is cut in many short stages asks for a team,** `slime_tasks::team`: its threads stay awake from one stage to the next, spinning for some microseconds
+  then giving their core to whoever wants it, and go back to sleep with the call. A step of physics has over a hundred stages, and would lose half
+  a millisecond waking threads at each. A team is held for some milliseconds at most, since its threads take no other task meanwhile. Refused: threads that
+  stay awake after any task, which would burn a core while there is nothing to do.
+- **What several threads write at places that no borrow can part is atomic,** read and written in no order (`Relaxed`), the end of each stage giving the order: as the
+  bodies' speeds in physics. It costs what plain numbers do, and a fault gives a wrong number, never undefined behaviour. Refused: `unsafe` code for it, which
+  a measure did not ask for.
 - **`slime-tasks` depends on the standard library alone,** at the bottom of the workspace.
   ([ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md))
 

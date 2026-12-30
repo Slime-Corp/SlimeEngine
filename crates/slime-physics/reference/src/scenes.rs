@@ -16,10 +16,10 @@ const SURFACE: Surface = Surface {
     restitution: 0.0,
 };
 
-/// A number between −0.5 and 0.5, always the same for the same two.
-fn draw(kind: u64, rank: usize) -> f64 {
+/// A number between −0.5 and 0.5, always the same for the same three, the kind below 4.
+fn random(draw: u64, kind: u64, rank: usize) -> f64 {
     // SplitMix64.
-    let z = (rank as u64 * 4 + kind).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let z = (((draw << 32) + rank as u64) * 4 + kind).wrapping_mul(0x9e37_79b9_7f4a_7c15);
     let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64 - 0.5
@@ -66,21 +66,23 @@ const SIZES: [Vec3; 3] = [
     Vec3::splat(0.22),
 ];
 
-/// Heaps of five boxes, one every 6 m, between the walls of the street: the trial's, where a third were balls.
-fn heaps(count: usize) -> Vec<Body> {
+/// Heaps of five boxes, one every 6 m, between the walls of the street: the trial's, where a third were balls. Each draw puts them a
+/// little otherwise.
+pub fn heaps(count: usize, draw: u64) -> Vec<Body> {
     let side = (count as f64 / 5.0).sqrt().ceil() as usize;
     let corner = -(side as f64 / 2.0).floor() * 6.0;
     (0..count)
         .map(|rank| {
             let (heap, level) = (rank / 5, rank % 5);
-            let place = |along: usize, kind| corner + along as f64 * 6.0 + 0.12 * draw(kind, rank);
+            let place =
+                |along: usize, kind| corner + along as f64 * 6.0 + 0.12 * random(draw, kind, rank);
             Body {
                 position: DVec3::new(
                     place(heap % side, 0),
                     0.3 + 0.55 * level as f64,
                     place(heap / side, 1),
                 ),
-                rotation: Quat::from_rotation_y(draw(2, rank) as f32),
+                rotation: Quat::from_rotation_y(random(draw, 2, rank) as f32),
                 half_size: SIZES[rank % 3],
                 mass: 5.0,
                 surface: SURFACE,
@@ -115,11 +117,11 @@ fn hill(count: usize, side: usize) -> Scene {
             let along = |place: usize| (place as f64 - (side - 1) as f64 / 2.0) * 0.7;
             Body {
                 position: DVec3::new(
-                    along(place % side) + 0.1 * draw(0, rank),
+                    along(place % side) + 0.1 * random(0, 0, rank),
                     0.4 + 0.65 * layer as f64,
-                    along(place / side) + 0.1 * draw(1, rank),
+                    along(place / side) + 0.1 * random(0, 1, rank),
                 ),
-                rotation: Quat::from_rotation_y(draw(2, rank) as f32),
+                rotation: Quat::from_rotation_y(random(0, 2, rank) as f32),
                 half_size: SIZES[rank % 3],
                 mass: 5.0,
                 surface: SURFACE,
@@ -136,12 +138,12 @@ pub fn named(name: &str) -> Option<Scene> {
         // A large open world: 20,000 bodies of which 2,000 move.
         "large" => Scene {
             walls: street(18_000),
-            bodies: heaps(2_000),
+            bodies: heaps(2_000, 0),
         },
         // Rubble for the image alone, against the walls of the same world.
         "loose" => Scene {
             walls: street(18_000),
-            bodies: heaps(1_000),
+            bodies: heaps(1_000, 0),
         },
         // The most that touches at once: 2,000 in one pit.
         "hill" => hill(2_000, 16),
@@ -149,11 +151,11 @@ pub fn named(name: &str) -> Option<Scene> {
         "fall" => {
             let mut scene = Scene {
                 walls: street(18_000),
-                bodies: heaps(2_000),
+                bodies: heaps(2_000, 0),
             };
             for (rank, body) in scene.bodies.iter_mut().enumerate() {
                 body.position.y = body.position.y * 2.0 + 300.0;
-                let spin = |kind| (draw(kind, rank) * 8.0) as f32;
+                let spin = |kind| (random(0, kind, rank) * 8.0) as f32;
                 body.angular_velocity = Vec3::new(spin(0), spin(1), spin(2));
             }
             scene
@@ -161,7 +163,7 @@ pub fn named(name: &str) -> Option<Scene> {
         // Two fighters' worth of loose things.
         "small" => Scene {
             walls: vec![floor(30.0)],
-            bodies: heaps(20),
+            bodies: heaps(20, 0),
         },
         _ => return None,
     })
