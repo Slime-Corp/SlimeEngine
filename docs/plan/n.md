@@ -14,7 +14,8 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
    Stage 9a would likely replace; or Windows 11 alone, when 20 % of Steam's machines run Windows 10. Needed by N3, which compiles for one model.
 2. **Graphics cards:** the owner's Steam Deck, for N10; the owner's AMD card on Windows, in the virtual machine that the owner starts, for N11 and N14; an hour of a rented machine with an NVIDIA card, for N14. Without a card, wgpu stays on Windows.
 3. **The first [`unsafe`](../rules/engine/lints.md#unsafe) of `slime-gfx`,** for N5. `ash`, `windows`, naga and DXC are [agreed already](../rules/engine/dependencies.md).
-4. **The go to build,** for all the steps below, and their place once the pause ends. Recommended: beside physics, a session each, as they share no crate; before [M7.6](m7.6.md), which touches the same code. With it, Vulkan withdrawn on Windows.
+4. **The go to build,** for all the steps below, and their place once the pause ends. Recommended: beside physics, a session each, as they share no crate; before [M7.6](m7.6.md), which touches the same code. With it, two proposals: Vulkan withdrawn on Windows; and the engine's own shaders kept compiled in the repository (N3), where [the owner's rule](../rules/engine/gpu-layer.md#not-built-yet) has the build compile them,
+   which would ask each contributor for DXC.
 
 ## The steps
 
