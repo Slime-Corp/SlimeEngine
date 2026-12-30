@@ -11,10 +11,10 @@ What is in progress, then what follows, in order. Each milestone to come has its
 `m7.5a3-balls-and-capsules`.
 
 M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-open-world.md), [`games/open-world`](../games/open-world/README.md), is played in a whole place, whose look the owner accepted. M7.4b,
-[one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The runtime's and the editor's next milestones wait until the owner finds the whole place finished, not this corner alone, then says which comes first (owner, 2026-12-30).** M7.5a3 and O3, begun, are paused too. What the place itself needs of the engine, as
+[one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The other milestones no longer wait for it: the owner starts each one, or starts it again, when they want to (owner, 2026-12-31).** M7.5a3 and O3 are begun, and stopped until then. What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once the place is modelled.
 
-[N](plan/n.md), the engine's own GPU backends in wgpu's place, is the one exception that the owner made to that pause. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1, what a pass declares, is taken on the branch `n1-passes-declare`.
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, goes on beside it. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1, what a pass declares, is taken on the branch `n1-passes-declare`.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
@@ -30,7 +30,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 ## What follows
 
-Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself, what the owner allows for it, and [N](plan/n.md).
+The owner starts each milestone here, but M7.4 and [N](plan/n.md), which have their go.
 
 Two tracks side by side, a session each, and beside them [the GPU backends](plan/n.md), under way:
 
@@ -39,7 +39,7 @@ Two tracks side by side, a session each, and beside them [the GPU backends](plan
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [M7.2b2](plan/m7.2b2.md), the same bits
      on every system, on `games/open-world`; [M7.5d1](plan/m7.5d1.md), the surface's layers, which begins with a framing; then the rest of [M7.4](plan/m7.4.md), the place within budgets of its own and *Hunna Wood* gone.
-     Before them all, since the pause above, the whole place is modelled in Blender.
+     The whole place is modelled in Blender meanwhile.
   3. Then [M7.2b3](plan/m7.2b3.md), recordings; [M7.3](plan/m7.3.md), what agents compare; [M7.6](plan/m7.6.md), the step; [M7.7](plan/m7.7.md), actions and gamepads; [M7.9](plan/m7.9.md),
      cameras; [M7.5b](plan/m7.5b.md), clips; [M7.5d](plan/m7.5d.md), the shader's three layers, a design session; [M7.10](plan/m7.10.md), animation; [M7.5c](plan/m7.5c.md), sound's
      importer and mixer; [M7.11](plan/m7.11.md), sound.
