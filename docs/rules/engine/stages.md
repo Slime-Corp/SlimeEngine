@@ -63,7 +63,7 @@ always called "uwui's" here.
   ([ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
 - **The editor's new look and its panels still to come, those of the engine's systems among them, wait for [the engine's
   port](following.md)** onto a later uwui, and so does 0.7. The port waits for Pluto, the owner's client for driving agents, to
-  run on uwui on the desktop, on Android phones and on the web, then for [the engine's own GPU backends](gpu-layer.md). The rest
+  run on uwui on the desktop, on Android phones and on the web, and for [the engine's own GPU backends](gpu-backends.md). The rest
   of Stages 6c and 7 goes on meanwhile.
   ([ADR-0399](../../adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md),
   [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))

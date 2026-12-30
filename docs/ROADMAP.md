@@ -407,13 +407,13 @@ part correct them. The project made some 250 milestones in its first 77 days.
 | Then, before the rest of Stage 7 | [physics](plan/m7.5a.md), in five steps | 50 to 120 |
 | Beside, when a session is free | [KTX2, identifiers, tangents, TOML](plan/i1.md) | 4 to 8 |
 | The rest of Stage 7 | the log and its spans of time, gamepads, the output of sound: in uwui's repository, for the owner's other projects too | 8 to 16 |
-| Before the editor's port | shaders compiled ahead, with the GPU backends, 10 milestones planned already | 1 to 3 |
+| Before the rest of Stage 7, once the owner gives the go | [the GPU backends](plan/n.md), shaders compiled ahead among them | 13 to 18 |
 | Once uwui has JSON | the reading of glTF; serde out of the development channel | 5 to 10 |
 | Stage 9a | the compression of textures, whose new formats that stage needs | 6 to 15 |
 | Stage 9b | characters' paths, Recast as a reference | 10 to 25 |
 | As uwui has them | windows at its port; BLAKE3, base64, signals; images and the systems' names, which it plans after its 1.0 | with each move to a newer uwui |
 
-That is 85 to 198 milestones, of which physics is more than half. 0.8 comes later by the first two lines and part of the fourth; 0.7, which waits for the port, by 1 to 3. The engine's 1.0 does not wait
+That is 97 to 213 milestones, of which physics is more than half. 0.8 comes later by the first two lines and part of the fourth; 0.7, which waits for the port, by the 3 to 8 that the GPU backends take beyond the ten first planned. The engine's 1.0 does not wait
 for uwui's last parts, fonts and images among them: a release names the libraries that it still holds.
 
 ## Rivals
