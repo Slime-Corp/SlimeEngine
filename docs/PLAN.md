@@ -14,7 +14,7 @@ M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-ope
 [one corner near to a photograph](plan/m7.4.md), is being modelled since that day, outside the repository. **The runtime's and the editor's next milestones wait until the owner finds the whole place finished, not this corner alone, then says which comes first (owner, 2026-12-30).** M7.5a3 and O3, begun, are paused too. What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once this corner is modelled.
 
-[N](plan/n.md), the engine's own GPU backends in wgpu's place, was framed on 2026-12-30, on the branch `framing-native-gpu`: the one exception that the owner made to that pause. The owner answered three of its questions on 2026-12-31; its first step waits for the go to build.
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, is the one exception that the owner made to that pause. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1, what a pass declares, is taken on the branch `n1-passes-declare`.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
@@ -30,7 +30,7 @@ A session that takes a milestone writes it here, with its branch; one that stops
 
 ## What follows
 
-Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself, what the owner allows for it, and [N](plan/n.md) once the owner has given its go.
+Nothing here starts, nor starts again, before the pause above ends, but M7.4 itself, what the owner allows for it, and [N](plan/n.md).
 
 Two tracks side by side, a session each:
 

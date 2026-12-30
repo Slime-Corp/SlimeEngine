@@ -29,7 +29,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **Direct3D 12 on [Windows 11 alone](platforms.md#not-built-yet),** with mesh shaders, shader model 6.6 and the *enhanced* barriers, made like Vulkan's. A device that lacks one gives an error at the start.
 - **SPIR-V is written as version 1.4:** naga's 1.6 is refused by Khronos's validator.
 - **What is compiled ahead** holds its code by kind (SPIR-V, DXIL), its bindings and the hash of its source, and does not depend on WGSL: another language may come at Stage 9b. While wgpu draws, it carries the WGSL too, the only thing that wgpu takes on every system.
-- **On Windows, Vulkan is no longer offered** to compare drivers: one backend for each system is one to test. A proposal, put to the owner with the go. The layers that check the calls are turned on by a variable of the engine's, in `WGPU_VALIDATION`'s place.
+- **On Windows, Vulkan is no longer offered (owner, 2026-12-31)** to compare drivers: one backend for each system is one to test. The layers that check the calls are turned on by a variable of the engine's, in `WGPU_VALIDATION`'s place.
 
 ### Order and lifetimes
 
