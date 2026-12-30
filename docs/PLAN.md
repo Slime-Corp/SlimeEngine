@@ -7,7 +7,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 ## In progress
 
 [M7.5a](plan/m7.5a.md), the engine's physics: the pool's shared work borrows the caller's data since 2026-12-30. Its first milestone, boxes that pile, is done
-the same day: [`slime-physics`](../crates/slime-physics/README.md). The second, M7.5a2, 2,000 bodies on several cores beside Jolt, is taken next.
+the same day: [`slime-physics`](../crates/slime-physics/README.md). The second, M7.5a2, 2,000 bodies on several cores beside Jolt, is taken
+on the branch `m7.5a2-bodies-on-several-cores`.
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
