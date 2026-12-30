@@ -571,8 +571,8 @@ impl DevChannel {
     }
 
     /// How many requests that wait the connection of `incoming` holds, of both kinds, but those
-    /// that their tools cancelled, which their next turn answers so: what [`MAX_WAITS`]
-    /// bounds.
+    /// that their tools cancelled, which their next turn answers so: what
+    /// [`MAX_WAITS`](slime_channel::MAX_WAITS) bounds.
     fn held_of(&self, incoming: &Incoming) -> usize {
         self.waits
             .iter()
