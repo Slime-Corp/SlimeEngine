@@ -132,6 +132,7 @@ mod tests {
                 open: false,
                 turned: 0.5,
                 swing: 1.6,
+                one_way: false,
             },
         );
         every_leaf_is_set_and_read_back::<Door>(&mut world, entity);

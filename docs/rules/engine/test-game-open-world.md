@@ -15,7 +15,8 @@ What the first test game is, and when it takes over. [How its art is made](test-
   changes no code.
 - **A test plays the real place, step by step, from a seed, and asks the world after each step** (`tests/played.rs`): a game that reaches its end may have broken its rules on the way. The same inputs give the
   same bits.
-- **Another test walks everywhere** (`tests/reached.rs`): each door, and each thing that is used, is offered from a place that a person reaches on foot. A counter pushed too near a door fails it.
+- **Another test walks everywhere** (`tests/reached.rs`): each door, and each thing that is used, is offered from a place that a person reaches on foot; every place leads back, or a run saved there would be lost; and
+  no door, once open, bars the way. One that would on one side opens to the other alone (`Door::one_way`).
 - **A run goes on in a place that changed since its save.** Refused: *Hunna Wood*'s way, which sets such a save aside; while the place is being made, every change would end every run.
 - **Each piece is a file of its own, which a scene file places.** One made again takes its file and keeps its asset ID, so that nothing is placed again. Refused: the place in one mesh, which
   [the editor](../../plan/m6c.7.md) could not arrange.
@@ -27,7 +28,8 @@ What the first test game is, and when it takes over. [How its art is made](test-
   place, a mountain station in an old quarry, which held too little to go into; an open pass, whose horizon would look false.
 - **Every inside is entered but a few (owner, 2026-12-30),** furnished as such places are, their doors worked by hand.
 - **All of it is credible (owner, 2026-12-30):** the buildings, their materials, the plants, the vehicles and the signs are those of such a town, the storm's harm no more than a storm does. Each name is
-  invented and could be true: the town is New Slime, its police the NSPD. No real make, no joke, nothing sexual.
+  invented and could be true: the town is New Slime, its police the NSPD. No real make, number or person, no
+  joke; the club is one of a night's shows, without nudity nor sexual image.
 - **The view is closed by things that close a street:** a train stopped on its crossing, a fallen tree, the police's barriers. Beyond stand layers of the town, each made twice, by day and by night, its colours already mixed
   with the air: the engine draws no fog yet, and streams nothing. The ground itself ends at a limit that nobody sees, behind the buildings ([debt](../../debt.md)).
 - **It stays small and dense.** Another place is added once the last is finished. Large worlds are measured on [test worlds of their own](aims.md#not-built-yet).

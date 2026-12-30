@@ -199,6 +199,7 @@ translation = { x = 2.7, y = 0.02, z = -9.46 }
 open = true
 turned = 1.0472
 swing = 1.0472
+one_way = true
 
 [entities."washer 1"]
 prefab = "washer"

@@ -156,10 +156,12 @@ class Scene:
             t += f"inner_cone_angle = {n(spot[2])}\nouter_cone_angle = {n(spot[3])}\ncasts_shadows = {str(bool(spot[4])).lower()}\n"
         self.raw(t)
 
-    def door(self, kind, x, y, z, deg, opened=0):
+    def door(self, kind, x, y, z, deg, opened=0, one_way=False):
         a = math.radians(opened)
         turned = (
-            f'[entities.@.changed.hinge."open_world::Door"]\nopen = true\nturned = {n(a)}\nswing = {n(a)}\n\n'
+            f'[entities.@.changed.hinge."open_world::Door"]\nopen = true\nturned = {n(a)}\nswing = {n(a)}\n'
+            + ("one_way = true\n" if one_way else "")
+            + "\n"
             if opened
             else ""
         )
@@ -171,7 +173,7 @@ class Scene:
             self.solid(x, z, -y, deg, hx, hy, h)
         for d in p.get("doors", ()):
             x, y, z, deg = d["at"]
-            self.door(d["kind"], x, z, -y, deg, d["opened"])
+            self.door(d["kind"], x, z, -y, deg, d["opened"], d.get("one_way", False))
 
         def lift(piece):
             return next(
@@ -237,7 +239,7 @@ def piece_scenes():
         w = style(name, WIDE) or 0.86
         s = Scene(name + ".scene", "A door: its hinge turns, its leaf hangs from it.")
         s.raw(
-            f'[entities.hinge.components.Transform]\ntranslation = {v(-w / 2, 0, 0)}\n\n[entities.hinge.components]\nDriven = ["Transform"]\n"open_world::Door" = {{ open = false, turned = 0.0, swing = 1.5 }}\n'
+            f'[entities.hinge.components.Transform]\ntranslation = {v(-w / 2, 0, 0)}\n\n[entities.hinge.components]\nDriven = ["Transform"]\n"open_world::Door" = {{ open = false, turned = 0.0, swing = 1.5, one_way = false }}\n'
         )
         s.put(
             name + "_leaf",

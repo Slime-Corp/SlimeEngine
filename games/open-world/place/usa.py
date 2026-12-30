@@ -771,7 +771,7 @@ def add_to(T):
         st_mud_b=(spilt_mud, (9, 3.0, 2.2), {}),
         st_drift=(drift, (3,), {}),
         st_tag_a=(tag, ("MOOP", "spray a", 0.8, "comic"), {}),
-        st_tag_d=(tag, ("RIP DRE", "white a", 0.4, "comic"), {}),
+        st_tag_d=(tag, ("RIP RAY", "white a", 0.4, "comic"), {}),
         st_banner=(street_banner, ("LEDGER\nSTREET\nDISTRICT",), {}),
     )
     for n_, f in dict(

@@ -176,9 +176,12 @@ pub struct Door {
     #[reflect(unit = "rad")]
     pub turned: f32,
     /// How far it turns to open, in radians. It opens away from whoever opens it, which sets the
-    /// sign.
+    /// sign, unless it is `one_way`.
     #[reflect(unit = "rad")]
     pub swing: f32,
+    /// Whether it opens to one side alone, the sign of `swing`: on the other, its leaf would bar the
+    /// way. Whoever stands on that side makes room for it.
+    pub one_way: bool,
 }
 
 impl Component for Door {}
@@ -343,7 +346,7 @@ pub(crate) fn use_within_reach(world: &mut World) -> Option<Act> {
             {
                 door.open = act == Act::OpenDoor;
                 // From closed only: one stopped half-way opens again as it did.
-                if door.open && door.turned == 0.0 {
+                if door.open && door.turned == 0.0 && !door.one_way {
                     door.swing = door.swing.abs() * -side;
                 }
             }
@@ -687,6 +690,7 @@ mod tests {
             open: false,
             turned: 0.0,
             swing: 1.6,
+            one_way: false,
         };
         world.insert(door, closed);
         let leaf = below(&mut world, door, DVec3::new(0.5, 0.0, 0.0));
@@ -733,6 +737,22 @@ mod tests {
             stand(&mut world, 0.0, -0.6 + 0.7 * side);
             turn(&mut world, 60);
             assert_eq!(turned(&world), 0.0);
+        }
+    }
+
+    #[test]
+    fn a_door_that_opens_one_way_does_from_both_sides_and_waits_for_the_person_in_it() {
+        for side in [1.0, -1.0] {
+            let (mut world, door) = door_ahead();
+            world.get_mut::<Door>(door).expect("a door").one_way = true;
+            stand(&mut world, 0.0, -0.6 + 0.6 * side);
+            let turned = |world: &World| world.get::<Door>(door).expect("a door").turned;
+            assert_eq!(use_within_reach(&mut world), Some(Act::OpenDoor));
+            turn(&mut world, 60);
+            assert_eq!(turned(&world) == 1.6, side > 0.0, "{}", turned(&world));
+            stand(&mut world, 0.0, -0.6 + 1.5 * side);
+            turn(&mut world, 60);
+            assert_eq!(turned(&world), 1.6);
         }
     }
 

@@ -406,7 +406,7 @@ Yuna, reads and uses the `interface` example through AT-SPI, as Orca does, on a 
 its own ([ADR-0147](docs/adr/0147-the-screen-readers-check-in-ci.md)); Orca and Narrator themselves
 are checked by hand by the owner, on the `interface` example and on the `world` example's dev
 overlay ([`docs/PLAN.md`](docs/PLAN.md)). To try one, start Orca (`orca`, or the desktop's setting
-of accessibility), then the `interface` example, or the `world` example, whose panels F2, F3 and
+of accessibility), then the `interface` example, or the `world` example, whose panels F1, F2 and
 F6 reach. A
 program makes no tree until a screen reader asks for it; what the adapters cost before is measured
 ([`docs/measurements.md`](docs/measurements.md#m6d8d-screen-readers-in-uwuis-desktop-host)). With

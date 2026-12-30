@@ -3,11 +3,12 @@
 
 #![allow(dead_code, reason = "each test file takes its own part of this module")]
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 
 use open_world_rules::{
-    Bounds, Door, Obstacle, OpenWorld, Person, obstacles, person, step_to, within_reach,
+    Bounds, Door, Obstacle, OpenWorld, Person, obstacles, obstacles_near, person, step_to,
+    within_reach,
 };
 use slime_assets::AssetId;
 use slime_math::{DVec2, DVec3};
@@ -153,6 +154,18 @@ impl Map {
         (DVec2::new(cell.0.into(), cell.1.into()) + 0.5) * self.side
     }
 
+    /// The places at the height of `place` in the four cells that touch its own by a corner.
+    pub fn askew_of(&self, place: usize) -> impl Iterator<Item = usize> {
+        let at = self.places[place];
+        let (x, z) = self.cell(DVec2::new(at.x, at.z));
+        [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+            .into_iter()
+            .filter_map(move |(to_x, to_z)| self.cells.get(&(x + to_x, z + to_z)))
+            .flatten()
+            .copied()
+            .filter(move |&beside| (self.places[beside].y - at.y).abs() < 1.0 / LEVELS)
+    }
+
     /// The place of `cell` at the height `stands`, new if nothing led there yet.
     fn add(
         &mut self,
@@ -171,6 +184,20 @@ impl Map {
             next.push_back((cell, place));
             place
         })
+    }
+
+    /// The places where a person has no room in `world`, among those within `far` metres of `at`.
+    pub fn barred(&self, world: &World, at: DVec3, far: f64) -> HashSet<usize> {
+        let (_, walker) = person(world).expect("a person");
+        let middle = DVec2::new(at.x, at.z);
+        let near = obstacles_near(world, middle, far + f64::from(walker.radius));
+        let has_room =
+            |to: &DVec3| step_to(&walker, &near, f64::MIN, DVec2::new(to.x, to.z), to.y).is_some();
+        (self.places.iter().enumerate())
+            .filter(|(_, to)| (DVec2::new(to.x, to.z) - middle).length() <= far)
+            .filter(|(_, to)| !has_room(to))
+            .map(|(place, _)| place)
+            .collect()
     }
 
     /// The places from which the person of `world`, once there, is offered to use `thing`; three at
@@ -195,6 +222,11 @@ impl Map {
 
     /// The steps from each place to the nearest of `ends`; none from where no way leads there.
     pub fn steps_to(&self, ends: &[usize]) -> Vec<Option<u32>> {
+        self.steps_around(ends, &HashSet::new())
+    }
+
+    /// The [`Self::steps_to`] `ends` that go through none of the places of `barred`.
+    pub fn steps_around(&self, ends: &[usize], barred: &HashSet<usize>) -> Vec<Option<u32>> {
         let mut steps = vec![None; self.places.len()];
         let mut next: VecDeque<usize> = ends.iter().copied().collect();
         for &end in ends {
@@ -202,7 +234,7 @@ impl Map {
         }
         while let Some(place) = next.pop_front() {
             for &before in &self.from[place] {
-                if steps[before].is_none() {
+                if steps[before].is_none() && !barred.contains(&before) {
                     steps[before] = steps[place].map(|steps| steps + 1);
                     next.push_back(before);
                 }

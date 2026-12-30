@@ -475,6 +475,7 @@ rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
 open = true
 turned = 1.36136
 swing = 1.36136
+one_way = true
 
 [entities."guitar electric 1"]
 prefab = "guitar_electric"

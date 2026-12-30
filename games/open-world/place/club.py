@@ -389,8 +389,12 @@ def great_room(m):
             m.solid(
                 *sorted((s * (3.4 + (3 - k) * 0.32), s * (3.74 + (3 - k) * 0.32))), 11.4, 12.4, 0, E * k / 3
             )
-    m.solid(-R, R, Y0, Y1, 0, E)
-    m.solid(-0.8, 0.8, Y0 - 0.95, Y0, 0, E)
+    # As far as the rail: one who came down between the two could not climb out.
+    m.solid(-R - 0.62, R + 0.62, Y0, Y1, 0, E)
+    for k in range(6):
+        near, far = (R + 0.62) * k / 6, (R + 0.62) * (k + 1) / 6
+        wide = math.sqrt((R + 0.62) ** 2 - far**2) if k < 5 else 0.6
+        m.solid(-wide, wide, Y0 - far, Y0 - near, 0, E)
     m.solid(-3.4, 3.4, Y1, y1, 0, E)
     for x, y in ((0, 7.35), (0, 11.2)):
         m.cyl(0.024, H - E, (x, y, E), "chrome", sides=16)

@@ -220,7 +220,7 @@ def notice(m, side, at, t, z, ground, words, ink="dark", w=0.30, h=0.40):
     bill(m, side, at, t, z, w, h, ground, words, ink, "plain")
 
 
-HOTLINE = "HUMAN TRAFFICKING\nHOTLINE\nCALL 1-888-373-7888\nLLAME AHORA\nCONFIDENTIAL"
+HOTLINE = "HUMAN TRAFFICKING\nHOTLINE\nCALL 1-888-555-0147\nLLAME AHORA\nCONFIDENTIAL"
 
 
 # ------------------------------------------------ the west side

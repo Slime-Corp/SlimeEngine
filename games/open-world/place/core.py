@@ -725,9 +725,10 @@ def put(m, piece, x, y, turn=0, z=0, when=None, use=None, name=None):
     m.placed.append(dict(piece=piece, at=_place(m, x, y, z, turn), when=when, use=use, name=name))
 
 
-def hang(m, kind, x, y, turn=0, z=0, opened=0):
-    """A door in a doorway whose middle is at x, y; `opened` in degrees, its sign says which way."""
-    m.doors.append(dict(kind=kind, at=_place(m, x, y, z, turn), opened=opened))
+def hang(m, kind, x, y, turn=0, z=0, opened=0, one_way=False):
+    """A door in a doorway whose middle is at x, y; `opened` in degrees, its sign says which way. With
+    `one_way`, it opens to that side alone: on the other, its leaf would bar the way."""
+    m.doors.append(dict(kind=kind, at=_place(m, x, y, z, turn), opened=opened, one_way=one_way))
 
 
 def lamp(

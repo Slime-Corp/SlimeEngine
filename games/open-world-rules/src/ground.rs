@@ -4,7 +4,7 @@
 //!
 //! Places on the ground are x and z in metres: x to the east, z to the south.
 
-use slime_math::{DVec2, DVec3, atan2, sin_cos};
+use slime_math::{DVec2, DVec3, atan2, hypot, sin_cos};
 use slime_reflect::Reflect;
 use slime_world::{Component, Entity, World};
 
@@ -209,7 +209,7 @@ fn is_near(world: &World, entity: Entity, collider: &Collider, at: DVec2, margin
         return false;
     };
     let across = match *collider {
-        Collider::Box { half_x, half_z, .. } => f64::from(half_x).hypot(half_z.into()),
+        Collider::Box { half_x, half_z, .. } => hypot(f64::from(half_x), f64::from(half_z)),
         Collider::Cylinder { radius, .. } => radius.into(),
     };
     let reach = across * f64::from(placed.scale.abs()) + margin;
@@ -254,10 +254,18 @@ fn obstacles_that(world: &World, keep: impl Fn(Entity, &Collider) -> bool) -> Ve
         })
         .collect();
     found.sort_by(|a, b| {
-        let key = |obstacle: &Obstacle| [obstacle.center.x, obstacle.center.y, obstacle.base];
-        let [a, b] = [key(a), key(b)];
-        a.iter()
-            .zip(&b)
+        // Two that are equal in all of it are the same obstacle.
+        let key = |obstacle: &Obstacle| {
+            let shape = match obstacle.shape {
+                Shape::Box { half, along } => [half.x, half.y, along.x, along.y],
+                Shape::Cylinder { radius } => [radius, 0.0, 0.0, 0.0],
+            };
+            let place = [obstacle.center.x, obstacle.center.y, obstacle.base];
+            (place, obstacle.top, shape)
+        };
+        let ((place_a, top_a, shape_a), (place_b, top_b, shape_b)) = (key(a), key(b));
+        (place_a.iter().chain([&top_a]).chain(&shape_a))
+            .zip(place_b.iter().chain([&top_b]).chain(&shape_b))
             .map(|(a, b)| a.total_cmp(b))
             .find(|order| order.is_ne())
             .unwrap_or(std::cmp::Ordering::Equal)

@@ -127,7 +127,7 @@ def base(m, w, d, h, kind, floors, xs, seed, frame, cornice, ply=(), ac=(), side
 
 
 def wall_x(m, y, a, b, doors, h=3.0, z=0, thick=0.12):
-    """A partition along x at y; `doors`: where, which leaf, how far open."""
+    """A partition along x at y; `doors`: where, which leaf, how far open, and whether to that side alone."""
     with m.turned((0, 0, 0), (0, y, 0)):
         m.partition(
             a,
@@ -139,15 +139,15 @@ def wall_x(m, y, a, b, doors, h=3.0, z=0, thick=0.12):
                     0,
                     DOORS[k][2] + 0.03 if k in DOORS else 2.1,
                 )
-                for x, k, o in doors
+                for x, k, *_ in doors
             ],
             h,
             z,
             thick,
         )
-        for x, k, o in doors:
+        for x, k, *opens in doors:
             if k in DOORS:
-                m.hang(k, x, 0, 0, z + 0.02, o)
+                m.hang(k, x, 0, 0, z + 0.02, *opens)
 
 
 def wall_y(m, x, a, b, doors, h=3.0, z=0, thick=0.12):
@@ -163,15 +163,15 @@ def wall_y(m, x, a, b, doors, h=3.0, z=0, thick=0.12):
                     0,
                     DOORS[k][2] + 0.03 if k in DOORS else 2.1,
                 )
-                for y, k, o in doors
+                for y, k, *_ in doors
             ],
             h,
             z,
             thick,
         )
-        for y, k, o in doors:
+        for y, k, *opens in doors:
             if k in DOORS:
-                m.hang(k, y, 0, 0, z + 0.02, o)
+                m.hang(k, y, 0, 0, z + 0.02, *opens)
 
 
 def gap(at, kind="door_in"):
@@ -471,7 +471,7 @@ def flat_over_records(m):
     wall_x(m, 6.66, -3.7, -1.48, [], h, z)
     wall_x(m, 8.76, -3.7, 1.26, [], h, z)
     wall_y(m, -1.54, 6.6, 8.76, [(7.85, "door_in", 70)], h, z)
-    wall_y(m, 1.26, 6.6, 12.7, [(10.2, "door_in", 78)], h, z)
+    wall_y(m, 1.26, 6.6, 12.7, [(10.2, "door_in", 78, True)], h, z)
     m.box((0.06, 3.8, 0.06), (2.47, 10.55, z + 0.9), "wood dark")
     for k in range(13):
         m.box((0.03, 0.03, 0.9), (2.47, 8.75 + k * 0.3, z), "white a")
@@ -591,7 +591,7 @@ def laundry(m):
         size=0.45,
         rail="turquoise",
     )
-    wall_x(m, 9.46, -3.7, 3.7, [(2.7, "door_steel", 60)])
+    wall_x(m, 9.46, -3.7, 3.7, [(2.7, "door_steel", 60, True)])
     for i in range(8):
         m.put("washer_open" if i in (2, 5) else "washer", -3.32, 2.2 + i * 0.72, 90)
     for i in range(7):

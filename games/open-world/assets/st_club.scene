@@ -232,279 +232,309 @@ translation = { x = 3.57, y = 0.0, z = -11.9 }
 translation = { x = 0.0, y = 0.0, z = -8.95 }
 
 [entities."body 26".components]
-"open_world::Collider" = { Box = { half_x = 1.2, half_z = 1.75, height = 0.75 } }
+"open_world::Collider" = { Box = { half_x = 1.82, half_z = 1.75, height = 0.75 } }
 
 [entities."body 27".components.Transform]
-translation = { x = 0.0, y = 0.0, z = -6.725 }
+translation = { x = 0.0, y = 0.0, z = -7.0483 }
 
 [entities."body 27".components]
-"open_world::Collider" = { Box = { half_x = 0.8, half_z = 0.475, height = 0.75 } }
+"open_world::Collider" = { Box = { half_x = 1.7945, half_z = 0.1517, height = 0.75 } }
 
 [entities."body 28".components.Transform]
-translation = { x = 0.0, y = 0.0, z = -11.65 }
+translation = { x = 0.0, y = 0.0, z = -6.745 }
 
 [entities."body 28".components]
-"open_world::Collider" = { Box = { half_x = 3.4, half_z = 0.95, height = 0.75 } }
+"open_world::Collider" = { Box = { half_x = 1.7159, half_z = 0.1517, height = 0.75 } }
 
 [entities."body 29".components.Transform]
-translation = { x = -1.82, y = 0.0, z = -10.4083 }
+translation = { x = 0.0, y = 0.0, z = -6.4417 }
 
 [entities."body 29".components]
-"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
+"open_world::Collider" = { Box = { half_x = 1.5762, half_z = 0.1517, height = 0.75 } }
 
 [entities."body 30".components.Transform]
-translation = { x = -1.82, y = 0.0, z = -9.825 }
+translation = { x = 0.0, y = 0.0, z = -6.1383 }
 
 [entities."body 30".components]
-"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
+"open_world::Collider" = { Box = { half_x = 1.3565, half_z = 0.1517, height = 0.75 } }
 
 [entities."body 31".components.Transform]
-translation = { x = -1.82, y = 0.0, z = -9.2417 }
+translation = { x = 0.0, y = 0.0, z = -5.835 }
 
 [entities."body 31".components]
-"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
+"open_world::Collider" = { Box = { half_x = 1.006, half_z = 0.1517, height = 0.75 } }
 
 [entities."body 32".components.Transform]
-translation = { x = -1.82, y = 0.0, z = -8.6583 }
+translation = { x = 0.0, y = 0.0, z = -5.5317 }
 
 [entities."body 32".components]
-"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
+"open_world::Collider" = { Box = { half_x = 0.6, half_z = 0.1517, height = 0.75 } }
 
 [entities."body 33".components.Transform]
-translation = { x = -1.82, y = 0.0, z = -8.075 }
+translation = { x = 0.0, y = 0.0, z = -11.65 }
 
 [entities."body 33".components]
-"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
+"open_world::Collider" = { Box = { half_x = 3.4, half_z = 0.95, height = 0.75 } }
 
 [entities."body 34".components.Transform]
-translation = { x = -1.82, y = 0.0, z = -7.4917 }
+translation = { x = -1.82, y = 0.0, z = -10.4083 }
 
 [entities."body 34".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 35".components.Transform]
-translation = { x = -1.8025, y = 0.0, z = -7.0225 }
+translation = { x = -1.82, y = 0.0, z = -9.825 }
 
 [entities."body 35".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 36".components.Transform]
-translation = { x = -1.7332, y = 0.0, z = -6.6742 }
+translation = { x = -1.82, y = 0.0, z = -9.2417 }
 
 [entities."body 36".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 37".components.Transform]
-translation = { x = -1.5974, y = 0.0, z = -6.3462 }
+translation = { x = -1.82, y = 0.0, z = -8.6583 }
 
 [entities."body 37".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 38".components.Transform]
-translation = { x = -1.4001, y = 0.0, z = -6.051 }
+translation = { x = -1.82, y = 0.0, z = -8.075 }
 
 [entities."body 38".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 39".components.Transform]
-translation = { x = -1.149, y = 0.0, z = -5.7999 }
+translation = { x = -1.82, y = 0.0, z = -7.4917 }
 
 [entities."body 39".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 40".components.Transform]
-translation = { x = -0.8538, y = 0.0, z = -5.6026 }
+translation = { x = -1.8025, y = 0.0, z = -7.0225 }
 
 [entities."body 40".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 41".components.Transform]
-translation = { x = -0.5258, y = 0.0, z = -5.4668 }
+translation = { x = -1.7332, y = 0.0, z = -6.6742 }
 
 [entities."body 41".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 42".components.Transform]
-translation = { x = -0.1775, y = 0.0, z = -5.3975 }
+translation = { x = -1.5974, y = 0.0, z = -6.3462 }
 
 [entities."body 42".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 43".components.Transform]
-translation = { x = 0.1775, y = 0.0, z = -5.3975 }
+translation = { x = -1.4001, y = 0.0, z = -6.051 }
 
 [entities."body 43".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 44".components.Transform]
-translation = { x = 0.5258, y = 0.0, z = -5.4668 }
+translation = { x = -1.149, y = 0.0, z = -5.7999 }
 
 [entities."body 44".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 45".components.Transform]
-translation = { x = 0.8538, y = 0.0, z = -5.6026 }
+translation = { x = -0.8538, y = 0.0, z = -5.6026 }
 
 [entities."body 45".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 46".components.Transform]
-translation = { x = 1.149, y = 0.0, z = -5.7999 }
+translation = { x = -0.5258, y = 0.0, z = -5.4668 }
 
 [entities."body 46".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 47".components.Transform]
-translation = { x = 1.4001, y = 0.0, z = -6.051 }
+translation = { x = -0.1775, y = 0.0, z = -5.3975 }
 
 [entities."body 47".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 48".components.Transform]
-translation = { x = 1.5974, y = 0.0, z = -6.3462 }
+translation = { x = 0.1775, y = 0.0, z = -5.3975 }
 
 [entities."body 48".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 49".components.Transform]
-translation = { x = 1.7332, y = 0.0, z = -6.6742 }
+translation = { x = 0.5258, y = 0.0, z = -5.4668 }
 
 [entities."body 49".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 50".components.Transform]
-translation = { x = 1.8025, y = 0.0, z = -7.0225 }
+translation = { x = 0.8538, y = 0.0, z = -5.6026 }
 
 [entities."body 50".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 51".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -7.45 }
+translation = { x = 1.149, y = 0.0, z = -5.7999 }
 
 [entities."body 51".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 52".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -7.95 }
+translation = { x = 1.4001, y = 0.0, z = -6.051 }
 
 [entities."body 52".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 53".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -8.45 }
+translation = { x = 1.5974, y = 0.0, z = -6.3462 }
 
 [entities."body 53".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 54".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -8.95 }
+translation = { x = 1.7332, y = 0.0, z = -6.6742 }
 
 [entities."body 54".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 55".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -9.45 }
+translation = { x = 1.8025, y = 0.0, z = -7.0225 }
 
 [entities."body 55".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 56".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -9.95 }
+translation = { x = 1.82, y = 0.0, z = -7.45 }
 
 [entities."body 56".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 57".components.Transform]
-translation = { x = 1.82, y = 0.0, z = -10.45 }
+translation = { x = 1.82, y = 0.0, z = -7.95 }
 
 [entities."body 57".components]
 "open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 58".components.Transform]
-translation = { x = 6.25, y = 0.0, z = -7.25 }
+translation = { x = 1.82, y = 0.0, z = -8.45 }
 
 [entities."body 58".components]
-"open_world::Collider" = { Box = { half_x = 1.45, half_z = 3.7, height = 0.165 } }
+"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 59".components.Transform]
-translation = { x = 6.7, y = 0.0, z = -3.6 }
+translation = { x = 1.82, y = 0.0, z = -8.95 }
 
 [entities."body 59".components]
-"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
+"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 60".components.Transform]
-translation = { x = 6.7, y = 0.0, z = -5.97 }
+translation = { x = 1.82, y = 0.0, z = -9.45 }
 
 [entities."body 60".components]
-"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
+"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 61".components.Transform]
-translation = { x = 6.7, y = 0.0, z = -8.42 }
+translation = { x = 1.82, y = 0.0, z = -9.95 }
 
 [entities."body 61".components]
-"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
+"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 62".components.Transform]
-translation = { x = 6.7, y = 0.0, z = -10.9 }
+translation = { x = 1.82, y = 0.0, z = -10.45 }
 
 [entities."body 62".components]
-"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
+"open_world::Collider" = { Box = { half_x = 0.16, half_z = 0.25, height = 1.0 } }
 
 [entities."body 63".components.Transform]
-translation = { x = -6.875, y = 0.0, z = -12.66 }
+translation = { x = 6.25, y = 0.0, z = -7.25 }
 
 [entities."body 63".components]
-"open_world::Collider" = { Box = { half_x = 0.825, half_z = 0.06, height = 2.08 } }
+"open_world::Collider" = { Box = { half_x = 1.45, half_z = 3.7, height = 0.165 } }
 
 [entities."body 64".components.Transform]
-translation = { x = 0.0, y = 0.0, z = -12.66 }
+translation = { x = 6.7, y = 0.0, z = -3.6 }
 
 [entities."body 64".components]
-"open_world::Collider" = { Box = { half_x = 5.15, half_z = 0.06, height = 2.08 } }
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
 
 [entities."body 65".components.Transform]
-translation = { x = 6.875, y = 0.0, z = -12.66 }
+translation = { x = 6.7, y = 0.0, z = -5.97 }
 
 [entities."body 65".components]
-"open_world::Collider" = { Box = { half_x = 0.825, half_z = 0.06, height = 2.08 } }
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
 
 [entities."body 66".components.Transform]
-translation = { x = 0.0, y = 2.08, z = -12.66 }
+translation = { x = 6.7, y = 0.0, z = -8.42 }
 
 [entities."body 66".components]
-"open_world::Collider" = { Box = { half_x = 7.7, half_z = 0.06, height = 2.22 } }
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
 
 [entities."body 67".components.Transform]
+translation = { x = 6.7, y = 0.0, z = -10.9 }
+
+[entities."body 67".components]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.03, height = 1.55 } }
+
+[entities."body 68".components.Transform]
+translation = { x = -6.875, y = 0.0, z = -12.66 }
+
+[entities."body 68".components]
+"open_world::Collider" = { Box = { half_x = 0.825, half_z = 0.06, height = 2.08 } }
+
+[entities."body 69".components.Transform]
+translation = { x = 0.0, y = 0.0, z = -12.66 }
+
+[entities."body 69".components]
+"open_world::Collider" = { Box = { half_x = 5.15, half_z = 0.06, height = 2.08 } }
+
+[entities."body 70".components.Transform]
+translation = { x = 6.875, y = 0.0, z = -12.66 }
+
+[entities."body 70".components]
+"open_world::Collider" = { Box = { half_x = 0.825, half_z = 0.06, height = 2.08 } }
+
+[entities."body 71".components.Transform]
+translation = { x = 0.0, y = 2.08, z = -12.66 }
+
+[entities."body 71".components]
+"open_world::Collider" = { Box = { half_x = 7.7, half_z = 0.06, height = 2.22 } }
+
+[entities."body 72".components.Transform]
 translation = { x = 1.26, y = 0.0, z = -13.435 }
 rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
 
-[entities."body 67".components]
+[entities."body 72".components]
 "open_world::Collider" = { Box = { half_x = 0.715, half_z = 0.06, height = 2.08 } }
 
-[entities."body 68".components.Transform]
+[entities."body 73".components.Transform]
 translation = { x = 1.26, y = 0.0, z = -16.375 }
 rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
 
-[entities."body 68".components]
+[entities."body 73".components]
 "open_world::Collider" = { Box = { half_x = 1.325, half_z = 0.06, height = 2.08 } }
 
-[entities."body 69".components.Transform]
+[entities."body 74".components.Transform]
 translation = { x = 1.26, y = 2.08, z = -15.21 }
 rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
 
-[entities."body 69".components]
+[entities."body 74".components]
 "open_world::Collider" = { Box = { half_x = 2.49, half_z = 0.06, height = 0.92 } }
 
-[entities."body 70".components.Transform]
+[entities."body 75".components.Transform]
 translation = { x = 0.0, y = 3.0, z = -15.2 }
 
-[entities."body 70".components]
+[entities."body 75".components]
 "open_world::Collider" = { Box = { half_x = 7.7, half_z = 2.5, height = 0.1 } }
 
-[entities."body 71".components.Transform]
+[entities."body 76".components.Transform]
 translation = { x = 7.3, y = 0.0, z = -13.85 }
 
-[entities."body 71".components]
+[entities."body 76".components]
 "open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.65, height = 0.6 } }
 
 [entities."door velvet 1"]

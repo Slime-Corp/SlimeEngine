@@ -10,7 +10,7 @@ translation = { x = -0.48, y = 0.0, z = 0.0 }
 
 [entities.hinge.components]
 Driven = ["Transform"]
-"open_world::Door" = { open = false, turned = 0.0, swing = 1.5 }
+"open_world::Door" = { open = false, turned = 0.0, swing = 1.5, one_way = false }
 
 [entities.leaf]
 prefab = "door_steel_leaf"
