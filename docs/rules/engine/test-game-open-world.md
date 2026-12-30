@@ -42,6 +42,6 @@ What the first test game is, and when it takes over. [How its art is made](test-
 
 - **It is beautiful before it replaces *Hunna Wood* (owner, 2026-12-30):** the best that the engine can draw at that time, accepted by the owner on sight. Glass, fog and realistic light, from
   Stage 9a, are not waited for. Refused: the forest of *Hunna Wood* kept as a scene of measure.
-- **It has a real wood of its own (owner, 2026-12-30),** a park or a dense edge at the street's end, where leaves are measured once *Hunna Wood* has left. Refused: a forest made by a program for the tests alone.
+- **It has a real wood of its own (owner, 2026-12-30),** a park or a dense edge at the street's end, where leaves are measured once *Hunna Wood* has left. Refused, for this measure: a forest made by a program for the tests alone. The [test worlds](worlds-content.md) of Stage 10a stay generated.
 - **The place's budgets are measured in it,** for each [tier](tiers.md), and put to the owner. Until then those of *Hunna Wood*'s zone hold for that zone alone: the street [is past them](../../debt.md).
 - **The old figures and the new are linked:** both zones are measured on one commit, one machine and one day, before the forest leaves.

@@ -95,7 +95,7 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
 
 ## Not built yet
 
-- **Runners of CI at the owner's,** on the Steam Deck and on a desktop GPU, measure what is measured by hand today,
+- **A runner of CI at the owner's,** on the Steam Deck, measures what is measured by hand today,
   before [Stage 7](../../PLAN.md)'s criteria are judged (M7.16).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))

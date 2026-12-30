@@ -92,8 +92,8 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **A quick check without Nix,** `scripts/check.sh quick`, when the engine opens to contributions, at its 0.14: formatting, clippy, the
   tests that need no GPU and the documentation, with rustup alone. The whole check stays the development shell's and CI's.
   ([ADR-0292](../../adr/0292-a-quick-check-without-nix-when-contributions-open.md))
-- **CI on real GPUs,** machines at the owner's, a Steam Deck and one with a desktop GPU, before
-  [Stage 7's criteria are judged](../../plan/m7.6.md). They will measure what is measured by hand until then.
+- **CI on a real GPU,** a Steam Deck at the owner's, beside [the owner's machine that measures while it rests](quality-bar.md#not-built-yet), which is no runner of CI, before
+  [Stage 7's criteria are judged](../../plan/m7.6.md). Both will measure what is measured by hand until then.
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
 
