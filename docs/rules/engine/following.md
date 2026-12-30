@@ -50,6 +50,10 @@ CI, the editor, `slime-app` or `slime-platform`. How the engine drives uwui, as 
   Pluto is still to change.
 - **It takes the editor, the games and the examples** to uwui as it is then, with the versions of accesskit and rmcp that uwui uses, and
   ends when the editor runs whole on it. [What waits for it](stages.md) is listed with the engine's stages.
+- **AccessKit is then `uwui-accesskit`'s alone,** as uwui's owner decided on 2026-12-30: that crate no longer hands on AccessKit's types, and speaks itself to the services of
+  screen readers. `slime-app` and `slime-platform` tell it of each window, opened, given the keyboard, drawn, closed, in uwui's types, and `accesskit_winit` goes. On Windows, the
+  window's own procedure must pass it `WM_GETOBJECT`, the question that a screen reader asks, which winit does not give. The first commit of uwui's taken past that change brings all of
+  this, a fix before the port included.
 - **The editor moves panel by panel.** Each panel not yet rewritten is built again as a whole when one signal changes, a count of its
   changes (uwui's `Children::live`).
 - **From uwui's Stage 2 on, which follows the port,** a milestone of the engine does the same at the end of each of uwui's stages: it moves
