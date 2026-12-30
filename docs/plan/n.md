@@ -13,11 +13,8 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 - **[Windows 11 alone](../rules/engine/platforms.md#not-built-yet).** In practice from its version 24H2, which the virtual machine of N11 needs too: GitHub's `windows-2025`, on the same base, has all that is asked without the Agility SDK.
 - **Judged on the owner's machines alone:** the PC on Linux and the Steam Deck, for N10; the PC's AMD card on Windows, in the virtual machine that the owner starts, for N11 and N14. No machine is rented: NVIDIA's cards and Intel's stay untried, and the release notes say so.
 - **`unsafe` in `slime-gfx`,** [in its backends alone](../rules/engine/lints.md#unsafe).
-
-## Waiting for the owner
-
-**The go to build,** for all the steps below, and their place once the pause ends. Recommended: beside physics, a session each, as they share no crate; before [M7.6](m7.6.md), which touches the same code. With it, two proposals: Vulkan withdrawn on Windows; and the engine's own
-shaders kept compiled in the repository (N3), where [the owner's rule](../rules/engine/gpu-layer.md#not-built-yet) has the build compile them, which would ask each contributor for DXC.
+- **The go to build,** for all the steps below, from now, during [the pause](../PLAN.md#in-progress), beside M7.4. [Their place](../rules/engine/stages.md#the-order-up-to-08) once the pause ends is beside physics.
+- **Vulkan withdrawn on Windows,** and the engine's own shaders kept compiled in the repository.
 
 ## The steps
 
@@ -43,6 +40,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 | N15 | wgpu gone | no wgpu, bridge, door, FXC nor `dxcompiler.dll` in a game; [mesh shaders asked for at the start](../rules/engine/tiers.md#not-built-yet) on Windows too; the rules' pages say what holds; the reference builds apart |
 
 - **The figures,** wgpu beside, on one commit and one day, the machine quiet: median and 99th percentile of the processor's and the GPU's time, on the benches and on `open-world` by night; video memory; the start, with the driver's cache empty and full. None worse than the noise. The images: [the tolerances of their page](../rules/engine/image-tests.md).
+- **While the owner's PC overheats** (it shut down so on 2026-12-30), the sessions build there on two cores at most, once they have read the processor's temperature, and take no figure of N5 nor N10: a chip that slows itself judges nothing.
 - **Names in captures** (RenderDoc) come with each object, from N5. **What the GPU did when it was lost,** by `VK_EXT_device_fault` and Direct3D 12's DRED, comes with N8 and N13, behind a switch.
 - **The faults of drivers that wgpu avoids** are read in its source at N5 and N11: each one that concerns us is copied with its origin and its test. A known one: NVIDIA fills the wrong bytes when a fill of over 4,096 starts off a multiple of 16.
 - **CI:** the engine's own way has jobs of its own; those of today are near their 20 minutes.

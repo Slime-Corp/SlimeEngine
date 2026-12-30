@@ -61,6 +61,7 @@ always called "uwui's" here.
   cameras; animation; sound; then what draws an interface, several players, steering wheels, the comparison with Unreal
   and the audit.
   ([ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
+- **[The engine's own GPU backends](../../plan/n.md) go beside physics (owner, 2026-12-31).** Best before [the step](../../plan/m7.6.md), which touches the same code: the agents' advice.
 - **The editor's new look and its panels still to come, those of the engine's systems among them, wait for [the engine's
   port](following.md)** onto a later uwui, and so does 0.7. The port waits for Pluto, the owner's client for driving agents, to
   run on uwui on the desktop, on Android phones and on the web, and for [the engine's own GPU backends](gpu-backends.md). The rest
