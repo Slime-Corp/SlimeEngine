@@ -190,23 +190,24 @@ impl State {
 
     /// Makes the body of this rank the one that [`Body::checked`] gave.
     pub fn set(&mut self, rank: usize, body: &Body) {
-        self.poses[rank] = Pose {
-            position: body.position,
-            rest: Vec3::ZERO,
-            rotation: body.rotation,
-        };
+        let pose = &mut self.poses[rank];
+        if pose.position != body.position {
+            pose.position = body.position;
+            pose.rest = Vec3::ZERO;
+        }
+        pose.rotation = body.rotation;
         self.velocities[rank] = Velocity {
             linear: body.linear_velocity,
             angular: body.angular_velocity,
         };
-        let before = self.matters[rank];
+        let lighter = body.mass / self.matters[rank].mass;
         self.matters[rank] = Matter::new(body.half_size, body.mass, body.surface);
-        if body.mass != before.mass || body.half_size != before.half_size {
-            // What pushed a body of ten tonnes would throw one of a kilogram away.
+        if lighter < 1.0 {
+            // What pushed a body of ten tonnes would throw one of a kilogram away. In proportion: a tank that empties stays where it is.
             let slot = self.slot_of[rank];
             for contact in &mut self.contacts {
                 if contact.body == slot || contact.other == slot {
-                    *contact = Contact::new(contact.body, contact.other);
+                    contact.weaken(lighter);
                 }
             }
         }

@@ -57,6 +57,17 @@ impl Contact {
         }
     }
 
+    /// Leaves this share of what held them.
+    pub fn weaken(&mut self, share: f32) {
+        for touch in &mut self.touches {
+            touch.push *= share;
+        }
+        for hold in [&mut self.hold, &mut self.usual] {
+            hold.friction *= share;
+            hold.twist *= share;
+        }
+    }
+
     /// What orders the contacts, and names one.
     pub fn pair(&self) -> (u32, u32) {
         (self.body, self.other)

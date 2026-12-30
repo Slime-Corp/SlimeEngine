@@ -130,18 +130,17 @@ fn widest_gap(first: &Turned, second: &Turned, offset: Vec3, reach: f32) -> Opti
         return None;
     }
     // Two boxes that overlap by less than a step, or not yet, along two directions of one's faces, only pass each other at an edge: a crate
-    // that slides goes over the next slab of its floor, and does not stop against its side.
-    let (widest, gaps) = if gaps_first[face] > gaps_second[other_face] {
-        (face, gaps_first)
-    } else {
-        (other_face, gaps_second)
-    };
+    // that slides goes over the next slab of its floor, and does not stop against its side. The faces of either say it: those of a crate
+    // that leans by a hair tell nothing of a slab of a hundred metres.
     let least = first
         .half_size
         .min_element()
         .min(second.half_size.min_element());
     let step = STEP.min(0.1 * least);
-    if gaps[widest] > -step && (0..3).any(|axis| axis != widest && gaps[axis].abs() < step) {
+    let passes = |gaps: Vec3, widest: usize| {
+        gaps[widest] > -step && (0..3).any(|axis| axis != widest && gaps[axis].abs() < step)
+    };
+    if passes(gaps_first, face) || passes(gaps_second, other_face) {
         return None;
     }
     let towards = |axis: Vec3, along: f32| if along < 0.0 { -axis } else { axis };

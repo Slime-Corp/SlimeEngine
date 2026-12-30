@@ -16,8 +16,10 @@ use crate::walls::Walls;
 /// How far, in metres, a point where two boxes touch may be from where they touched at the last step and be the same one.
 const SAME_POINT: f32 = 0.02;
 
-/// In how many parts a body that nothing holds makes its turn of a step.
-const TURN_PARTS: usize = 2;
+/// In how many parts a body makes its turn of a step, at least and at most, and between the two how far its axis wanders in each, in
+/// radians.
+const TURN_PARTS: std::ops::RangeInclusive<f64> = 2.0..=32.0;
+const TURN_PART: f64 = 0.5;
 
 /// What a step works out and no other reads: kept only so that its memory is.
 #[derive(Debug, Default)]
@@ -260,7 +262,7 @@ impl Scratch {
         }
     }
 
-    /// Moves the bodies: those that met something by what the contacts left them, the others along their exact path.
+    /// Moves the bodies: those that met something by what the contacts left them, the others along their parabola.
     fn move_bodies(&self, state: &mut State) {
         let seconds = state.duration;
         let pull = state.pull.as_dvec3();
@@ -376,7 +378,8 @@ impl Turning {
     /// The energy is parted in three, whose motions are each known exactly: a turn around the angular momentum, as if the body were as hard to
     /// turn around every axis as around its middle one, and one around each of the two others for what these differ by. They are made one
     /// after the other, the first of the last two in two halves (Dullweber, Leimkuhler and McLachlan, "Symplectic splitting methods for
-    /// rigid body molecular dynamics", 1997). The momentum is kept, and the energy does not run away. A turn made with one
+    /// rigid body molecular dynamics", 1997). The momentum is kept, and the energy does not run away, up to some 30 radians
+    /// a step. A turn made with one
     /// spin for the whole step, and the spin worked out again from the momentum, throws a long beam away: its thin axis is hundreds of times
     /// easier to turn around, and multiplies the least error.
     fn new(matter: &Matter, spin: DVec3, seconds: f64) -> Self {
@@ -393,9 +396,15 @@ impl Turning {
         };
         let rate = |axis: DVec3| 1.0 / inertia.dot(axis) - 1.0 / middle;
         let (rate_one, rate_other) = (rate(one), rate(other));
-        let part = seconds / TURN_PARTS as f64;
+        // How fast the axis leaves the middle one. It follows from the momentum, which stays: with a count of parts that changed from step to
+        // step, the energy would drift.
+        let wandering = momentum.length() * (rate_one * rate_other).abs().sqrt();
+        let parts = (wandering * seconds / TURN_PART)
+            .ceil()
+            .clamp(*TURN_PARTS.start(), *TURN_PARTS.end());
+        let part = seconds / parts;
         let mut own = DQuat::IDENTITY;
-        for _ in 0..TURN_PARTS {
+        for _ in 0..parts as usize {
             for (axis, by) in [
                 (one, 0.5 * part * rate_one),
                 (other, part * rate_other),
@@ -438,7 +447,7 @@ fn spin_freely(pose: &mut Pose, angular: &mut Vec3, matter: &Matter, seconds: f6
 }
 
 /// The spin of a body that something touches, once it turned from `before` to `after` spinning so: along its own axes, it changes as if
-/// it were alone. What touches it already turned it otherwise, in the sub-steps.
+/// it were alone, which keeps its energy and how much angular momentum it has. What touches it already turned it otherwise, in the sub-steps.
 fn spin_held(before: Quat, after: Quat, angular: Vec3, matter: &Matter, seconds: f64) -> Vec3 {
     if angular == Vec3::ZERO || matter.turns_alike() {
         return angular;

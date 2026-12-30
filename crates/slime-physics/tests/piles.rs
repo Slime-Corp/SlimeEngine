@@ -256,6 +256,50 @@ fn a_pile_made_lighter_is_not_thrown_up() {
 }
 
 #[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "long unoptimised: `cargo test --release` runs it"
+)]
+fn a_pile_that_empties_little_by_little_stays() {
+    for changed in [1, 5] {
+        let (mut world, walls) = (world(), ground());
+        let ids = pile(&mut world, 5, 0.0);
+        run(&mut world, &walls, 3 * SECOND);
+        let before = places(&world, &ids);
+        for _ in 0..60 * SECOND {
+            for &id in &ids[..changed] {
+                let body = world.body(id).unwrap();
+                let mass = body.mass * 0.999_99;
+                assert_eq!(world.set(id, Body { mass, ..body }), Ok(true));
+            }
+            world.step(&walls);
+        }
+        let moved = farthest(&places(&world, &ids), &before);
+        assert!(
+            moved < 1e-3,
+            "{moved} m off, the mass of {changed} changing"
+        );
+    }
+}
+
+#[test]
+fn a_body_set_as_it_is_goes_on_as_fast() {
+    let mut world = common::weightless();
+    let slow = Body {
+        linear_velocity: DVec3::X * 0.000_5,
+        ..Body::default()
+    };
+    let id = world.add(slow).unwrap();
+    for _ in 0..10 * SECOND {
+        let body = world.body(id).unwrap();
+        world.set(id, body).unwrap();
+        world.step(&common::nothing());
+    }
+    let way = world.body(id).unwrap().position.x;
+    assert!((way - 0.005).abs() < 4e-6, "{way} m for 5 mm");
+}
+
+#[test]
 fn what_is_taken_off_a_pile_is_gone() {
     let (mut world, walls) = (world(), ground());
     let ids = pile(&mut world, 3, 0.0);
