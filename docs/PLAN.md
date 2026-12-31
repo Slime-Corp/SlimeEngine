@@ -24,6 +24,8 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
+[I1](plan/i1.md), the engine's own small parts, is begun: its first milestone, KTX2's writing and the identifiers of assets, is taken on the branch `i1-ktx2-and-identifiers` (owner, 2026-12-31).
+
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
 Stage 6d is closed since 2026-12-29, by [its audit](audits/2026-12-29-stage-6d.md): uwui's Stage 1 may begin.
