@@ -186,11 +186,39 @@ if runs lint; then
     step "Clippy, for what compares the engine's reader of TOML with the library replaced, a workspace apart"
     cargo clippy --locked --manifest-path crates/slime-serialize/reference/Cargo.toml --target-dir target/slime-serialize-reference --workspace --all-targets -- -D warnings
 
+    step "The fuzz targets, a workspace apart, build, with the engine's versions of what it uses"
+    # Only their run in CI's `fuzz` workflow would otherwise tell that a change of a test broke one.
+    cargo fmt --manifest-path fuzz/Cargo.toml --check
+    cargo clippy --locked --manifest-path fuzz/Cargo.toml --target-dir target/fuzz --all-features --all-targets -- -D warnings
+    # The name and the version of each package of a lockfile, on a line.
+    locked_versions() { sed -n '/^name = /{N;s/name = "\(.*\)"\nversion = "\(.*\)"/\1 \2/p}' "$1" | LC_ALL=C sort; }
+    others=$(LC_ALL=C comm -13 <(locked_versions Cargo.lock) <(locked_versions fuzz/Cargo.lock) |
+        grep -v -E '^(arbitrary|jobserver|libfuzzer-sys|slime-fuzz) ' || true)
+    if [ -n "$others" ]; then
+        echo "$others"
+        echo "fuzz/Cargo.lock holds the packages above, which Cargo.lock does not: take the engine's versions,"
+        echo "cp Cargo.lock fuzz/ && cargo metadata --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null"
+        exit 1
+    fi
+    # An input kept under a name that no target has would never be tried again.
+    for kept in fuzz/seeds/*/; do
+        [ -d "$kept" ] || continue
+        [ -f "fuzz/targets/$(basename "$kept").rs" ] || { echo "$kept is of no target of fuzz/targets"; exit 1; }
+    done
+    for target in fuzz/targets/*.rs; do
+        target=$(basename "$target" .rs)
+        git grep -q -F "\"$target\"" -- 'crates/*/tests/damaged.rs' || {
+            echo "no tests/damaged.rs tries the reader $target: its inputs kept in fuzz/seeds would not run"
+            exit 1
+        }
+    done
+
     step "Rustdoc"
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
     step "Dependencies (licenses, advisories, sources)"
     cargo deny --locked check
+    cargo deny --locked --manifest-path fuzz/Cargo.toml --all-features --config deny.toml check
 fi
 
 if runs lint || [ "$part" = --fast ]; then

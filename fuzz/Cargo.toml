@@ -1,0 +1,178 @@
+# The fuzz targets of the engine's readers of files (docs/rules/engine/fuzzing.md): a program
+# gives each one files changed at random, and changes again those that reach new code.
+#
+#   nix develop .#fuzz -c scripts/fuzz.sh [seconds [target...]]
+#
+# A project of its own, outside the engine's workspace, with its own Cargo.lock: what libFuzzer brings,
+# and the nightly Rust that it needs, never enter the engine. Its Cargo.lock holds the engine's versions
+# of the rest, and scripts/check.sh says when it no longer does.
+[package]
+name = "slime-fuzz"
+description = "The fuzz targets of SlimeEngine's readers of files"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[lib]
+test = false
+doctest = false
+
+[features]
+# The targets that build the editor, and all that its window needs: apart, so that the others build in
+# a minute.
+editor = ["dep:slime-editor", "dep:slime-files"]
+
+[dependencies]
+# LLVM's libFuzzer, which `cargo fuzz` drives. It brings `arbitrary` and `jobserver`.
+libfuzzer-sys = "0.4.13"
+# The engine's crates, and the libraries that make the valid files, as the tests of the crates name them.
+gltf = { version = "1.4.1", default-features = false, features = ["names", "utils", "extras", "KHR_lights_punctual", "KHR_materials_emissive_strength"] }
+png = "0.18.1"
+slime-assets = { path = "../crates/slime-assets" }
+slime-cook = { path = "../crates/slime-cook" }
+slime-editor = { path = "../crates/slime-editor", optional = true }
+slime-files = { path = "../crates/slime-files", optional = true }
+slime-math = { path = "../crates/slime-math" }
+slime-reflect = { path = "../crates/slime-reflect" }
+slime-serialize = { path = "../crates/slime-serialize" }
+slime-world = { path = "../crates/slime-world" }
+
+[workspace]
+
+[[bin]]
+name = "binary_document"
+path = "targets/binary_document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "command"
+path = "targets/command.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cooked_scene"
+path = "targets/cooked_scene.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cooked_scene_file"
+path = "targets/cooked_scene_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "document"
+path = "targets/document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "earlier_scene"
+path = "targets/earlier_scene.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "glb"
+path = "targets/glb.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "journal"
+path = "targets/journal.rs"
+test = false
+doc = false
+bench = false
+required-features = ["editor"]
+
+[[bin]]
+name = "jpeg_image"
+path = "targets/jpeg_image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "level"
+path = "targets/level.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "manifest"
+path = "targets/manifest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "material"
+path = "targets/material.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mesh"
+path = "targets/mesh.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata_file"
+path = "targets/metadata_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "part"
+path = "targets/part.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "png_image"
+path = "targets/png_image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "save"
+path = "targets/save.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "save_record"
+path = "targets/save_record.rs"
+test = false
+doc = false
+bench = false
+required-features = ["editor"]
+
+[[bin]]
+name = "texture"
+path = "targets/texture.rs"
+test = false
+doc = false
+bench = false

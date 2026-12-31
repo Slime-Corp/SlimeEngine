@@ -1,6 +1,6 @@
 # Checks and CI
 
-Concerns: `scripts/check.sh`, `.github/workflows`
+Concerns: `scripts/check.sh`, `scripts/fuzz.sh`, `.github/workflows`
 
 Where each automated check runs, and what a change of the checks must respect. They are in `scripts/check.sh` and in the workflows
 of `.github/workflows/`, which GitHub's machines run: CI, for continuous integration.
@@ -57,7 +57,8 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **GitHub merges nothing into `main` whose `all checks` did not pass** (owner). That last job of CI runs whatever the others did, and fails if one failed, was cancelled,
   or is not in the list that it waits for. So `main` moves by pull requests alone, and a test that fails by chance is run again before the merge. A branch need not hold the last
   `main`: that would run everything again after each merge.
-- **One workflow blocks nothing,** `uwui-main.yml`: once a week, it builds the engine with [uwui's `main`](following.md#a-change-of-both-sides).
+- **Two workflows block nothing:** `uwui-main.yml`, which builds the engine with [uwui's `main`](following.md#a-change-of-both-sides) once a week, and `fuzz.yml`, which
+  [fuzzes the readers of files](fuzzing.md) twice a week: what it finds is no fault of the change just pushed.
 - **On a pull request, CI's job `changes` says what runs,** never a filter of the workflow: GitHub would wait without end for a required check that a filter kept from
   starting. CI calls the series of [compositors](compositors.md) too, where a change touches what it watches.
 - **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead of the jobs that build,** which is `scripts/check.sh docs`: [the
@@ -72,8 +73,8 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
 - **When a job nears its limit,** the same choice comes back: split the jobs again, or keep the compiled dependencies in a cache, which
   was refused each time. ([ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
-- **Every job builds from nothing.** Two things alone are kept from one run to the next: the sample game's zone, fetched and cooked,
-  and the build of Yuna, the compositor of the checks.
+- **Every job builds from nothing.** Three things alone are kept from one run to the next: the sample game's zone, fetched and cooked,
+  the build of Yuna, the compositor of the checks, and the inputs that the fuzz targets found.
   ([ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md),
   [ADR-0327](../../adr/0327-yunas-build-kept-in-cis-cache-an-exception-to-adr-0228.md))
 - **The cooked zone is kept under a key that holds what makes its bytes,** and nothing else: the machine's system and

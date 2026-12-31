@@ -444,6 +444,26 @@ What no test keeps is checked by hand on GitHub's `windows-2025`, by the milesto
    run it, each a few minutes at most: the machine keeps its state, and one build serves them all.
 5. Delete the branches. What must hold from then on becomes a test of CI's Windows jobs.
 
+### Fuzzing
+
+The fuzz targets give [the readers of files](docs/rules/engine/fuzzing.md) inputs that a program makes from valid files, guided by the code that each
+reaches. They need a nightly Rust, in a shell of its own:
+
+```sh
+nix develop .#fuzz -c scripts/fuzz.sh 300 save    # one target, for five minutes
+nix develop .#fuzz -c scripts/fuzz.sh             # every target, a minute each
+```
+
+A target uses one processor, and up to 1 GiB. It goes on from what its last run found, in `fuzz/target/corpus/`. When a reader breaks, the run stops and names the
+input, in `fuzz/artifacts/<target>/`; in CI, the job's artifact holds it, and its log gives it in base64. Then:
+
+1. Make it small: `nix develop .#fuzz -c cargo fuzz tmin <target> <input>`.
+2. Keep it as `fuzz/seeds/<target>/<what-it-is>`: the crate's `tests/damaged.rs` now fails, on the stable toolchain.
+3. Mend the reader, never the check, and look for the same fault in the others.
+
+A new reader takes a function and its valid files in its crate's `tests/common/fuzzed.rs`, a line in its `tests/damaged.rs`, and a target in `fuzz/targets/` and
+`fuzz/Cargo.toml`.
+
 ### Measuring
 
 The engine's benchmarks are a program of the workspace, `slime-benches`; its
@@ -581,6 +601,7 @@ script's comments say what each step checks, and why.
   that touches what they check: [compositors](docs/rules/engine/compositors.md).
 - **[`uwui-main.yml`](.github/workflows/uwui-main.yml)** builds the engine with uwui's `main` every Thursday at 06:23 UTC, and tells in its summary how many commits of uwui's the engine is behind.
   It blocks nothing, and is to fail once uwui's API moves on: [how the engine follows uwui](docs/rules/engine/following.md).
+- **[`fuzz.yml`](.github/workflows/fuzz.yml)** runs [the fuzz targets](#fuzzing), eight minutes each, every Tuesday and Friday at 03:41 UTC, and by hand. It blocks nothing.
 - **`all checks`**, the last job of a pull request, is the one that GitHub requires before a merge. One that failed by chance is run again: `gh run rerun <id> --failed`.
 - **A merge refused "without `workflow` scope"**: the pull request and `main` both changed a file of `.github/workflows/`. Merge `main` into the branch, push it, and wait for its checks.
 - **A failed image test** publishes what it drew, as an artifact named `image-test-failures-…`.

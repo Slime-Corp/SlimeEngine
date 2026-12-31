@@ -75,7 +75,7 @@ in a workspace apart with its own `Cargo.lock`. What an engine changes:
 - **The figures** are the [quality bar](../../quality-bar.md)'s, of a frame, a step, a load and cooking, on the owner's machine and on the Steam Deck. A part names the budget that it touches.
 - **The test games run (owner):** their images unchanged, a recorded run played again to the same hash. Until [M7.2b3](../../plan/m7.2b3.md) builds recordings, a script of inputs
   serves.
-- **Readers of files are fuzzed,** once [M6c.Q4](../../plan/m6c.q4.md) has built what fuzzes; one written sooner is tried on files damaged on purpose.
+- **Readers of files are fuzzed,** [as every reader of the engine](fuzzing.md).
 - **No stop at a cost (owner).** uwui's part stops at twice what its trial gave; here the work goes to its end, however long. What a result costs a program is another matter:
   a figure missed is still put to the owner. Its first two milestones still give the true cost and the figures beside the
   library's, told to the owner. A library in use stays until the conditions are met.

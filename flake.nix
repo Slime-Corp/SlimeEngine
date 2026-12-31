@@ -166,6 +166,17 @@
           # Tells scripts/check.sh that it runs in this shell.
           SLIME_MIRI = "1";
         };
+
+        # What scripts/fuzz.sh runs the fuzz targets in (fuzz/): `cargo fuzz`, and the nightly Rust that
+        # its sanitizer needs, the same as Miri's. Nothing else is built with it.
+        fuzz = pkgs.mkShell {
+          packages = [
+            pkgs.rust-bin.nightly."2026-12-27".minimal
+            pkgs.cargo-fuzz
+          ];
+          # Tells scripts/fuzz.sh that it runs in this shell.
+          SLIME_FUZZ = "1";
+        };
       };
     };
 }

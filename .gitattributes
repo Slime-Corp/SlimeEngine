@@ -39,3 +39,5 @@ crates/*/families/*.txt text eol=lf
 *.wgsl text eol=lf
 *.vulkan binary linguist-generated
 *.direct3d12 binary linguist-generated
+# The inputs that broke a reader once, byte for byte as the fuzzer found them.
+/fuzz/seeds/** binary
