@@ -841,6 +841,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **What is lost when the machine crashes is not tried by cutting its power** ([rule](rules/engine/editor-journal.md#what-it-holds)).
   The tests cut the journal at every byte, leave zeros in it, and check that each entry is asked to be forced to the disk, which the system and the drive are trusted to do.
   Whoever has a virtual machine whose disk can drop what was not forced tries it.
+- **A save that takes a level back to what an earlier save held may be taken for one that a crash undid** ([rule](rules/engine/editor-recovery.md)).
+  A step saved, undone, then saved again, and a crash in the milliseconds between that save's files and the journal's mark of it: the level is right, but its history starts anew,
+  and the person is told that steps are lacking, which a journal beside it keeps. Whoever changes `read` (`session/opening.rs`) compares the files with the level played.
 - **An editor's journal keeps all that was never saved, and does not shrink while the editor runs** ([rule](rules/engine/editor-recovery.md)).
   A level edited for months, stopped each time without a save, has a journal that grows with that work, and takes longer to open. Followed if one is met.
 - **A selection made just before a crash is lost** ([ADR-0134](adr/0134-the-editors-core.md)).

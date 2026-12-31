@@ -477,7 +477,9 @@ fn read<'t>(
         let bytes = slime_files::read(&file, level::MAX_FILE).ok()?;
         Some(slime_cook::ids::fingerprint(&bytes))
     });
-    if brought_back.is_none() && read.unwritten() {
+    // Of files that hold what several saves left, the one that the steps changed may be as it was left:
+    // they are played, or refused.
+    if read.unwritten() && !matches!(brought_back, Some(BroughtBack::Steps(_))) {
         return Ok(Read::GoOn(read));
     }
     if let Some(line) = read.cut {

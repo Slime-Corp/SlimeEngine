@@ -1594,6 +1594,71 @@ mod tests {
         assert!(cut.starts_with(&journal) && cut.len() == journal.len() + 60);
     }
 
+    /// One file of a level put back as it was before the last save, and a step never saved on another:
+    /// the step is played, as nothing that it changed is at stake.
+    #[test]
+    fn a_step_never_saved_is_played_though_another_file_of_the_level_was_put_back() {
+        let yard = Yard::new("other-part-back");
+        let north = yard.directory.join("north.scene");
+        let id = "00000000-0000-0000-0000-0000000000aa";
+        fs::write(&north, "layout = 2\n\n[entities.gate]\n").expect("a part");
+        let metadata = slime_cook::metadata::write(id.parse().expect("an ID"));
+        fs::write(yard.directory.join("north.scene.meta"), metadata).expect("its metadata");
+        let level = yard.directory.join("yard.scene");
+        let text = fs::read_to_string(&level).expect("the yard");
+        let table = format!("[assets]\nnorth = {{ id = \"{id}\", path = \"north.scene\" }}\n");
+        let text = match text.contains("[assets]\n") {
+            true => text.replacen("[assets]\n", &table, 1),
+            false => text.replacen("layout = 2\n", &format!("layout = 2\n\n{table}"), 1),
+        };
+        fs::write(&level, text + "\n[parts.north]\nscene = \"north\"\n").expect("cut in two");
+
+        let (mut host, mut session) = yard.start(&[]).expect("started");
+        let old = fs::read(&north).expect("the part");
+        let made = |name: &str, parent: &str| {
+            format!("[Create]\nentity = \"yard/{name}\"\nparent = \"{parent}\"\n")
+        };
+        step(&mut host, &mut session, "On the yard", &made("a", "yard"));
+        step(
+            &mut host,
+            &mut session,
+            "On the north",
+            &made("b", "yard/gate"),
+        );
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        assert_ne!(fs::read(&north).expect("the part"), old);
+        step(&mut host, &mut session, "Unsaved", &made("c", "yard"));
+        drop(session);
+        fs::write(&north, &old).expect("put back");
+        let (mut host, mut session) = yard.start(&[]).expect("opened");
+        let labels = ["On the yard", "On the north", "Unsaved"];
+        assert_eq!(done(&mut host, &mut session).0, labels);
+        assert!(!yard.directory.join("yard.journal.unsaved").exists());
+    }
+
+    /// A journal of an earlier version is kept as it was, all of its steps saved or not.
+    #[test]
+    fn a_journal_of_version_3_that_starts_anew_is_kept() {
+        let yard = Yard::new("version-3-anew");
+        let (mut host, mut session) = yard.start(&[]).expect("started");
+        let torch = "[Create]\nentity = \"yard/torch-0rdx\"\nparent = \"yard\"\n";
+        step(&mut host, &mut session, "Light", torch);
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        drop(session);
+        let journal = fs::read_to_string(yard.journal()).expect("the journal");
+        let lines = journal.split_inclusive('\n');
+        let lines =
+            lines.filter(|line| !line.starts_with("# end ") && !line.starts_with("left_out"));
+        let third = lines
+            .collect::<String>()
+            .replace("# journal 4\n", "# journal 3\n");
+        fs::write(yard.journal(), &third).expect("a journal of version 3");
+        let (mut host, mut session) = yard.start(&[]).expect("opened");
+        assert_eq!(done(&mut host, &mut session).0, [""; 0]);
+        let kept = fs::read_to_string(yard.directory.join("yard.journal.version-3"));
+        assert_eq!(kept.expect("kept"), third);
+    }
+
     /// A level's file that is not where the journal says was moved, renamed or removed: no step is
     /// lacking, and nothing is kept nor told.
     #[test]
