@@ -466,10 +466,13 @@ fn main() {
     let [first, page] = &said[..] else {
         panic!("{said:?}");
     };
+    // Whole, its seal last.
+    let (redo, seal) = page.split_once("# end ").expect("a seal");
     assert!(
-        page.contains("# redo\nat = ") && page.ends_with("author = \"agent\"\n"),
+        redo.contains("# redo\nat = ") && redo.ends_with("author = \"agent\"\n"),
         "{page:?}"
     );
+    assert_eq!(seal.trim_end().len(), 16, "{page:?}");
     let end = journal::cursor(first, "end").expect("the new end");
     let (said, _) = session.tool("editor_journal", json!({ "cursor": end }));
     assert_eq!(said[1], "no entry after this cursor yet", "{said:?}");

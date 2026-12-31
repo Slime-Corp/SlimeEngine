@@ -124,32 +124,47 @@ fn in_a_yard(files: Files, read: impl FnOnce(&Yard) -> bool) -> (bool, bool) {
     (accepted, as_made)
 }
 
-/// The journal of steps of every kind, undone, done again, and written; then ones of the versions
-/// before, of a level of one file.
-pub fn journals() -> Vec<Vec<u8>> {
-    let yard = Yard::new(OF_TWO);
-    let (mut world, mut editor) = yard.open();
+/// The journals of steps of every kind, undone, done again, and written. Two, for each is damaged at
+/// every byte, and all of a copy is played: one as long as both takes more than twice their time.
+pub fn sealed_journals() -> Vec<Vec<u8>> {
     let person = Signature::person;
+    let steps = Yard::new(OF_TWO);
+    let (mut world, mut editor) = steps.open();
     for command in [
         "SetProperty = { entity = \"yard/well\", component = \"Name\", path = \"0\", value = \"a\" }\n",
         "Create = { entity = \"yard/bench\", parent = \"yard\", components = { Name = \"bench\" } }\n",
         "Reparent = { entity = \"yard/bench\", parent = \"yard/gate\" }\n",
-        "Delete = { entity = \"yard/gate\" }\n",
     ] {
         editor
             .apply_text(&mut world, person(), "A step", &[command], None)
             .expect("made");
     }
-    let part: Command = editor.new_part(&world, "east").expect("a part");
+    editor.select(vec!["yard/well".parse().expect("an identity")]);
+    assert!(editor.undo(&mut world, person()).expect("undone"));
+
+    let part = Yard::new(OF_TWO);
+    let (mut world, mut editor) = part.open();
+    let command = "Delete = { entity = \"yard/gate\" }\n";
     editor
-        .apply(&mut world, person(), "A part", vec![part], None)
+        .apply_text(&mut world, person(), "A step", &[command], None)
+        .expect("made");
+    let command: Command = editor.new_part(&world, "east").expect("a part");
+    editor
+        .apply(&mut world, person(), "A part", vec![command], None)
         .expect("made");
     assert!(editor.undo(&mut world, person()).expect("undone"));
     assert!(editor.undo(&mut world, person()).expect("undone"));
     assert!(editor.redo(&mut world, person()).expect("done again"));
-    editor.select(vec!["yard/well".parse().expect("an identity")]);
-    assert!(editor.undo(&mut world, person()).expect("undone"));
-    let now = fs::read(yard.at("journal")).expect("the journal");
+
+    [steps, part]
+        .map(|yard| fs::read(yard.at("journal")).expect("the journal"))
+        .into()
+}
+
+/// The journals of this version, then ones of the versions before, the first two of a level of one
+/// file.
+pub fn journals() -> Vec<Vec<u8>> {
+    let mut all = sealed_journals();
     // Of a level's file that is no longer there, which a journal may be of.
     let level =
         format!("# level\nkey = \"yard\"\nfile = \"/nowhere/yard.scene\"\ntext = {ALONE:?}\n");
@@ -161,13 +176,11 @@ pub fn journals() -> Vec<Vec<u8>> {
          # undo\nat = 1798761601000\nauthor = \"person\"\n\
          # select\nselection = [\"yard/well\"]\n"
     );
-    let third = third(&String::from_utf8(now.clone()).expect("text"));
-    vec![
-        now,
-        first.into_bytes(),
-        second.into_bytes(),
-        third.into_bytes(),
-    ]
+    let third = |journal: &Vec<u8>| third(str::from_utf8(journal).expect("text")).into_bytes();
+    let thirds: Vec<_> = all.iter().map(third).collect();
+    all.extend([first.into_bytes(), second.into_bytes()]);
+    all.extend(thirds);
+    all
 }
 
 /// `journal` as version 3 wrote it: no seal, and nothing in a mark but the files.

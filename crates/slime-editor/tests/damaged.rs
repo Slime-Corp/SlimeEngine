@@ -18,8 +18,11 @@ fn a_damaged_journal_is_refused_or_played_never_a_panic() {
 /// What is changed in a sealed entry is read only once it is sealed again.
 #[test]
 fn a_damaged_journal_sealed_again_is_refused_or_played_never_a_panic() {
-    let sealed = fuzzed::journals().swap_remove(0);
-    try_reader("journal", &[sealed], fuzzed::journal_resealed);
+    try_reader(
+        "journal",
+        &fuzzed::sealed_journals(),
+        fuzzed::journal_resealed,
+    );
 }
 
 #[test]
