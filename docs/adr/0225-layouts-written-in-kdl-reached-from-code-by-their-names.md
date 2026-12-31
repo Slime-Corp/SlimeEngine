@@ -29,12 +29,12 @@ screens did not exist then.
 
 Of the references, only Makepad and Slint write layouts outside Rust, each in a language of its
 own with expressions
-([uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#2-the-format-of-layouts)).
+([uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#2-the-format-of-layouts)).
 Frameworks that write a tree in a file and the logic in code reach the file's elements by their
 names: some through accessors generated and checked when the program is built, as Android's View
 Binding and XAML's `x:Name`; others by looking names up while the program runs, as Qt's
 `findChild`
-([read on 2026-11-09](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#notations-for-trees-and-code-that-reaches-a-files-elements)).
+([read on 2026-11-09](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#notations-for-trees-and-code-that-reaches-a-files-elements)).
 
 The draft of this decision was attacked before it reached the owner. The attack found that the
 draft gave the file no way to name what a button does, so that every press would wait for a patch
@@ -45,12 +45,12 @@ many choices for one milestone.
 
 The same screens were written in each notation, KDL 2.0, TOML in four forms and a subset of XML,
 and counted: KDL took the fewest tokens by every count, well ahead of TOML and XML
-([counted](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-notations-of-layouts-counted-2026-11-09)).
+([counted](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#the-notations-of-layouts-counted-2026-11-09)).
 TOML 1.0 lets an array span lines, not an inline table; TOML 1.1 lets an inline table span lines
 too, but taplo, a tool that editors use for TOML and whose author has left it, refused TOML
 1.1. TOML's specification promises no order of a table's pairs. KDL 2.0 is final, and
 its tools are young
-([read on 2026-11-09](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#notations-for-trees-and-code-that-reaches-a-files-elements)).
+([read on 2026-11-09](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#notations-for-trees-and-code-that-reaches-a-files-elements)).
 
 The owner decided on 2026-11-09, one question at a time.
 
@@ -185,7 +185,7 @@ file saved with a label added before the grid and taken away again: each frame s
 with the scroll, the selection, the filter, the field's text and the page kept, and the view's
 function never ran again. The program's part, from the save to the frame's display list, is far
 within the budget of 2 s, in a release build and in an author's debug build
-([uwui's figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-layouts-change-seen-2026-11-09)).
+([uwui's figures](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-layouts-change-seen-2026-11-09)).
 The whole, through `uwui dev`'s watcher, its interval and its connection, is measured when the
 tool is built. The prototype keyed an unnamed element by its place among all its siblings; the
 change measured moved only named ones. That focus is kept, and that kept signals stay across a
@@ -202,7 +202,7 @@ patch after an element is added, were not tried.
 - **No layout in files,** the screens in Rust reloaded by `dx`, the themes' parts alone as data:
   one way to write. But ADR-0190 rejected Rust alone; ADR-0209's editor writes files; `dx`'s time
   grows with the crate
-  ([measured](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07)).
+  ([measured](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07)).
 - **TOML for every document,** the trees in positional arrays: one notation, no dependency. But
   many more tokens than KDL, and screens less readable. Inline tables nested over several lines
   need TOML 1.1, which taplo refuses; flat tables lose the tree

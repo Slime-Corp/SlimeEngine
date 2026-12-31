@@ -25,7 +25,7 @@ bench watched the file each millisecond, standing for a watcher; there was no in
 connection and no window. From the save to the end of the display list of the frame that shows the
 change, the median of 21 was 2.9 ms in a release build and 13.6 ms in a debug build, an author's,
 the state kept and no code of the application run at each run
-([uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-style-sheets-change-seen-2026-11-09)).
+([uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-style-sheets-change-seen-2026-11-09)).
 The program's own part, the rules made again and the frame, took some 2.4 ms and 13.0 ms of it,
 by the medians of its parts.
 

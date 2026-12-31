@@ -21,7 +21,7 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
 - **A test that checks a budget** holds its figure, and names the bar.
   ([ADR-0175](../../adr/0175-the-quality-bar.md))
 - **A budget lives in the repository whose code it judges;** the other links to it, without its figure. [uwui's quality
-  bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#2-quality-bar) has the GPU time of the interface,
+  bar](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md) has the GPU time of the interface,
   the frame of uwui's long list, the answer of the channel for agents, and applications. The engine's has the interface
   of the editor, the frame of its hierarchy and of the dev overlay's panel, and the input, start, memory and rest of the
   editor and of games. Each repository names its own machines.
