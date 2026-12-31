@@ -527,7 +527,7 @@ pub(crate) struct Band {
     pub(crate) layer: u32,
     pub(crate) first_row: u32,
     pub(crate) rows: u32,
-    buffer: usize,
+    pub(crate) buffer: usize,
     pub(crate) offset: u64,
     pub(crate) pitch: u32,
 }

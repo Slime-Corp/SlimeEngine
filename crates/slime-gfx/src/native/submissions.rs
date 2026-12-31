@@ -1,0 +1,455 @@
+//! The order of all that reaches the GPU: the numbers of the submissions, the states and the writes
+//! that each takes, and when what was dropped can be destroyed.
+
+use std::collections::{BTreeSet, VecDeque};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use super::Handles;
+use super::staging::{Place, Staging};
+use super::states::{Barrier, Recorded, States, Use};
+use super::writes::{Blank, Command, Copied, Writes};
+
+/// The number of a submission: each is higher than those before it, and the fence of the driver
+/// reads the number of the last that ended. A type of its own, to which a second queue adds its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Number(pub(crate) u64);
+
+/// The device is lost: nothing more is submitted, and nothing that it held is to be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Lost;
+
+/// The last submission that ended. Reads the fence, then asks whether the device is lost, never the
+/// other way round: the fence of a device that Direct3D 12 removed reads as the highest number, so that
+/// all would seem ended.
+///
+/// # Errors
+///
+/// [`Lost`] if the device is lost: the caller [says so](Submissions::lose).
+pub(crate) fn ended(
+    fence: impl FnOnce() -> u64,
+    is_lost: impl FnOnce() -> bool,
+) -> Result<Number, Lost> {
+    let ended = Number(fence());
+    if is_lost() { Err(Lost) } else { Ok(ended) }
+}
+
+/// Whether the caller must submit the writes waiting, by a recording of its own that holds nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use]
+pub(crate) enum Next {
+    /// They can wait for the next submission.
+    Wait,
+    /// They are many: a program that only loads would otherwise pile them up.
+    Submit,
+}
+
+/// How much waits, and in what.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Sizes {
+    /// A chunk of the memory that small writes share.
+    pub(crate) chunk: u64,
+    /// The bytes written, zeros included, past which the writes no longer wait.
+    pub(crate) waiting: u64,
+}
+
+impl Default for Sizes {
+    fn default() -> Self {
+        Self {
+            chunk: 1 << 20,
+            waiting: 16 << 20,
+        }
+    }
+}
+
+/// What the GPU no longer uses, to destroy at once, outside any lock.
+#[derive(Debug)]
+pub(crate) struct Released<H: Handles> {
+    pub(crate) objects: Vec<H::Object>,
+    /// Chunks that no write needs any more.
+    pub(crate) chunks: Vec<H::Buffer>,
+}
+
+/// The one way to the GPU's queue, which threads share.
+///
+/// Two locks. The first is that of the queue: held while the driver receives a submission or shows a
+/// window's image, which can wait for the display. The second guards the rest for a few instants, and
+/// is taken under the first or alone, so that a thread that loads or drops something never waits for
+/// a window.
+#[derive(Debug)]
+pub(crate) struct Submissions<H: Handles> {
+    /// N5 puts here what `Queue` of `queue.rs` holds today.
+    queue: Mutex<()>,
+    order: Mutex<Order<H>>,
+}
+
+#[derive(Debug)]
+struct Order<H: Handles> {
+    states: States<H::Image>,
+    writes: Writes<H>,
+    /// The bytes that the writes hold.
+    waiting: u64,
+    sizes: Sizes,
+    staging: Staging<H::Buffer>,
+    recordings: Recordings,
+    /// The recording that the writes waiting stand for: what they name is in use from the first of
+    /// them until their submission ends.
+    writing: Option<u64>,
+    dropped: Dropped<H>,
+    /// The last number taken.
+    last: Number,
+    ended: Number,
+    lost: bool,
+}
+
+/// The recordings open, numbered in the order in which they began.
+#[derive(Debug, Default)]
+struct Recordings {
+    begun: u64,
+    open: BTreeSet<u64>,
+}
+
+impl Recordings {
+    fn begin(&mut self) -> u64 {
+        self.begun += 1;
+        self.open.insert(self.begun);
+        self.begun
+    }
+}
+
+/// An object dropped, and the image that it is, if it is one.
+type Dropping<H> = (Option<<H as Handles>::Image>, <H as Handles>::Object);
+
+/// What was dropped and may still be in use, in the order of the drops.
+#[derive(Debug)]
+struct Dropped<H: Handles> {
+    /// Those that a recording open at the drop may name, each with the last recording begun then.
+    recorded: VecDeque<(u64, Dropping<H>)>,
+    /// Those that only submissions may name, each with the last number taken since.
+    submitted: VecDeque<(Number, Dropping<H>)>,
+}
+
+impl<H: Handles> Submissions<H> {
+    pub(crate) fn new(sizes: Sizes) -> Self {
+        Self {
+            queue: Mutex::default(),
+            order: Mutex::new(Order {
+                states: States::default(),
+                writes: Writes::default(),
+                waiting: 0,
+                sizes,
+                staging: Staging::new(sizes.chunk),
+                recordings: Recordings::default(),
+                writing: None,
+                dropped: Dropped {
+                    recorded: VecDeque::new(),
+                    submitted: VecDeque::new(),
+                },
+                last: Number(0),
+                ended: Number(0),
+                lost: false,
+            }),
+        }
+    }
+
+    fn queue(&self) -> MutexGuard<'_, ()> {
+        // Nothing is guarded but the order of the calls: a lock poisoned is as good as whole.
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn order(&self) -> MutexGuard<'_, Order<H>> {
+        // A panic under it, a bug, leaves a write undone, or loses the device: `Recording::submit`.
+        self.order.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Begins a recording. Nothing dropped from now on is destroyed while it lives.
+    pub(crate) fn record(&self) -> Recording<'_, H> {
+        Recording {
+            submissions: self,
+            id: self.order().recordings.begin(),
+            images: Recorded::default(),
+        }
+    }
+
+    /// Follows the state of `image`, just created. A target needs no more: it is filled with zeros at
+    /// its first use, unless this one replaces what it holds. A texture is [written](Self::write)
+    /// whole, or zeros first.
+    pub(crate) fn follow(&self, image: H::Image) {
+        self.order().states.follow(image);
+    }
+
+    /// Fills `blanks` with zeros, `size` bytes in all, then runs `copies` of as many, before the next
+    /// recording submitted and after all those before it. The buffers that they read are the caller's,
+    /// who may [drop](Self::drop_later) them at once.
+    ///
+    /// # Errors
+    ///
+    /// [`Lost`] once the device is lost: nothing will be written.
+    pub(crate) fn write(
+        &self,
+        size: u64,
+        blanks: impl IntoIterator<Item = Blank<H>>,
+        copies: impl IntoIterator<Item = Copied<H>>,
+    ) -> Result<Next, Lost> {
+        let mut order = self.order();
+        if order.lost {
+            return Err(Lost);
+        }
+        for blank in blanks {
+            order.writes.zero(blank);
+        }
+        for copied in copies {
+            order.writes.copy(copied);
+        }
+        Ok(order.wait_for(size))
+    }
+
+    /// Writes `size` bytes into `to` from byte `offset`, in their place among the submissions as
+    /// [`write`](Self::write) does. `fill` puts them where it is told, under the lock, as small writes
+    /// allow; `create` makes a chunk of so many bytes that the CPU can write, outside of it.
+    ///
+    /// # Errors
+    ///
+    /// [`Lost`] once the device is lost, or the error of `create`: nothing is written.
+    pub(crate) fn write_bytes<E: From<Lost>>(
+        &self,
+        (to, offset, size): (H::Buffer, u64, u64),
+        mut create: impl FnMut(u64) -> Result<H::Buffer, E>,
+        fill: impl FnOnce(Place<H::Buffer>),
+    ) -> Result<Next, E> {
+        loop {
+            let mut order = self.order();
+            if order.lost {
+                return Err(Lost.into());
+            }
+            if let Some(place) = order.staging.place(size) {
+                fill(place);
+                order.writes.copy(Copied::Range {
+                    from: place.buffer,
+                    start: place.offset,
+                    to,
+                    offset,
+                    size,
+                });
+                return Ok(order.wait_for(size));
+            }
+            let chunk = order.staging.chunk_for(size);
+            drop(order);
+            let buffer = create(chunk)?;
+            // Another thread may fill it first: then one more is made.
+            self.order().staging.add(buffer, chunk);
+        }
+    }
+
+    /// Takes `object`, dropped, and `image` if it is one, until the GPU has finished with it: until
+    /// each recording open now has ended, and each submission sent by then. Nothing is counted at
+    /// each draw. [`collect`](Self::collect) gives it back.
+    pub(crate) fn drop_later(&self, object: H::Object, image: Option<H::Image>) {
+        let mut order = self.order();
+        let begun = order.recordings.begun;
+        order.dropped.recorded.push_back((begun, (image, object)));
+        order.settle();
+    }
+
+    /// Whether the submission `number` has ended, as of the last [`collect`](Self::collect), so that
+    /// what it copied for the CPU can be read.
+    ///
+    /// # Errors
+    ///
+    /// [`Lost`] once the device is lost, whatever had ended: what it wrote is not trusted.
+    pub(crate) fn has_ended(&self, number: Number) -> Result<bool, Lost> {
+        let order = self.order();
+        if order.lost {
+            return Err(Lost);
+        }
+        Ok(number <= order.ended)
+    }
+
+    /// Notes that the submissions up to [`ended`] have ended, and gives what the GPU no longer uses.
+    /// Called after a submission, before memory is asked for, and after a wait. Threads may bring
+    /// their numbers in any order.
+    pub(crate) fn collect(&self, ended: Number) -> Released<H> {
+        let mut order = self.order();
+        if ended <= order.last {
+            order.ended = order.ended.max(ended);
+        } else {
+            // No submission took it: the device was removed once the caller had asked.
+            order.lose();
+        }
+        order.release()
+    }
+
+    /// Notes that the device is lost, and gives what it no longer uses once `wait`, a wait for all its
+    /// work, has returned, as a loss makes it do. What a recording still open names is given by the
+    /// next [`collect`](Self::collect).
+    ///
+    /// No other thread is in the driver's queue meanwhile, which the wait asks, nor on its way to give
+    /// it what is destroyed here.
+    pub(crate) fn lose(&self, wait: impl FnOnce()) -> Released<H> {
+        let _queue = self.queue();
+        self.order().lose();
+        wait();
+        let mut order = self.order();
+        order.ended = order.last;
+        order.release()
+    }
+
+    /// All that is left, to destroy with the device, all of whose work has ended. No recording is open:
+    /// each borrows this.
+    pub(crate) fn close(self) -> Released<H> {
+        let mut order = (self.order.into_inner()).unwrap_or_else(PoisonError::into_inner);
+        order.lose();
+        order.ended = order.last;
+        let mut released = order.release();
+        released.chunks.extend(order.staging.into_buffers());
+        released
+    }
+}
+
+impl<H: Handles> Order<H> {
+    /// Notes that writes of `size` bytes wait: they hold what they name as a recording does.
+    fn wait_for(&mut self, size: u64) -> Next {
+        if self.writing.is_none() {
+            self.writing = Some(self.recordings.begin());
+        }
+        self.waiting += size;
+        if self.waiting < self.sizes.waiting {
+            Next::Wait
+        } else {
+            Next::Submit
+        }
+    }
+
+    /// Takes a number for the recording `id`, which uses `images`, and for the writes waiting: gives
+    /// what the driver records before it.
+    fn submit(&mut self, id: u64, images: Recorded<H::Image>) -> (Number, Vec<Command<H>>) {
+        self.last = Number(self.last.0 + 1);
+        let opening = self.states.open(images);
+        let writes = std::mem::take(&mut self.writes);
+        let commands = writes.before(opening, &mut self.states);
+        self.staging.submitted(self.last);
+        self.end_writes();
+        self.end(id);
+        (self.last, commands)
+    }
+
+    /// The writes that waited are submitted, or never will be.
+    fn end_writes(&mut self) {
+        self.waiting = 0;
+        if let Some(id) = self.writing.take() {
+            self.end(id);
+        }
+    }
+
+    /// The recording `id` is submitted, as `last`, or never will be.
+    fn end(&mut self, id: u64) {
+        self.recordings.open.remove(&id);
+        self.settle();
+    }
+
+    /// Hands to the submissions the objects that no open recording may name any more.
+    fn settle(&mut self) {
+        let oldest = self.recordings.open.first().copied().unwrap_or(u64::MAX);
+        let Dropped {
+            recorded,
+            submitted,
+        } = &mut self.dropped;
+        while let Some((_, object)) = recorded.pop_front_if(|(begun, _)| *begun < oldest) {
+            submitted.push_back((self.last, object));
+        }
+    }
+
+    /// The device is lost: no write will be done, and no other is taken.
+    fn lose(&mut self) {
+        if !self.lost {
+            self.lost = true;
+            self.writes = Writes::default();
+            self.staging.submitted(self.last);
+            self.end_writes();
+        }
+    }
+
+    /// Gives what only submissions that ended named.
+    fn release(&mut self) -> Released<H> {
+        let mut objects = Vec::new();
+        let submitted = &mut self.dropped.submitted;
+        while let Some((_, (image, object))) =
+            submitted.pop_front_if(|(number, _)| *number <= self.ended)
+        {
+            if let Some(image) = image {
+                self.states.forget(image);
+            }
+            objects.push(object);
+        }
+        Released {
+            objects,
+            chunks: self.staging.finished(self.ended),
+        }
+    }
+}
+
+/// What a thread records, beside those of the others, from [`Submissions::record`]. Dropped without
+/// being submitted, as by a panic, it leaves no trace.
+#[derive(Debug)]
+pub(crate) struct Recording<'a, H: Handles> {
+    submissions: &'a Submissions<H>,
+    id: u64,
+    images: Recorded<H::Image>,
+}
+
+impl<H: Handles> Recording<'_, H> {
+    /// Adds what a pass or a copy uses, and gives the barriers to record just before it.
+    pub(crate) fn uses(&mut self, uses: &[Use<H::Image>]) -> Vec<Barrier<H::Image>> {
+        self.images.add(uses)
+    }
+
+    /// Submits it, by `send`, which gives the driver the commands that come first, then the recording,
+    /// and asks it to bring its fence to the number. One thread at a time runs a `send`, in the order
+    /// of the numbers.
+    ///
+    /// # Errors
+    ///
+    /// [`Lost`] if the device is lost already, or if `send` fails, whatever the reason: its number was
+    /// taken and will never come, so that nothing could follow it.
+    pub(crate) fn submit(
+        mut self,
+        send: impl FnOnce(Number, Vec<Command<H>>) -> Result<(), Lost>,
+    ) -> Result<Number, Lost> {
+        /// Loses the device unless the driver took the submission: after a panic too, which leaves a
+        /// number that never comes.
+        struct Sending<'a, H: Handles> {
+            submissions: &'a Submissions<H>,
+            sent: bool,
+        }
+        impl<H: Handles> Drop for Sending<'_, H> {
+            fn drop(&mut self) {
+                if !self.sent {
+                    self.submissions.order().lose();
+                }
+            }
+        }
+
+        let submissions = self.submissions;
+        let _queue = submissions.queue();
+        let mut sending = Sending {
+            submissions,
+            sent: false,
+        };
+        let (number, commands) = {
+            let mut order = submissions.order();
+            if order.lost {
+                return Err(Lost);
+            }
+            order.submit(self.id, std::mem::take(&mut self.images))
+        };
+        send(number, commands)?;
+        sending.sent = true;
+        Ok(number)
+    }
+}
+
+impl<H: Handles> Drop for Recording<'_, H> {
+    fn drop(&mut self) {
+        // Nothing to end once it is submitted.
+        self.submissions.order().end(self.id);
+    }
+}

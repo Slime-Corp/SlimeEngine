@@ -11,6 +11,8 @@ mod float16;
 mod gpu;
 mod image;
 mod index_buffer;
+#[cfg(test)]
+mod native;
 mod pass;
 mod pass_use;
 mod pipeline;

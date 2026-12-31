@@ -26,7 +26,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 | N1 | a pass declares all that it uses, on wgpu | **done** on 2026-12-31: [the rule](../rules/engine/gpu-resources.md#drawing-and-reading-back) |
 | N2 | `slime-gfx`'s own checks, and one lock for submissions, on wgpu | **done** on 2026-12-31: [the rule](../rules/engine/gpu-resources.md#what-fails-and-how), and the list, in `crates/slime-gfx/tests/misuses.rs` |
 | N3 | shaders compiled ahead | **done** on 2026-12-31: [the rules](../rules/engine/shaders.md), with the sets and the registers that N5 and N11 bind by |
-| N4 | states, numbers, lifetimes, writes and memory, without a driver | random sequences on several threads break no rule; the narrowest limits of known cards are among them |
+| N4 | states, numbers, lifetimes, writes and memory, without a driver | **done** on 2026-12-31: [the rules](../rules/engine/gpu-order.md), and the code that N5 calls, `crates/slime-gfx/src/native` |
 | N5 | Vulkan: a first pass of the scene, with the least of uploads, reading back and timers that it asks | its image is wgpu's; its time on the owner's card, and the true cost of the step, are told to the owner |
 | N6 | Vulkan: copies, uploads, zeros, reading back, timers | `slime-gfx`'s tests of these pass on both ways; an error injected at each call ends in a loss told |
 | N7 | Vulkan: all that is drawn without a window | every test and image passes on both ways, without a message of the validation layers, but those that draw uwui, which N9 brings, and those of wgpu's door |
@@ -42,6 +42,9 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 - **The figures,** wgpu beside, on one commit and one day, the machine quiet: median and 99th percentile of the processor's and the GPU's time, on the benches and on `open-world` by night; video memory; the start, with the driver's cache empty and full. None worse than the noise. The images: [the tolerances of their page](../rules/engine/image-tests.md).
 - **While the owner's PC overheats** (it shut down so on 2026-12-30), the sessions build there on two cores at most, once they have read the processor's temperature, and take no figure of N5 nor N10: a chip that slows itself judges nothing.
 - **Names in captures** (RenderDoc) come with each object, from N5. **What the GPU did when it was lost,** by `VK_EXT_device_fault` and Direct3D 12's DRED, comes with N8 and N13, behind a switch.
+- **From N4 to N5.** `native` leaves its `#[cfg(test)]` with its first caller, and its `Submissions` takes the place of the lock of `queue.rs`. What it leaves to the backend: the retry when memory lacks, the barrier before the processor reads a copy, the image of a
+  window, Direct3D 12's ranges of descriptors and its state of a resolved image.
+- **The narrowest memory of known cards,** in Khronos's base (vulkan.gpuinfo.org, 2,941 reports on Windows and 3,005 on Linux, read on 2026-12-31): 4,096 blocks at once; a block of 1 GiB at most, and of 0.92 in one report; up to 64 KiB between a buffer and an image; offsets of buffers in multiples of 256.
 - **The faults of drivers that wgpu avoids** are read in its source at N5 and N11: each one that concerns us is copied with its origin and its test. A known one: NVIDIA fills the wrong bytes when a fill of over 4,096 starts off a multiple of 16.
 - **CI:** the engine's own way has jobs of its own; those of today are near their 20 minutes.
 

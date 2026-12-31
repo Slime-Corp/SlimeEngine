@@ -29,22 +29,9 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **Shaders are compiled ahead,** which [holds since wgpu draws](shaders.md): that page gives the registers and the sets that their code fixes. Their package does not depend on WGSL: another language may come at Stage 9b.
 - **On Windows, Vulkan is no longer offered (owner, 2026-12-31)** to compare drivers: one backend for each system is one to test. The layers that check the calls are turned on by a variable of the engine's, in `WGPU_VALIDATION`'s place.
 
-### Order and lifetimes
+### Order, lifetimes, memory
 
-- **The one lock of submissions,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back), covers besides the state of each image resolved and the submission's number taken: states must be resolved in the order of the submissions.
-- **Each recording keeps its own first and last uses;** at the submission, a short list of barriers goes before it. No caller writes a barrier.
-- **A write takes its place among the submissions,** under the same lock, and goes with the next one. The memory that carries it is free once that submission's number has passed, never by counting frames: loads and programs without a window have none.
-- **A write to a buffer in use waits for what reads it:** a barrier before the copy and one after. A copy of the buffer for each frame on its way replaces the first where it is measured faster.
-- **A dropped object lives until every recording open at that moment, and every submission sent, has ended.** Nothing is counted at each draw.
-- **A wait reads the fence, then asks whether the device is lost:** the fence of a removed Direct3D 12 device reads as the highest number, so that all would seem finished.
-
-### Memory and bindings
-
-- **The engine's own allocator,** pure arithmetic shared by the two backends: blocks that start small, large images alone, limits given as values, so that CI also runs with the narrowest that known cards have. Refused: gpu-allocator, since
-  [bindings alone](independence.md#the-boundary) come from outside.
-- **Memory reads as zeros until written,** reused memory and an image whose data is still on its way included.
-- **Vulkan's classic descriptor sets; in Direct3D 12, one heap, a range for each group,** freed by the submission's number. One sampler for each distinct description: a heap holds 2,048. A heap that is full makes the creation fail with an error, as memory does. `VK_EXT_descriptor_heap`, of 2026, is weighed again at Stage 9a.
-- **One queue.** A number is written as a queue and a value, so that Stage 9c adds others.
+[On a page of their own](gpu-order.md): one lock orders the submissions, a dropped object waits for what may use it, and the engine shares the memory itself.
 
 ### uwui
 
@@ -58,11 +45,13 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **wgpu, until each system's backend equals it:** the same tests and images pass on both, and time, memory and start are at least as good, on a graphics card. Windows keeps wgpu until Direct3D 12 has been judged on one: WARP tells neither speed nor a driver's faults.
 - **No message from the validation layers,** in every test: Vulkan's with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen; Direct3D 12's debug layer with
   its checks on the GPU. A test makes such a fault on purpose.
-- **The order of threads, lifetimes, states and memory are tested without a driver,** by random sequences.
+- **The order of threads, lifetimes, states and memory are tested without a driver,** by random sequences against a simulated GPU, which runs late and refuses what a driver would leave undefined. Refused: `loom`, a library
+  that tries the orders of the machine's memory, since all that threads share is behind locks.
 - **What no test here sees is said** in the release notes: cards of NVIDIA and Intel (owner: none is rented), and all others not run.
 - **wgpu then stays as a reference in a workspace apart,** by the last commit of the engine that drew with it.
 
 ## See also
 
 - [How the engine reaches the GPU](gpu-layer.md): what holds today
+- [In which order the GPU works, and in what memory](gpu-order.md)
 - [What `slime-gfx` gives](gpu-resources.md), [the loss of the GPU](gpu-loss.md)
