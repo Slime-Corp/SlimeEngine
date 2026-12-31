@@ -4,10 +4,13 @@
 //! body: those of a colour are solved at once, eight in a batch, and in any order, colour after colour. The colours follow the
 //! contacts' order alone, so that the result does too.
 //!
+//! The contacts of a colour are solved by their [kinds](Kind), each in groups of its own.
+//!
 //! The contacts with walls come last: a pile then ends each pass held by the ground, not sunk into it by what it bears.
 
 use std::ops::Range;
 
+use crate::contact::{Kind, Link};
 use crate::wide::LANES;
 
 /// The place of a batch that no contact takes.
@@ -28,9 +31,11 @@ pub(crate) struct Colours {
     walls: Vec<u32>,
     /// By contact given, its colour.
     colour_of: Vec<u32>,
-    /// By colour, where its next contact goes among `groups`.
-    next: Vec<usize>,
+    /// By colour, then by kind, where the next contact goes among `groups`.
+    next: Vec<[usize; Kind::ALL.len()]>,
     pub groups: Vec<Group>,
+    /// By group, the kind of its contacts.
+    pub kinds: Vec<Kind>,
     /// By contact given, its place among the groups' lanes, the one after the other.
     pub places: Vec<u32>,
     /// Blocks of the groups, which hold them all, in order.
@@ -43,8 +48,8 @@ pub(crate) struct Colours {
 }
 
 impl Colours {
-    /// Groups these contacts, each the ranks of its body and of the other, none for a wall, among `bodies` of them.
-    pub fn group(&mut self, contacts: &[(u32, Option<u32>)], bodies: usize) {
+    /// Groups these contacts of `bodies` bodies.
+    pub fn group(&mut self, contacts: &[Link], bodies: usize) {
         self.colour_of.clear();
         self.taken.clear();
         self.taken.resize(bodies, 0);
@@ -54,7 +59,7 @@ impl Colours {
         // one of its own, solved alone.
         let mut alone = 0;
         let mut colours = 0;
-        for &(body, other) in contacts {
+        for &Link { body, other, .. } in contacts {
             let Some(other) = other else {
                 self.colour_of.push(0);
                 continue;
@@ -73,27 +78,28 @@ impl Colours {
         }
         let first_wall = if alone > 0 { 64 + alone } else { colours };
         // A body's walls take one colour each, in turn: a wall is not moved, and may be in any count of contacts at once.
-        for (rank, &(body, other)) in contacts.iter().enumerate() {
+        for (rank, &Link { body, other, .. }) in contacts.iter().enumerate() {
             if other.is_none() {
                 let walls = &mut self.walls[body as usize];
                 self.colour_of[rank] = first_wall + *walls;
                 *walls += 1;
             }
         }
-        self.fill(first_wall as usize);
+        self.fill(contacts, first_wall as usize);
     }
 
     /// Lays out the groups, colour after colour, each colour's contacts in their order.
-    fn fill(&mut self, first_wall: usize) {
+    fn fill(&mut self, contacts: &[Link], first_wall: usize) {
         let colours = self.colour_of.iter().max().map_or(0, |&last| last + 1) as usize;
         self.next.clear();
-        self.next.resize(colours, 0);
-        for &colour in &self.colour_of {
-            self.next[colour as usize] += 1;
+        self.next.resize(colours, [0; Kind::ALL.len()]);
+        for (&colour, contact) in self.colour_of.iter().zip(contacts) {
+            self.next[colour as usize][contact.kind as usize] += 1;
         }
         // From how many contacts each colour has to where its first goes: each begins a group.
         let mut groups = 0;
         self.between_bodies = 0;
+        self.kinds.clear();
         self.blocks.clear();
         self.rounds.clear();
         // Whether the last round is a single block that more colours may join.
@@ -103,8 +109,11 @@ impl Colours {
                 self.between_bodies = groups;
             }
             let first = groups;
-            let count = std::mem::replace(next, first * LANES);
-            groups += count.div_ceil(LANES);
+            for (next, kind) in next.iter_mut().zip(Kind::ALL) {
+                let count = std::mem::replace(next, groups * LANES);
+                groups += count.div_ceil(LANES);
+                self.kinds.resize(groups, kind);
+            }
             // Colours too short to be shared follow each other in one block: threads would wait for each other after each.
             let shared = groups - first > BLOCK;
             if let Some(last) = self.blocks.last_mut().filter(|_| short && !shared) {
@@ -124,8 +133,8 @@ impl Colours {
         self.groups.clear();
         self.groups.resize(groups, [NO_CONTACT; LANES]);
         self.places.clear();
-        for (rank, &colour) in self.colour_of.iter().enumerate() {
-            let next = &mut self.next[colour as usize];
+        for (rank, (&colour, contact)) in self.colour_of.iter().zip(contacts).enumerate() {
+            let next = &mut self.next[colour as usize][contact.kind as usize];
             self.groups[*next / LANES][*next % LANES] = rank as u32;
             self.places.push(*next as u32);
             *next += 1;
@@ -139,18 +148,40 @@ mod tests {
 
     use super::*;
 
-    /// Checks that each contact is in one group, that no group moves a body twice, and that walls come last.
+    /// Of two boxes, or of one and a wall.
+    fn flat((body, other): (u32, Option<u32>)) -> Link {
+        Link {
+            body,
+            other,
+            kind: Kind::Flat,
+        }
+    }
+
+    /// Checks these contacts as they are, then with one of three of each kind.
     fn check(contacts: &[(u32, Option<u32>)], bodies: usize) -> Colours {
+        let mut links: Vec<_> = contacts.iter().copied().map(flat).collect();
+        let colours = check_links(&links, bodies);
+        for (rank, link) in links.iter_mut().enumerate() {
+            link.kind = Kind::ALL[rank % 3];
+        }
+        check_links(&links, bodies);
+        colours
+    }
+
+    /// Checks that each contact is in one group of its kind, that no group moves a body twice, and that walls come last.
+    fn check_links(contacts: &[Link], bodies: usize) -> Colours {
         let mut colours = Colours::default();
         // Used before: nothing of it may stay.
-        colours.group(&[(0, Some(1)), (0, None)], 2);
+        colours.group(&[flat((0, Some(1))), flat((0, None))], 2);
         colours.group(contacts, bodies);
+        assert_eq!(colours.kinds.len(), colours.groups.len());
         let mut seen = vec![0; contacts.len()];
         for (rank, group) in colours.groups.iter().enumerate() {
             let mut moved = Vec::new();
             for &contact in group.iter().filter(|&&contact| contact != NO_CONTACT) {
-                let (body, other) = contacts[contact as usize];
+                let Link { body, other, kind } = contacts[contact as usize];
                 seen[contact as usize] += 1;
+                assert_eq!(kind, colours.kinds[rank]);
                 assert_eq!(other.is_none(), rank >= colours.between_bodies);
                 moved.push(body);
                 moved.extend(other);
@@ -171,7 +202,7 @@ mod tests {
     }
 
     /// Checks that the rounds go through all the groups in order, and that no two blocks of one share a body.
-    fn check_rounds(colours: &Colours, contacts: &[(u32, Option<u32>)]) {
+    fn check_rounds(colours: &Colours, contacts: &[Link]) {
         let (mut group, mut block) = (0, 0);
         for round in &colours.rounds {
             assert_eq!(round.start, block);
@@ -182,7 +213,7 @@ mod tests {
                 group = groups.end;
                 let held = colours.groups[groups.clone()].iter().flatten();
                 for &contact in held.filter(|&&contact| contact != NO_CONTACT) {
-                    let (body, other) = contacts[contact as usize];
+                    let Link { body, other, .. } = contacts[contact as usize];
                     for body in std::iter::once(body).chain(other) {
                         let by = *moved_by.entry(body).or_insert(rank);
                         assert_eq!(by, rank, "a body moved by two blocks at once");

@@ -2,13 +2,26 @@
 #![allow(dead_code, reason = "each test file uses its own part")]
 
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
+use slime_physics::{Body, Settings, Shape, Surface, Wall, Walls, World};
 
 /// The Earth's pull, in m/s².
 pub const G: f64 = 9.81;
 
 /// A step, in seconds.
 pub const STEP: f64 = 1.0 / 60.0;
+
+/// A box of this half-size.
+pub fn boxed(half_size: Vec3) -> Shape {
+    Shape::Box { half_size }
+}
+
+/// The half-size of a body that is a box.
+pub fn half_size(body: &Body) -> Vec3 {
+    match body.shape {
+        Shape::Box { half_size } => half_size,
+        shape => panic!("not a box: {shape:?}"),
+    }
+}
 
 /// A world under the Earth's pull, 60 steps a second.
 pub fn world() -> World {
@@ -29,7 +42,7 @@ pub fn floor(rotation: Quat, surface: Surface) -> Walls {
     let wall = Wall {
         position: rotation.as_dquat() * DVec3::new(0.0, -0.5, 0.0),
         rotation,
-        half_size: Vec3::new(50.0, 0.5, 50.0),
+        shape: boxed(Vec3::new(50.0, 0.5, 50.0)),
         surface,
     };
     Walls::new([wall]).unwrap()
@@ -76,17 +89,35 @@ pub fn heap(count: usize) -> Vec<Body> {
             Body {
                 position: place + DVec3::new(0.0, 1.5 + 0.35 * rank as f64, 0.0),
                 rotation: Quat::from_scaled_axis(turn.as_vec3()),
-                half_size: Vec3::splat(0.3) + size.as_vec3(),
+                shape: boxed(Vec3::splat(0.3) + size.as_vec3()),
                 mass: 20.0 + 10.0 * (rank % 7) as f32,
                 linear_velocity: vector(1.0),
                 angular_velocity: vector(2.0).as_vec3(),
                 surface: Surface {
                     friction: 0.5,
                     restitution: 0.1 * (rank % 4) as f32,
+                    ..Surface::default()
                 },
             }
         })
         .collect()
+}
+
+/// The same heap, a third of whose bodies are balls and a third capsules.
+pub fn mixed(count: usize) -> Vec<Body> {
+    let mut bodies = heap(count);
+    for (rank, body) in bodies.iter_mut().enumerate() {
+        let Vec3 { x, y, .. } = half_size(body);
+        body.shape = match rank % 3 {
+            0 => body.shape,
+            1 => Shape::Ball { radius: x },
+            _ => Shape::Capsule {
+                half_length: y,
+                radius: 0.5 * x,
+            },
+        };
+    }
+    bodies
 }
 
 /// SplitMix64, whose numbers are those of its seed on every system.

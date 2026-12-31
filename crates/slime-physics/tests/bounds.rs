@@ -5,9 +5,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{Random, at, ground, run, world};
+use common::{Random, at, boxed, ground, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Refused, Settings, Surface, Wall, Walls, World};
+use slime_physics::{Body, Refused, Settings, Shape, Surface, Wall, Walls, World};
 
 /// Bodies each wrong in one way, and what is said of them.
 fn wrong() -> Vec<(Body, Refused)> {
@@ -38,24 +38,40 @@ fn wrong() -> Vec<(Body, Refused)> {
         bodies.push((Body { rotation, ..good }, Refused::Rotation));
     }
     for x in [f32::NAN, 0.0, -1.0, 0.000_9, 1001.0, f32::INFINITY] {
-        let half_size = Vec3::new(0.5, 0.5, x);
-        bodies.push((Body { half_size, ..good }, Refused::Size));
+        for shape in [
+            boxed(Vec3::new(0.5, 0.5, x)),
+            Shape::Ball { radius: x },
+            Shape::Capsule {
+                half_length: 0.5,
+                radius: x,
+            },
+            Shape::Capsule {
+                half_length: x,
+                radius: 0.5,
+            },
+        ] {
+            bodies.push((Body { shape, ..good }, Refused::Size));
+        }
     }
     for mass in [f32::NAN, 0.0, -1.0, 0.9e-6, 1.1e9, f32::INFINITY] {
         bodies.push((Body { mass, ..good }, Refused::Mass));
     }
     let surfaces = [
-        (f32::NAN, 0.0),
-        (-0.1, 0.0),
-        (1001.0, 0.0),
-        (0.5, f32::NAN),
-        (0.5, -0.1),
-        (0.5, 1.1),
+        (f32::NAN, 0.0, 0.0),
+        (-0.1, 0.0, 0.0),
+        (1001.0, 0.0, 0.0),
+        (0.5, f32::NAN, 0.0),
+        (0.5, -0.1, 0.0),
+        (0.5, 1.1, 0.0),
+        (0.5, 0.0, f32::NAN),
+        (0.5, 0.0, -0.1),
+        (0.5, 0.0, 1001.0),
     ];
-    for (friction, restitution) in surfaces {
+    for (friction, restitution, rolling) in surfaces {
         let surface = Surface {
             friction,
             restitution,
+            rolling,
         };
         bodies.push((Body { surface, ..good }, Refused::Surface));
     }
@@ -74,7 +90,7 @@ fn what_is_wrong_is_refused_and_changes_nothing() {
             let wall = |body: Body| Wall {
                 position: body.position,
                 rotation: body.rotation,
-                half_size: body.half_size,
+                shape: body.shape,
                 surface: body.surface,
             };
             let walls = Walls::new([wall(Body::default()), wall(body)]);
@@ -157,12 +173,21 @@ fn the_worst_that_is_taken_stays_within_bounds() {
             step: Duration::from_millis(1 + seed * 13 % 100),
         };
         let mut world = World::new(settings).unwrap();
-        for _ in 0..30 {
+        for rank in 0..30 {
             let mut power = |least: f64, most: f64| {
                 let share = random.within(0.5) + 0.5;
                 least * slime_math::pow(most / least, share)
             };
-            let half_size = [(); 3].map(|()| power(0.001, 1000.0).clamp(0.001, 1000.0) as f32);
+            let [a, b, c] = [(); 3].map(|()| power(0.001, 1000.0).clamp(0.001, 1000.0) as f32);
+            let shape = match rank % 3 {
+                0 => boxed(Vec3::new(a, b, c)),
+                1 => Shape::Ball { radius: a },
+                _ => Shape::Capsule {
+                    half_length: a,
+                    radius: b,
+                },
+            };
+            let rolling = power(0.001, 1000.0).min(1000.0) as f32;
             let mass = power(1.01e-6, 0.99e9) as f32;
             let friction = power(0.01, 1000.0).min(1000.0) as f32;
             let mut vector = |most: f64| {
@@ -175,13 +200,14 @@ fn the_worst_that_is_taken_stays_within_bounds() {
             let body = Body {
                 position: vector(3.0),
                 rotation: Quat::from_scaled_axis(vector(3.0).as_vec3()),
-                half_size: Vec3::from_array(half_size),
+                shape,
                 mass,
                 linear_velocity: vector(1e5),
                 angular_velocity: vector(1e4).as_vec3(),
                 surface: Surface {
                     friction,
                     restitution: 1.0,
+                    rolling,
                 },
             };
             world.add(body).unwrap();

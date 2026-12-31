@@ -1,4 +1,4 @@
-// A thin C layer over Jolt: boxes that fall among boxes that never move, stepped, copied and put back. From the trial of 2026-12-25.
+// A thin C layer over Jolt: shapes that fall among shapes that never move, stepped, copied and put back. From the trial of 2026-12-25.
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
@@ -7,6 +7,8 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/StateRecorder.h>
@@ -36,9 +38,10 @@ Broad g_broad;
 VsBroad g_vs_broad;
 Pairs g_pairs;
 
-struct Box {
+struct Given {
     double position[3];
-    float rotation[4], linear[3], angular[3], half_size[3];
+    // The half-size of a box, whose radius is 0; the half-length of a capsule along y, 0 for a ball.
+    float rotation[4], linear[3], angular[3], half_size[3], radius;
     float mass, friction, restitution; // A mass of 0 for what never moves.
 };
 
@@ -100,10 +103,18 @@ World *jolt_new(uint32_t bodies, uint32_t threads, const float *pull) {
 
 void jolt_free(World *w) { delete w; }
 
-void jolt_add(World *w, uint32_t id, const Box *b) {
+static Ref<Shape> shape_of(const Given *b) {
+    if (b->radius > 0) {
+        if (b->half_size[1] > 0) return new CapsuleShape(b->half_size[1], b->radius);
+        return new SphereShape(b->radius);
+    }
     float least = std::min(b->half_size[0], std::min(b->half_size[1], b->half_size[2]));
     // Jolt rounds a box's edges, by 5 cm unless told otherwise, which these are too small for.
-    Ref<Shape> shape = new BoxShape(Vec3(b->half_size[0], b->half_size[1], b->half_size[2]), std::min(cDefaultConvexRadius, 0.2f * least));
+    return new BoxShape(Vec3(b->half_size[0], b->half_size[1], b->half_size[2]), std::min(cDefaultConvexRadius, 0.2f * least));
+}
+
+void jolt_add(World *w, uint32_t id, const Given *b) {
+    Ref<Shape> shape = shape_of(b);
     bool moves = b->mass > 0;
     BodyCreationSettings s(shape, RVec3(Real(b->position[0]), Real(b->position[1]), Real(b->position[2])),
                            Quat(b->rotation[0], b->rotation[1], b->rotation[2], b->rotation[3]),

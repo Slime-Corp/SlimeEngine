@@ -7544,6 +7544,34 @@ What it says:
 
 The two milestones, this one and the boxes that pile before it, took one day: some 4,000 lines of Rust, their unit tests among them, and 1,550 of other tests.
 
+## M7.5a3, balls and capsules beside Jolt, Ryzen 7 7800X3D
+
+Commit `5999a9d5`, on 2026-12-31, by the same program, tools and versions as [M7.5a2's](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), whose way of reading holds: microseconds, usual / worst, the median of three rounds, both in double precision. The machine
+was quiet: at most half a core for the others in each run that was kept.
+
+- *A third of balls:* the large world, 20,000 bodies of which 2,000 move in heaps of five, one of three a ball of 22 cm, as in the trial of 2026-12-25.
+- *Every shape:* 2,000 in one pit, a third balls, a third capsules.
+- *Boxes:* the large world of M7.5a2, run again.
+- Nothing is held from rolling, on either side, since Jolt cannot: balls that left their heap go on rolling while the steps are timed as settled. The surfaces of `slime-physics` stop them unless told otherwise.
+
+| Scene | When | 1 thread | 4 cores | 6 cores | 8 threads |
+|---|---|---|---|---|---|
+| A third of balls | settled | 1,766 / 2,670<br>2,702 / 4,057 | 662 / 921<br>927 / 1,392 | 581 / 716<br>684 / 943 | 566 / 717<br>571 / 783 |
+| A third of balls | made | 1,998 / 2,767<br>2,590 / 3,871 | 749 / 952<br>850 / 1,288 | 604 / 758<br>611 / 936 | 594 / 983<br>497 / 748 |
+| Every shape | settled | 4,575 / 5,279<br>3,970 / 5,032 | 1,558 / 1,990<br>1,751 / 2,309 | 1,162 / 1,526<br>1,472 / 1,888 | 1,200 / 1,601<br>1,379 / 1,724 |
+| Every shape | made | 5,562 / 6,976<br>4,844 / 6,686 | 2,030 / 2,516<br>1,830 / 2,504 | 1,567 / 2,125<br>1,468 / 1,986 | 1,479 / 1,973<br>1,318 / 1,908 |
+| Boxes | settled | 1,618 / 1,912<br>2,033 / 2,401 | 594 / 694<br>751 / 796 | 448 / 539<br>556 / 588 | 426 / 572<br>463 / 513 |
+| Boxes | made | 1,890 / 2,396<br>2,498 / 3,712 | 678 / 848<br>794 / 1,078 | 524 / 754<br>576 / 761 | 503 / 742<br>483 / 624 |
+
+`slime-physics` above, Jolt below. What it says:
+
+- **With a third of balls, the large world takes a third less than in Jolt on one thread,** settled, 29 % less on four cores, 15 % less on six, and as much on eight threads, where its worst steps are shorter by 8 %. As its heaps are made, it takes 23 % less on one thread, as much
+  on six, and a fifth more on eight, where its worst steps are longer by 31 %.
+- **It is over physics' budget at worst:** 717 µs on eight threads for the 663 of 2,000 bodies in motion, by 8 %, and 983 as the heaps are made. The counts of the two lower tiers, 900 and 1,500, were not measured with balls.
+- **Every shape in one pit takes 15 % more than in Jolt on one thread,** settled, and 11 to 21 % less on four cores and more. As the pit fills, it takes 7 to 15 % more on every count. No count of threads brings it within the budget: 1,601 µs at worst on eight, 2.4 times it.
+- **Boxes take what they took, within 3 %** in their usual steps, once settled; their worst step on eight threads, 572 µs, stays within the budget, and as they are made, 742, over it by 12 %, where M7.5a2 had 3 %.
+- **A copy takes 13 µs with a third of balls and 45 with every shape in the pit,** where Jolt's takes 425 and 1,030.
+
 ## N7, a job of CI for the engine's own Vulkan
 
 CI's jobs on 2026-12-31, on N7's pull request (`3868a263`), beside `main` just before (`ffb34de5`):

@@ -4,8 +4,8 @@ The engine's own physics: bodies that fall, strike, slide and pile, a step at a 
 
 ## Status
 
-Begun. Boxes alone, moved by forces or never moving, on every core. What comes, in five steps, is in
-[its milestones](../../docs/plan/m7.5a.md): other shapes and questions to the world, thin walls that nothing passes, joints. No
+Begun. Boxes, balls and capsules, moved by forces or never moving, on every core. What comes, in five steps, is in
+[its milestones](../../docs/plan/m7.5a.md): grounds, hulls and questions to the world, thin walls that nothing passes, joints. No
 game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak meanwhile is in [the debt](../../docs/debt.md#physics).
 
 ## Role
@@ -17,14 +17,14 @@ game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak mea
 ## Entry points
 
 ```rust
-use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
+use slime_physics::{Body, Settings, Shape, Surface, Wall, Walls, World};
 use slime_math::{DVec3, Quat, Vec3};
 
 // A floor whose top is at the height 0, and a crate dropped from two metres above it.
 let floor = Wall {
     position: DVec3::new(0.0, -0.5, 0.0),
     rotation: Quat::IDENTITY,
-    half_size: Vec3::new(50.0, 0.5, 50.0),
+    shape: Shape::Box { half_size: Vec3::new(50.0, 0.5, 50.0) },
     surface: Surface::default(),
 };
 let walls = Walls::new([floor]).map_err(|(_, refused)| refused)?;
@@ -57,13 +57,15 @@ The documentation of each item holds its contracts.
 
 ## How a step goes
 
-`src/step.rs` runs it, in this order. Each part is a file whose first lines say its method and where it comes from.
+A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box, a segment for a capsule, a point for a ball.
 
-1. `near.rs`: which boxes are near each other. A body has a *range*, larger than itself, and is looked for again only once it leaves it;
+`src/step.rs` runs a step, in this order. Each part is a file whose first lines say its method and where it comes from.
+
+1. `near.rs`: which shapes are near each other. A body has a *range*, larger than itself, and is looked for again only once it leaves it;
    `bounds.rs` holds the tree of boxes that this asks.
-2. `collide.rs`: where two boxes touch, up to four points, each found again from one step to the next.
-3. `colours.rs`: which contacts share no body, eight of which are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
-4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once.
+2. Where two shapes touch, each point found again from one step to the next: up to four between two boxes, `collide.rs`; one for a ball, two for a capsule, `round.rs`.
+3. `colours.rs`: which contacts share no body, eight of which, with as many points, are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
+4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once, and holds from sliding, from turning and, if it is round, from rolling.
 5. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.
 
 The threads of the engine's pool share each part, by blocks of bodies or of contacts, and [stay awake](../slime-tasks/README.md) from one to the next. Their count changes no
@@ -75,6 +77,7 @@ makes again. [The rules](../../docs/rules/engine/physics.md) that a change must 
 ## How it is judged
 
 - `tests/calculated.rs`: what calculation gives exactly, a fall, a bounce, a slope, a blow, a spin.
+- `tests/round.rs`: balls and capsules that roll, stop, fall over, strike each other aside, bear and are borne.
 - `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
 - `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
 - `tests/copies.rs`: a world put back as it was.
@@ -96,7 +99,7 @@ for variant in double single usual; do JOLT_VARIANT=$variant cargo build --relea
 target/double/release/slime-physics-reference standing ours  # how many heaps of five fall after they were made; `jolt` too
 ```
 
-`src/scenes.rs` says what each scene is. The figures are in [the measurements](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d).
+`src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d).
 
 ## Dependencies
 

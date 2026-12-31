@@ -5,6 +5,8 @@ use std::fmt;
 
 use slime_math::{DVec3, Quat, Vec3, Vec4};
 
+use crate::shape::Shape;
+
 /// How many grains a metre holds: positions are whole numbers of them.
 ///
 /// The difference of two positions is then exact, so that a pile settles alike wherever it stands: a `f64` holds whole grains up to
@@ -17,8 +19,6 @@ const FARTHEST: f64 = 1e12;
 const FASTEST: f64 = 1e5;
 /// The fastest a body may turn around an axis, in radians a second. One that a blow would take past it keeps to it.
 const FASTEST_TURN: f32 = 1e4;
-/// The half of a box's side, in metres.
-const HALF_SIZES: std::ops::RangeInclusive<f32> = 0.001..=1000.0;
 /// A body's mass, in kilograms.
 const MASSES: std::ops::RangeInclusive<f32> = 1e-6..=1e9;
 
@@ -49,7 +49,7 @@ pub(crate) fn bounded_spin(spin: Vec3) -> Vec3 {
 /// How much a surface may hold: far past what any slope or blow would tell from more.
 const FRICTIONS: std::ops::RangeInclusive<f32> = 0.0..=1000.0;
 
-/// How a body's faces, or a wall's, hold and send back what they touch.
+/// How a body, or a wall, holds and sends back what it touches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Surface {
     /// The share of the force that presses two things together which holds them from sliding, from 0 to 1,000: the tangent of the
@@ -58,6 +58,10 @@ pub struct Surface {
     /// The share of the speed of a blow that is given back, from 0 to 1. Two surfaces that meet have the larger of theirs. A blow
     /// slower than 1 m/s gives nothing back, or what rests would never be still.
     pub restitution: f32,
+    /// What holds a ball or a capsule from rolling, and from spinning on the spot, from 0 to 1,000: the tangent of the slope on which it begins to
+    /// roll. On level ground, a ball that rolls loses 5/7 of `rolling · g` each second; with 0, it never stops. Two surfaces that
+    /// meet have the larger of theirs: a ball of steel stops on sand. Between two boxes it does nothing.
+    pub rolling: f32,
 }
 
 impl Default for Surface {
@@ -66,11 +70,12 @@ impl Default for Surface {
         Self {
             friction: 0.6,
             restitution: 0.0,
+            rolling: 0.01,
         }
     }
 }
 
-/// A box moved by forces: as a game gives it to a [`World`](crate::World), and as it reads it back.
+/// A shape moved by forces: as a game gives it to a [`World`](crate::World), and as it reads it back.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     /// The place of its centre, in metres, at most 10¹² along each axis. It is kept to the nearest of a grid whose step is 2⁻¹⁹ m, some
@@ -79,15 +84,15 @@ pub struct Body {
     pub position: DVec3,
     /// Its rotation, brought back to a length of one. One so short or so long that its square is 0 or infinite in an `f32` is refused.
     pub rotation: Quat,
-    /// Half its size along each of its axes, in metres, from 1 mm to 1 km. Boxes smaller than some 6 cm do not stay piled ten high.
-    pub half_size: Vec3,
-    /// Its mass in kilograms, from 10⁻⁶ to 10⁹, spread evenly through the box.
+    /// What it is, around its centre.
+    pub shape: Shape,
+    /// Its mass in kilograms, from 10⁻⁶ to 10⁹, spread evenly through its shape.
     pub mass: f32,
     /// The speed of its centre, in metres a second, at most 10⁵ along each axis.
     pub linear_velocity: DVec3,
     /// How it turns: around the vector's direction, by its length in radians a second, at most 10⁴ along each axis.
     pub angular_velocity: Vec3,
-    /// How its faces hold and bounce.
+    /// How it holds and bounces.
     pub surface: Surface,
 }
 
@@ -97,7 +102,9 @@ impl Default for Body {
         Self {
             position: DVec3::ZERO,
             rotation: Quat::IDENTITY,
-            half_size: Vec3::splat(0.5),
+            shape: Shape::Box {
+                half_size: Vec3::splat(0.5),
+            },
             mass: 100.0,
             linear_velocity: DVec3::ZERO,
             angular_velocity: Vec3::ZERO,
@@ -106,16 +113,16 @@ impl Default for Body {
     }
 }
 
-/// A box that never moves.
+/// A shape that never moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wall {
     /// The place of its centre, as a [`Body`]'s.
     pub position: DVec3,
     /// Its rotation, as a [`Body`]'s.
     pub rotation: Quat,
-    /// Half its size along each of its axes, as a [`Body`]'s.
-    pub half_size: Vec3,
-    /// How its faces hold and bounce.
+    /// What it is, around its centre.
+    pub shape: Shape,
+    /// How it holds and bounces.
     pub surface: Surface,
 }
 
@@ -135,13 +142,13 @@ pub enum Refused {
     Position,
     /// A rotation of no length, or too long, or that is not a number.
     Rotation,
-    /// A side too short, too long, or that is not a number.
+    /// A side, a length or a radius too short, too long, or that is not a number.
     Size,
     /// A mass too small, too large, or that is not a number.
     Mass,
     /// A linear or an angular velocity too large, or that is not a number.
     Velocity,
-    /// A friction outside of 0 to 1,000, or a restitution outside of 0 to 1.
+    /// A friction or a hold against rolling outside of 0 to 1,000, or a restitution outside of 0 to 1.
     Surface,
     /// A pull that is not a number, or above 10⁴ m/s² along an axis.
     Pull,
@@ -156,11 +163,11 @@ impl fmt::Display for Refused {
         formatter.write_str(match self {
             Self::Position => "the position is not a number, or is too far from the origin",
             Self::Rotation => "the rotation has no length, or is not a number",
-            Self::Size => "half a side is not between 1 mm and 1 km",
+            Self::Size => "half a side, half a length or a radius is not between 1 mm and 1 km",
             Self::Mass => "the mass is not between a milligram and a million tonnes",
             Self::Velocity => "a velocity is not a number, or is too large",
             Self::Surface => {
-                "the friction is not between 0 and 1,000, or the restitution not between 0 and 1"
+                "the friction or the hold against rolling is not between 0 and 1,000, or the restitution not between 0 and 1"
             }
             Self::Pull => "the pull is not a number, or is too strong",
             Self::Step => "the step does not last between 0.1 ms and 0.1 s",
@@ -188,22 +195,36 @@ pub(crate) fn checked_pose(position: DVec3, rotation: Quat) -> Result<(DVec3, Qu
     Ok((on_grid(position), Quat::from_array(unit.to_array())))
 }
 
-/// Refuses a box and a surface that are not well made.
-pub(crate) fn check_box(half_size: Vec3, surface: Surface) -> Result<(), Refused> {
-    if !half_size.to_array().iter().all(|h| HALF_SIZES.contains(h)) {
-        return Err(Refused::Size);
+impl Surface {
+    /// Refuses a surface that is not well made.
+    pub(crate) fn check(&self) -> Result<(), Refused> {
+        let holds = [self.friction, self.rolling];
+        if holds.iter().all(|hold| FRICTIONS.contains(hold))
+            && (0.0..=1.0).contains(&self.restitution)
+        {
+            Ok(())
+        } else {
+            Err(Refused::Surface)
+        }
     }
-    if !FRICTIONS.contains(&surface.friction) || !(0.0..=1.0).contains(&surface.restitution) {
-        return Err(Refused::Surface);
+
+    /// Of two that meet.
+    pub(crate) fn meet(&self, other: &Self) -> Self {
+        let larger = |one: f32, two: f32| if one > two { one } else { two };
+        Self {
+            friction: (self.friction * other.friction).sqrt(),
+            restitution: larger(self.restitution, other.restitution),
+            rolling: larger(self.rolling, other.rolling),
+        }
     }
-    Ok(())
 }
 
 impl Body {
     /// This body, its position on the grid and its rotation of length one, or why it is refused.
     pub(crate) fn checked(mut self) -> Result<Self, Refused> {
         (self.position, self.rotation) = checked_pose(self.position, self.rotation)?;
-        check_box(self.half_size, self.surface)?;
+        self.shape.check()?;
+        self.surface.check()?;
         if !MASSES.contains(&self.mass) {
             return Err(Refused::Mass);
         }

@@ -17,13 +17,13 @@
 //! crate by 0.04 mm for each crate that it bears, at 60 steps a second, and twice that between two that move.
 //!
 //! A contact holds against sliding, and against turning around its normal, at one place, in the middle of its points, by at most what its
-//! pushes and its friction allow.
+//! pushes and its friction allow. That of a ball or of a capsule holds against rolling too, or neither would ever stop.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use slime_math::{Mat3, Vec3};
 
-use crate::contact::Hold;
+use crate::contact::{Hold, Kind};
 use crate::wide::{LANES, Wide, WideVec3};
 
 /// How many sub-steps a step has.
@@ -214,7 +214,47 @@ struct Points {
     from_middle: Wide,
 }
 
-/// Up to eight contacts that share no body, solved at once.
+/// What holds eight contacts from rolling, and from spinning around their normals, whichever the way.
+#[derive(Clone, Copy, Debug, Default)]
+struct Rolling {
+    /// The inverse of each side's inertia, by columns.
+    inverse_inertia: [[WideVec3; 3]; 2],
+    /// What a radian a second between the two sides gives: as if each turned around every axis as easily as around its easiest one. That
+    /// is right for a ball, and for a capsule that rolls; around its other axes, it takes some sub-steps more.
+    mass: Wide,
+    /// How much each push allows, in metres.
+    arm: Wide,
+    held: WideVec3,
+}
+
+impl Rolling {
+    /// Gives a twist to the second side, and its opposite to the first.
+    #[inline(always)]
+    fn turn(&self, touched: &mut Touched, twist: WideVec3) {
+        for (side, inverse) in self.inverse_inertia.iter().enumerate() {
+            let sign = Wide::splat(if side == 0 { -1.0 } else { 1.0 });
+            let angular = &mut touched[side][1];
+            for (column, twist) in inverse.iter().zip([twist.x, twist.y, twist.z]) {
+                *angular = angular.plus(*column, sign * twist);
+            }
+        }
+    }
+
+    /// Holds from turning on each other, as much as `pressed` allows.
+    #[inline(always)]
+    fn hold(&mut self, touched: &mut Touched, pressed: Wide) {
+        let turning = touched[1][1] - touched[0][1];
+        let wanted = self.held.plus(turning, -self.mass);
+        let most = pressed * self.arm;
+        let length = wanted.dot(wanted).sqrt();
+        let share = (length - most).above_zero(most / length, Wide::splat(1.0));
+        let held = WideVec3::default().plus(wanted, share);
+        self.turn(touched, held - self.held);
+        self.held = held;
+    }
+}
+
+/// Up to eight contacts of one kind that share no body, solved at once.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Batch {
     /// The ranks of the bodies on each side, that of the walls where there is none.
@@ -238,6 +278,9 @@ pub(crate) struct Batch {
     twist: Wide,
     usual_twist: Wide,
     friction: Wide,
+    kind: Kind,
+    /// Of what is round: nothing between boxes.
+    rolling: Rolling,
     pub bounces: bool,
     /// Above zero for the contacts whose bodies come fast to each other.
     struck: Wide,
@@ -248,6 +291,8 @@ pub(crate) struct Side {
     pub rank: u32,
     pub inverse_mass: f32,
     pub inverse_inertia: Mat3,
+    /// As [`Matter::turns_most`](crate::state::Matter::turns_most).
+    pub turns_most: f32,
     pub linear: Vec3,
     pub angular: Vec3,
 }
@@ -263,24 +308,29 @@ pub(crate) struct Meeting {
 /// A contact, as it is prepared.
 pub(crate) struct Prepared {
     pub sides: [Side; 2],
-    /// From the first side's centre to the second's.
+    /// From the first side's centre to the second's, as they touch.
     pub offset: Vec3,
     pub normal: Vec3,
-    /// One at least.
+    /// One at least, and none past what its kind has.
     pub points: [Option<Meeting>; 4],
     pub friction: f32,
     pub restitution: f32,
+    /// How far from the normal what holds from rolling is as if it pushed, in metres.
+    pub rolling: f32,
     /// How much faster the pull alone makes the first come to the second along the normal, in m/s².
     pub closing: f32,
     /// What held it at the last step, and what usually does.
     pub hold: Hold,
     pub usual: Hold,
+    /// What held it from rolling.
+    pub held: Vec3,
 }
 
 /// What a contact ends the step with, to begin the next.
 pub(crate) struct Kept {
     pub pushes: [f32; 4],
     pub hold: Hold,
+    pub rolling: Vec3,
 }
 
 impl Lever {
@@ -311,9 +361,10 @@ fn inverse(number: f32) -> f32 {
 }
 
 impl Batch {
-    /// A batch of nothing, whose bodies are the walls.
-    pub fn new(walls: u32) -> Self {
+    /// A batch of nothing, whose bodies are the walls, for contacts of this kind.
+    pub fn new(walls: u32, kind: Kind) -> Self {
         Self {
+            kind,
             sides: [[walls; LANES]; 2],
             ..Self::default()
         }
@@ -342,6 +393,21 @@ impl Batch {
             self.bounces |= points.bounce.0[lane] > 0.0;
         }
         self.set_holding(lane, contact, inverse_mass);
+        if self.kind != Kind::Flat {
+            for (inverse, side) in self.rolling.inverse_inertia.iter_mut().zip(sides) {
+                let Mat3 {
+                    x_axis,
+                    y_axis,
+                    z_axis,
+                } = side.inverse_inertia;
+                for (column, axis) in inverse.iter_mut().zip([x_axis, y_axis, z_axis]) {
+                    column.set(lane, axis);
+                }
+            }
+            self.rolling.mass.0[lane] = inverse(sides[0].turns_most + sides[1].turns_most);
+            self.rolling.arm.0[lane] = contact.rolling;
+            self.rolling.held.set(lane, contact.held);
+        }
     }
 
     /// What holds this contact from sliding and from turning on itself.
@@ -388,13 +454,14 @@ impl Batch {
                 friction: holding(0) + holding(1),
                 twist: finite(self.twist.0[lane]),
             },
+            rolling: self.rolling.held.get(lane).map(finite),
         }
     }
 
     /// Gives the bodies again what held them at the end of the last sub-step.
     pub fn repeat(&self, speeds: &[Pair]) {
         let mut touched = self.gather(speeds);
-        for points in &self.points {
+        for points in &self.points[..self.kind.points()] {
             self.push(&mut touched, &self.normal, &points.lever, points.push);
         }
         for rank in 0..2 {
@@ -402,6 +469,9 @@ impl Batch {
             self.push(&mut touched, across, lever, self.holding[rank]);
         }
         self.turn(&mut touched, self.twist);
+        if self.kind != Kind::Flat {
+            self.rolling.turn(&mut touched, self.rolling.held);
+        }
         self.scatter(&touched, speeds);
     }
 
@@ -434,7 +504,7 @@ impl Batch {
         seconds: f32,
         pushed: Wide,
     ) {
-        for rank in 0..4 {
+        for rank in 0..self.kind.points() {
             let points = &self.points[rank];
             let gap = points.gap + points.lever.along(&self.normal, ways);
             let opening = (gap * Wide::splat(softness.rate)).max(Wide::splat(-OPENING));
@@ -450,7 +520,7 @@ impl Batch {
         let mut touched = before;
         // The lanes where something is sent back: a blow elsewhere must leave the others as they are, to the sign of a zero.
         let mut sent = Wide::ZERO;
-        for rank in (0..STRUCK_PASSES).flat_map(|_| 0..4) {
+        for rank in (0..STRUCK_PASSES).flat_map(|_| 0..self.kind.points()) {
             let points = &self.points[rank];
             let struck = points.push.min(points.bounce);
             let speed = points.lever.along(&self.normal, &touched);
@@ -497,7 +567,7 @@ impl Batch {
     #[inline(always)]
     fn hold(&mut self, touched: &mut Touched) {
         let (mut pressed, mut twisted) = (Wide::ZERO, Wide::ZERO);
-        for points in &self.points {
+        for points in &self.points[..self.kind.points()] {
             pressed = pressed + points.push;
             twisted = points.push.mul_add(points.from_middle, twisted);
         }
@@ -508,6 +578,9 @@ impl Batch {
         let more = twist - self.twist;
         self.twist = twist;
         self.turn(touched, more);
+        if self.kind != Kind::Flat {
+            self.rolling.hold(touched, pressed);
+        }
 
         let most = pressed * self.friction;
         let sliding = [0, 1].map(|rank| self.levers[rank].along(&self.across[rank], touched));
@@ -660,6 +733,7 @@ mod tests {
             rank,
             inverse_mass,
             inverse_inertia: Mat3::ZERO,
+            turns_most: 0.0,
             linear,
             angular: Vec3::ZERO,
         }
@@ -681,9 +755,11 @@ mod tests {
             points: std::array::from_fn(point),
             friction: 0.0,
             restitution,
+            rolling: 0.0,
             closing,
             hold: Hold::default(),
             usual: Hold::default(),
+            held: Vec3::ZERO,
         }
     }
 
@@ -694,7 +770,7 @@ mod tests {
         work: impl Fn(&mut Batch, &Moving),
     ) -> [[u32; 6]; 2] {
         [false, true].map(|beside| {
-            let mut batch = Batch::new(2);
+            let mut batch = Batch::new(2, Kind::Flat);
             batch.set(0, slow);
             if beside {
                 batch.set(1, fast);

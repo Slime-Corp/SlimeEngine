@@ -5,9 +5,9 @@
 
 mod common;
 
-use common::{at, ground, heap, run, world};
+use common::{at, boxed, ground, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, BodyId, Surface, Wall, Walls, World};
+use slime_physics::{Body, BodyId, Shape, Surface, Wall, Walls, World};
 
 /// Steps in a second.
 const SECOND: usize = 60;
@@ -94,14 +94,14 @@ fn a_pile_far_from_the_origin_does_the_same_to_the_last_bit() {
     let far = DVec3::new(100_000.0, 20_000.0, -70_000.0);
     let mut worlds = [DVec3::ZERO, far].map(|origin| {
         let mut world = world();
-        for body in heap(20) {
+        for body in mixed(20) {
             let position = body.position + origin;
             world.add(Body { position, ..body }).unwrap();
         }
         let wall = Wall {
             position: origin - DVec3::Y,
             rotation: Quat::IDENTITY,
-            half_size: Vec3::new(20.0, 1.0, 20.0),
+            shape: boxed(Vec3::new(20.0, 1.0, 20.0)),
             surface: Surface::default(),
         };
         (world, Walls::new([wall]).unwrap(), origin)
@@ -128,25 +128,55 @@ fn a_pile_far_from_the_origin_does_the_same_to_the_last_bit() {
     ignore = "long unoptimised: `cargo test --release` runs it"
 )]
 fn a_heap_comes_to_rest_on_the_ground() {
-    let (mut world, walls) = (world(), ground());
-    for body in heap(100) {
-        world.add(body).unwrap();
-    }
-    run(&mut world, &walls, 30 * SECOND);
-    let before: Vec<_> = world.bodies().map(|(_, body)| body.position).collect();
-    run(&mut world, &walls, 10 * SECOND);
-    for ((_, body), before) in world.bodies().zip(before) {
-        let moved = body.position.distance(before);
-        assert!(moved < 0.01, "{moved} m in ten seconds: {body:?}");
-        assert!(lowest(&body) > -5e-3, "it sinks in the ground: {body:?}");
-        assert!(body.position.y < 10.0, "it was thrown up: {body:?}");
+    // Of boxes, then of the three shapes, in a pen, higher than what falls, or they would roll far before they stop.
+    let side = |x: f64, z: f64| Wall {
+        position: DVec3::new(x, 38.0, z),
+        rotation: Quat::IDENTITY,
+        shape: boxed(Vec3::new(5.0, 40.0, 5.0)),
+        surface: Surface::default(),
+    };
+    let bottom = Wall {
+        position: DVec3::Y * -5.0,
+        shape: boxed(Vec3::new(20.0, 5.0, 20.0)),
+        ..side(0.0, 0.0)
+    };
+    let pen = [
+        side(9.0, 0.0),
+        side(-9.0, 0.0),
+        side(0.0, 9.0),
+        side(0.0, -9.0),
+        bottom,
+    ];
+    let pen = Walls::new(pen).unwrap();
+    for (bodies, walls, seconds) in [(heap(100), ground(), 30), (mixed(100), pen, 60)] {
+        let mut world = world();
+        for body in bodies {
+            world.add(body).unwrap();
+        }
+        run(&mut world, &walls, seconds * SECOND);
+        let before: Vec<_> = world.bodies().map(|(_, body)| body.position).collect();
+        run(&mut world, &walls, 10 * SECOND);
+        for ((_, body), before) in world.bodies().zip(before) {
+            let moved = body.position.distance(before);
+            assert!(moved < 0.01, "{moved} m in ten seconds: {body:?}");
+            assert!(lowest(&body) > -5e-3, "it sinks in the ground: {body:?}");
+            assert!(body.position.y < 10.0, "it was thrown up: {body:?}");
+        }
     }
 }
 
-/// The height of the lowest corner of a body.
+/// The height of the lowest place of a body.
 fn lowest(body: &Body) -> f64 {
     let up = body.rotation.inverse() * Vec3::Y;
-    body.position.y - f64::from(up.abs().dot(body.half_size))
+    let reached = match body.shape {
+        Shape::Box { half_size } => up.abs().dot(half_size),
+        Shape::Ball { radius } => radius,
+        Shape::Capsule {
+            half_length,
+            radius,
+        } => up.y.abs() * half_length + radius,
+    };
+    body.position.y - f64::from(reached)
 }
 
 #[test]
@@ -162,7 +192,7 @@ fn a_pyramid_of_bricks_stands() {
         for column in 0..20 - row {
             let along = 0.42 * (f64::from(column) + 0.5 * f64::from(row));
             let brick = Body {
-                half_size: Vec3::new(0.2, 0.1, 0.1),
+                shape: boxed(Vec3::new(0.2, 0.1, 0.1)),
                 mass: 3.0,
                 ..at(along, 0.1 + 0.2 * f64::from(row), 0.0)
             };
@@ -192,7 +222,7 @@ fn a_plate_on_a_hundred_crates_stands() {
     for x in 0..10 {
         for z in 0..10 {
             let small = Body {
-                half_size: Vec3::splat(0.1),
+                shape: boxed(Vec3::splat(0.1)),
                 mass: 5.0,
                 ..at(0.3 * f64::from(x), 0.1, 0.3 * f64::from(z))
             };
@@ -200,7 +230,7 @@ fn a_plate_on_a_hundred_crates_stands() {
         }
     }
     let plate = Body {
-        half_size: Vec3::new(1.6, 0.05, 1.6),
+        shape: boxed(Vec3::new(1.6, 0.05, 1.6)),
         mass: 100.0,
         ..at(1.35, 0.25, 1.35)
     };
@@ -319,7 +349,7 @@ fn a_wall_added_elsewhere_moves_no_pile() {
     let level = Wall {
         position: DVec3::Y * -0.5,
         rotation: Quat::IDENTITY,
-        half_size: Vec3::new(5.0, 0.5, 5.0),
+        shape: boxed(Vec3::new(5.0, 0.5, 5.0)),
         surface: Surface::default(),
     };
     let elsewhere = Wall {
@@ -350,7 +380,7 @@ fn a_still_body_meets_what_is_put_on_it() {
     let wall = Wall {
         position: DVec3::Y * -0.99,
         rotation: Quat::IDENTITY,
-        half_size: Vec3::splat(0.5),
+        shape: boxed(Vec3::splat(0.5)),
         surface: Surface::default(),
     };
     run(&mut world, &Walls::new([wall]).unwrap(), SECOND);
@@ -376,17 +406,19 @@ fn what_slips_more_easily_slides_farther() {
         Surface {
             friction: 0.9,
             restitution: 0.0,
+            ..Surface::default()
         },
     );
     for friction in [0.1_f32, 0.4] {
         let mut world = world();
         let id = world
             .add(Body {
-                half_size: Vec3::new(0.5, 0.1, 0.5),
+                shape: boxed(Vec3::new(0.5, 0.1, 0.5)),
                 linear_velocity: DVec3::X * 3.0,
                 surface: Surface {
                     friction,
                     restitution: 0.0,
+                    ..Surface::default()
                 },
                 ..at(0.0, 0.1, 0.0)
             })
