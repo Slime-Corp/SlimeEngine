@@ -352,7 +352,7 @@ impl Gpu {
                         wgpu::BindingResource::TextureView(texture.view.wgpu())
                     }
                     BindingResource::Sampler(sampler) => {
-                        wgpu::BindingResource::Sampler(&sampler.sampler)
+                        wgpu::BindingResource::Sampler(sampler.sampler.wgpu())
                     }
                     BindingResource::RenderTarget(target) => {
                         wgpu::BindingResource::TextureView(&target.image.wgpu().view)
@@ -361,7 +361,7 @@ impl Gpu {
                         wgpu::BindingResource::TextureView(depth.view.wgpu())
                     }
                     BindingResource::ComparisonSampler(sampler) => {
-                        wgpu::BindingResource::Sampler(&sampler.sampler)
+                        wgpu::BindingResource::Sampler(sampler.sampler.wgpu())
                     }
                 },
             })
@@ -382,11 +382,6 @@ impl Gpu {
 }
 
 /// What `entry` binds, for the engine's own backend.
-///
-/// # Panics
-///
-/// For a sampler, which that backend does not make yet.
-#[track_caller]
 fn own_resource(entry: &BindGroupEntry<'_>) -> own::Resource {
     match entry.resource {
         BindingResource::UniformBuffer(buffer) => {
@@ -403,8 +398,9 @@ fn own_resource(entry: &BindGroupEntry<'_>) -> own::Resource {
         }
         BindingResource::DepthTarget(depth) => own::Resource::Target(Arc::clone(depth.view.own())),
         BindingResource::Texture(texture) => own::Resource::Texture(Arc::clone(texture.view.own())),
-        BindingResource::Sampler(_) | BindingResource::ComparisonSampler(_) => {
-            unreachable!("the engine's own backend makes no sampler yet")
+        BindingResource::Sampler(sampler) => own::Resource::Sampler(*sampler.sampler.own()),
+        BindingResource::ComparisonSampler(sampler) => {
+            own::Resource::Sampler(*sampler.sampler.own())
         }
     }
 }
@@ -412,12 +408,13 @@ fn own_resource(entry: &BindGroupEntry<'_>) -> own::Resource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GpuBackend;
     use crate::surface::window_image;
 
     #[test]
     fn a_window_image_that_cannot_be_copied_is_not_read_back() {
-        let gpu =
-            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        let gpu = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         let read = gpu.read_render_target(&window_image(&gpu));
         assert!(
             matches!(read, Err(GfxError::NotReadable { .. })),
@@ -430,8 +427,8 @@ mod tests {
         expected = "holds `window, frame 1`, the image of a window, which no shader reads"
     )]
     fn a_window_image_cannot_be_bound() {
-        let gpu =
-            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        let gpu = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         let image = window_image(&gpu);
         let layout = gpu
             .create_bind_group_layout(

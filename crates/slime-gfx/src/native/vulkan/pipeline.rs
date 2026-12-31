@@ -6,11 +6,11 @@ use ash::vk;
 use slime_shader::{Code, ShaderPackage};
 
 use super::device::{DEPTH_FORMAT, Device, c_string};
-use super::{GroupLayout, Held, KEPT_BY_THE_DRIVER, Object};
+use super::{GroupLayout, Held, KEPT_BY_THE_DRIVER, Object, samples};
 use crate::bound::MOST_GROUPS;
 use crate::native::Failure;
 use crate::pipeline::{
-    CullMode, DepthCompare, DepthState, RenderPipelineDescriptor, VertexFormat, VertexLayout,
+    Blend, CullMode, DepthCompare, DepthState, RenderPipelineDescriptor, VertexFormat, VertexLayout,
 };
 use crate::render_target::TextureFormat;
 
@@ -85,23 +85,11 @@ impl Device {
     /// # Errors
     ///
     /// [`Failure`]: nothing is made.
-    ///
-    /// # Panics
-    ///
-    /// If it blends its colors or draws several samples per pixel, which N7 of `docs/plan/n.md` brings.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    #[track_caller]
     pub(crate) fn create_pipeline(
         self: &Arc<Self>,
         descriptor: &RenderPipelineDescriptor<'_>,
     ) -> Result<Pipeline, Failure> {
-        let blended = descriptor
-            .fragment
-            .is_some_and(|fragment| fragment.blend.is_some());
-        assert!(
-            !blended && !descriptor.multisampled,
-            "the engine's own backend neither blends nor draws several samples yet: docs/plan/n.md"
-        );
         let failed = |error| self.refused("creating a pipeline", error);
         let layouts: Vec<Arc<GroupLayout>> = (descriptor.bind_group_layouts.iter())
             .map(|layout| Arc::clone(layout.layout.own()))
@@ -195,21 +183,18 @@ impl Device {
         let viewport = vk::PipelineViewportStateCreateInfo::default()
             .viewport_count(1)
             .scissor_count(1);
-        let one_sample = vk::PipelineMultisampleStateCreateInfo::default()
-            .rasterization_samples(vk::SampleCountFlags::TYPE_1);
+        let samples = vk::PipelineMultisampleStateCreateInfo::default()
+            .rasterization_samples(samples(descriptor.multisampled));
         let color = descriptor
             .fragment
-            .and_then(|fragment| fragment.target_format);
-        let written = color.map(|_| {
-            vk::PipelineColorBlendAttachmentState::default()
-                .color_write_mask(vk::ColorComponentFlags::RGBA)
-        });
+            .and_then(|fragment| Some((fragment.target_format?, fragment.blend)));
+        let written = color.map(|(_, blend)| written(blend));
         let blend =
             vk::PipelineColorBlendStateCreateInfo::default().attachments(written.as_slice());
         let dynamic = vk::PipelineDynamicStateCreateInfo::default()
             .dynamic_states(&[vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR]);
         let (rasterization, depth) = (rasterization(descriptor), depth(descriptor.depth));
-        let color = color.map(format);
+        let color = color.map(|(color, _)| format(color));
         let mut targets =
             vk::PipelineRenderingCreateInfo::default().color_attachment_formats(color.as_slice());
         if descriptor.depth.is_some() {
@@ -221,7 +206,7 @@ impl Device {
             .input_assembly_state(&triangles)
             .viewport_state(&viewport)
             .rasterization_state(&rasterization)
-            .multisample_state(&one_sample)
+            .multisample_state(&samples)
             .depth_stencil_state(&depth)
             .color_blend_state(&blend)
             .dynamic_state(&dynamic)
@@ -295,6 +280,23 @@ fn rasterization(
         .depth_bias_slope_factor(bias.slope_scale)
 }
 
+/// How the colors of a pipeline reach its render target.
+fn written(blend: Option<Blend>) -> vk::PipelineColorBlendAttachmentState {
+    let state = vk::PipelineColorBlendAttachmentState::default()
+        .color_write_mask(vk::ColorComponentFlags::RGBA);
+    match blend {
+        None => state,
+        Some(Blend::Alpha) => state
+            .blend_enable(true)
+            .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
+            .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .color_blend_op(vk::BlendOp::ADD)
+            .src_alpha_blend_factor(vk::BlendFactor::ONE)
+            .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .alpha_blend_op(vk::BlendOp::ADD),
+    }
+}
+
 fn depth(depth: Option<DepthState>) -> vk::PipelineDepthStencilStateCreateInfo<'static> {
     let state = vk::PipelineDepthStencilStateCreateInfo::default();
     let Some(depth) = depth else {
@@ -303,9 +305,14 @@ fn depth(depth: Option<DepthState>) -> vk::PipelineDepthStencilStateCreateInfo<'
     state
         .depth_test_enable(true)
         .depth_write_enable(depth.write)
-        .depth_compare_op(match depth.compare {
-            DepthCompare::Greater => vk::CompareOp::GREATER,
-            DepthCompare::GreaterEqual => vk::CompareOp::GREATER_OR_EQUAL,
-            DepthCompare::Always => vk::CompareOp::ALWAYS,
-        })
+        .depth_compare_op(compare(depth.compare))
+}
+
+/// A comparison of depths, in Vulkan's words.
+pub(super) fn compare(compare: DepthCompare) -> vk::CompareOp {
+    match compare {
+        DepthCompare::Greater => vk::CompareOp::GREATER,
+        DepthCompare::GreaterEqual => vk::CompareOp::GREATER_OR_EQUAL,
+        DepthCompare::Always => vk::CompareOp::ALWAYS,
+    }
 }

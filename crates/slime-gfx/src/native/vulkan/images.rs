@@ -7,7 +7,7 @@ use ash::vk;
 use super::device::{DEPTH_FORMAT, Device};
 use super::memory::{Block, Purpose, Wanted};
 use super::pipeline::format;
-use super::{Held, Image, Object, Target, Texture};
+use super::{Held, Image, Object, Target, Texture, samples};
 use crate::native::Failure;
 use crate::native::memory::{Allocation, Kind};
 use crate::native::writes::Blank;
@@ -77,8 +77,9 @@ impl Image {
 }
 
 impl Device {
-    /// Makes an image of `width` × `height` pixels, of `color` or of depths, that passes draw into, that
-    /// shaders read, and whose colors can be copied. It is all zeros until something draws into it.
+    /// Makes an image of `width` × `height` pixels, of `color` or of depths, that passes draw into and that
+    /// shaders read. Of one sample per pixel, its colors can be copied; `multisampled`, it is resolved, or
+    /// read sample by sample. It is all zeros until something draws into it.
     ///
     /// # Errors
     ///
@@ -88,9 +89,12 @@ impl Device {
         label: &str,
         (width, height): (u32, u32),
         color: Option<TextureFormat>,
+        multisampled: bool,
     ) -> Result<Target, Failure> {
         let drawn = if color.is_none() {
             vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
+        } else if multisampled {
+            vk::ImageUsageFlags::COLOR_ATTACHMENT
         } else {
             vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC
         };
@@ -98,6 +102,7 @@ impl Device {
             color,
             width,
             height,
+            multisampled,
             ..Image::default()
         };
         let (image, held) = self.create_image(label, shape, drawn, Kind::Target)?;
@@ -174,11 +179,11 @@ impl Device {
             })
             .mip_levels(shape.levels)
             .array_layers(shape.layers)
-            .samples(vk::SampleCountFlags::TYPE_1)
+            .samples(samples(shape.multisampled))
             .tiling(vk::ImageTiling::OPTIMAL)
             .usage(used | vk::ImageUsageFlags::SAMPLED);
         // SAFETY: the caller checked the size and the levels against the device's limits, and every device
-        // can use the engine's formats so, or was refused as it opened; those of blocks, where
+        // can use the engine's formats so, those of several samples too, or was refused as it opened; those of blocks, where
         // `samples_blocks` says so, which the caller checked too.
         let raw = unsafe { self.raw.create_image(&info, None) }
             .map_err(|error| self.refused("creating an image", error))?;

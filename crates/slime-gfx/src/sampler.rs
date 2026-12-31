@@ -1,7 +1,9 @@
 //! Samplers: how shaders read textures, and how they compare depths with a depth target's.
 
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::native::own;
 use crate::pipeline::DepthCompare;
 
 /// How a texture is read between its pixels.
@@ -78,7 +80,7 @@ pub struct SamplerDescriptor {
 pub struct Sampler {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) sampler: wgpu::Sampler,
+    pub(crate) sampler: Backed<wgpu::Sampler, own::Sampler>,
 }
 
 /// How shaders compare a reference depth with the depths of a
@@ -97,7 +99,7 @@ pub struct Sampler {
 pub struct ComparisonSampler {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) sampler: wgpu::Sampler,
+    pub(crate) sampler: Backed<wgpu::Sampler, own::Sampler>,
 }
 
 impl Gpu {
@@ -115,6 +117,13 @@ impl Gpu {
         compare: DepthCompare,
         filter: Filter,
     ) -> Result<ComparisonSampler, GfxError> {
+        if let Backed::Own(device) = &self.way {
+            let make = || device.sampler(own::Sampling::Compared(compare, filter));
+            return Ok(ComparisonSampler {
+                gpu: self.id,
+                sampler: Backed::Own(self.make(label, make)?),
+            });
+        }
         // Clamped to the edge, so that a lookup beyond a shadow map does not wrap around to its
         // other side.
         let sampler = self.create(label, || {
@@ -132,7 +141,7 @@ impl Gpu {
         })?;
         Ok(ComparisonSampler {
             gpu: self.id,
-            sampler,
+            sampler: Backed::Wgpu(sampler),
         })
     }
 
@@ -147,6 +156,13 @@ impl Gpu {
         label: &str,
         descriptor: &SamplerDescriptor,
     ) -> Result<Sampler, GfxError> {
+        if let Backed::Own(device) = &self.way {
+            let make = || device.sampler(own::Sampling::Plain(*descriptor));
+            return Ok(Sampler {
+                gpu: self.id,
+                sampler: Backed::Own(self.make(label, make)?),
+            });
+        }
         let sampler = self.create(label, || {
             self.device().create_sampler(&wgpu::SamplerDescriptor {
                 label: Some(label),
@@ -161,7 +177,7 @@ impl Gpu {
         })?;
         Ok(Sampler {
             gpu: self.id,
-            sampler,
+            sampler: Backed::Wgpu(sampler),
         })
     }
 }

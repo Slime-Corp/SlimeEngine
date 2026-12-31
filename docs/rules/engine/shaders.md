@@ -9,8 +9,8 @@ shader compiled for one system, in a file. An *entry point* is a function that a
 
 ## The packages
 
-- **A package holds the code by kind, what each entry point asks for, and the hash of its source.** `slime-gfx` checks a pipeline against what the package says, and reads no WGSL. It carries the WGSL too while wgpu draws, since wgpu takes nothing else:
-  the compiled code is in it, and nothing draws with it yet.
+- **A package holds the code by kind, what each entry point asks for, and the hash of its source.** `slime-gfx` checks a pipeline against what the package says, and reads no WGSL. It carries the WGSL too while wgpu draws, since wgpu takes nothing else.
+  One compiled as a program runs, by `slime_shader_compiler::package`, holds the SPIR-V too, but on Windows.
 - **The repository keeps them,** beside each shader in `compiled/`, one file for each system (owner): building the engine asks for no DXC, and a program embeds those of its system alone, by `compiled_shader!`. `scripts/shaders.sh` writes them, on Linux, after each change
   of a shader, of naga or of DXC.
 - **`scripts/shaders.sh --check` compiles each again and finds the same bytes,** in `scripts/check.sh headless`, and Khronos's validator reads each module of SPIR-V. DXC is the one of the Nix shell, which `flake.lock` fixes; without it, the check fails rather than pass over DXIL.

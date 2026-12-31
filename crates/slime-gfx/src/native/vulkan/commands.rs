@@ -207,20 +207,34 @@ impl Device {
                 .clear_value(clear.unwrap_or_default())
         };
         let colors: Vec<_> = (drawn.color.iter())
-            .map(|&(image, clear)| {
-                let color = |float32: [f32; 4]| {
-                    if image.color.is_some_and(TextureFormat::is_integer) {
-                        let uint32 = float32.map(|value| value as u32);
-                        vk::ClearColorValue { uint32 }
-                    } else {
-                        vk::ClearColorValue { float32 }
+            .map(
+                |&Color {
+                     image,
+                     clear,
+                     resolve,
+                 }| {
+                    let color = |float32: [f32; 4]| {
+                        if image.color.is_some_and(TextureFormat::is_integer) {
+                            let uint32 = float32.map(|value| value as u32);
+                            vk::ClearColorValue { uint32 }
+                        } else {
+                            vk::ClearColorValue { float32 }
+                        }
+                    };
+                    let value = clear.map(|clear| vk::ClearValue {
+                        color: color(clear),
+                    });
+                    let color = attachment(image, value);
+                    match resolve {
+                        None => color,
+                        // As the pass ends, among the writes of its colors, for which `States` makes it ready.
+                        Some(resolve) => color
+                            .resolve_mode(vk::ResolveModeFlags::AVERAGE)
+                            .resolve_image_view(resolve.view)
+                            .resolve_image_layout(vk::ImageLayout::ATTACHMENT_OPTIMAL),
                     }
-                };
-                let value = clear.map(|clear| vk::ClearValue {
-                    color: color(clear),
-                });
-                attachment(image, value)
-            })
+                },
+            )
             .collect();
         let depth = drawn.depth.map(|(image, clear)| {
             // The farthest, since depths are reversed.
@@ -245,10 +259,20 @@ impl Device {
 /// What a pass draws into, and what it clears each to: what it held is kept otherwise.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Drawn {
-    /// The red, the green, the blue and the alpha, made integers for an image of integers.
-    pub(crate) color: Option<(Image, Option<[f32; 4]>)>,
+    pub(crate) color: Option<Color>,
     /// Cleared to the farthest.
     pub(crate) depth: Option<(Image, bool)>,
+}
+
+/// The color that a pass draws into.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Color {
+    pub(crate) image: Image,
+    /// The red, the green, the blue and the alpha, made integers for an image of integers.
+    pub(crate) clear: Option<[f32; 4]>,
+    /// What takes, as the pass ends, the average of the samples of each pixel of `image`, which has several:
+    /// of its size and its format, and of one sample.
+    pub(crate) resolve: Option<Image>,
 }
 
 impl Drawn {
@@ -261,14 +285,18 @@ impl Drawn {
             }
         } else {
             Self {
-                color: Some((image, Some([0.0; 4]))),
+                color: Some(Color {
+                    image,
+                    clear: Some([0.0; 4]),
+                    resolve: None,
+                }),
                 depth: None,
             }
         }
     }
 
     fn size(&self) -> vk::Extent2D {
-        let color = self.color.map(|(image, _)| image);
+        let color = self.color.map(|color| color.image);
         let image = color.or(self.depth.map(|(image, _)| image));
         let image = image.expect("a pass draws into something");
         vk::Extent2D {
@@ -279,10 +307,11 @@ impl Drawn {
 
     /// How the pass uses them.
     fn uses(&self) -> impl Iterator<Item = Use<Image>> {
-        let color = self.color.map(|(image, clear)| (image, clear.is_some()));
-        color
-            .into_iter()
+        let color = self.color.map(|color| (color.image, color.clear.is_some()));
+        let resolved = self.color.and_then(|color| color.resolve);
+        (color.into_iter())
             .chain(self.depth)
+            .chain(resolved.map(|image| (image, true)))
             .map(|(image, replaces)| Use {
                 image,
                 access: Access::Drawn,

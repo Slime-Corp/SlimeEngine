@@ -214,14 +214,14 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
   Followed at [M6c.7](plan/m6c.7.md).
-- **What `slime-gfx`'s checks of a pipeline, a pass and a draw cost** was not measured, nor the time of the shadows by the engine's own Vulkan beside wgpu's: the owner's PC overheats.
-  The second is told by one command, `the_time_of_the_shadows_of_the_sun` in `crates/slime-render/src/own_backend.rs`.
+- **What `slime-gfx`'s checks of a pipeline, a pass and a draw cost** was not measured, nor the time of the renderer by the engine's own Vulkan beside wgpu's: the owner's PC overheats.
+  The second is told by the benchmarks, [run once by each](../CONTRIBUTING.md#gpu).
   Followed at [N10](plan/n.md#the-steps), or as soon as the PC allows.
 - **What lavapipe does not show of the engine's own Vulkan:** it keeps an image's texels whatever layout a barrier names, and reads zeros beyond a buffer without being asked to; and no test sees the barrier before the processor reads a copy missing.
+  The sun's shadows alone were drawn so on a graphics card: textures, samplers, blending and several samples never were.
   Followed at [N10](plan/n.md#the-steps), which judges on cards.
-- **Most shaders compiled ahead were never drawn with** ([their rules](rules/engine/shaders.md)): the engine's own Vulkan draws the shadows from their SPIR-V, bit for bit as wgpu does from WGSL, on lavapipe and on an RX 9070 XT.
-  Khronos's validator and DXC alone judged the others, and the DXIL.
-  Followed at [N7](plan/n.md#the-steps) for Vulkan, and at N11 for Direct3D 12.
+- **The shaders compiled ahead for Direct3D 12 were never drawn with** ([their rules](rules/engine/shaders.md)): DXC alone judged the DXIL.
+  Followed at [N11](plan/n.md#the-steps).
 - **On wgpu, nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional. The engine's own Vulkan asks for it as the device opens.
   Followed at [N10](plan/n.md#the-steps), when wgpu leaves Linux.
 - **On X11, losing the connection to the X server ends the process** with exit status 1, inside the X11 library (Xlib).

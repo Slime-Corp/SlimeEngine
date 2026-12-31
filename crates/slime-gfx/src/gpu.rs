@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use crate::backed::Backed;
+use crate::choice::GpuBackend;
 use crate::error::GfxError;
 use crate::native::{Failure, own};
 use crate::queue::Queue;
@@ -224,6 +225,12 @@ impl Gpu {
     /// lavapipe counts the whole machine's, so that below a share that depends on what else runs,
     /// the device does not even open ([`GfxError::RequestDevice`]).
     ///
+    /// The `SLIME_GPU_BACKEND` environment variable, at `own`, draws by the engine's own Vulkan in wgpu's
+    /// place, to try it before it replaces wgpu. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
+    /// the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
+    /// the memory of each kind that the GPU has, of which it counts what this device alone takes, on
+    /// every driver.
+    ///
     /// # Errors
     ///
     /// [`GfxError::NoAdapter`] if no adapter of the graphics API is available;
@@ -231,30 +238,42 @@ impl Gpu {
     /// which it names; and [`GfxError::RequestDevice`] if the adapter refuses to open a device, as
     /// when the memory budget is too small for it.
     pub fn new() -> Result<Self, GfxError> {
-        Self::open(&create_instance(), None, None).map(|(gpu, _adapter)| gpu)
+        Self::new_by(GpuBackend::asked())
     }
 
-    /// Opens the most capable GPU of the machine by the engine's own Vulkan, in wgpu's place: for the tests
-    /// and the measures that set the two side by side, until it draws all that wgpu does
-    /// (`docs/plan/n.md`).
+    /// As [`Gpu::new`], by `backend` whatever `SLIME_GPU_BACKEND` says: for the tests and the measures that
+    /// set the two side by side, and for the tests of what the engine's own backend does not do yet, a
+    /// window and a device put back after its loss, which make the program panic (`docs/plan/n.md`).
     ///
-    /// It takes Vulkan 1.3 with `VK_EXT_robustness2`, and shaders compiled ahead for Vulkan. At `1`, the
-    /// environment variable `SLIME_GPU_VALIDATION` turns on Khronos's validation layers, with their checks
-    /// of synchronization: the first call that they find wrong makes the program panic with what they say.
+    /// The engine's own Vulkan takes Vulkan 1.3 with `VK_EXT_robustness2`, and shaders compiled ahead for
+    /// Vulkan. At `1`, the environment variable `SLIME_GPU_VALIDATION` turns on Khronos's validation
+    /// layers, with their checks of synchronization: the first call that they find wrong makes the program
+    /// panic with what they say.
     ///
     /// # Errors
     ///
-    /// As [`Gpu::new`], and [`GfxError::Lacks`] if no GPU has all that the engine needs.
-    ///
-    /// # Panics
-    ///
-    /// This does not, but what the `Gpu` cannot do yet does: samplers, blending, several samples per pixel,
-    /// a window, a device put back after its loss. [`MEMORY_BUDGET_ENV_VAR`] changes nothing.
+    /// As [`Gpu::new`], and [`GfxError::Lacks`] if no GPU has all that the engine's own backend needs.
     #[doc(hidden)]
-    pub fn new_with_own_backend() -> Result<Self, GfxError> {
-        let loss = Arc::new(OnceLock::new());
-        let opened = own::Device::open(Arc::clone(&loss))?;
-        Ok(Self::by_own_backend(opened, loss))
+    pub fn new_by(backend: GpuBackend) -> Result<Self, GfxError> {
+        match backend {
+            GpuBackend::Wgpu => {
+                Self::open(&create_instance(), None, None).map(|(gpu, _adapter)| gpu)
+            }
+            GpuBackend::Own => {
+                let loss = Arc::new(OnceLock::new());
+                let opened = own::Device::open(Arc::clone(&loss), asked_memory_budget())?;
+                Ok(Self::by_own_backend(opened, loss))
+            }
+        }
+    }
+
+    /// What it draws by.
+    #[doc(hidden)]
+    pub fn backend(&self) -> GpuBackend {
+        match &self.way {
+            Backed::Wgpu(_) => GpuBackend::Wgpu,
+            Backed::Own(_) => GpuBackend::Own,
+        }
     }
 
     /// What draws with `opened`, whose loss is told to `loss`.
@@ -782,8 +801,7 @@ pub(crate) fn create_instance() -> wgpu::Instance {
         }
         descriptor.backend_options.dx12.shader_compiler = compiler;
     }
-    descriptor.memory_budget_thresholds.for_resource_creation =
-        memory_budget(std::env::var(MEMORY_BUDGET_ENV_VAR).ok().as_deref());
+    descriptor.memory_budget_thresholds.for_resource_creation = asked_memory_budget();
     wgpu::Instance::new(descriptor)
 }
 
@@ -820,8 +838,13 @@ pub(crate) fn check_floor(adapter: &str, offered: &wgpu::Limits) -> Result<(), G
 /// what the driver allows the process (ADR-0044).
 pub const MEMORY_BUDGET_ENV_VAR: &str = "SLIME_GPU_MEMORY_BUDGET";
 
-/// The percentage of the driver's memory budget past which wgpu refuses to create buffers,
-/// textures and query sets, from the value of [`MEMORY_BUDGET_ENV_VAR`]: a whole number from 1 to
+/// The memory budget that the environment asks for, as [`memory_budget`] reads it.
+fn asked_memory_budget() -> Option<u8> {
+    memory_budget(std::env::var(MEMORY_BUDGET_ENV_VAR).ok().as_deref())
+}
+
+/// The percentage of the GPU's memory past which wgpu refuses to create buffers, textures and query
+/// sets, and the engine's own backend buffers and textures, from the value of [`MEMORY_BUDGET_ENV_VAR`]: a whole number from 1 to
 /// 100, or nothing. Another value is ignored, with a warning.
 fn memory_budget(value: Option<&str>) -> Option<u8> {
     let value = value?;
@@ -879,20 +902,6 @@ fn instance_flags() -> wgpu::InstanceFlags {
         flags |= wgpu::InstanceFlags::DEBUG;
     }
     flags.with_env()
-}
-
-/// A device of wgpu's, then one of the engine's own backend, where it draws: what is the same on both is
-/// tested on both.
-#[cfg(test)]
-pub(crate) fn both_ways() -> Vec<Gpu> {
-    let mut ways = vec![Gpu::new()];
-    if cfg!(not(windows)) {
-        ways.push(Gpu::new_with_own_backend());
-    }
-    let opened = ways.into_iter().map(|gpu| {
-        gpu.expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
-    });
-    opened.collect()
 }
 
 #[cfg(test)]
@@ -986,7 +995,8 @@ mod tests {
     /// Prints the limits of the device, which CI's log shows for the drivers it runs on.
     #[test]
     fn the_device_opens_above_the_floor_and_prints_its_limits() {
-        let gpu = Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists them");
+        let gpu = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists them");
         let limits = gpu.device().limits();
         assert!(floor().check_limits(&limits), "{limits:#?}");
         eprintln!("the limits of {}: {limits:#?}", gpu.adapter_name);
@@ -1042,9 +1052,13 @@ mod tests {
             .expect("the GPU has memory for it");
         assert!(gpu.check().is_ok());
 
-        gpu.device().destroy();
-        // wgpu reports a destroyed device when it is next polled and its queue is empty.
-        let _ = gpu.device().poll(wgpu::PollType::wait_indefinitely());
+        if gpu.backend() == GpuBackend::Wgpu {
+            gpu.device().destroy();
+            // wgpu reports a destroyed device when it is next polled and its queue is empty.
+            let _ = gpu.device().poll(wgpu::PollType::wait_indefinitely());
+        } else {
+            gpu.lose();
+        }
         assert!(
             matches!(gpu.check(), Err(GfxError::DeviceLost { .. })),
             "the loss is reported"
@@ -1102,7 +1116,7 @@ mod tests {
             ("a wait", |gpu, _| gpu.wait_idle()),
         ];
         for (what, call) in calls {
-            let gpu = Gpu::new()
+            let gpu = Gpu::new_by(GpuBackend::Wgpu)
                 .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
             let target = gpu
                 .create_render_target("before", 4, 4, TextureFormat::Rgba8UnormSrgb)
@@ -1120,8 +1134,8 @@ mod tests {
 
     #[test]
     fn a_device_lost_on_hardware_is_not_replaced_by_one_that_renders_on_the_cpu() {
-        let mut lost =
-            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        let mut lost = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         let cpu_only = lost.software;
         lost.lose();
         // As if the lost device had rendered on a GPU, whatever this machine's adapter is.
@@ -1151,8 +1165,8 @@ mod tests {
 
     #[test]
     fn a_device_lost_while_creating_is_reported() {
-        let gpu =
-            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        let gpu = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         // On Vulkan, a driver that fails to create a pipeline makes wgpu lose the device without an
         // error that a scope catches; destroying the device does the same.
         let result = gpu.catch_errors(|| {
@@ -1183,10 +1197,10 @@ mod tests {
         gpu.create_render_target("filler", 8192, 8192, TextureFormat::Rgba16Float)
     }
 
-    /// The GPU of a child, or `None`, once it has printed `no device`, when the budget is too small
-    /// for the device to open.
-    fn child_gpu() -> Option<Gpu> {
-        match Gpu::new() {
+    /// The GPU of a child, that `opened` gives, or `None`, once it has printed `no device`, when the
+    /// budget is too small for the device to open.
+    fn child_gpu(opened: Result<Gpu, GfxError>) -> Option<Gpu> {
+        match opened {
             Ok(gpu) => Some(gpu),
             Err(GfxError::RequestDevice(_)) => {
                 println!("no device");
@@ -1208,7 +1222,9 @@ mod tests {
             assert!(stdout.contains("the device goes on"), "{stdout}");
             return;
         };
-        let Some(gpu) = child_gpu() else { return };
+        let Some(gpu) = child_gpu(Gpu::new()) else {
+            return;
+        };
         let mut fillers = Vec::new();
         let error = loop {
             if fillers.len() == FILLERS {
@@ -1261,7 +1277,9 @@ mod tests {
             assert!(stdout.contains("given up"), "{stdout}");
             return;
         };
-        let Some(gpu) = child_gpu() else { return };
+        let Some(gpu) = child_gpu(Gpu::new_by(GpuBackend::Wgpu)) else {
+            return;
+        };
         // A texture that a library built on wgpu creates itself, outside the engine's scopes.
         let mut textures = Vec::new();
         while gpu.check().is_ok() {

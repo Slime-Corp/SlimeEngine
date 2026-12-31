@@ -157,6 +157,7 @@ failing! {
     vkCreateImage: PFN_vkCreateImage(device: vk::Device, info: *const vk::ImageCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Image);
     vkBindImageMemory: PFN_vkBindImageMemory(device: vk::Device, image: vk::Image, memory: vk::DeviceMemory, offset: vk::DeviceSize);
     vkCreateImageView: PFN_vkCreateImageView(device: vk::Device, info: *const vk::ImageViewCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::ImageView);
+    vkCreateSampler: PFN_vkCreateSampler(device: vk::Device, info: *const vk::SamplerCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Sampler);
     vkCreateDescriptorSetLayout: PFN_vkCreateDescriptorSetLayout(device: vk::Device, info: *const vk::DescriptorSetLayoutCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::DescriptorSetLayout);
     vkCreateDescriptorPool: PFN_vkCreateDescriptorPool(device: vk::Device, info: *const vk::DescriptorPoolCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::DescriptorPool);
     vkAllocateDescriptorSets: PFN_vkAllocateDescriptorSets(device: vk::Device, info: *const vk::DescriptorSetAllocateInfo<'_>, made: *mut vk::DescriptorSet);
@@ -218,7 +219,7 @@ fn validates() -> bool {
 
 /// Whether the errors may be made here: never on a graphics card, which they might hang.
 fn on_the_processor() -> bool {
-    let opened = Device::open(Arc::default()).expect("a driver of Vulkan 1.3 must be there");
+    let opened = Device::open(Arc::default(), None).expect("a driver of Vulkan 1.3 must be there");
     if !opened.software {
         eprintln!("skipped: no error is made on a graphics card");
     }
@@ -248,15 +249,16 @@ fn open() -> Result<Gpu, GfxError> {
     // SAFETY: each address is that of a function of the type that its name has, or null.
     instance.raw = unsafe { ash::Instance::load_with(by_name, handle) };
     let loss = Arc::new(OnceLock::new());
-    let opened = Device::open_by(instance, Arc::clone(&loss))?;
+    let opened = Device::open_by(instance, Arc::clone(&loss), None)?;
     Ok(Gpu::by_own_backend(opened, loss))
 }
 
-/// Reads a texture, blocks that are zeros, and a storage buffer.
+/// Reads a texture through a sampler, blocks that are zeros, and a storage buffer.
 const SUM: &str = "
 @group(0) @binding(0) var colors: texture_2d<f32>;
 @group(0) @binding(1) var blocks: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> values: array<vec4<f32>>;
+@group(0) @binding(3) var nearest: sampler;
 
 @vertex
 fn vs(@location(0) at: vec2<f32>) -> @builtin(position) vec4<f32> {
@@ -266,7 +268,8 @@ fn vs(@location(0) at: vec2<f32>) -> @builtin(position) vec4<f32> {
 @fragment
 fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let texel = vec2<i32>(at.xy);
-    return textureLoad(colors, texel, 0) + textureLoad(blocks, texel, 0) + values[0];
+    let color = textureSampleLevel(colors, nearest, (vec2<f32>(texel) + 0.5) / 2.0, 0.0);
+    return color + textureLoad(blocks, texel, 0) + values[0];
 }
 ";
 
@@ -279,13 +282,11 @@ const DRAWN: [u8; 16] = [
 ];
 
 /// Every kind of thing that the backend does: makes objects of each kind, some of them large, writes them,
-/// draws, times, waits, and reads back. Gives [`DRAWN`], twice.
+/// draws into several samples and resolves them, blended, times, waits, and reads back. Gives [`DRAWN`],
+/// twice.
 fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
     static PACKAGE: OnceLock<slime_shader::ShaderPackage> = OnceLock::new();
-    let package = PACKAGE.get_or_init(|| {
-        let read = Wgsl::read(SUM).expect("the shader compiles");
-        read.for_vulkan().expect("the shader compiles for Vulkan")
-    });
+    let package = PACKAGE.get_or_init(|| super::package(SUM).expect("the shader compiles"));
     let shader = gpu.create_shader_module("sum", package)?;
     let entry = |binding, ty| BindGroupLayoutEntry {
         binding,
@@ -298,6 +299,7 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
             entry(0, BindingType::Texture),
             entry(1, BindingType::Texture),
             entry(2, BindingType::StorageBuffer { size: 16 }),
+            entry(3, BindingType::Sampler),
         ],
     )?;
     let format = TextureFormat::Rgba8Unorm;
@@ -316,12 +318,12 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
         fragment: Some(FragmentState {
             entry_point: "fs",
             target_format: Some(format),
-            blend: None,
+            blend: Some(Blend::Alpha),
         }),
         bind_group_layouts: &[&layout],
         depth: None,
         cull: CullMode::None,
-        multisampled: false,
+        multisampled: true,
     })?;
     // More than a megabyte, which goes by a way of its own.
     let mut corners = bytes(&[-1.0, -1.0, 3.0, -1.0, -1.0, 3.0]);
@@ -340,10 +342,17 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
         |size| gpu.create_staging("blocks", size),
     )?;
     gpu.zero_texture("blocks", &blocks)?;
+    let nearest = SamplerDescriptor {
+        mag_filter: Filter::Nearest,
+        min_filter: Filter::Nearest,
+        ..SamplerDescriptor::default()
+    };
+    let nearest = gpu.create_sampler("nearest", &nearest)?;
     let held = [
         BindingResource::Texture(&colors),
         BindingResource::Texture(&blocks),
         BindingResource::StorageBuffer(&green),
+        BindingResource::Sampler(&nearest),
     ];
     let mut binding = 0..;
     let held = held.map(|resource| BindGroupEntry {
@@ -356,9 +365,10 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
     let mut read = Vec::new();
     for _ in 0..2 {
         let into = gpu.create_render_target("into", 2, 2, format)?;
+        let samples = gpu.create_multisampled_render_target("samples", 2, 2, format)?;
         gpu.submit("sum", |commands| {
             commands.render_depth(&DepthPassDescriptor::new(&depth), |_| {});
-            let targets = [ColorTarget::cleared(&into, LinearColor::BLACK)];
+            let targets = [ColorTarget::cleared(&samples, LinearColor::BLACK).resolved_into(&into)];
             let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
             commands.render(&pass, |pass| {
                 pass.set_pipeline(&pipeline);

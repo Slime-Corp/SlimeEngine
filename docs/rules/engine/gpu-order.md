@@ -31,15 +31,15 @@ The engine's own Vulkan holds to it for [what it draws](../../plan/n.md#the-step
 - **A buffer and an image never share a block:** some cards ask up to 64 KiB between the two, and Direct3D 12 forbids it on others.
 - **When memory lacks,** the writes that wait are submitted, the GPU waited for, what is over, the memory that no write uses and the empty blocks given back, then the creation tried once more.
 - **Memory reads as zeros until written,** reused memory included. A texture whose data is on its way holds zeros, which go before its copies, whatever the submission that brings these. Vulkan clears no image of compressed blocks: those are copied from a megabyte of zeros, made with the first of them.
-- **The engine counts the memory in use by itself,** what its objects take without what the blocks have free. Refused: `VK_EXT_memory_budget`, which counts whole blocks, and which wgpu leaves aside on RADV, AMD's driver on Linux, for a fault of it (Mesa's issue 15725).
+- **The engine counts the memory in use by itself,** what its objects take without what the blocks have free. Refused: `VK_EXT_memory_budget`, which counts whole blocks, and which wgpu leaves aside on RADV, AMD's driver on Linux, for a fault of it (Mesa's issue 15725). `SLIME_GPU_MEMORY_BUDGET` is then a share of the size of each *heap*, the memory that several kinds share, on every driver.
 - **Vulkan's classic descriptor sets,** from pools of 64, one more made when none has room. A group keeps what it holds alive, and a pipeline its layouts.
 - **A group set in a pass is bound at the next draw,** and again after a pipeline whose layouts let it go, so that it stays set as in wgpu.
+- **One sampler for each distinct description,** kept until the device closes: there are a few tens, where a driver may allow 4,000 in all. Its name in captures is its description.
 - **Contents of more than 1 MiB given to a new buffer** are copied outside of the locks, which other threads would wait for.
 - **One queue.** A number is a type of its own, to which Stage 9c adds the queue's name.
 
 ## Not built yet
 
-- **One sampler for each distinct description,** at N7.
 - **`VK_EXT_descriptor_heap`,** of 2026, is weighed again at Stage 9a, in place of the sets.
 - **In Direct3D 12, one heap, a range for each group,** freed by the submission's number: a heap holds 2,048 samplers. One that is full makes the creation fail with an error, as memory does.
 
