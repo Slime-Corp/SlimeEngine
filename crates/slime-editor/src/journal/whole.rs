@@ -204,12 +204,13 @@ fn sealed_of<'t>(world: &World, bytes: &'t [u8]) -> Result<UpTo<'t>, EditError> 
 /// What `bytes`, a journal of the version `version`, before entries were sealed, holds whole.
 fn unsealed_of<'t>(world: &World, bytes: &'t [u8], version: u64) -> Result<UpTo<'t>, EditError> {
     let text = readable(bytes);
-    // Zeros after an entry say nothing of it, nor does the first byte of the line that names another.
+    // Zeros after an entry whose last line is ended say nothing of it, nor does the first byte of the
+    // line that names another.
     let zeros = bytes.iter().rev().take_while(|&&byte| byte == 0).count();
-    let before = match (zeros, text.strip_suffix("\n#")) {
-        (1.., _) => Some(bytes.len() - zeros),
-        (_, Some(before)) => Some(before.len() + 1),
-        _ => None,
+    let written = &bytes[..bytes.len() - zeros];
+    let before = match text.strip_suffix("\n#") {
+        Some(before) => Some(before.len() + 1),
+        None => (zeros > 0 && written.ends_with(b"\n")).then_some(written.len()),
     };
     if let Some(end) = before {
         let before = unsealed_of(world, &bytes[..end], version)?;

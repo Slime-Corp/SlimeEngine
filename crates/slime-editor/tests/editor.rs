@@ -1199,6 +1199,8 @@ fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
         (format!("{two}# comman"), Some(1), true, "cut"),
         // Zeros after a whole step.
         (format!("{two}{}", "\0".repeat(300)), Some(2), true, "cut"),
+        // Zeros from the end of its last line on.
+        (format!("{}\0\0", two.trim_end()), Some(1), true, "cut"),
         // Whole, and refused by the world: no crash explains it.
         (refused.to_owned(), None, false, ""),
         (gone, None, false, ""),
