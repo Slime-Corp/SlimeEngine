@@ -20,8 +20,8 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
   of its `Gpu`, the loads included, whatever their state. The run releases its own, opens the new device and makes the
   window's surface again. `Presentation::gpu_restored` then makes the objects again.
   ([ADR-0075](../../adr/0075-recovering-from-a-lost-gpu-device.md))
-- **Nothing holds the lost device when the new one opens:** Direct3D 12 would not open it on the same GPU. It opens through
-  the same wgpu instance, which then refuses an object of the lost device instead of taking it for a new one.
+- **Nothing holds the lost device when the new one opens:** Direct3D 12 would not open it on the same GPU. By wgpu,
+  it opens through the same instance, which then refuses an object of the lost device instead of taking it for a new one.
   ([ADR-0075](../../adr/0075-recovering-from-a-lost-gpu-device.md))
 - **Two losses have no new device:** memory that ran out where no caller could be told, and the loss of a GPU when only the
   CPU is left to draw. The run stops with `GfxError::CannotRestore`.
@@ -96,5 +96,6 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
 
 - [Assets asked for, loaded, copied and dropped](loading.md): what a game's assets become on the new device
 - [The run: how it starts, stops and fails](main-loop.md): which error it returns when it has several
+- [What the engine's own backends do with a window and a loss](gpu-windows.md)
 - [How the engine reaches the GPU](gpu-layer.md): wgpu's other errors, and the door through which uwui is drawn
 - [The engine's stages](stages.md): a game suspended, or without its surface, as a normal state from Stage 7

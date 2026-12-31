@@ -10,14 +10,14 @@ has come. A *descriptor* tells a shader where a resource is. *WARP* and *lavapip
 ## Vulkan, beside wgpu
 
 - **Two ways live side by side,** until Vulkan takes wgpu's place on Linux at N10: a `Gpu` is wgpu's or the engine's own for as long as it lives, and so is each object that it creates, a `Backed`. The checks of misuse are shared, before either. The environment variable `SLIME_GPU_BACKEND`, at `own`, has `Gpu::new`
-  open the engine's own, and what it does not do yet panics; a window stays wgpu's until N8, and the log says it. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
-- **Each suite runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`, with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does, and says why. On lavapipe the whole renderer draws the examples' yard alike to the bit: `examples/tests/world.rs`.
+  open the engine's own, and what it does not do yet, uwui, panics. [Its windows and its losses](gpu-windows.md) have a page. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
+- **Each suite runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`, and in `windowed` by both, with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does, and says why. On lavapipe the whole renderer draws the examples' yard alike to the bit: `examples/tests/world.rs`.
 - **All that the engine needs of a card is asked as the device opens,** or `GfxError::Lacks` names what is missing: Vulkan 1.3, `VK_EXT_robustness2` with `robustBufferAccess2` and `robustImageAccess2`, always on, and 32-bit depths read through a filter, as shadows are.
 - **`SLIME_GPU_VALIDATION=1` turns on Khronos's validation layers,** with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen. At their first message the program panics, and the test fails; `scripts/check.sh` sets it for all. `a_barrier_left_out_is_seen` makes such a fault on purpose.
 - **Each call that may fail, once the instance is open, is made to fail in turn,** on the test's own thread, by `crates/slime-gfx/src/native/vulkan/tests/failures.rs`: once for lack of memory, once with the device lost, then for lack of memory from that call on. An error is told, or the work is right; nothing hangs, leaks or is destroyed in use. Programs carry nothing of it: the tests take the
   place of the driver's functions as Vulkan finds them, by name. A call that they do not know ends them with its name: it is added to their list. On lavapipe alone, since a graphics card might hang.
 - **A driver's fault that wgpu avoids is copied with its origin,** beside the code that avoids it, with a test where one can show it: `crates/slime-gfx/src/native/vulkan/adapter.rs` holds those of the limits.
-- **Every object and each group of commands has its name in captures,** in each build.
+- **Every object and each group of commands has its name in captures.**
 
 ## Not built yet
 
@@ -65,4 +65,4 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 - [How the engine reaches the GPU](gpu-layer.md): what holds today
 - [In which order the GPU works, and in what memory](gpu-order.md)
-- [What `slime-gfx` gives](gpu-resources.md), [the loss of the GPU](gpu-loss.md)
+- [What `slime-gfx` gives](gpu-resources.md), [the loss of the GPU](gpu-loss.md), [windows](gpu-windows.md)

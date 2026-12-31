@@ -5,8 +5,8 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    ColorTarget, CullMode, FragmentState, GfxError, Gpu, GpuBackend, Image, LossKind,
-    RenderPassDescriptor, RenderPipelineDescriptor, RenderTarget, TextureFormat,
+    ColorTarget, CullMode, FragmentState, GfxError, Gpu, Image, LossKind, RenderPassDescriptor,
+    RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
 use slime_shader_compiler::package;
 
@@ -26,10 +26,8 @@ fn fs_main() -> @location(0) vec4<f32> {
 
 const SIZE: u32 = 8;
 
-/// By wgpu: the engine's own backend puts no device back yet (`docs/plan/n.md`, N8).
 fn gpu() -> Gpu {
-    Gpu::new_by(GpuBackend::Wgpu)
-        .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
 }
 
 /// A target of `gpu`.

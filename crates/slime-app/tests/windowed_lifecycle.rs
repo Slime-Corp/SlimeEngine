@@ -57,7 +57,7 @@ mod linux {
         SimulationContext, StepContext,
     };
     use slime_color::LinearColor;
-    use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget, TextureFormat};
+    use slime_gfx::{ColorTarget, GpuBackend, RenderPassDescriptor, RenderTarget, TextureFormat};
     use slime_platform::{Event, KeyCode, PlatformError, WindowConfig};
     use slime_world::World;
 
@@ -346,7 +346,10 @@ mod linux {
                         .err();
                 }
                 gpu.render(&pass, |_pass| {});
-                if self.scenario == "lost-unrecorded" && index == STOP_FRAME {
+                // The engine's own backend records a loss in the call that meets it: the image is
+                // presented there as any other, and the loss comes at the next frame's extraction.
+                let by_wgpu = gpu.backend() == GpuBackend::Wgpu;
+                if self.scenario == "lost-unrecorded" && index == STOP_FRAME && by_wgpu {
                     // As a driver reset comes: wgpu holds the device invalid before it tells the
                     // engine, here at the next frame's extraction, so that the engine presents the
                     // image to a device it does not know is lost: a clone of the device taken
@@ -548,8 +551,10 @@ mod linux {
                 command.env(slime_app::LOG_ENV_VAR, "warn");
             }
             if scenario == "no-gpu" {
-                // A graphics API this build does not have: no adapter at all, whatever the drivers.
+                // A graphics API that wgpu does not have in this build, and no driver of Vulkan for the
+                // engine's own backend: no adapter at all, whatever the drivers.
                 command.env("WGPU_BACKEND", "gl");
+                command.env("VK_DRIVER_FILES", "/nonexistent");
             }
             let output = if RESCALED_SCENARIOS.contains(&scenario) {
                 run_rescaled(&mut command, scenario)

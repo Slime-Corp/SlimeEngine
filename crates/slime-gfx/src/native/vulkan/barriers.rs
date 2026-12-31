@@ -42,14 +42,22 @@ fn meaning(access: Access) -> (vk::PipelineStageFlags2, vk::AccessFlags2, vk::Im
             To::TRANSFER_READ,
             Layout::TRANSFER_SRC_OPTIMAL,
         ),
+        // No memory is reached: what drew the image is made visible by the semaphore that the window waits
+        // for, and what comes from the window waits, at this stage, for the one that it signals (`send`).
+        Access::Shown => (
+            Stage::COLOR_ATTACHMENT_OUTPUT,
+            To::NONE,
+            Layout::PRESENT_SRC_KHR,
+        ),
     }
 }
 
 /// The barrier of an image.
 fn of_image(barrier: &Barrier<Image>) -> vk::ImageMemoryBarrier2<'static> {
     // An image never used waits for nothing: what had its memory before is destroyed, so that the GPU had
-    // finished with it.
-    let (before, written, old) = barrier.before.map_or(
+    // finished with it. One just lent by a window waits for the window, whatever it held.
+    let lent = barrier.image.is_lent().then_some(Access::Shown);
+    let (before, written, old) = barrier.before.or(lent).map_or(
         (
             vk::PipelineStageFlags2::NONE,
             vk::AccessFlags2::NONE,

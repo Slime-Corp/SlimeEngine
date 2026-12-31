@@ -46,7 +46,7 @@ pub enum GfxError {
     /// The window offers no sRGB format that the engine supports.
     #[error("the window offers no sRGB format that the engine supports (it offers {offered})")]
     SurfaceFormat {
-        /// The formats the window offers, as wgpu names them.
+        /// The formats the window offers, as the graphics API or wgpu names them.
         offered: String,
     },
     /// The window's images cannot be drawn into without their sRGB encoding, through which the

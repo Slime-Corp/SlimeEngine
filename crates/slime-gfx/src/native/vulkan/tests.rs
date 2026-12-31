@@ -2,8 +2,9 @@
 //! `SLIME_GPU_VALIDATION=1` turns them on, as `scripts/check.sh` does: a fault then fails the test that
 //! makes it.
 
-mod failures;
+pub(super) mod failures;
 mod textures;
+mod windows;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

@@ -9,7 +9,7 @@
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
 # cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
 # `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
-# nothing else builds (ADR-0247), `... scripts/check.sh vulkan`, the tests that draw without a window nor
+# nothing else builds (ADR-0247), `... scripts/check.sh vulkan`, the tests that draw without a compositor nor
 # uwui, by the engine's own Vulkan (docs/plan/n.md), and `... scripts/check.sh miri`, the `unsafe` code of
 # the crates that Miri can run, in a shell of its own, which the script enters. Without an argument, it
 # runs the seven parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
@@ -685,6 +685,34 @@ if runs windowed; then
         SLIME_APP_TEST_RESCALED=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo test --locked -p slime-app --test windowed_lifecycle ||
         { cat "$runtime/yuna_floating.log"; exit 1; }
+
+    step "Those that draw no interface of uwui's, by the engine's own Vulkan (docs/rules/engine/gpu-windows.md)"
+    # Those left out wait for uwui on the engine's own device (N9, docs/plan/n.md): the scene example, which
+    # writes a text; `hidden` and `asked` of windowed_channel, which show the person's prompt; and all that has
+    # no line here. A message of the validation layers ends the program.
+    # by_own <yuna> <command...>: runs the command in the Yuna that start_yuna started under this name.
+    by_own() {
+        local yuna=$1
+        shift
+        env -u DISPLAY -u YUNA_SOCKET XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="${!yuna}" \
+            VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1 \
+            timeout -k 10 120 "$@" ||
+            { cat "$runtime/$yuna.log"; exit 1; }
+    }
+    by_own yuna_check cargo run --locked --example window -- --frames 120
+    by_own yuna_check cargo test --locked -p slime-app --test window_frames
+    by_own yuna_check cargo run --locked --example world -- --assets "$cooked/first" --frames 60
+    by_own yuna_check cargo run --locked --example world -- --assets "$cooked/first" --frames 20 --lose-device-at 1 2>&1 |
+        tee "$runtime/lost_own.log"
+    grep -q "ring_lowest=0" "$runtime/lost_own.log" ||
+        { echo "game time did not go on after the lost GPU device"; exit 1; }
+    by_own yuna_check cargo run --locked --example overlook -- "$cooked/first" 60
+    by_own yuna_check cargo test --locked -p slime-app --features development --test windowed_channel -- \
+        closed at-rest surface-lost drawn-interface
+    by_own yuna_fast cargo test --locked -p slime-app --test windowed_lifecycle
+    by_own yuna_floating env SLIME_APP_TEST_RESCALED=1 cargo test --locked -p slime-app --test windowed_lifecycle
+    by_own yuna_input env SLIME_COMPOSITOR_INPUT="$runtime/input" \
+        cargo test --locked -p slime-app --test windowed_lifecycle
 fi
 
 if runs game; then
@@ -925,8 +953,15 @@ if runs vulkan; then
         SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1
     )
 
-    step "What the engine draws without a window, by its own Vulkan on lavapipe (docs/rules/engine/gpu-backends.md)"
+    step "What the engine draws without a compositor, by its own Vulkan on lavapipe (docs/rules/engine/gpu-backends.md)"
     "${by_vulkan[@]}" cargo test --locked -p slime-gfx -p slime-render -p slime-world-render -p slime-presentation
+
+    step "A thousand losses of the device in a row, which leave nothing behind (docs/rules/engine/gpu-windows.md)"
+    # Alone in its process, whose memory, threads and files it counts.
+    "${by_vulkan[@]}" cargo test --locked -p slime-gfx --lib -- --ignored --exact --nocapture \
+        native::vulkan::tests::windows::a_thousand_losses_leave_nothing 2>&1 | tee target/losses.log
+    # Under another name, no test would run, and none fail.
+    grep -q "1 passed" target/losses.log || { echo "the test of a thousand losses did not run"; exit 1; }
 
     step "The images of the examples and the editor's view, by the engine's own Vulkan on lavapipe"
     "${by_vulkan[@]}" cargo test --locked -p slime-examples --test gltf --test offscreen --test scene --test world

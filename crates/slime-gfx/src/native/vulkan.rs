@@ -11,6 +11,7 @@ mod barriers;
 mod commands;
 mod descriptors;
 mod device;
+mod fault;
 mod images;
 mod instance;
 mod memory;
@@ -18,6 +19,7 @@ mod pipeline;
 mod readback;
 mod samplers;
 mod timer;
+mod window;
 
 #[cfg(all(test, not(windows)))]
 mod tests;
@@ -28,16 +30,18 @@ use ash::vk;
 
 use super::Handles;
 use super::memory::Allocation;
+use super::states::{Access, Use};
 use crate::render_target::{MULTISAMPLE_COUNT, TextureFormat};
 
 pub(crate) use commands::{Color, Commands, Drawn, Pass};
 pub(crate) use descriptors::{Group, GroupLayout, Resource};
-pub(crate) use device::{Device, Opened};
+pub(crate) use device::{Device, Opened, Opening};
 pub(crate) use memory::Staging;
 pub(crate) use pipeline::{Pipeline, Shader};
 pub(crate) use readback::Reading;
 pub(crate) use samplers::{Sampler, Sampling};
 pub(crate) use timer::{Pair, Queries};
+pub(crate) use window::{Frame, Window};
 
 pub(crate) use super::submissions::{Lost, Number};
 
@@ -66,6 +70,25 @@ pub(crate) struct Image {
     layers: u32,
     /// Whether each pixel has [`MULTISAMPLE_COUNT`] samples, or one.
     multisampled: bool,
+    /// The number of the loan by which it is a window's, for a frame: 0 for the engine's own images. A window
+    /// lends the same image again and again, and each loan is another image.
+    loan: u64,
+}
+
+impl Image {
+    /// Whether it is a window's.
+    fn is_lent(&self) -> bool {
+        self.loan != 0
+    }
+
+    /// Its use by the window that shows it, which is that of what it holds.
+    fn shown(self) -> Use<Self> {
+        Use {
+            image: self,
+            access: Access::Shown,
+            replaces: false,
+        }
+    }
 }
 
 /// One level of one image, of nothing yet.
@@ -80,6 +103,7 @@ impl Default for Image {
             levels: 1,
             layers: 1,
             multisampled: false,
+            loan: 0,
         }
     }
 }
@@ -144,10 +168,22 @@ pub(crate) struct Buffer {
 #[derive(Debug)]
 pub(crate) struct Target {
     pub(crate) image: Image,
-    _held: Held,
+    /// Whether it can be copied: a window's image may not be.
+    pub(crate) is_copied: bool,
+    /// None for the image of a window, which takes it back.
+    _held: Option<Held>,
 }
 
 impl Target {
+    /// Whether shaders read it, which they do not the image of a window.
+    pub(crate) fn is_sampled(&self) -> bool {
+        !self.image.is_lent()
+    }
+
+    pub(crate) fn size(&self) -> (u32, u32) {
+        (self.image.width, self.image.height)
+    }
+
     pub(crate) fn is_multisampled(&self) -> bool {
         self.image.multisampled
     }

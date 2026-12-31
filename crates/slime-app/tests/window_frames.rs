@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    ColorTarget, Gpu, PresentMode, RenderPassDescriptor, RenderTarget, Surface, SurfaceFrame,
-    TextureFormat,
+    ColorTarget, Gpu, GpuBackend, PresentMode, RenderPassDescriptor, RenderTarget, Surface,
+    SurfaceFrame, TextureFormat,
 };
 use slime_platform::{Event, EventHandler, LoopControl, Window, WindowConfig, run_event_loop};
 
@@ -70,6 +70,12 @@ fn frames_kept_beyond_their_time(window: &Window) {
             PresentMode::Mailbox,
         )
         .expect("a GPU that draws into the window");
+        let own = std::env::var("SLIME_GPU_BACKEND").is_ok_and(|asked| asked == "own");
+        assert_eq!(
+            gpu.backend() == GpuBackend::Own,
+            own,
+            "what was asked draws"
+        );
         show(&gpu, &mut surface);
         (gpu, surface)
     };

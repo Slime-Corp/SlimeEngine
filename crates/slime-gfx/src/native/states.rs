@@ -15,6 +15,9 @@ pub(crate) enum Access {
     Read,
     CopiedInto,
     CopiedFrom,
+    /// Its window shows it. Each submission leaves an image of a window so, since nothing says which is the
+    /// last of a frame.
+    Shown,
 }
 
 impl Access {

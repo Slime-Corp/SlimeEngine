@@ -37,9 +37,9 @@ them back, and draws into a window:
   waiting for the GPU (`Gpu::read_render_target_later`, `Readback`), as picking does
   (`docs/adr/0130-picking.md`).
 
-- It draws all that it draws without a window by the engine's own Vulkan too, when the environment variable
-  `SLIME_GPU_BACKEND` is `own` ([the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)):
-  not into a window yet, nor for the door, and it puts no device back after a loss.
+- It does all this by the engine's own Vulkan too, when the environment variable `SLIME_GPU_BACKEND` is `own`
+  ([the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)), into
+  [windows](../../docs/rules/engine/gpu-windows.md) and after a loss as well: all but the door, by which uwui draws.
 
 Not there yet: array textures.
 
