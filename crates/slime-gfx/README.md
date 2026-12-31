@@ -133,7 +133,8 @@ fn main() -> Result<(), GfxError> {
   device, so that threads create GPU objects through it (ADR-0073). Each device that opens has an
   identity of its own, which every object that it creates carries: an object used with another
   `Gpu` than its own, or than its clones, panics, where wgpu would act on the other device's object
-  of the same number (ADR-0157). `Gpu::can_sample_bc` says whether it samples block-compressed
+  of the same number (ADR-0157). Any other use that the driver could not take panics too, at the call
+  that is wrong: `tests/misuses.rs` lists them, each with its test. `Gpu::can_sample_bc` says whether it samples block-compressed
   textures.
 - Every method that creates a GPU object returns a `Result`: a buffer, texture or timer that the
   GPU's memory cannot hold is `GfxError::OutOfMemory`, so that a game can free memory or ask for

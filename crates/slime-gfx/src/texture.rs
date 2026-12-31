@@ -4,7 +4,7 @@ use slime_color::{linear_to_srgb8, srgb8_to_linear};
 use std::borrow::Cow;
 
 use crate::error::GfxError;
-use crate::gpu::{Gpu, LARGEST_STAGING, submit};
+use crate::gpu::{Gpu, LARGEST_STAGING};
 use crate::render_target::TextureFormat;
 use crate::upload::{Staged, StagedCopy};
 
@@ -30,6 +30,8 @@ pub struct Texture {
     width: u32,
     height: u32,
     format: TextureFormat,
+    /// Whether it is a cube of six faces, rather than one image.
+    pub(crate) cube: bool,
     /// The bytes of its levels.
     bytes: u64,
 }
@@ -99,6 +101,7 @@ impl Gpu {
             "texture `{label}`: {format:?} textures take levels given by the caller \
              (Gpu::create_texture_with_levels)"
         );
+        self.check_image_size("texture", label, width, height);
         let expected = width as usize * height as usize * 4;
         assert!(
             pixels.len() == expected,
@@ -237,7 +240,7 @@ impl Gpu {
                 copy.record(&mut encoder, &staged.buffer);
             }
         }
-        submit(self, [encoder.finish()]);
+        self.queue.submit([encoder.finish()], &[]);
         // Memory that runs out while the levels are uploaded loses the device.
         self.check()?;
         Ok(texture)
@@ -265,10 +268,7 @@ impl Gpu {
         largest: u64,
         mut staging: impl FnMut(u64) -> Result<wgpu::Buffer, GfxError>,
     ) -> Result<(Texture, Vec<Staged>), GfxError> {
-        assert!(
-            width > 0 && height > 0,
-            "texture `{label}` is {width}x{height}: a texture has at least one pixel"
-        );
+        self.check_image_size("texture", label, width, height);
         assert!(
             !format.is_integer(),
             "texture `{label}`: {format:?} holds integers, which only render targets take"
@@ -292,9 +292,9 @@ impl Gpu {
         for (index, bytes) in levels.iter().enumerate() {
             let (level_width, level_height) = level_size(index);
             let (row, rows) = format.rows(level_width, level_height);
-            let expected = (row * rows * layers) as usize;
+            let expected = u64::from(row) * u64::from(rows) * u64::from(layers);
             assert!(
-                bytes.len() == expected,
+                bytes.len() as u64 == expected,
                 "level {index} of texture `{label}` is {level_width}x{level_height}x{layers} and \
                  needs {expected} bytes, but {} were given",
                 bytes.len()
@@ -387,6 +387,7 @@ impl Gpu {
             width,
             height,
             format,
+            cube: layers == 6,
             bytes: levels.iter().map(|level| level.len() as u64).sum(),
         };
         Ok((texture, staged))

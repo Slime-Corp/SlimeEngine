@@ -18,7 +18,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **The barriers come from what each pass declares,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back): a use is one entry of `PassUse`, a resource and an access. A new access, as a buffer that the GPU writes, is a new entry.
 - **What this lets in at Stage 9a without a new boundary:** compute, indirect draws, mesh shaders, several images drawn at once. **What it does not:** tables of all materials, memory that images share, and
   passes recorded on several threads each change a type, there.
-- **`slime-gfx` checks by itself each misuse that would reach the driver,** in every build, since its API is safe over `unsafe` code. Each has a test.
+- **`slime-gfx` checks by itself each misuse that would reach the driver,** which [holds since wgpu draws](gpu-resources.md#what-fails-and-how): its API is safe over `unsafe` code.
 
 ### Vulkan, Direct3D 12, shaders
 
@@ -32,8 +32,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 ### Order and lifetimes
 
-- **One lock, held by one thread at a time,** covers the end of a submission: the state of each image resolved, its number taken, the commands sent; and the showing of a window's image. Vulkan forbids two threads on one queue, and
-  states must be resolved in the order of the submissions.
+- **The one lock of submissions,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back), covers besides the state of each image resolved and the submission's number taken: states must be resolved in the order of the submissions.
 - **Each recording keeps its own first and last uses;** at the submission, a short list of barriers goes before it. No caller writes a barrier.
 - **A write takes its place among the submissions,** under the same lock, and goes with the next one. The memory that carries it is free once that submission's number has passed, never by counting frames: loads and programs without a window have none.
 - **A write to a buffer in use waits for what reads it:** a barrier before the copy and one after. A copy of the buffer for each frame on its way replaces the first where it is measured faster.

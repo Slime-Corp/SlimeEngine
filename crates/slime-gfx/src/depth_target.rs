@@ -40,6 +40,8 @@ pub struct DepthTarget {
     pub(crate) label: String,
     width: u32,
     height: u32,
+    /// Whether it holds several samples per pixel.
+    pub(crate) multisampled: bool,
 }
 
 impl DepthTarget {
@@ -119,6 +121,7 @@ impl Gpu {
         sample_count: u32,
         usage: wgpu::TextureUsages,
     ) -> Result<DepthTarget, GfxError> {
+        self.check_image_size("depth target", label, width, height);
         let texture = self.create(label, || {
             self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
@@ -144,6 +147,7 @@ impl Gpu {
             label: label.to_owned(),
             width,
             height,
+            multisampled: sample_count > 1,
         })
     }
 }

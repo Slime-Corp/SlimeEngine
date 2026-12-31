@@ -14,7 +14,7 @@ pub struct UniformBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) buffer: wgpu::Buffer,
-    label: String,
+    pub(crate) label: String,
     /// The length of the contents given at creation, in bytes, which every write has.
     size: usize,
 }
@@ -52,6 +52,7 @@ impl Gpu {
             "uniform buffer `{label}` holds {} bytes; it needs at least 4, in multiples of 4",
             contents.len()
         );
+        self.check_buffer_size("uniform buffer", label, contents.len() as u64);
         let buffer = self.create(label, || {
             self.create_buffer_with(
                 label,

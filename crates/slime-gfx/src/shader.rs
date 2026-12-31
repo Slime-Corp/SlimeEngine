@@ -1,7 +1,10 @@
 //! Shader modules compiled from WGSL.
 
+use std::sync::Arc;
+
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::shader_interface::ShaderInterface;
 
 /// A compiled shader module, holding the entry points that pipelines use.
 ///
@@ -12,6 +15,8 @@ pub struct ShaderModule {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) module: wgpu::ShaderModule,
+    /// What its entry points ask of a pipeline.
+    pub(crate) interface: Arc<ShaderInterface>,
 }
 
 impl Gpu {
@@ -36,14 +41,19 @@ impl Gpu {
                     source: wgpu::ShaderSource::Wgsl(wgsl.into()),
                 })
         })?;
-        match error {
-            None => Ok(ShaderModule {
+        let interface = match error {
+            None => ShaderInterface::read(wgsl),
+            Some(error) => Err(error.to_string().trim_end().to_owned()),
+        };
+        match interface {
+            Ok(interface) => Ok(ShaderModule {
                 gpu: self.id,
                 module,
+                interface: Arc::new(interface),
             }),
-            Some(error) => Err(GfxError::Shader {
+            Err(message) => Err(GfxError::Shader {
                 label: label.to_owned(),
-                message: error.to_string().trim_end().to_owned(),
+                message,
             }),
         }
     }

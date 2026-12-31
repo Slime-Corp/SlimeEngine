@@ -2,13 +2,14 @@
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 use crate::error::GfxError;
 use crate::gpu::{Gpu, Loss, Lost, still_valid, within_error_scopes};
+use crate::queue::{Queue, TargetState};
 use crate::render_target::{RenderTarget, TextureFormat};
 
 /// What a window must provide to be drawn into: the `raw-window-handle` traits, and being usable
@@ -45,8 +46,8 @@ const MAX_LOSSES_IN_A_ROW: u32 = 3;
 const MOST_UNFINISHED: usize = 2;
 
 /// The usage of a window's images: the GPU draws into them, and they cannot be sampled
-/// (ADR-0033); a test of `bind_group.rs` relies on this very value. Where the window lets them be
-/// copied, they can be read back too ([`READ_BACK_USAGE`]).
+/// (ADR-0033); the stand-in of the tests, `window_image`, relies on this very value. Where the
+/// window lets them be copied, they can be read back too ([`READ_BACK_USAGE`]).
 pub(crate) const WINDOW_IMAGE_USAGE: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT;
 /// What a window's images can do besides, where the window offers it: be copied, which reads them
 /// back, for a capture of what a game shows (`docs/adr/0122-the-development-channel.md`).
@@ -78,11 +79,10 @@ pub struct Surface {
     /// Kept to create the surface again if it is lost.
     window: Arc<dyn WindowHandles>,
     device: wgpu::Device,
-    queue: wgpu::Queue,
+    /// The [`Gpu`]'s queue, and its lock, which a configuration takes.
+    queue: Queue,
     /// Why the device was lost, once it has been: the [`Gpu`]'s record.
     device_loss: Arc<OnceLock<Loss>>,
-    /// The [`Gpu`]'s lock on its submissions, which a configuration takes alone.
-    submissions: Arc<RwLock<()>>,
     config: wgpu::SurfaceConfiguration,
     /// The present mode asked for, which a surface created again for a new device asks for too.
     present_mode: PresentMode,
@@ -103,9 +103,9 @@ pub struct Surface {
     frame_outstanding: Arc<AtomicBool>,
     /// How many images presented the GPU has not finished drawing, as wgpu last told.
     unfinished: Arc<AtomicUsize>,
-    /// The texture of the last image acquired, which [`Surface::release_image`] destroys before
-    /// the window's swap chain is configured again or goes.
-    image: Option<wgpu::Texture>,
+    /// The last image acquired: its texture, which [`Surface::release_image`] destroys before the
+    /// window's swap chain is configured again or goes, and the state of its target.
+    image: Option<(wgpu::Texture, Arc<TargetState>)>,
 }
 
 impl Gpu {
@@ -264,7 +264,6 @@ impl Surface {
             device: gpu.device.clone(),
             queue: gpu.queue.clone(),
             device_loss: Arc::clone(&gpu.loss),
-            submissions: Arc::clone(&gpu.submissions),
             config,
             present_mode,
             format,
@@ -346,7 +345,7 @@ impl Surface {
         if finished() || self.device_loss.get().is_some() {
             return true;
         }
-        self.queue.submit([]);
+        self.queue.submit([], &[]);
         // A device lost before wgpu told it never finishes its work.
         finished() || !still_valid(&self.device)
     }
@@ -421,7 +420,7 @@ impl Surface {
             // wgpu keeps each write to a buffer or a texture, with a staging buffer of its own,
             // until a submission. A frame that draws gives it one, as does presenting an image
             // that nothing drew into; a frame without an image must give it one too.
-            self.queue.submit([]);
+            self.queue.submit([], &[]);
         }
         image
     }
@@ -488,7 +487,7 @@ impl Surface {
         self.losses_in_a_row = 0;
         let target = RenderTarget::new(self.gpu, texture.texture.clone(), label, self.format);
         self.frame_outstanding.store(true, Ordering::Relaxed);
-        self.image = Some(texture.texture.clone());
+        self.image = Some((texture.texture.clone(), Arc::clone(&target.state)));
         Some(SurfaceFrame {
             texture,
             target,
@@ -507,8 +506,8 @@ impl Surface {
     /// texture lets Direct3D 12 resize the swap chain's images, which it refuses while one is
     /// referred to.
     fn release_image(&mut self) {
-        if let Some(image) = self.image.take() {
-            image.destroy();
+        if let Some((texture, state)) = self.image.take() {
+            self.queue.release(&texture, &state);
         }
     }
 
@@ -526,14 +525,11 @@ impl Surface {
         // wgpu waits for the GPU to finish its work, then fails if work came meanwhile: no thread
         // submits until the surface is configured. The thread that owns the surface makes its own
         // submissions, and those of the frames, outside of this call.
-        let alone = self
-            .submissions
-            .write()
-            .unwrap_or_else(PoisonError::into_inner);
-        let ((), error) = within_error_scopes(&self.device, || {
-            self.surface.configure(&self.device, &self.config);
+        let ((), error) = self.queue.alone(|| {
+            within_error_scopes(&self.device, || {
+                self.surface.configure(&self.device, &self.config);
+            })
         });
-        drop(alone);
         if self.device_loss.get().is_some() {
             tracing::debug!("frame not drawn: the GPU device is lost");
             return false;
@@ -670,7 +666,7 @@ impl fmt::Debug for Surface {
 pub struct SurfaceFrame {
     texture: wgpu::SurfaceTexture,
     target: RenderTarget,
-    queue: wgpu::Queue,
+    queue: Queue,
     /// The surface's count of the images that the GPU has not finished.
     unfinished: Arc<AtomicUsize>,
     /// Tells the surface that the frame is gone, when it is presented or dropped.
@@ -690,11 +686,11 @@ impl Drop for Outstanding {
 }
 
 impl SurfaceFrame {
-    /// The target to draw into. It is valid until the frame is presented, and cannot be sampled
-    /// ([`Gpu::create_bind_group`] panics on it). It can be read back before it is presented
-    /// ([`Gpu::read_render_target`]) where the window lets the GPU copy its images, as Vulkan and
-    /// Direct3D 12 usually do: a capture of what a game shows reads it
-    /// (`docs/adr/0122-the-development-channel.md`).
+    /// The target to draw into. It is valid until the frame is presented, clones of it too: a pass
+    /// or a readback that uses one later panics. It cannot be sampled ([`Gpu::create_bind_group`]
+    /// panics on it). It can be read back before it is presented ([`Gpu::read_render_target`]) where
+    /// the window lets the GPU copy its images, as Vulkan and Direct3D 12 usually do: a capture of
+    /// what a game shows reads it (`docs/adr/0122-the-development-channel.md`).
     pub fn target(&self) -> &RenderTarget {
         &self.target
     }
@@ -703,18 +699,12 @@ impl SurfaceFrame {
     /// surface's [`PresentMode`] says. Call it after the work that draws into the target has been
     /// submitted, as [`Gpu::render`] does; an image that nothing drew into is shown cleared to
     /// black. With [`PresentMode::Fifo`], it can wait for the window (one second per frame for a
-    /// hidden window on niri). Once the GPU device is lost, nothing is shown: wgpu 30 refuses to
-    /// present the image, silently, and keeps it acquired until the [`Surface`] releases it, when
-    /// it is configured again, dropped or restored at the latest.
+    /// hidden window on niri), and the submissions of the other threads wait with it, since one
+    /// thread at a time reaches the device's queue. Once the GPU device is lost, nothing is shown:
+    /// wgpu 30 refuses to present the image, silently, and keeps it acquired until the [`Surface`]
+    /// releases it, when it is configured again, dropped or restored at the latest.
     pub fn present(self) {
-        if !self.target.drawn.load(Ordering::Relaxed) {
-            // wgpu clears an image that nothing drew into when it is presented, and keeps that
-            // work, with everything earlier frames used, until a submission lets it see what the
-            // GPU has finished. A frame that draws nothing must give it one, or that work piles up
-            // at every frame for as long as the run lasts.
-            self.queue.submit([]);
-        }
-        self.queue.present(self.texture);
+        self.queue.present(self.texture, &self.target.state);
         // Counted until the GPU has finished all that was submitted so far, this image's work last.
         let counted = Unfinished::count(self.unfinished);
         self.queue.on_submitted_work_done(move || drop(counted));
@@ -738,6 +728,32 @@ impl Drop for Unfinished {
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::AcqRel);
     }
+}
+
+/// A stand-in for the image of a window: a texture with the usage that `Surface` configures,
+/// wrapped as the render target of a frame.
+#[cfg(test)]
+pub(crate) fn window_image(gpu: &Gpu) -> RenderTarget {
+    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("window, frame 1"),
+        size: wgpu::Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        usage: WINDOW_IMAGE_USAGE,
+        view_formats: &[wgpu::TextureFormat::Bgra8Unorm],
+    });
+    RenderTarget::new(
+        gpu.id,
+        texture,
+        "window, frame 1",
+        TextureFormat::Bgra8UnormSrgb,
+    )
 }
 
 #[cfg(test)]

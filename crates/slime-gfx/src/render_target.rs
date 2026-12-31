@@ -1,11 +1,11 @@
 //! Textures that render passes draw into.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 use crate::pass_use::ImageId;
+use crate::queue::TargetState;
 
 /// The samples per pixel of a multisampled target ([`Gpu::create_multisampled_render_target`],
 /// [`Gpu::create_multisampled_depth_target`]): four, which every driver supports for every format
@@ -100,6 +100,17 @@ impl TextureFormat {
         )
     }
 
+    /// Why no render target holds the format, for those that only textures take.
+    pub(crate) fn not_a_target(self) -> Option<&'static str> {
+        if self.is_block_compressed() {
+            Some("stores blocks of texels, which only textures take")
+        } else if self == Self::R8Unorm {
+            Some("holds the coverage of an atlas, which only textures take")
+        } else {
+            None
+        }
+    }
+
     /// The bytes of one row of an image of `width` × `height` texels in this format, and its rows:
     /// rows of texels, or for the block-compressed formats rows of blocks, each 4 texels high, the
     /// width and the height rounded up to whole blocks.
@@ -168,10 +179,9 @@ pub struct RenderTarget {
     pub(crate) id: ImageId,
     pub(crate) texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
-    pub(crate) label: String,
     format: TextureFormat,
-    /// Whether a render pass drew into the texture; set by [`Gpu::render`], shared by the clones.
-    pub(crate) drawn: Arc<AtomicBool>,
+    /// Its label, and what became of it, which the clones share.
+    pub(crate) state: Arc<TargetState>,
 }
 
 impl RenderTarget {
@@ -195,16 +205,44 @@ impl RenderTarget {
         self.texture.sample_count() > 1
     }
 
-    /// Whether the GPU can copy the texture, which [`Gpu::read_render_target`] does.
-    pub(crate) fn readable(&self) -> bool {
-        self.texture.usage().contains(wgpu::TextureUsages::COPY_SRC)
+    /// Checks that the GPU can copy the texture, as [`Gpu::read_render_target`] does.
+    ///
+    /// # Errors
+    ///
+    /// [`GfxError::NotReadable`] for the image of a window whose platform does not let it be copied.
+    ///
+    /// # Panics
+    ///
+    /// If it is multisampled, or the image of a window that has taken it back.
+    #[track_caller]
+    pub(crate) fn check_copy(&self) -> Result<(), GfxError> {
+        assert!(
+            !self.is_multisampled(),
+            "render target `{}` is multisampled: read the target that a pass resolves it into",
+            self.label()
+        );
+        self.state.expect_held();
+        if self.texture.usage().contains(wgpu::TextureUsages::COPY_SRC) {
+            Ok(())
+        } else {
+            Err(GfxError::NotReadable {
+                label: self.label().to_owned(),
+            })
+        }
+    }
+
+    /// Whether shaders can read the texture, which they cannot the image of a window.
+    pub(crate) fn sampled(&self) -> bool {
+        self.texture
+            .usage()
+            .contains(wgpu::TextureUsages::TEXTURE_BINDING)
     }
 
     /// The label given at creation. It names the target in error messages and, in GPU capture
     /// tools, the render passes drawn into it and their command buffers, and also the texture of a
     /// target from [`Gpu::create_render_target`], but not a window's image.
     pub fn label(&self) -> &str {
-        &self.label
+        &self.state.label
     }
 }
 
@@ -304,15 +342,10 @@ impl Gpu {
         sample_count: u32,
         usage: wgpu::TextureUsages,
     ) -> Result<RenderTarget, GfxError> {
-        assert!(
-            !format.is_block_compressed(),
-            "render target `{label}`: {format:?} stores blocks of texels, which only textures take"
-        );
-        assert!(
-            format != TextureFormat::R8Unorm,
-            "render target `{label}`: {format:?} holds the coverage of an atlas, which only \
-             textures take"
-        );
+        if let Some(reason) = format.not_a_target() {
+            panic!("render target `{label}`: {format:?} {reason}");
+        }
+        self.check_image_size("render target", label, width, height);
         // A target of an sRGB format can be seen without its encoding, as uwui's canvas draws
         // into it through the door (`Gpu::with_wgpu`).
         let unencoded = format.without_srgb().map(TextureFormat::to_wgpu);
@@ -349,9 +382,8 @@ impl RenderTarget {
             id: ImageId::new(),
             texture,
             view,
-            label: label.to_owned(),
             format,
-            drawn: Arc::new(AtomicBool::new(false)),
+            state: Arc::new(TargetState::new(label)),
         }
     }
 }

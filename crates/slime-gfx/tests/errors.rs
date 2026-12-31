@@ -86,12 +86,13 @@ fn a_pipeline_error_names_the_pipeline() {
             multisampled: false,
         })
         .expect_err("a missing entry point must be rejected");
-    let GfxError::Pipeline { message, .. } = &error else {
+    let GfxError::Pipeline { label, message } = &error else {
         panic!("expected a pipeline error, got {error:?}");
     };
+    assert_eq!(label, "pipeline with a missing entry point");
     assert!(
-        message.contains("pipeline with a missing entry point"),
-        "wgpu's message names the label: {message}"
+        message.contains("its module has no vertex shader `does_not_exist`"),
+        "the message says what is missing: {message}"
     );
 }
 
@@ -123,8 +124,8 @@ fn a_pipeline_whose_shader_bindings_are_not_in_its_layouts_is_rejected() {
     };
     assert_eq!(label, "pipeline without the layout of its uniform");
     assert!(
-        message.to_lowercase().contains("binding"),
-        "wgpu's message names the binding: {message}"
+        message.contains("reads `offset`, at @group(0) @binding(0)"),
+        "the message names the binding: {message}"
     );
 }
 
@@ -218,7 +219,7 @@ fn pipelines_without_what_their_shaders_or_passes_need_are_rejected() {
         },
     );
     assert!(
-        message.contains("not provided"),
+        message.contains("which its vertex layout does not give"),
         "the message says what is missing: {message}"
     );
     // Neither a fragment stage nor a depth test: nothing to draw into.
@@ -237,7 +238,7 @@ fn pipelines_without_what_their_shaders_or_passes_need_are_rejected() {
         },
     );
     assert!(
-        message.contains("no render target"),
+        message.contains("no render target and no depth test"),
         "the message says what is missing: {message}"
     );
 }
@@ -328,7 +329,7 @@ fn bindings_declared_as_another_kind_than_their_layout_are_rejected() {
             },
         );
         assert!(
-            message.contains("doesn't match the shader"),
+            message.contains("a binding where the layout"),
             "{label}: the message says the binding does not match: {message}"
         );
     }

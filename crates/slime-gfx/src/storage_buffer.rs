@@ -15,8 +15,8 @@ pub struct StorageBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) buffer: wgpu::Buffer,
-    label: String,
-    size: u64,
+    pub(crate) label: String,
+    pub(crate) size: u64,
 }
 
 impl Gpu {

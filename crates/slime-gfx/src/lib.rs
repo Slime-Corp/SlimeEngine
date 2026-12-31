@@ -1,6 +1,8 @@
 #![doc = include_str!("../README.md")]
 
 mod bind_group;
+mod bindings;
+mod bound;
 mod depth_target;
 #[cfg(feature = "wgpu")]
 mod door;
@@ -12,10 +14,13 @@ mod index_buffer;
 mod pass;
 mod pass_use;
 mod pipeline;
+mod pipeline_facts;
+mod queue;
 mod readback;
 mod render_target;
 mod sampler;
 mod shader;
+mod shader_interface;
 mod storage_buffer;
 mod surface;
 mod texture;

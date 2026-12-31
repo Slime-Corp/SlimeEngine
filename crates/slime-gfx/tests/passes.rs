@@ -791,7 +791,7 @@ fn a_depth_bias_moves_the_depth_by_the_expected_amount() {
 }
 
 #[test]
-#[should_panic(expected = "conflicting usages")]
+#[should_panic(expected = "declares that it samples `hdr`, which it draws into")]
 fn a_pass_cannot_sample_the_target_it_draws_into() {
     let gpu = gpu();
     let hdr = gpu
@@ -824,7 +824,7 @@ fn a_pass_cannot_sample_the_target_it_draws_into() {
 }
 
 #[test]
-#[should_panic(expected = "Incompatible color attachments")]
+#[should_panic(expected = "sets the pipeline `depth only`, which draws into no render target")]
 fn a_depth_only_pipeline_does_not_draw_in_a_pass_with_a_render_target() {
     let gpu = gpu();
     let pipeline = depth_pipeline(
@@ -852,7 +852,7 @@ fn a_depth_only_pipeline_does_not_draw_in_a_pass_with_a_render_target() {
 }
 
 #[test]
-#[should_panic(expected = "Incompatible color attachments")]
+#[should_panic(expected = "sets the pipeline `color`, which draws into a render target")]
 fn a_pipeline_with_a_fragment_stage_does_not_draw_in_a_depth_only_pass() {
     let gpu = gpu();
     let pipeline = fullscreen_pipeline(
@@ -983,7 +983,7 @@ fn a_pass_draws_into_one_render_target() {
 }
 
 #[test]
-#[should_panic(expected = "conflicting usages")]
+#[should_panic(expected = "declares that it samples `shadow map`, which it draws into")]
 fn a_depth_only_pass_cannot_sample_the_depth_target_it_draws_into() {
     let gpu = gpu();
     let depth = gpu
@@ -997,7 +997,7 @@ fn a_depth_only_pass_cannot_sample_the_depth_target_it_draws_into() {
 }
 
 #[test]
-#[should_panic(expected = "conflicting usages")]
+#[should_panic(expected = "declares that it samples `depth`, which it draws into")]
 fn a_pass_cannot_sample_the_depth_target_it_tests_against() {
     let gpu = gpu();
     let target = gpu
@@ -1016,7 +1016,7 @@ fn a_pass_cannot_sample_the_depth_target_it_tests_against() {
 }
 
 #[test]
-#[should_panic(expected = "sample type")]
+#[should_panic(expected = "holds the depth target `depth`, of one sample per pixel")]
 fn a_depth_target_cannot_be_bound_as_a_float_texture() {
     let gpu = gpu();
     let depth = gpu
@@ -1044,7 +1044,7 @@ fn a_depth_target_cannot_be_bound_as_a_float_texture() {
 }
 
 #[test]
-#[should_panic(expected = "comparison")]
+#[should_panic(expected = "holds a sampler that compares nothing")]
 fn a_filtering_sampler_cannot_be_bound_as_a_comparison_sampler() {
     let gpu = gpu();
     let sampler = gpu

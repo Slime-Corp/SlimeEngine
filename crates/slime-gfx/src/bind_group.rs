@@ -3,10 +3,10 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
+use crate::bindings::{GroupFacts, LayoutFacts};
 use crate::depth_target::DepthTarget;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
-use crate::pass_use::HeldImages;
 use crate::render_target::RenderTarget;
 use crate::sampler::{ComparisonSampler, Sampler};
 use crate::storage_buffer::StorageBuffer;
@@ -107,6 +107,8 @@ pub struct BindGroupLayout {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) layout: wgpu::BindGroupLayout,
+    /// Its bindings, by which the groups and the pipelines made with it are checked.
+    pub(crate) facts: Arc<LayoutFacts>,
 }
 
 /// A resource bound in a bind group.
@@ -164,9 +166,8 @@ pub struct BindGroup {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) group: wgpu::BindGroup,
-    /// The render and depth targets it holds, which each pass that binds it declares; none for a group
-    /// that holds none, as a material's.
-    pub(crate) images: Option<Arc<HeldImages>>,
+    /// What it holds, by which each pass that binds it is checked.
+    pub(crate) facts: Arc<GroupFacts>,
 }
 
 impl Gpu {
@@ -182,13 +183,15 @@ impl Gpu {
     ///
     /// # Panics
     ///
-    /// If two entries have the same binding number, or a uniform or storage binding a size of zero:
-    /// this is a bug in the caller (ADR-0016).
+    /// If two entries have the same binding number, or a uniform or storage binding a size of zero;
+    /// if a binding number, or how many bindings of a kind a shader stage reads, is beyond what the
+    /// device allows, the engine's floor at least ([`Gpu::new`]): these are bugs in the caller.
     pub fn create_bind_group_layout(
         &self,
         label: &str,
         entries: &[BindGroupLayoutEntry],
     ) -> Result<BindGroupLayout, GfxError> {
+        let facts = LayoutFacts::new(label, entries, &self.limits);
         let entries: Vec<wgpu::BindGroupLayoutEntry> = entries
             .iter()
             .map(|entry| wgpu::BindGroupLayoutEntry {
@@ -201,16 +204,12 @@ impl Gpu {
                     } => wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: dynamic_offset,
-                        min_binding_size: Some(
-                            NonZeroU64::new(size).expect("a uniform binding's size is not zero"),
-                        ),
+                        min_binding_size: NonZeroU64::new(size),
                     },
                     BindingType::StorageBuffer { size } => wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Storage { read_only: true },
                         has_dynamic_offset: false,
-                        min_binding_size: Some(
-                            NonZeroU64::new(size).expect("a storage binding's size is not zero"),
-                        ),
+                        min_binding_size: NonZeroU64::new(size),
                     },
                     BindingType::Texture => wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Float { filterable: true },
@@ -258,6 +257,7 @@ impl Gpu {
         Ok(BindGroupLayout {
             gpu: self.id,
             layout,
+            facts: Arc::new(facts),
         })
     }
 
@@ -277,8 +277,10 @@ impl Gpu {
     /// binding, a cube texture at a `Texture` binding or the reverse, a render target or texture at
     /// a `DepthTexture` binding, a depth target of one sample at a `MultisampledDepthTexture` binding
     /// or the reverse, or a [`Sampler`] at a `ComparisonSampler` binding or the reverse.
-    /// Also if a render target is the image of a window, which cannot be sampled. These are bugs in
-    /// the caller, which wgpu rejects (ADR-0016).
+    /// Also if two entries have the same binding number, or one that the layout does not have; if a
+    /// render target is the image of a window, which cannot be sampled, or holds integers, which no
+    /// binding takes; if a uniform binding takes more bytes than the device allows, 64 KiB at least.
+    /// These are bugs in the caller.
     ///
     /// If an object that it is given belongs to another `Gpu` than this one and its clones.
     #[track_caller]
@@ -304,14 +306,7 @@ impl Gpu {
             };
             self.id.owns(owner, what);
         }
-        let images: Vec<_> = entries
-            .iter()
-            .filter_map(|entry| match entry.resource {
-                BindingResource::RenderTarget(target) => Some((target.id, target.label.clone())),
-                BindingResource::DepthTarget(depth) => Some((depth.id, depth.label.clone())),
-                _ => None,
-            })
-            .collect();
+        let facts = GroupFacts::new(label, &layout.facts, entries, &self.limits);
         let entries: Vec<wgpu::BindGroupEntry<'_>> = entries
             .iter()
             .map(|entry| wgpu::BindGroupEntry {
@@ -319,16 +314,10 @@ impl Gpu {
                 resource: match entry.resource {
                     BindingResource::UniformBuffer(buffer) => buffer.buffer.as_entire_binding(),
                     BindingResource::UniformBufferRange { buffer, size } => {
-                        let size = NonZeroU64::new(size as u64).unwrap_or_else(|| {
-                            panic!(
-                                "binding {} of bind group `{label}` has a size of zero",
-                                entry.binding
-                            )
-                        });
                         wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                             buffer: &buffer.buffer,
                             offset: 0,
-                            size: Some(size),
+                            size: NonZeroU64::new(size as u64),
                         })
                     }
                     BindingResource::StorageBuffer(buffer) => buffer.buffer.as_entire_binding(),
@@ -360,12 +349,7 @@ impl Gpu {
         Ok(BindGroup {
             gpu: self.id,
             group,
-            images: (!images.is_empty()).then(|| {
-                Arc::new(HeldImages {
-                    group: label.to_owned(),
-                    images,
-                })
-            }),
+            facts: Arc::new(facts),
         })
     }
 }
@@ -373,32 +357,7 @@ impl Gpu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TextureFormat;
-
-    /// A stand-in for the image of a window: a texture with the usage that `Surface` configures,
-    /// wrapped as the render target of a frame.
-    fn window_image(gpu: &Gpu) -> RenderTarget {
-        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("window, frame 1"),
-            size: wgpu::Extent3d {
-                width: 4,
-                height: 4,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Bgra8UnormSrgb,
-            usage: crate::surface::WINDOW_IMAGE_USAGE,
-            view_formats: &[wgpu::TextureFormat::Bgra8Unorm],
-        });
-        RenderTarget::new(
-            gpu.id,
-            texture,
-            "window, frame 1",
-            TextureFormat::Bgra8UnormSrgb,
-        )
-    }
+    use crate::surface::window_image;
 
     #[test]
     fn a_window_image_that_cannot_be_copied_is_not_read_back() {
@@ -412,7 +371,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "TEXTURE_BINDING")]
+    #[should_panic(
+        expected = "holds `window, frame 1`, the image of a window, which no shader reads"
+    )]
     fn a_window_image_cannot_be_bound() {
         let gpu =
             Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");

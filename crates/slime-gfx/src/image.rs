@@ -4,7 +4,7 @@ use std::sync::mpsc;
 
 use crate::error::GfxError;
 use crate::float16::f16_to_f32;
-use crate::gpu::{Gpu, LARGEST_STAGING, submit};
+use crate::gpu::{Gpu, LARGEST_STAGING};
 use crate::render_target::{RenderTarget, TextureFormat};
 
 /// An image in CPU memory: `width` × `height` pixels, rows from top to bottom, 4 bytes per pixel
@@ -51,7 +51,8 @@ impl Gpu {
     /// # Panics
     ///
     /// If `target` is `Rgba16Float`, which [`Gpu::read_float_render_target`] reads, or
-    /// `Rg32Uint`, which [`Gpu::read_render_target_later`] reads, or is multisampled.
+    /// `Rg32Uint`, which [`Gpu::read_render_target_later`] reads, or is multisampled; or if it is
+    /// the image of a window that has taken it back.
     ///
     /// If an object that it is given belongs to another `Gpu` than this one and its clones.
     #[track_caller]
@@ -59,23 +60,13 @@ impl Gpu {
         assert!(
             target.format() != TextureFormat::Rgba16Float,
             "render target `{}` is Rgba16Float: read it with Gpu::read_float_render_target",
-            target.label
+            target.label()
         );
         assert!(
             target.format() != TextureFormat::Rg32Uint,
             "render target `{}` is Rg32Uint: read it with Gpu::read_render_target_later",
-            target.label
+            target.label()
         );
-        assert!(
-            target.texture.sample_count() == 1,
-            "render target `{}` is multisampled: read the target that a pass resolves it into",
-            target.label
-        );
-        if !target.readable() {
-            return Err(GfxError::NotReadable {
-                label: target.label.clone(),
-            });
-        }
         let mut pixels = self.read_texels(target, 4)?;
         if matches!(
             target.format(),
@@ -103,8 +94,7 @@ impl Gpu {
     ///
     /// # Panics
     ///
-    /// If `target` is not `Rgba16Float` (the image of a window never is), or is multisampled: only
-    /// targets created by [`Gpu::create_render_target`] can be read back.
+    /// If `target` is not `Rgba16Float` (the image of a window never is), or is multisampled.
     ///
     /// If an object that it is given belongs to another `Gpu` than this one and its clones.
     #[track_caller]
@@ -112,7 +102,7 @@ impl Gpu {
         assert!(
             target.format() == TextureFormat::Rgba16Float,
             "render target `{}` is {:?}, not Rgba16Float",
-            target.label,
+            target.label(),
             target.format()
         );
         let bytes = self.read_texels(target, 8)?;
@@ -131,6 +121,7 @@ impl Gpu {
 
     /// Copies the texels of `target`, `bytes_per_pixel` each, to the CPU, rows from top to
     /// bottom, without the padding that GPU copies add to rows.
+    #[track_caller]
     fn read_texels(
         &self,
         target: &RenderTarget,
@@ -151,9 +142,10 @@ impl Gpu {
     ) -> Result<Vec<u8>, GfxError> {
         self.id.owns(target.gpu, "a render target");
         self.check()?;
+        target.check_copy()?;
         let readback_error =
             |source: Box<dyn std::error::Error + Send + Sync>| GfxError::Readback {
-                label: target.label.clone(),
+                label: target.label().to_owned(),
                 source,
             };
         let (width, height) = (target.width(), target.height());
@@ -164,7 +156,7 @@ impl Gpu {
         // on, takes 128 KiB.
         let band_rows =
             (largest_buffer / u64::from(padded_row_bytes)).min(u64::from(height)) as u32;
-        let buffer_label = format!("{} readback", target.label);
+        let buffer_label = format!("{} readback", target.label());
         let buffer = self.create(&buffer_label, || {
             self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(&buffer_label),
@@ -180,7 +172,7 @@ impl Gpu {
             let mut encoder = self
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some(&format!("{} readback", target.label)),
+                    label: Some(&format!("{} readback", target.label())),
                 });
             encoder.copy_texture_to_buffer(
                 wgpu::TexelCopyTextureInfo {
@@ -207,7 +199,8 @@ impl Gpu {
                     depth_or_array_layers: 1,
                 },
             );
-            submit(self, [encoder.finish()]);
+            self.queue
+                .submit([encoder.finish()], std::slice::from_ref(&target.state));
 
             let (sender, receiver) = mpsc::channel();
             buffer.map_async(wgpu::MapMode::Read, .., move |result| {

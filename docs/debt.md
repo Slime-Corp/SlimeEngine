@@ -214,10 +214,9 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
   Followed at [M6c.7](plan/m6c.7.md).
-- **A pipeline that does not fit its pass, or a target that a pass draws into and declares as sampled too, panics only when the commands of its submission are finished** inside `Gpu::submit` (or `Gpu::render`, `Gpu::render_depth`).
-  wgpu's message names the pass, not the faulty call (ADR-0033, ADR-0041).
-  For the renderer's frame, the render graph refuses a pass that samples what it draws into before wgpu sees it.
-  Followed at [M7.6](plan/m7.6.md), part 8.
+- **Each shader's WGSL is read twice,** by wgpu, then by `slime-gfx`, which checks by itself that a pipeline gives its shaders what they ask for: wgpu does not lend what it read.
+  How long the second reading takes, and the checks of a pass and of a draw, was not measured: the owner's PC overheated.
+  Followed at [N3](plan/n.md#the-steps), whose shaders compiled ahead carry what they ask for, and at N5 for the times.
 - **On X11, losing the connection to the X server ends the process** with exit status 1, inside the X11 library (Xlib).
   `EventHandler::exiting`, the `stop` methods and the return of `run` do not happen, although ADR-0010 promises them once the `start` methods have run.
   winit installs no IO error handler; installing one (`XSetIOErrorExitHandler`, libX11 1.7 or later) would need a new direct dependency such as `x11-dl`.

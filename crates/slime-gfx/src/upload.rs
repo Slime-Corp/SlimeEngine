@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::error::GfxError;
-use crate::gpu::{Gpu, submit};
+use crate::gpu::Gpu;
 use crate::index_buffer::IndexBuffer;
 use crate::render_target::TextureFormat;
 use crate::storage_buffer::write_range;
@@ -578,7 +578,7 @@ impl Shared {
                     copy.record(&mut encoder, &part.buffer);
                 }
             }
-            submit(&self.gpu, [encoder.finish()]);
+            self.gpu.queue.submit([encoder.finish()], &[]);
         }
         for part in parts {
             self.recycle(part.buffer);

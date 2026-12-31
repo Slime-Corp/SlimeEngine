@@ -109,7 +109,7 @@ impl Gpu {
             slots,
             mapped,
             sender,
-            period: self.queue.get_timestamp_period(),
+            period: self.queue.timestamp_period(),
             latest: (0..passes).map(|_| Cell::new(None)).collect(),
         }))
     }
