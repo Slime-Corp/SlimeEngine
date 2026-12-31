@@ -252,7 +252,7 @@ impl Gpu {
     /// tests whether a triangle covers each sample, and shades the pixel once for the samples it
     /// covers. A pass then resolves it
     /// into a render target of one sample per pixel, of its size and format
-    /// ([`RenderPassDescriptor::resolve`](crate::RenderPassDescriptor::resolve)): each pixel the
+    /// ([`ColorTarget::resolve`](crate::ColorTarget::resolve)): each pixel the
     /// average of its samples, so that an edge across it shows the share of the pixel it covers.
     /// `label` names it in error messages and in GPU capture tools.
     ///

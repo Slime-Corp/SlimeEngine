@@ -165,13 +165,13 @@ impl Gpu {
         uses: &[PassUse<'_>],
         lend: impl FnOnce(&mut WgpuLoan<'_>) -> T,
     ) -> Result<T, GfxError> {
+        self.check()?;
         for target in targets {
             self.id.owns(target.gpu, "a render target");
         }
         for used in uses {
             used.owned_by(self.id);
         }
-        self.check()?;
         let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let ((lent, valid), error) = within_error_scopes(&self.device, || {
             let mut encoder = self

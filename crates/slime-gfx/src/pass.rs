@@ -473,7 +473,8 @@ impl Commands {
     /// target of one sample; a
     /// pipeline without a fragment stage (it draws only in [`Commands::render_depth`]); a draw
     /// with a pipeline that has a vertex layout and no vertex buffer set; a bind group that holds
-    /// the pass's own target or depth target, since a pass cannot sample what it draws into.
+    /// the pass's own target or depth target, declared as used, since a pass cannot sample what it
+    /// draws into.
     /// These are bugs in the caller.
     ///
     /// If an image or the timer of `descriptor` belongs to another `Gpu` than the commands'.
@@ -554,7 +555,7 @@ impl Commands {
     /// reports when the pass is finished: a pipeline with a fragment stage that has a target format
     /// (it draws only in [`Commands::render`]), a pipeline without a depth test, a draw with a
     /// pipeline that has a vertex layout and no vertex buffer set, or a bind group that holds
-    /// `descriptor.depth`. These are bugs in the caller.
+    /// `descriptor.depth`, declared as used. These are bugs in the caller.
     ///
     /// If `record` binds a group that holds an image that `descriptor` does not declare
     /// ([`RenderPass::set_bind_group`]), or an image or the timer of `descriptor` belongs to another

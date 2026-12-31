@@ -102,7 +102,8 @@ impl InterfaceRenderer {
 
     /// Draws `list` over what `target` holds, its texts with `fonts`, the fonts that laid them
     /// out, and its images as `images` gives them for their keys, and returns what it drew. A text's
-    /// origin is rounded to a whole pixel. An image that `images` does not give is left out.
+    /// origin is rounded to a whole pixel. `images` is asked once for each key of the list, before
+    /// anything is drawn, even on a lost device; an image that it does not give is left out.
     ///
     /// # Errors
     ///
