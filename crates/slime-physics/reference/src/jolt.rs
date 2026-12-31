@@ -3,7 +3,7 @@
 use std::ffi::c_int;
 
 use slime_math::DVec3;
-use slime_physics::{Settings, Shape};
+use slime_physics::{Part, Settings, Shape};
 
 use crate::scenes::Scene;
 
@@ -11,16 +11,23 @@ use crate::scenes::Scene;
 struct RawWorld([u8; 0]);
 
 #[repr(C)]
-struct RawGiven {
+struct RawBody {
     position: [f64; 3],
     rotation: [f32; 4],
     linear: [f32; 3],
     angular: [f32; 3],
+    /// 0 for what never moves.
+    moves: c_int,
+}
+
+#[repr(C)]
+struct RawPart {
+    position: [f32; 3],
+    rotation: [f32; 4],
     /// Of a box; of a capsule, its half-length along y; nothing for a ball.
     half_size: [f32; 3],
     /// 0 for a box.
     radius: f32,
-    /// 0 for what never moves.
     mass: f32,
     friction: f32,
     restitution: f32,
@@ -29,7 +36,13 @@ struct RawGiven {
 unsafe extern "C" {
     fn jolt_new(bodies: u32, threads: u32, pull: *const f32) -> *mut RawWorld;
     fn jolt_free(world: *mut RawWorld);
-    fn jolt_add(world: *mut RawWorld, id: u32, given: *const RawGiven);
+    fn jolt_add(
+        world: *mut RawWorld,
+        id: u32,
+        body: *const RawBody,
+        parts: *const RawPart,
+        count: u32,
+    );
     fn jolt_settle(world: *mut RawWorld);
     fn jolt_step(world: *mut RawWorld, seconds: f32);
     fn jolt_position(world: *const RawWorld, id: u32, position: *mut f64);
@@ -37,15 +50,24 @@ unsafe extern "C" {
     fn jolt_restore(world: *mut RawWorld, from: *const u8, size: u64) -> c_int;
 }
 
-/// A shape as the C layer takes it.
-fn sizes(shape: Shape) -> ([f32; 3], f32) {
-    match shape {
+/// A part as the C layer takes it.
+fn raw(part: &Part) -> RawPart {
+    let (half_size, radius) = match part.shape {
         Shape::Box { half_size } => (half_size.to_array(), 0.0),
         Shape::Ball { radius } => ([0.0; 3], radius),
         Shape::Capsule {
             half_length,
             radius,
         } => ([0.0, half_length, 0.0], radius),
+    };
+    RawPart {
+        position: part.position.to_array(),
+        rotation: part.rotation.to_array(),
+        half_size,
+        radius,
+        mass: part.mass,
+        friction: part.surface.friction,
+        restitution: part.surface.restitution,
     }
 }
 
@@ -65,37 +87,42 @@ impl Jolt {
         let walls = scene.walls.len() as u32;
         let count = walls + scene.bodies.len() as u32;
         // SAFETY: the pull is three numbers, which the call only reads.
-        let raw = unsafe { jolt_new(count, threads as u32, pull.as_ptr()) };
-        let still = scene.walls.iter().map(|wall| RawGiven {
-            position: wall.position.to_array(),
-            rotation: wall.rotation.to_array(),
-            linear: [0.0; 3],
-            angular: [0.0; 3],
-            half_size: sizes(wall.shape).0,
-            radius: sizes(wall.shape).1,
-            mass: 0.0,
-            friction: wall.surface.friction,
-            restitution: wall.surface.restitution,
+        let world = unsafe { jolt_new(count, threads as u32, pull.as_ptr()) };
+        let still = scene.walls.iter().map(|wall| {
+            let body = RawBody {
+                position: wall.position.to_array(),
+                rotation: wall.rotation.to_array(),
+                linear: [0.0; 3],
+                angular: [0.0; 3],
+                moves: 0,
+            };
+            let part = Part {
+                shape: wall.shape,
+                surface: wall.surface,
+                ..Part::default()
+            };
+            (body, vec![raw(&part)])
         });
-        let moving = scene.bodies.iter().map(|body| RawGiven {
-            position: body.position.to_array(),
-            rotation: body.rotation.to_array(),
-            linear: body.linear_velocity.as_vec3().to_array(),
-            angular: body.angular_velocity.to_array(),
-            half_size: sizes(body.shape).0,
-            radius: sizes(body.shape).1,
-            mass: body.mass,
-            friction: body.surface.friction,
-            restitution: body.surface.restitution,
+        let moving = scene.bodies.iter().map(|(body, parts)| {
+            let raw_body = RawBody {
+                position: body.position.to_array(),
+                rotation: body.rotation.to_array(),
+                linear: body.linear_velocity.as_vec3().to_array(),
+                angular: body.angular_velocity.to_array(),
+                moves: 1,
+            };
+            (raw_body, parts.iter().map(raw).collect::<Vec<_>>())
         });
-        for (id, given) in still.chain(moving).enumerate() {
-            // SAFETY: the world is alive, has room for `count` bodies, and is given each identity once.
-            unsafe { jolt_add(raw, id as u32, &given) };
+        for (id, (body, parts)) in still.chain(moving).enumerate() {
+            let count = parts.len() as u32;
+            // SAFETY: the world is alive, has room for `count` bodies, and is given each identity once; the parts are as many as told, and
+            // the call only reads them.
+            unsafe { jolt_add(world, id as u32, &body, parts.as_ptr(), count) };
         }
         // SAFETY: the world is alive.
-        unsafe { jolt_settle(raw) };
+        unsafe { jolt_settle(world) };
         Self {
-            raw,
+            raw: world,
             seconds: settings.step.as_secs_f32(),
             moving: walls..count,
             copy: Vec::new(),

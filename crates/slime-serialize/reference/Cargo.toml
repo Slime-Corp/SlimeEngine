@@ -1,0 +1,12 @@
+# The engine's reader of TOML beside the library whose place it took, and before the format's own suite: a workspace apart, with a lockfile
+# of its own, so that no crate of the engine's sees that library through it (docs/rules/engine/independence.md#the-proof).
+[workspace]
+
+[package]
+name = "slime-serialize-reference"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+toml_edit = { version = "0.25.22", default-features = false, features = ["parse"] }

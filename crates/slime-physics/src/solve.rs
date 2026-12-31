@@ -291,7 +291,7 @@ pub(crate) struct Side {
     pub rank: u32,
     pub inverse_mass: f32,
     pub inverse_inertia: Mat3,
-    /// As [`Matter::turns_most`](crate::state::Matter::turns_most).
+    /// As [`Matter::turns_most`](crate::matter::Matter::turns_most).
     pub turns_most: f32,
     pub linear: Vec3,
     pub angular: Vec3,

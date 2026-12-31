@@ -42,8 +42,8 @@ impl Ours {
     fn new(scene: &Scene, threads: usize) -> Self {
         let walls = Walls::new(scene.walls.iter().copied()).expect("walls well made");
         let mut world = World::new(Settings::default()).expect("the usual settings");
-        for &body in &scene.bodies {
-            world.add(body).expect("a body well made");
+        for (body, parts) in &scene.bodies {
+            world.add(*body, parts).expect("a body well made");
         }
         let copy = world.snapshot();
         Self {
@@ -188,7 +188,11 @@ fn standing(library: &str, draws: u64, seconds: usize) {
     let fallen = (0..draws).map(|draw| {
         let mut scene = scenes::named("large").expect("a scene of this name");
         scene.bodies = scenes::heaps(2_000, draw);
-        let start: Vec<_> = scene.bodies.iter().map(|body| body.position.y).collect();
+        let start: Vec<_> = scene
+            .bodies
+            .iter()
+            .map(|(body, _)| body.position.y)
+            .collect();
         let threads = cores();
         let mut world: Box<dyn Library> = if library == "ours" {
             Box::new(Ours::new(&scene, threads))

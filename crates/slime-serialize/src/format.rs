@@ -30,7 +30,7 @@
 //!   under a header, `[light.Spot]`.
 //! - **Numbers.** Integers are TOML's, but for unsigned ones past `i64::MAX`, which are text:
 //!   `"18446744073709551615"`. Floats come back to the same bits: the shortest digits that read
-//!   back as the number, of 32 bits for an `f32` unless TOML's parser, which reads 64 bits, would
+//!   back as the number, of 32 bits for an `f32` unless a reader of TOML, which reads 64 bits, would
 //!   then round them to another `f32`, those of 64 bits then; and `inf`, `-inf`, `nan` and `-nan`.
 //!   A NaN's payload is not kept. A reader takes an integer where a float goes.
 //! - **References** to assets are their IDs as text, `"850ad551-5098-42f9-ae42-26ed6174951a"`,

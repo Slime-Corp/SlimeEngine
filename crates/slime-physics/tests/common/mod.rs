@@ -1,8 +1,123 @@
 //! What the tests of the crate build their worlds with.
 #![allow(dead_code, reason = "each test file uses its own part")]
 
+use std::ops::{Deref, DerefMut};
+
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Settings, Shape, Surface, Wall, Walls, World};
+use slime_physics::{BodyId, Part, PartId, Refused, Settings, Shape, Surface, Wall, Walls};
+
+/// A body of one shape, at its origin, all in one: what most tests throw, set and read. `slime_physics` has a body and its parts apart.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Body {
+    pub position: DVec3,
+    pub rotation: Quat,
+    pub shape: Shape,
+    pub mass: f32,
+    pub linear_velocity: DVec3,
+    pub angular_velocity: Vec3,
+    pub surface: Surface,
+}
+
+impl Default for Body {
+    /// A crate of a metre and 100 kg, still, at the origin.
+    fn default() -> Self {
+        Self::of(slime_physics::Body::default(), Part::default())
+    }
+}
+
+impl Body {
+    fn of(body: slime_physics::Body, part: Part) -> Self {
+        Self {
+            position: body.position,
+            rotation: body.rotation,
+            shape: part.shape,
+            mass: part.mass,
+            linear_velocity: body.linear_velocity,
+            angular_velocity: body.angular_velocity,
+            surface: part.surface,
+        }
+    }
+
+    /// Where it is and how it goes, then what it is.
+    pub fn apart(self) -> (slime_physics::Body, Part) {
+        let body = slime_physics::Body {
+            position: self.position,
+            rotation: self.rotation,
+            linear_velocity: self.linear_velocity,
+            angular_velocity: self.angular_velocity,
+        };
+        let part = Part {
+            shape: self.shape,
+            mass: self.mass,
+            surface: self.surface,
+            ..Part::default()
+        };
+        (body, part)
+    }
+}
+
+/// A world whose bodies are all of one shape, read and written whole.
+#[derive(Debug)]
+pub struct World(slime_physics::World);
+
+impl Deref for World {
+    type Target = slime_physics::World;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for World {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl World {
+    pub fn new(settings: Settings) -> Result<Self, Refused> {
+        slime_physics::World::new(settings).map(Self)
+    }
+
+    pub fn add(&mut self, body: Body) -> Result<BodyId, Refused> {
+        let (body, part) = body.apart();
+        self.0.add(body, &[part])
+    }
+
+    fn part_of(&self, id: BodyId) -> Option<(PartId, Part)> {
+        self.0.parts(id).next()
+    }
+
+    pub fn body(&self, id: BodyId) -> Option<Body> {
+        Some(Body::of(self.0.body(id)?, self.part_of(id)?.1))
+    }
+
+    pub fn set(&mut self, id: BodyId, body: Body) -> Result<bool, Refused> {
+        let (body, part) = body.apart();
+        // Nothing is changed by a part that is refused, nor by the body once it is not.
+        if let Some((its, _)) = self.part_of(id) {
+            let before = self.0.body(id).unwrap();
+            self.0.set(id, body)?;
+            if let Err(refused) = self.0.set_part(its, part) {
+                self.0.set(id, before)?;
+                return Err(refused);
+            }
+            return Ok(true);
+        }
+        self.0.set(id, body)
+    }
+
+    pub fn remove(&mut self, id: BodyId) -> Option<Body> {
+        let body = self.body(id)?;
+        self.0.remove(id)?;
+        Some(body)
+    }
+
+    pub fn bodies(&self) -> impl ExactSizeIterator<Item = (BodyId, Body)> {
+        let bodies = self.0.bodies();
+        bodies.map(|(id, body)| (id, Body::of(body, self.part_of(id).unwrap().1)))
+    }
+}
 
 /// The Earth's pull, in m/s².
 pub const G: f64 = 9.81;
@@ -17,7 +132,11 @@ pub fn boxed(half_size: Vec3) -> Shape {
 
 /// The half-size of a body that is a box.
 pub fn half_size(body: &Body) -> Vec3 {
-    match body.shape {
+    half_size_of(body.shape)
+}
+
+fn half_size_of(shape: Shape) -> Vec3 {
+    match shape {
         Shape::Box { half_size } => half_size,
         shape => panic!("not a box: {shape:?}"),
     }
@@ -118,6 +237,141 @@ pub fn mixed(count: usize) -> Vec<Body> {
         };
     }
     bodies
+}
+
+/// A box of so much a side of its body's origin.
+pub fn piece(position: Vec3, half_size: Vec3, mass: f32) -> Part {
+    Part {
+        position,
+        shape: boxed(half_size),
+        mass,
+        ..Part::default()
+    }
+}
+
+/// A box in one piece, then cut in eight alike.
+pub fn whole_and_cut(half_size: Vec3, mass: f32, surface: Surface) -> [Vec<Part>; 2] {
+    let of = |position, half_size, mass| Part {
+        surface,
+        ..piece(position, half_size, mass)
+    };
+    let sides = [-0.5_f32, 0.5];
+    let mut cut = Vec::new();
+    for x in sides {
+        for y in sides {
+            for z in sides {
+                let position = Vec3::new(x, y, z) * half_size;
+                cut.push(of(position, half_size * 0.5, mass / 8.0));
+            }
+        }
+    }
+    [vec![of(Vec3::ZERO, half_size, mass)], cut]
+}
+
+/// A table of 1.6 m by a metre, 0.8 m high, whose origin is on the ground between its four legs.
+pub fn table() -> Vec<Part> {
+    let mut parts = vec![piece(Vec3::Y * 0.77, Vec3::new(0.8, 0.03, 0.5), 20.0)];
+    for (x, z) in [(-0.75, -0.45), (0.75, -0.45), (-0.75, 0.45), (0.75, 0.45)] {
+        parts.push(piece(
+            Vec3::new(x, 0.37, z),
+            Vec3::new(0.05, 0.37, 0.05),
+            2.0,
+        ));
+    }
+    parts
+}
+
+/// A box without a lid nor two of its sides, a U, 1.2 m wide in it and 0.8 m deep, whose origin is on the ground.
+pub fn cradle() -> Vec<Part> {
+    vec![
+        piece(Vec3::Y * 0.05, Vec3::new(0.7, 0.05, 0.6), 30.0),
+        piece(Vec3::new(-0.65, 0.5, 0.0), Vec3::new(0.05, 0.4, 0.6), 10.0),
+        piece(Vec3::new(0.65, 0.5, 0.0), Vec3::new(0.05, 0.4, 0.6), 10.0),
+    ]
+}
+
+/// A table on a ring of so many legs, with a load near the side between two of them: more than four points may have to bear it.
+pub fn loaded_table(legs: usize, ring: f32, turn: f32) -> Vec<Part> {
+    use std::f32::consts::{PI, TAU};
+    // By turns, whose sines are the same on every system.
+    let foot = |leg: usize| {
+        let rotation = Quat::from_rotation_y(-(leg as f32) / legs as f32 * TAU);
+        let place = rotation * (Vec3::X * ring) + Vec3::Y * 0.25;
+        Part {
+            rotation,
+            ..piece(place, Vec3::new(0.05, 0.25, 0.05), 1.0)
+        }
+    };
+    let top = piece(Vec3::Y * 0.55, Vec3::new(0.6, 0.05, 0.6) * ring, 10.0);
+    let side = (Quat::from_rotation_y(PI / legs as f32) * Vec3::X).x * ring;
+    let load = Quat::from_rotation_y(-turn) * (Vec3::X * 0.86 * side) + Vec3::Y * 0.7;
+    let load = piece(load, Vec3::splat(0.1), 80.0);
+    (0..legs).map(foot).chain([top, load]).collect()
+}
+
+/// Moves a part of one body of three, adds one to it and removes another.
+pub fn change_parts(world: &mut slime_physics::World) {
+    let bodies: Vec<_> = world.bodies().map(|(id, _)| id).collect();
+    for id in bodies.into_iter().step_by(3) {
+        let (part, first) = world.parts(id).next().unwrap();
+        let raised = Part {
+            position: first.position + Vec3::Y * 0.1,
+            ..first
+        };
+        world.set_part(part, raised).unwrap();
+        world.add_part(id, first).unwrap();
+        let second = world.parts(id).nth(1).unwrap().0;
+        world.remove_part(second).unwrap();
+    }
+}
+
+/// The same heap as [`heap`]'s, most of whose bodies are of several shapes: crates cut in eight, cradles, tables, and a crate, a ball and a rod held together
+/// any way.
+pub fn furniture(count: usize) -> Vec<(slime_physics::Body, Vec<Part>)> {
+    let bodies = heap(count).into_iter().enumerate();
+    let furnished = bodies.map(|(rank, whole)| {
+        let (body, part) = whole.apart();
+        let half = half_size(&whole);
+        let sized = |parts: Vec<Part>| -> Vec<Part> {
+            let smaller = parts.into_iter().map(|part| Part {
+                position: part.position * 0.6,
+                shape: boxed(half_size_of(part.shape) * 0.6),
+                surface: whole.surface,
+                ..part
+            });
+            smaller.collect()
+        };
+        let parts = match rank % 5 {
+            0 => vec![part],
+            1 => whole_and_cut(half, whole.mass, whole.surface)[1].clone(),
+            2 => sized(cradle()),
+            3 => sized(table()),
+            _ => vec![
+                Part {
+                    position: half * 0.5,
+                    rotation: Quat::from_scaled_axis(half * 3.0),
+                    ..part
+                },
+                Part {
+                    position: half * -1.5,
+                    shape: Shape::Ball { radius: half.x },
+                    ..part
+                },
+                Part {
+                    position: Vec3::X * half.y,
+                    rotation: Quat::from_rotation_x(1.0),
+                    shape: Shape::Capsule {
+                        half_length: half.z,
+                        radius: 0.1,
+                    },
+                    mass: 5.0,
+                    ..part
+                },
+            ],
+        };
+        (body, parts)
+    });
+    furnished.collect()
 }
 
 /// SplitMix64, whose numbers are those of its seed on every system.

@@ -31,6 +31,9 @@ pub(crate) struct Round {
     /// From the centre of the first to that of the second as they touch, later in the step where they are still apart: a ball struck aside is struck where
     /// the other then is, not where it comes from.
     pub offset: Vec3,
+    /// How far across the normal the points then are from the surface of `second`, if both are round and pass each other: the direction is that of where they are the
+    /// nearest, and `offset` is not. It turns nothing by itself, but would count as a lever for a ball at the end of an arm.
+    pub aside: Vec3,
     /// A ball touches at the first place. A capsule has one for each half of it, whatever the way that it rolls: what pressed a point at the last
     /// step is what is in the same place.
     pub points: [Option<Point>; 2],
@@ -51,6 +54,7 @@ pub(crate) fn round(
         on_box(second, first, -offset, -way, reach).map(|round| Round {
             normal: -round.normal,
             offset: -round.offset,
+            aside: Vec3::ZERO,
             points: round.points.map(|point| {
                 point.map(|Point { at, gap }| Point {
                     at: at - round.offset,
@@ -377,6 +381,7 @@ fn on_box(shape: &Turned, other: &Turned, offset: Vec3, way: Vec3, reach: f32) -
     Some(Round {
         normal: -normal,
         offset: offset + way * share,
+        aside: Vec3::ZERO,
         points,
     })
 }
@@ -475,9 +480,11 @@ fn on_round(first: &Turned, second: &Turned, offset: Vec3, way: Vec3, reach: f32
         let ball = first.is_ball() || second.is_ball();
         add(if ball { 0 } else { half_of(s) }, s, t);
     }
+    let apart = touch + b * t - a * s;
     Some(Round {
         normal,
         offset: touch,
+        aside: normal * normal.dot(apart) - apart,
         points,
     })
 }

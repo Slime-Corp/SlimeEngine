@@ -59,6 +59,7 @@ deny = [
     { crate = "bevy_mikktspace", reason = "slime-cook computes tangents itself (docs/rules/engine/independence.md)" },
     { crate = "glam", reason = "the engine's mathematics are slime-math's (docs/rules/engine/independence.md)" },
     { crate = "ktx2", reason = "slime-assets writes and reads KTX2 files itself (docs/rules/engine/independence.md)" },
+    { crate = "toml_edit", wrappers = ["proc-macro-crate"], reason = "slime-serialize reads TOML itself (docs/rules/engine/independence.md)" },
     { crate = "uuid", wrappers = ["accesskit", "rmcp", "zbus"], reason = "slime-cook makes the IDs of assets itself (docs/rules/engine/independence.md)" },
 ]
 

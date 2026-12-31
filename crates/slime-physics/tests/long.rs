@@ -3,9 +3,9 @@
 
 mod common;
 
-use common::{Random, at, boxed, ground, nothing, run, weightless, world};
+use common::{Body, Random, at, boxed, ground, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Surface, Wall, Walls};
+use slime_physics::{Surface, Wall, Walls};
 
 /// The energy of a body that turns and moves, a height above the ground included.
 fn energy(body: &Body) -> f64 {

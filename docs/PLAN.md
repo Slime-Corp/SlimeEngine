@@ -7,8 +7,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 ## In progress
 
 [M7.5a](plan/m7.5a.md), the engine's physics: boxes that pile, then 2,000 of them on every core beside Jolt, are done since 2026-12-30:
-[`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in eight milestones. The first, M7.5a3, balls and capsules, is done since 2026-12-31; the second, M7.5a3b, bodies of several shapes, is taken on the branch
-`m7.5a3b-bodies-of-several-shapes`.
+[`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in eight milestones. The first two, M7.5a3, balls and capsules, and M7.5a3b, [bodies of several shapes](rules/engine/physics-contacts.md#bodies-of-several-shapes), are done since 2026-12-31;
+the third, M7.5a4, rays, is taken on the branch `m7.5a4-rays`.
 
 M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-open-world.md), [`games/open-world`](../games/open-world/README.md), is played in a whole place, whose look the owner accepted. M7.4b,
 [one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The other milestones no longer wait for it (owner, 2026-12-31).** What the place itself needs of the engine, as
@@ -24,7 +24,7 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
-[I1](plan/i1.md), the engine's own small parts, is begun. Its first milestone is done since 2026-12-31: [the engine writes KTX2 files and makes the identifiers of assets](rules/engine/independence.md). The second is done that day too: [tangents to the bit of MikkTSpace's own code, and the same cooked bytes on Linux and Windows](rules/engine/cooking.md#cooking). The last, [TOML's reading](plan/i1.md), is taken on the branch `i1-toml`. What comes after I1 is in [the roadmap](ROADMAP.md#the-engines-own-parts).
+I1, the engine's own small parts, is done since 2026-12-31, in three milestones: [the engine writes KTX2 files, makes the identifiers of assets, computes tangents and reads TOML](rules/engine/independence.md). What comes after it is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
