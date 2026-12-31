@@ -15,6 +15,11 @@ A *part* is what one library does today, or would do for a system to come.
 - **The engine writes its mathematics,** [`slime-math`](../../../crates/slime-math/README.md). glam, whose place it took, is named by the bench beside the crate alone, a workspace
   apart. Checked by `deny.toml`, which bans it from the engine's.
 
+- **The engine writes KTX2 files and makes the identifiers of assets:** `CookedTexture::to_ktx2`, and `slime_cook::ids`, UUIDs as RFC 9562 lays them out.
+  The crates whose place they took are named by [the program that compares them](../../../crates/slime-cook/README.md#beside-the-libraries-replaced) alone, a workspace apart, which
+  has Khronos's validator judge the files too. Checked by `deny.toml`, which bans `ktx2` from the engine's, and `uuid` but for the
+  libraries that bring it.
+
 ## Not built yet
 
 ### The boundary
@@ -23,7 +28,7 @@ A *part* is what one library does today, or would do for a system to come.
   alone, which left the cooker's formats to others; and everything without exception.
 - **The engine writes (owner):**
   - *physics*, [on its own page](physics.md);
-  - *formats*: the reading of TOML and glTF, the writing of KTX2, the identifiers of assets, the compression of textures, and tangents, computed as MikkTSpace does,
+  - *formats*: the reading of TOML and glTF, the compression of textures, and tangents, computed as MikkTSpace does,
     the method that tools bake normal textures with;
   - *sound*: the mixer, sounds placed around the head, rooms, and the output to the system's devices;
   - *animation* whole, the compression of clips and the reading of BVH included;
