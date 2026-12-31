@@ -958,4 +958,23 @@ mod tests {
         assert!(!frames.person_drawn(Err(lost)));
         assert!(frames.person_drawn(failed()), "failed anew");
     }
+
+    /// The frame rendered that fails to draw the mark, in an image that the canvas cannot blend into,
+    /// asks the run for the other frame itself: a run at rest runs none on its own.
+    #[test]
+    fn a_render_that_fails_to_draw_the_mark_asks_the_run_for_a_frame() {
+        let (mut host, mut shown, mut person, attached) = marked();
+        let format = TextureFormat::Rg32Uint;
+        let gpu = host.shell.gpu().cloned();
+        host.shell.set_gpu(gpu, Some(format));
+        let mut frames = Frames::new(&AppConfig::default(), &host);
+        let target = image(&host, format);
+        person.show(&mut shown.0, &[TargetId::MAIN], None, &attached);
+        shown.0.frame(TargetId::MAIN);
+        frames.render(&mut host, &mut shown, &target);
+        assert!(frames.person.is_none(), "not drawn");
+        assert!(host.sim.take_frame_request(), "another frame tries again");
+        frames.render(&mut host, &mut shown, &target);
+        assert!(!host.sim.take_frame_request(), "once");
+    }
 }

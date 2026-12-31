@@ -41,9 +41,10 @@ names again first, since one of them may have settled it. Once answered, it goes
   Each renderer has its own uploader: two renderers send twice the budget.
   The budget, and how many loads' tasks run at once, were measured on the owner's RX 6900 XT alone.
   Followed at [M7.6](plan/m7.6.md), part 2.
-- **No test sees that a windowed run calls its channel where it must** ([ADR-0336](adr/0336-m6d9a3a2c2b-the-persons-roots-drawn-apart-one-consent-for-both-hosts-in-the-looks-colors.md)): as the window closes, takes the focus, loses its device or its surface, holds its frames hidden while a request waits, or fails to draw the prompt.
-  The parts are tested without a window; their calls in `slime-app`'s `windowed.rs` are checked by reading alone.
-  Followed at [O3](plan/o3.md).
+- **No test sees that a windowed run answers its channel while its GPU is behind** (`WindowedDriver::next_wake`, `crates/slime-app/src/windowed.rs`), **nor that it draws the prompt again after a drawing that failed.**
+  A frame runs for the tool while the GPU is behind, and draws nothing. Lavapipe never falls behind, and `tests/gpu_behind.rs`, which has a GPU that does, runs on Windows alone, without a channel.
+  A drawing of the prompt that fails is tested without a window (`Frames::render`, `crates/slime-app/src/app.rs`): in a window, only a hook in the engine for the test would make it fail.
+  Followed at [M6c.Q2f](plan/m6c.q2f.md), whose pacing replaces this one.
 - **A cancelled `attach_program` leaves its prompt up** ([ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
   `slime-mcp` gives the call up at once, but the thread that attaches waits on until the person answers or the client's ten minutes pass, its hello still asking; an agent that tries again meanwhile is asked about behind it.
   `uwui_agent_channel::Client::attach` cannot be cancelled yet.
@@ -77,17 +78,12 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **A panicked run leaves the readers of its waits in the interface** ([ADR-0316](adr/0316-the-engine-holds-the-interfaces-waits-checked-where-its-presentation-frames-it.md)).
   `slime-app` clears its waits on elements as its run stops, but not after a panic, which calls no `stop`: a host that keeps its interface past a panicked run keeps those readers, each one of the interface's 64 slots.
   Followed at what uwui does [beside Pluto](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#beside-pluto-what-stage-1-left).
-- **Two of `slime-app`'s calls for the interface's waits are untested** ([ADR-0316](adr/0316-the-engine-holds-the-interfaces-waits-checked-where-its-presentation-frames-it.md)).
-  The windowed driver's call that clears the waits as the run stops (`Frames::stop` in `stop_both`) shows nothing outside the process; the check after `extract` answers the editor's waits before the drawing, which only `slime-mcp`'s measure `answer` shows, about 6 ms sooner at rest, and the only one when a frame draws no image.
-  The channel's tests call `DevChannel::stop` and `check_interface` themselves; no `slime-app` test runs a windowed run with a development channel.
-  Followed at [O3](plan/o3.md).
 - **No test tells when the editor's window acts** ([ADR-0364](adr/0364-the-world-changes-in-its-steps-and-by-commands-between-two-of-them.md)).
   It acts on what the user asked in its `update`, so that it shows in the image of that frame; were it done in `extract`, an image later, no test would fail: `slime-app`'s check the order for a presentation of their own.
   Followed at [M6c.Q2f](plan/m6c.q2f.md), which measures the editor's frames.
-- **`slime-app`'s tests of the channel fail now and then under a heavy load**.
-  Run four at a time while another project's builds held the machine's load near 40, a test's game ended its connection early (`UnexpectedEof`), on the commit before M6d.9a2c2 as after it, and once a cancelled edit's answer came past its 30 s; at rest they pass. Not diagnosed; a guess, not checked: the listener's threads that write the answers are not joined before the process ends, so that an answer given as a run ends may be lost. Reproduced in seconds by three runs of the integration test `channel` at once under a load near 20: on the commit before M6d.9a2c4b as after it.
-  It failed so once in CI's `check (headless)` on 2026-12-14, `a_page_that_waits_holds_its_place_at_rest_until_the_step_after_it` on M6d.9a3a2c1's `3c39d649`, and passed when run again and 25 times on the Steam Deck.
-  Followed at [O3](plan/o3.md), with uwui's own item on the threads of its channel.
+- **An answer of the development channel came late once, unexplained.**
+  Under a load near 40, a cancelled edit's answer came past the 30 s that `slime-app`'s test waits for it. It was not seen again in 60 runs of the channel's tests under such a load, on 2026-12-30.
+  Followed the next time that it is seen, with the log of the run.
 - **The development channel scripts keys only, and captures windowed runs only** ([ADR-0122](adr/0122-the-development-channel.md)).
   A tool presses and releases keys, not the mouse nor text; an agent reaches an interface through its elements' actions ([ADR-0143](adr/0143-what-agents-see-of-the-interface.md)).
   A run without a window has no image to capture.
@@ -1057,8 +1053,6 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **The operations on a letter alone run anywhere in the editor's window, and cannot be turned off** (WCAG 2.1.4).
   With Blender's keys, `X` deletes the selection even while a tab has the focus; undoing brings it back. The person chooses between two tables of keys and changes none.
   Followed at [M6c.L](plan/m6c.l.md).
-- **Two tests of the channel fail now and then on a loaded machine** (`together`, `crates/slime-app/src/channel.rs`), some 5 % of the runs of `an_agent_that_leaves_after_time_ran_and_paused_again`.
-  They sleep 300 ms for the listener's thread to read three requests, since the listener does not say how many wait. Followed at [O3](plan/o3.md).
 - **The help of a component's field shows to the pointer alone** (`crates/slime-devui/src/values.rs`).
   Followed at [M6c.5f](plan/m6c.5f.md).
 - **A refused step that added a part keeps the short name that it gave the part** (`World::add_part`, `crates/slime-world/src/parts.rs`).
