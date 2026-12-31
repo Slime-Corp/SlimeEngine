@@ -192,8 +192,8 @@ fn main() -> Result<(), GfxError> {
 - `Gpu::with_wgpu(label, targets, uses, |loan| …)`, behind the `wgpu` feature, is the guarded door
   (ADR-0244):
   on a device not lost, it runs the closure on the calling thread, inside error scopes of memory,
-  validation and internal errors, and lends it a `WgpuLoan`: the wgpu device, its queue, the
-  adapter's downlevel capabilities, an encoder, and `EngineObjects`, the wgpu objects behind the
+  validation and internal errors, and lends it a `WgpuLoan`: the wgpu device, its queue,
+  an encoder, and `EngineObjects`, the wgpu objects behind the
   engine's targets and textures, each checked to be of the device, and the targets among those that
   the call declares, to draw into or to sample. It then submits the encoder
   under the engine's lock, marks drawn the targets lent to be drawn into, and asks whether the

@@ -65,10 +65,6 @@ pub(crate) struct Wgpu {
     pub(crate) queue: Queue,
     /// The instance that opened the device, which opens the device that replaces it.
     pub(crate) instance: wgpu::Instance,
-    /// What the adapter can do below WebGPU's full feature set, which the door lends
-    /// ([`Gpu::with_wgpu`]).
-    #[cfg(feature = "wgpu")]
-    pub(crate) downlevel: wgpu::DownlevelCapabilities,
 }
 
 /// The identity of a GPU device, which no other device that the process opens has, and which each
@@ -458,8 +454,6 @@ impl Gpu {
                 device,
                 queue: Queue::new(queue),
                 instance: instance.clone(),
-                #[cfg(feature = "wgpu")]
-                downlevel: adapter.get_downlevel_capabilities(),
             }),
             adapter_name: info.name,
             software,

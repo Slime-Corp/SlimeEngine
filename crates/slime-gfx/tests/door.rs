@@ -58,18 +58,12 @@ fn clear(loan: &mut WgpuLoan<'_>, target: &RenderTarget, format: TextureFormat, 
 fn what_is_lent_draws_into_a_target_an_srgb_one_through_its_view_without_the_encoding() {
     let gpu = gpu();
     let srgb = target(&gpu, TextureFormat::Rgba8UnormSrgb);
-    let drawn = gpu
-        .with_wgpu("lent", &[&srgb], &[], |loan| {
-            // Half, stored as it is through the view without the encoding: 128, where the
-            // encoded view stores 188.
-            clear(loan, &srgb, TextureFormat::Rgba8Unorm, 0.5);
-            loan.downlevel.clone()
-        })
-        .expect("the device is there");
-    assert!(
-        drawn.flags.contains(wgpu::DownlevelFlags::COMPUTE_SHADERS),
-        "Vulkan's and Direct3D 12's adapters run compute shaders: {drawn:?}"
-    );
+    gpu.with_wgpu("lent", &[&srgb], &[], |loan| {
+        // Half, stored as it is through the view without the encoding: 128, where the
+        // encoded view stores 188.
+        clear(loan, &srgb, TextureFormat::Rgba8Unorm, 0.5);
+    })
+    .expect("the device is there");
     let image = gpu.read_render_target(&srgb).expect("read back");
     assert!(
         image.pixels[0].abs_diff(128) <= 1,

@@ -59,10 +59,6 @@ development = [
 # window (ADR-0146): built into the examples, and into the editor once it has a window, left out of
 # games until Stage 7.
 accessibility = ["dep:uwui-accesskit", "slime-platform/accessibility"]
-# wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for the tests of the interface's canvas
-# on Mesa's GL alone: `scripts/check.sh gles` and its job of CI turn it on; nothing in the workspace
-# does, which `scripts/check.sh` checks (ADR-0247).
-gles = ["slime-gfx/gles"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix.workspace = true

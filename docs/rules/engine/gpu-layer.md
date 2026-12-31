@@ -13,8 +13,8 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
 - **It needs no windowing system.** It depends on no engine crate but `slime-color` and `slime-shader`, and a window reaches it through the
   traits of `raw-window-handle`, so that the engine draws into an image without a window.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md), [ADR-0084](../../adr/0084-what-the-world-draws.md))
-- **wgpu is built for Vulkan, Direct3D 12 and Metal,** the last on Apple's systems alone. WebGPU stays out, and so does
-  OpenGL but for some tests (below).
+- **wgpu is built for Vulkan, Direct3D 12 and Metal,** the last on Apple's systems alone. WebGPU and
+  OpenGL stay out.
   ([ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 - **A feature of the GPU that wgpu blocks** is reached through wgpu's own access to the interface underneath, until the
   engine calls the GPU itself (below). ([ADR-0098](../../adr/0098-the-games-the-engine-aims-at.md))
@@ -69,13 +69,6 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   publishes; a game made elsewhere puts it beside its own program.
   ([ADR-0066](../../adr/0066-shipping-dxc-beside-the-programs.md))
 
-## OpenGL, for tests alone
-
-- **`slime-app`'s feature `gles` turns on wgpu's OpenGL,** to test there how uwui is drawn. It is off by default, and
-  `scripts/check.sh gles` and its job of CI alone turn it on: a check fails if the workspace builds OpenGL otherwise.
-  ([ADR-0247](../../adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md),
-  [ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
-
 ## Not built yet
 
 - **The engine's own backends replace wgpu:** Vulkan, then Direct3D 12, behind `slime-gfx`'s own types, [by these rules](gpu-backends.md), before
@@ -83,11 +76,6 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   keeps wgpu and the door. ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 - **The engine then lends uwui its device as any host does** ([what a host lends](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/gpu.md)).
   ([ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
-- **The path on OpenGL goes** once uwui draws on the engine's own Vulkan ([N9](../../plan/n.md#the-steps)), and in any case before [uwui's Stage 2](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md) draws its effects, each of which would be written
-  and tested twice. CI's part `gles` goes with it, and so does the canvas's second store, a texture from which it reads
-  its items there.
-  ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
-
 - **These backends draw from [the shaders compiled ahead](shaders.md) (owner, 2026-12-29).** A shipped game then holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
   a driver without shader model 6 gives an error at the start. Refused: compiling as a game starts, which keeps two libraries in each game.
 - **`ash` and `windows` name the systems' functions** for these backends, until uwui's own names take their place

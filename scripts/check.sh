@@ -356,15 +356,6 @@ if runs lint || [ "$part" = --fast ]; then
         fi
     fi
 
-    step "Nothing in the workspace builds wgpu's GL backend, which slime-app's gles feature alone turns on (ADR-0247)"
-    # glow, the GL bindings that the backend alone brings, stands for it in the tree.
-    workspace_dependencies=$(cargo tree --locked --workspace -e normal,build,dev --target all \
-        --prefix none)
-    if grep '^glow ' <<< "$workspace_dependencies"; then
-        echo "the workspace builds wgpu's GL backend: only scripts/check.sh gles may"
-        exit 1
-    fi
-
     # The windowing libraries and the GPU's, which the data layer builds without.
     window_and_gpu='winit|wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|ash|raw-window-handle|wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|x11rb|x11-dl|smithay-client-toolkit|objc2-app-kit'
 
@@ -916,33 +907,6 @@ if runs headless; then
             fi
         done
     done
-fi
-
-if runs gles; then
-    step "slime-app's gles feature, wgpu's GL backend, on Linux and Windows"
-    cargo clippy --locked -p slime-app --all-targets --features gles -- -D warnings
-    cargo clippy --locked -p slime-app --all-targets --features gles --target x86_64-pc-windows-msvc -- -D warnings
-
-    # wgpu asks EGL for desktop GL 3.3 first: Mesa, told to offer desktop GL up to 3.2 alone,
-    # refuses it, and wgpu falls back to OpenGL ES 3.0, whose shaders are WebGL2's; the tests
-    # refuse any other context. glvnd's loader of EGL and Mesa's driver of it are named, which a
-    # runner outside NixOS lacks (flake.nix).
-    mesa_gles=(
-        LD_LIBRARY_PATH="$SLIME_GLVND:$LD_LIBRARY_PATH" __EGL_VENDOR_LIBRARY_FILENAMES="$SLIME_MESA_EGL"
-        LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
-        MESA_GL_VERSION_OVERRIDE=3.2 MESA_GLES_VERSION_OVERRIDE=3.0
-    )
-
-    step "The engine's drawing of uwui on lavapipe at WebGL2's limits, the canvas reading from a texture (ADR-0243)"
-    # The device gives no storage buffer; the test that compares OpenGL ES with lavapipe runs too.
-    env -u WAYLAND_DISPLAY -u DISPLAY "${mesa_gles[@]}" \
-        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" UWUI_RENDER_LIMITS=webgl2 \
-        cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
-
-    step "The engine's drawing of uwui on Mesa's OpenGL ES 3.0 on the CPU, at WebGL2's limits, and compared with lavapipe's (ADR-0247)"
-    env -u WAYLAND_DISPLAY -u DISPLAY "${mesa_gles[@]}" \
-        WGPU_BACKEND=gl UWUI_RENDER_LIMITS=webgl2 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
 fi
 
 if runs vulkan; then

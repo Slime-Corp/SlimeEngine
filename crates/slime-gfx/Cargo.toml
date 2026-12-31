@@ -15,9 +15,6 @@ workspace = true
 # for `slime-app`'s bridge to uwui's renderer and the engine's own tests, which scripts/check.sh
 # keeps to them.
 wgpu = []
-# wgpu's GL backend, the path that WebGL2 and OpenGL ES take, for `slime-app`'s tests of the
-# interface's canvas on Mesa's GL alone, which its feature `gles` turns on (ADR-0247).
-gles = ["wgpu/gles"]
 
 [dependencies]
 ash.workspace = true
