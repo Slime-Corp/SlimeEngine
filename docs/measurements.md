@@ -1804,7 +1804,7 @@ Its steps wait for a still frame that never comes, 60 s, before the memory and t
 What it says:
 
 - The first frame comes within the editor's budget of 150 ms, and 9 ms over uwui's 100 ms for a
-  typical application ([uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#budgets)).
+  typical application ([uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md#budgets)).
 - The example is never at rest: its two progress bars, "cooking textures" and "indexing", move
   without end, and it draws 60 frames a second, its schedule's rate. No still frame follows to
   compare its frames with: whether its first frame is its first useful one is not checked. Its
@@ -1815,7 +1815,7 @@ What it says:
 ## M6d.1b2, the bench on the control
 
 The bench's figures, the control's, are uwui's: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-control-on-m6d1bs-bench-2026-11-06).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#the-control-on-m6d1bs-bench-2026-11-06).
 Here, CI's times for the change kept on `main`, the benchmarks' allocator counting bytes.
 
 ### CI's runners
@@ -1837,7 +1837,7 @@ GitHub's hosted runners, on 2026-11-06, commit `db1821e`, its run green.
 ## M6d.1b3a, three models on the bench
 
 The bench's figures, the four models', are uwui's: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#three-models-beside-the-control-on-m6d1bs-bench-2026-11-07).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#three-models-beside-the-control-on-m6d1bs-bench-2026-11-07).
 The milestone kept only documents on `main`, which run CI's job of documents alone: no code
 changed there, so the jobs of code did not run.
 
@@ -1853,7 +1853,7 @@ GitHub's hosted runners, each run green:
 ## M6d.1c1, signals named across a reload
 
 The prototype's figures are uwui's: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#signals-named-across-a-reload-2026-11-07).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#signals-named-across-a-reload-2026-11-07).
 The prototype lives on the branch `m6d1c-bench`, which runs no CI; `main` kept only documents,
 which run CI's job of documents alone.
 
@@ -1867,7 +1867,7 @@ GitHub's hosted runners, on 2026-11-07, each run green:
 ## M6d.1c2, the interface's executor and other threads
 
 The prototype's figures are uwui's: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-interfaces-executor-and-other-threads-2026-11-07).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#the-interfaces-executor-and-other-threads-2026-11-07).
 The prototype lives on the branch `m6d1c-bench`, which runs no CI. `main` took ADR-0211 and the
 milestone marked done, pushed with the new logo, whose README ran CI whole.
 
@@ -1886,7 +1886,7 @@ GitHub's hosted runners, on 2026-11-07, each run green:
 ## M6d.1c3a, a function's body reloaded through subsecond
 
 The prototype's figures are uwui's: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07).
 The prototype lives on the branch `m6d1c-bench`, which runs no CI. `main` took ADR-0212 and the
 milestone marked done, documents alone, which run the `docs` job.
 
@@ -1938,7 +1938,7 @@ What it says:
 ## M6d.1c3b, the rivals' reloads timed
 
 The rivals' figures are uwui's: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#the-rivals-reloads-2026-11-07).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#the-rivals-reloads-2026-11-07).
 `main` took the milestone marked done, a document alone, which runs the `docs` job.
 
 GitHub's hosted runners, on 2026-11-07, each run green:
@@ -2096,7 +2096,7 @@ as long, the runner slower, which took it over its limit of 20 minutes.
 ## M6d.1d1, themes and styles written in code
 
 A style sheet's change seen is uwui's figure: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-style-sheets-change-seen-2026-11-09).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-style-sheets-change-seen-2026-11-09).
 The prototype lives on the branch `m6d1c-bench`, which runs no CI. `main` took ADR-0222 to
 ADR-0224, documents alone, and `rmcp` raised to 3.9.0, past RUSTSEC-2026-0457 and
 RUSTSEC-2026-0462, which ran every job.
@@ -2120,7 +2120,7 @@ limit of 20 minutes".
 ## M6d.1d2a, layouts, their notation and their reload
 
 A layout's change seen, and the notations counted, are uwui's figures: its
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-layouts-change-seen-2026-11-09).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-layouts-change-seen-2026-11-09).
 The prototype lives on the branch `m6d1c-bench`, which runs no CI. `main` took ADR-0225 and the
 documents it changes alone, which run the Docs workflow and not CI's jobs; the engine's code is as
 M6d.1d1 left it.
@@ -7035,7 +7035,7 @@ sway's.
 ## U1, two faults of uwui: CI's times
 
 The frame's figures are in uwui's own
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#what-a-clip-hides-left-out-of-the-display-list-2026-12-26).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#what-a-clip-hides-left-out-of-the-display-list-2026-12-26).
 
 CI's jobs on 2026-12-26, on the pull request (`19234173`) then on `main` (`49153dbc`), the same code:
 

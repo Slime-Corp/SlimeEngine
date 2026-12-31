@@ -9,9 +9,11 @@ use std::time::{Duration, Instant};
 use slime_app::{AppError, PickAnswer, ShownView};
 use slime_assets::{AssetId, CookedAssets};
 use slime_gfx::{Gpu, RenderTarget, TextureFormat};
+#[cfg(feature = "development")]
+use slime_render::Shaders;
 use slime_render::{
     AssetCache, AssetHandle, AssetRequests, AssetState, Pick, Priority, RenderError, RenderStats,
-    Renderer, Scene, SceneError, ShaderSources, Sky, View, ViewDraw, ViewSettings, Viewport,
+    Renderer, Scene, SceneError, Sky, View, ViewDraw, ViewSettings, Viewport,
 };
 use slime_world::{Entity, Meshes, World};
 use slime_world_render::{Frame, FrameBuilder};
@@ -345,11 +347,12 @@ impl Stage {
         self.assets = assets;
     }
 
-    /// Draws with the shaders of `sources` from now on, or as before if they do not compile
+    /// Draws with `shaders` from now on, or as before if they are refused
     /// ([`Renderer::set_shaders`]).
-    pub(crate) fn set_shaders(&mut self, sources: &ShaderSources) -> Result<(), RenderError> {
+    #[cfg(feature = "development")]
+    pub(crate) fn set_shaders(&mut self, shaders: &Shaders) -> Result<(), RenderError> {
         match &mut self.drawing {
-            Some(open) => open.renderer.set_shaders(&open.gpu, sources),
+            Some(open) => open.renderer.set_shaders(&open.gpu, shaders),
             None => Ok(()),
         }
     }

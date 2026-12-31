@@ -32,7 +32,7 @@ use std::ffi::OsStr;
 use std::process::ExitCode;
 
 use slime_app::{AppConfig, AppError, Context, Presentation};
-use slime_gfx::{PresentMode, RenderPassDescriptor, RenderTarget};
+use slime_gfx::{ColorTarget, PresentMode, RenderPassDescriptor, RenderTarget};
 use slime_platform::{ButtonState, Event, KeyCode, KeyEvent, MouseButton, WindowConfig};
 use slime_world::World;
 
@@ -89,13 +89,8 @@ impl Presentation for WindowExample {
             ));
         }
         if let (Some(gpu), Some(triangle)) = (ctx.gpu(), &self.triangle) {
-            let pass = RenderPassDescriptor {
-                target,
-                clear: Some(BACKGROUND),
-                depth: None,
-                timer: None,
-                resolve: None,
-            };
+            let targets = [ColorTarget::cleared(target, BACKGROUND)];
+            let pass = RenderPassDescriptor::new(&targets);
             gpu.render(&pass, |pass| triangle.draw(pass));
             self.drawn += 1;
         }

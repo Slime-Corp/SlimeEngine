@@ -104,6 +104,7 @@ cargo run -p slime-benches -- --counters [<name>...]      # check the benchmarks
 cargo run -p slime-benches -- --write-counters [<name>...]  # write the counters that a change changed on purpose into benches/counters.txt
 scripts/measure.sh "<title>" >> docs/measurements.md      # time the build, run the benchmarks (ADR-0104)
 scripts/compile-times.sh [--runs <count>] [--cold-runs <count>] [--shipping-runs <count>]  # time the steps of compiling that the budgets name, on a copy of the working tree (ADR-0221)
+scripts/shaders.sh [--check]                              # compile the engine's shaders again, after a change of one; --check compares them (docs/rules/engine/shaders.md)
 scripts/fetch-dxc.sh <directory>...                       # on Windows, put DXC beside the programs in each directory (ADR-0066)
 scripts/test-directories.sh <cargo test arguments>       # build the tests, print the directories of the programs built, as Windows CI does for DXC
 scripts/frame-pacing.py <trace.json>                      # the frames' pacing and the inputs to present in a trace written with SLIME_TRACE (ADR-0187, ADR-0189)
@@ -129,6 +130,10 @@ cargo build --profile shipping -p hunnawood --no-default-features  # the game bu
 cargo run --example editor -- --level <a copy of a level> --journal <file>  # the editor's window on the examples' yard (ADR-0135, ADR-0156); --headless without a window
 cargo run --example editor -- --journal <file> --output <file.png>  # the editor's window drawn into an image, without a window
 cargo run -p hunnawood-editor -- --level <a copy of the zone> --journal <file>  # the game's editor on its zone, Play building and running `hunnawood` (games/hunnawood-editor/README.md)
+scripts/fetch-assets.sh --game open-world                 # fetch the test game's pieces and matters (games/open-world/README.md)
+games/open-world/place/make.sh                            # says how to build them again, and to write the place's scene files (same README)
+cargo run -p open-world -- --new --save <file>            # play the test game, once cooked (same README)
+cargo run -p open-world-editor -- --level <a copy of the place> --journal <file>  # its editor (games/open-world-editor/README.md)
 cargo run --example text -- --output <file.png>           # the interface's text in several writing systems, rasterized by the CPU (ADR-0136)
 cargo run --example interface -- --output <file.png>      # an interface built as a tree of elements, styled by a theme: text, boxes, images, a view (ADR-0140, ADR-0141)
 cargo run --example widgets -- --output <file.png>        # the widgets of a panel in the editor's look: check boxes, sliders, sections, tabs, two panels, scroll bars (ADR-0148), menus, a list to choose from, tooltips, a floating panel (ADR-0150), rich fields, notifications, the palette of commands (ADR-0151), a color well (ADR-0152)
@@ -175,6 +180,11 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
+- `SLIME_GPU_VALIDATION=1` turns on the validation layers for [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu),
+  which its tests alone open; at their first message, the test fails. The Nix shell gives the layers; elsewhere, install
+  Khronos's (on Debian and Ubuntu, `vulkan-validationlayers`).
+- `cargo test --release -p slime-render --lib the_time_of -- --ignored --nocapture` tells how long the sun's shadows take
+  through wgpu and through the engine's own Vulkan, on your GPU.
 - `SLIME_GPU_MEMORY_BUDGET`, a percentage from 1 to 100, makes creations fail with
   `GfxError::OutOfMemory` once the memory in use would pass that share of what the driver allows,
   to try how a game handles a full GPU memory
@@ -332,6 +342,8 @@ running game shortly after ([ADR-0076](docs/adr/0076-hot-reload-of-cooked-data.m
 same option reads the renderer's shaders, in `crates/slime-render/src`, when they change: a shader
 that compiles draws the next frame, and one that does not leaves the frames as they were, the log
 naming its file, line and column ([ADR-0077](docs/adr/0077-hot-reload-of-shaders.md)).
+Once a shader is as you want it, `scripts/shaders.sh`, in the Nix shell, writes its compiled files, which
+the commit takes with it: a program embeds those ([the rules](docs/rules/engine/shaders.md)).
 In two terminals:
 
 ```sh
@@ -402,7 +414,7 @@ Yuna, reads and uses the `interface` example through AT-SPI, as Orca does, on a 
 its own ([ADR-0147](docs/adr/0147-the-screen-readers-check-in-ci.md)); Orca and Narrator themselves
 are checked by hand by the owner, on the `interface` example and on the `world` example's dev
 overlay ([`docs/PLAN.md`](docs/PLAN.md)). To try one, start Orca (`orca`, or the desktop's setting
-of accessibility), then the `interface` example, or the `world` example, whose panels F2, F3 and
+of accessibility), then the `interface` example, or the `world` example, whose panels F1, F2 and
 F6 reach. A
 program makes no tree until a screen reader asks for it; what the adapters cost before is measured
 ([`docs/measurements.md`](docs/measurements.md#m6d8d-screen-readers-in-uwuis-desktop-host)). With

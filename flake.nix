@@ -50,6 +50,12 @@
             pkgs.lychee
             # Links the programs built for Linux, faster than rustc's own lld (ADR-0221).
             pkgs.mold
+            # What scripts/shaders.sh compiles the engine's shaders with: DXC, Microsoft's compiler for
+            # Direct3D 12, and spirv-val, Khronos's validator of what naga writes for Vulkan. Their versions
+            # are those of the lockfile: a `nix flake update` that changes DXC's asks for
+            # `scripts/shaders.sh` in the same commit (docs/rules/engine/shaders.md).
+            pkgs.directx-shader-compiler
+            pkgs.spirv-tools
             # Times a program's start, from its process's launch to its exit after its first image
             # (ADR-0189).
             pkgs.hyperfine
@@ -100,6 +106,10 @@
           # the Vulkan loader at it (VK_DRIVER_FILES) so that GPU tests give the same results on
           # every machine and in CI, which has no GPU.
           SLIME_LAVAPIPE_ICD = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
+
+          # Khronos's validation layers, which check each call of Vulkan's: beside the system's own,
+          # where the loader finds them once SLIME_GPU_VALIDATION=1 asks slime-gfx for them.
+          VK_ADD_LAYER_PATH = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
 
           # Mesa's EGL and glvnd's loader of it, which wgpu's GL backend opens at run time:
           # `scripts/check.sh gles` draws uwui's canvas with Mesa's GL on the CPU (llvmpipe), and

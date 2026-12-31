@@ -25,7 +25,7 @@ the interface's tasks. The format of layouts and styles written in code come las
 M6d.5's host API takes from them.
 
 The survey of M6d.1a, in uwui's repository
-([`docs/survey-writing-an-application.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md)),
+([`docs/survey-writing-an-application.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md)),
 found that:
 
 - the models differ in what the processor does before the display list: which code of the
@@ -66,7 +66,7 @@ Only the rivals are measured from outside, by
 [uwui's `scripts/measure.py`](https://github.com/Slime-Corp/uwui/blob/main/scripts/measure.py).
 On the owner's very modest laptop, only the owner measures, by hand, if they want to, with a
 command that M6d.1b documents. The figures go to uwui's
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md).
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md).
 
 **The criteria.** For the author of an application:
 
@@ -108,7 +108,7 @@ of the screens of reference; images are keys, decoded nowhere.
 
 - "Hello, World!": its button pressed.
 - Slatty's grid of 10,000 games: scrolled as its
-  [screen of reference](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#screens-of-reference)
+  [screen of reference](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md#screens-of-reference)
   scrolls; a filter typed a character at a time; the selection moved by the arrows; a game's page opened, its key art
   fading in, then closed; the theme changed.
 - Opium's table of 8,500 songs: scrolled from end to end; a song playing, its wave of progress

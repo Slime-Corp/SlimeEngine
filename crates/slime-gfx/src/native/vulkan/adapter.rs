@@ -1,0 +1,528 @@
+//! Which card draws: what each offers, what the engine needs of it, and its limits.
+
+use std::ffi::CStr;
+
+use ash::{ext, vk};
+
+use super::device::DEPTH_FORMAT;
+use super::instance::Instance;
+use crate::bound::MOST_GROUPS;
+use crate::error::GfxError;
+
+/// A card or a program that draws with Vulkan, as its driver tells of it.
+#[derive(Clone, Debug)]
+pub(super) struct Adapter {
+    pub(super) raw: vk::PhysicalDevice,
+    pub(super) name: String,
+    pub(super) kind: vk::PhysicalDeviceType,
+    /// The major version of the conformance tests that the driver passed: 0 for none.
+    conformance: u8,
+    /// What the engine needs and it does not have, if anything.
+    lacks: Option<&'static str>,
+    pub(super) limits: wgpu::Limits,
+    /// The largest block of memory that it gives, and how many at once.
+    pub(super) largest_allocation: u64,
+    pub(super) allocations: u32,
+    /// The queues that draw.
+    pub(super) queue_family: u32,
+    /// What times its work, where it can.
+    pub(super) clock: Option<Clock>,
+}
+
+/// How the card's timestamps count.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Clock {
+    /// The nanoseconds that a tick lasts.
+    pub(crate) period: f32,
+    /// How many of a timestamp's bits count.
+    pub(crate) bits: u32,
+}
+
+impl Adapter {
+    /// The card to draw with.
+    ///
+    /// # Errors
+    ///
+    /// [`GfxError::NoAdapter`] if there is none; [`GfxError::Lacks`] if none has all that the engine
+    /// needs, for the one it would rather take.
+    #[expect(unsafe_code, reason = "calls of Vulkan's")]
+    pub(super) fn choose(instance: &Instance) -> Result<Self, GfxError> {
+        // SAFETY: the instance lives.
+        let all = unsafe { instance.raw.enumerate_physical_devices() }
+            .map_err(|error| GfxError::NoAdapter(Box::new(error)))?;
+        best(all.into_iter().map(|raw| Self::read(instance, raw)))
+    }
+
+    /// Whether it draws on the processor.
+    pub(super) fn is_software(&self) -> bool {
+        self.kind == vk::PhysicalDeviceType::CPU
+    }
+
+    #[expect(unsafe_code, reason = "calls of Vulkan's")]
+    fn read(instance: &Instance, raw: vk::PhysicalDevice) -> Self {
+        let instance = &instance.raw;
+        // SAFETY: here and below, `raw` is one of the living instance's.
+        let first = unsafe { instance.get_physical_device_properties(raw) };
+        let name = first
+            .device_name_as_c_str()
+            .unwrap_or(c"a GPU without a name");
+        let mut adapter = Self {
+            raw,
+            name: name.to_string_lossy().into_owned(),
+            kind: first.device_type,
+            conformance: 0,
+            lacks: None,
+            limits: wgpu::Limits::default(),
+            largest_allocation: 0,
+            allocations: first.limits.max_memory_allocation_count,
+            queue_family: 0,
+            clock: None,
+        };
+        if first.api_version < vk::API_VERSION_1_3 {
+            // What follows is asked in the words of 1.3.
+            adapter.lacks = Some("Vulkan 1.3");
+            // Not hidden for a number that it cannot tell.
+            adapter.conformance = 1;
+            return adapter;
+        }
+
+        let (mut core_1_1, mut core_1_2, mut core_1_3) = (
+            vk::PhysicalDeviceVulkan11Properties::default(),
+            vk::PhysicalDeviceVulkan12Properties::default(),
+            vk::PhysicalDeviceVulkan13Properties::default(),
+        );
+        let mut properties = vk::PhysicalDeviceProperties2::default()
+            .push_next(&mut core_1_1)
+            .push_next(&mut core_1_2)
+            .push_next(&mut core_1_3);
+        // SAFETY: a device of Vulkan 1.3 knows each structure asked.
+        unsafe { instance.get_physical_device_properties2(raw, &mut properties) };
+        adapter.conformance = core_1_2.conformance_version.major;
+        adapter.largest_allocation = core_1_1.max_memory_allocation_size;
+        adapter.limits = limits(&Offered {
+            core: &first.limits,
+            vendor: first.vendor_id,
+            driver: core_1_2.driver_id,
+            most_descriptors: core_1_1.max_per_set_descriptors,
+            largest_buffer: core_1_3
+                .max_buffer_size
+                .min(core_1_1.max_memory_allocation_size),
+            linux: cfg!(target_os = "linux"),
+        });
+
+        // SAFETY: as above.
+        let families = unsafe { instance.get_physical_device_queue_family_properties(raw) };
+        // The families that draw also copy.
+        let draws = |family: &vk::QueueFamilyProperties| {
+            family.queue_flags.contains(vk::QueueFlags::GRAPHICS)
+        };
+        let Some(index) = families.iter().position(draws) else {
+            adapter.lacks = Some("a queue that draws");
+            return adapter;
+        };
+        adapter.queue_family = u32::try_from(index).expect("a driver has few families");
+        let bits = families[index].timestamp_valid_bits;
+        adapter.clock = (bits > 0).then_some(Clock {
+            period: first.limits.timestamp_period,
+            bits,
+        });
+        adapter.lacks = lacking(instance, raw);
+        adapter
+    }
+}
+
+/// What the engine needs and `raw`, of Vulkan 1.3, does not have, if anything.
+#[expect(unsafe_code, reason = "calls of Vulkan's")]
+fn lacking(instance: &ash::Instance, raw: vk::PhysicalDevice) -> Option<&'static str> {
+    // SAFETY: here and below, `raw` is one of the living instance's.
+    let extensions = unsafe { instance.enumerate_device_extension_properties(raw) };
+    let has = |wanted: &CStr| {
+        extensions
+            .iter()
+            .flatten()
+            .any(|extension| extension.extension_name_as_c_str() == Ok(wanted))
+    };
+    // The features of 1.3 that the engine uses are those that every driver of 1.3 has.
+    if !has(ext::robustness2::NAME) {
+        return Some("VK_EXT_robustness2");
+    }
+    let mut robustness = vk::PhysicalDeviceRobustness2FeaturesEXT::default();
+    let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut robustness);
+    // SAFETY: as above, and the driver has the extension of the structure asked.
+    unsafe { instance.get_physical_device_features2(raw, &mut features) };
+    let robust =
+        robustness.robust_buffer_access2 == vk::TRUE && robustness.robust_image_access2 == vk::TRUE;
+    if !robust {
+        return Some("robustBufferAccess2 and robustImageAccess2");
+    }
+    // SAFETY: as above.
+    let depth = unsafe { instance.get_physical_device_format_properties(raw, DEPTH_FORMAT) };
+    // The shadows are read through a filter, which Vulkan does not promise for a depth.
+    let read = vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT
+        | vk::FormatFeatureFlags::SAMPLED_IMAGE
+        | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR;
+    let filters = depth.optimal_tiling_features.contains(read);
+    (!filters).then_some("the filtering of 32-bit depths")
+}
+
+/// The best of `adapters`: one that has all that the engine needs, a discrete card first, then an
+/// integrated one, then a virtual one, and what draws on the processor last; of two alike, the first.
+fn best(adapters: impl Iterator<Item = Adapter>) -> Result<Adapter, GfxError> {
+    let rank = |adapter: &Adapter| match adapter.kind {
+        vk::PhysicalDeviceType::DISCRETE_GPU => 0,
+        vk::PhysicalDeviceType::INTEGRATED_GPU => 1,
+        vk::PhysicalDeviceType::VIRTUAL_GPU => 2,
+        vk::PhysicalDeviceType::CPU => 4,
+        _ => 3,
+    };
+    // A driver that passed no conformance test is still being written, as Mesa's for a card just out:
+    // wgpu-hal hides it too (30.0.2, `expose_adapter` of `vulkan/adapter.rs`).
+    let mut known: Vec<Adapter> = adapters.filter(|adapter| adapter.conformance > 0).collect();
+    known.sort_by_key(rank);
+    let Some(first) = known.first() else {
+        return Err(GfxError::NoAdapter(
+            "no driver of Vulkan offers a GPU, or none that passed Vulkan's conformance tests"
+                .into(),
+        ));
+    };
+    match known.iter().find(|adapter| adapter.lacks.is_none()) {
+        Some(able) => Ok(able.clone()),
+        None => Err(GfxError::Lacks {
+            adapter: first.name.clone(),
+            what: first.lacks.expect("none has all"),
+        }),
+    }
+}
+
+/// What a driver says that bears on [`limits`].
+#[derive(Clone, Copy)]
+struct Offered<'a> {
+    core: &'a vk::PhysicalDeviceLimits,
+    /// The maker of the card, by its number on the PCI bus.
+    vendor: u32,
+    driver: vk::DriverId,
+    /// The most descriptors that a set holds, whatever their kinds.
+    most_descriptors: u32,
+    largest_buffer: u64,
+    /// Whether the driver runs on Linux.
+    linux: bool,
+}
+
+const NVIDIA: u32 = 0x10de;
+const INTEL: u32 = 0x8086;
+const AMD: u32 = 0x1002;
+const IMAGINATION: u32 = 0x1010;
+
+/// The most color targets of a pass that the engine counts on.
+const MOST_COLORS: u32 = 8;
+
+/// The limits of a device, in wgpu's terms, in which this crate checks what it is asked. Those that
+/// nothing asks yet are at the engine's floor.
+///
+/// Vulkan bounds the kinds of resources alone and together, where the engine checks each alone: each is
+/// lowered until their sum fits, as wgpu-hal does (30.0.2, `to_wgpu_limits` of `vulkan/adapter.rs`), from
+/// which come the drivers' faults that this avoids.
+fn limits(offered: &Offered<'_>) -> wgpu::Limits {
+    let core = offered.core;
+    // A group may be read by the two stages at once, while Vulkan bounds the whole pipeline.
+    let per_stage = |stage: u32, pipeline: u32| stage.min(pipeline / 2);
+    let mut textures = per_stage(
+        core.max_per_stage_descriptor_sampled_images,
+        core.max_descriptor_set_sampled_images,
+    );
+    let mut samplers = per_stage(
+        core.max_per_stage_descriptor_samplers,
+        core.max_descriptor_set_samplers,
+    );
+    let mut uniforms = per_stage(
+        core.max_per_stage_descriptor_uniform_buffers,
+        core.max_descriptor_set_uniform_buffers,
+    );
+    let mut storages = per_stage(
+        core.max_per_stage_descriptor_storage_buffers,
+        core.max_descriptor_set_storage_buffers,
+    );
+    let mut colors = core
+        .max_color_attachments
+        .min(core.max_fragment_output_attachments)
+        .min(MOST_COLORS);
+    // These drivers give for `maxFragmentCombinedOutputResources` far less than they take:
+    // https://github.com/gpuweb/gpuweb/issues/3631, https://github.com/gpuweb/gpuweb/issues/4018.
+    let misreported = [INTEL, NVIDIA, AMD, IMAGINATION].contains(&offered.vendor)
+        || offered.driver == vk::DriverId::MESA_AGXV;
+    if !misreported {
+        share(
+            core.max_fragment_combined_output_resources,
+            [&mut storages, &mut colors],
+        );
+    }
+    share(
+        core.max_per_stage_resources,
+        [&mut textures, &mut uniforms, &mut storages, &mut colors],
+    );
+    share(
+        offered.most_descriptors / 2,
+        [&mut textures, &mut uniforms, &mut storages, &mut samplers],
+    );
+    // Mesa's drivers go wrong on larger buffers, which wgpu-hal caps on Linux but for NVIDIA's own.
+    let largest_buffer = if offered.linux && offered.vendor != NVIDIA {
+        offered.largest_buffer.min(LARGEST_ON_MESA)
+    } else {
+        offered.largest_buffer
+    };
+    let bound = |range: u32| u64::from(range).min(LARGEST_ON_MESA);
+    wgpu::Limits {
+        max_texture_dimension_2d: core
+            .max_image_dimension2_d
+            .min(core.max_image_dimension_cube)
+            .min(core.max_framebuffer_width)
+            .min(core.max_framebuffer_height),
+        max_bind_groups: core.max_bound_descriptor_sets.min(MOST_GROUPS as u32),
+        // Those of each kind are bounded above; Vulkan bounds no binding's number.
+        max_bindings_per_bind_group: offered.most_descriptors.max(1000),
+        max_dynamic_uniform_buffers_per_pipeline_layout: core
+            .max_descriptor_set_uniform_buffers_dynamic
+            .min(uniforms),
+        max_sampled_textures_per_shader_stage: textures,
+        max_samplers_per_shader_stage: samplers,
+        max_storage_buffers_per_shader_stage: storages,
+        max_uniform_buffers_per_shader_stage: uniforms,
+        max_buffers_and_acceleration_structures_per_shader_stage: u32::MAX,
+        max_uniform_buffer_binding_size: bound(core.max_uniform_buffer_range),
+        max_storage_buffer_binding_size: bound(core.max_storage_buffer_range),
+        max_buffer_size: largest_buffer,
+        max_vertex_attributes: core.max_vertex_input_attributes,
+        // An attribute, which is within its vertex, then begins no further than the driver takes.
+        max_vertex_buffer_array_stride: core
+            .max_vertex_input_binding_stride
+            .min(core.max_vertex_input_attribute_offset.saturating_add(1)),
+        min_uniform_buffer_offset_alignment: alignment(core.min_uniform_buffer_offset_alignment),
+        min_storage_buffer_offset_alignment: alignment(core.min_storage_buffer_offset_alignment),
+        // One is taken by the position.
+        max_inter_stage_shader_variables: core
+            .max_vertex_output_components
+            .min(core.max_fragment_input_components)
+            / 4
+            - 1,
+        max_color_attachments: colors,
+        ..wgpu::Limits::default()
+    }
+}
+
+/// The largest buffer, and range of one, on Mesa: past it, its compilers count a byte's place in 32
+/// bits with a sign.
+const LARGEST_ON_MESA: u64 = i32::MAX as u64;
+
+/// An alignment that Vulkan gives in 64 bits: 256 at most, as it promises.
+fn alignment(bytes: vk::DeviceSize) -> u32 {
+    u32::try_from(bytes).unwrap_or(u32::MAX)
+}
+
+/// Lowers `limits` so that all of them together stay within `sum`: the smallest are kept whole, and the
+/// others share what is left.
+fn share<const N: usize>(sum: u32, mut limits: [&mut u32; N]) {
+    limits.sort();
+    let (mut left, mut sharing) = (sum, N as u32);
+    for limit in limits {
+        *limit = (*limit).min(left / sharing);
+        left -= *limit;
+        sharing -= 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn adapter(name: &str, kind: vk::PhysicalDeviceType, lacks: Option<&'static str>) -> Adapter {
+        Adapter {
+            raw: vk::PhysicalDevice::null(),
+            name: name.to_owned(),
+            kind,
+            conformance: 1,
+            lacks,
+            limits: wgpu::Limits::default(),
+            largest_allocation: 1 << 30,
+            allocations: 4096,
+            queue_family: 0,
+            clock: None,
+        }
+    }
+
+    #[test]
+    fn a_card_comes_before_the_processor_and_one_that_lacks_something_after() {
+        let processor = adapter("processor", vk::PhysicalDeviceType::CPU, None);
+        let integrated = adapter("integrated", vk::PhysicalDeviceType::INTEGRATED_GPU, None);
+        let discrete = adapter("discrete", vk::PhysicalDeviceType::DISCRETE_GPU, None);
+        let old = adapter(
+            "old",
+            vk::PhysicalDeviceType::DISCRETE_GPU,
+            Some("Vulkan 1.3"),
+        );
+        let chosen = |adapters: &[&Adapter]| {
+            best(adapters.iter().copied().cloned()).map(|adapter| adapter.name)
+        };
+        let name = |adapters: &[&Adapter]| chosen(adapters).expect("one is able");
+        assert_eq!(name(&[&processor, &integrated, &discrete]), "discrete");
+        assert_eq!(name(&[&processor, &integrated]), "integrated");
+        assert_eq!(name(&[&old, &processor]), "processor");
+        assert_eq!(
+            chosen(&[&processor_lacking(), &old])
+                .expect_err("none is able")
+                .to_string(),
+            "the GPU adapter old lacks Vulkan 1.3, which the engine needs"
+        );
+        assert!(matches!(chosen(&[]), Err(GfxError::NoAdapter(_))));
+    }
+
+    fn processor_lacking() -> Adapter {
+        adapter(
+            "processor",
+            vk::PhysicalDeviceType::CPU,
+            Some("a queue that draws"),
+        )
+    }
+
+    /// A fault that wgpu-hal avoids: a driver still being written draws anything.
+    #[test]
+    fn a_driver_that_passed_no_conformance_test_is_not_taken() {
+        let unfinished = Adapter {
+            conformance: 0,
+            ..adapter("unfinished", vk::PhysicalDeviceType::DISCRETE_GPU, None)
+        };
+        let processor = adapter("processor", vk::PhysicalDeviceType::CPU, None);
+        let chosen = best([unfinished.clone(), processor].into_iter()).expect("one is able");
+        assert_eq!(chosen.name, "processor");
+        assert!(matches!(
+            best([unfinished].into_iter()),
+            Err(GfxError::NoAdapter(_))
+        ));
+    }
+
+    /// The limits that a card of a desktop computer gives.
+    fn core() -> vk::PhysicalDeviceLimits {
+        vk::PhysicalDeviceLimits {
+            max_image_dimension2_d: 16_384,
+            max_image_dimension_cube: 16_384,
+            max_framebuffer_width: 16_384,
+            max_framebuffer_height: 16_384,
+            max_bound_descriptor_sets: 32,
+            max_per_stage_descriptor_sampled_images: 1_000_000,
+            max_descriptor_set_sampled_images: 1_000_000,
+            max_per_stage_descriptor_samplers: 1_000_000,
+            max_descriptor_set_samplers: 1_000_000,
+            max_per_stage_descriptor_uniform_buffers: 1_000_000,
+            max_descriptor_set_uniform_buffers: 1_000_000,
+            max_descriptor_set_uniform_buffers_dynamic: 15,
+            max_per_stage_descriptor_storage_buffers: 1_000_000,
+            max_descriptor_set_storage_buffers: 1_000_000,
+            max_per_stage_resources: 4_000_000,
+            max_color_attachments: 8,
+            max_fragment_output_attachments: 8,
+            max_fragment_combined_output_resources: 16,
+            max_uniform_buffer_range: u32::MAX,
+            max_storage_buffer_range: u32::MAX,
+            max_vertex_input_attributes: 32,
+            max_vertex_input_binding_stride: 4096,
+            max_vertex_input_attribute_offset: 2047,
+            max_vertex_output_components: 128,
+            max_fragment_input_components: 128,
+            min_uniform_buffer_offset_alignment: 64,
+            min_storage_buffer_offset_alignment: 16,
+            ..vk::PhysicalDeviceLimits::default()
+        }
+    }
+
+    fn offered(core: &vk::PhysicalDeviceLimits, vendor: u32) -> Offered<'_> {
+        Offered {
+            core,
+            vendor,
+            driver: vk::DriverId::MESA_RADV,
+            most_descriptors: 2_000_000,
+            largest_buffer: 1 << 40,
+            linux: true,
+        }
+    }
+
+    #[test]
+    fn the_limits_of_a_desktop_card_are_above_the_floor() {
+        let core = core();
+        let limits = limits(&offered(&core, AMD));
+        assert!(wgpu::Limits::default().check_limits(&limits), "{limits:#?}");
+        assert_eq!(limits.max_texture_dimension_2d, 16_384);
+        assert_eq!(limits.min_uniform_buffer_offset_alignment, 64);
+        assert_eq!(limits.max_bind_groups, 8);
+        assert_eq!(limits.max_vertex_buffer_array_stride, 2048);
+        assert_eq!(limits.max_inter_stage_shader_variables, 31);
+        assert_eq!(limits.max_dynamic_uniform_buffers_per_pipeline_layout, 15);
+    }
+
+    /// A fault that wgpu-hal avoids: these drivers give 16 where they take many more.
+    #[test]
+    fn the_outputs_of_a_fragment_shader_are_bounded_where_the_driver_tells_the_truth() {
+        let core = core();
+        for vendor in [INTEL, NVIDIA, AMD, IMAGINATION] {
+            let limits = limits(&offered(&core, vendor));
+            assert!(
+                limits.max_storage_buffers_per_shader_stage > 1000,
+                "{vendor:#x}"
+            );
+            assert_eq!(limits.max_color_attachments, 8);
+        }
+        let limits = limits(&offered(&core, 0));
+        assert_eq!(
+            limits.max_storage_buffers_per_shader_stage + limits.max_color_attachments,
+            16
+        );
+    }
+
+    /// A fault that wgpu-hal avoids on Linux, but with NVIDIA's own driver.
+    #[test]
+    fn a_buffer_of_mesa_s_keeps_within_31_bits() {
+        let core = core();
+        let largest = |vendor, linux| {
+            limits(&Offered {
+                linux,
+                ..offered(&core, vendor)
+            })
+            .max_buffer_size
+        };
+        assert_eq!(largest(AMD, true), i32::MAX as u64);
+        assert_eq!(largest(NVIDIA, true), 1 << 40);
+        assert_eq!(largest(AMD, false), 1 << 40);
+    }
+
+    #[test]
+    fn the_resources_of_a_stage_fit_together_in_what_the_driver_gives() {
+        let narrow = vk::PhysicalDeviceLimits {
+            max_per_stage_resources: 128,
+            max_per_stage_descriptor_uniform_buffers: 12,
+            ..core()
+        };
+        let limits = limits(&Offered {
+            most_descriptors: 200,
+            ..offered(&narrow, AMD)
+        });
+        let read = limits.max_sampled_textures_per_shader_stage
+            + limits.max_uniform_buffers_per_shader_stage
+            + limits.max_storage_buffers_per_shader_stage;
+        assert!(read + limits.max_color_attachments <= 128, "{read}");
+        assert!(read + limits.max_samplers_per_shader_stage <= 100, "{read}");
+        assert_eq!(
+            limits.max_uniform_buffers_per_shader_stage, 12,
+            "small enough"
+        );
+    }
+
+    #[test]
+    fn a_sum_is_shared_from_the_smallest() {
+        let shared = |sum, mut limits: [u32; 3]| {
+            share(sum, limits.each_mut());
+            limits
+        };
+        assert_eq!(shared(3, [3, 3, 3]), [1, 1, 1]);
+        assert_eq!(shared(6, [1, 2, 3]), [1, 2, 3]);
+        assert_eq!(shared(6, [100, 1, 8]), [3, 1, 2]);
+        assert_eq!(shared(12, [80, 2, 80]), [5, 2, 5]);
+    }
+}

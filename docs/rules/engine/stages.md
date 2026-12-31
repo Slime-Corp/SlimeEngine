@@ -49,21 +49,22 @@ always called "uwui's" here.
 ### The order, up to 0.8
 
 - **The [shader's three layers](materials.md) are designed after physics,** before anything is skinned, but for the surface's (owner, 2026-12-30): its layers of matter
-  come beside physics, at [M7.5d1](../../plan/m7.5d1.md), before [the test game](test-game-open-world.md) is dressed.
+  come beside physics, at [M7.5d1](../../plan/m7.5d1.md), before [the test game](test-game-open-world-art.md)'s pieces wear each in its own way.
   ([ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
 - **Physics comes before the rest of Stage 7 (owner, 2026-12-29):** the engine's mathematics, then [physics written here](physics.md), step by step, and in
   a game as each step allows. Clips, sound, gamepads, cameras, recordings and the trace wait for it; the editor's track does not, nor does what gives games their
   place, below. Refused: physics on a track of its own beside them, which brings 0.8 sooner; and 0.8 without joints.
 - **Beside its first steps, the test game `games/open-world` takes the place of *Hunna Wood*, the sample game (2026-12-29).** It is the first item of Stage 6e,
   which measures the market, and comes before Stage 7's systems: none is written in a game that leaves.
-  [Its rules, in plain blocks](../../plan/m7.4.md), are enough to receive them; *Hunna Wood* leaves once the place is finished (owner, 2026-12-30). After physics, they follow in this order:
+  [Its rules and its place](test-game-open-world.md), there since 2026-12-30, are enough to receive them; *Hunna Wood* leaves once the place is finished (owner, 2026-12-30). After physics, they follow in this order:
   the trace, which shows where time goes; the step on every core, the save's file, copies of a run; named actions and gamepads;
   cameras; animation; sound; then what draws an interface, several players, steering wheels, the comparison with Unreal
   and the audit.
   ([ADR-0373](../../adr/0373-stage-7s-order-its-beginning-cut-the-rest-when-it-starts.md))
+- **[The engine's own GPU backends](../../plan/n.md) go beside physics (owner, 2026-12-31).** Best before [the step](../../plan/m7.6.md), which touches the same code: the agents' advice.
 - **The editor's new look and its panels still to come, those of the engine's systems among them, wait for [the engine's
   port](following.md)** onto a later uwui, and so does 0.7. The port waits for Pluto, the owner's client for driving agents, to
-  run on uwui on the desktop, on Android phones and on the web, then for [the engine's own GPU backends](gpu-layer.md). The rest
+  run on uwui on the desktop, on Android phones and on the web, and for [the engine's own GPU backends](gpu-backends.md). The rest
   of Stages 6c and 7 goes on meanwhile.
   ([ADR-0399](../../adr/0399-pluto-on-its-three-platforms-before-the-engines-editor-and-yuna-move-onto-uwui.md),
   [ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
@@ -104,7 +105,7 @@ always called "uwui's" here.
 - **Packages and updates, at Stage 9b, are one tool for games and applications:** patches that download only what changed,
   expansions as packages added to an installed game. ([ADR-0100](../../adr/0100-updates-of-shipped-games.md),
   [ADR-0173](../../adr/0173-the-platforms-of-applications.md))
-- **Stage 9c keeps what the engine's own GPU backends open,** as several queues, mesh shaders and upscalers. The backends come
+- **Stage 9c keeps what the engine's own GPU backends open,** as several queues and upscalers. The backends come
   sooner, before the port. ([ADR-0400](../../adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md))
 - **The C ABI and the C++ SDK wait for Stage 11,** derived from an API that the editor and the game will have proven.
   ([ADR-0097](../../adr/0097-an-audit-pass-and-a-foundations-pass-before-stage-6.md))

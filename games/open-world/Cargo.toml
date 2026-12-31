@@ -1,0 +1,37 @@
+[package]
+name = "open-world"
+description = "The engine's test game of a realistic open world: its program, which shows the place and reads the player's keys."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT-0"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The engine's crates, through their public API only.
+[dependencies]
+# What happens in the game, which knows nothing of this program.
+open-world-rules.workspace = true
+# With uwui, which draws the line that tells the player what they can do.
+slime-app.workspace = true
+slime-assets.workspace = true
+slime-color.workspace = true
+# The development panels, which the build for shipping leaves out.
+slime-devui = { workspace = true, optional = true }
+slime-gfx.workspace = true
+# The look that the line on screen takes its fonts from.
+slime-look.workspace = true
+slime-math.workspace = true
+slime-platform.workspace = true
+slime-presentation.workspace = true
+slime-render.workspace = true
+slime-world.workspace = true
+
+[features]
+# The channel through which tools and agents drive the game, the development panels, and the compiler
+# of the shaders that change while it runs; a build for shipping leaves them out, with
+# `--no-default-features`.
+default = ["development"]
+development = ["slime-app/development", "slime-presentation/development", "dep:slime-devui"]

@@ -112,7 +112,7 @@ for package in json.load(sys.stdin)["packages"]:
         print("--package=" + package["name"])
 print("\n".join(sorted(kinds)))' $packages)
         if [ -n "${targets[*]}" ]; then
-            cargo test --locked "${targets[@]}"
+            SLIME_GPU_VALIDATION=1 cargo test --locked "${targets[@]}"
         else
             echo "no library nor program among them"
         fi
@@ -134,7 +134,7 @@ if runs lint; then
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked -- -D warnings
     # `--all-targets` leaves out the test targets marked `test = false`, so they are named here, in a
     # separate command: cargo ignores `--test` when `--all-targets` is given.
-    cargo clippy --locked -p slime-app --test windowed_lifecycle -- -D warnings
+    cargo clippy --locked -p slime-app --test windowed_lifecycle --test window_frames -- -D warnings
     cargo clippy --locked -p slime-mcp --test drive -- -D warnings
     cargo clippy --locked -p slime-mcp --test views -- -D warnings
     cargo clippy --locked -p slime-mcp --test interface -- -D warnings
@@ -150,10 +150,11 @@ if runs lint; then
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p open-world --no-default-features --all-targets -- -D warnings
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-    cargo clippy --locked -p slime-app --test windowed_lifecycle --target x86_64-pc-windows-msvc -- -D warnings
+    cargo clippy --locked -p slime-app --test windowed_lifecycle --test window_frames --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test drive --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test views --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test interface --target x86_64-pc-windows-msvc -- -D warnings
@@ -167,6 +168,7 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test answer --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test compositor --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+    CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p open-world --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
     step "The constants of slime-math are those that its script computes"
     python3 crates/slime-math/tools/tables.py --check
@@ -221,6 +223,14 @@ if runs lint || [ "$part" = --fast ]; then
         done
         grep -q -F "\`$crate\`" LICENSE.md || {
             echo "LICENSE.md does not name $crate among the crates under MIT OR Apache-2.0"
+            exit 1
+        }
+    done
+    # A test game under MIT-0 holds that licence's text, which goes with its code wherever it is copied.
+    for manifest in games/*/Cargo.toml; do
+        grep -q '^license = "MIT-0"$' "$manifest" || continue
+        [ -f "$(dirname "$manifest")/LICENSE-MIT-0" ] || {
+            echo "$(dirname "$manifest") is under MIT-0 but holds no LICENSE-MIT-0"
             exit 1
         }
     done
@@ -368,6 +378,25 @@ if runs lint || [ "$part" = --fast ]; then
         exit 1
     fi
 
+    step "The rules of the open-world test game build without a window, the GPU, sound or uwui (docs/rules/engine/test-game-open-world.md)"
+    # What a server, a replay or a test of the game builds. Its program holds a window, the GPU and uwui,
+    # so the search must find them there, or it would pass on any crate. No crate of the engine plays
+    # sound yet: the names of the usual ones stand for it until then.
+    not_in_rules="^($window_and_gpu|uwui[a-z-]*|cpal|rodio|kira|alsa(-sys)?|coreaudio[a-z-]*|slime-(gfx|platform|render|world-render|presentation|app|devui|look|channel|audio|sound)) "
+    program_dependencies=$(cargo tree --locked -p open-world -e normal,build --target all --all-features --prefix none)
+    found_in_program=$(grep -E "$not_in_rules" <<< "$program_dependencies" || true)
+    for held in winit wgpu uwui; do
+        grep -q "^$held " <<< "$found_in_program" || {
+            echo "the search does not find $held in the game's program: it would pass on any rules"
+            exit 1
+        }
+    done
+    rules_dependencies=$(cargo tree --locked -p open-world-rules -e normal,build --target all --all-features --prefix none)
+    if grep -E "$not_in_rules" <<< "$rules_dependencies"; then
+        echo "the rules of open-world depend on the crates above: they build without a window, the GPU, sound or uwui"
+        exit 1
+    fi
+
     step "The engine's programs build none of uwui's hosts, nor the layer below its desktop's (ADR-0226, ADR-0279)"
     # With every feature, their tests and every system. The tree is read first, so that a failure of
     # cargo stops the check rather than passing it.
@@ -394,11 +423,17 @@ if runs headless; then
     step "Build"
     cargo build --workspace --all-targets --locked
 
+    step "The shaders compiled ahead are what their sources make, and Khronos's validator takes them (docs/rules/engine/shaders.md)"
+    scripts/shaders.sh --check
+
     step "Tests (GPU tests on lavapipe, the Vulkan driver that renders on the CPU, as in CI)"
     # The channel for agents listens in the user's runtime folder (ADR-0321): the tests' programs
     # listen in the script's own, which CI's runners may lack, and which keeps their sockets apart
     # from the developer's.
-    XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --workspace --locked
+    # Those of the engine's own Vulkan fail at the first message of the validation layers
+    # (docs/rules/engine/gpu-backends.md).
+    XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1 \
+        cargo test --workspace --locked
 
     step "The engine's mathematics give in a release build the bits of a debug one (docs/rules/engine/tasks.md)"
     cargo test --locked --release -p slime-math
@@ -469,7 +504,7 @@ if runs windowed; then
     cargo build --locked --examples
     cargo test --locked --no-run -p slime-mcp --test interface --test widgets --test edit_window --test views \
         --test attach
-    cargo test --locked --no-run -p slime-app --test windowed_lifecycle
+    cargo test --locked --no-run -p slime-app --test windowed_lifecycle --test window_frames
     # A Yuna of its own for the runs given a person's keys and pointer, so that the pointer that they
     # leave lies over none of the windows that the others open; at 1920 by 1080 and a scale of 1, the
     # output that scripts/compositor-input.py counts in.
@@ -497,6 +532,10 @@ if runs windowed; then
     # cleanly, then SIGKILL if that is not enough, and the failure then prints Yuna's log.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example window -- --frames 120 ||
+        { cat "$runtime/yuna_check.log"; exit 1; }
+    # The images of a window kept beyond their time, each refused by slime-gfx.
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 120 cargo test --locked -p slime-app --test window_frames ||
         { cat "$runtime/yuna_check.log"; exit 1; }
     # The same interface over the window, which the canvas draws into without its sRGB encoding.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
@@ -656,6 +695,11 @@ if runs game; then
     env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$runtime" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test edit_zone
 
+    step "The open world's pieces, fetched, checked and cooked"
+    scripts/fetch-assets.sh --game open-world
+    cargo run --locked -p slime-cook -- check games/open-world/assets
+    cargo run --locked --release -p slime-cook -- cook games/open-world/assets target/cooked/open-world
+
     step "The benchmarks' counters and ratios, on lavapipe (ADR-0186)"
     # Each scenario that gives counters runs once, its ratios of times in whole series, and its
     # counters must equal those that benches/counters.txt records; the zone's apart, which only
@@ -692,6 +736,28 @@ if runs game; then
         { cat "$runtime/yuna_game.log"; exit 1; }
     grep -q "the run resumes from" "$runtime/resumed.log" ||
         { echo "the game did not resume the run of its save"; exit 1; }
+    # The open world: a new run by night, whose device is lost after its first frame of the place, saved as
+    # it stops; that run resumed; a new one by day. Then its editor, on a copy of the place, with a
+    # journal of its own.
+    open_world() {
+        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+            VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+            timeout -k 10 300 cargo run --locked -p open-world -- --save "$runtime/open-world.toml" "$@" 2>&1 |
+            tee "$runtime/open-world.log" ||
+            { cat "$runtime/yuna_game.log"; exit 1; }
+    }
+    cargo build --locked -p open-world -p open-world-editor
+    open_world --new --frames 2 --lose-device-at 1
+    open_world --frames 1
+    grep -q "the run resumes from" "$runtime/open-world.log" ||
+        { echo "the open world did not resume its run"; exit 1; }
+    open_world --new --day --frames 1
+    cp games/open-world/assets/place.scene games/open-world/assets/place.scene.meta "$runtime/"
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+        WAYLAND_DISPLAY="$yuna_game" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 300 cargo run --locked -p open-world-editor -- --level "$runtime/place.scene" \
+        --journal "$runtime/place.journal" --frames 3 ||
+        { cat "$runtime/yuna_game.log"; exit 1; }
     # And driven by an agent's session through the MCP server, which starts it with a token and
     # connects to its development channel: pauses it, draws its view without shadows, steps it,
     # reads and changes the hero, walks it with a scripted key, saves its run and loads it back, uses
@@ -706,13 +772,13 @@ if runs game; then
 fi
 
 if runs headless; then
-    step "The game built for shipping holds neither the development channel, the MCP server, the dev overlay nor uwui's answers to agents (ADR-0122, ADR-0152, ADR-0259)"
+    step "The game built for shipping holds neither the development channel, the MCP server, the dev overlay, the compiler of shaders nor uwui's answers to agents (ADR-0122, ADR-0152, ADR-0259, docs/rules/engine/shaders.md)"
     # Each detector runs first on the game built with its default features, where it must find what
     # it looks for: a crate or a feature renamed, an output of cargo changed or a string moved would
     # otherwise leave a check that always passes. Each tree is read into a variable first, so that a
     # failure of cargo stops the check rather than passing it. The MCP server is a program that no
     # game links, so it has no such control.
-    shipped_crates=(slime-channel slime-devui slime-look uwui-agent uwui-agent-channel)
+    shipped_crates=(slime-channel slime-devui slime-look slime-shader-compiler uwui-agent uwui-agent-channel)
     # uwui's features are read in its inverted tree, the one that shows a feature that another
     # feature turns on, as `slime-app`'s `development` turns on `agents`. The editor's look and its
     # fonts, `slime-look`, are the overlay's; the interface itself is slime-app's, in every build, and so is
@@ -769,6 +835,17 @@ if runs headless; then
             exit 1
         fi
     done
+    # The other game, whose own interface draws in the editor's look: the compiler alone.
+    crates=$(cargo tree --locked -p open-world -e normal --target all --prefix none)
+    grep -q '^slime-shader-compiler ' <<< "$crates" || {
+        echo "open-world built for development holds no slime-shader-compiler: the check would pass on any build"
+        exit 1
+    }
+    crates=$(cargo tree --locked -p open-world --no-default-features -e normal --target all --prefix none)
+    if grep '^slime-shader-compiler ' <<< "$crates"; then
+        echo "open-world built for shipping holds the compiler of shaders"
+        exit 1
+    fi
 
     step "The game holds no adapter for screen readers nor uwui-accesskit, which games leave out until Stage 7 (ADR-0146, ADR-0261)"
     # The game with slime-app's `accessibility` feature turned on holds both crates, or the search

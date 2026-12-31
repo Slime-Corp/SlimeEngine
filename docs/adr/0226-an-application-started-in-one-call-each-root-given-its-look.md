@@ -35,7 +35,7 @@ each frame that motion reads.
 uwui has no start of its own today. A program makes a `Ui`, adds its roots and calls it at each
 frame from its own loop, as the engine's `slime-app` does. Of ten references, nine start an
 application in one call: `iced::run`, `floem::launch`, `dioxus::launch` and the others
-([uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#6-an-application-started-in-one-call)).
+([uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#6-an-application-started-in-one-call)).
 A call that starts an application needs the core, the renderer, the components, a look and a
 host. It cannot live in `uwui`, which `uwui-render` depends on, nor in `uwui-render`, which the
 engine uses without uwui's host. The engine has its own platform layer on winit, `slime-platform`
@@ -44,7 +44,7 @@ engine uses without uwui's host. The engine has its own platform layer on winit,
 Of the system's preferences, winit 0.30 reports only light or dark, and only on Windows, macOS and
 the web. On Linux the desktop's settings portal holds light or dark, contrast and reduced motion,
 not the size of text nor reduced transparency; KDE's gives no contrast
-([read on 2026-11-09](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#10-the-systems-preferences)).
+([read on 2026-11-09](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#10-the-systems-preferences)).
 
 The draft of this decision was attacked before it reached the owner. The attack found that the one
 call could not be spelled the same on Android, where a Kotlin program has no `main`. It found that

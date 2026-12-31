@@ -38,6 +38,8 @@ each may depend on](../../ARCHITECTURE.md#who-may-depend-on-whom), are in [`ARCH
   describes them, its rules, and its [presentation](simulation.md), what the player sees.
   ([ADR-0110](../../adr/0110-how-the-editor-runs-a-games-code.md),
   [ADR-0121](../../adr/0121-a-game-as-a-simulation-and-a-presentation.md))
+- **A test game's rules are a package of their own, `games/<name>-rules/`,** which builds without a window, a GPU, sound or uwui:
+  [`open-world`](test-game-open-world.md#its-code) is the first. *Hunna Wood* keeps its rules with its view until it leaves.
 - **Its editor is a package beside it, `games/<name>-editor/`,** not published, on the engine's public API too: a thin program that
   links [the engine's editor](editor-program.md) and the game's library. That of *Hunna Wood*, the sample game, is also a library,
   which gives the description of that program, for the benchmarks to open. The game never depends on its editor.

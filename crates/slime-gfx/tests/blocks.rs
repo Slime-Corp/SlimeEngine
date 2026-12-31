@@ -8,10 +8,11 @@ use block_compression::encode::compress_rgba8;
 use block_compression::{BC7Settings, CompressionVariant};
 use slime_color::LinearColor;
 use slime_gfx::{
-    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, CullMode, FragmentState,
-    Gpu, Image, RenderPassDescriptor, RenderPipelineDescriptor, ShaderStages, Texture,
-    TextureFormat,
+    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget, CullMode,
+    FragmentState, Gpu, Image, RenderPassDescriptor, RenderPipelineDescriptor, ShaderStages,
+    Texture, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 fn gpu() -> Gpu {
     Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
@@ -112,7 +113,7 @@ fn load(
          }}"
     );
     let module = gpu
-        .create_shader_module("blocks", &shader)
+        .create_shader_module("blocks", &package(&shader).expect("it compiles"))
         .expect("the shader compiles");
     let layout = gpu
         .create_bind_group_layout(
@@ -154,13 +155,11 @@ fn load(
             }],
         )
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::rgba(0.0, 0.0, 0.0, 0.0)),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(
+        &target,
+        LinearColor::rgba(0.0, 0.0, 0.0, 0.0),
+    )];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);

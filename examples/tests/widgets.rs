@@ -38,7 +38,7 @@ mod widgets_panel;
 use slime_app::InterfaceRenderer;
 use slime_app::uwui;
 use slime_color::LinearColor;
-use slime_gfx::{Gpu, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, Gpu, RenderPassDescriptor, TextureFormat};
 use slime_look::{Colors, Density};
 use uwui::Rect;
 use uwui::action::{Action, ActionKind, Origin};
@@ -67,13 +67,7 @@ fn check(panel: &mut WidgetsPanel, name: &str) {
     for _ in 0..2 {
         let display = panel.frame();
         gpu.render(
-            &RenderPassDescriptor {
-                target: &target,
-                clear: Some(LinearColor::BLACK),
-                depth: None,
-                timer: None,
-                resolve: None,
-            },
+            &RenderPassDescriptor::new(&[ColorTarget::cleared(&target, LinearColor::BLACK)]),
             |_| {},
         );
         bridge

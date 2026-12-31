@@ -76,7 +76,9 @@ first, fights off three men, gets off a horse and into a car taken from the traf
   mission lost starts again from a save. The player waits for the evening: the hour leaps, and each
   person is where the new hour wants them.
 - **Shown.** A cockpit seen from inside, hands on the wheel, mirrors; the same body from outside. The
-  motor heard from what the fine car does between two steps. Music that follows the chase.
+  motor heard from what the fine car does between two steps. Music that follows the chase. Rain comes:
+  the road is wet, dry under an awning, and tyres slip on it. A street without a lamp, still read. A voice
+  behind a door, clear once it opens.
 - **Others.** Nothing.
 
 ### Stylised action

@@ -89,7 +89,7 @@ its program, turns one into the other; `slime-assets` reads what it writes.
 ## The sample game's source assets
 
 - **They are under CC0 only, for now, and not in git,** which keeps their metadata and their list,
-  `games/hunnawood/assets/sources.tsv`. `scripts/fetch-assets.sh` refuses another licence, and fetches them from the
+  `games/hunnawood/assets/sources.tsv`; so are `games/open-world`'s. `scripts/fetch-assets.sh` refuses another licence, and fetches them from the
   *mirror*, immutable releases of a repository of their own. A new source asset, or release of the mirror, waits for the
   owner's agreement. ([ADR-0070](../../adr/0070-the-sample-games-source-assets.md),
   [ADR-0072](../../adr/0072-stage-4b-live-assets.md))

@@ -20,12 +20,12 @@ E1a, on 2026-12-26, profiled the frame, surveyed the field and had a draft attac
 - **Speed is not urgent.** The editor's window draws a changed value well within its budget, without
   signals. Two thirds of a large tree's frame go to texts that a clip
   hides whole, a fault that needs no contract
-  ([uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#one-value-of-the-inspector-changed-2026-12-26)).
+  ([uwui's measurements](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#one-value-of-the-inspector-changed-2026-12-26)).
   A modest machine and the GPU's cost were not measured.
 - **The rest stands.** A person's typing still moves to another row, and a program still cannot write a
   widget. What others do proves one trait for both and rows kept while they have the focus; none says
   what a composition becomes when its row moves
-  ([uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#11-what-an-element-is-a-programs-widget-an-items-identity-what-is-drawn-again)).
+  ([uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#11-what-an-element-is-a-programs-widget-an-items-identity-what-is-drawn-again)).
 - **The draft's first trait did not hold** a text field, a list or a dock, and none of the nine cases
   was a text field.
 - `m6d1c-bench`, whose signals the prototype was to start from, knows neither guards, nor who caused an

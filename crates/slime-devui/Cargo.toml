@@ -27,6 +27,11 @@ uwui.workspace = true
 # The world panel lists a world's entities and edits their components through reflection.
 slime-reflect.workspace = true
 slime-world.workspace = true
+# The panels over what a game shows of its world (`WithPanels`), and the keys that pause its time.
+slime-platform.workspace = true
+slime-presentation.workspace = true
+slime-world-render.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 # The tests use the panels as a person does: the pointer and the keys, given through

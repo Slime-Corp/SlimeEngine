@@ -12,16 +12,18 @@ frame's passes, each with the targets that it draws into and reads; the order fo
 
 - **It is private to the renderer,** the module `graph.rs` of `slime-render`. A program that draws with `slime-gfx`
   orders its passes itself. ([ADR-0041](../../adr/0041-render-graph.md))
-- **Each view has its graph,** and the [views](views.md) of a frame are drawn one after the other. No graph declares
+- **Each view has its graph,** and the [views](views.md) of a frame are drawn one after the other. No graph orders
   what relies on that order: the [shadows](shadows.md) of the spot lights, which one view draws for all, and those of
   the sun, which each draws into the same images in turn. ([ADR-0126](../../adr/0126-views-apart-from-the-renderer.md))
 - **A new pass of the renderer** is a case of `Pass`, a declaration in `declare_frame`, and the arm that records it.
   ([ADR-0041](../../adr/0041-render-graph.md))
-- **A pass declares every target that it draws into and every one that it reads.** The graph sees nothing else: one left
-  out, and the pass may run before what it needs. ([ADR-0041](../../adr/0041-render-graph.md))
-- **What a pass declares is what it is given.** The *bind groups*, through which its shaders read the graph's own targets,
-  are made from its declaration, so that the two cannot differ. The one of the shadows' images, which the renderer keeps,
-  is made apart: nothing but its declaration orders it. ([ADR-0041](../../adr/0041-render-graph.md))
+- **A pass declares every target that it draws into and every one that its *bind groups* hold,** through which its shaders
+  read, in any number. The graph orders by nothing else, and hands the list to `slime-gfx`, which
+  [panics at a target left out](gpu-resources.md#drawing-and-reading-back). ([ADR-0041](../../adr/0041-render-graph.md))
+- **What a pass declares is what it is given.** The groups that hold the graph's own targets are made from its
+  declaration. The one of the shadows' images, which the renderer keeps, is made apart: the passes that bind it declare
+  both images in every frame, with shadows or without, since it holds them, or a texel in their place, all the same.
+  ([ADR-0041](../../adr/0041-render-graph.md))
 - **Two sorts of targets.** The graph makes the *transient* ones, whose content lives for one frame. The *imported*
   ones, such as the view's output and the shadows' images, are made elsewhere and keep what they held: a pass may read
   or keep them though none has drawn into them before. ([ADR-0041](../../adr/0041-render-graph.md))
@@ -68,7 +70,7 @@ frame's passes, each with the targets that it draws into and reads; the order fo
 
 - **A graph open to games,** in Stage 9a's first milestone: passes that a game registers; buffers and compute shaders in
   the graph; a size drawn apart from the size shown; targets kept from one frame to the next. Its model of resources
-  will be ready for the engine's own backends, which place the barriers themselves and let targets share memory. Until
+  will be ready for the engine's own backends, which [place the barriers themselves](gpu-backends.md); targets that share memory come with this graph. Until
   then, a game adds no pass. ([ADR-0216](../../adr/0216-light-geometry-and-the-gpus-floor.md))
 - **More points for drawings, for games too,** come with it; the two of today serve the editor and the tools.
   ([ADR-0115](../../adr/0115-what-the-gpu-layer-gives-the-editor.md))

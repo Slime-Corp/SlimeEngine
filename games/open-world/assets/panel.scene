@@ -1,0 +1,35 @@
+# The electric panel, its front towards +z: it takes the fuse, then switches the power. A light on it says
+# whether there is power.
+
+layout = 2
+
+[assets]
+panel = { id = "aab32844-9bd1-4d41-a21b-f70656bef8d6", path = "pieces/panel.glb" }
+panel_fuse = { id = "52d505f5-54da-4c17-84d7-c3730e399aaa", path = "pieces/panel_fuse.glb" }
+panel_light_off = { id = "ead927be-557d-44f5-9365-4c69d18cfad6", path = "pieces/panel_light_off.glb" }
+panel_light_on = { id = "3b25c544-015b-4bf9-921a-c2d89794d10e", path = "pieces/panel_light_on.glb" }
+
+[entities.cabinet]
+prefab = "panel"
+
+[entities.cabinet.added."."]
+"open_world::Collider" = { Box = { half_x = 0.45, half_z = 0.15, height = 1.95 } }
+"open_world::Use" = "Panel"
+
+[entities.fuse]
+prefab = "panel_fuse"
+
+[entities.fuse.added."."]
+"open_world::ShownWhen" = "FuseInPanel"
+
+[entities."light on"]
+prefab = "panel_light_on"
+
+[entities."light on".added."."]
+"open_world::ShownWhen" = "PowerOn"
+
+[entities."light off"]
+prefab = "panel_light_off"
+
+[entities."light off".added."."]
+"open_world::ShownWhen" = "PowerOff"

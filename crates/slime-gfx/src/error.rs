@@ -31,6 +31,15 @@ pub enum GfxError {
         /// What the adapter offers.
         offered: u64,
     },
+    /// The adapter lacks something that the engine needs, whatever its limits: the engine does not open a
+    /// device that it would fail on later.
+    #[error("the GPU adapter {adapter} lacks {what}, which the engine needs")]
+    Lacks {
+        /// The adapter's name, as its driver gives it.
+        adapter: String,
+        /// What it lacks, in the words of its graphics API.
+        what: &'static str,
+    },
     /// The graphics API cannot draw into the window.
     #[error("cannot create a surface for the window")]
     CreateSurface(#[source] Source),
@@ -97,7 +106,7 @@ pub enum GfxError {
     Pipeline {
         /// The label given to the pipeline.
         label: String,
-        /// wgpu's message.
+        /// Why, in this crate's words, or those of Direct3D 12's shader compiler or driver.
         message: String,
     },
     /// The window's surface was given up: after a loss, it could not be created again, or it was

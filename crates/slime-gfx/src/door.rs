@@ -5,10 +5,11 @@
 //! any other error of wgpu is a bug, which panics.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::error::GfxError;
-use crate::gpu::{Gpu, GpuId, submit, within_error_scopes};
+use crate::gpu::{Gpu, GpuId, within_error_scopes};
+use crate::pass_use::PassUse;
+use crate::queue::TargetState;
 use crate::render_target::{RenderTarget, TextureFormat};
 use crate::texture::Texture;
 
@@ -50,8 +51,12 @@ impl WgpuLoan<'_> {
 pub struct EngineObjects<'a> {
     /// The device's identity, which every object lent is checked against.
     gpu: GpuId,
-    /// The flags of the targets lent to be drawn into, set once the encoder is submitted.
-    drawn: &'a mut Vec<Arc<AtomicBool>>,
+    /// What the door was opened to draw into.
+    targets: &'a [&'a RenderTarget],
+    /// What it was opened to sample.
+    uses: &'a [PassUse<'a>],
+    /// The targets lent to be drawn into, which the submission of the encoder takes.
+    drawn: &'a mut Vec<Arc<TargetState>>,
 }
 
 impl EngineObjects<'_> {
@@ -64,12 +69,18 @@ impl EngineObjects<'_> {
     ///
     /// # Panics
     ///
-    /// If `target` belongs to another `Gpu` than this one and its clones.
+    /// If `target` belongs to another `Gpu` than this one and its clones, or is not among the
+    /// targets that [`Gpu::with_wgpu`] was given.
     #[track_caller]
     pub fn target<'t>(&mut self, target: &'t RenderTarget) -> &'t wgpu::Texture {
         self.gpu.owns(target.gpu, "a render target");
-        self.drawn.push(Arc::clone(&target.drawn));
-        &target.texture
+        assert!(
+            self.targets.iter().any(|declared| declared.id == target.id),
+            "`{}` is lent to be drawn into, but not declared to `Gpu::with_wgpu` as a target",
+            target.label()
+        );
+        self.drawn.push(Arc::clone(&target.state));
+        &target.image.wgpu().texture
     }
 
     /// The view of `target`, to be sampled: a target that an earlier pass drew into, as a view
@@ -78,11 +89,19 @@ impl EngineObjects<'_> {
     ///
     /// # Panics
     ///
-    /// If `target` belongs to another `Gpu` than this one and its clones.
+    /// If `target` belongs to another `Gpu` than this one and its clones, or is not among the uses
+    /// that [`Gpu::with_wgpu`] was given.
     #[track_caller]
     pub fn target_view<'t>(&self, target: &'t RenderTarget) -> &'t wgpu::TextureView {
         self.gpu.owns(target.gpu, "a render target");
-        &target.view
+        assert!(
+            self.uses
+                .iter()
+                .any(|declared| declared.image() == target.id),
+            "`{}` is lent to be sampled, but not declared to `Gpu::with_wgpu` as used",
+            target.label()
+        );
+        &target.image.wgpu().view
     }
 
     /// The view of `texture`, to be sampled.
@@ -101,6 +120,12 @@ impl Gpu {
     /// Lends the wgpu device behind this one to `lend`, under the engine's policy: the one door
     /// through which wgpu leaves this crate, for `slime-app`'s bridge to uwui and the engine's own
     /// tests (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`).
+    ///
+    /// `targets` and `uses` declare the engine's images that `lend` draws into and those that it
+    /// samples, as a pass of the engine's declares them ([`RenderPassDescriptor`]): it is lent no
+    /// other. Textures, which nothing draws into, need no declaration.
+    ///
+    /// [`RenderPassDescriptor`]: crate::RenderPassDescriptor
     ///
     /// It checks the loss first: on a lost device, `lend` does not run. It runs `lend` on the
     /// calling thread, inside wgpu's error scopes of memory, validation and internal errors, which
@@ -129,35 +154,46 @@ impl Gpu {
     ///
     /// On any other error that wgpu raised in what `lend` did, in its encoder or in its submission,
     /// with wgpu's message: a bug, as everywhere in the engine (`docs/adr/0016-gpu-layer-with-wgpu.md`).
-    /// As [`EngineObjects`]'s methods, on an object of another device. If `lend` panics, the panic goes
+    /// If an image declared is of another device. As [`EngineObjects`]'s methods, on an object of
+    /// another device, or an image not declared. If `lend` panics, the panic goes
     /// on, nothing submitted.
+    #[track_caller]
     pub fn with_wgpu<T>(
         &self,
         label: &str,
+        targets: &[&RenderTarget],
+        uses: &[PassUse<'_>],
         lend: impl FnOnce(&mut WgpuLoan<'_>) -> T,
     ) -> Result<T, GfxError> {
         self.check()?;
-        let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let ((lent, valid), error) = within_error_scopes(&self.device, || {
+        for target in targets {
+            self.id.owns(target.gpu, "a render target");
+        }
+        for used in uses {
+            used.check(self.id);
+        }
+        let memory = self
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let ((lent, valid), error) = within_error_scopes(self.device(), || {
             let mut encoder = self
-                .device
+                .device()
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
             let mut drawn = Vec::new();
             let lent = lend(&mut WgpuLoan {
-                device: &self.device,
-                queue: &self.queue,
-                downlevel: &self.downlevel,
+                device: self.device(),
+                queue: self.queue().lent(),
+                downlevel: &self.way.wgpu().downlevel,
                 encoder: &mut encoder,
                 objects: EngineObjects {
                     gpu: self.id,
+                    targets,
+                    uses,
                     drawn: &mut drawn,
                 },
             });
             // Finishing the encoder is where wgpu validates what was recorded: inside the scopes.
-            submit(self, [encoder.finish()]);
-            for flag in drawn {
-                flag.store(true, Ordering::Relaxed);
-            }
+            self.queue().submit([encoder.finish()], &drawn);
             (lent, self.still_valid())
         });
         let memory = pollster::block_on(memory.pop());
@@ -191,8 +227,9 @@ mod tests {
                 .expect("the GPU has memory for it")
         };
         let (drawn, sampled) = (target("drawn"), target("sampled"));
-        let is_drawn = |target: &RenderTarget| target.drawn.load(Ordering::Relaxed);
-        gpu.with_wgpu("lent", |loan| {
+        let is_drawn = |target: &RenderTarget| target.state.was_submitted();
+        let uses = [PassUse::SampledTarget(&sampled)];
+        gpu.with_wgpu("lent", &[&drawn], &uses, |loan| {
             loan.objects.target(&drawn);
             loan.objects.target_view(&sampled);
             assert!(!is_drawn(&drawn), "lent, not submitted yet");

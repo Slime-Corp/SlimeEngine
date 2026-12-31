@@ -1,0 +1,15 @@
+# Front corner: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_front_corner = { id = "ebf46506-bc9c-46d1-879d-ee86ad58643c", path = "pieces/st_front_corner.glb" }
+
+[entities.mesh]
+prefab = "st_front_corner"
+
+[entities."body 1".components.Transform]
+translation = { x = 3.35, y = 0.0, z = 0.45 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 0.9 } }

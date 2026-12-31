@@ -28,7 +28,7 @@ component's *parts*, the pieces that draw it, are fixed in Rust: a check box's b
 slider's track and its thumb (`uwui::style::ControlStyle`). A theme changes their colours and sizes.
 It cannot add a part, remove one or order them otherwise.
 
-[uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#9-themes-that-change-a-components-structure)
+[uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#9-themes-that-change-a-components-structure)
 read ten references on 2026-11-09. Two let a theme change the parts' tree while the control keeps
 its behaviour: Qt Quick Controls, through a QML file per control, and WPF and WinUI, through a
 `ControlTemplate`. Both keep the control's behaviour and accessibility apart from its parts, under

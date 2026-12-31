@@ -257,11 +257,16 @@ fn passes_gpu_time(stats: &RenderStats) -> Option<Duration> {
 pub fn shaders(context: &mut Context) -> Result<Vec<Row>, String> {
     let gpu = &context.gpu;
     let error = |error: slime_render::RenderError| error.to_string();
+    // As a program that hot-reloads does: the shaders compiled, then their pipelines made.
+    let make = |renderer: &mut Renderer, sources: &ShaderSources| {
+        let shaders = sources.compiled(slime_shader_compiler::package)?;
+        renderer.set_shaders(gpu, &shaders)
+    };
     let mut renderer = Renderer::new(gpu, FORMAT).map_err(error)?;
     let embedded = ShaderSources::embedded();
     let mut unchanged = Vec::new();
     for _ in 0..5 {
-        let (made, duration) = timed(|| renderer.set_shaders(gpu, &embedded));
+        let (made, duration) = timed(|| make(&mut renderer, &embedded));
         made.map_err(error)?;
         unchanged.push(duration);
     }
@@ -275,7 +280,7 @@ pub fn shaders(context: &mut Context) -> Result<Vec<Row>, String> {
         sources.scene.push_str(&format!(
             "\nfn benchmark_edit_{run}_{edit}() -> f32 {{\n    return {edit}.0;\n}}\n"
         ));
-        let (made, duration) = timed(|| renderer.set_shaders(gpu, &sources));
+        let (made, duration) = timed(|| make(&mut renderer, &sources));
         made.map_err(error)?;
         edited.push(duration);
     }

@@ -3,39 +3,34 @@
 use std::marker::PhantomData;
 use std::ops::Range;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::backed::Backed;
 use crate::bind_group::BindGroup;
+use crate::bound::Bound;
 use crate::depth_target::DepthTarget;
-use crate::gpu::{Gpu, GpuId, submit};
+use crate::gpu::{Gpu, GpuId};
 use crate::index_buffer::IndexBuffer;
+use crate::native::own;
+use crate::pass_use::{ImageId, PassUse};
 use crate::pipeline::RenderPipeline;
+use crate::pipeline_facts::Attachments;
+use crate::queue::TargetState;
 use crate::render_target::RenderTarget;
 use crate::timer::{GpuTimer, TimedSubmission};
 use crate::vertex_buffer::VertexBuffer;
 use slime_color::LinearColor;
 
-/// What a render pass draws into ([`Gpu::render`], [`Commands::render`]). A pass without a render
-/// target is described by a [`DepthPassDescriptor`].
+/// A render target that a pass draws into: whether the pass clears it, and what it resolves it into.
 #[derive(Clone, Copy, Debug)]
-pub struct RenderPassDescriptor<'a> {
+#[non_exhaustive]
+pub struct ColorTarget<'a> {
     /// The image to draw into, of one sample per pixel or multisampled. A pass takes only pipelines
     /// of its number of samples
     /// ([`RenderPipelineDescriptor::multisampled`](crate::RenderPipelineDescriptor::multisampled)).
     pub target: &'a RenderTarget,
-    /// `Some(color)` clears the target to that color before drawing, and the depth target, if
-    /// there is one, to the farthest depth; `None` keeps what both hold, so that the pass draws
-    /// over an earlier one.
+    /// `Some(color)` clears the target to that color before drawing; `None` keeps what it holds, so
+    /// that the pass draws over an earlier one.
     pub clear: Option<LinearColor>,
-    /// The depth target that pipelines with a depth test read and write, or `None` for a pass
-    /// without one. It must have the size of `target`, and as many samples per pixel. A pass with a
-    /// depth target takes only pipelines with a depth test, and a pass without takes only pipelines
-    /// without
-    /// ([`RenderPipelineDescriptor::depth`](crate::RenderPipelineDescriptor::depth)).
-    pub depth: Option<&'a DepthTarget>,
-    /// A timer that measures how long the pass takes on the GPU, read later through
-    /// [`GpuTimer::latest`]; `None` leaves the pass untimed.
-    pub timer: Option<&'a GpuTimer>,
     /// For a multisampled `target` ([`Gpu::create_multisampled_render_target`]), the render target
     /// of one sample per pixel, of its size and format, into which the pass resolves it as it
     /// ends: each pixel the average of the samples of `target`'s. `None` leaves the samples in
@@ -44,44 +39,259 @@ pub struct RenderPassDescriptor<'a> {
     pub resolve: Option<&'a RenderTarget>,
 }
 
-/// What a render pass without a render target draws into ([`Gpu::render_depth`],
-/// [`Commands::render_depth`]): a depth target only, for pipelines that write depth only.
+impl<'a> ColorTarget<'a> {
+    /// `target`, cleared to `color` before the pass draws.
+    pub fn cleared(target: &'a RenderTarget, color: LinearColor) -> Self {
+        Self {
+            target,
+            clear: Some(color),
+            resolve: None,
+        }
+    }
+
+    /// `target`, over whose content the pass draws.
+    pub fn kept(target: &'a RenderTarget) -> Self {
+        Self {
+            target,
+            clear: None,
+            resolve: None,
+        }
+    }
+
+    /// The same target, resolved into `resolve` as the pass ends ([`ColorTarget::resolve`]).
+    #[must_use]
+    pub fn resolved_into(self, resolve: &'a RenderTarget) -> Self {
+        Self {
+            resolve: Some(resolve),
+            ..self
+        }
+    }
+}
+
+/// All that a render pass uses ([`Gpu::render`], [`Commands::render`]): what it draws into, and the
+/// images that its bind groups hold. A pass without a render target is described by a
+/// [`DepthPassDescriptor`].
 #[derive(Clone, Copy, Debug)]
-pub struct DepthPassDescriptor<'a> {
-    /// The depth target to draw into, cleared to the farthest depth, 0 (depth is reversed:
-    /// [`DepthCompare`](crate::DepthCompare)), when the pass starts. It can have any size.
-    pub depth: &'a DepthTarget,
+#[non_exhaustive]
+pub struct RenderPassDescriptor<'a> {
+    /// The render targets to draw into: one, as each pipeline writes one.
+    pub targets: &'a [ColorTarget<'a>],
+    /// The depth target that pipelines with a depth test read and write, or `None` for a pass
+    /// without one. It must have the size of the render target, and as many samples per pixel. It is
+    /// cleared to the farthest depth when the render target is cleared, and kept when that one is
+    /// kept. A pass with a depth target takes only pipelines with a depth test, and a pass without
+    /// takes only pipelines without
+    /// ([`RenderPipelineDescriptor::depth`](crate::RenderPipelineDescriptor::depth)).
+    pub depth: Option<&'a DepthTarget>,
+    /// The images that the pass uses besides those it draws into: every render target and depth
+    /// target that the groups it binds hold ([`PassUse`]), in any order and number.
+    pub uses: &'a [PassUse<'a>],
     /// A timer that measures how long the pass takes on the GPU, read later through
     /// [`GpuTimer::latest`]; `None` leaves the pass untimed.
     pub timer: Option<&'a GpuTimer>,
 }
 
-impl RenderPassDescriptor<'_> {
-    /// Checks that its targets and its timer belong to the device `gpu`, as [`GpuId::owns`] says.
+impl<'a> RenderPassDescriptor<'a> {
+    /// A pass that draws into `targets`, without a depth target, uses no other image, and is not
+    /// timed.
+    pub fn new(targets: &'a [ColorTarget<'a>]) -> Self {
+        Self {
+            targets,
+            depth: None,
+            uses: &[],
+            timer: None,
+        }
+    }
+
+    /// The same pass, with `depth` as its depth target ([`RenderPassDescriptor::depth`]).
+    #[must_use]
+    pub fn with_depth(self, depth: &'a DepthTarget) -> Self {
+        Self {
+            depth: Some(depth),
+            ..self
+        }
+    }
+
+    /// The same pass, which uses the images of `uses` ([`RenderPassDescriptor::uses`]).
+    #[must_use]
+    pub fn with_uses(self, uses: &'a [PassUse<'a>]) -> Self {
+        Self { uses, ..self }
+    }
+
+    /// The same pass, timed by `timer` ([`RenderPassDescriptor::timer`]).
+    #[must_use]
+    pub fn with_timer(self, timer: &'a GpuTimer) -> Self {
+        Self {
+            timer: Some(timer),
+            ..self
+        }
+    }
+
+    /// Its render target.
+    ///
+    /// # Panics
+    ///
+    /// If it has none, or several.
     #[track_caller]
-    fn owned_by(&self, gpu: GpuId) {
-        gpu.owns(self.target.gpu, "a render target");
+    fn color(&self) -> &'a ColorTarget<'a> {
+        let [color] = self.targets else {
+            panic!(
+                "a render pass draws into one render target, not {}",
+                self.targets.len()
+            );
+        };
+        color
+    }
+
+    /// Checks that its images and its timer belong to the device `gpu`, as [`GpuId::owns`] says, and
+    /// that a pass can draw into its targets together.
+    ///
+    /// # Panics
+    ///
+    /// If not, as [`Commands::render`] says.
+    #[track_caller]
+    fn check(&self, gpu: GpuId) {
+        for color in self.targets {
+            gpu.owns(color.target.gpu, "a render target");
+            if let Some(resolve) = color.resolve {
+                gpu.owns(resolve.gpu, "a render target");
+            }
+        }
         if let Some(depth) = self.depth {
             gpu.owns(depth.gpu, "a depth target");
         }
-        if let Some(resolve) = self.resolve {
-            gpu.owns(resolve.gpu, "a render target");
+        for used in self.uses {
+            used.check(gpu);
         }
         if let Some(timer) = self.timer {
             gpu.owns(timer.gpu, "a timer");
+        }
+        let color = self.color();
+        let (target, pass) = (color.target, color.target.label());
+        target.state.expect_held();
+        only_drawn_into(self.uses, target.id, target.label(), pass);
+        if let Some(depth) = self.depth {
+            only_drawn_into(self.uses, depth.id, &depth.label, pass);
+            assert!(
+                (depth.width(), depth.height()) == (target.width(), target.height()),
+                "depth target `{}` is {}x{} but render target `{pass}` is {}x{}",
+                depth.label,
+                depth.width(),
+                depth.height(),
+                target.width(),
+                target.height()
+            );
+            assert!(
+                depth.multisampled == target.is_multisampled(),
+                "depth target `{}` and render target `{pass}` differ in their samples per pixel: \
+                 one of them is multisampled",
+                depth.label
+            );
+        }
+        if let Some(resolve) = color.resolve {
+            resolve.state.expect_held();
+            only_drawn_into(self.uses, resolve.id, resolve.label(), pass);
+            assert!(
+                target.is_multisampled(),
+                "render target `{pass}` has one sample per pixel: there is nothing to resolve into \
+                 `{}`",
+                resolve.label()
+            );
+            assert!(
+                !resolve.is_multisampled(),
+                "render target `{pass}` is resolved into `{}`, which is multisampled too",
+                resolve.label()
+            );
+            let shape = |target: &RenderTarget| (target.width(), target.height(), target.format());
+            assert!(
+                shape(resolve) == shape(target),
+                "render target `{pass}` is {}x{} of {:?}, but it is resolved into `{}`, {}x{} of \
+                 {:?}",
+                target.width(),
+                target.height(),
+                target.format(),
+                resolve.label(),
+                resolve.width(),
+                resolve.height(),
+                resolve.format()
+            );
         }
     }
 }
 
-impl DepthPassDescriptor<'_> {
-    /// Checks that its depth target and its timer belong to the device `gpu`.
+/// All that a render pass without a render target uses ([`Gpu::render_depth`],
+/// [`Commands::render_depth`]): a depth target only to draw into, for pipelines that write depth
+/// only, and the images that its bind groups hold.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct DepthPassDescriptor<'a> {
+    /// The depth target to draw into, cleared to the farthest depth, 0 (depth is reversed:
+    /// [`DepthCompare`](crate::DepthCompare)), when the pass starts. It can have any size.
+    pub depth: &'a DepthTarget,
+    /// The images that the pass uses besides `depth`, as [`RenderPassDescriptor::uses`].
+    pub uses: &'a [PassUse<'a>],
+    /// A timer that measures how long the pass takes on the GPU, read later through
+    /// [`GpuTimer::latest`]; `None` leaves the pass untimed.
+    pub timer: Option<&'a GpuTimer>,
+}
+
+impl<'a> DepthPassDescriptor<'a> {
+    /// A pass that draws into `depth`, uses no other image, and is not timed.
+    pub fn new(depth: &'a DepthTarget) -> Self {
+        Self {
+            depth,
+            uses: &[],
+            timer: None,
+        }
+    }
+
+    /// The same pass, which uses the images of `uses` ([`DepthPassDescriptor::uses`]).
+    #[must_use]
+    pub fn with_uses(self, uses: &'a [PassUse<'a>]) -> Self {
+        Self { uses, ..self }
+    }
+
+    /// The same pass, timed by `timer` ([`DepthPassDescriptor::timer`]).
+    #[must_use]
+    pub fn with_timer(self, timer: &'a GpuTimer) -> Self {
+        Self {
+            timer: Some(timer),
+            ..self
+        }
+    }
+
+    /// Checks that its images and its timer belong to the device `gpu`, and that it does not declare
+    /// that it samples its depth target.
+    ///
+    /// # Panics
+    ///
+    /// If not, as [`Commands::render_depth`] says.
     #[track_caller]
-    fn owned_by(&self, gpu: GpuId) {
+    fn check(&self, gpu: GpuId) {
         gpu.owns(self.depth.gpu, "a depth target");
+        for used in self.uses {
+            used.check(gpu);
+        }
         if let Some(timer) = self.timer {
             gpu.owns(timer.gpu, "a timer");
         }
+        let depth = self.depth;
+        only_drawn_into(self.uses, depth.id, &depth.label, &depth.label);
     }
+}
+
+/// Checks that `uses`, what the pass named `pass` samples, leaves out `image`, labelled `label`,
+/// which it draws into.
+///
+/// # Panics
+///
+/// If it is there: a pass cannot sample what it draws into.
+#[track_caller]
+fn only_drawn_into(uses: &[PassUse<'_>], image: ImageId, label: &str, pass: &str) {
+    assert!(
+        uses.iter().all(|used| used.image() != image),
+        "the pass `{pass}` declares that it samples `{label}`, which it draws into"
+    );
 }
 
 /// The drawing commands of one render pass, recorded inside [`Gpu::render`], [`Gpu::render_depth`],
@@ -91,7 +301,17 @@ impl DepthPassDescriptor<'_> {
 pub struct RenderPass<'a> {
     /// The device whose commands record it.
     gpu: GpuId,
-    pass: wgpu::RenderPass<'static>,
+    pass: Backed<wgpu::RenderPass<'static>, own::Pass<'a>>,
+    /// Its name, that of its target.
+    label: &'a str,
+    /// The images that it declares, which the groups it binds may hold.
+    uses: &'a [PassUse<'a>],
+    limits: &'a wgpu::Limits,
+    /// What it draws into, and its size in pixels.
+    attachments: Attachments,
+    size: (u32, u32),
+    /// What its next draws use.
+    bound: Bound,
     closure: PhantomData<&'a mut ()>,
 }
 
@@ -100,11 +320,25 @@ impl RenderPass<'_> {
     ///
     /// # Panics
     ///
-    /// If `pipeline` belongs to another `Gpu` than the pass's.
+    /// If `pipeline` belongs to another `Gpu` than the pass's, or draws into something else than
+    /// the pass: a render target of another format, or none; another number of samples per pixel; a
+    /// depth target where the pass has none, or the reverse.
     #[track_caller]
     pub fn set_pipeline(&mut self, pipeline: &RenderPipeline) {
         self.gpu.owns(pipeline.gpu, "a pipeline");
-        self.pass.set_pipeline(&pipeline.pipeline);
+        let wanted = pipeline.facts.attachments;
+        assert!(
+            wanted == self.attachments,
+            "the pass `{}` sets the pipeline `{}`, which draws into {wanted}, where the pass has {}",
+            self.label,
+            pipeline.facts.label,
+            self.attachments
+        );
+        self.bound.set_pipeline(&pipeline.facts);
+        match &mut self.pass {
+            Backed::Wgpu(pass) => pass.set_pipeline(pipeline.pipeline.wgpu()),
+            Backed::Own(pass) => pass.set_pipeline(pipeline.pipeline.own()),
+        }
     }
 
     /// Binds `group` at `index` for the next draws: the `@group` number of its layout in the
@@ -116,11 +350,23 @@ impl RenderPass<'_> {
     ///
     /// # Panics
     ///
-    /// If `group` belongs to another `Gpu` than the pass's.
+    /// If `group` belongs to another `Gpu` than the pass's, or holds a render target or a depth
+    /// target that the pass does not declare ([`RenderPassDescriptor::uses`],
+    /// [`DepthPassDescriptor::uses`]); if the device has no group `index`; or if `offsets` are not
+    /// as many as the group's bindings with a dynamic offset, or one of them is not a multiple of
+    /// the alignment or takes its range beyond the buffer.
     #[track_caller]
     pub fn set_bind_group(&mut self, index: u32, group: &BindGroup, offsets: &[u32]) {
         self.gpu.owns(group.gpu, "a bind group");
-        self.pass.set_bind_group(index, &group.group, offsets);
+        group.facts.declared_in(self.uses, self.label);
+        let alignment = self.limits.min_uniform_buffer_offset_alignment;
+        group.facts.takes_offsets(offsets, alignment, self.label);
+        self.bound
+            .set_group(index, &group.facts, self.limits, self.label);
+        match &mut self.pass {
+            Backed::Wgpu(pass) => pass.set_bind_group(index, group.group.wgpu(), offsets),
+            Backed::Own(pass) => pass.set_group(index, group.group.own(), offsets),
+        }
     }
 
     /// Draws the next draws into part of the pass's targets only: the rectangle of `width` ×
@@ -131,23 +377,50 @@ impl RenderPass<'_> {
     ///
     /// # Panics
     ///
-    /// When the commands are submitted, if the rectangle reaches beyond the pass's targets, or is
-    /// empty: wgpu rejects it.
+    /// If the rectangle is empty or reaches beyond the pass's targets.
+    #[track_caller]
     pub fn set_viewport(&mut self, x: u32, y: u32, width: u32, height: u32) {
-        self.pass
-            .set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
-        self.pass.set_scissor_rect(x, y, width, height);
+        let within = |start: u32, length: u32, whole: u32| {
+            length > 0 && start.checked_add(length).is_some_and(|end| end <= whole)
+        };
+        assert!(
+            within(x, width, self.size.0) && within(y, height, self.size.1),
+            "the pass `{}` draws into {width}x{height} pixels from ({x}, {y}), which is empty or \
+             beyond its targets, of {}x{}",
+            self.label,
+            self.size.0,
+            self.size.1
+        );
+        match &mut self.pass {
+            Backed::Wgpu(pass) => {
+                pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                pass.set_scissor_rect(x, y, width, height);
+            }
+            Backed::Own(pass) => pass.set_viewport(x, y, width, height),
+        }
     }
 
-    /// Reads the vertices of the next draws from `buffer`, at the pipeline's vertex buffer `slot`.
+    /// Reads the vertices of the next draws from `buffer`, at the pipeline's vertex buffer `slot`:
+    /// 0, since a pipeline reads one at most.
     ///
     /// # Panics
     ///
-    /// If `buffer` belongs to another `Gpu` than the pass's.
+    /// If `buffer` belongs to another `Gpu` than the pass's, or `slot` is not 0.
     #[track_caller]
     pub fn set_vertex_buffer(&mut self, slot: u32, buffer: &VertexBuffer) {
         self.gpu.owns(buffer.gpu, "a vertex buffer");
-        self.pass.set_vertex_buffer(slot, buffer.buffer.slice(..));
+        assert!(
+            slot == 0,
+            "the pass `{}` sets the vertex buffer `{}` at the slot {slot}, where a pipeline reads \
+             one vertex buffer, at the slot 0",
+            self.label,
+            buffer.label
+        );
+        self.bound.set_vertices(&buffer.label, buffer.size);
+        match &mut self.pass {
+            Backed::Wgpu(pass) => pass.set_vertex_buffer(slot, buffer.buffer.wgpu().slice(..)),
+            Backed::Own(pass) => pass.set_vertices(buffer.buffer.own()),
+        }
     }
 
     /// Reads the indices of the next indexed draws from `buffer`.
@@ -158,15 +431,32 @@ impl RenderPass<'_> {
     #[track_caller]
     pub fn set_index_buffer(&mut self, buffer: &IndexBuffer) {
         self.gpu.owns(buffer.gpu, "an index buffer");
-        self.pass
-            .set_index_buffer(buffer.buffer.slice(..), wgpu::IndexFormat::Uint32);
+        self.bound.set_indices(&buffer.label, buffer.count());
+        match &mut self.pass {
+            Backed::Wgpu(pass) => {
+                pass.set_index_buffer(buffer.buffer.wgpu().slice(..), wgpu::IndexFormat::Uint32)
+            }
+            Backed::Own(pass) => pass.set_indices(buffer.buffer.own()),
+        }
     }
 
     /// Draws the vertices of the range `vertices`, three by three as triangles. A pipeline
     /// without a vertex layout reads no vertex buffer: its vertex shader gets each index of the
     /// range as `@builtin(vertex_index)`.
+    ///
+    /// # Panics
+    ///
+    /// If something that the draw needs is not set: a pipeline; at each `@group` number where it
+    /// has a layout with bindings, a group of its layout there, or of one of the same bindings; a vertex buffer, for a
+    /// pipeline with a vertex layout. If `vertices` ends before it starts, or beyond the vertices
+    /// that the buffer holds whole.
+    #[track_caller]
     pub fn draw(&mut self, vertices: Range<u32>) {
-        self.pass.draw(vertices, 0..1);
+        self.bound.check_draw(&vertices, self.label);
+        match &mut self.pass {
+            Backed::Wgpu(pass) => pass.draw(vertices, 0..1),
+            Backed::Own(pass) => pass.draw(vertices),
+        }
     }
 
     /// Draws the vertices that the indices of the range `indices` of the index buffer name, three
@@ -179,22 +469,42 @@ impl RenderPass<'_> {
     ///
     /// # Panics
     ///
-    /// When the commands are submitted, if the range `indices` reaches beyond the index buffer:
-    /// wgpu rejects it. An index that names a vertex beyond the vertex buffer is not checked; the
-    /// GPU reads zeros or nothing there.
+    /// If something that the draw needs is not set, as [`RenderPass::draw`] says, or no index
+    /// buffer is. If a range ends before it starts, or `indices` ends beyond the index buffer. An
+    /// index that names a vertex beyond the vertex buffer is not checked; the GPU reads zeros or
+    /// nothing there.
+    #[track_caller]
     pub fn draw_indexed(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
-        self.pass.draw_indexed(indices, base_vertex, instances);
+        self.bound
+            .check_indexed_draw(&indices, &instances, self.label);
+        match &mut self.pass {
+            Backed::Wgpu(pass) => pass.draw_indexed(indices, base_vertex, instances),
+            Backed::Own(pass) => pass.draw_indexed(indices, base_vertex, instances),
+        }
     }
 
     /// Groups the commands that `record` gives under `label`, for GPU capture tools such as
     /// RenderDoc, which show the group as a named section of the pass. Groups can be nested. On
     /// Vulkan, they reach the driver only when wgpu's debug labels are on: in debug builds, or with
     /// `WGPU_DEBUG=1`. On Direct3D 12, they do in every build, unless `WGPU_DISCARD_HAL_LABELS=1`
-    /// is set.
+    /// is set. A group whose `record` panics is closed as the others are.
     pub fn debug_group(&mut self, label: &str, record: impl FnOnce(&mut Self)) {
-        self.pass.push_debug_group(label);
-        record(self);
-        self.pass.pop_debug_group();
+        /// Closes the group once `record` returns, or panics.
+        struct Open<'p, 'a>(&'p mut RenderPass<'a>);
+        impl Drop for Open<'_, '_> {
+            fn drop(&mut self) {
+                match &mut self.0.pass {
+                    Backed::Wgpu(pass) => pass.pop_debug_group(),
+                    Backed::Own(pass) => pass.end_group(),
+                }
+            }
+        }
+        match &mut self.pass {
+            Backed::Wgpu(pass) => pass.push_debug_group(label),
+            Backed::Own(pass) => pass.begin_group(label),
+        }
+        let open = Open(self);
+        record(open.0);
     }
 }
 
@@ -202,17 +512,18 @@ impl RenderPass<'_> {
 /// submits to the GPU at once: the passes of a frame, for example. The GPU runs them in the order
 /// they were recorded, each seeing what the passes before it drew. `submit` lends them to its
 /// closure only, so that every pass recorded is submitted.
-pub struct Commands {
-    /// The device that records and submits them.
+pub struct Commands<'a> {
+    /// The device that records and submits them, and what it allows.
     gpu: GpuId,
-    encoder: wgpu::CommandEncoder,
+    limits: Arc<wgpu::Limits>,
+    recorder: Backed<wgpu::CommandEncoder, own::Commands<'a>>,
     /// One entry per timer that the passes name: the passes it times, read back once submitted.
     timed: Vec<TimedSubmission>,
-    /// The flags of the render targets drawn into, set once submitted.
-    drawn: Vec<Arc<AtomicBool>>,
+    /// The render targets drawn into, which their submission takes.
+    drawn: Vec<Arc<TargetState>>,
 }
 
-impl std::fmt::Debug for Commands {
+impl std::fmt::Debug for Commands<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Commands")
             .field("timed", &self.timed.len())
@@ -233,43 +544,68 @@ impl Gpu {
     /// before, are not part of it. The passes that name a timer are its passes 0, 1 and so on, in
     /// the order they are recorded ([`GpuTimer::latest`]).
     ///
+    /// On a lost device ([`Gpu::check`]) nothing is drawn, and the engine's own backend does not call
+    /// `record`.
+    ///
     /// # Panics
     ///
-    /// As [`Commands::render`] and [`Commands::render_depth`] say: a pass whose depth target does
-    /// not fit when it is recorded, a command wgpu rejects when the commands are finished, inside
-    /// this method, with a message that names the pass.
-    pub fn submit(&self, label: &str, record: impl FnOnce(&mut Commands)) {
+    /// As [`Commands::render`], [`Commands::render_depth`] and the methods of [`RenderPass`] say, at
+    /// the call that is wrong. And if a pass draws into the image of a window that takes it back,
+    /// on another thread, before the commands are submitted.
+    pub fn submit(&self, label: &str, record: impl FnOnce(&mut Commands<'_>)) {
+        let recorder = match &self.way {
+            Backed::Wgpu(wgpu) => Backed::Wgpu(
+                wgpu.device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) }),
+            ),
+            Backed::Own(device) => match own::Commands::begin(device, label) {
+                Ok(commands) => Backed::Own(commands),
+                Err(own::Lost) => return device.collect(),
+            },
+        };
         let mut commands = Commands {
             gpu: self.id,
-            encoder: self
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) }),
+            limits: Arc::clone(&self.limits),
+            recorder,
             timed: Vec::new(),
             drawn: Vec::new(),
         };
         record(&mut commands);
         let Commands {
-            gpu: _,
-            mut encoder,
+            recorder,
             timed,
             drawn,
+            ..
         } = commands;
-        for timer in &timed {
-            timer.resolve(&mut encoder);
-        }
-        // Finishing the encoder is where wgpu validates and encodes every command recorded, work
-        // that grows with the draws: it stays out of the span, which times the submission.
-        let commands = encoder.finish();
-        {
-            let _span = tracing::trace_span!("submit").entered();
-            submit(self, [commands]);
-        }
-        for flag in drawn {
-            flag.store(true, Ordering::Relaxed);
-        }
-        // A readback can be mapped only once the commands that write it are submitted.
-        for pass in timed {
-            pass.map();
+        match recorder {
+            Backed::Wgpu(mut encoder) => {
+                for timer in &timed {
+                    timer.resolve(&mut encoder);
+                }
+                // Finishing the encoder is where wgpu validates and encodes every command recorded, work
+                // that grows with the draws: it stays out of the span, which times the submission.
+                let commands = encoder.finish();
+                {
+                    let _span = tracing::trace_span!("submit").entered();
+                    self.queue().submit([commands], &drawn);
+                }
+                // A readback can be mapped only once the commands that write it are submitted.
+                for pass in timed {
+                    pass.map();
+                }
+            }
+            Backed::Own(commands) => {
+                let sent = {
+                    let _span = tracing::trace_span!("submit").entered();
+                    commands.finish()
+                };
+                if let Ok(number) = sent {
+                    for pass in timed {
+                        pass.sent(number);
+                    }
+                }
+                self.way.own().collect();
+            }
         }
     }
 
@@ -291,8 +627,8 @@ impl Gpu {
         record: impl FnOnce(&mut RenderPass<'_>),
     ) {
         // Here, where the caller's line is known, rather than in the closure.
-        descriptor.owned_by(self.id);
-        self.submit(&descriptor.target.label, |commands| {
+        descriptor.check(self.id);
+        self.submit(descriptor.color().target.label(), |commands| {
             commands.render(descriptor, record);
         });
     }
@@ -309,84 +645,64 @@ impl Gpu {
         descriptor: &DepthPassDescriptor<'_>,
         record: impl FnOnce(&mut RenderPass<'_>),
     ) {
-        descriptor.owned_by(self.id);
+        descriptor.check(self.id);
         self.submit(&descriptor.depth.label, |commands| {
             commands.render_depth(descriptor, record);
         });
     }
 }
 
-impl Commands {
+impl Commands<'_> {
     /// Records one render pass as `descriptor` says: clears or keeps the target, lets `record` draw
-    /// into it, then resolves it into `descriptor.resolve` if there is one. The pass and its
+    /// into it, then resolves it if it is to be ([`ColorTarget::resolve`]). The pass and its
     /// commands are named after the target in capture tools.
     ///
     /// # Panics
     ///
-    /// If the depth target does not have the size of the render target. When the commands are
-    /// submitted, if wgpu rejects a command that `record` gave, which it reports when the pass is
-    /// finished: a pipeline built for another target format or another number of samples, or whose
-    /// depth test does not match the pass (a depth test in a pass without a depth target, or none
-    /// in a pass with one); a depth target of another number of samples than the target; a
-    /// `resolve` target of another size or format than the target, or multisampled, or given for a
-    /// target of one sample; a
-    /// pipeline without a fragment stage (it draws only in [`Commands::render_depth`]); a draw
-    /// with a pipeline that has a vertex layout and no vertex buffer set; a bind group that holds
-    /// the pass's own target or depth target, since a pass cannot sample what it draws into.
-    /// These are bugs in the caller.
+    /// If `descriptor` does not have one render target exactly; if its depth target has another size
+    /// or another number of samples per pixel than that one; if its `resolve` target has another
+    /// size or format than the target, is multisampled, or is given for a target of one sample. If
+    /// `descriptor` declares as used the render target, the depth target or the `resolve` target,
+    /// since a pass cannot sample what it draws into, or the image of a window, which no shader
+    /// reads. If one of those it draws into is the image of a window that has taken it back ([`SurfaceFrame::present`](crate::SurfaceFrame::present)). If `record`
+    /// makes a call that a pass refuses, as the methods of [`RenderPass`] say. These are bugs in the
+    /// caller.
     ///
-    /// If a target or the timer of `descriptor` belongs to another `Gpu` than the commands'.
+    /// If an image or the timer of `descriptor` belongs to another `Gpu` than the commands'.
     #[track_caller]
     pub fn render(
         &mut self,
         descriptor: &RenderPassDescriptor<'_>,
         record: impl FnOnce(&mut RenderPass<'_>),
     ) {
-        descriptor.owned_by(self.gpu);
-        let target = descriptor.target;
-        if let Some(depth) = descriptor.depth {
-            assert!(
-                (depth.width(), depth.height()) == (target.width(), target.height()),
-                "depth target `{}` is {}x{} but render target `{}` is {}x{}",
-                depth.label,
-                depth.width(),
-                depth.height(),
-                target.label,
-                target.width(),
-                target.height()
-            );
+        descriptor.check(self.gpu);
+        let &ColorTarget {
+            target,
+            clear,
+            resolve,
+        } = descriptor.color();
+        // Before `record` runs, so that the submission takes them even if it panics and the caller
+        // goes on.
+        self.drawn.push(Arc::clone(&target.state));
+        if let Some(resolve) = resolve {
+            self.drawn.push(Arc::clone(&resolve.state));
         }
-        let color = wgpu::RenderPassColorAttachment {
-            view: &target.view,
-            depth_slice: None,
-            resolve_target: descriptor.resolve.map(|resolve| &resolve.view),
-            ops: wgpu::Operations {
-                load: match descriptor.clear {
-                    Some(color) => wgpu::LoadOp::Clear(to_wgpu(color)),
-                    None => wgpu::LoadOp::Load,
-                },
-                store: wgpu::StoreOp::Store,
-            },
+        let attachments = Attachments {
+            color: Some(target.format()),
+            depth: descriptor.depth.is_some(),
+            multisampled: target.is_multisampled(),
         };
-        let depth = descriptor
-            .depth
-            .map(|depth| wgpu::RenderPassDepthStencilAttachment {
-                view: &depth.view,
-                depth_ops: Some(wgpu::Operations {
-                    load: if descriptor.clear.is_some() {
-                        wgpu::LoadOp::Clear(0.0)
-                    } else {
-                        wgpu::LoadOp::Load
-                    },
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            });
-        self.run_pass(&target.label, Some(color), depth, descriptor.timer, record);
-        self.drawn.push(Arc::clone(&target.drawn));
-        if let Some(resolve) = descriptor.resolve {
-            self.drawn.push(Arc::clone(&resolve.drawn));
-        }
+        self.run_pass(
+            target.label(),
+            (attachments, (target.width(), target.height())),
+            (
+                Some(descriptor.color()),
+                descriptor.depth.map(|depth| (depth, clear.is_some())),
+            ),
+            descriptor.uses,
+            descriptor.timer,
+            record,
+        );
     }
 
     /// Records one render pass without a render target: clears `descriptor.depth` to the farthest
@@ -399,44 +715,43 @@ impl Commands {
     ///
     /// # Panics
     ///
-    /// When the commands are submitted, if wgpu rejects a command that `record` gave, which it
-    /// reports when the pass is finished: a pipeline with a fragment stage that has a target format
-    /// (it draws only in [`Commands::render`]), a pipeline without a depth test, a draw with a
-    /// pipeline that has a vertex layout and no vertex buffer set, or a bind group that holds
-    /// `descriptor.depth`. These are bugs in the caller.
+    /// If `descriptor` declares `descriptor.depth` as used, since a pass cannot sample what it draws
+    /// into, or `record` makes a call that a pass refuses, as the methods of [`RenderPass`] say: it
+    /// takes only pipelines that have a depth test and no target format. These are bugs in the
+    /// caller.
     ///
-    /// If the depth target or the timer of `descriptor` belongs to another `Gpu` than the commands'.
+    /// If an image or the timer of `descriptor` belongs to another `Gpu` than the commands'.
     #[track_caller]
     pub fn render_depth(
         &mut self,
         descriptor: &DepthPassDescriptor<'_>,
         record: impl FnOnce(&mut RenderPass<'_>),
     ) {
-        descriptor.owned_by(self.gpu);
-        let depth = wgpu::RenderPassDepthStencilAttachment {
-            view: &descriptor.depth.view,
-            depth_ops: Some(wgpu::Operations {
-                load: wgpu::LoadOp::Clear(0.0),
-                store: wgpu::StoreOp::Store,
-            }),
-            stencil_ops: None,
+        descriptor.check(self.gpu);
+        let target = descriptor.depth;
+        let attachments = Attachments {
+            color: None,
+            depth: true,
+            multisampled: target.multisampled,
         };
         self.run_pass(
-            &descriptor.depth.label,
-            None,
-            Some(depth),
+            &target.label,
+            (attachments, (target.width(), target.height())),
+            (None, Some((target, true))),
+            descriptor.uses,
             descriptor.timer,
             record,
         );
     }
 
-    /// Records one render pass into the encoder, with `color` and `depth` as its attachments,
-    /// timed by `timer` when it has a free slot.
+    /// Records one render pass that draws into `color` and into `depth`, cleared if it says so, which
+    /// `attachments` and `size` tell of, which declares `uses`, timed by `timer` when it has a free slot.
     fn run_pass(
         &mut self,
         label: &str,
-        color: Option<wgpu::RenderPassColorAttachment<'_>>,
-        depth: Option<wgpu::RenderPassDepthStencilAttachment<'_>>,
+        (attachments, size): (Attachments, (u32, u32)),
+        (color, depth): (Option<&ColorTarget<'_>>, Option<(&DepthTarget, bool)>),
+        uses: &[PassUse<'_>],
         timer: Option<&GpuTimer>,
         record: impl FnOnce(&mut RenderPass<'_>),
     ) {
@@ -456,34 +771,89 @@ impl Commands {
                 }
             }
         });
-        // A pass without a render target has no color attachment at all, not one empty slot:
-        // wgpu compares this list with the pipelines' targets exactly, and a depth-only pipeline
-        // has none.
-        let color_attachments = [color];
-        let color_attachments: &[Option<wgpu::RenderPassColorAttachment<'_>>] =
-            if color_attachments[0].is_some() {
-                &color_attachments
-            } else {
-                &[]
-            };
-        {
-            let pass = self.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some(label),
-                color_attachments,
-                depth_stencil_attachment: depth,
-                timestamp_writes: timing.and_then(|index| self.timed[index].next_pass()),
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            // The pass ends when this block does, before the encoder records anything else, which
-            // is what wgpu asks of a pass freed from the encoder's lifetime.
-            record(&mut RenderPass {
-                gpu: self.gpu,
-                pass: pass.forget_lifetime(),
-                closure: PhantomData,
-            });
-        }
+        let timed = timing.map(|index| &mut self.timed[index]);
+        let pass = match &mut self.recorder {
+            Backed::Wgpu(encoder) => {
+                Backed::Wgpu(begin_by_wgpu(encoder, label, (color, depth), timed))
+            }
+            Backed::Own(commands) => {
+                let drawn = own::Drawn {
+                    color: color.map(|color| {
+                        let clear = color
+                            .clear
+                            .map(|clear| [clear.r, clear.g, clear.b, clear.a]);
+                        (color.target.image.own().image, clear)
+                    }),
+                    depth: depth.map(|(depth, clear)| (depth.view.own().image, clear)),
+                };
+                let read = uses.iter().map(|used| match used {
+                    PassUse::SampledTarget(target) => target.image.own().image,
+                    PassUse::SampledDepth(depth) => depth.view.own().image,
+                });
+                let pair = timed.and_then(TimedSubmission::next_pair);
+                Backed::Own(commands.pass(label, &drawn, read, pair))
+            }
+        };
+        // The pass ends as this drops it, before anything else is recorded, which is what wgpu asks of a
+        // pass freed from the encoder's lifetime.
+        record(&mut RenderPass {
+            gpu: self.gpu,
+            pass,
+            label,
+            uses,
+            limits: &self.limits,
+            attachments,
+            size,
+            bound: Bound::default(),
+            closure: PhantomData,
+        });
     }
+}
+
+/// Begins a pass of wgpu's in `encoder`, as [`Commands::run_pass`] says.
+fn begin_by_wgpu(
+    encoder: &mut wgpu::CommandEncoder,
+    label: &str,
+    (color, depth): (Option<&ColorTarget<'_>>, Option<(&DepthTarget, bool)>),
+    timed: Option<&mut TimedSubmission>,
+) -> wgpu::RenderPass<'static> {
+    // A pass without a render target has no color attachment at all, not one empty slot: wgpu compares
+    // this list with the pipelines' targets exactly, and a depth-only pipeline has none.
+    let color = color.map(|color| {
+        Some(wgpu::RenderPassColorAttachment {
+            view: &color.target.image.wgpu().view,
+            depth_slice: None,
+            resolve_target: color.resolve.map(|resolve| &resolve.image.wgpu().view),
+            ops: wgpu::Operations {
+                load: match color.clear {
+                    Some(color) => wgpu::LoadOp::Clear(to_wgpu(color)),
+                    None => wgpu::LoadOp::Load,
+                },
+                store: wgpu::StoreOp::Store,
+            },
+        })
+    });
+    let depth = depth.map(|(depth, clear)| wgpu::RenderPassDepthStencilAttachment {
+        view: depth.view.wgpu(),
+        depth_ops: Some(wgpu::Operations {
+            load: if clear {
+                wgpu::LoadOp::Clear(0.0)
+            } else {
+                wgpu::LoadOp::Load
+            },
+            store: wgpu::StoreOp::Store,
+        }),
+        stencil_ops: None,
+    });
+    let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: color.as_slice(),
+        depth_stencil_attachment: depth,
+        timestamp_writes: timed.and_then(TimedSubmission::next_pass),
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.forget_lifetime()
 }
 
 /// The color that wgpu clears a target to.
@@ -512,15 +882,10 @@ mod tests {
         let untouched = gpu
             .create_render_target("untouched", 4, 4, TextureFormat::Rgba8UnormSrgb)
             .expect("the GPU has memory for it");
-        let is_drawn = |target: &RenderTarget| target.drawn.load(Ordering::Relaxed);
+        let is_drawn = |target: &RenderTarget| target.state.was_submitted();
         gpu.submit("drawn", |commands| {
-            let pass = RenderPassDescriptor {
-                target: &drawn,
-                clear: None,
-                depth: None,
-                timer: None,
-                resolve: None,
-            };
+            let targets = [ColorTarget::kept(&drawn)];
+            let pass = RenderPassDescriptor::new(&targets);
             commands.render(&pass, |_pass| {});
             assert!(!is_drawn(&drawn), "recorded, not submitted yet");
         });

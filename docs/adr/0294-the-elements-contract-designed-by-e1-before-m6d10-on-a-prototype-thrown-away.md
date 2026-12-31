@@ -60,7 +60,7 @@ after M6d.9b, while track B goes on. It builds nothing kept.
 - **Then, the survey** of what uwui's lacks: how rivals let a program's widget do what theirs do,
   keep an item's state by its key in a list that reorders, and draw again only what changed,
   accessibility kept; in uwui's
-  [survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md).
+  [survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md).
 - **Then, a prototype thrown away,** on the signals of the branch `m6d1c-bench`, on four cases:
   a list of rows that a person edits, reordered while rows load; one indicator moving on the
   editor's tree; a canvas of a crate of its own that a screen reader and an agent use; a component
@@ -97,7 +97,7 @@ program's lacks; until then, a surface declares its actions.
 
 - M6d.10 and the move come later on track A by E1's length; track B is not held.
 - The prototype is thrown away; its figures stay in uwui's
-  [`measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md).
+  [`measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md).
 - The engine's editor tries the contract at its first port
   ([ADR-0277](0277-the-engine-ported-to-uwui-at-the-end-of-each-of-uwuis-stages.md)).
 - Widgets written in uwui before the contract is built still move onto it; E1 makes the move's cost

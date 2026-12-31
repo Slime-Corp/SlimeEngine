@@ -8,10 +8,12 @@
 use slime_color::LinearColor;
 use slime_gfx::{
     AddressMode, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource,
-    BindingType, CullMode, Filter, FragmentState, Gpu, Image, RenderPassDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, RenderTarget, Sampler, SamplerDescriptor, ShaderStages, Texture,
-    TextureFormat, UploadRank, Uploader, VertexAttribute, VertexFormat, VertexLayout,
+    BindingType, ColorTarget, CullMode, Filter, FragmentState, Gpu, Image, RenderPassDescriptor,
+    RenderPipeline, RenderPipelineDescriptor, RenderTarget, Sampler, SamplerDescriptor,
+    ShaderStages, Texture, TextureFormat, UploadRank, Uploader, VertexAttribute, VertexFormat,
+    VertexLayout,
 };
+use slime_shader_compiler::package;
 
 /// Draws the texture at group 0 with the texture coordinates of the vertices.
 const SHADER: &str = "
@@ -75,7 +77,7 @@ impl Setup {
             )
             .expect("the GPU has memory for it");
         let shader = gpu
-            .create_shader_module("textures", SHADER)
+            .create_shader_module("textures", &package(SHADER).expect("it compiles"))
             .expect("the shader compiles");
         let pipeline = gpu
             .create_render_pipeline(&RenderPipelineDescriptor {
@@ -178,13 +180,8 @@ impl Setup {
                 ],
             )
             .expect("the GPU has memory for it");
-        let pass = RenderPassDescriptor {
-            target: &self.target,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&self.target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets);
         self.gpu.render(&pass, |pass| {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &group, &[]);

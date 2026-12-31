@@ -34,3 +34,8 @@ crates/slime-editor/tests/reference/journals/* text eol=lf
 # The families' descriptions and their kept copies, which their tests compare byte for byte
 # (docs/adr/0308-m6d9a2c-cut-in-four-each-familys-messages-described-in-lines-read-from-its-types-a-kept-copy-for-each-version.md).
 crates/*/families/*.txt text eol=lf
+# The shaders, whose text their compiled packages hold (docs/rules/engine/shaders.md): a test compares the
+# two byte for byte on every platform.
+*.wgsl text eol=lf
+*.vulkan binary linguist-generated
+*.direct3d12 binary linguist-generated

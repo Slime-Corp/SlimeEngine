@@ -1,0 +1,17 @@
+[package]
+name = "open-world-editor"
+description = "The open-world test game's editor: the engine's editor, which knows the game's types."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT-0"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The game never depends on its editor, so that a shipped game holds nothing of it.
+[dependencies]
+open-world.workspace = true
+open-world-rules.workspace = true
+slime-editor.workspace = true

@@ -21,7 +21,7 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
 - **A test that checks a budget** holds its figure, and names the bar.
   ([ADR-0175](../../adr/0175-the-quality-bar.md))
 - **A budget lives in the repository whose code it judges;** the other links to it, without its figure. [uwui's quality
-  bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#2-quality-bar) has the GPU time of the interface,
+  bar](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md) has the GPU time of the interface,
   the frame of uwui's long list, the answer of the channel for agents, and applications. The engine's has the interface
   of the editor, the frame of its hierarchy and of the dev overlay's panel, and the input, start, memory and rest of the
   editor and of games. Each repository names its own machines.
@@ -95,10 +95,12 @@ figures themselves are in the [quality bar](../../quality-bar.md); how they are 
 
 ## Not built yet
 
-- **Runners of CI at the owner's,** on the Steam Deck and on a desktop GPU, measure what is measured by hand today,
+- **A runner of CI at the owner's,** on the Steam Deck, measures what is measured by hand today,
   before [Stage 7](../../PLAN.md)'s criteria are judged (M7.16).
   ([ADR-0207](../../adr/0207-what-slimeengine-is-to-become.md),
   [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
+- **The desktop GPU is the owner's machine, while it rests (owner, 2026-12-30),** at [G1](../../plan/g1.md), before the large work on the image. It measures `main` alone, never the code of a pull request, which strangers may open on
+  a public repository; it stops as soon as the owner comes back, and names the commit that slowed the image. Refused: a machine bought for it, whose card would be another; measures by hand alone, which find a slowdown weeks late.
 
 ## See also
 

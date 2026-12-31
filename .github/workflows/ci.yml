@@ -116,6 +116,14 @@ jobs:
             !games/hunnawood/assets/zone/**/*.meta
             !games/hunnawood/assets/zone/**/*.scene
           key: hunnawood-zone-${{ hashFiles('games/hunnawood/assets/sources.tsv') }}
+      # The pieces of the open world's place and the pictures of their matters, kept in the same way.
+      - if: matrix.part == 'game'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            games/open-world/assets/pieces/*.glb
+            games/open-world/assets/matter/*.png
+          key: open-world-pieces-${{ hashFiles('games/open-world/assets/sources.tsv') }}
       # The zone cooked, kept from one run to the next while what makes its bytes is unchanged: its
       # sources and their metadata, the crates of the cooker, the packages it is built from at the
       # versions that Cargo.lock pins, the toolchain and the platform

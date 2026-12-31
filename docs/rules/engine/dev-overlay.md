@@ -3,15 +3,17 @@
 Concerns: `crates/slime-devui`
 
 The dev overlay is a set of panels that float over a program's view, for whoever works on that program: what a frame costs, the
-settings of the views, the entities of the world. It is the crate `slime-devui`; *Hunna Wood* shows it, and the examples `world`
+settings of the views, the entities of the world. It is the crate `slime-devui`; the games show it, and the examples `world`
 and `scene`.
 
 ## Its place
 
 - **It is a tool, in development builds only.** A game takes `slime-devui` behind its feature `development`, as the
   [development channel](engine-channel.md). Its build for shipping holds neither the panel that edits the world, nor the editor's
-  look and fonts that the overlay wears: `scripts/check.sh` checks it on *Hunna Wood*. Statistics for players belong to the
+  look and fonts that the overlay wears, but for [one line of the open world's](../../debt.md): `scripts/check.sh` checks it on *Hunna Wood*. Statistics for players belong to the
   game's own interface. ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md))
+- **A program that shows a world gets every panel by one line,** `WithPanels` around its own [`Show`](presentation.md): the panels,
+  their keys and what they change are written once. *Hunna Wood* keeps a copy of its own until it leaves.
 - **Its panels are part of the program's [one interface](engine-host.md),** above the program's own elements, never a second
   interface. So a press on a panel never reaches what lies below it, and agents and screen readers read the panels as they do the
   rest. ([ADR-0152](../../adr/0152-the-dev-overlay-on-the-engines-interface.md))

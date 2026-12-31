@@ -15,7 +15,7 @@ use slime_gfx::{Gpu, RenderTarget};
 use slime_math::{DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, Light, LoadedScene, RenderError, RenderStats, Renderer,
-    Scene, SceneLoad, ShaderSources, Sky, View, ViewDraw,
+    Scene, SceneLoad, Shaders, Sky, View, ViewDraw,
 };
 
 /// The ID of the sample asset, `examples/assets/scene.glb`, made in Blender by
@@ -145,14 +145,14 @@ impl SampleScene {
         Ok(())
     }
 
-    /// Makes the renderer's pipelines again from `sources` (`Renderer::set_shaders`), as the
+    /// Makes the renderer's pipelines again from `shaders` (`Renderer::set_shaders`), as the
     /// `scene` example does with `--watch`.
     ///
     /// # Errors
     ///
     /// As `Renderer::set_shaders`: the scene is drawn as before then.
-    pub fn set_shaders(&mut self, gpu: &Gpu, sources: &ShaderSources) -> Result<(), RenderError> {
-        self.renderer.set_shaders(gpu, sources)
+    pub fn set_shaders(&mut self, gpu: &Gpu, shaders: &Shaders) -> Result<(), RenderError> {
+        self.renderer.set_shaders(gpu, shaders)
     }
 
     /// How long the CPU took to compute the sky's environment, when the scene was loaded.
