@@ -15,13 +15,9 @@ const ROUNDS: usize = 31;
 /// The steps after which the heaps rest.
 const SETTLING: usize = 90;
 
-/// Kinds of rays, among the heaps and the walls.
-const KINDS: [&str; 3] = [
-    // A wheel's: from half a metre above the ground, a metre down.
-    "wheel", // Whether one sees another: 100 m, level, a metre and a half high.
-    "level", // From 100 m above, down to the ground and past it.
-    "down",
-];
+/// Kinds of rays, among the heaps and the walls: a wheel's, from half a metre above the ground and a metre down; whether one sees another, 100 m, level,
+/// a metre and a half high; from 100 m above, down to the ground and past it.
+const KINDS: [&str; 3] = ["wheel", "level", "down"];
 
 fn rays(kind: usize) -> Vec<Ray> {
     let ray = |rank: usize| {

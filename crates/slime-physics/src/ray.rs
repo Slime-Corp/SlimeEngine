@@ -18,8 +18,9 @@ pub struct Ray {
     pub way: DVec3,
 }
 
-/// How deep under a surface, in metres, a ray that begins there still begins on it: more than what the grid of the positions and an `f64` round away
-/// at ten million kilometres from the origin. Without it, a ray that goes on from where another ended would meet the same surface or not, by chance.
+/// How deep under a surface, in metres, a ray that begins there still begins on it; a box that it then goes no deeper into is not met. More than what the
+/// grid of the positions and an `f64` round away at ten million kilometres from the origin. Without it, a ray that goes on from where another ended would meet
+/// the same surface or not, by chance.
 const ON_SURFACE: f64 = 1e-5;
 
 /// By how much of its size a shape may go past what its rotation, in `f32`, says of it.
@@ -161,29 +162,38 @@ fn start_at_box(half: DVec3, start: DVec3, direction: DVec3) -> Start {
             Start::Outside
         };
     }
-    // Inside, or on one face, or on two or three where they meet.
-    let (mut on, mut into) = (false, None);
+    // Inside, or on one face, or on two or three where they meet. It may leave by one and go in by another, for metres: a floor is cut in tiles, and a ray
+    // begins near where two meet. It goes in if it is then deeper than what still counts as the surface.
+    let side = start.map(|along| 1.0_f64.copysign(along));
+    let (depth, inward) = (half - start.abs(), -(direction * side));
+    let mut leaves = f64::INFINITY;
     for axis in 0..3 {
-        if half[axis] - start[axis].abs() > ON_SURFACE {
-            continue;
-        }
-        on = true;
-        let side = 1.0_f64.copysign(start[axis]);
-        let out = direction[axis] * side;
-        if out > 0.0 {
-            return Start::Leaves;
-        }
-        if out < 0.0 && into.is_none() {
-            let mut normal = DVec3::ZERO;
-            normal[axis] = side;
-            into = Some(normal);
+        if inward[axis] != 0.0 {
+            let left = if inward[axis] < 0.0 {
+                depth[axis]
+            } else {
+                2.0 * half[axis] - depth[axis]
+            };
+            leaves = leaves.min(left / inward[axis].abs());
         }
     }
-    match (on, into) {
-        (false, _) => Start::Inside,
-        (true, Some(normal)) => Start::On(normal),
-        // Along the face, without going in.
-        (true, None) => Start::Leaves,
+    // Of several, the face that it heads into the most: how deep it is under each is no more than rounding.
+    let (mut inside, mut most, mut into) = (true, 0.0, None);
+    for axis in 0..3 {
+        if depth[axis] > ON_SURFACE {
+            continue;
+        }
+        inside = false;
+        if inward[axis] > most && depth[axis] + inward[axis] * leaves > ON_SURFACE {
+            let mut normal = DVec3::ZERO;
+            normal[axis] = side[axis];
+            (most, into) = (inward[axis], Some(normal));
+        }
+    }
+    match into {
+        _ if inside => Start::Inside,
+        Some(normal) => Start::On(normal),
+        None => Start::Leaves,
     }
 }
 

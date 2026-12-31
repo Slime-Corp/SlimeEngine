@@ -117,11 +117,15 @@ fn a_ray_meets_a_shape_where_its_surface_is() {
         let off = 1e-6 * size + 1e-9;
         let least = least_gap(&wall, &asked);
         let Some(hit) = found else {
-            // One that begins in the first 10 µm under a surface, and leaves, meets nothing: it never goes deeper.
-            let begins = gap(&wall, asked.from).min(0.0);
-            let begins = if begins > -1e-5 - off { begins } else { 0.0 };
+            // One that begins in the first 10 µm under a surface, and leaves, meets nothing: it never goes deeper than that.
+            let begins = gap(&wall, asked.from);
+            let under = if begins > -1e-5 - off && begins < off {
+                1e-5
+            } else {
+                0.0
+            };
             assert!(
-                least > begins - off,
+                least > -off - under,
                 "missed by {least}: {wall:?} {asked:?}"
             );
             missed += 1;
@@ -525,6 +529,34 @@ fn what_a_ray_begins_on_and_in() {
         nearest(&walls, &ray(edge, DVec3::new(0.1, -1.0, 0.0))),
         None
     );
+    // By a face so little under it that what it goes through tells: 10 µm deep are the surface, whatever it began under and whichever face it leaves by.
+    let top = Some((0.0, Some(Vec3::Y)));
+    for (from, way, deep) in [
+        (
+            DVec3::new(0.499_993, 0.499_995, 0.0),
+            DVec3::new(1.0, -1.0, 0.0),
+            12e-6,
+        ),
+        (
+            DVec3::new(0.499_997, 0.499_995, 0.0),
+            DVec3::new(1.0, -1.0, 0.0),
+            8e-6,
+        ),
+        (
+            DVec3::new(-0.4, 0.5, 0.0),
+            DVec3::new(1.0, -1.5e-5, 0.0),
+            13.5e-6,
+        ),
+        (
+            DVec3::new(-0.4, 0.5, 0.0),
+            DVec3::new(1.0, -1e-5, 0.0),
+            9e-6,
+        ),
+    ] {
+        let hit = nearest(&walls, &ray(from, way));
+        let told = hit.map(|hit| (hit.distance, hit.normal));
+        assert_eq!(told, if deep > 1e-5 { top } else { None }, "{deep}");
+    }
     // One that only touches an edge meets it, and one that comes straight at it meets the face across x.
     let touches = nearest(&walls, &ray(DVec3::Y, DVec3::new(1.0, -1.0, 0.0))).unwrap();
     assert!(touches.position.distance(edge) < 1e-15);
@@ -757,6 +789,172 @@ fn layers_move_nothing() {
     };
     let usual = run(&|_| Layers::USUAL);
     assert_eq!(usual, run(&|rank| Layers(rank as u32)));
+}
+
+#[test]
+fn what_is_given_back_as_it_was_read_moves_nothing() {
+    let run = |give_back: bool| {
+        let mut world = World::new(Settings::default()).unwrap();
+        let mut random = Random(14);
+        for (body, mut parts) in furniture(30) {
+            for part in &mut parts {
+                let axis = direction(&mut random).as_vec3();
+                part.rotation = Quat::from_axis_angle(axis, random.within(3.0) as f32);
+            }
+            world.add(body, &parts).unwrap();
+        }
+        let walls = ground();
+        for step in 0..120 {
+            let ids: Vec<_> = world.bodies().map(|(id, _)| id).collect();
+            for id in ids.into_iter().filter(|_| give_back) {
+                // Its layers change, and nothing else.
+                let parts: Vec<_> = world.parts(id).collect();
+                for (part, was) in parts {
+                    let layers = Layers(step);
+                    assert!(world.set_part(part, Part { layers, ..was }).unwrap());
+                }
+                let body = world.body(id).unwrap();
+                assert!(world.set(id, body).unwrap());
+                assert_eq!(world.body(id), Some(body));
+            }
+            world.step(&walls);
+        }
+        world.bodies().map(|(_, body)| body).collect::<Vec<_>>()
+    };
+    assert_eq!(run(true), run(false));
+}
+
+#[test]
+fn what_is_turned_is_met_as_it_now_is() {
+    // A plank along x, then stood up: by its part, or by its body.
+    let plank = Part {
+        shape: boxed(Vec3::new(2.0, 0.5, 0.5)),
+        ..Part::default()
+    };
+    let up = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    for whole in [false, true] {
+        let mut world = World::new(Settings::default()).unwrap();
+        let id = world.add(Body::default(), &[plank]).unwrap();
+        let height = |world: &World| {
+            let down = ray(DVec3::Y * 5.0, DVec3::Y * -10.0);
+            let hit = world.look().nearest(&nothing(), &down, &Filter::default());
+            5.0 - hit.unwrap().unwrap().distance
+        };
+        assert_eq!(height(&world), 0.5);
+        if whole {
+            let body = world.body(id).unwrap();
+            let rotation = up;
+            assert!(world.set(id, Body { rotation, ..body }).unwrap());
+        } else {
+            let (part, was) = world.parts(id).next().unwrap();
+            let rotation = up;
+            assert!(world.set_part(part, Part { rotation, ..was }).unwrap());
+        }
+        assert!((height(&world) - 2.0).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn of_two_as_near_the_first_is_told_by_its_place() {
+    // The one whose body is the farther along x has its parts the less far.
+    let wide = |x: f32| Part {
+        position: Vec3::X * x,
+        shape: boxed(Vec3::new(5.0, 0.5, 5.0)),
+        ..Part::default()
+    };
+    for first in [0, 1] {
+        let mut world = World::new(Settings::default()).unwrap();
+        let mut ids = [None; 2];
+        for rank in [first, 1 - first] {
+            let (at, parts) = [
+                (1.0, [wide(-3.0), wide(3.0)]),
+                (0.0, [wide(-1.0), wide(1.0)]),
+            ][rank];
+            let body = Body {
+                position: DVec3::X * at,
+                ..Body::default()
+            };
+            ids[rank] = Some(world.add(body, &parts).unwrap());
+        }
+        let down = ray(DVec3::Y * 2.0, DVec3::Y * -5.0);
+        let met = world.look().all(&nothing(), &down, &Filter::default());
+        let bodies = met.unwrap().into_iter().map(|hit| match hit.what {
+            Struck::Part { body, .. } => Some(body),
+            Struck::Wall(_) => None,
+        });
+        // From the left to the right: at -2, -1, 1 and 4.
+        let order = [ids[0], ids[1], ids[1], ids[0]];
+        assert_eq!(bodies.collect::<Vec<_>>(), order);
+    }
+}
+
+#[test]
+fn parts_a_hair_apart_come_in_the_same_order_far_from_the_origin() {
+    let mut random = Random(12);
+    for far in [0.0, 1e5, 1e7, 1e10] {
+        for _ in 0..500 {
+            // Two boxes on either side of the body's origin, then the same by one bit aside: a hair that an `f64` rounds away there.
+            let aside = random.within(0.4) as f32;
+            let bodies = [aside, f32::from_bits(aside.to_bits() + 1)].map(|x| {
+                let part = |side: f32| Part {
+                    position: Vec3::new(x, 0.0, 3.0) * side,
+                    ..Part::default()
+                };
+                [part(1.0), part(-1.0)]
+            });
+            let origin = DVec3::X * far;
+            let body = Body {
+                position: origin,
+                ..Body::default()
+            };
+            let down = ray(origin + DVec3::new(0.0, 5.0, 3.0), DVec3::Y * -10.0);
+            let first = [[0, 1], [1, 0]].map(|order| {
+                let mut world = World::new(Settings::default()).unwrap();
+                let ids = order.map(|rank| world.add(body, &bodies[rank]).unwrap());
+                let hit = world.look().nearest(&nothing(), &down, &Filter::default());
+                match hit.unwrap().unwrap().what {
+                    Struck::Part { body, .. } => order[usize::from(body == ids[1])],
+                    Struck::Wall(_) => panic!("there is no wall"),
+                }
+            });
+            assert_eq!(first[0], first[1], "{aside} at {far}");
+        }
+    }
+}
+
+#[test]
+fn a_ray_that_begins_on_a_floor_of_tiles_does_not_go_through_it() {
+    let tiles = (-2..=2).flat_map(|x| {
+        (-2..=2).map(move |z| Wall {
+            position: DVec3::new(f64::from(x), -0.5, f64::from(z)),
+            ..Wall::default()
+        })
+    });
+    let walls = Walls::new(tiles).unwrap();
+    let mut random = Random(13);
+    for rank in 0..200_000 {
+        // Within a millimetre of where two tiles meet, or within 20 µm; from their top, or a little under.
+        let most = if rank % 2 == 0 { 1e-3 } else { 2e-5 };
+        let mut place = |most: f64| random.within(most);
+        let from = DVec3::new(0.5 + place(most), -place(1e-5).max(0.0), place(1.0));
+        let slope = 10.0_f64.powf(-4.0 + place(4.0));
+        let way = DVec3::new(slope * place(1.0), -1.0, slope * place(1.0));
+        let asked = ray(from, way * 2.0);
+        let hit = nearest(&walls, &asked).unwrap_or_else(|| panic!("through: {asked:?}"));
+        assert!(hit.distance < 2e-5 * way.length(), "{asked:?} {hit:?}");
+        if hit.distance == 0.0 {
+            assert_eq!(hit.normal, Some(Vec3::Y), "{asked:?} {hit:?}");
+        }
+    }
+    // The two that were found to go through it, or to be told a side.
+    for x in [1e-6, 0.1] {
+        let asked = ray(
+            DVec3::new(0.499_995, 0.0, 0.1),
+            DVec3::new(x, -1.0, 0.0) * 2.0,
+        );
+        let hit = nearest(&walls, &asked).unwrap();
+        assert_eq!((hit.distance, hit.normal), (0.0, Some(Vec3::Y)));
+    }
 }
 
 #[test]

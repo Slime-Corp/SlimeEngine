@@ -501,14 +501,22 @@ mod tests {
 
     #[test]
     fn boxes_all_in_one_place_are_all_found() {
-        let mut tree = Tree::default();
         let one = Bounds {
             min: DVec3::ZERO,
             max: DVec3::ONE,
         };
-        tree.build(&[one; 1000]);
-        let mut found = 0;
-        tree.overlapping(&one, |_| found += 1);
-        assert_eq!(found, 1000);
+        // Nine levels, of which each leaves as many to be looked at as it can.
+        for count in [1000, 70_000] {
+            let mut tree = Tree::default();
+            tree.build(&vec![one; count]);
+            let (mut found, mut met) = (0, 0);
+            tree.overlapping(&one, |_| found += 1);
+            let line = Through::new(DVec3::splat(-1.0), DVec3::ONE, 0.0);
+            tree.along(&line, 9.0, |_| {
+                met += 1;
+                9.0
+            });
+            assert_eq!((found, met), (count, count));
+        }
     }
 }

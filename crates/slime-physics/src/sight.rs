@@ -30,8 +30,9 @@ const NO_FARTHER: f64 = -1.0;
 /// # What is answered
 ///
 /// A shape is met once, where the ray enters it. To touch its surface is to meet it. A ray that begins inside a shape, more than 10 µm deep, meets it at once:
-/// the distance is 0 and there is no [`normal`](Hit::normal). One that begins on the surface, or less deep, meets it at once if it goes in, and
-/// does not if it goes out or along it: a ray may go on from where another met something.
+/// the distance is 0 and there is no [`normal`](Hit::normal). One that begins on the surface, or less deep, meets it at once if it goes in, and does not if it
+/// goes out or along it, nor if it leaves a box without having been that deep in it, through an edge: a ray may go on from where another met something. Where
+/// several faces of a box meet, it is told the one that it heads into the most.
 ///
 /// The answers and their order depend on where the bodies and the walls are, and not on the order in which they were added nor on what the world did before.
 /// The nearest comes first. Of several as near, as where two blocks meet, the first is told by their places, their rotations, their sizes, their surfaces
@@ -178,7 +179,9 @@ impl Shown<'_> {
     /// All that tells it from another at the same distance, its name last.
     fn order(&self, other: &Self) -> Ordering {
         let numbers = |shown: &Self| {
-            let place = (shown.position + shown.arm.as_dvec3()).to_array();
+            // Far from the origin, places a hair apart are the same once rounded: what they are made of then tells.
+            let (position, arm) = (shown.position, shown.arm.as_dvec3());
+            let places = [position + arm, position, arm].map(DVec3::to_array);
             let Turned {
                 axes,
                 half_size,
@@ -191,10 +194,11 @@ impl Shown<'_> {
             } = *shown.surface;
             let [x, y, z] = half_size.to_array();
             let rest = [x, y, z, radius, friction, restitution, rolling];
-            (place, axes.to_cols_array(), rest)
+            (places, axes.to_cols_array(), rest)
         };
         let (one, two) = (numbers(self), numbers(other));
-        let places = one.0.iter().zip(&two.0).map(|(a, b)| a.total_cmp(b));
+        let places = one.0.iter().flatten().zip(two.0.iter().flatten());
+        let places = places.map(|(a, b)| a.total_cmp(b));
         let turns = one.1.iter().zip(&two.1).map(|(a, b)| a.total_cmp(b));
         let rest = one.2.iter().zip(&two.2).map(|(a, b)| a.total_cmp(b));
         places

@@ -236,7 +236,10 @@ impl State {
                 pose.rest = Vec3::ZERO;
             }
         }
-        self.poses[rank].rotation = body.rotation;
+        if given.rotation != now.rotation {
+            // Brought back to a length of one once more, it would turn by a rounding.
+            self.poses[rank].rotation = body.rotation;
+        }
         self.velocities[rank] = Velocity {
             linear: body.linear_velocity,
             angular: body.angular_velocity,
@@ -254,9 +257,16 @@ impl State {
         Ok(self.part_id(rank))
     }
 
-    /// Makes the part of this rank the one that [`Part::checked`] gave.
-    pub fn set_part(&mut self, rank: usize, part: Part) {
-        self.pieces[rank].part = part;
+    /// Makes the part of this rank the one that [`Part::checked`] gave for `given`.
+    pub fn set_part(&mut self, rank: usize, part: Part, given: &Part) {
+        let now = self.pieces[rank].part.rotation;
+        // One given back as it was read stays as it is to the last bit, as a body does.
+        let rotation = if given.rotation == now {
+            now
+        } else {
+            part.rotation
+        };
+        self.pieces[rank].part = Part { rotation, ..part };
         self.weigh_again(self.bodies.rank(self.pieces[rank].body));
     }
 

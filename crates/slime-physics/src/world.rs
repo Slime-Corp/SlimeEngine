@@ -132,7 +132,8 @@ impl World {
         body.map(|body| self.state.add_part(body, part)).transpose()
     }
 
-    /// Changes a part: its place in its body, its shape, its mass, its surface. The body goes on as [`add_part`](Self::add_part) says. Says whether it is still there.
+    /// Changes a part: its place in its body, its shape, its mass, its surface, its layers. The body goes on as [`add_part`](Self::add_part) says; it does
+    /// not move by a bit if the part only changes its surface or its layers. Says whether it is still there.
     ///
     /// Each point of the body goes on as fast, its new centre of mass too, whatever momentum this makes: a part moved to and fro without end in a body that
     /// spins makes it go ever faster.
@@ -141,10 +142,10 @@ impl World {
     ///
     /// What is wrong with what it would be, by the bounds that [`Part`] gives: it stays as it was.
     pub fn set_part(&mut self, id: PartId, part: Part) -> Result<bool, Refused> {
-        let part = part.checked()?;
+        let checked = part.checked()?;
         let rank = self.state.find_part(id);
         if let Some(rank) = rank {
-            self.state.set_part(rank, part);
+            self.state.set_part(rank, checked, &part);
         }
         Ok(rank.is_some())
     }
@@ -216,7 +217,8 @@ impl World {
         self.state.copy(&snapshot.state);
     }
 
-    /// One number for all that the next steps depend on, given the same walls: that of two runs differs as soon as a bit of theirs does.
+    /// One number for all that the next steps and [the answers](Sight) depend on, given the same walls: that of two runs differs as soon as
+    /// a bit of theirs does. The layers are in it, though no step reads them.
     #[must_use]
     pub fn hash(&self) -> u64 {
         self.state.hash()
