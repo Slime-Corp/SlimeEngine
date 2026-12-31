@@ -5,10 +5,11 @@ use slime_math::{DVec3, Mat3};
 use crate::body::{Refused, Surface, Wall, checked_pose};
 use crate::bounds::{Bounds, Tree};
 use crate::collide::Turned;
+use crate::ground::{Ground, Laid};
 use crate::hash::Hash;
 use crate::layers::Layers;
 
-/// The shapes that never move, which a [`World`](crate::World) is given at each step.
+/// The shapes and the grounds that never move, which a [`World`](crate::World) is given at each step.
 ///
 /// They are held apart so that several worlds meet the same ones, held once, and so that a world's copy leaves them out.
 #[derive(Clone, Debug)]
@@ -17,7 +18,10 @@ pub struct Walls {
     tree: Tree,
     /// How far from its centre the largest of them goes.
     pub(crate) largest: f64,
-    /// Of every wall, in their order: a world knows by it that it is given others.
+    grounds: Vec<Laid>,
+    /// Of the boxes around the grounds.
+    ground_tree: Tree,
+    /// Of every wall, in their order.
     hash: u64,
 }
 
@@ -70,12 +74,57 @@ impl Walls {
             largest: sizes.fold(0.0, f64::max),
             walls: fixed,
             tree,
+            grounds: Vec::new(),
+            ground_tree: Tree::default(),
             hash: hash.finish(),
         })
     }
 
+    /// These walls, and these grounds in the place of those that they had.
+    ///
+    /// # Errors
+    ///
+    /// The first ground that is not well made, as [`Ground`] says, by its rank and by what is wrong with it.
+    pub fn with_grounds(
+        mut self,
+        grounds: impl IntoIterator<Item = Ground>,
+    ) -> Result<Self, (usize, Refused)> {
+        self.grounds.clear();
+        for (rank, ground) in grounds.into_iter().enumerate() {
+            if rank >= crate::contact::WALL as usize {
+                return Err((rank, Refused::Count));
+            }
+            self.grounds
+                .push(Laid::new(ground).map_err(|why| (rank, why))?);
+        }
+        let bounds: Vec<_> = self.grounds.iter().map(Laid::bounds).collect();
+        self.ground_tree.build_to_last(&bounds);
+        Ok(self)
+    }
+
+    /// Of all that a step reads. Without a ground, it is that of the walls alone.
     pub(crate) fn hash(&self) -> u64 {
-        self.hash
+        if self.grounds.is_empty() {
+            return self.hash;
+        }
+        let mut hash = Hash::new();
+        hash.word(self.hash);
+        for ground in &self.grounds {
+            hash.place(ground.position);
+            hash.rotation(ground.rotation);
+            hash.word(ground.built().hash);
+            hash.surface(&ground.surface);
+        }
+        hash.finish()
+    }
+
+    /// The grounds, whose ranks [`ground_tree`](Self::ground_tree) gives.
+    pub(crate) fn grounds(&self) -> &[Laid] {
+        &self.grounds
+    }
+
+    pub(crate) fn ground_tree(&self) -> &Tree {
+        &self.ground_tree
     }
 
     pub(crate) fn tree(&self) -> &Tree {

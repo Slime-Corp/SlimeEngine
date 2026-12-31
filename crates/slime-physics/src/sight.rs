@@ -10,10 +10,12 @@ use slime_math::{DVec3, Mat3, Vec3};
 use crate::body::{BodyId, PartId, Refused, Surface};
 use crate::bounds::{Bounds, Through, Tree};
 use crate::collide::Turned;
+use crate::ground::{Laid, UNDER};
 use crate::layers::Layers;
 use crate::near::put;
 use crate::ray::{Entry, Line, Ray, TURNED};
 use crate::state::State;
+use crate::triangles::Corners;
 use crate::walls::Walls;
 
 /// The share of the farthest place at stake by which the roundings of an `f64` may put a line aside from where it is: some thirty of them.
@@ -113,16 +115,31 @@ pub enum Struck {
     },
     /// The wall of this rank, among those that [`Walls::new`] was given.
     Wall(usize),
+    /// A triangle of a ground.
+    Ground {
+        /// The rank of the ground, among those that [`Walls::with_grounds`] was given.
+        ground: usize,
+        /// The rank of the triangle, among those that [`Triangles::new`](crate::Triangles::new) was given, or as
+        /// [`Triangles::from_heights`](crate::Triangles::from_heights) numbers them.
+        triangle: usize,
+    },
 }
 
-/// A shape on the way of a line, whatever it is of.
+/// What is on the way of a line, whatever it is of.
 struct Shown<'a> {
     what: Struck,
     position: DVec3,
-    arm: Vec3,
-    shape: &'a Turned,
+    /// From there to its centre.
+    arm: DVec3,
+    form: Form<'a>,
     surface: &'a Surface,
     layers: Layers,
+}
+
+enum Form<'a> {
+    Shape(&'a Turned),
+    /// Of this ground.
+    Triangle(&'a Laid, Corners),
 }
 
 impl Seen {
@@ -133,8 +150,8 @@ impl Seen {
                 part: self.part,
             },
             position: self.position,
-            arm: self.arm,
-            shape: &self.shape,
+            arm: self.arm.as_dvec3(),
+            form: Form::Shape(&self.shape),
             surface: &self.surface,
             layers: self.layers,
         }
@@ -146,83 +163,120 @@ fn shown_wall(walls: &Walls, rank: u32) -> Shown<'_> {
     Shown {
         what: Struck::Wall(rank as usize),
         position: wall.position,
-        arm: Vec3::ZERO,
-        shape: &wall.shape,
+        arm: DVec3::ZERO,
+        form: Form::Shape(&wall.shape),
         surface: &wall.surface,
         layers: wall.layers,
     }
 }
 
-impl Shown<'_> {
-    /// Where the line enters it. The way from its body to the line's beginning is exact on the grid: the same ray gives the same distance wherever the
-    /// two are.
-    #[inline]
-    fn enter(&self, line: &Line) -> Option<Entry> {
-        let from = (line.from - self.position) - self.arm.as_dvec3();
-        line.enter(self.shape, from)
+/// The triangle of this index, of the ground of this rank.
+fn shown_triangle(ground: &Laid, rank: u32, index: u32) -> Shown<'_> {
+    let built = ground.built();
+    let corners = built.corners(index);
+    let [a, b, c] = corners.map(Vec3::as_dvec3);
+    Shown {
+        what: Struck::Ground {
+            ground: rank as usize,
+            triangle: built.name(index) as usize,
+        },
+        position: ground.position,
+        arm: ground.axes * ((a + b + c) / 3.0),
+        form: Form::Triangle(ground, corners),
+        surface: &ground.surface,
+        layers: ground.layers,
     }
+}
 
+impl Shown<'_> {
     fn hit(&self, line: &Line, entry: &Entry) -> Hit {
+        let (at, axes) = match self.form {
+            Form::Shape(shape) => (self.arm + entry.at, &shape.axes.as_dmat3()),
+            Form::Triangle(ground, _) => (ground.axes * entry.at, &ground.axes),
+        };
         Hit {
             what: self.what,
             distance: entry.distance,
             position: if entry.distance == 0.0 {
                 line.from
             } else {
-                self.position + (self.arm.as_dvec3() + entry.at)
+                self.position + at
             },
-            normal: entry.outward(self.shape),
+            normal: entry.outward(axes),
             surface: *self.surface,
         }
     }
 
     /// All that tells it from another at the same distance, its name last.
     fn order(&self, other: &Self) -> Ordering {
-        let numbers = |shown: &Self| {
-            // Far from the origin, places a hair apart are the same once rounded: what they are made of then tells.
-            let (position, arm) = (shown.position, shown.arm.as_dvec3());
-            let places = [position + arm, position, arm].map(DVec3::to_array);
-            let Turned {
-                axes,
-                half_size,
-                radius,
-            } = *shown.shape;
-            let Surface {
-                friction,
-                restitution,
-                rolling,
-            } = *shown.surface;
-            let [x, y, z] = half_size.to_array();
-            let rest = [x, y, z, radius, friction, restitution, rolling];
-            (places, axes.to_cols_array(), rest)
+        // Far from the origin, places a hair apart are the same once rounded: what they are made of then tells.
+        let places = |shown: &Self| {
+            let (position, arm) = (shown.position, shown.arm);
+            [position + arm, position, arm].map(DVec3::to_array)
         };
-        let (one, two) = (numbers(self), numbers(other));
-        let places = one.0.iter().flatten().zip(two.0.iter().flatten());
-        let places = places.map(|(a, b)| a.total_cmp(b));
-        let turns = one.1.iter().zip(&two.1).map(|(a, b)| a.total_cmp(b));
-        let rest = one.2.iter().zip(&two.2).map(|(a, b)| a.total_cmp(b));
-        places
-            .chain(turns)
-            .chain(rest)
-            .find(|order| order.is_ne())
-            .unwrap_or(Ordering::Equal)
+        let (one, two) = (places(self), places(other));
+        first_unlike(one.as_flattened(), two.as_flattened())
+            .then_with(|| self.form.order(&other.form))
+            .then_with(|| {
+                let surface = |shown: &Self| {
+                    let Surface {
+                        friction,
+                        restitution,
+                        rolling,
+                    } = *shown.surface;
+                    [friction, restitution, rolling].map(f64::from)
+                };
+                first_unlike(&surface(self), &surface(other))
+            })
             .then_with(|| self.layers.0.cmp(&other.layers.0))
             .then_with(|| self.name().cmp(&other.name()))
     }
 
-    fn name(&self) -> (bool, usize, PartId) {
+    fn name(&self) -> [usize; 3] {
         match self.what {
-            Struck::Part { part, .. } => (false, 0, part),
-            Struck::Wall(rank) => (
-                true,
-                rank,
-                PartId {
-                    slot: 0,
-                    generation: 0,
-                },
-            ),
+            Struck::Part { part, .. } => [0, part.slot as usize, part.generation as usize],
+            Struck::Wall(rank) => [1, rank, 0],
+            Struck::Ground { ground, triangle } => [2, ground, triangle],
         }
     }
+}
+
+impl Form<'_> {
+    /// By how it is turned, then by its sizes, or by its corners. A shape is before a triangle.
+    fn order(&self, other: &Self) -> Ordering {
+        let sizes = |shape: &Turned| {
+            let [x, y, z] = shape.half_size.to_array();
+            [x, y, z, shape.radius].map(f64::from)
+        };
+        match (self, other) {
+            (Self::Shape(one), Self::Shape(two)) => {
+                let turns = |shape: &Turned| shape.axes.to_cols_array().map(f64::from);
+                first_unlike(&turns(one), &turns(two))
+                    .then_with(|| first_unlike(&sizes(one), &sizes(two)))
+            }
+            (Self::Triangle(one, corners), Self::Triangle(two, others)) => {
+                let numbers =
+                    |corners: &Corners| corners.map(|corner| corner.as_dvec3().to_array());
+                let turns = first_unlike(&one.axes.to_cols_array(), &two.axes.to_cols_array());
+                turns.then_with(|| {
+                    first_unlike(
+                        numbers(corners).as_flattened(),
+                        numbers(others).as_flattened(),
+                    )
+                })
+            }
+            (Self::Shape(_), Self::Triangle(..)) => Ordering::Less,
+            (Self::Triangle(..), Self::Shape(_)) => Ordering::Greater,
+        }
+    }
+}
+
+/// The order of the first two numbers that are not the same, of as many on each side.
+fn first_unlike(one: &[f64], two: &[f64]) -> Ordering {
+    let mut orders = one.iter().zip(two).map(|(a, b)| a.total_cmp(b));
+    orders
+        .find(|order| order.is_ne())
+        .unwrap_or(Ordering::Equal)
 }
 
 /// The order of two answers: the nearest, then as [`Shown::order`] tells.
@@ -330,22 +384,35 @@ impl Sight {
         let mut reach = line.length;
         let is_excepted =
             |what: Struck| matches!(what, Struck::Part { body, .. } if filter.except == Some(body));
-        let mut look = |shown: Shown<'a>| {
+        // The way from a body to the line's beginning is exact on the grid: the same ray gives the same distance wherever the two are.
+        let mut look = |shape: &Turned, shown: Shown<'a>| {
             if shown.layers.meet(filter.layers)
                 && !is_excepted(shown.what)
-                && let Some(entry) = shown.enter(line)
+                && let Some(entry) = line.enter(shape, (line.from - shown.position) - shown.arm)
             {
                 reach = met(entry, shown);
             }
             reach
         };
         let through = Through::new(line.from, line.direction, margin(walls.largest));
-        let left = walls
-            .tree()
-            .along(&through, line.length, |rank| look(shown_wall(walls, rank)));
+        let mut left = walls.tree().along(&through, line.length, |rank| {
+            look(&walls.get(rank).shape, shown_wall(walls, rank))
+        });
         let through = Through::new(line.from, line.direction, margin(self.largest));
-        self.tree.along(&through, left, |rank| {
-            look(self.parts[rank as usize].shown())
+        left = self.tree.along(&through, left, |rank| {
+            let seen = &self.parts[rank as usize];
+            look(&seen.shape, seen.shown())
+        });
+        // One that begins a little under a ground begins on it.
+        let through = Through::new(line.from, line.direction, margin(0.0) + UNDER);
+        walls.ground_tree().along(&through, left, |rank| {
+            let ground = &walls.grounds()[rank as usize];
+            if ground.layers.meet(filter.layers) {
+                left = ground.along(line, margin(0.0), left, |entry, index| {
+                    met(entry, shown_triangle(ground, rank, index))
+                });
+            }
+            left
         });
     }
 }
@@ -357,7 +424,7 @@ mod tests {
     use slime_math::Quat;
 
     use super::*;
-    use crate::{Body, Part, Settings, Shape, Wall, World};
+    use crate::{Body, Ground, Part, Settings, Shape, Triangles, Wall, World};
 
     /// SplitMix64.
     struct Random(u64);
@@ -404,7 +471,38 @@ mod tests {
         }
     }
 
-    /// Walls and bodies of one to three parts within 10 m of `origin`, none larger than `most`.
+    /// A ground of heights and a rock of the same triangles listed, within 10 m of `origin` or around it, turned or not.
+    fn grounds(random: &mut Random, origin: DVec3, most: f32) -> Vec<Ground> {
+        let mut ground = |triangles: Triangles, middle: f32| {
+            let rotation = random.rotation();
+            let place = (random.vector() * 40.0).round() * 0.25;
+            let to_middle = rotation.as_dquat() * DVec3::new(1.0, 0.0, 1.0) * f64::from(middle);
+            Ground {
+                position: origin + place - to_middle,
+                rotation,
+                layers: Layers(1 << (random.next() % 4)),
+                ..Ground::from(triangles)
+            }
+        };
+        let heights = |rank: u32| (rank * 7919 % 13) as f32 * 0.02 * most;
+        let columns = 9;
+        let heights: Vec<_> = (0..columns * 7).map(heights).collect();
+        let grid = Triangles::from_heights(columns as usize, most, &heights).unwrap();
+        let corners: Vec<_> = (0..grid.built().count())
+            .flat_map(|index| grid.built().corners(index))
+            .collect();
+        let ranks: Vec<_> = (0..corners.len() as u32 / 3)
+            .map(|rank| [3 * rank, 3 * rank + 2, 3 * rank + 1])
+            .collect();
+        let upside_down = Triangles::new(&corners, &ranks).unwrap();
+        vec![
+            ground(grid, most * 3.0),
+            ground(upside_down.clone(), most * 3.0),
+            ground(upside_down, most * 3.0),
+        ]
+    }
+
+    /// Walls, grounds and bodies of one to three parts within 10 m of `origin`, none larger than `most`.
     fn scene(
         random: &mut Random,
         origin: DVec3,
@@ -430,6 +528,7 @@ mod tests {
             ..Wall::default()
         });
         let walls = Walls::new(walls.collect::<Vec<_>>()).unwrap();
+        let walls = walls.with_grounds(grounds(random, origin, most)).unwrap();
         let mut world = World::new(Settings::default()).unwrap();
         for _ in 0..bodies {
             let body = Body {
@@ -451,19 +550,37 @@ mod tests {
         (walls, world)
     }
 
-    /// What looking at every shape gives.
+    /// Every shape: the parts, then the walls.
+    fn shapes<'a>(
+        sight: &'a Sight,
+        walls: &'a Walls,
+    ) -> impl Iterator<Item = (&'a Turned, Shown<'a>)> {
+        let parts = sight.parts.iter().map(|seen| (&seen.shape, seen.shown()));
+        let walls =
+            (0..walls.count()).map(|rank| (&walls.get(rank).shape, shown_wall(walls, rank)));
+        parts.chain(walls)
+    }
+
+    /// What looking at every shape and at every triangle gives.
     fn every_one(sight: &Sight, walls: &Walls, ray: &Ray, filter: &Filter) -> Vec<Hit> {
         let line = ray.checked().unwrap();
-        let parts = sight.parts.iter().map(Seen::shown);
-        let walls = (0..walls.count()).map(|rank| shown_wall(walls, rank));
-        let mut met: Vec<_> = parts
-            .chain(walls)
-            .filter(|shown| shown.layers.meet(filter.layers))
-            .filter(|shown| {
+        let mut met: Vec<_> = shapes(sight, walls)
+            .filter(|(_, shown)| {
                 !matches!(shown.what, Struck::Part { body, .. } if Some(body) == filter.except)
             })
-            .filter_map(|shown| Some((shown.enter(&line)?, shown)))
+            .filter_map(|(shape, shown)| {
+                let from = (line.from - shown.position) - shown.arm;
+                Some((line.enter(shape, from)?, shown))
+            })
             .collect();
+        for (rank, ground) in walls.grounds().iter().enumerate() {
+            // Every box of the tree, each made larger than all of them.
+            ground.along(&line, 1e13, line.length, |entry, index| {
+                met.push((entry, shown_triangle(ground, rank as u32, index)));
+                line.length
+            });
+        }
+        met.retain(|(_, shown)| shown.layers.meet(filter.layers));
         met.sort_by(before);
         met.iter()
             .map(|(entry, shown)| shown.hit(&line, entry))
@@ -472,24 +589,31 @@ mod tests {
 
     /// A ray that goes from a place to another or past it: to one within a scene, to a corner of the core of one of its shapes, along an axis or level with one of its faces.
     fn ray(random: &mut Random, sight: &Sight, walls: &Walls, origin: DVec3) -> Ray {
-        let shapes = sight.parts.len() + walls.count() as usize;
-        let rank = (random.next() % shapes as u64) as usize;
-        let shown = match sight.parts.get(rank) {
-            Some(seen) => seen.shown(),
-            None => shown_wall(walls, (rank - sight.parts.len()) as u32),
-        };
+        let count = sight.parts.len() + walls.count() as usize;
+        let rank = (random.next() % count as u64) as usize;
+        let (shape, shown) = shapes(sight, walls).nth(rank).unwrap();
         let mut sides = random.vector().signum();
         if random.next().is_multiple_of(2) {
             sides.x = random.number();
         }
-        let corner = shown.shape.axes.as_dmat3() * (shown.shape.half_size.as_dvec3() * sides);
-        let corner = shown.position + shown.arm.as_dvec3() + corner;
-        let to = match random.next() % 4 {
+        let corner = shape.axes.as_dmat3() * (shape.half_size.as_dvec3() * sides);
+        let corner = shown.position + shown.arm + corner;
+        let to = match random.next() % 6 {
             0 => origin + random.vector() * 12.0,
             1 => corner,
+            // On a triangle, on a side of one or on a corner, there or as an `f64` says that it is there.
+            2 | 3 => {
+                let ground = &walls.grounds()[(random.next() % 3) as usize];
+                let index = (random.next() % u64::from(ground.built().count())) as u32;
+                let [a, b, c] = ground.built().corners(index).map(Vec3::as_dvec3);
+                let share = |random: &mut Random| (random.next() % 3) as f64 * 0.5;
+                let (one, two) = (share(random), share(random));
+                let on = a.lerp(b, one).lerp(c, two);
+                ground.position + ground.axes * on
+            }
             // Beside what is round.
             _ => {
-                let aside = random.vector().normalize() * f64::from(shown.shape.radius);
+                let aside = random.vector().normalize() * f64::from(shape.radius);
                 corner + aside
             }
         };
@@ -512,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn a_ray_meets_what_looking_at_every_shape_finds() {
+    fn a_ray_meets_what_looking_at_everything_finds() {
         let mut random = Random(5);
         let (mut met, mut level) = (0, 0);
         // A debug build is thirty times slower.

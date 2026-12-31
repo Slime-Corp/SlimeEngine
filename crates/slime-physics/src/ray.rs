@@ -4,7 +4,7 @@
 //! that comes from ten million kilometres away loses no more than the grid of the positions does (E. Haines and others, "Precision Improvements for
 //! Ray/Sphere Intersection", Ray Tracing Gems, 2019).
 
-use slime_math::{DVec3, Vec3};
+use slime_math::{DMat3, DVec3, Vec3};
 
 use crate::body::{Refused, checked_place, checked_way};
 use crate::collide::Turned;
@@ -21,7 +21,7 @@ pub struct Ray {
 /// How deep under a surface, in metres, a ray that begins there still begins on it; a box that it then goes no deeper into is not met. More than what the
 /// grid of the positions and an `f64` round away at ten million kilometres from the origin. Without it, a ray that goes on from where another ended would meet
 /// the same surface or not, by chance.
-const ON_SURFACE: f64 = 1e-5;
+pub(crate) const ON_SURFACE: f64 = 1e-5;
 
 /// By how much of its size a shape may go past what its rotation, in `f32`, says of it.
 pub(crate) const TURNED: f64 = 4e-6;
@@ -35,24 +35,23 @@ pub(crate) struct Line {
     pub length: f64,
 }
 
-/// Where a line enters a shape.
+/// Where a line enters a shape, or a triangle.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Entry {
     /// From where the line begins.
     pub distance: f64,
-    /// From the centre of the shape.
+    /// From the centre of the shape, along the world's axes; from the origin of the triangle, along its ground's.
     pub at: DVec3,
     /// Out of the shape and along its own axes, of any length; nothing if the line begins inside. [`outward`](Self::outward) gives it along the world's.
-    normal: Option<DVec3>,
+    pub normal: Option<DVec3>,
 }
 
 impl Entry {
-    /// The direction of the surface of this shape, which the line entered: out of it, along the world's axes, of length one; nothing if the line begins inside.
+    /// The direction of the surface that the line entered, of what has these axes: out of it, along the world's axes, of length one; nothing if the line begins inside.
     /// Apart, since most of the shapes that a line enters are behind another that is then answered.
-    pub fn outward(&self, shape: &Turned) -> Option<Vec3> {
-        let axes = shape.axes.as_dmat3();
+    pub fn outward(&self, axes: &DMat3) -> Option<Vec3> {
         self.normal
-            .map(|normal| (axes * normal).as_vec3().normalize())
+            .map(|normal| (*axes * normal).as_vec3().normalize())
     }
 }
 
