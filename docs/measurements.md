@@ -7642,7 +7642,8 @@ then the new, and both cooks at once, on two cores each.
 | 908 TOML documents of the repository, 1.11 MB, parsed, each once, median of 9 (range) | 23.7 ms (23.4 to 26.3) | 5.1 ms (4.9 to 8.1) |
 | the worst documents tried within the limits: 16,900 dotted keys of 62 parts, 2.2 MB, memory taken | 1,474 MB | 213 MB |
 | … half a million tables with a key, 7.2 MB | 996 MB | 234 MB |
-| … a million tables whose names hold an escape, 12.5 MB | 583 MB | 402 MB |
+| … a million empty tables whose names hold an escape, 12.5 MB | 583 MB | 402 MB |
+| … tables of 33 keys whose names hold an escape, 12.5 MB, the most now | 766 MB | 424 MB |
 | *Hunna Wood*'s zone cooked from nothing, 172 files, instructions | 3,204.36 billion | 3,204.35 billion |
 | the same, nothing to cook, instructions, median of 5 | 459.1 million | 458.7 million |
 | the examples' assets, 27 files, nothing to cook, instructions, median of 5 | 5.86 million | 5.16 million |

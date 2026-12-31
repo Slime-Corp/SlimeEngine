@@ -115,11 +115,18 @@ pub fn run(folders: &[String]) -> Result<(), String> {
         let refused = |error: String| format!("{}: {error}", file.display());
         let text = std::fs::read_to_string(file).map_err(|error| refused(error.to_string()))?;
         // A journal of the editor's is several documents, each from a comment of its own.
-        let text = match file.extension() {
-            Some(end) if end == "journal" => text.replace("\n# ", "\n\0# "),
-            _ => text,
+        let journal = file.extension().is_some_and(|end| end == "journal");
+        let parts = if journal {
+            let starts = text.match_indices("\n# ").map(|(at, _)| at + 1);
+            let starts: Vec<usize> = [0].into_iter().chain(starts).chain([text.len()]).collect();
+            starts
+                .windows(2)
+                .map(|part| &text[part[0]..part[1]])
+                .collect()
+        } else {
+            vec![text.as_str()]
         };
-        for text in text.split('\0') {
+        for text in parts {
             let alike = counts.alike;
             judge(text, &mut counts).map_err(refused)?;
             if counts.alike == alike {
@@ -127,6 +134,9 @@ pub fn run(folders: &[String]) -> Result<(), String> {
             }
             texts.push(text.to_owned());
         }
+    }
+    if texts.is_empty() {
+        return Err("the folders hold no document".to_owned());
     }
     println!("{} documents of the folders", texts.len());
     counts.print();

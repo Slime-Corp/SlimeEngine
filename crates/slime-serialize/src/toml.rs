@@ -88,7 +88,8 @@ const SCANNED: usize = 16;
 
 impl<'a> Table<'a> {
     fn new(made: Made) -> Self {
-        // A table on the way to another holds that one alone, most often.
+        // A table on the way to another holds that one alone, most often. One that its own header
+        // makes, `Named` until then, gets the room too: many hold a single key.
         let entries = match made {
             Made::Named | Made::Dotted => Vec::with_capacity(1),
             Made::Header | Made::Inline => Vec::new(),
