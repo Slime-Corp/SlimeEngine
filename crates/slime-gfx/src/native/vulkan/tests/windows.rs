@@ -8,7 +8,7 @@ use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
 };
 
-use super::failures::{Fault, MAY_FAIL, inject, made, of_a_window, on_the_processor};
+use super::failures::{Fault, MAY_FAIL, failed, inject, made, of_a_window, on_the_processor};
 use super::*;
 use crate::gpu::LossKind;
 use crate::surface::WindowHandles;
@@ -60,6 +60,18 @@ fn show(gpu: &Gpu, surface: &mut Surface) {
     frame.present();
 }
 
+/// How many calls of `name` this thread made since the last [`inject`].
+fn calls(name: &str) -> usize {
+    made().iter().filter(|call| **call == name).count()
+}
+
+/// Nothing is left of the images that the window took back.
+fn assert_no_loan(gpu: &Gpu) {
+    let device = device(gpu);
+    assert!(device.loans.lock().expect("no thread panicked").is_empty());
+    assert_eq!(device.submissions.followed(), 0);
+}
+
 fn is_all(texels: &[u8], texel: [u8; 4]) -> bool {
     !texels.is_empty() && texels.as_chunks().0.iter().all(|other| *other == texel)
 }
@@ -81,11 +93,14 @@ fn refusal(misuse: impl FnOnce()) -> String {
 /// anew: what an image held for an earlier frame is not seen.
 #[test]
 fn a_window_shows_frame_after_frame() {
+    inject(None);
     let (gpu, mut surface) = open();
+    let mut loans = Vec::new();
     assert_eq!(surface.size(), [SIZE.0, SIZE.1]);
     for _ in 0..10 {
         let frame = acquire(&mut surface);
         assert_eq!((frame.target().width(), frame.target().height()), SIZE);
+        loans.push(frame.target().image.own().image.loan);
         clear(&gpu, frame.target(), LinearColor::WHITE);
         keep(&gpu, frame.target());
         assert!(is_all(&texels(&gpu, frame.target()), WHITE));
@@ -103,8 +118,11 @@ fn a_window_shows_frame_after_frame() {
         acquire(&mut surface).present();
     }
     gpu.wait_idle().expect("the GPU finishes");
-    assert_eq!(device(&gpu).submissions.followed(), 0);
+    assert_eq!(calls("vkQueuePresentKHR"), 40, "each is shown");
+    assert_no_loan(&gpu);
     assert!(surface.has_room());
+    loans.dedup();
+    assert_eq!(loans.len(), 10, "each loan has a name of its own");
     // The frame may end after what lent it.
     let frame = acquire(&mut surface);
     drop(surface);
@@ -136,6 +154,7 @@ fn a_window_keeps_few_semaphores_and_changes_size() {
 
 #[test]
 fn a_window_that_takes_its_image_back_lets_no_one_use_it() {
+    inject(None);
     let (gpu, mut surface) = open();
     let frame = acquire(&mut surface);
     let shown = frame.target().clone();
@@ -147,15 +166,21 @@ fn a_window_that_takes_its_image_back_lets_no_one_use_it() {
     let message = refusal(|| drop(gpu.read_render_target(&shown)));
     assert!(message.contains(taken_back), "{message}");
 
-    // One dropped unseen, drawn or not, takes no image from the window for good.
+    // One dropped unseen, drawn or not, takes no image from the window for good: it has others made.
+    let made_before = calls("vkCreateSwapchainKHR");
     for drawn in [true, false].repeat(10) {
         let frame = acquire(&mut surface);
         if drawn {
             clear(&gpu, frame.target(), LinearColor::WHITE);
         }
+        let dropped = frame.target().clone();
         drop(frame);
+        assert_no_loan(&gpu);
+        let message = refusal(|| clear(&gpu, &dropped, LinearColor::WHITE));
+        assert!(message.contains(taken_back), "{message}");
     }
     show(&gpu, &mut surface);
+    assert_eq!(calls("vkCreateSwapchainKHR") - made_before, 20);
     gpu.check().expect("a misuse loses nothing");
 
     let frame = acquire(&mut surface);
@@ -169,6 +194,52 @@ fn a_window_that_takes_its_image_back_lets_no_one_use_it() {
         ));
     });
     assert!(message.contains("image of a window"), "{message}");
+}
+
+/// A window whose images the GPU may not copy, which lavapipe has none of.
+#[test]
+fn a_window_whose_images_are_not_copied_is_not_read_back() {
+    let (gpu, mut surface) = open();
+    let frame = acquire(&mut surface);
+    let shown = frame.target();
+    let target = Target {
+        image: shown.image.own().image,
+        is_copied: false,
+        _held: None,
+    };
+    let target = RenderTarget::of_window(gpu.id, target, "not copied", shown.format());
+    let read = gpu.read_render_target(&target);
+    assert!(
+        matches!(read, Err(GfxError::NotReadable { .. })),
+        "{read:?}"
+    );
+    frame.present();
+}
+
+/// An image that is not ready in time is no loss, and what the window would have signalled serves again. One
+/// asked from a surface that is lost has another surface made.
+#[test]
+fn a_window_that_gives_no_image_gives_the_next() {
+    if !on_the_processor() {
+        return;
+    }
+    inject(None);
+    let (gpu, mut surface) = open();
+    show(&gpu, &mut surface);
+    for turn in 0..10 {
+        inject(Some(Fault::Next(
+            "vkAcquireNextImageKHR",
+            vk::Result::TIMEOUT,
+        )));
+        assert!(surface.acquire("late").is_none());
+        assert!(calls("vkCreateSemaphore") <= usize::from(turn == 0));
+    }
+    show(&gpu, &mut surface);
+    let lost = vk::Result::ERROR_SURFACE_LOST_KHR;
+    inject(Some(Fault::Next("vkAcquireNextImageKHR", lost)));
+    assert!(surface.acquire("lost").is_none());
+    assert_eq!(calls("vkCreateHeadlessSurfaceEXT"), 1);
+    show(&gpu, &mut surface);
 }
 
 /// The window takes the image back once another thread recorded it: what is recorded is refused, and what it
@@ -187,7 +258,8 @@ fn an_image_taken_back_while_it_is_recorded_is_not_submitted() {
                     let targets = [ColorTarget::cleared(&target, LinearColor::WHITE)];
                     commands.render(&RenderPassDescriptor::new(&targets), |_| {});
                     recorded.0.send(()).expect("the test listens");
-                    taken.1.recv().expect("the test goes on");
+                    // Not for ever: the test may have failed meanwhile.
+                    let _ = taken.1.recv_timeout(Duration::from_secs(20));
                 });
             })
         });
@@ -236,6 +308,9 @@ fn a_window_is_made_again_beside_the_submissions_of_others() {
 /// A device lost at each point of a frame, and the window with it, is replaced by another that draws there.
 #[test]
 fn a_window_lives_through_the_loss_of_its_device() {
+    if !on_the_processor() {
+        return;
+    }
     let (mut gpu, mut surface) = open();
     for moment in 0..Moment::ALL.len() {
         (gpu, surface) = lose_and_restore(gpu, surface, Moment::ALL[moment]);
@@ -393,7 +468,7 @@ fn a_thousand_losses_leave_nothing() {
     }
     let end = held();
     // What the driver's allocator keeps moves a little from one device to the next.
-    assert!(end[0] < settled[0] + 8 * 1024, "memory is left");
+    assert!(end[0] < settled[0] + 4 * 1024, "memory is left");
     assert_eq!(end[1..], settled[1..], "a thread or a file is left");
 }
 
@@ -428,8 +503,10 @@ fn each_call_fails(error: vk::Result, among: impl Fn(&str) -> bool) {
         return;
     }
     inject(None);
-    drop(work(Arc::new(Unseen)).expect("nothing fails"));
+    let done = work(Arc::new(Unseen)).expect("nothing fails");
+    // Without those of the closing, which no work follows.
     let calls = made();
+    drop(done);
     for name in MAY_FAIL.iter().filter(|name| of_a_window(name)) {
         assert!(calls.contains(name), "the work never calls {name}");
     }
@@ -437,6 +514,7 @@ fn each_call_fails(error: vk::Result, among: impl Fn(&str) -> bool) {
         eprintln!("the call {number}, {name}, fails by {error}");
         inject(Some(Fault::Once(number, error)));
         let done = work(Arc::new(Unseen));
+        let failed = failed();
         inject(None);
         let Ok((gpu, mut surface)) = done else {
             // Told as it opened.
@@ -444,6 +522,13 @@ fn each_call_fails(error: vk::Result, among: impl Fn(&str) -> bool) {
         };
         let (gpu, mut surface) = match gpu.check() {
             Ok(()) => {
+                // A name given to an object is no use of the device: its loss is the next call's to tell.
+                // Nor did anything fail if this run made fewer calls, as it waits for the GPU.
+                let told_later = matches!(failed, None | Some("vkSetDebugUtilsObjectNameEXT"));
+                assert!(
+                    error != vk::Result::ERROR_DEVICE_LOST || told_later,
+                    "{failed:?} lost the device, and nothing says so"
+                );
                 surface.make_again().expect("nothing fails any more");
                 (gpu, surface)
             }

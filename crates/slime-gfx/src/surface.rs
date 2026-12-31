@@ -207,7 +207,7 @@ impl Surface {
     /// [`SurfaceFrame`] of this surface still exists.
     pub fn restore(self, lost: Gpu) -> Result<(Gpu, Surface), GfxError> {
         assert!(
-            !self.frame_outstanding.load(Ordering::Relaxed),
+            !self.frame_outstanding.load(Ordering::Acquire),
             "the window's image is still held: present each SurfaceFrame before restoring the \
              device"
         );
@@ -330,7 +330,7 @@ impl Surface {
     ///
     /// It does not wait for the GPU. By wgpu, while the answer is no, each call submits an empty piece of
     /// work, by which wgpu learns what the GPU has finished: that waits, as every submission, for
-    /// what another thread submits. The engine's own backend asks the GPU, and submits nothing. Once the device is lost, the answer is yes: the frame
+    /// what another thread submits. The engine's own backend asks the GPU. Once the device is lost, the answer is yes: the frame
     /// then finds the loss.
     pub fn has_room(&self) -> bool {
         self.finished_down_to(if self.stale { 0 } else { MOST_UNFINISHED - 1 })
@@ -423,7 +423,7 @@ impl Surface {
     /// none.
     fn next_image(&mut self, label: &str) -> Option<SurfaceFrame> {
         assert!(
-            !self.frame_outstanding.load(Ordering::Relaxed),
+            !self.frame_outstanding.load(Ordering::Acquire),
             "the window's previous image ({label} asked for the next one) is still held: present \
              each SurfaceFrame before acquiring the next image"
         );
@@ -561,7 +561,7 @@ impl Surface {
             return Ok(());
         }
         assert!(
-            !self.frame_outstanding.load(Ordering::Relaxed),
+            !self.frame_outstanding.load(Ordering::Acquire),
             "the window's image is still held: present each SurfaceFrame before making the surface \
              again"
         );
@@ -669,7 +669,8 @@ struct Outstanding(Arc<AtomicBool>);
 
 impl Drop for Outstanding {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::Relaxed);
+        // A frame may go on another thread: whoever sees it gone sees all that it did to the window.
+        self.0.store(false, Ordering::Release);
     }
 }
 

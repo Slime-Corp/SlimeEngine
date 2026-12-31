@@ -808,7 +808,6 @@ fn a_target_that_nothing_drew_is_zeroed_unless_it_is_replaced() {
     assert_eq!((opening.zeroed.len(), opening.barriers.len()), (0, 0));
 }
 
-/// Its state would be lost, and the next barrier start from a layout that it does not have.
 /// A window lends the same image again and again, each time under a new name: the first use of each loan loses
 /// what the image held, and one that nothing draws is black.
 #[test]
@@ -855,6 +854,7 @@ fn an_image_that_a_window_shows_starts_anew_at_each_loan() {
     );
 }
 
+/// Its state would be lost, and the next barrier start from a layout that it does not have.
 #[test]
 fn an_image_followed_twice_is_refused_and_keeps_its_state() {
     let mut states = States::default();

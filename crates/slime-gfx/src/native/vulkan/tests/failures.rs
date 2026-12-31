@@ -101,6 +101,11 @@ fn waits_to_fail() -> usize {
     CALLS.with_borrow(|calls| calls.waits)
 }
 
+/// The first call that failed on this thread since the last [`inject`].
+pub(super) fn failed() -> Option<&'static str> {
+    CALLS.with_borrow(|calls| calls.failed)
+}
+
 /// The calls made on this thread since the last [`inject`].
 pub(super) fn made() -> Vec<&'static str> {
     CALLS.with_borrow(|calls| calls.made.clone())

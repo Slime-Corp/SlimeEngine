@@ -30,10 +30,10 @@ pub(super) const DEPTH_FORMAT: vk::Format = vk::Format::D32_SFLOAT;
 
 /// The device of the engine's own Vulkan, which every object that it makes holds.
 ///
-/// Its locks are held together in three ways alone. Each for an instant: the chunks' under those of
-/// [`Submissions`], as a write is filled; and those of [`Submissions`], but the queue's, under the recorders',
-/// to see which have ended. And under the queue's, those of the windows' images, then of `loans`, then the
-/// others of [`Submissions`].
+/// Its locks are held together in four ways alone. Each for an instant: the chunks' under those of
+/// [`Submissions`], as a write is filled; and those of [`Submissions`], but the queue's, under the recorders'
+/// or under those of a window's semaphores or of its count of images, to see which have ended. And under the
+/// queue's, those of the windows' images, then of `loans`, then the others of [`Submissions`].
 pub(crate) struct Device {
     pub(super) raw: ash::Device,
     /// Names objects and groups of commands, where the loader can.
@@ -419,8 +419,12 @@ impl Device {
     fn wait_for_all(&self) -> bool {
         // SAFETY: no other thread is in the queue.
         match unsafe { self.raw.device_wait_idle() } {
+            Ok(()) => true,
             // The work of a device that the driver lost is over too.
-            Ok(()) | Err(vk::Result::ERROR_DEVICE_LOST) => true,
+            Err(error @ vk::Result::ERROR_DEVICE_LOST) => {
+                self.lost_by("waiting for all the GPU's work", error);
+                true
+            }
             Err(error) => {
                 tracing::debug!(%error, "waiting for a GPU device given up failed");
                 false

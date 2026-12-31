@@ -215,7 +215,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Followed at [N10](plan/n.md#the-steps), or as soon as the PC allows.
 - **What lavapipe does not show of the engine's own Vulkan:** it keeps an image's texels whatever layout a barrier names, and reads zeros beyond a buffer without being asked to; and no test sees the barrier before the processor reads a copy missing.
   The sun's shadows alone were drawn so on a graphics card: textures, samplers, blending, several samples and windows never were, and no device was lost there.
-  Nor does lavapipe show a semaphore that a window still uses: it shows an image as soon as it is given.
+  Nor does it show a window's semaphore used again too soon: it finishes each image before it shows it, so that it is never behind.
   Followed at [N10](plan/n.md#the-steps), which judges on cards.
 - **The shaders compiled ahead for Direct3D 12 were never drawn with** ([their rules](rules/engine/shaders.md)): DXC alone judged the DXIL.
   Followed at [N11](plan/n.md#the-steps).

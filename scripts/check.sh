@@ -959,7 +959,9 @@ if runs vulkan; then
     step "A thousand losses of the device in a row, which leave no memory, thread nor file (docs/rules/engine/gpu-windows.md)"
     # Alone in its process, whose memory, threads and files it counts.
     "${by_vulkan[@]}" cargo test --locked -p slime-gfx --lib -- --ignored --exact --nocapture \
-        native::vulkan::tests::windows::a_thousand_losses_leave_nothing
+        native::vulkan::tests::windows::a_thousand_losses_leave_nothing 2>&1 | tee target/losses.log
+    # Under another name, no test would run, and none fail.
+    grep -q "1 passed" target/losses.log || { echo "the test of a thousand losses did not run"; exit 1; }
 
     step "The images of the examples and the editor's view, by the engine's own Vulkan on lavapipe"
     "${by_vulkan[@]}" cargo test --locked -p slime-examples --test gltf --test offscreen --test scene --test world

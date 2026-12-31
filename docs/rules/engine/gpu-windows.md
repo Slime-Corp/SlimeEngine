@@ -22,7 +22,7 @@ A *surface* is a window as Vulkan knows it, and a *swapchain* its images of one 
 
 - **A loss is recorded by the call that meets it,** on whichever thread, and every later call sees it: no driver tells it behind the engine's back, as wgpu does.
 - **The new device opens by a new instance of Vulkan,** so that nothing of a driver that failed is kept. An object of the lost device is refused by its identity, as [any other device's](gpu-resources.md#what-fails-and-how).
-- **A thousand losses in a row leave nothing:** no memory, thread or file. `a_thousand_losses_leave_nothing` loses the device at each moment of a frame in turn, alone in its process, since the system counts for the whole of one: `scripts/check.sh vulkan` runs it.
+- **A thousand losses in a row leave nothing:** no thread nor file, no object of the engine's, and memory that settles: the last 800 add 4 MiB at most, for what the driver's allocator moves. `a_thousand_losses_leave_nothing` loses the device at each moment of a frame in turn, alone in its process, since the system counts for the whole of one: `scripts/check.sh vulkan` runs it.
 - **`SLIME_GPU_FAULT_REPORT=1` adds to the reason of a loss what the GPU was doing,** by `VK_EXT_device_fault`: the addresses that failed, and the driver's own words. Off otherwise, since a driver may keep, for it, what it would not.
 
 ## What checks it

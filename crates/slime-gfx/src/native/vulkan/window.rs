@@ -16,7 +16,7 @@ use super::device::{Device, Opened, Opening, lock};
 use super::instance::{Instance, validation_is_asked};
 use super::pipeline::format;
 use crate::error::GfxError;
-use crate::native::submissions::Number;
+use crate::native::submissions::{Lost, Number};
 use crate::render_target::TextureFormat;
 use crate::surface::{Acquired, MOST_UNFINISHED, PresentMode, WindowHandles, choose_present_mode};
 
@@ -140,7 +140,7 @@ impl Surface {
     }
 
     /// Whether the queues `family` of `adapter` show images there. Not if the driver cannot tell, as for a
-    /// window that is gone.
+    /// window that is gone, which the log says.
     #[expect(unsafe_code, reason = "a call of Vulkan's")]
     pub(super) fn takes(&self, adapter: vk::PhysicalDevice, family: u32) -> bool {
         // SAFETY: the adapter is one of the instance's, and has such a family.
@@ -148,7 +148,10 @@ impl Surface {
             self.functions
                 .get_physical_device_surface_support(adapter, family, self.raw)
         };
-        takes.unwrap_or(false)
+        takes.unwrap_or_else(|error| {
+            tracing::warn!(%error, "a GPU does not tell whether it shows images in the window");
+            false
+        })
     }
 
     /// What the window allows now of the images of `adapter`, their count and their size among others.
@@ -347,8 +350,8 @@ impl Window {
     ///
     /// # Errors
     ///
-    /// Why the driver refuses, which may be the loss of the device: the window has no image, and is
-    /// [renewed](Self::renew) if the device still works.
+    /// Why the driver refuses, which may be the loss of the device: the window is then
+    /// [renewed](Self::renew), if the device still works, before it lends an image.
     pub(crate) fn configure(&mut self, size: (u32, u32)) -> Result<(), String> {
         let refused = |what: &str, error: vk::Result| {
             if error == vk::Result::ERROR_DEVICE_LOST {
@@ -398,16 +401,27 @@ impl Window {
 
     /// Whether the GPU has at most `left` of the images shown to finish, or the device is lost.
     pub(crate) fn finished_down_to(&self, left: usize) -> bool {
-        let mut shown = lock(&self.shown);
-        while shown.len() > left {
-            match self.device.has_ended(shown[0]) {
-                Ok(true) => shown.pop_front(),
-                Ok(false) => return false,
-                Err(_) => return true,
-            };
-        }
-        true
+        finished_down_to(&mut lock(&self.shown), left, |number| {
+            self.device.has_ended(number)
+        })
     }
+}
+
+/// Whether at most `left` of the images `shown` are to be finished, as `has_ended` tells of the submission of
+/// each, or the device is lost. Those that are finished go.
+fn finished_down_to<N: Copy>(
+    shown: &mut VecDeque<N>,
+    left: usize,
+    has_ended: impl Fn(N) -> Result<bool, Lost>,
+) -> bool {
+    while shown.len() > left {
+        match has_ended(shown[0]) {
+            Ok(true) => shown.pop_front(),
+            Ok(false) => return false,
+            Err(Lost) => return true,
+        };
+    }
+    true
 }
 
 #[cfg(test)]
@@ -431,6 +445,19 @@ mod tests {
         ];
         assert_eq!(first_taken(&formats), Some(TextureFormat::Rgba8UnormSrgb));
         assert_eq!(first_taken(&formats[..2]), None);
+    }
+
+    /// lavapipe finishes an image before it shows it, and is never behind.
+    #[test]
+    fn a_window_has_room_once_the_gpu_keeps_up_or_is_lost() {
+        let mut shown = VecDeque::from([1, 2, 3]);
+        let ended = |last| move |number| Ok(number <= last);
+        assert!(!finished_down_to(&mut shown, 1, ended(0)));
+        assert!(!finished_down_to(&mut shown, 1, ended(1)));
+        assert_eq!(shown, [2, 3], "those finished are counted no more");
+        assert!(finished_down_to(&mut shown, 1, ended(2)));
+        assert!(!finished_down_to(&mut shown, 0, ended(2)));
+        assert!(finished_down_to(&mut shown, 0, |_| Err(Lost)));
     }
 
     #[test]
