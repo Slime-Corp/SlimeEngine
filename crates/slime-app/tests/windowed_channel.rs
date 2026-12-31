@@ -48,7 +48,7 @@ mod linux {
     use slime_world::World;
     use uwui::host::TargetId;
     use uwui::text::Fonts;
-    use uwui::tree::{Element, ElementId, MEANING_READERS, RootSettings, Ui};
+    use uwui::tree::{Element, ElementId, MEANING_READERS, PERSON_ROOT_DELAY, RootSettings, Ui};
 
     use crate::compositor::{KillOnDrop, window_of, yuna_msg};
 
@@ -68,12 +68,15 @@ mod linux {
     const PATIENCE: Duration = Duration::from_secs(20);
     /// How long the game must run no frame to be taken as at rest, or its window as hidden.
     const QUIET: Duration = Duration::from_millis(500);
-    /// The shortest time between two frames of a hidden window, which each come 100 ms after the one
-    /// before, less what the two clocks and the scheduler may take away: a window that shows runs one
-    /// every 17 ms.
-    const HIDDEN_FRAMES_APART: Duration = Duration::from_millis(80);
-    /// The steps asked of the hidden game: five frames' worth, of 8 at most each.
+    /// The shortest mean time between the frames of a hidden window, which each come 100 ms after the
+    /// one before: half of it, since a loaded machine may delay the first of them. A window that shows
+    /// runs one every 17 ms.
+    const HIDDEN_FRAMES_APART: Duration = Duration::from_millis(50);
+    /// The steps asked of the hidden game, which take [`STEPS_FRAMES`], of 8 steps at most each.
     const STEPS: u32 = 40;
+    const STEPS_FRAMES: u32 = 5;
+    /// How long a surface given up stays so at least: the run makes it again a second later.
+    const SURFACE_AWAY: Duration = Duration::from_secs(1);
 
     /// The name of the button that the tool waits for.
     const BUTTON: &str = "arrived";
@@ -90,8 +93,8 @@ mod linux {
         held: usize,
         /// Whether the button that the tool waits for was added.
         shown: bool,
-        /// In `surface-lost`, whether the window's surface was given up.
-        surface_lost: bool,
+        /// In `surface-lost`, when the window's surface was last given up.
+        surface_lost: Option<Instant>,
         /// In `at-rest`, the picking that the tool asked for, and the frames that it has waited.
         picking: Option<(PickAnswer, u32)>,
         /// In `at-rest`, whether the next drawing asks for a frame.
@@ -111,7 +114,7 @@ mod linux {
                 root,
                 held: 0,
                 shown: false,
-                surface_lost: false,
+                surface_lost: None,
                 picking: None,
                 asks: false,
                 prompted: 0,
@@ -180,8 +183,12 @@ mod linux {
                 ctx.gpu().expect("a windowed run").lose();
                 self.device_lost = true;
             }
-            // The frame after the one that gave the surface up draws no image.
-            if self.scenario == "surface-lost" && self.surface_lost && !self.shown {
+            // A frame that surely draws no image, however late the tool asked for it: past that time,
+            // the surface may be back, and `render` gives it up again.
+            let away = self
+                .surface_lost
+                .is_some_and(|lost| lost.elapsed() < SURFACE_AWAY);
+            if self.scenario == "surface-lost" && away && !self.shown {
                 self.show_the_button(frame);
             }
             if self.scenario != "drawn-interface" {
@@ -203,9 +210,9 @@ mod linux {
             gpu.render(&RenderPassDescriptor::new(&targets), |_| {});
             self.prompted += u32::from(self.prompt().0);
             println!("render {frame}");
-            if self.scenario == "surface-lost" && self.held > 0 && !self.surface_lost {
+            if self.scenario == "surface-lost" && self.held > 0 && !self.shown {
+                self.surface_lost = Some(Instant::now());
                 ctx.lose_surface();
-                self.surface_lost = true;
             }
             if self.scenario == "drawn-interface" {
                 if self.held > 0 && !self.shown {
@@ -285,8 +292,18 @@ mod linux {
         lines: Arc<Mutex<Vec<String>>>,
         address: Address,
         client: Client,
-        /// Its state directory, where it would keep the grants of agents, and its log.
-        directory: PathBuf,
+        /// Its state directory, where it would keep the grants of agents, and its log. Last, so that
+        /// it is removed once the game ended.
+        directory: Directory,
+    }
+
+    /// A directory of the test's, removed with what it holds, whether the test passes or fails.
+    struct Directory(PathBuf);
+
+    impl Drop for Directory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     impl Game {
@@ -294,21 +311,21 @@ mod linux {
         /// the tool that drives it for the person. `slime_channel::launch` does not do for it: it
         /// keeps the program's output, and lets it listen to its tool alone.
         fn start(scenario: &str) -> Self {
-            let directory = std::env::temp_dir().join(format!(
+            let directory = Directory(std::env::temp_dir().join(format!(
                 "slime-app-windowed-channel-{}-{scenario}",
                 std::process::id()
-            ));
-            fs::create_dir_all(&directory).expect("a directory of the test's");
+            )));
+            fs::create_dir_all(&directory.0).expect("a directory of the test's");
             let token = Token::generate().expect("random bits");
             let mut child = Command::new(std::env::current_exe().expect("the test program"))
                 .env(SCENARIO_ENV, scenario)
                 .env(TOKEN_ENV_VAR, token.to_string())
                 .env(AGENTS_ENV_VAR, AGENTS_LISTEN)
-                .env("XDG_STATE_HOME", &directory)
+                .env("XDG_STATE_HOME", &directory.0)
                 .env_remove(slime_app::LOG_ENV_VAR)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
-                .stderr(fs::File::create(log(&directory)).expect("its log"))
+                .stderr(fs::File::create(log(&directory.0)).expect("its log"))
                 .spawn()
                 .expect("the game starts");
             let output = child.stdout.take().expect("piped");
@@ -322,8 +339,8 @@ mod linux {
                 }
             });
             let window = window_of(pid)
-                .unwrap_or_else(|error| panic!("{scenario}: {error}\n{}", said(&directory)));
-            let address = until(&lines, &directory, "it listens", |lines| {
+                .unwrap_or_else(|error| panic!("{scenario}: {error}\n{}", said(&directory.0)));
+            let address = until(&lines, &directory.0, "it listens", |lines| {
                 let line = lines.iter().find_map(|line| line.split_once(ANNOUNCEMENT));
                 line.and_then(|(_, address)| address.parse::<Address>().ok())
             });
@@ -342,7 +359,7 @@ mod linux {
 
         /// What `find` finds in the lines that the game printed, once it finds it.
         fn until<T>(&self, what: &str, find: impl Fn(&[String]) -> Option<T>) -> T {
-            until(&self.lines, &self.directory, what, find)
+            until(&self.lines, &self.directory.0, what, find)
         }
 
         /// How many lines it printed.
@@ -416,7 +433,7 @@ mod linux {
 
         /// What the screen shows of its window, as Yuna captures it: its pixels, as a PNG holds them.
         fn seen(&self) -> Vec<u8> {
-            let file = self.directory.join("window.png");
+            let file = self.directory.0.join("window.png");
             let to = file.to_str().expect("UTF-8");
             let arguments = ["call", "capture", "--window", &self.window, "--to", to];
             yuna_msg(&arguments).unwrap_or_else(|error| panic!("{error}"));
@@ -440,7 +457,7 @@ mod linux {
         /// What the game printed and logged, for a failure's message.
         fn told(&self) -> String {
             let lines = self.lines.lock().expect("whole").join("\n");
-            format!("{lines}\n{}", said(&self.directory))
+            format!("{lines}\n{}", said(&self.directory.0))
         }
 
         /// The game ends well, its presentation finding no reader of a wait left as it stops.
@@ -462,7 +479,6 @@ mod linux {
             let mut child = self.child.0.take().expect("held");
             let status = child.wait().expect("it ends");
             assert!(status.success(), "{status}: {}", self.told());
-            fs::remove_dir_all(&self.directory).expect("removed");
         }
     }
 
@@ -571,11 +587,13 @@ mod linux {
         let before = game.state().steps;
         assert_eq!(game.ask(&Request::Step { steps: STEPS }), Reply::Done);
         assert_eq!(game.state().steps, before + u64::from(STEPS));
-        let frames = game.updates(from);
+        let frames = game.until("the frames of its steps", |lines| {
+            let frames = updates(&lines[from..]);
+            (frames.len() >= STEPS_FRAMES as usize).then_some(frames)
+        });
+        let took = frames[frames.len() - 1].at - frames[0].at;
         assert!(
-            frames
-                .array_windows()
-                .all(|[one, next]| next.at - one.at >= HIDDEN_FRAMES_APART),
+            took >= HIDDEN_FRAMES_APART * (STEPS_FRAMES - 1),
             "the window is hidden, its frames run for the tool alone: {frames:?}"
         );
         game.until_quiet();
@@ -587,8 +605,12 @@ mod linux {
         // The next frame's update sees what that one showed.
         game.state();
         game.state();
-        let shows = game.updates(from).last().expect("frames").prompt;
-        assert!(shows, "the person is asked: {}", game.told());
+        game.until("the person is asked", |lines| {
+            updates(&lines[from..])
+                .last()
+                .filter(|update| update.prompt)
+                .copied()
+        });
         assert_eq!(game.ask(&Request::Stop), Reply::Done);
         let refused = attaching.join().expect("joined");
         assert!(
@@ -719,20 +741,14 @@ mod linux {
                 game.told()
             );
         }
-        game.window("minimise");
-        game.until_quiet();
-        let from = game.printed();
-        game.window("focus_window");
-        game.until("its buttons wait as the window takes the focus", |lines| {
-            let mut updates = updates(&lines[from..]).into_iter();
-            updates.find(|update| update.prompt && !update.answers)
-        });
-        game.until("its buttons ready again", |lines| {
-            updates(&lines[from..])
-                .last()
-                .filter(|update| update.answers)
-                .copied()
-        });
+        let until = Instant::now() + PATIENCE;
+        while !buttons_wait_at_the_focus(&game) {
+            assert!(
+                Instant::now() < until,
+                "its buttons never wait as the window takes the focus: {}",
+                game.told()
+            );
+        }
         game.window("close_window");
         let refused = attaching.join().expect("joined");
         assert!(
@@ -740,5 +756,21 @@ mod linux {
             "the agent sees the end: {refused:?}"
         );
         game.ends();
+    }
+
+    /// Hides the game's window, then gives it the focus: whether a frame saw the prompt's buttons take
+    /// no press, before they take one again. A loaded machine may run no frame in the half second
+    /// that they wait for, which tells nothing: the caller tries again.
+    fn buttons_wait_at_the_focus(game: &Game) -> bool {
+        game.window("minimise");
+        game.until_quiet();
+        let from = game.printed();
+        game.window("focus_window");
+        let seen = game.until("its buttons ready once the window has the focus", |lines| {
+            let seen = updates(&lines[from..]);
+            let (first, last) = (seen.first()?, seen.last()?);
+            (last.answers && last.at - first.at > PERSON_ROOT_DELAY).then_some(seen)
+        });
+        seen.iter().any(|update| update.prompt && !update.answers)
     }
 }

@@ -41,8 +41,9 @@ names again first, since one of them may have settled it. Once answered, it goes
   Each renderer has its own uploader: two renderers send twice the budget.
   The budget, and how many loads' tasks run at once, were measured on the owner's RX 6900 XT alone.
   Followed at [M7.6](plan/m7.6.md), part 2.
-- **No test sees that a windowed run answers its channel while its GPU is behind** (`WindowedDriver::next_wake`, `crates/slime-app/src/windowed.rs`).
-  A frame then runs for the tool, and draws nothing. Lavapipe never falls behind, and `tests/gpu_behind.rs`, which has a GPU that does, runs on Windows alone, without a channel.
+- **No test sees that a windowed run answers its channel while its GPU is behind** (`WindowedDriver::next_wake`, `crates/slime-app/src/windowed.rs`), **nor that it draws the prompt again after a drawing that failed.**
+  A frame runs for the tool while the GPU is behind, and draws nothing. Lavapipe never falls behind, and `tests/gpu_behind.rs`, which has a GPU that does, runs on Windows alone, without a channel.
+  A drawing of the prompt that fails is tested without a window (`Frames::render`, `crates/slime-app/src/app.rs`): in a window, only a hook in the engine for the test would make it fail.
   Followed at [M6c.Q2f](plan/m6c.q2f.md), whose pacing replaces this one.
 - **A cancelled `attach_program` leaves its prompt up** ([ADR-0321](adr/0321-m6d9a3a2-cut-in-five-agents-attach-through-sockets-and-pipes-asked-each-time-or-granted-marked-and-named-the-windowed-checks-in-yuna.md)).
   `slime-mcp` gives the call up at once, but the thread that attaches waits on until the person answers or the client's ten minutes pass, its hello still asking; an agent that tries again meanwhile is asked about behind it.
@@ -80,6 +81,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **No test tells when the editor's window acts** ([ADR-0364](adr/0364-the-world-changes-in-its-steps-and-by-commands-between-two-of-them.md)).
   It acts on what the user asked in its `update`, so that it shows in the image of that frame; were it done in `extract`, an image later, no test would fail: `slime-app`'s check the order for a presentation of their own.
   Followed at [M6c.Q2f](plan/m6c.q2f.md), which measures the editor's frames.
+- **An answer of the development channel came late once, unexplained.**
+  Under a load near 40, a cancelled edit's answer came past the 30 s that `slime-app`'s test waits for it. It was not seen again in 60 runs of the channel's tests under such a load, on 2026-12-30.
+  Followed the next time that it is seen, with the log of the run.
 - **The development channel scripts keys only, and captures windowed runs only** ([ADR-0122](adr/0122-the-development-channel.md)).
   A tool presses and releases keys, not the mouse nor text; an agent reaches an interface through its elements' actions ([ADR-0143](adr/0143-what-agents-see-of-the-interface.md)).
   A run without a window has no image to capture.

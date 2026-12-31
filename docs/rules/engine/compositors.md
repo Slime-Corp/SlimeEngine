@@ -25,7 +25,7 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
 - **A window that changes its size** is checked in a Yuna of its own, whose output goes from scale 1 to 2 once the window is open:
   every image drawn is as large as its window, before and after. The other scenarios and the samples stay at scale 1.
   ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md))
-- **What appears on the screen** stays checked by hand. On Windows, where these programs do not run, a window's life is checked by
+- **How the screen looks** stays checked by hand; that a prompt shows there is a scenario's, by Yuna's capture of the window. On Windows, where these programs do not run, a window's life is checked by
   hand too, [on a hosted machine](platforms.md). ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md),
   [ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
 
