@@ -45,7 +45,7 @@ use std::time::Duration;
 
 use cooked::sample;
 use sample_scene::{BLOOM, Bounds, EXPOSURE, SCENE, SKY};
-use slime_gfx::{Gpu, GpuBackend, Image, RenderTarget, TextureFormat};
+use slime_gfx::{Gpu, Image, RenderTarget, TextureFormat};
 use slime_math::{DAffine3, DVec3, Vec2};
 use slime_render::{AssetCache, Camera, Light, RenderStats, Renderer, View, ViewDraw, Viewport};
 use slime_world::{
@@ -520,6 +520,8 @@ fn the_picker_casts_through_what_it_is_told_to_leave_out() {
 #[test]
 #[cfg(not(windows))]
 fn the_engine_s_own_vulkan_draws_the_yard_as_wgpu_does() {
+    use slime_gfx::GpuBackend;
+
     let ways = [GpuBackend::Wgpu, GpuBackend::Own].map(|backend| {
         let gpu = Gpu::new_by(backend).expect("a driver of Vulkan 1.3 must be there");
         assert_eq!(gpu.backend(), backend);
