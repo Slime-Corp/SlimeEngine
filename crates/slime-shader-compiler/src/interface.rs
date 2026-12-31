@@ -73,11 +73,9 @@ pub(crate) fn read(
                     Value::Location(variable) => read.inputs.push(variable?),
                     Value::BuiltIn(naga::BuiltIn::Position { .. }) => read.reads_position = true,
                     // Those that take the place of a `@location`, among the inputs that every GPU has.
-                    Value::BuiltIn(
-                        naga::BuiltIn::FrontFacing
-                        | naga::BuiltIn::SampleIndex
-                        | naga::BuiltIn::SampleMask,
-                    ) => read.counted_builtins += 1,
+                    Value::BuiltIn(naga::BuiltIn::FrontFacing | naga::BuiltIn::SampleMask) => {
+                        read.counted_builtins += 1;
+                    }
                     Value::BuiltIn(_) => {}
                 }
                 Ok(())
@@ -241,12 +239,8 @@ fn interpolation_of(
         (None | Some(From::Perspective), Some(Sampling::Centroid)) => {
             Interpolation::PerspectiveCentroid
         }
-        (None | Some(From::Perspective), Some(Sampling::Sample)) => {
-            Interpolation::PerspectiveSample
-        }
         (Some(From::Linear), None | Some(Sampling::Center)) => Interpolation::Linear,
         (Some(From::Linear), Some(Sampling::Centroid)) => Interpolation::LinearCentroid,
-        (Some(From::Linear), Some(Sampling::Sample)) => Interpolation::LinearSample,
         (Some(From::Flat), None | Some(Sampling::First)) => Interpolation::Flat,
         (Some(From::Flat), Some(Sampling::Either)) => Interpolation::FlatEither,
         _ => return None,

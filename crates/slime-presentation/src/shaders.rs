@@ -71,8 +71,8 @@ mod staying {
     impl ShaderFiles {
         pub(crate) fn new(_now: Instant) -> Self {
             tracing::info!(
-                "this build holds no compiler: the shaders' files are not followed, the cooked data \
-                 is"
+                "this build, without the feature `development`, does not follow the shaders' files: \
+                 it follows the cooked data"
             );
             Self
         }

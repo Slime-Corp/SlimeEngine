@@ -832,6 +832,17 @@ if runs headless; then
             exit 1
         fi
     done
+    # The other game, whose own interface draws in the editor's look: the compiler alone.
+    crates=$(cargo tree --locked -p open-world -e normal --target all --prefix none)
+    grep -q '^slime-shader-compiler ' <<< "$crates" || {
+        echo "open-world built for development holds no slime-shader-compiler: the check would pass on any build"
+        exit 1
+    }
+    crates=$(cargo tree --locked -p open-world --no-default-features -e normal --target all --prefix none)
+    if grep '^slime-shader-compiler ' <<< "$crates"; then
+        echo "open-world built for shipping holds the compiler of shaders"
+        exit 1
+    fi
 
     step "The game holds no adapter for screen readers nor uwui-accesskit, which games leave out until Stage 7 (ADR-0146, ADR-0261)"
     # The game with slime-app's `accessibility` feature turned on holds both crates, or the search

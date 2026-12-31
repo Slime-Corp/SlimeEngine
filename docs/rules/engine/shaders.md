@@ -14,14 +14,14 @@ shader compiled for one system, in a file. An *entry point* is a function that a
 - **The repository keeps them,** beside each shader in `compiled/`, one file for each system (owner): building the engine asks for no DXC, and a program embeds those of its system alone, by `compiled_shader!`. `scripts/shaders.sh` writes them, on Linux, after each change
   of a shader, of naga or of DXC.
 - **`scripts/shaders.sh --check` compiles each again and finds the same bytes,** in `scripts/check.sh headless`, and Khronos's validator reads each module of SPIR-V. DXC is the one of the Nix shell, which `flake.lock` fixes; without it, the check fails rather than pass over DXIL.
-- **No game made to be shipped holds a compiler** (owner). `slime-shader-compiler` enters a development build alone, by `slime-presentation`'s feature `development`; `scripts/check.sh` looks for it in the shipped games. `slime-render` does not depend on it: whoever
+- **No game made to be shipped holds `slime-shader-compiler`** (owner), which enters a development build alone, by `slime-presentation`'s feature `development`; `scripts/check.sh` looks for it in the two games. wgpu's own compiler stays in them until N15. `slime-render` does not depend on it: whoever
   reloads a shader gives it the function that compiles.
 
 ## What a shader may ask for
 
-- **What the engine never gives is refused as the shader is compiled,** not as it is drawn: an optional feature of GPUs, a `@group` of 4 or more, an `override` without a value, a compute shader, a buffer that a shader writes. The first user of one adds it, once every GPU that the engine
+- **What the engine never gives is refused as the shader is compiled,** not as it is drawn: an optional feature of GPUs, shading each sample by itself, a `@group` of 4 or more, an `override` without a value, a compute shader, a buffer that a shader writes. The first user of one adds it, once every GPU that the engine
   takes has it. Checked by `crates/slime-shader-compiler/tests/reading.rs`.
-- **A fragment shader reads all that its vertex shader passes to it, or its first locations alone,** and then not `@builtin(position)`; types and `@interpolate` are equal. Direct3D 12 finds these values by their order, the position last, and each entry point is compiled without the other. `slime-gfx`
+- **A fragment shader leaves only the last of what its vertex shader passes to it,** in this order: the locations, `@builtin(position)`, then what the GPU gives it, as `@builtin(front_facing)`; types and `@interpolate` are equal. Direct3D 12 finds these values by their order, and each entry point is compiled without the other. `slime-gfx`
   refuses the pipeline otherwise, on every system, so that a shader written on Linux works on Windows. Refused: vertex shaders compiled once for each fragment shader that follows, more files for a case that nothing needs.
 
 ## What the compiled code fixes
@@ -29,14 +29,15 @@ shader compiled for one system, in a file. An *entry point* is a function that a
 The [engine's own backends](gpu-backends.md) bind by these numbers. A change here compiles every shader again.
 
 - **SPIR-V 1.4, for Vulkan 1.3:** one module for each entry point, under its own name; `@group` and `@binding` are the set and the binding. naga's 1.6 is refused by Khronos's validator. Clip space keeps `y` up: the viewport is given a negative height.
-- **DXIL of shader model 6.6, signed.** `@group(g) @binding(b)` is register `b` of space `g`. Space 4 is the engine's: `b0` holds the first vertex and the first instance of a draw, which Direct3D 12 does not add to the indices that shaders read; `s0`, the heap of all samplers; `t0` to `t3`, for each group,
+- **DXIL of shader model 6.6, signed.** `@group(g) @binding(b)` is register `b` of space `g`. Space 4 is the engine's: `b0` holds three numbers of 32 bits, the first vertex and the first instance of a draw, which Direct3D 12 does not add to the indices that shaders read, and a third that no shader of the engine reads; `s0`, the heap of all samplers; `t0` to `t3`, for each group,
   the places of its samplers in that heap, by `@binding`. Space 5 sees the same heap as comparison samplers, at `s0`.
 - **What a shader reads out of a buffer or an image is not checked in its code.** [The device does it](gpu-backends.md#vulkan-direct3d-12-shaders). An index into an array of the shader's own is brought within it, and a loop without end is cut.
 
 ## Not built yet
 
 - **Vulkan draws from the SPIR-V** at [N5](../../plan/n.md#the-steps), and **Direct3D 12 from the DXIL** at N11: until then the validator and DXC judged them, and no GPU ran them. The packages lose their WGSL at N15.
-- **The cooker compiles a game's own shaders** when games first write some, and a mod cannot bring one that the engine's tools have not compiled.
+- **The cooker compiles a game's own shaders** when games first write some, and a mod cannot bring one that the engine's tools have not compiled. Those packages are files that may be damaged: they get a checksum
+  before a driver reads their code. Today's are in the program.
 - **The editor and a development build keep DXC on Windows,** to reload a shader there, from N11: today wgpu compiles what is reloaded.
 
 ## See also

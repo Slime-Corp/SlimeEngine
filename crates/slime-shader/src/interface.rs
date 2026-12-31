@@ -162,14 +162,10 @@ pub enum Interpolation {
     Perspective,
     /// `perspective, centroid`.
     PerspectiveCentroid,
-    /// `perspective, sample`.
-    PerspectiveSample,
     /// `linear, center`.
     Linear,
     /// `linear, centroid`.
     LinearCentroid,
-    /// `linear, sample`.
-    LinearSample,
     /// `flat, first`: the first vertex's value, the only way of integers.
     Flat,
     /// `flat, either`: that of any vertex of the triangle.

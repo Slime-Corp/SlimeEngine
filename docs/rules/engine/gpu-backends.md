@@ -22,7 +22,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 ### Vulkan, Direct3D 12, shaders
 
-- **Vulkan 1.3,** with `VK_EXT_mesh_shader`, `robustBufferAccess2` and `robustImageAccess2`, always on, so that what a shader reads out of a buffer or an image is zeros. `robustBufferAccess` alone may give any bytes of that buffer's memory, its padding included. Every card
+- **Vulkan 1.3,** with `VK_EXT_mesh_shader`, `robustBufferAccess2` and `robustImageAccess2`, always on, so that what a shader reads out of a buffer or an image is zeros, but for the few bytes by which the GPU rounds a buffer's range up. `robustBufferAccess` alone may give any bytes of that buffer's memory, its padding included. Every card
   with mesh shaders has the two, 399 on Windows and 368 on Linux in Khronos's base of reports (vulkan.gpuinfo.org, read on 2026-12-31): naga writes no check into the shaders.
 - **A range past the index buffer is refused by `slime-gfx`.** In Direct3D 12, no buffer is bound by a *root descriptor*, whose bounds nothing checks.
 - **Direct3D 12 on [Windows 11 alone](platforms.md#not-built-yet),** with mesh shaders, shader model 6.6 and the *enhanced* barriers, made like Vulkan's. A device that lacks one gives an error at the start.

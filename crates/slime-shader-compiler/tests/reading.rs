@@ -97,6 +97,14 @@ fn what_an_optional_feature_of_gpus_brings_is_refused() {
          @fragment fn fs(@builtin(primitive_index) index: u32) -> @location(0) vec4<f32> {
              return vec4<f32>(f32(index));
          }",
+        // Shading each sample by itself.
+        "@fragment fn fs(@builtin(sample_index) index: u32) -> @location(0) vec4<f32> {
+             return vec4<f32>(f32(index));
+         }",
+        "@fragment fn fs(@location(0) @interpolate(perspective, sample) value: f32)
+             -> @location(0) vec4<f32> {
+             return vec4<f32>(value);
+         }",
     ] {
         refused(wgsl);
     }

@@ -191,13 +191,11 @@ fn write_entry_point(bytes: &mut Vec<u8>, entry_point: &EntryPoint) {
             bytes.push(match variable.interpolation {
                 Interpolation::Perspective => 0,
                 Interpolation::PerspectiveCentroid => 1,
-                Interpolation::PerspectiveSample => 2,
-                Interpolation::Linear => 3,
-                Interpolation::LinearCentroid => 4,
-                Interpolation::LinearSample => 5,
-                Interpolation::Flat => 6,
-                Interpolation::FlatEither => 7,
-                Interpolation::None => 8,
+                Interpolation::Linear => 2,
+                Interpolation::LinearCentroid => 3,
+                Interpolation::Flat => 4,
+                Interpolation::FlatEither => 5,
+                Interpolation::None => 6,
             });
         }
     }
@@ -309,6 +307,13 @@ impl<'b> Reader<'b> {
             8 => ResourceType::ComparisonSampler,
             _ => return Err(self.damaged("a resource of no kind")),
         };
+        let is_buffer = matches!(
+            ty,
+            ResourceType::UniformBuffer { .. } | ResourceType::StorageBuffer { .. }
+        );
+        if size != 0 && !is_buffer {
+            return Err(self.damaged("a size of what is no buffer"));
+        }
         Ok(Resource {
             group,
             binding,
@@ -332,13 +337,11 @@ impl<'b> Reader<'b> {
         let interpolation = match self.byte()? {
             0 => Interpolation::Perspective,
             1 => Interpolation::PerspectiveCentroid,
-            2 => Interpolation::PerspectiveSample,
-            3 => Interpolation::Linear,
-            4 => Interpolation::LinearCentroid,
-            5 => Interpolation::LinearSample,
-            6 => Interpolation::Flat,
-            7 => Interpolation::FlatEither,
-            8 => Interpolation::None,
+            2 => Interpolation::Linear,
+            3 => Interpolation::LinearCentroid,
+            4 => Interpolation::Flat,
+            5 => Interpolation::FlatEither,
+            6 => Interpolation::None,
             _ => return Err(self.damaged("an interpolation that does not exist")),
         };
         Ok(Variable {
@@ -364,13 +367,11 @@ mod tests {
         ResourceType::Sampler,
         ResourceType::ComparisonSampler,
     ];
-    const INTERPOLATIONS: [Interpolation; 9] = [
+    const INTERPOLATIONS: [Interpolation; 7] = [
         Interpolation::Perspective,
         Interpolation::PerspectiveCentroid,
-        Interpolation::PerspectiveSample,
         Interpolation::Linear,
         Interpolation::LinearCentroid,
-        Interpolation::LinearSample,
         Interpolation::Flat,
         Interpolation::FlatEither,
         Interpolation::None,
@@ -475,10 +476,9 @@ mod tests {
                 for value in [0, 1, 3, 9, 0x7f, 0xff] {
                     let mut damaged = bytes.clone();
                     damaged[at] = value;
-                    // What is read then is whole: it is written back in as many bytes.
+                    // What is read then is all that the bytes say: it is written back as they are.
                     if let Ok(read) = ShaderPackage::read(&damaged) {
-                        let written = read.to_bytes();
-                        assert_eq!(written.len(), damaged.len(), "byte {at} set to {value}");
+                        assert!(read.to_bytes() == damaged, "byte {at} set to {value}");
                     }
                 }
             }

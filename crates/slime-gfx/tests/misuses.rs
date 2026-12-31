@@ -953,6 +953,33 @@ fn fs_takes_first_and_position(
 }
 
 @fragment
+fn fs_takes_first_and_side(
+    @location(0) uv: vec2<f32>,
+    @builtin(front_facing) front: bool,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, f32(front), 1.0);
+}
+
+@fragment
+fn fs_takes_all_and_side(
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) id: u32,
+    @builtin(front_facing) front: bool,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, f32(id), f32(front));
+}
+
+@fragment
+fn fs_takes_all_position_and_side(
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) id: u32,
+    @builtin(front_facing) front: bool,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, f32(id), f32(front)) + position;
+}
+
+@fragment
 fn fs_takes_last(@location(1) @interpolate(flat) id: u32) -> @location(0) vec4<f32> {
     return vec4<f32>(f32(id));
 }
@@ -1157,6 +1184,16 @@ fn pipelines() {
         &|_, fragment| fragment.entry_point = "fs_takes_first_and_position",
     );
     check(
+        "its fragment shader `fs_takes_first_and_side` reads a value that the GPU gives but not \
+         @location(1), which its vertex shader `vs_passes` gives before it",
+        &|_, fragment| fragment.entry_point = "fs_takes_first_and_side",
+    );
+    check(
+        "its fragment shader `fs_takes_all_and_side` reads a value that the GPU gives but not \
+         @builtin(position), which its vertex shader `vs_passes` gives before it",
+        &|_, fragment| fragment.entry_point = "fs_takes_all_and_side",
+    );
+    check(
         "its fragment shader `fs_gray` writes a f32 into the render target, where Rgba8Unorm takes \
          a vec4<f32>",
         &|_, fragment| fragment.entry_point = "fs_gray",
@@ -1260,6 +1297,7 @@ fn pipelines_that_fit_are_made() {
     let color = Some(TextureFormat::Rgba8Unorm);
     make("fs_takes", color, None, 8);
     make("fs_takes_first", color, None, 8);
+    make("fs_takes_all_position_and_side", color, None, 8);
     make("fs_number", Some(TextureFormat::Rg32Uint), None, 8);
     make("fs_depth", None, Some(DEPTH), 8);
     let same_for_all = make("fs_white", color, None, 0);

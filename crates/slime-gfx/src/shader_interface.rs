@@ -192,9 +192,10 @@ fn passes_on(asks: &EntryPoint, limits: &wgpu::Limits) -> Result<(), String> {
 
 /// Checks that `vertex` gives each input of this fragment shader, as it reads it.
 ///
-/// It must read them all, or the first ones and then no `@builtin(position)`: Direct3D 12 numbers
-/// by their order what one shader passes to the next, the position last, and each shader is compiled
-/// without the other.
+/// Direct3D 12 numbers by their order what one shader passes to the next: the `@location`s, then the
+/// position, then what the GPU gives the fragment shader alone, as `@builtin(front_facing)`. Each
+/// shader is compiled without the other, so that this one may leave only the last ones: else what it
+/// reads would be at the number of another value.
 fn takes_from(asks: &EntryPoint, vertex: &EntryPoint, limits: &wgpu::Limits) -> Result<(), String> {
     for input in &asks.inputs {
         let location = input.location;
@@ -227,19 +228,35 @@ fn takes_from(asks: &EntryPoint, vertex: &EntryPoint, limits: &wgpu::Limits) -> 
         .iter()
         .map(|output| output.location)
         .find(|&location| !is_read(location));
-    if let Some(left) = left {
-        let after = asks.inputs.iter().find(|input| input.location > left);
-        let read = match after {
-            Some(input) => format!("@location({})", input.location),
-            None if asks.reads_position => "@builtin(position)".to_owned(),
-            None => String::new(),
-        };
-        if !read.is_empty() {
-            return Err(format!(
-                "its {asks} reads {read} but not @location({left}), which its {vertex} gives before \
-                 it: it may leave only the last ones"
-            ));
-        }
+    let after = asks
+        .inputs
+        .iter()
+        .find(|input| left.is_some_and(|left| input.location > left));
+    // What it leaves, and what it reads that comes after.
+    let misplaced = match (left, after) {
+        (Some(left), Some(after)) => Some((
+            format!("@location({left})"),
+            format!("@location({})", after.location),
+        )),
+        (Some(left), None) if asks.reads_position => Some((
+            format!("@location({left})"),
+            "@builtin(position)".to_owned(),
+        )),
+        (Some(left), None) if asks.counted_builtins > 0 => Some((
+            format!("@location({left})"),
+            "a value that the GPU gives".to_owned(),
+        )),
+        (None, _) if asks.counted_builtins > 0 && !asks.reads_position => Some((
+            "@builtin(position)".to_owned(),
+            "a value that the GPU gives".to_owned(),
+        )),
+        _ => None,
+    };
+    if let Some((left, read)) = misplaced {
+        return Err(format!(
+            "its {asks} reads {read} but not {left}, which its {vertex} gives before it: it may \
+             leave only the last ones"
+        ));
     }
     let most = limits.max_inter_stage_shader_variables;
     let read = asks.inputs.len() as u32 + asks.counted_builtins;
@@ -257,8 +274,8 @@ mod tests {
     use super::*;
     use crate::{CullMode, FragmentState, Gpu, TextureFormat};
 
-    /// Its vertex shader gives three values, of which its fragment shader reads two, beside one of
-    /// the GPU's.
+    /// Its fragment shader reads the three values that its vertex shader gives, beside one of the
+    /// GPU's.
     const SHADER: &str = "
 struct Passed {
     @builtin(position) position: vec4<f32>,
@@ -273,9 +290,8 @@ fn vs_main() -> Passed {
 }
 
 @fragment
-fn fs_main(@location(0) a: f32, @location(1) b: f32, @builtin(front_facing) front: bool)
-    -> @location(0) vec4<f32> {
-    return vec4<f32>(a, b, f32(front), 1.0);
+fn fs_main(passed: Passed, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return vec4<f32>(passed.a, passed.b, passed.c, f32(front));
 }
 
 @fragment
@@ -323,9 +339,9 @@ fn fs_far() -> @location(3) vec4<f32> {
 
     #[test]
     fn as_many_values_pass_between_the_shaders_as_the_device_carries_and_no_more() {
-        assert_eq!(fitting("fs_main", 3, 8), Ok(()));
+        assert_eq!(fitting("fs_far", 3, 8), Ok(()));
         assert_eq!(
-            fitting("fs_main", 2, 8),
+            fitting("fs_far", 2, 8),
             Err(
                 "its vertex shader `vs_main` gives @location(2), where the device numbers them \
                  below 2"
@@ -336,22 +352,12 @@ fn fs_far() -> @location(3) vec4<f32> {
 
     #[test]
     fn what_the_gpu_gives_a_fragment_shader_counts_among_its_values() {
-        let entry_points = package().entry_points;
-        let vertex = entry_point(&entry_points, "vs_main", Stage::Vertex);
-        let fragment = entry_point(&entry_points, "fs_main", Stage::Fragment);
-        let limits = wgpu::Limits {
-            max_inter_stage_shader_variables: 2,
-            ..wgpu::Limits::default()
-        };
+        assert_eq!(fitting("fs_main", 4, 8), Ok(()));
         assert_eq!(
-            takes_from(
-                fragment.expect("in the module"),
-                vertex.expect("in the module"),
-                &limits
-            ),
+            fitting("fs_main", 3, 8),
             Err(
-                "its fragment shader `fs_main` reads 3 values, those that the GPU gives included, \
-                 where the device allows 2"
+                "its fragment shader `fs_main` reads 4 values, those that the GPU gives included, \
+                 where the device allows 3"
                     .to_owned()
             )
         );
