@@ -9,6 +9,7 @@
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/StateRecorder.h>
@@ -38,11 +39,15 @@ Broad g_broad;
 VsBroad g_vs_broad;
 Pairs g_pairs;
 
-struct Given {
+struct GivenBody {
     double position[3];
+    float rotation[4], linear[3], angular[3];
+    int moves;
+};
+struct GivenPart {
     // The half-size of a box, whose radius is 0; the half-length of a capsule along y, 0 for a ball.
-    float rotation[4], linear[3], angular[3], half_size[3], radius;
-    float mass, friction, restitution; // A mass of 0 for what never moves.
+    float position[3], rotation[4], half_size[3], radius;
+    float mass, friction, restitution;
 };
 
 struct Reader final : StateRecorder {
@@ -103,33 +108,49 @@ World *jolt_new(uint32_t bodies, uint32_t threads, const float *pull) {
 
 void jolt_free(World *w) { delete w; }
 
-static Ref<Shape> shape_of(const Given *b) {
-    if (b->radius > 0) {
-        if (b->half_size[1] > 0) return new CapsuleShape(b->half_size[1], b->radius);
-        return new SphereShape(b->radius);
+static Ref<ConvexShape> shape_of_part(const GivenPart *p) {
+    if (p->radius > 0) {
+        if (p->half_size[1] > 0) return new CapsuleShape(p->half_size[1], p->radius);
+        return new SphereShape(p->radius);
     }
-    float least = std::min(b->half_size[0], std::min(b->half_size[1], b->half_size[2]));
+    float least = std::min(p->half_size[0], std::min(p->half_size[1], p->half_size[2]));
     // Jolt rounds a box's edges, by 5 cm unless told otherwise, which these are too small for.
-    return new BoxShape(Vec3(b->half_size[0], b->half_size[1], b->half_size[2]), std::min(cDefaultConvexRadius, 0.2f * least));
+    return new BoxShape(Vec3(p->half_size[0], p->half_size[1], p->half_size[2]), std::min(cDefaultConvexRadius, 0.2f * least));
 }
 
-void jolt_add(World *w, uint32_t id, const Given *b) {
-    Ref<Shape> shape = shape_of(b);
-    bool moves = b->mass > 0;
-    BodyCreationSettings s(shape, RVec3(Real(b->position[0]), Real(b->position[1]), Real(b->position[2])),
+// Several parts as one shape, each as dense as its mass says.
+static RefConst<Shape> shape_of(const GivenPart *parts, uint32_t count) {
+    if (count == 1) return shape_of_part(parts).GetPtr();
+    StaticCompoundShapeSettings settings;
+    for (const GivenPart *p = parts; p != parts + count; ++p) {
+        Ref<ConvexShape> shape = shape_of_part(p);
+        shape->SetDensity(p->mass / shape->GetVolume());
+        settings.AddShape(Vec3(p->position[0], p->position[1], p->position[2]),
+                          Quat(p->rotation[0], p->rotation[1], p->rotation[2], p->rotation[3]), shape);
+    }
+    Shape::ShapeResult made = settings.Create();
+    if (made.HasError()) std::abort();
+    return made.Get();
+}
+
+// The surface is that of the first part: a body of Jolt's has one.
+void jolt_add(World *w, uint32_t id, const GivenBody *b, const GivenPart *parts, uint32_t count) {
+    bool moves = b->moves != 0;
+    BodyCreationSettings s(shape_of(parts, count), RVec3(Real(b->position[0]), Real(b->position[1]), Real(b->position[2])),
                            Quat(b->rotation[0], b->rotation[1], b->rotation[2], b->rotation[3]),
                            moves ? EMotionType::Dynamic : EMotionType::Static, moves ? MOVING : STILL);
     s.mLinearVelocity = Vec3(b->linear[0], b->linear[1], b->linear[2]);
     s.mAngularVelocity = Vec3(b->angular[0], b->angular[1], b->angular[2]);
-    s.mFriction = b->friction;
-    s.mRestitution = b->restitution;
+    s.mFriction = parts->friction;
+    s.mRestitution = parts->restitution;
     s.mLinearDamping = s.mAngularDamping = 0;
     // As slime-physics, which has it always and lets no body sleep yet.
     s.mApplyGyroscopicForce = true;
     s.mAllowSleeping = false;
     if (moves) {
         s.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
-        s.mMassPropertiesOverride.mMass = b->mass;
+        s.mMassPropertiesOverride.mMass = 0;
+        for (const GivenPart *p = parts; p != parts + count; ++p) s.mMassPropertiesOverride.mMass += p->mass;
     }
     BodyInterface &bodies = w->system.GetBodyInterfaceNoLock();
     if (!bodies.CreateBodyWithID(BodyID(id, 0), s)) std::abort();

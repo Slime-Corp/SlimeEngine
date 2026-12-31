@@ -5,9 +5,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{at, boxed, floor, ground, heap, mixed, run, world};
+use common::{Body, World, at, boxed, floor, ground, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, BodyId, Settings, Shape, Snapshot, Surface, Walls, World};
+use slime_physics::{BodyId, Part, Settings, Shape, Snapshot, Surface, Walls};
 
 /// The hash of the world after each of these steps.
 fn hashes(world: &mut World, walls: &Walls, steps: usize) -> Vec<u64> {
@@ -181,4 +181,72 @@ fn a_body_that_is_gone_leaves_nothing_to_the_step_that_follows() {
     let mut other = common::world();
     other.restore(&copy);
     assert_eq!(hashes(&mut other, &walls, 5), expected);
+}
+
+#[test]
+fn parts_added_removed_and_moved_since_leave_no_trace() {
+    let (mut world, walls) = (world(), ground());
+    let ids: Vec<_> = common::furniture(30)
+        .into_iter()
+        .map(|(body, parts)| slime_physics::World::add(&mut world, body, &parts).unwrap())
+        .collect();
+    run(&mut world, &walls, 90);
+    let copy = world.snapshot();
+    let expected = hashes(&mut world, &walls, 90);
+    let changed = |world: &mut World| {
+        world.restore(&copy);
+        for &id in ids.iter().step_by(2) {
+            let parts: Vec<_> = world.parts(id).collect();
+            let (last, part) = parts[parts.len() - 1];
+            let raised = Part {
+                position: part.position + Vec3::Y * 0.2,
+                ..part
+            };
+            world.add_part(id, raised).unwrap();
+            world.set_part(parts[0].0, raised).unwrap();
+            world.remove_part(last).unwrap();
+        }
+        hashes(world, &walls, 60)
+    };
+    let others = changed(&mut world);
+    assert!(others.iter().zip(&expected).all(|(a, b)| a != b));
+    // The same changes give the same, in a world that knew nothing of it too; and once the copy is put back, nothing of them is left.
+    assert_eq!(changed(&mut world), others);
+    assert_eq!(changed(&mut common::world()), others);
+    runs_on_alike(&mut world, &copy, &walls, &expected);
+}
+
+#[test]
+fn the_hash_sees_the_last_bit_of_every_part() {
+    let part = Part {
+        position: Vec3::X,
+        ..Part::default()
+    };
+    let hash = |parts: &[Part]| {
+        let mut world = world();
+        let body = slime_physics::Body::default();
+        slime_physics::World::add(&mut world, body, parts).unwrap();
+        world.hash()
+    };
+    let more = |number: f32| f32::from_bits(number.to_bits() + 1);
+    let mut changed = [part; 5];
+    changed[0].position.x = more(1.0);
+    changed[1].rotation = Quat::from_rotation_y(1e-3);
+    changed[2].mass = more(100.0);
+    changed[3].surface.friction = more(0.6);
+    changed[4].shape = boxed(Vec3::new(0.5, 0.5, more(0.5)));
+    let other = Part::default();
+    let mut hashes: Vec<_> = changed.iter().map(|part| hash(&[other, *part])).collect();
+    // Without it, as it was, before the other, and twice.
+    for parts in [
+        &[other][..],
+        &[other, part],
+        &[part, other],
+        &[other, part, part],
+    ] {
+        hashes.push(hash(parts));
+    }
+    hashes.sort_unstable();
+    hashes.dedup();
+    assert_eq!(hashes.len(), 9);
 }

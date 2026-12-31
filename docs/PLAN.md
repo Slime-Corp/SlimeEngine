@@ -7,8 +7,8 @@ What is in progress, then what follows, in order. Each milestone to come has its
 ## In progress
 
 [M7.5a](plan/m7.5a.md), the engine's physics: boxes that pile, then 2,000 of them on every core beside Jolt, are done since 2026-12-30:
-[`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in eight milestones. The first, M7.5a3, balls and capsules, is done since 2026-12-31; the second, M7.5a3b, bodies of several shapes, is taken on the branch
-`m7.5a3b-bodies-of-several-shapes`.
+[`slime-physics`](../crates/slime-physics/README.md). Its step 1, shapes and queries, is cut in eight milestones. The first two, M7.5a3, balls and capsules, and M7.5a3b, [bodies of several shapes](rules/engine/physics-contacts.md#bodies-of-several-shapes), are done since 2026-12-31;
+the third, M7.5a4, rays, is taken on the branch `m7.5a4-rays`.
 
 M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-open-world.md), [`games/open-world`](../games/open-world/README.md), is played in a whole place, whose look the owner accepted. M7.4b,
 [one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The other milestones no longer wait for it (owner, 2026-12-31).** What the place itself needs of the engine, as

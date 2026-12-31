@@ -1,16 +1,17 @@
 //! The scenes, made once for both libraries.
 
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Shape, Surface, Wall};
+use slime_physics::{Body, Part, Shape, Surface, Wall};
 
 /// What a world is made of.
 pub struct Scene {
     pub walls: Vec<Wall>,
-    pub bodies: Vec<Body>,
+    /// Each with its parts.
+    pub bodies: Vec<(Body, Vec<Part>)>,
 }
 
-pub const NAMES: [&str; 9] = [
-    "large", "balls", "modest", "handheld", "loose", "hill", "shapes", "fall", "small",
+pub const NAMES: [&str; 10] = [
+    "large", "balls", "stools", "modest", "handheld", "loose", "hill", "shapes", "fall", "small",
 ];
 
 const SURFACE: Surface = Surface {
@@ -31,6 +32,16 @@ fn random(draw: u64, kind: u64, rank: usize) -> f64 {
 
 fn boxed(half_size: Vec3) -> Shape {
     Shape::Box { half_size }
+}
+
+/// What each body of the scenes is made of, in one piece: 5 kg.
+fn part(shape: Shape) -> Part {
+    Part {
+        shape,
+        mass: 5.0,
+        surface: SURFACE,
+        ..Part::default()
+    }
 }
 
 fn wall(position: DVec3, half_size: Vec3) -> Wall {
@@ -76,7 +87,7 @@ const SIZES: [Vec3; 3] = [
 
 /// Heaps of five boxes, one every 6 m, between the walls of the street: the trial's, a third of which [were balls](with_balls). Each draw puts them a
 /// little otherwise.
-pub fn heaps(count: usize, draw: u64) -> Vec<Body> {
+pub fn heaps(count: usize, draw: u64) -> Vec<(Body, Vec<Part>)> {
     let side = (count as f64 / 5.0).sqrt().ceil() as usize;
     let corner = -(side as f64 / 2.0).floor() * 6.0;
     (0..count)
@@ -84,26 +95,41 @@ pub fn heaps(count: usize, draw: u64) -> Vec<Body> {
             let (heap, level) = (rank / 5, rank % 5);
             let place =
                 |along: usize, kind| corner + along as f64 * 6.0 + 0.12 * random(draw, kind, rank);
-            Body {
+            let body = Body {
                 position: DVec3::new(
                     place(heap % side, 0),
                     0.3 + 0.55 * level as f64,
                     place(heap / side, 1),
                 ),
                 rotation: Quat::from_rotation_y(random(draw, 2, rank) as f32),
-                shape: boxed(SIZES[rank % 3]),
-                mass: 5.0,
-                surface: SURFACE,
                 ..Body::default()
-            }
+            };
+            (body, vec![part(boxed(SIZES[rank % 3]))])
         })
         .collect()
 }
 
 /// The same bodies, one of three a ball: the trial's, of its radius.
 fn with_balls(mut scene: Scene) -> Scene {
-    for body in scene.bodies.iter_mut().skip(2).step_by(3) {
-        body.shape = Shape::Ball { radius: 0.22 };
+    for (_, parts) in scene.bodies.iter_mut().skip(2).step_by(3) {
+        *parts = vec![part(Shape::Ball { radius: 0.22 })];
+    }
+    scene
+}
+
+/// The same bodies, one of three a stool of the size of a box: a seat on four legs, of 5 kg in all.
+fn with_stools(mut scene: Scene) -> Scene {
+    let of = |position: Vec3, half_size: Vec3, mass: f32| Part {
+        position,
+        mass,
+        ..part(boxed(half_size))
+    };
+    let mut stool = vec![of(Vec3::Y * 0.22, Vec3::new(0.25, 0.03, 0.25), 3.0)];
+    for (x, z) in [(-0.2, -0.2), (0.2, -0.2), (-0.2, 0.2), (0.2, 0.2)] {
+        stool.push(of(Vec3::new(x, -0.03, z), Vec3::new(0.03, 0.22, 0.03), 0.5));
+    }
+    for (_, parts) in scene.bodies.iter_mut().skip(2).step_by(3) {
+        parts.clone_from(&stool);
     }
     scene
 }
@@ -111,11 +137,11 @@ fn with_balls(mut scene: Scene) -> Scene {
 /// The same bodies, one of three a ball and one a capsule.
 fn with_every_shape(scene: Scene) -> Scene {
     let mut scene = with_balls(scene);
-    for body in scene.bodies.iter_mut().skip(1).step_by(3) {
-        body.shape = Shape::Capsule {
+    for (_, parts) in scene.bodies.iter_mut().skip(1).step_by(3) {
+        *parts = vec![part(Shape::Capsule {
             half_length: 0.15,
             radius: 0.15,
-        };
+        })];
     }
     scene
 }
@@ -143,18 +169,16 @@ fn hill(count: usize, side: usize) -> Scene {
         .map(|rank| {
             let (layer, place) = (rank / (side * side), rank % (side * side));
             let along = |place: usize| (place as f64 - (side - 1) as f64 / 2.0) * 0.7;
-            Body {
+            let body = Body {
                 position: DVec3::new(
                     along(place % side) + 0.1 * random(0, 0, rank),
                     0.4 + 0.65 * layer as f64,
                     along(place / side) + 0.1 * random(0, 1, rank),
                 ),
                 rotation: Quat::from_rotation_y(random(0, 2, rank) as f32),
-                shape: boxed(SIZES[rank % 3]),
-                mass: 5.0,
-                surface: SURFACE,
                 ..Body::default()
-            }
+            };
+            (body, vec![part(boxed(SIZES[rank % 3]))])
         })
         .collect();
     Scene { walls, bodies }
@@ -170,6 +194,8 @@ pub fn named(name: &str) -> Option<Scene> {
         },
         // The same, a third of the bodies balls: what the trial of 2026-12-25 had.
         "balls" => with_balls(named("large")?),
+        // The same, a third of the bodies stools, of five boxes each.
+        "stools" => with_stools(named("large")?),
         // The same world, with the bodies in motion of a game whose lowest tier is the modest one, then the handheld one.
         "modest" => Scene {
             walls: street(18_500),
@@ -194,7 +220,7 @@ pub fn named(name: &str) -> Option<Scene> {
                 walls: street(18_000),
                 bodies: heaps(2_000, 0),
             };
-            for (rank, body) in scene.bodies.iter_mut().enumerate() {
+            for (rank, (body, _)) in scene.bodies.iter_mut().enumerate() {
                 body.position.y = body.position.y * 2.0 + 300.0;
                 let spin = |kind| (random(0, kind, rank) * 8.0) as f32;
                 body.angular_velocity = Vec3::new(spin(0), spin(1), spin(2));

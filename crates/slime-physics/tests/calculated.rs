@@ -5,9 +5,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{G, STEP, at, boxed, floor, half_size, nothing, run, weightless, world};
+use common::{Body, G, STEP, World, at, boxed, floor, half_size, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
+use slime_physics::{Settings, Surface, Wall, Walls};
 
 fn surface(friction: f32, restitution: f32) -> Surface {
     Surface {

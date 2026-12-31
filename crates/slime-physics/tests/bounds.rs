@@ -5,9 +5,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{Random, at, boxed, ground, run, world};
+use common::{Body, Random, World, at, boxed, ground, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Refused, Settings, Shape, Surface, Wall, Walls, World};
+use slime_physics::{Part, Refused, Settings, Shape, Surface, Wall, Walls};
 
 /// Bodies each wrong in one way, and what is said of them.
 fn wrong() -> Vec<(Body, Refused)> {
@@ -173,6 +173,7 @@ fn the_worst_that_is_taken_stays_within_bounds() {
             step: Duration::from_millis(1 + seed * 13 % 100),
         };
         let mut world = World::new(settings).unwrap();
+        let mut before = None;
         for rank in 0..30 {
             let mut power = |least: f64, most: f64| {
                 let share = random.within(0.5) + 0.5;
@@ -190,6 +191,7 @@ fn the_worst_that_is_taken_stays_within_bounds() {
             let rolling = power(0.001, 1000.0).min(1000.0) as f32;
             let mass = power(1.01e-6, 0.99e9) as f32;
             let friction = power(0.01, 1000.0).min(1000.0) as f32;
+            let spread = power(0.001, 1000.0).min(1000.0);
             let mut vector = |most: f64| {
                 DVec3::new(
                     random.within(most),
@@ -210,7 +212,18 @@ fn the_worst_that_is_taken_stays_within_bounds() {
                     rolling,
                 },
             };
-            world.add(body).unwrap();
+            let (body, part) = body.apart();
+            // Of several parts, as unlike as the bodies, up to a kilometre from each other.
+            let mut parts = vec![part];
+            for _ in 0..rank % 4 {
+                parts.push(Part {
+                    position: vector(spread).as_vec3(),
+                    rotation: Quat::from_scaled_axis(vector(3.0).as_vec3()),
+                    ..before.unwrap_or(part)
+                });
+            }
+            before = Some(part);
+            slime_physics::World::add(&mut world, body, &parts).unwrap();
         }
         for step in 0..20 {
             world.step(&ground());

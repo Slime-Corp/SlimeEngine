@@ -3,7 +3,7 @@
 Concerns: `crates/slime-physics`, `docs/minutes-of-play.md`, `games/hunnawood`
 
 How bodies fall, collide and carry each other: the engine's own library, [`slime-physics`](../../../crates/slime-physics/README.md), what
-judges it. What a game may ask of it is on [a page of its own](physics-in-games.md). It is written in [five steps](../../plan/m7.5a.md), M7.5a, and enters games with
+judges it. What bodies are made of and what holds them on each other is on [a page of its own](physics-contacts.md), and so is [what a game may ask of it](physics-in-games.md). It is written in [five steps](../../plan/m7.5a.md), M7.5a, and enters games with
 [M7.8](../../plan/m7.8.md): until then a game works out its own collisions.
 
 ## The library
@@ -23,7 +23,7 @@ judges it. What a game may ask of it is on [a page of its own](physics-in-games.
 - **A world is a state and a scratch.** The state is all that the next step depends on, what holds the contacts included; a copy takes it
   whole. No step reads what another left in the scratch. A field forgotten by the copy or by the hash does not compile;
   one put in the scratch by mistake fails `tests/copies.rs`.
-- **Contacts are taken in the order of their bodies' slots,** the places that last as long as a body, never in that of a tree. Each point keeps its place
+- **Contacts are taken in the order of their bodies' slots, then of their parts',** the places that last as long as each, never in that of a tree. Each point keeps its place
   from one step to the next: a pile whose points change order shakes.
 - **No file holds a state.** ([ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
 
@@ -45,26 +45,10 @@ judges it. What a game may ask of it is on [a page of its own](physics-in-games.
 - **What a heap does follows nothing that falls elsewhere,** even when eight contacts that have nothing in common are solved at once: each of the eight keeps to its own passes. A body run
   again alone will rest on it. Checked by `tests/calculated.rs`.
 
-## What holds a pile
-
-- **Contacts are damped springs, solved once in each of eight sub-steps.** The loss that this gives to pushes is what stills a pile. Refused, each tried:
-  hard contacts, under which a pile of five never rests; four sub-steps of two passes, which cost as much and shake sooner; contacts taken one way
-  then the other, which throws a pile down.
-- **Friction goes back slowly to what it usually is,** or a pile sways for minutes; faster, a crate creeps down slopes.
-- **A blow is given back at the speed foreseen for the whole contact,** never corner by corner, which would turn a crate that lands almost flat.
-- **A body turns by steps that keep its energy,** touched or not, and its momentum when nothing touches it (`Turning`, `src/step.rs`). Refused: one spin for the whole step, which threw long beams away. Checked by `tests/long.rs`.
-- **What is round is held from rolling and from spinning on the spot,** by at most a hundredth of what presses it, a radius away, unless its surface says otherwise (`Surface::rolling`).
-  Refused: speeds that wear off everywhere, as in Jolt, which slow what flies too, and hold no ball on a slope.
-- **What is round and still apart is met from where it goes,** not from where the step begins: a ball rolls over the slabs of a floor without a jump, and strikes another
-  where the two touch. Checked by `tests/round.rs`.
-- **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor, [nearly always](../../debt.md#physics).
-
 ## Not built yet
 
 - **What no library tried can do is designed in from the first step:** a time and a "down" of a body's own, blows between bodies of
   unlike times.
-- **A body is made of one shape or of several (owner, 2026-12-30),** each with its surface and its mass, at [M7.5a3b](../../plan/m7.5a.md#step-1-shapes-and-queries); until then it has one. It comes before the rest of step 1, since contacts, the copy, the hashes
-  and the files would change after it. Refused: simple bodies held by joints in its place, which cost more and shake.
 
 ### What judges it
 
@@ -86,6 +70,7 @@ No official suite of tests was found for physics. So, all four (owner):
 
 ## See also
 
+- [Bodies and contacts](physics-contacts.md): what a body is made of, and what holds a pile
 - [Physics in games](physics-in-games.md): what stands above the library, and what a game may ask
 - [What the engine writes itself](independence.md), and what proves it
 - [The task pool](tasks.md): physics' place among the systems of a step
