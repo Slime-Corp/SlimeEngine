@@ -82,8 +82,6 @@ pub(crate) struct Memory<M> {
     pools: Vec<Pool<M>>,
     /// The blocks held.
     blocks: usize,
-    /// The bytes of the objects that they hold.
-    in_use: u64,
 }
 
 /// The blocks of one kind of objects, in one kind of memory.
@@ -93,6 +91,8 @@ struct Pool<M> {
     memory_type: u32,
     /// `None` where a block was given back: an allocation names its block by its place.
     blocks: Vec<Option<Block<M>>>,
+    /// The bytes of the objects that they hold.
+    in_use: u64,
 }
 
 #[derive(Debug)]
@@ -122,13 +122,18 @@ impl<M: Copy> Memory<M> {
             limits,
             pools: Vec::new(),
             blocks: 0,
-            in_use: 0,
         }
     }
 
     /// The bytes that objects take, without what the blocks have free.
     pub(crate) fn in_use(&self) -> u64 {
-        self.in_use
+        self.in_use_of(|_| true)
+    }
+
+    /// As [`in_use`](Self::in_use), in the kinds of memory that `counted` says yes to, by their numbers.
+    pub(crate) fn in_use_of(&self, counted: impl Fn(u32) -> bool) -> u64 {
+        let pools = self.pools.iter().filter(|pool| counted(pool.memory_type));
+        pools.map(|pool| pool.in_use).sum()
     }
 
     /// Finds memory for an object, in a block that `create` makes, of so many bytes, when none has room.
@@ -154,12 +159,12 @@ impl<M: Copy> Memory<M> {
         let alone = kind == Kind::Target || size > self.limits.largest_block / 2;
         if !alone {
             // One made for an object alone is full of it.
-            let blocks = self.pools[pool].blocks.iter_mut().enumerate();
-            for (index, block) in blocks {
+            let Pool { blocks, in_use, .. } = &mut self.pools[pool];
+            for (index, block) in blocks.iter_mut().enumerate() {
                 if let Some(block) = block
                     && let Some(offset) = block.holes.take(size, alignment)
                 {
-                    self.in_use += size;
+                    *in_use += size;
                     return Ok(Allocation {
                         memory: block.memory,
                         offset,
@@ -194,7 +199,7 @@ impl<M: Copy> Memory<M> {
             .take(size, alignment)
             .expect("a new block holds the object that it is made for, at its start");
         self.blocks += 1;
-        self.in_use += size;
+        self.pools[pool].in_use += size;
         let block = Block {
             memory,
             size: block_size,
@@ -226,8 +231,8 @@ impl<M: Copy> Memory<M> {
     /// hold one more than its limit. One empty block is kept in each pool, so that an object made
     /// again and again does not ask the driver each time.
     pub(crate) fn free(&mut self, allocation: Allocation<M>) -> Option<M> {
-        self.in_use -= allocation.size;
         let pool = &mut self.pools[allocation.pool];
+        pool.in_use -= allocation.size;
         let block = pool.blocks[allocation.block]
             .as_mut()
             .expect("an allocation keeps its block");
@@ -263,6 +268,7 @@ impl<M: Copy> Memory<M> {
                 kind,
                 memory_type,
                 blocks: Vec::new(),
+                in_use: 0,
             });
             self.pools.len() - 1
         })

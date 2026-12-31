@@ -9,14 +9,10 @@ use block_compression::{BC7Settings, CompressionVariant};
 use slime_color::LinearColor;
 use slime_gfx::{
     BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget, CullMode,
-    FragmentState, Gpu, Image, RenderPassDescriptor, RenderPipelineDescriptor, ShaderStages,
-    Texture, TextureFormat,
+    FragmentState, Gpu, GpuBackend, Image, RenderPassDescriptor, RenderPipelineDescriptor,
+    ShaderStages, Texture, TextureFormat,
 };
-
-#[path = "common/ways.rs"]
-mod ways;
-
-use ways::{Way, on_both};
+use slime_shader_compiler::package;
 
 /// A level of RGBA8 texels: its size and its bytes.
 struct Level {
@@ -93,7 +89,7 @@ fn encode(variant: CompressionVariant, level: &Level) -> (Vec<u8>, Vec<u8>) {
 /// What `textureLoad` reads from `texture` at each texel of its level `level`, of `width` ×
 /// `height` texels, written into a target of `format`.
 fn load(
-    way: &Way,
+    gpu: &Gpu,
     texture: &Texture,
     level: u32,
     (width, height): (u32, u32),
@@ -112,8 +108,9 @@ fn load(
              return textureLoad(source, vec2<i32>(position.xy), {level});
          }}"
     );
-    let gpu = &way.gpu;
-    let module = way.shader("blocks", &shader);
+    let module = gpu
+        .create_shader_module("blocks", &package(&shader).expect("it compiles"))
+        .expect("the shader compiles");
     let layout = gpu
         .create_bind_group_layout(
             "blocks",
@@ -184,27 +181,33 @@ fn check(
     channels: std::ops::Range<usize>,
     tolerance: u8,
 ) -> Vec<Vec<Image>> {
-    let ways = std::cell::RefCell::default();
-    on_both(|way| {
-        let channels = channels.clone();
-        let images = check_way(way, format, variant, target_format, channels, tolerance);
-        Vec::push(&mut ways.borrow_mut(), images);
-    });
-    ways.into_inner()
+    let ways: &[_] = if cfg!(windows) {
+        &[GpuBackend::Wgpu]
+    } else {
+        &[GpuBackend::Wgpu, GpuBackend::Own]
+    };
+    (ways.iter())
+        .map(|&backend| {
+            let gpu = Gpu::new_by(backend)
+                .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+            eprintln!("by {backend:?}, on {}", gpu.adapter_name());
+            let channels = channels.clone();
+            check_way(&gpu, format, variant, target_format, channels, tolerance)
+        })
+        .collect()
 }
 
 /// Creates a 16 × 12 texture of `format` from the blocks of [`levels`] in `variant`, reads every
 /// level back into a target of `target_format`, and checks each channel among `channels` against
 /// the CPU's decoding of the blocks, within `tolerance`. Returns the texels read back.
 fn check_way(
-    way: &Way,
+    gpu: &Gpu,
     format: TextureFormat,
     variant: CompressionVariant,
     target_format: TextureFormat,
     channels: std::ops::Range<usize>,
     tolerance: u8,
 ) -> Vec<Image> {
-    let gpu = &way.gpu;
     assert!(
         gpu.can_sample_bc(),
         "{} cannot sample BC textures, which every driver the project tests can",
@@ -223,7 +226,7 @@ fn check_way(
     let mut images = Vec::new();
     for (index, (level, (_, expected))) in levels.iter().zip(&encoded).enumerate() {
         let image = load(
-            way,
+            gpu,
             &texture,
             index as u32,
             (level.width, level.height),

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
+use crate::choice::GpuBackend;
 use crate::error::GfxError;
 use crate::gpu::{Gpu, Loss, Lost, still_valid, within_error_scopes};
 use crate::queue::{Queue, TargetState};
@@ -134,6 +135,11 @@ impl Gpu {
     where
         W: HasWindowHandle + HasDisplayHandle + Send + Sync + 'static,
     {
+        if GpuBackend::asked() == GpuBackend::Own {
+            tracing::warn!(
+                "the engine's own backend draws into no window yet: wgpu draws this one"
+            );
+        }
         let instance = crate::gpu::create_instance();
         let window: Arc<dyn WindowHandles> = Arc::new(window);
         Surface::open(instance, window, (width, height), present_mode, None)

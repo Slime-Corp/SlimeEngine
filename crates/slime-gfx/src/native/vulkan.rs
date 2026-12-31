@@ -16,6 +16,7 @@ mod instance;
 mod memory;
 mod pipeline;
 mod readback;
+mod samplers;
 mod timer;
 
 #[cfg(all(test, not(windows)))]
@@ -27,14 +28,15 @@ use ash::vk;
 
 use super::Handles;
 use super::memory::Allocation;
-use crate::render_target::TextureFormat;
+use crate::render_target::{MULTISAMPLE_COUNT, TextureFormat};
 
-pub(crate) use commands::{Commands, Drawn, Pass};
+pub(crate) use commands::{Color, Commands, Drawn, Pass};
 pub(crate) use descriptors::{Group, GroupLayout, Resource};
 pub(crate) use device::{Device, Opened};
 pub(crate) use memory::Staging;
 pub(crate) use pipeline::{Pipeline, Shader};
 pub(crate) use readback::Reading;
+pub(crate) use samplers::{Sampler, Sampling};
 pub(crate) use timer::{Pair, Queries};
 
 pub(crate) use super::submissions::{Lost, Number};
@@ -62,6 +64,8 @@ pub(crate) struct Image {
     levels: u32,
     /// The images of each level: 1, or the 6 of a cube.
     layers: u32,
+    /// Whether each pixel has [`MULTISAMPLE_COUNT`] samples, or one.
+    multisampled: bool,
 }
 
 /// One level of one image, of nothing yet.
@@ -75,6 +79,7 @@ impl Default for Image {
             height: 0,
             levels: 1,
             layers: 1,
+            multisampled: false,
         }
     }
 }
@@ -140,6 +145,17 @@ pub(crate) struct Buffer {
 pub(crate) struct Target {
     pub(crate) image: Image,
     _held: Held,
+}
+
+impl Target {
+    pub(crate) fn is_multisampled(&self) -> bool {
+        self.image.multisampled
+    }
+}
+
+/// The samples of each pixel, in Vulkan's words, whose bits are the counts themselves.
+fn samples(multisampled: bool) -> vk::SampleCountFlags {
+    vk::SampleCountFlags::from_raw(if multisampled { MULTISAMPLE_COUNT } else { 1 })
 }
 
 /// An image that copies fill, and that shaders read.

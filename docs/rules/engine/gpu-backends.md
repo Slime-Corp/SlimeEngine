@@ -2,19 +2,20 @@
 
 Concerns: `crates/slime-gfx`, `crates/slime-render/src/graph.rs`
 
-How `slime-gfx` calls Vulkan and Direct3D 12 itself, in wgpu's place. The steps are in [their plan](../../plan/n.md); until they are done, wgpu draws every program, by [its rules](gpu-layer.md).
+How `slime-gfx` calls Vulkan and Direct3D 12 itself. Until [the steps](../../plan/n.md) are done, wgpu draws every program, by [its rules](gpu-layer.md).
 
 A *backend* is the part that speaks to one of the two. *SPIR-V* and *DXIL* are the compiled shaders that Vulkan and Direct3D 12 read. A *barrier* tells the GPU to end some work before other work starts; a *fence*, how far it
 has come. A *descriptor* tells a shader where a resource is. *WARP* and *lavapipe* draw on the processor, by Direct3D 12 and by Vulkan.
 
 ## Vulkan, beside wgpu
 
-- **Two ways live side by side,** until Vulkan takes wgpu's place on Linux at N10: a `Gpu` is wgpu's or the engine's own for as long as it lives, and so is each object that it creates, a `Backed`. The checks of misuse are shared, before either. `Gpu::new_with_own_backend` opens the engine's own, for tests and measures
-  alone, and what it does not do yet panics. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
+- **Two ways live side by side,** until Vulkan takes wgpu's place on Linux at N10: a `Gpu` is wgpu's or the engine's own for as long as it lives, and so is each object that it creates, a `Backed`. The checks of misuse are shared, before either. The environment variable `SLIME_GPU_BACKEND`, at `own`, has `Gpu::new`
+  open the engine's own, and what it does not do yet panics; a window stays wgpu's until N8, and the log says it. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
+- **Each suite runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`, with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does, and says why. On lavapipe the whole renderer draws the examples' yard alike to the bit: `examples/tests/world.rs`.
 - **All that the engine needs of a card is asked as the device opens,** or `GfxError::Lacks` names what is missing: Vulkan 1.3, `VK_EXT_robustness2` with `robustBufferAccess2` and `robustImageAccess2`, always on, and 32-bit depths read through a filter, as shadows are.
-- **`SLIME_GPU_VALIDATION=1` turns on Khronos's validation layers,** with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen. At their first message the program panics, so that any test fails; `scripts/check.sh` sets it for all of them. `a_barrier_left_out_is_seen` makes such a fault on purpose.
-- **Each call that may fail, once the instance is open, is made to fail in turn,** on the test's own thread, by `crates/slime-gfx/src/native/vulkan/tests/failures.rs`: once for lack of memory, once with the device lost, then for lack of memory from that call on. An error is told, or the work is right; nothing hangs, leaks or is destroyed in use. The tests put
-  functions of their own in the place of the driver's as Vulkan finds them, by name, so that programs carry nothing of it. A call that they do not know ends them with its name: it is added to their list. On lavapipe alone: a graphics card might hang, so the tests skip themselves there.
+- **`SLIME_GPU_VALIDATION=1` turns on Khronos's validation layers,** with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen. At their first message the program panics, and the test fails; `scripts/check.sh` sets it for all. `a_barrier_left_out_is_seen` makes such a fault on purpose.
+- **Each call that may fail, once the instance is open, is made to fail in turn,** on the test's own thread, by `crates/slime-gfx/src/native/vulkan/tests/failures.rs`: once for lack of memory, once with the device lost, then for lack of memory from that call on. An error is told, or the work is right; nothing hangs, leaks or is destroyed in use. Programs carry nothing of it: the tests take the
+  place of the driver's functions as Vulkan finds them, by name. A call that they do not know ends them with its name: it is added to their list. On lavapipe alone, since a graphics card might hang.
 - **A driver's fault that wgpu avoids is copied with its origin,** beside the code that avoids it, with a test where one can show it: `crates/slime-gfx/src/native/vulkan/adapter.rs` holds those of the limits.
 - **Every object and each group of commands has its name in captures,** in each build.
 
@@ -26,10 +27,10 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 - **`slime-gfx` keeps its public shape:** a type for each object, groups of bindings, closures for passes. Each system compiles one backend, behind one private interface, which a console's would fill from outside.
   Refused: a layer drawn now around one table of all resources, which would guess what Stage 9a needs.
-- **The barriers come from what each pass declares,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back): a use is one entry of `PassUse`, a resource and an access. A new access, as a buffer that the GPU writes, is a new entry.
+- **The barriers come from what each pass declares,** which [holds already](gpu-resources.md#drawing-and-reading-back). A new access, as a buffer that the GPU writes, is a new entry of `PassUse`.
 - **What this lets in at Stage 9a without a new boundary:** compute, indirect draws, mesh shaders, several images drawn at once. **What it does not:** tables of all materials, memory that images share, and
   passes recorded on several threads each change a type, there.
-- **`slime-gfx` checks by itself each misuse that would reach the driver,** which [holds since wgpu draws](gpu-resources.md#what-fails-and-how): its API is safe over `unsafe` code.
+- **`slime-gfx` checks by itself each misuse that would reach the driver,** which [holds already](gpu-resources.md#what-fails-and-how).
 
 ### Vulkan, Direct3D 12, shaders
 
@@ -53,8 +54,8 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 ### What judges them
 
-- **wgpu, until each system's backend equals it:** the same tests and images pass on both, and time, memory and start are at least as good, on a graphics card. Windows keeps wgpu until Direct3D 12 has been judged on one: WARP tells neither speed nor a driver's faults.
-- **No message from Direct3D 12's debug layer** either, with its checks on the GPU, in every test.
+- **wgpu, until each system's backend equals it:** beside the tests and images, time, memory and start are at least as good, on a graphics card. Windows keeps wgpu until Direct3D 12 has been judged on one: WARP tells neither speed nor a driver's faults.
+- **No message from Direct3D 12's debug layer** either, with its checks on the GPU.
 - **The order of threads, lifetimes, states and memory are tested without a driver,** by random sequences against a simulated GPU, which runs late and refuses what a driver would leave undefined. Refused: `loom`, a library
   that tries the orders of the machine's memory, since all that threads share is behind locks.
 - **What no test here sees is said** in the release notes: cards of NVIDIA and Intel (owner: none is rented), and all others not run.

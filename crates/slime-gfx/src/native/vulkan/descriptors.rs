@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ash::vk;
 
 use super::device::{Device, lock};
-use super::{Buffer, Held, Image, KEPT_BY_THE_DRIVER, Object, Target, Texture};
+use super::{Buffer, Held, Image, KEPT_BY_THE_DRIVER, Object, Sampler, Target, Texture};
 use crate::bind_group::{BindGroupLayoutEntry, BindingType, ShaderStages};
 use crate::native::Failure;
 
@@ -55,6 +55,8 @@ pub(crate) enum Resource {
     /// An image that passes draw into, read by shaders.
     Target(Arc<Target>),
     Texture(Arc<Texture>),
+    /// It lives as long as the device.
+    Sampler(Sampler),
 }
 
 /// The pools of the groups, a new one made when none has room.
@@ -189,6 +191,10 @@ impl Device {
                 }]),
                 Resource::Target(target) => read(&target.image),
                 Resource::Texture(texture) => read(&texture.image),
+                Resource::Sampler(sampler) => Info::Image([vk::DescriptorImageInfo {
+                    sampler: sampler.0,
+                    ..Default::default()
+                }]),
             })
             .collect();
         let writes: Vec<_> = (resources.iter().zip(&infos))

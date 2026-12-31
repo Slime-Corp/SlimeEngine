@@ -7,12 +7,11 @@
 use std::time::Duration;
 
 use slime_color::LinearColor;
-use slime_gfx::{ColorTarget, DepthPassDescriptor, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, DepthPassDescriptor, Gpu, RenderPassDescriptor, TextureFormat};
 
-#[path = "common/ways.rs"]
-mod ways;
-
-use ways::{Way, on_both};
+fn gpu() -> Gpu {
+    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+}
 
 /// Checks that `time` is one that a pass of these tests can take: more than nothing and less than
 /// a second. A timer whose timestamps are written in the wrong order, or not read at all, gives 0;
@@ -33,10 +32,7 @@ fn assert_plausible(time: Duration) {
 
 #[test]
 fn a_timed_pass_reports_how_long_it_took_when_the_adapter_can_tell() {
-    on_both(times_a_pass);
-}
-
-fn times_a_pass(Way { gpu, .. }: &Way) {
+    let gpu = &gpu();
     eprintln!(
         "adapter `{}` can time its work: {}",
         gpu.adapter_name(),
@@ -76,10 +72,7 @@ fn times_a_pass(Way { gpu, .. }: &Way) {
 fn a_time_comes_back_with_later_frames_without_waiting() {
     // What the renderer relies on: it never waits for the GPU, and reads its timer after each
     // frame's submission, which is when wgpu collects the passes the GPU has finished.
-    on_both(times_without_waiting);
-}
-
-fn times_without_waiting(Way { gpu, .. }: &Way) {
+    let gpu = &gpu();
     let Some(timer) = gpu
         .create_timer("frames", 1)
         .expect("the GPU has memory for it")
@@ -113,10 +106,7 @@ fn times_without_waiting(Way { gpu, .. }: &Way) {
 
 #[test]
 fn three_passes_timed_in_one_frame_each_get_their_own_time() {
-    on_both(times_three_submissions);
-}
-
-fn times_three_submissions(Way { gpu, .. }: &Way) {
+    let gpu = &gpu();
     let Some(shadow) = gpu
         .create_timer("shadow", 1)
         .expect("the GPU has memory for it")
@@ -174,10 +164,7 @@ fn times_three_submissions(Way { gpu, .. }: &Way) {
 
 #[test]
 fn three_passes_of_one_submission_each_get_their_own_time_from_one_timer() {
-    on_both(times_one_submission);
-}
-
-fn times_one_submission(Way { gpu, .. }: &Way) {
+    let gpu = &gpu();
     let Some(timer) = gpu
         .create_timer("frame", 3)
         .expect("the GPU has memory for it")

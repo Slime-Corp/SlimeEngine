@@ -8,27 +8,28 @@ mod textures;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use slime_color::LinearColor;
-use slime_shader_compiler::Shader as Wgsl;
+use slime_shader_compiler::package;
 
 use super::*;
-use crate::backed::Backed;
 use crate::buffer::BufferKind;
 use crate::native::memory::{Limits, Memory};
 use crate::{
-    BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
-    ColorTarget, CullMode, DepthBias, DepthCompare, DepthPassDescriptor, DepthState, DepthTarget,
-    FragmentState, GfxError, Gpu, IndexBuffer, PassUse, RenderPassDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, RenderTarget, ShaderModule, ShaderStages, StorageBuffer,
-    TextureFormat, UniformBuffer, VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
+    AddressMode, BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource,
+    BindingType, Blend, ColorTarget, CullMode, DepthBias, DepthCompare, DepthPassDescriptor,
+    DepthState, DepthTarget, Filter, FragmentState, GfxError, Gpu, GpuBackend, IndexBuffer,
+    PassUse, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, RenderTarget,
+    SamplerDescriptor, ShaderModule, ShaderStages, StorageBuffer, TextureFormat, UniformBuffer,
+    VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
 };
 
 fn own() -> Gpu {
-    Gpu::new_with_own_backend()
+    Gpu::new_by(GpuBackend::Own)
         .expect("a driver of Vulkan 1.3 must be there; CONTRIBUTING.md lists the drivers")
 }
 
 fn by_wgpu() -> Gpu {
-    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+    Gpu::new_by(GpuBackend::Wgpu)
+        .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
 }
 
 fn device(gpu: &Gpu) -> &Arc<Device> {
@@ -36,11 +37,7 @@ fn device(gpu: &Gpu) -> &Arc<Device> {
 }
 
 fn shader(gpu: &Gpu, label: &str, wgsl: &str) -> ShaderModule {
-    let read = Wgsl::read(wgsl).expect("the shader compiles");
-    let package = match &gpu.way {
-        Backed::Own(_) => read.for_vulkan().expect("the shader compiles for Vulkan"),
-        Backed::Wgpu(_) => read.package(),
-    };
+    let package = package(wgsl).expect("the shader compiles");
     gpu.create_shader_module(label, &package)
         .expect("the shader is taken")
 }
@@ -807,6 +804,38 @@ fn each_format_is_cleared_as_by_wgpu() {
             texels(gpu, &into)
         });
         assert_eq!(own, by_wgpu, "{format:?}");
+    }
+}
+
+/// A game asks for the same few samplers again and again, where a driver may allow 4,000.
+#[test]
+fn a_sampler_is_made_once_for_each_description() {
+    let gpu = own();
+    let made = |label, descriptor: SamplerDescriptor| {
+        let sampler = gpu.create_sampler(label, &descriptor);
+        sampler.expect("the GPU has memory for it").sampler.own().0
+    };
+    let compared = |compare, filter| {
+        let sampler = gpu.create_comparison_sampler("compared", compare, filter);
+        sampler.expect("the GPU has memory for it").sampler.own().0
+    };
+    let plain = SamplerDescriptor::default();
+    let repeated = SamplerDescriptor {
+        address_v: AddressMode::MirrorRepeat,
+        ..plain
+    };
+    assert_ne!(plain, repeated);
+    let first = made("first", plain);
+    assert_eq!(made("another name", plain), first);
+    let others = [
+        first,
+        made("repeated", repeated),
+        compared(DepthCompare::Greater, Filter::Linear),
+        compared(DepthCompare::Greater, Filter::Nearest),
+        compared(DepthCompare::Always, Filter::Linear),
+    ];
+    for (index, sampler) in others.iter().enumerate() {
+        assert!(!others[..index].contains(sampler), "{index}: shared");
     }
 }
 

@@ -158,10 +158,12 @@ mod tests {
     use slime_color::LinearColor;
 
     use crate::surface::window_image;
-    use crate::{ColorTarget, Gpu, RenderPassDescriptor, RenderTarget};
+    use crate::{ColorTarget, Gpu, GpuBackend, RenderPassDescriptor, RenderTarget};
 
+    /// By wgpu, whose windows these are.
     fn gpu() -> Gpu {
-        Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+        Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
     }
 
     fn clear(gpu: &Gpu, target: &RenderTarget) {
