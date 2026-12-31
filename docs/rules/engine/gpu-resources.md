@@ -87,10 +87,10 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   share a submission. ([ADR-0017](../../adr/0017-gpu-resource-types.md),
   [ADR-0041](../../adr/0041-render-graph.md))
 - **One thread at a time submits work, shows a window's image, or configures or drops the window's surface,** under one
-  lock, in `crates/slime-gfx/src/queue.rs`: Vulkan forbids two threads on one queue, and any on it while a swap chain goes.
+  lock, in `crates/slime-gfx/src/queue.rs` or [the own backend's](gpu-order.md): Vulkan forbids two threads on one queue, and any while a swap chain goes.
   A window's image is refused there once its window took it back.
 - **A pass declares all that it uses.** What it draws into, then, in any number, every other target that the groups it
-  binds hold, read by its shaders or not, drawn before or not: [the engine's own backends](gpu-backends.md) will place their
+  binds hold, read by its shaders or not, drawn before or not: [the engine's own backends](gpu-backends.md) place their
   barriers from that list alone. A group that holds a target left out panics as it is bound, in every build. Textures and
   buffers are not listed: no pass writes them. A pass has one color target, in a list, since a pipeline writes one. Checked
   by `crates/slime-gfx/tests/passes.rs`; what the renderer declares, by `crates/slime-render/tests/shadows.rs`, and the

@@ -181,7 +181,9 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
 - `SLIME_GPU_BACKEND=own` draws by [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu) in wgpu's place, on Linux,
-  in every test, example and benchmark that opens no window and draws no interface of uwui's.
+  in every test, example and benchmark that draws no interface of uwui's.
+- `SLIME_GPU_FAULT_REPORT=1` adds to the reason of a lost device, in the log, what the GPU was doing, by the engine's own Vulkan
+  and a driver that has `VK_EXT_device_fault`.
 - `SLIME_GPU_VALIDATION=1` turns on the validation layers for the engine's own Vulkan; at their first message, the program stops, and a test fails. The Nix shell gives the layers; elsewhere, install
   Khronos's (on Debian and Ubuntu, `vulkan-validationlayers`).
 - `cargo run --release -p slime-benches -- render.instances.10k`, then the same with `SLIME_GPU_BACKEND=own`, tells how long

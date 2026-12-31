@@ -3,13 +3,19 @@
 use std::ffi::{CStr, c_void};
 use std::sync::{Mutex, PoisonError};
 
-use ash::{ext, vk};
+use ash::{ext, khr, vk};
 
+use super::window::System;
 use crate::error::GfxError;
 
 /// The environment variable that turns on the layers which check each call of the graphics API, at `1`:
 /// Khronos's for Vulkan, with their checks of synchronization. They are slow and not always installed.
 pub(crate) const VALIDATION_ENV_VAR: &str = "SLIME_GPU_VALIDATION";
+
+/// Whether the environment turns them on.
+pub(super) fn validation_is_asked() -> bool {
+    std::env::var(VALIDATION_ENV_VAR).is_ok_and(|value| value == "1")
+}
 
 const LAYER: &CStr = c"VK_LAYER_KHRONOS_validation";
 
@@ -38,7 +44,7 @@ impl Faults {
 /// Vulkan's instance, with the functions that name things in captures.
 pub(super) struct Instance {
     /// Holds the loader's library: dropped last.
-    _entry: ash::Entry,
+    pub(super) entry: ash::Entry,
     pub(super) raw: ash::Instance,
     /// Whether names and groups of commands reach the driver and the tools that capture frames.
     pub(super) names: bool,
@@ -55,13 +61,14 @@ struct Checked {
 
 impl Instance {
     /// Opens the loader and an instance of Vulkan 1.3, with the layers that check the calls if
-    /// `validation` asks for them.
+    /// `validation` asks for them, for the windows of `system` if there is one.
     ///
     /// # Errors
     ///
-    /// [`GfxError::NoAdapter`] without a loader of Vulkan 1.3, or without the layers asked for.
+    /// [`GfxError::NoAdapter`] without a loader of Vulkan 1.3, or without the layers asked for;
+    /// [`GfxError::CreateSurface`] if no driver knows the windows of `system`.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    pub(super) fn open(validation: bool) -> Result<Self, GfxError> {
+    pub(super) fn open(validation: bool, system: Option<System>) -> Result<Self, GfxError> {
         let failed = |error: vk::Result| GfxError::NoAdapter(Box::new(error));
         // SAFETY: the system's Vulkan loader, whose start has no condition of its own.
         let entry =
@@ -75,10 +82,15 @@ impl Instance {
         }
         // SAFETY: as above; a null layer asks for the loader's own.
         let offered = unsafe { entry.enumerate_instance_extension_properties(None) };
-        let names = offered
-            .map_err(failed)?
-            .iter()
-            .any(|extension| extension.extension_name_as_c_str() == Ok(ext::debug_utils::NAME));
+        let offered = offered.map_err(failed)?;
+        let has = |wanted: &CStr| offers(&offered, wanted);
+        let names = has(ext::debug_utils::NAME);
+        let shows = system.map(|system| [khr::surface::NAME, system.extension()]);
+        if let Some(lacking) = shows.into_iter().flatten().find(|name| !has(name)) {
+            return Err(GfxError::CreateSurface(
+                format!("no driver of Vulkan has {}", lacking.to_string_lossy()).into(),
+            ));
+        }
         if validation {
             // SAFETY: as above.
             let layers = unsafe { entry.enumerate_instance_layer_properties() }.map_err(failed)?;
@@ -99,7 +111,7 @@ impl Instance {
         let application = vk::ApplicationInfo::default()
             .engine_name(c"SlimeEngine")
             .api_version(vk::API_VERSION_1_3);
-        let mut extensions = Vec::new();
+        let mut extensions: Vec<_> = (shows.into_iter().flatten()).map(CStr::as_ptr).collect();
         if names {
             extensions.push(ext::debug_utils::NAME.as_ptr());
         }
@@ -137,10 +149,10 @@ impl Instance {
             names,
             checked: None,
             raw,
-            _entry: entry,
+            entry,
         };
         if validation {
-            let functions = ext::debug_utils::Instance::new(&instance._entry, &instance.raw);
+            let functions = ext::debug_utils::Instance::new(&instance.entry, &instance.raw);
             // SAFETY: the extension is on, and the faults live as long as the messenger.
             let messenger =
                 unsafe { functions.create_debug_utils_messenger(&messenger(&faults), None) }
@@ -151,6 +163,8 @@ impl Instance {
                 faults,
             });
         }
+        #[cfg(all(test, not(windows)))]
+        let instance = super::tests::failures::under_faults(instance);
         Ok(instance)
     }
 
@@ -207,6 +221,20 @@ impl Drop for Instance {
     }
 }
 
+/// Whether `wanted` is one of the `extensions` that a loader or a driver offers.
+pub(super) fn offers(extensions: &[vk::ExtensionProperties], wanted: &CStr) -> bool {
+    let mut names = extensions
+        .iter()
+        .map(vk::ExtensionProperties::extension_name_as_c_str);
+    names.any(|name| name == Ok(wanted))
+}
+
+/// The size of a window that changes, on X11, between the time when the engine is told of it and the time
+/// when its images are made: the layers take it for a fault. A program cannot avoid it, and the drivers say
+/// that the images are out of date (wgpu-hal 30.0.2, `debug_utils_messenger_callback` of
+/// `vulkan/instance.rs`; <https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/7568>).
+const SIZE_OF_A_WINDOW: &str = "VUID-VkSwapchainCreateInfoKHR-pNext-07781";
+
 /// What to hear from the layers, told to `faults`, which must live as long as what is made of it.
 fn messenger(faults: &Faults) -> vk::DebugUtilsMessengerCreateInfoEXT<'static> {
     vk::DebugUtilsMessengerCreateInfoEXT::default()
@@ -243,7 +271,9 @@ unsafe extern "system" fn told(
     let [name, text] = [name, text].map(|part| part.unwrap_or_default().to_string_lossy());
     // SAFETY: `messenger` gave the address of faults that outlive the messenger, only ever shared.
     let faults = unsafe { &*user.cast::<Faults>() };
-    faults.add(format!("{name}: {text}"));
+    if name != SIZE_OF_A_WINDOW {
+        faults.add(format!("{name}: {text}"));
+    }
     // The call goes on, as Vulkan asks.
     vk::FALSE
 }

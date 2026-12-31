@@ -1,21 +1,24 @@
 //! Drawing into a window: its surface, and the image of each frame.
 
+mod by_wgpu;
+
 use std::fmt;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
+use crate::backed::Backed;
 use crate::choice::GpuBackend;
 use crate::error::GfxError;
-use crate::gpu::{Gpu, Loss, Lost, still_valid, within_error_scopes};
-use crate::queue::{Queue, TargetState};
+use crate::gpu::{Gpu, Loss, Lost, asked_memory_budget};
+use crate::native::own;
 use crate::render_target::{RenderTarget, TextureFormat};
 
 /// What a window must provide to be drawn into: the `raw-window-handle` traits, and being usable
 /// from any thread.
-trait WindowHandles: HasWindowHandle + HasDisplayHandle + Send + Sync {}
+pub(crate) trait WindowHandles: HasWindowHandle + HasDisplayHandle + Send + Sync {}
 
 impl<W: HasWindowHandle + HasDisplayHandle + Send + Sync> WindowHandles for W {}
 
@@ -44,24 +47,50 @@ const MAX_LOSSES_IN_A_ROW: u32 = 3;
 /// The most images presented that the GPU may have to finish, a new frame's own included: one that
 /// it draws, and one ready behind it, so that it never waits for the processor
 /// (`docs/adr/0344-images-that-never-queue-up.md`).
-const MOST_UNFINISHED: usize = 2;
+pub(crate) const MOST_UNFINISHED: usize = 2;
 
-/// The usage of a window's images: the GPU draws into them, and they cannot be sampled
-/// (ADR-0033); the stand-in of the tests, `window_image`, relies on this very value. Where the
-/// window lets them be copied, they can be read back too ([`READ_BACK_USAGE`]).
-pub(crate) const WINDOW_IMAGE_USAGE: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT;
-/// What a window's images can do besides, where the window offers it: be copied, which reads them
-/// back, for a capture of what a game shows (`docs/adr/0122-the-development-channel.md`).
-const READ_BACK_USAGE: wgpu::TextureUsages = wgpu::TextureUsages::COPY_SRC;
+/// How a window that offers the mailbox, or not, shows the images of one that asks for `requested`. Every
+/// window offers the other.
+pub(crate) fn choose_present_mode(requested: PresentMode, mailbox: bool) -> PresentMode {
+    if requested == PresentMode::Mailbox && !mailbox {
+        tracing::info!("the window does not offer the Mailbox present mode; Fifo is used");
+        return PresentMode::Fifo;
+    }
+    requested
+}
 
-/// The wgpu present mode for `requested`, among those the window offers. Every window offers
-/// FIFO.
-fn choose_present_mode(requested: PresentMode, offered: &[wgpu::PresentMode]) -> wgpu::PresentMode {
-    match requested {
-        PresentMode::Mailbox if offered.contains(&wgpu::PresentMode::Mailbox) => {
-            wgpu::PresentMode::Mailbox
+/// What asking for a window's next image gives.
+pub(crate) enum Acquired<I> {
+    Image {
+        image: I,
+        /// Whether the window's images no longer suit it, though they are still shown.
+        suboptimal: bool,
+    },
+    /// It was not ready in time.
+    Late,
+    /// The window is hidden.
+    Occluded,
+    /// The window's images no longer fit it: it is to be configured again.
+    Outdated,
+    /// The window's surface is lost: it is to be renewed.
+    Lost,
+    /// The device is lost, or wgpu refused.
+    Refused,
+}
+
+impl<I> Acquired<I> {
+    fn map<T>(self, with: impl FnOnce(I) -> T) -> Acquired<T> {
+        match self {
+            Self::Image { image, suboptimal } => Acquired::Image {
+                image: with(image),
+                suboptimal,
+            },
+            Self::Late => Acquired::Late,
+            Self::Occluded => Acquired::Occluded,
+            Self::Outdated => Acquired::Outdated,
+            Self::Lost => Acquired::Lost,
+            Self::Refused => Acquired::Refused,
         }
-        PresentMode::Mailbox | PresentMode::Fifo => wgpu::PresentMode::Fifo,
     }
 }
 
@@ -76,16 +105,14 @@ fn choose_present_mode(requested: PresentMode, offered: &[wgpu::PresentMode]) ->
 pub struct Surface {
     /// The device that draws into it, whose identity its images carry.
     gpu: crate::gpu::GpuId,
-    surface: Arc<WindowSurface>,
-    instance: wgpu::Instance,
-    /// Kept to create the surface again if it is lost.
+    /// What draws there: wgpu, or the engine's own backend.
+    way: Backed<by_wgpu::Window, own::Window>,
+    /// Kept to make the surface again for a new device.
     window: Arc<dyn WindowHandles>,
-    device: wgpu::Device,
-    /// The [`Gpu`]'s queue, and its lock, which a configuration takes.
-    queue: Queue,
     /// Why the device was lost, once it has been: the [`Gpu`]'s record.
     device_loss: Arc<OnceLock<Loss>>,
-    config: wgpu::SurfaceConfiguration,
+    /// The size of the window's images, in pixels.
+    size: (u32, u32),
     /// The present mode asked for, which a surface created again for a new device asks for too.
     present_mode: PresentMode,
     format: TextureFormat,
@@ -94,7 +121,7 @@ pub struct Surface {
     max_dimension: u32,
     /// Whether the window is larger than that, so that its images are smaller than it.
     oversize: bool,
-    /// Whether `config` must be applied before the next image is acquired.
+    /// Whether the window must be configured before its next image is acquired.
     stale: bool,
     /// How many times in a row the surface was lost, with no image acquired in between.
     losses_in_a_row: u32,
@@ -103,8 +130,6 @@ pub struct Surface {
     lost: Option<String>,
     /// Whether the [`SurfaceFrame`] of the last image acquired still exists.
     frame_outstanding: Arc<AtomicBool>,
-    /// How many images presented the GPU has not finished drawing, as wgpu last told.
-    unfinished: Arc<AtomicUsize>,
 }
 
 impl Gpu {
@@ -112,7 +137,9 @@ impl Gpu {
     /// for images of `width` × `height` physical pixels (limited as [`Surface::resize`] says), shown
     /// as `present_mode` says.
     ///
-    /// The GPU is chosen as by [`Gpu::new`], among the adapters that can present to the window.
+    /// The GPU is chosen as by [`Gpu::new`], among the adapters that can present to the window, and
+    /// `SLIME_GPU_BACKEND` says by what it draws, as there: by the engine's own Vulkan, into the windows of
+    /// Wayland and X11.
     /// The surface uses the first sRGB format the window offers among the engine's
     /// [`TextureFormat`]s. The format and the present mode in use are logged at the `info` level.
     ///
@@ -120,8 +147,9 @@ impl Gpu {
     ///
     /// - [`GfxError::NoAdapter`] if no graphics API is available at all (no Vulkan driver on Linux)
     ///   or no adapter can present to the window; [`GfxError::BelowFloor`] if the adapter offers
-    ///   less than the engine's floor of one of its limits ([`Gpu::new`]); and
-    ///   [`GfxError::RequestDevice`] if the adapter refuses to open a device.
+    ///   less than the engine's floor of one of its limits, and [`GfxError::Lacks`] if it lacks what the
+    ///   engine's own backend needs ([`Gpu::new`]); and [`GfxError::RequestDevice`] if the adapter
+    ///   refuses to open a device.
     /// - [`GfxError::CreateSurface`] if the graphics API cannot draw into this window.
     /// - [`GfxError::SurfaceFormat`] if the window offers no sRGB format that the engine supports.
     /// - [`GfxError::SurfaceWithoutEncoding`] if the window's images cannot be seen without their
@@ -135,22 +163,30 @@ impl Gpu {
     where
         W: HasWindowHandle + HasDisplayHandle + Send + Sync + 'static,
     {
-        if GpuBackend::asked() == GpuBackend::Own {
-            tracing::warn!(
-                "the engine's own backend draws into no window yet: wgpu draws this one"
-            );
-        }
-        let instance = crate::gpu::create_instance();
-        let window: Arc<dyn WindowHandles> = Arc::new(window);
-        Surface::open(instance, window, (width, height), present_mode, None)
+        let window = Arc::new(window);
+        Self::new_for_window_by(GpuBackend::asked(), window, (width, height), present_mode)
+    }
+
+    /// As [`Gpu::new_for_window`], by `backend` whatever `SLIME_GPU_BACKEND` says.
+    pub(crate) fn new_for_window_by(
+        backend: GpuBackend,
+        window: Arc<dyn WindowHandles>,
+        size: (u32, u32),
+        present_mode: PresentMode,
+    ) -> Result<(Self, Surface), GfxError> {
+        let way = match backend {
+            GpuBackend::Wgpu => Backed::Wgpu(crate::gpu::create_instance()),
+            GpuBackend::Own => Backed::Own(()),
+        };
+        Surface::open(way, window, size, present_mode, None)
     }
 }
 
 impl Surface {
     /// Opens a device to replace `lost`, which drew into this surface's window, and creates the
-    /// window's surface again for it, of the same size and present mode: the most capable adapter
-    /// of the same wgpu instance that can draw into the window, the lost device's adapter again
-    /// after a driver reset. It takes the lost `Gpu` and the lost device's surface, and releases
+    /// window's surface again for it, of the same size and present mode: the most capable adapter that can
+    /// draw into the window, the lost device's again after a driver reset, by what drew the lost one: the
+    /// same wgpu instance, or the engine's own backend. It takes the lost `Gpu` and the lost device's surface, and releases
     /// both before the new device opens: a window has one swap chain at a time on Vulkan and on
     /// Direct3D 12, and Direct3D 12 opens no device on an adapter while a removed one still exists
     /// in the process. Every other clone of `lost`, and every object it created, must be dropped
@@ -180,95 +216,54 @@ impl Surface {
             "the lost device given to Surface::restore is not the one that drew into the window"
         );
         let lost = Lost::of(lost)?;
-        let (instance, window, size, present_mode) = (
-            self.instance.clone(),
-            Arc::clone(&self.window),
-            (self.config.width, self.config.height),
-            self.present_mode,
-        );
+        let way = match &self.way {
+            Backed::Wgpu(window) => Backed::Wgpu(window.instance()),
+            Backed::Own(_) => Backed::Own(()),
+        };
+        let (window, size, present_mode) = (Arc::clone(&self.window), self.size, self.present_mode);
         // Every reference to the lost device goes before the new one opens.
         drop(self);
-        Surface::open(instance, window, size, present_mode, Some(&lost))
+        Surface::open(way, window, size, present_mode, Some(&lost))
     }
 
-    /// Creates the surface of `window` with `instance`, and opens the most capable GPU that can
-    /// draw into it, as [`Gpu::new_for_window`] says, to replace `lost` if it is given.
+    /// Opens the most capable GPU that can draw into `window`, by `way`, with wgpu's instance if it is
+    /// wgpu, and what draws there, as [`Gpu::new_for_window`] says, to replace `lost` if it is given.
     fn open(
-        instance: wgpu::Instance,
+        way: Backed<wgpu::Instance, ()>,
         window: Arc<dyn WindowHandles>,
         (width, height): (u32, u32),
         present_mode: PresentMode,
         lost: Option<&Lost>,
     ) -> Result<(Gpu, Surface), GfxError> {
-        let surface = match instance.create_surface(Arc::clone(&window)) {
-            Ok(surface) => surface,
-            Err(error) => {
-                // Without any usable graphics API (no Vulkan driver, a `WGPU_BACKEND` this build
-                // does not have), wgpu fails to create the surface with an empty list of causes;
-                // asking for an adapter then gives the message that names what is missing.
-                let options = wgpu::RequestAdapterOptions::default();
-                pollster::block_on(instance.request_adapter(&options))
-                    .map_err(|error| GfxError::NoAdapter(Box::new(error)))?;
-                return Err(GfxError::CreateSurface(Box::new(error)));
+        let (gpu, way, format) = match way {
+            Backed::Wgpu(instance) => {
+                let (gpu, drawn) = by_wgpu::Window::open(instance, &window, present_mode, lost)?;
+                let format = drawn.format();
+                (gpu, Backed::Wgpu(drawn), format)
             }
-        };
-        let (gpu, adapter) = Gpu::open(&instance, Some(&surface), lost)?;
-
-        let capabilities = surface.get_capabilities(&adapter);
-        let format = capabilities
-            .formats
-            .iter()
-            .find_map(|&format| TextureFormat::from_wgpu(format).filter(|format| format.is_srgb()))
-            .ok_or_else(|| GfxError::SurfaceFormat {
-                offered: format!("{:?}", capabilities.formats),
-            })?;
-        // The canvas blends through the view of a window's image without its encoding: Direct3D 12
-        // always allows it, Vulkan with `VK_KHR_swapchain_mutable_format`.
-        if !adapter
-            .get_downlevel_capabilities()
-            .flags
-            .contains(wgpu::DownlevelFlags::SURFACE_VIEW_FORMATS)
-        {
-            return Err(GfxError::SurfaceWithoutEncoding);
-        }
-        let chosen_mode = choose_present_mode(present_mode, &capabilities.present_modes);
-        tracing::info!(?format, present_mode = ?chosen_mode, width, height, "window surface");
-        if present_mode == PresentMode::Mailbox && chosen_mode != wgpu::PresentMode::Mailbox {
-            tracing::info!("the window does not offer the Mailbox present mode; Fifo is used");
-        }
-        tracing::debug!(
-            formats = ?capabilities.formats,
-            present_modes = ?capabilities.present_modes,
-            alpha_modes = ?capabilities.alpha_modes,
-            usages = ?capabilities.usages,
-            "what the window's surface supports"
-        );
-        let usage = WINDOW_IMAGE_USAGE | (capabilities.usages & READ_BACK_USAGE);
-        let config = wgpu::SurfaceConfiguration {
-            usage,
-            format: format.to_wgpu(),
-            color_space: wgpu::SurfaceColorSpace::Auto,
-            // Set by `resize` below, which limits the size to what the device accepts.
-            width: 0,
-            height: 0,
-            present_mode: chosen_mode,
-            desired_maximum_frame_latency: MOST_UNFINISHED as u32,
-            alpha_mode: wgpu::CompositeAlphaMode::Auto,
-            view_formats: format
-                .without_srgb()
-                .map(TextureFormat::to_wgpu)
-                .into_iter()
-                .collect(),
+            Backed::Own(()) => {
+                let loss = Arc::new(OnceLock::new());
+                let opening = own::Opening {
+                    loss: Arc::clone(&loss),
+                    memory_budget: asked_memory_budget(),
+                    lost,
+                };
+                let (opened, drawn) = own::Window::open(&window, present_mode, opening)?;
+                let format = drawn.format();
+                (
+                    Gpu::by_own_backend(opened, loss),
+                    Backed::Own(drawn),
+                    format,
+                )
+            }
         };
         let mut surface = Surface {
             gpu: gpu.id,
-            surface: WindowSurface::new(surface, gpu.queue()),
-            instance,
+            way,
             window,
-            device: gpu.device().clone(),
-            queue: gpu.queue().clone(),
             device_loss: Arc::clone(&gpu.loss),
-            config,
+            // Set by `resize` below, which limits it to what the device accepts.
+            size: (0, 0),
             present_mode,
             format,
             max_dimension: gpu.max_texture_dimension(),
@@ -277,7 +272,6 @@ impl Surface {
             losses_in_a_row: 0,
             lost: None,
             frame_outstanding: Arc::new(AtomicBool::new(false)),
-            unfinished: Arc::new(AtomicUsize::new(0)),
         };
         surface.resize(width, height);
         Ok((gpu, surface))
@@ -293,7 +287,7 @@ impl Surface {
     /// physical pixels: the size that [`resize`](Self::resize) last gave, each side limited to what
     /// the device accepts. Zero on a side while the window has no area.
     pub fn size(&self) -> [u32; 2] {
-        [self.config.width, self.config.height]
+        [self.size.0, self.size.1]
     }
 
     /// Sets the size of the window's images, in physical pixels; call it whenever the window is
@@ -313,13 +307,12 @@ impl Surface {
             );
         }
         self.oversize = oversize;
-        let (width, height) = (
+        let size = (
             width.min(self.max_dimension),
             height.min(self.max_dimension),
         );
-        if (width, height) != (self.config.width, self.config.height) {
-            self.config.width = width;
-            self.config.height = height;
+        if size != self.size {
+            self.size = size;
             self.stale = true;
         }
     }
@@ -335,9 +328,9 @@ impl Surface {
     /// Once the window was resized, it keeps up only when it has finished every image: the surface is
     /// configured again before the next, which waits for that.
     ///
-    /// It does not wait for the GPU. While the answer is no, each call submits an empty piece of
+    /// It does not wait for the GPU. By wgpu, while the answer is no, each call submits an empty piece of
     /// work, by which wgpu learns what the GPU has finished: that waits, as every submission, for
-    /// what another thread submits. Once the device is lost, the answer is yes: the frame
+    /// what another thread submits. The engine's own backend asks the GPU, and submits nothing. Once the device is lost, the answer is yes: the frame
     /// then finds the loss.
     pub fn has_room(&self) -> bool {
         self.finished_down_to(if self.stale { 0 } else { MOST_UNFINISHED - 1 })
@@ -345,13 +338,10 @@ impl Surface {
 
     /// Whether the GPU has at most `left` of the images presented to finish, or the device is lost.
     fn finished_down_to(&self, left: usize) -> bool {
-        let finished = || self.unfinished.load(Ordering::Acquire) <= left;
-        if finished() || self.device_loss.get().is_some() {
-            return true;
+        match &self.way {
+            Backed::Wgpu(window) => window.finished_down_to(left),
+            Backed::Own(window) => window.finished_down_to(left),
         }
-        self.queue.submit([], &[]);
-        // A device lost before wgpu told it never finishes its work.
-        finished() || !still_valid(&self.device)
     }
 
     /// Lets the surface and its device, `gpu`, go as the program ends, waiting for the GPU for
@@ -367,7 +357,7 @@ impl Surface {
         while !self.finished_down_to(0) {
             if Instant::now() >= end {
                 tracing::info!("the GPU is behind: the program ends without waiting for it");
-                // A reference left to the device keeps wgpu from waiting as the others drop.
+                // A reference left to the device keeps it from waiting as the others drop.
                 std::mem::forget((self, gpu));
                 return;
             }
@@ -392,11 +382,12 @@ impl Surface {
     /// (not logged again) and the loss of the surface (`warn`, or `error` for the loss that gives
     /// it up).
     ///
-    /// When it returns `None`, it submits an empty piece of work to the GPU, as
+    /// By wgpu, when it returns `None`, it submits an empty piece of work to the GPU, as
     /// [`SurfaceFrame::present`] does for an image that nothing drew into: wgpu keeps each write
     /// to a buffer or a texture ([`Gpu::write_uniform_buffer`], [`Gpu::create_texture`]) until the
     /// next submission, so the writes of frames that get no image, for as long as the window is
-    /// minimized for example, would otherwise pile up.
+    /// minimized for example, would otherwise pile up. The engine's own backend sends by itself the writes
+    /// that waited too long (`docs/rules/engine/gpu-order.md`).
     ///
     /// It can block: after a resize, until the GPU has finished every image presented; and until an
     /// image is free, for up to one second, which asking [`has_room`](Self::has_room) first avoids
@@ -420,11 +411,10 @@ impl Surface {
     /// the next call; dropping it instead is a misuse too ([`SurfaceFrame`] says why).
     pub fn acquire(&mut self, label: &str) -> Option<SurfaceFrame> {
         let image = self.next_image(label);
-        if image.is_none() {
-            // wgpu keeps each write to a buffer or a texture, with a staging buffer of its own,
-            // until a submission. A frame that draws gives it one, as does presenting an image
-            // that nothing drew into; a frame without an image must give it one too.
-            self.queue.submit([], &[]);
+        if let (None, Backed::Wgpu(window)) = (&image, &self.way) {
+            // A frame that draws gives wgpu a submission, as does presenting an image that nothing drew
+            // into; a frame without an image must give it one too.
+            window.submit_writes();
         }
         image
     }
@@ -437,7 +427,7 @@ impl Surface {
             "the window's previous image ({label} asked for the next one) is still held: present \
              each SurfaceFrame before acquiring the next image"
         );
-        if self.lost.is_some() || self.config.width == 0 || self.config.height == 0 {
+        if self.lost.is_some() || self.size.0 == 0 || self.size.1 == 0 {
             return None;
         }
         if self.stale && !self.configure() {
@@ -448,62 +438,67 @@ impl Surface {
             tracing::debug!("frame not drawn: the GPU device is lost");
             return None;
         }
-        let mut current = self.surface.get().get_current_texture();
-        if matches!(current, wgpu::CurrentSurfaceTexture::Outdated) {
+        let mut acquired = self.ask(label);
+        if matches!(acquired, Acquired::Outdated) {
             // The window changed since the surface was configured, typically a resize that has
             // not been reported yet: configure again and retry once.
             self.stale = true;
             if !self.configure() {
                 return None;
             }
-            current = self.surface.get().get_current_texture();
+            acquired = self.ask(label);
         }
-        let texture = match current {
-            wgpu::CurrentSurfaceTexture::Success(texture) => texture,
-            wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
+        let (image, target) = match acquired {
+            Acquired::Image { image, suboptimal } => {
                 // Still usable; configure again once it has been presented.
-                self.stale = true;
-                texture
+                self.stale |= suboptimal;
+                image
             }
-            wgpu::CurrentSurfaceTexture::Timeout => {
+            Acquired::Late => {
                 tracing::debug!("frame not drawn: the window's next image was not ready in time");
                 return None;
             }
-            wgpu::CurrentSurfaceTexture::Occluded => {
+            Acquired::Occluded => {
                 tracing::debug!("frame not drawn: the window is occluded");
                 return None;
             }
-            wgpu::CurrentSurfaceTexture::Outdated => {
+            Acquired::Outdated => {
                 tracing::debug!("frame not drawn: the window's surface is outdated");
                 return None;
             }
-            wgpu::CurrentSurfaceTexture::Lost => {
+            Acquired::Lost => {
                 self.recreate(None);
                 return None;
             }
-            wgpu::CurrentSurfaceTexture::Validation => {
-                // Reached when the device was lost, whose errors the engine's error handler
-                // records instead of panicking (ADR-0022), or when an error scope caught the error.
-                tracing::debug!("frame not drawn: wgpu rejected the acquisition of the image");
+            Acquired::Refused => {
+                tracing::debug!("frame not drawn: the acquisition of the image was refused");
                 return None;
             }
         };
         self.losses_in_a_row = 0;
-        let target = RenderTarget::new(self.gpu, texture.texture.clone(), label, self.format);
         self.frame_outstanding.store(true, Ordering::Relaxed);
-        self.surface
-            .hold(texture.texture.clone(), Arc::clone(&target.state));
         Some(SurfaceFrame {
-            texture: Some(texture),
+            image: Some(image),
             target,
-            queue: self.queue.clone(),
-            unfinished: Arc::clone(&self.unfinished),
             _outstanding: Outstanding(Arc::clone(&self.frame_outstanding)),
-            _surface: Arc::clone(&self.surface),
         })
     }
 
-    /// Applies `config` to the surface, and whether an image can be acquired from it next. Not
+    /// Asks for the next image, and the target named `label` by which it is drawn.
+    fn ask(&mut self, label: &str) -> Acquired<(Image, RenderTarget)> {
+        let (gpu, format) = (self.gpu, self.format);
+        match &mut self.way {
+            Backed::Wgpu(window) => window
+                .acquire(gpu, label)
+                .map(|(frame, target)| (Backed::Wgpu(frame), target)),
+            Backed::Own(window) => window.acquire().map(|frame| {
+                let target = RenderTarget::of_window(gpu, frame.target(), label, format);
+                (Backed::Own(frame), target)
+            }),
+        }
+    }
+
+    /// Gives the window images of its size, and whether one can be acquired next. Not
     /// when the device is lost: configuring then fails, and can be what finds the loss, since it
     /// waits for the GPU, and wgpu treats acquiring an image from a surface never configured (the
     /// first one, or one created again) as fatal. Not either when the graphics API refuses the
@@ -511,24 +506,17 @@ impl Surface {
     /// the display went away, a swap chain that cannot be created): the surface then counts as
     /// lost, and is created again, or given up (`docs/adr/0025-giving-up-a-lost-surface.md`).
     fn configure(&mut self) -> bool {
-        // On Direct3D 12, the swap chain's images cannot be resized while a texture of one exists:
-        // the last image goes first.
-        self.surface.release_image();
-        // wgpu waits for the GPU to finish its work, then fails if work came meanwhile: no thread
-        // submits until the surface is configured. The thread that owns the surface makes its own
-        // submissions, and those of the frames, outside of this call.
-        let ((), error) = self.queue.alone(|| {
-            within_error_scopes(&self.device, || {
-                self.surface.get().configure(&self.device, &self.config);
-            })
-        });
+        let configured = match &mut self.way {
+            Backed::Wgpu(window) => window.configure(self.size),
+            Backed::Own(window) => window.configure(self.size),
+        };
         if self.device_loss.get().is_some() {
             tracing::debug!("frame not drawn: the GPU device is lost");
             return false;
         }
-        if let Some(error) = error {
+        if let Err(error) = configured {
             tracing::warn!(%error, "the window's surface cannot be configured");
-            self.recreate(Some(error.to_string()));
+            self.recreate(Some(error));
             return false;
         }
         self.stale = false;
@@ -577,10 +565,9 @@ impl Surface {
             "the window's image is still held: present each SurfaceFrame before making the surface \
              again"
         );
-        match self.instance.create_surface(Arc::clone(&self.window)) {
-            Ok(surface) => {
+        match self.renew() {
+            Ok(()) => {
                 tracing::warn!("the window's surface, given up, was made again");
-                self.replace(surface);
                 self.losses_in_a_row = 0;
                 self.lost = None;
                 Ok(())
@@ -601,7 +588,7 @@ impl Surface {
 
     /// Creates the surface again after a loss, or gives it up when that fails or when the losses
     /// follow one another without an image in between: a surface lost at every frame would
-    /// otherwise be created again, with a warning, at every frame. `refusal` is wgpu's message
+    /// otherwise be created again, with a warning, at every frame. `refusal` is the backend's message
     /// when the loss is a configuration that the graphics API refused.
     fn recreate(&mut self, refusal: Option<String>) {
         self.losses_in_a_row += 1;
@@ -616,20 +603,20 @@ impl Surface {
             self.give_up(message);
             return;
         }
-        match self.instance.create_surface(Arc::clone(&self.window)) {
-            Ok(surface) => {
-                tracing::warn!("the window's surface was lost; it was created again");
-                self.replace(surface);
-            }
+        match self.renew() {
+            Ok(()) => tracing::warn!("the window's surface was lost; it was created again"),
             Err(error) => self.give_up(format!("it cannot be created again: {error}")),
         }
     }
 
-    /// Draws into the window through `surface` from now on, to be configured first. The one before
-    /// goes at once: no frame holds it, which the callers know.
-    fn replace(&mut self, surface: wgpu::Surface<'static>) {
-        self.surface = WindowSurface::new(surface, &self.queue);
+    /// Creates the surface again, to be configured first. The one before goes at once: no frame holds
+    /// it, which the callers know.
+    fn renew(&mut self) -> Result<(), String> {
         self.stale = true;
+        match &mut self.way {
+            Backed::Wgpu(window) => window.renew(),
+            Backed::Own(window) => window.renew(),
+        }
     }
 
     fn give_up(&mut self, message: String) {
@@ -638,77 +625,11 @@ impl Surface {
     }
 }
 
-/// wgpu's surface of a window, with the last image acquired from it. The [`Surface`] and each
-/// [`SurfaceFrame`] share it, since wgpu panics on an image whose surface went first.
-///
-/// It goes while no other thread submits: its swap chain goes with it, for which Vulkan waits for
-/// the device, whose queue nobody may use meanwhile.
-struct WindowSurface {
-    /// There until it is dropped.
-    surface: Option<wgpu::Surface<'static>>,
-    /// The last image acquired: its texture and the state of its target.
-    image: Mutex<Option<(wgpu::Texture, Arc<TargetState>)>>,
-    queue: Queue,
-}
-
-impl WindowSurface {
-    fn new(surface: wgpu::Surface<'static>, queue: &Queue) -> Arc<Self> {
-        Arc::new(Self {
-            surface: Some(surface),
-            image: Mutex::default(),
-            queue: queue.clone(),
-        })
-    }
-
-    fn get(&self) -> &wgpu::Surface<'static> {
-        self.surface.as_ref().expect("there until it is dropped")
-    }
-
-    /// Keeps `texture`, the image just acquired, whose target has the state `state`.
-    fn hold(&self, texture: wgpu::Texture, state: Arc<TargetState>) {
-        *self.image.lock().unwrap_or_else(PoisonError::into_inner) = Some((texture, state));
-    }
-
-    /// Lets the window's swap chain go, or be configured again, with the last image acquired, which
-    /// may still hold its synchronization: wgpu keeps an image acquired when the device refused to
-    /// present it, lost before the engine knew, and work still in flight holds an image that a
-    /// panic left unpresented. On Vulkan, wgpu panics when it destroys a swap chain whose
-    /// synchronization an image holds, and during a panic, that aborts the process. Destroying the
-    /// image's texture releases it, and does nothing to an image already presented; dropping the
-    /// texture lets Direct3D 12 resize the swap chain's images, which it refuses while one is
-    /// referred to.
-    fn release_image(&self) {
-        let image = self
-            .image
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        if let Some((texture, state)) = image {
-            self.queue.release(&texture, &state);
-        }
-    }
-}
-
-impl fmt::Debug for WindowSurface {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("WindowSurface").finish_non_exhaustive()
-    }
-}
-
-impl Drop for WindowSurface {
-    fn drop(&mut self) {
-        self.release_image();
-        let surface = self.surface.take();
-        self.queue.alone(|| drop(surface));
-    }
-}
-
 impl fmt::Debug for Surface {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Surface")
             .field("format", &self.format)
-            .field("width", &self.config.width)
-            .field("height", &self.config.height)
+            .field("size", &self.size)
             .finish_non_exhaustive()
     }
 }
@@ -718,8 +639,10 @@ impl fmt::Debug for Surface {
 ///
 /// Every frame acquired must be presented, even one that nothing drew into (it is shown cleared
 /// to black); to keep the window's current image, do not acquire a new one. Dropping a frame
-/// without presenting it is a misuse that nothing reports, but for a frame that a panic drops: on
-/// Vulkan, wgpu cannot give such an image back to the window (its discard does nothing), so each
+/// without presenting it is a misuse that nothing reports, but for a frame that a panic drops. The
+/// engine's own backend then makes all the window's images again for the next frame, once the GPU has
+/// finished with them, since Vulkan 1.3 gives an image back only by showing it. By wgpu, on Vulkan, it is
+/// worse: wgpu cannot give such an image back to the window (its discard does nothing), so each
 /// drop takes one of the window's images until the surface is configured again, and leaves wgpu's
 /// synchronization of that image in a state that Vulkan forbids. Once the window has no image
 /// left, [`acquire`](Surface::acquire) waits one second at every call and returns `None`. The
@@ -728,17 +651,15 @@ impl fmt::Debug for Surface {
 #[derive(Debug)]
 pub struct SurfaceFrame {
     /// There until it is presented, or dropped.
-    texture: Option<wgpu::SurfaceTexture>,
+    image: Option<Image>,
     target: RenderTarget,
-    queue: Queue,
-    /// The surface's count of the images that the GPU has not finished.
-    unfinished: Arc<AtomicUsize>,
-    /// Kept while its image is. Declared before the flag, so that it goes first: whoever finds the
-    /// flag cleared finds the surface free.
-    _surface: Arc<WindowSurface>,
-    /// Tells the surface that the frame is gone, when it is presented or dropped.
+    /// Tells the surface that the frame is gone, when it is presented or dropped. Declared last, so that
+    /// the image goes first: whoever finds the flag cleared finds the surface free.
     _outstanding: Outstanding,
 }
+
+/// The image that a window lends, to be given back.
+type Image = Backed<by_wgpu::Frame, own::Frame>;
 
 /// The surface's flag that a [`SurfaceFrame`] exists, cleared when the frame is presented or
 /// dropped: [`Surface::acquire`] panics while it is set, rather than let wgpu refuse to configure
@@ -754,9 +675,9 @@ impl Drop for Outstanding {
 
 impl Drop for SurfaceFrame {
     fn drop(&mut self) {
-        if let Some(texture) = self.texture.take() {
-            self.queue.discard(texture, &self.target.state);
-        }
+        // Told before the window takes it back: a use on another thread then names the image.
+        self.target.state.release();
+        self.image = None;
     }
 }
 
@@ -776,36 +697,16 @@ impl SurfaceFrame {
     /// black. With [`PresentMode::Fifo`], it can wait for the window (one second per frame for a
     /// hidden window on niri), and the submissions of the other threads wait with it, since one
     /// thread at a time reaches the device's queue. Once the GPU device is lost, nothing is shown:
-    /// wgpu 30 refuses to present the image, silently, and keeps it acquired until the [`Surface`]
+    /// the engine's own backend takes the image back, and wgpu 30 refuses to present the image, silently, and keeps it acquired until the [`Surface`]
     /// releases it, when it is configured again, dropped or restored at the latest.
     pub fn present(mut self) {
         // Always there: only this and the drop take it.
-        let Some(texture) = self.texture.take() else {
-            return;
-        };
-        self.queue.present(texture, &self.target.state);
-        // Counted until the GPU has finished all that was submitted so far, this image's work last.
-        let counted = Unfinished::count(Arc::clone(&self.unfinished));
-        self.queue.on_submitted_work_done(move || drop(counted));
-    }
-}
-
-/// An image presented that the GPU has not finished, counted until this is dropped rather than
-/// until wgpu calls what holds it: as it configures a surface, wgpu 30 waits for the GPU, then,
-/// when the graphics API refuses the configuration, drops without calling them the closures of the
-/// work that it found finished. An image left counted would leave no room ever again.
-struct Unfinished(Arc<AtomicUsize>);
-
-impl Unfinished {
-    fn count(unfinished: Arc<AtomicUsize>) -> Self {
-        unfinished.fetch_add(1, Ordering::AcqRel);
-        Self(unfinished)
-    }
-}
-
-impl Drop for Unfinished {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
+        self.target.state.release();
+        match self.image.take() {
+            Some(Backed::Wgpu(image)) => image.present(),
+            Some(Backed::Own(image)) => image.present(),
+            None => {}
+        }
     }
 }
 
@@ -824,7 +725,7 @@ pub(crate) fn window_image(gpu: &Gpu) -> RenderTarget {
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: wgpu::TextureFormat::Bgra8UnormSrgb,
-        usage: WINDOW_IMAGE_USAGE,
+        usage: by_wgpu::WINDOW_IMAGE_USAGE,
         view_formats: &[wgpu::TextureFormat::Bgra8Unorm],
     });
     RenderTarget::new(
@@ -840,38 +741,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_image_counts_until_wgpu_tells_that_it_is_finished_or_drops_what_would_have_told() {
-        let unfinished = Arc::new(AtomicUsize::new(0));
-        let told = Unfinished::count(Arc::clone(&unfinished));
-        let never_told = Unfinished::count(Arc::clone(&unfinished));
-        assert_eq!(unfinished.load(Ordering::Acquire), 2);
-        let tell = move || drop(told);
-        tell();
-        assert_eq!(unfinished.load(Ordering::Acquire), 1);
-        let never_called = move || drop(never_told);
-        drop(never_called);
-        assert_eq!(unfinished.load(Ordering::Acquire), 0);
-    }
-
-    #[test]
     fn mailbox_is_used_when_the_window_offers_it() {
-        let offered = [wgpu::PresentMode::Fifo, wgpu::PresentMode::Mailbox];
-        assert_eq!(
-            choose_present_mode(PresentMode::Mailbox, &offered),
-            wgpu::PresentMode::Mailbox
-        );
-        assert_eq!(
-            choose_present_mode(PresentMode::Fifo, &offered),
-            wgpu::PresentMode::Fifo
-        );
-    }
-
-    #[test]
-    fn fifo_replaces_mailbox_when_the_window_does_not_offer_it() {
-        let offered = [wgpu::PresentMode::Fifo, wgpu::PresentMode::Immediate];
-        assert_eq!(
-            choose_present_mode(PresentMode::Mailbox, &offered),
-            wgpu::PresentMode::Fifo
-        );
+        let (mailbox, fifo) = (PresentMode::Mailbox, PresentMode::Fifo);
+        assert_eq!(choose_present_mode(mailbox, true), mailbox);
+        assert_eq!(choose_present_mode(mailbox, false), fifo);
+        assert_eq!(choose_present_mode(fifo, true), fifo);
     }
 }

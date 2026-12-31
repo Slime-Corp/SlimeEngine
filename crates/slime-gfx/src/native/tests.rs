@@ -212,7 +212,9 @@ impl Shared {
         recording: Recording<'_, Simulated>,
         passes: Vec<Pass>,
     ) -> Result<Number, Lost> {
-        recording.submit(|number, commands| lock(&self.gpu).submit(number, commands, passes))
+        recording.submit(&self.submissions.alone(), |number, commands| {
+            lock(&self.gpu).submit(number, commands, passes)
+        })
     }
 
     /// Destroys what the GPU no longer uses, once the device is given up if it is lost.
@@ -593,7 +595,7 @@ impl<'a> Worker<'a> {
             }
         }
         let shared = self.shared;
-        let sent = recording.submit(|number, commands| {
+        let sent = recording.submit(&shared.submissions.alone(), |number, commands| {
             // As another thread may, while the driver takes its time.
             if self.random.once_in(3) {
                 self.write_buffer(MaySubmit::No);
@@ -807,6 +809,52 @@ fn a_target_that_nothing_drew_is_zeroed_unless_it_is_replaced() {
 }
 
 /// Its state would be lost, and the next barrier start from a layout that it does not have.
+/// A window lends the same image again and again, each time under a new name: the first use of each loan loses
+/// what the image held, and one that nothing draws is black.
+#[test]
+fn an_image_that_a_window_shows_starts_anew_at_each_loan() {
+    let mut states = States::default();
+    let barrier = |image, before, after, keeps| Barrier {
+        image,
+        before,
+        after,
+        keeps,
+    };
+    let frame = |states: &mut States<u32>, uses: &[Use<u32>]| {
+        let mut recorded = Recorded::default();
+        let within: Vec<_> = uses
+            .iter()
+            .flat_map(|used| recorded.add(&[*used]))
+            .collect();
+        (states.open(recorded), within)
+    };
+
+    states.follow(1);
+    let shown = used(1, Access::Shown);
+    let (opening, within) = frame(&mut states, &[cleared(1), shown]);
+    assert_eq!(opening.barriers, [barrier(1, None, Access::Drawn, false)]);
+    assert!(opening.zeroed.is_empty());
+    let drawn = Some(Access::Drawn);
+    assert_eq!(within, [barrier(1, drawn, Access::Shown, true)]);
+    // A second submission of the same frame draws over the first.
+    let (opening, _) = frame(&mut states, &[used(1, Access::Drawn), shown]);
+    let was_shown = Some(Access::Shown);
+    assert_eq!(
+        opening.barriers,
+        [barrier(1, was_shown, Access::Drawn, true)]
+    );
+    states.forget(1);
+
+    states.follow(2);
+    let (opening, _) = frame(&mut states, &[used(2, Access::Shown)]);
+    assert_eq!(opening.barriers, [barrier(2, None, Access::Drawn, false)]);
+    assert_eq!(opening.zeroed, [2]);
+    assert_eq!(
+        opening.after_zeros,
+        [barrier(2, drawn, Access::Shown, true)]
+    );
+}
+
 #[test]
 fn an_image_followed_twice_is_refused_and_keeps_its_state() {
     let mut states = States::default();
@@ -837,7 +885,8 @@ fn a_device_removed_ends_nothing() {
     let given = shared.submissions.collect(Number(u64::MAX));
     assert_eq!(given.err(), Some(Lost));
     assert_eq!(shared.submissions.has_ended(number), Err(Lost));
-    let refused = shared.submissions.record().submit(|_, _| panic!("sent"));
+    let refused =
+        (shared.submissions.record()).submit(&shared.submissions.alone(), |_, _| panic!("sent"));
     assert_eq!(refused, Err(Lost));
 }
 
@@ -847,11 +896,16 @@ fn a_panic_of_the_driver_s_call_loses_the_device() {
     let submissions = Submissions::<Simulated>::new(NARROW);
     let recording = submissions.record();
     let sent = panic::catch_unwind(AssertUnwindSafe(|| {
-        recording.submit(|_, _| panic!("in the driver"))
+        recording.submit(&submissions.alone(), |_, _| panic!("in the driver"))
     }));
     assert!(sent.is_err());
     assert_eq!(submissions.has_ended(Number(1)), Err(Lost));
-    assert_eq!(submissions.record().submit(|_, _| Ok(())), Err(Lost));
+    assert_eq!(
+        submissions
+            .record()
+            .submit(&submissions.alone(), |_, _| Ok(())),
+        Err(Lost)
+    );
 }
 
 /// As one of the driver: the number is taken by then.
@@ -922,7 +976,7 @@ fn a_loss_waits_for_the_submission_under_way() {
     let over = AtomicBool::new(false);
     std::thread::scope(|scope| {
         scope.spawn(|| {
-            submissions.record().submit(|_, _| {
+            submissions.record().submit(&submissions.alone(), |_, _| {
                 begun.send(()).expect("the test listens");
                 // Long enough for the loss to be told meanwhile: a slow machine can only make the test
                 // pass, never fail.
@@ -962,7 +1016,12 @@ fn many_writes_ask_to_be_submitted() {
         let write = |size| submissions.write(size, Vec::new(), Vec::new());
         assert_eq!(write(NARROW.waiting - 1), Ok(Next::Wait));
         assert_eq!(write(1), Ok(Next::Submit));
-        assert!(submissions.record().submit(|_, _| Ok(())).is_ok());
+        assert!(
+            submissions
+                .record()
+                .submit(&submissions.alone(), |_, _| Ok(()))
+                .is_ok()
+        );
     }
 }
 

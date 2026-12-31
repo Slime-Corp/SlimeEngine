@@ -6,21 +6,23 @@ use std::mem::ManuallyDrop;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use ash::{ext, vk};
+use ash::{ext, khr, vk};
 
 use super::adapter::{Adapter, Clock};
 use super::commands::Recorders;
 use super::descriptors::Descriptors;
-use super::instance::{Instance, VALIDATION_ENV_VAR};
+use super::fault::{FAULT_ENV_VAR, FaultReport};
+use super::instance::{Instance, validation_is_asked};
 use super::memory::{Block, MemoryTypes};
 use super::samplers::Samplers;
+use super::window::{Loan, Surface};
 use super::{Image, Object, Vulkan};
 use crate::error::GfxError;
-use crate::gpu::{Loss, LossKind, check_floor};
+use crate::gpu::{self, Loss, LossKind, check_floor};
 use crate::native::Failure;
 use crate::native::memory::{Allocation, Limits, Memory};
 use crate::native::submissions::{
-    Lost, Next, Number, Recording, Released, Sizes, Submissions, ended,
+    Alone, Lost, Next, Number, Recording, Released, Sizes, Submissions, ended,
 };
 
 /// The format of the depth targets.
@@ -28,14 +30,21 @@ pub(super) const DEPTH_FORMAT: vk::Format = vk::Format::D32_SFLOAT;
 
 /// The device of the engine's own Vulkan, which every object that it makes holds.
 ///
-/// Its locks are held together in two ways alone, each for an instant: the chunks' under those of
-/// [`Submissions`], as a write is filled; and those of [`Submissions`] under the recorders', to see which
-/// have ended.
+/// Its locks are held together in three ways alone. Each for an instant: the chunks' under those of
+/// [`Submissions`], as a write is filled; and those of [`Submissions`], but the queue's, under the recorders',
+/// to see which have ended. And under the queue's, those of the windows' images, then of `loans`, then the
+/// others of [`Submissions`].
 pub(crate) struct Device {
     pub(super) raw: ash::Device,
     /// Names objects and groups of commands, where the loader can.
     pub(super) names: Option<ext::debug_utils::Device>,
-    queue: vk::Queue,
+    pub(super) queue: vk::Queue,
+    /// What makes and shows the images of windows, on a device opened for one.
+    swapchains: Option<khr::swapchain::Device>,
+    /// The images that windows lend now, one for each window at most.
+    pub(super) loans: Mutex<Vec<Arc<Loan>>>,
+    /// What tells more of a loss, if it was asked.
+    faults: Option<FaultReport>,
     /// Reaches the number of each submission as it ends.
     fence: vk::Semaphore,
     pub(super) submissions: Submissions<Vulkan>,
@@ -56,7 +65,17 @@ pub(crate) struct Device {
     /// Shared with the [`Gpu`](crate::Gpu), which tells it.
     loss: Arc<OnceLock<Loss>>,
     /// Dropped last, by the device's own drop, unless its work cannot be waited for: both then stay.
-    pub(super) instance: ManuallyDrop<Instance>,
+    pub(super) instance: ManuallyDrop<Arc<Instance>>,
+}
+
+/// How a [`Gpu`](crate::Gpu) asks for a device.
+pub(crate) struct Opening<'a> {
+    /// Where the device tells its loss.
+    pub(crate) loss: Arc<OnceLock<Loss>>,
+    /// The most of the card's memory that it takes, in percents, if that is given.
+    pub(crate) memory_budget: Option<u8>,
+    /// The device lost, that this one replaces.
+    pub(crate) lost: Option<&'a gpu::Lost>,
 }
 
 /// What a [`Gpu`](crate::Gpu) says of the device that it opens.
@@ -79,52 +98,67 @@ pub(super) fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Device {
-    /// Opens the best card of the machine, whose loss is told to `loss`, and of whose memory it takes
-    /// `memory_budget` percent at most, if that is given.
+    /// Opens the best card of the machine, as `opening` says.
     ///
     /// # Errors
     ///
     /// Why none opens, as [`Gpu::new`](crate::Gpu::new) says.
-    pub(crate) fn open(
-        loss: Arc<OnceLock<Loss>>,
-        memory_budget: Option<u8>,
-    ) -> Result<Opened, GfxError> {
-        let validation = std::env::var(VALIDATION_ENV_VAR).is_ok_and(|value| value == "1");
-        Self::open_by(Instance::open(validation)?, loss, memory_budget)
+    pub(crate) fn open(opening: Opening<'_>) -> Result<Opened, GfxError> {
+        let instance = Instance::open(validation_is_asked(), None)?;
+        Self::open_by(Arc::new(instance), None, opening).map(|(opened, _)| opened)
     }
 
-    /// As [`open`](Self::open), by an instance opened before.
+    /// As [`open`](Self::open), by an instance opened before, and for the window of `surface` if there is one.
+    /// Gives the card too.
     pub(super) fn open_by(
-        instance: Instance,
-        loss: Arc<OnceLock<Loss>>,
-        memory_budget: Option<u8>,
-    ) -> Result<Opened, GfxError> {
-        let adapter = Adapter::choose(&instance)?;
+        instance: Arc<Instance>,
+        surface: Option<&Surface>,
+        opening: Opening<'_>,
+    ) -> Result<(Opened, vk::PhysicalDevice), GfxError> {
+        let adapter = Adapter::choose(&instance, surface)?;
         let (name, software) = (adapter.name.clone(), adapter.is_software());
+        if let Some(lost) = opening.lost {
+            lost.accepts(software, &name)?;
+        }
         tracing::info!(%name, kind = ?adapter.kind, "GPU adapter, by the engine's own Vulkan");
         check_floor(&name, &adapter.limits)?;
+        if surface.is_some() && !adapter.shows_unencoded {
+            return Err(GfxError::SurfaceWithoutEncoding);
+        }
         let limits = adapter.limits.clone();
-        let device = Arc::new(Self::create(instance, &adapter, loss, memory_budget)?);
-        Ok(Opened {
-            device,
+        let device = Self::create(instance, &adapter, surface.is_some(), opening)?;
+        let opened = Opened {
+            device: Arc::new(device),
             name,
             software,
             limits,
-        })
+        };
+        Ok((opened, adapter.raw))
     }
 
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
     fn create(
-        instance: Instance,
+        instance: Arc<Instance>,
         adapter: &Adapter,
-        loss: Arc<OnceLock<Loss>>,
-        memory_budget: Option<u8>,
+        shows: bool,
+        opening: Opening<'_>,
     ) -> Result<Self, GfxError> {
         let failed = |error: vk::Result| GfxError::RequestDevice(Box::new(error));
         let queues = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(adapter.queue_family)
             .queue_priorities(&[1.0])];
-        let extensions = [ext::robustness2::NAME.as_ptr()];
+        let mut extensions = vec![ext::robustness2::NAME.as_ptr()];
+        if shows {
+            extensions.push(khr::swapchain::NAME.as_ptr());
+            extensions.push(khr::swapchain_mutable_format::NAME.as_ptr());
+        }
+        let faults_asked = std::env::var(FAULT_ENV_VAR).is_ok_and(|value| value == "1");
+        let tells_faults = faults_asked && adapter.tells_faults;
+        if tells_faults {
+            extensions.push(ext::device_fault::NAME.as_ptr());
+        } else if faults_asked {
+            tracing::warn!("{FAULT_ENV_VAR}=1 is ignored: the driver lacks VK_EXT_device_fault");
+        }
         let core = vk::PhysicalDeviceFeatures::default()
             .robust_buffer_access(true)
             .texture_compression_bc(adapter.samples_blocks);
@@ -135,14 +169,18 @@ impl Device {
         let mut core_1_3 = vk::PhysicalDeviceVulkan13Features::default()
             .synchronization2(true)
             .dynamic_rendering(true);
-        let info = vk::DeviceCreateInfo::default()
+        let mut faults = vk::PhysicalDeviceFaultFeaturesEXT::default().device_fault(true);
+        let mut info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queues)
             .enabled_extension_names(&extensions)
             .enabled_features(&core)
             .push_next(&mut robustness)
             .push_next(&mut core_1_2)
             .push_next(&mut core_1_3);
-        // SAFETY: the adapter, chosen among the instance's, has the queues, the extension and the features
+        if tells_faults {
+            info = info.push_next(&mut faults);
+        }
+        // SAFETY: the adapter, chosen among the instance's, has the queues, the extensions and the features
         // asked, all of which live until the call returns.
         let raw =
             unsafe { instance.raw.create_device(adapter.raw, &info, None) }.map_err(failed)?;
@@ -171,12 +209,15 @@ impl Device {
         let limits = Limits::of_device(adapter.largest_allocation, allocations);
         Ok(Self {
             names: (instance.names).then(|| ext::debug_utils::Device::new(&instance.raw, &raw)),
+            swapchains: shows.then(|| khr::swapchain::Device::new(&instance.raw, &raw)),
+            loans: Mutex::default(),
+            faults: tells_faults.then(|| FaultReport::new(&instance.raw, &raw)),
             raw,
             queue,
             fence,
             submissions: Submissions::new(Sizes::default()),
             memory: Mutex::new(Memory::new(limits)),
-            memory_types: MemoryTypes::new(&types, memory_budget),
+            memory_types: MemoryTypes::new(&types, opening.memory_budget),
             largest_buffer: adapter.limits.max_buffer_size,
             chunks: Mutex::default(),
             recorders: Mutex::new(Recorders::new(adapter.queue_family)),
@@ -185,9 +226,15 @@ impl Device {
             clock: adapter.clock,
             samples_blocks: adapter.samples_blocks,
             zeros: OnceLock::new(),
-            loss,
+            loss: opening.loss,
             instance: ManuallyDrop::new(instance),
         })
+    }
+
+    /// What makes and shows the images of windows.
+    pub(super) fn swapchains(&self) -> &khr::swapchain::Device {
+        let swapchains = self.swapchains.as_ref();
+        swapchains.expect("a window's images are of the device that opened with it")
     }
 
     /// Names `object` in captures and in what the validation layers say.
@@ -209,7 +256,7 @@ impl Device {
         if lacks_memory(error) {
             return Failure::OutOfMemory;
         }
-        self.lose(LossKind::Driver, format!("{what} failed: {error}"));
+        self.lose_by(LossKind::Driver, what, error);
         Failure::Lost
     }
 
@@ -221,8 +268,20 @@ impl Device {
         } else {
             LossKind::Driver
         };
-        self.lose(kind, format!("{what} failed: {error}"));
+        self.lose_by(kind, what, error);
         Lost
+    }
+
+    /// Gives the device up on `error`, met by `what`, with what the driver tells of it, if it was asked.
+    fn lose_by(&self, kind: LossKind, what: &str, error: vk::Result) {
+        let mut message = format!("{what} failed: {error}");
+        if error == vk::Result::ERROR_DEVICE_LOST
+            && !self.is_lost()
+            && let Some(faults) = &self.faults
+        {
+            message = format!("{message}; {}", faults.read());
+        }
+        self.lose(kind, message);
     }
 
     /// Gives the device up, for a reason that only the first loss records. What it held is given back by
@@ -238,7 +297,8 @@ impl Device {
         self.loss.get().is_some()
     }
 
-    /// Submits `recording`, whose commands `recorder` holds if it `draws`, after what must come before.
+    /// Submits `recording`, by the thread that is `alone` in the queue, after what must come before. `drawn` is
+    /// given if `recorder` holds commands: the windows' images that they use.
     ///
     /// # Errors
     ///
@@ -246,13 +306,14 @@ impl Device {
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
     pub(super) fn send(
         &self,
+        alone: Alone<'_>,
         recording: Recording<'_, Vulkan>,
         recorder: super::commands::Recorder,
-        draws: bool,
+        drawn: Option<&[Arc<Loan>]>,
     ) -> Result<Number, Lost> {
         // The number is taken and will never come: memory that lacks loses the device too.
         let refused = |what: &str, error: vk::Result| self.lost_by(what, error);
-        let sent = recording.submit(|number, commands| {
+        let sent = recording.submit(&alone, |number, commands| {
             if self.is_lost() {
                 return Err(Lost);
             }
@@ -263,25 +324,43 @@ impl Device {
                     .map_err(|error| refused("recording the writes", error))?;
                 buffers.push(vk::CommandBufferSubmitInfo::default().command_buffer(recorder.first));
             }
-            if draws {
+            if drawn.is_some() {
                 buffers.push(vk::CommandBufferSubmitInfo::default().command_buffer(recorder.then));
             }
-            let reached = [vk::SemaphoreSubmitInfo::default()
-                .semaphore(self.fence)
-                .value(number.0)
-                .stage_mask(vk::PipelineStageFlags2::ALL_COMMANDS)];
+            let semaphore = |semaphore, stage| {
+                vk::SemaphoreSubmitInfo::default()
+                    .semaphore(semaphore)
+                    .stage_mask(stage)
+            };
+            let all = vk::PipelineStageFlags2::ALL_COMMANDS;
+            let mut reached = vec![semaphore(self.fence, all).value(number.0)];
+            let mut waits = Vec::new();
+            for loan in drawn.into_iter().flatten() {
+                let (lent, used) = loan
+                    .submitted(number)
+                    .map_err(|error| refused("making a semaphore", error))?;
+                // The stage where the first barrier of a window's image begins (`Access::Shown`): what comes
+                // before it, as the writes, does not wait for the window.
+                let drawing = vk::PipelineStageFlags2::COLOR_ATTACHMENT_OUTPUT;
+                waits.extend(lent.map(|lent| semaphore(lent, drawing)));
+                reached.push(semaphore(used, all));
+            }
             let submission = vk::SubmitInfo2::default()
+                .wait_semaphore_infos(&waits)
                 .command_buffer_infos(&buffers)
                 .signal_semaphore_infos(&reached);
-            // SAFETY: this runs under the lock of the queue; the commands are ended, name objects that
+            // SAFETY: this thread is alone in the queue; the commands are ended, name objects that
             // `Submissions` keeps until the number is reached, and are recorded again only then; the
-            // numbers rise from one submission to the next.
+            // numbers rise from one submission to the next. The window signals once each semaphore waited
+            // for, and has waited for those signalled before it lent the image again.
             unsafe {
                 self.raw
                     .queue_submit2(self.queue, &[submission], vk::Fence::null())
             }
             .map_err(|error| refused("submitting work", error))
         });
+        // Free for the others, and no longer held as the recorders' lock is taken.
+        drop(alone);
         lock(&self.recorders).sent(recorder, sent.as_ref().ok().copied());
         sent
     }
@@ -294,7 +373,7 @@ impl Device {
     pub(crate) fn send_writes(&self) -> Result<Number, Lost> {
         let recording = self.submissions.record();
         let recorder = self.recorder()?;
-        self.send(recording, recorder, false)
+        self.send(self.submissions.alone(), recording, recorder, None)
     }
 
     /// Submits the writes that wait if they are many.
@@ -347,6 +426,18 @@ impl Device {
                 false
             }
         }
+    }
+
+    /// Waits for all the device's work before what it uses is destroyed, a few times if need be, by the thread
+    /// that is alone in the queue. Whether it is over: if not, nothing says when it will be, and what it uses
+    /// stays until the program ends.
+    pub(super) fn wait_to_destroy(&self) -> bool {
+        (0..LAST_WAITS).any(|wait| {
+            if wait > 0 {
+                std::thread::sleep(Duration::from_millis(1 << (wait - 1)));
+            }
+            self.wait_for_all()
+        })
     }
 
     /// Waits until the submission `number`, which was sent, has ended.
@@ -469,23 +560,15 @@ pub(super) fn c_string(label: &str) -> CString {
     CString::new(&label[..end]).expect("it has no zero")
 }
 
-/// How many times a device that closes tries to wait for its work, each after twice the time of the one
-/// before, from a millisecond: half a second in all.
+/// How many times a device or a window that closes tries to wait for the work, each after twice the time of
+/// the one before, from a millisecond: half a second in all.
 const LAST_WAITS: u32 = 10;
 
 impl Drop for Device {
     /// Every object and every recording holds the device: none is left.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
     fn drop(&mut self) {
-        let is_over = |wait: u32| {
-            if wait > 0 {
-                std::thread::sleep(Duration::from_millis(1 << (wait - 1)));
-            }
-            self.wait_for_all()
-        };
-        if !(0..LAST_WAITS).any(is_over) {
-            // The GPU may still use all that is here, and nothing says when it ends: it stays until the
-            // program does.
+        if !self.wait_to_destroy() {
             tracing::error!("a GPU device whose work cannot be waited for is left open");
             return;
         }

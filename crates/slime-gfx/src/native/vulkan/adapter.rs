@@ -2,10 +2,11 @@
 
 use std::ffi::CStr;
 
-use ash::{ext, vk};
+use ash::{ext, khr, vk};
 
 use super::device::DEPTH_FORMAT;
-use super::instance::Instance;
+use super::instance::{Instance, offers};
+use super::window::Surface;
 use crate::bound::MOST_GROUPS;
 use crate::error::GfxError;
 
@@ -23,8 +24,14 @@ pub(super) struct Adapter {
     /// The largest block of memory that it gives, and how many at once.
     pub(super) largest_allocation: u64,
     pub(super) allocations: u32,
-    /// The queues that draw.
+    /// The queues that draw, and that show images in the window, if there is one.
     pub(super) queue_family: u32,
+    /// Whether it shows images in the window, if there is one.
+    shows: bool,
+    /// Whether a window's images can be drawn into without their sRGB encoding.
+    pub(super) shows_unencoded: bool,
+    /// Whether it says what it was doing as it was lost.
+    pub(super) tells_faults: bool,
     /// What times its work, where it can.
     pub(super) clock: Option<Clock>,
     /// Whether shaders sample textures of compressed blocks, the BC formats.
@@ -41,18 +48,21 @@ pub(crate) struct Clock {
 }
 
 impl Adapter {
-    /// The card to draw with.
+    /// The card to draw with, one that shows images in the window of `surface` if there is one.
     ///
     /// # Errors
     ///
     /// [`GfxError::NoAdapter`] if there is none; [`GfxError::Lacks`] if none has all that the engine
     /// needs, for the one it would rather take.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    pub(super) fn choose(instance: &Instance) -> Result<Self, GfxError> {
+    pub(super) fn choose(instance: &Instance, surface: Option<&Surface>) -> Result<Self, GfxError> {
         // SAFETY: the instance lives.
         let all = unsafe { instance.raw.enumerate_physical_devices() }
             .map_err(|error| GfxError::NoAdapter(Box::new(error)))?;
-        best(all.into_iter().map(|raw| Self::read(instance, raw)))
+        let all = all
+            .into_iter()
+            .map(|raw| Self::read(instance, raw, surface));
+        best(all.collect())
     }
 
     /// Whether it draws on the processor.
@@ -61,7 +71,7 @@ impl Adapter {
     }
 
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    fn read(instance: &Instance, raw: vk::PhysicalDevice) -> Self {
+    fn read(instance: &Instance, raw: vk::PhysicalDevice, surface: Option<&Surface>) -> Self {
         let instance = &instance.raw;
         // SAFETY: here and below, `raw` is one of the living instance's.
         let first = unsafe { instance.get_physical_device_properties(raw) };
@@ -78,6 +88,9 @@ impl Adapter {
             largest_allocation: 0,
             allocations: first.limits.max_memory_allocation_count,
             queue_family: 0,
+            shows: true,
+            shows_unencoded: false,
+            tells_faults: false,
             clock: None,
             samples_blocks: false,
         };
@@ -116,15 +129,31 @@ impl Adapter {
         // SAFETY: as above.
         let families = unsafe { instance.get_physical_device_queue_family_properties(raw) };
         // The families that draw also copy.
-        let draws = |family: &vk::QueueFamilyProperties| {
-            family.queue_flags.contains(vk::QueueFlags::GRAPHICS)
-        };
-        let Some(index) = families.iter().position(draws) else {
+        let mut draw = (0..)
+            .zip(&families)
+            .filter(|(_, family)| family.queue_flags.contains(vk::QueueFlags::GRAPHICS));
+        let Some(first_family) = draw.next() else {
             adapter.lacks = Some("a queue that draws");
             return adapter;
         };
-        adapter.queue_family = u32::try_from(index).expect("a driver has few families");
-        let bits = families[index].timestamp_valid_bits;
+        // SAFETY: as above.
+        let extensions = unsafe { instance.enumerate_device_extension_properties(raw) };
+        let Ok(extensions) = extensions else {
+            adapter.lacks = Some("a driver that lists its extensions");
+            return adapter;
+        };
+        let has = |wanted: &CStr| offers(&extensions, wanted);
+        let mut chosen = Some(first_family);
+        if let Some(surface) = surface {
+            let takes = |&(index, _): &(u32, _)| surface.takes(raw, index);
+            let has_images = has(khr::swapchain::NAME);
+            chosen = (std::iter::once(first_family).chain(draw).find(takes)).filter(|_| has_images);
+        }
+        adapter.shows = chosen.is_some();
+        adapter.shows_unencoded = has(khr::swapchain_mutable_format::NAME);
+        let (index, family) = chosen.unwrap_or(first_family);
+        adapter.queue_family = index;
+        let bits = family.timestamp_valid_bits;
         adapter.clock = (bits > 0).then_some(Clock {
             period: first.limits.timestamp_period,
             bits,
@@ -132,31 +161,34 @@ impl Adapter {
         // SAFETY: as above.
         let features = unsafe { instance.get_physical_device_features(raw) };
         adapter.samples_blocks = features.texture_compression_bc == vk::TRUE;
-        adapter.lacks = lacking(instance, raw);
+        adapter.lacks = lacking(instance, raw, &has);
+        if has(ext::device_fault::NAME) {
+            let mut faults = vk::PhysicalDeviceFaultFeaturesEXT::default();
+            let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut faults);
+            // SAFETY: as above, and the driver has the extension of the structure asked.
+            unsafe { instance.get_physical_device_features2(raw, &mut features) };
+            adapter.tells_faults = faults.device_fault == vk::TRUE;
+        }
         adapter
     }
 }
 
-/// What the engine needs and `raw`, of Vulkan 1.3, does not have, if anything.
+/// What the engine needs and `raw`, of Vulkan 1.3 and of the extensions that it `has`, does not have, if
+/// anything.
 #[expect(unsafe_code, reason = "calls of Vulkan's")]
-fn lacking(instance: &ash::Instance, raw: vk::PhysicalDevice) -> Option<&'static str> {
-    // SAFETY: here and below, `raw` is one of the living instance's.
-    let extensions = unsafe { instance.enumerate_device_extension_properties(raw) };
-    let Ok(extensions) = extensions else {
-        return Some("a driver that lists its extensions");
-    };
-    let has = |wanted: &CStr| {
-        extensions
-            .iter()
-            .any(|extension| extension.extension_name_as_c_str() == Ok(wanted))
-    };
+fn lacking(
+    instance: &ash::Instance,
+    raw: vk::PhysicalDevice,
+    has: &impl Fn(&CStr) -> bool,
+) -> Option<&'static str> {
     // The features of 1.3 that the engine uses are those that every driver of 1.3 has.
     if !has(ext::robustness2::NAME) {
         return Some("VK_EXT_robustness2");
     }
     let mut robustness = vk::PhysicalDeviceRobustness2FeaturesEXT::default();
     let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut robustness);
-    // SAFETY: as above, and the driver has the extension of the structure asked.
+    // SAFETY: here and below, `raw` is one of the living instance's; the driver has the extension of the
+    // structure asked.
     unsafe { instance.get_physical_device_features2(raw, &mut features) };
     let robust =
         robustness.robust_buffer_access2 == vk::TRUE && robustness.robust_image_access2 == vk::TRUE;
@@ -174,8 +206,9 @@ fn lacking(instance: &ash::Instance, raw: vk::PhysicalDevice) -> Option<&'static
 }
 
 /// The best of `adapters`: one that has all that the engine needs, a discrete card first, then an
-/// integrated one, then a virtual one, and what draws on the processor last; of two alike, the first.
-fn best(adapters: impl Iterator<Item = Adapter>) -> Result<Adapter, GfxError> {
+/// integrated one, then a virtual one, and what draws on the processor last; of two alike, the first. None
+/// that does not show images in the window.
+fn best(mut known: Vec<Adapter>) -> Result<Adapter, GfxError> {
     let rank = |adapter: &Adapter| match adapter.kind {
         vk::PhysicalDeviceType::DISCRETE_GPU => 0,
         vk::PhysicalDeviceType::INTEGRATED_GPU => 1,
@@ -185,13 +218,17 @@ fn best(adapters: impl Iterator<Item = Adapter>) -> Result<Adapter, GfxError> {
     };
     // A driver that passed no conformance test is still being written, as Mesa's for a card just out:
     // wgpu-hal hides it too (30.0.2, `expose_adapter` of `vulkan/adapter.rs`).
-    let mut known: Vec<Adapter> = adapters.filter(|adapter| adapter.conformance > 0).collect();
+    known.retain(|adapter| adapter.conformance > 0);
+    let there_are = !known.is_empty();
+    known.retain(|adapter| adapter.shows);
     known.sort_by_key(rank);
     let Some(first) = known.first() else {
-        return Err(GfxError::NoAdapter(
+        let why = if there_are {
+            "no GPU shows images in the window"
+        } else {
             "no driver of Vulkan offers a GPU, or none that passed Vulkan's conformance tests"
-                .into(),
-        ));
+        };
+        return Err(GfxError::NoAdapter(why.into()));
     };
     match known.iter().find(|adapter| adapter.lacks.is_none()) {
         Some(able) => Ok(able.clone()),
@@ -353,6 +390,9 @@ mod tests {
             largest_allocation: 1 << 30,
             allocations: 4096,
             queue_family: 0,
+            shows: true,
+            shows_unencoded: true,
+            tells_faults: false,
             clock: None,
             samples_blocks: true,
         }
@@ -369,7 +409,7 @@ mod tests {
             Some("Vulkan 1.3"),
         );
         let chosen = |adapters: &[&Adapter]| {
-            best(adapters.iter().copied().cloned()).map(|adapter| adapter.name)
+            best(adapters.iter().copied().cloned().collect()).map(|adapter| adapter.name)
         };
         let name = |adapters: &[&Adapter]| chosen(adapters).expect("one is able");
         assert_eq!(name(&[&processor, &integrated, &discrete]), "discrete");
@@ -400,12 +440,29 @@ mod tests {
             ..adapter("unfinished", vk::PhysicalDeviceType::DISCRETE_GPU, None)
         };
         let processor = adapter("processor", vk::PhysicalDeviceType::CPU, None);
-        let chosen = best([unfinished.clone(), processor].into_iter()).expect("one is able");
+        let chosen = best(vec![unfinished.clone(), processor]).expect("one is able");
         assert_eq!(chosen.name, "processor");
         assert!(matches!(
-            best([unfinished].into_iter()),
+            best(vec![unfinished]),
             Err(GfxError::NoAdapter(_))
         ));
+    }
+
+    /// The card of a computer with two may not be the one of its display.
+    #[test]
+    fn a_card_that_does_not_show_images_in_the_window_is_not_taken() {
+        let elsewhere = Adapter {
+            shows: false,
+            ..adapter("elsewhere", vk::PhysicalDeviceType::DISCRETE_GPU, None)
+        };
+        let integrated = adapter("integrated", vk::PhysicalDeviceType::INTEGRATED_GPU, None);
+        let chosen = best(vec![elsewhere.clone(), integrated]).expect("one is able");
+        assert_eq!(chosen.name, "integrated");
+        let refused = best(vec![elsewhere]).expect_err("none is able");
+        let GfxError::NoAdapter(why) = refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!(why.to_string(), "no GPU shows images in the window");
     }
 
     /// The limits that a card of a desktop computer gives.

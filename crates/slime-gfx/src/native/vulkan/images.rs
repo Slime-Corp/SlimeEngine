@@ -106,7 +106,11 @@ impl Device {
             ..Image::default()
         };
         let (image, held) = self.create_image(label, shape, drawn, Kind::Target)?;
-        Ok(Target { image, _held: held })
+        Ok(Target {
+            image,
+            is_copied: color.is_some() && !multisampled,
+            _held: Some(held),
+        })
     }
 
     /// Makes a texture of `width` × `height` texels, of `layers` images, 1 or the 6 of a cube, with

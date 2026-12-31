@@ -16,18 +16,20 @@ use crate::gpu::{LARGEST_STAGING, LossKind};
 
 /// Which calls fail, and how.
 #[derive(Clone, Copy, Debug)]
-enum Fault {
+pub(super) enum Fault {
     /// The call of this number, counted from 0.
     Once(usize, vk::Result),
     /// For lack of memory, that call and all those after it, but the waits.
     Since(usize),
-    /// The next call of this name, for lack of memory.
-    Next(&'static str),
+    /// The next call of this name.
+    Next(&'static str, vk::Result),
 }
 
 /// What is asked of the driver on this thread.
 #[derive(Debug, Default)]
 struct Calls {
+    /// Whether the driver's functions are to be replaced, for what this thread opens.
+    injected: bool,
     fault: Option<Fault>,
     /// How many of the next waits for the whole device fail, for lack of memory.
     waits: usize,
@@ -42,6 +44,9 @@ thread_local! {
 }
 
 const WAIT: &str = "vkDeviceWaitIdle";
+
+/// The error of a call that lacks memory.
+const LACKS: vk::Result = vk::Result::ERROR_OUT_OF_HOST_MEMORY;
 
 /// The error with which the call of `name` that is made now is to fail, if it is.
 fn fault(name: &'static str) -> Option<vk::Result> {
@@ -59,28 +64,28 @@ impl Calls {
     fn next(&mut self, name: &'static str) -> Option<vk::Result> {
         let number = self.made.len();
         self.made.push(name);
-        let lacks = vk::Result::ERROR_OUT_OF_HOST_MEMORY;
         if name == WAIT && self.waits > 0 {
             self.waits -= 1;
-            return Some(lacks);
+            return Some(LACKS);
         }
         match self.fault? {
             Fault::Once(failing, error) => (failing == number).then_some(error),
             Fault::Since(first) => {
                 let waits = [WAIT, "vkWaitSemaphores"].contains(&name);
-                (first <= number && !waits).then_some(lacks)
+                (first <= number && !waits).then_some(LACKS)
             }
-            Fault::Next(next) => (next == name).then(|| {
+            Fault::Next(next, error) => (next == name).then(|| {
                 self.fault = None;
-                lacks
+                error
             }),
         }
     }
 }
 
 /// Makes the calls of this thread fail as `fault` says, from now on, and counts them from 0.
-fn inject(fault: Option<Fault>) {
+pub(super) fn inject(fault: Option<Fault>) {
     CALLS.set(Calls {
+        injected: true,
         fault,
         ..Calls::default()
     });
@@ -97,7 +102,7 @@ fn waits_to_fail() -> usize {
 }
 
 /// The calls made on this thread since the last [`inject`].
-fn made() -> Vec<&'static str> {
+pub(super) fn made() -> Vec<&'static str> {
     CALLS.with_borrow(|calls| calls.made.clone())
 }
 
@@ -106,7 +111,7 @@ fn made() -> Vec<&'static str> {
 macro_rules! failing {
     ($($name:ident: $type:ident($($argument:ident: $of:ty),*);)*) => {
         /// The functions that may fail.
-        const MAY_FAIL: &[&str] = &[$(stringify!($name)),*];
+        pub(super) const MAY_FAIL: &[&str] = &[$(stringify!($name)),*];
 
         /// What takes the place of `real`, the driver's function `name`, if that may fail.
         #[expect(unsafe_code, reason = "functions called as the driver's are")]
@@ -115,13 +120,19 @@ macro_rules! failing {
                 $(stringify!($name) => {
                     static REAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
                     unsafe extern "system" fn failing($($argument: $of),*) -> vk::Result {
-                        if let Some(error) = fault(stringify!($name)) {
+                        let error = fault(stringify!($name));
+                        // The work of a device that is lost is over, which only the driver can make true.
+                        let ends = stringify!($name) == WAIT && error == Some(vk::Result::ERROR_DEVICE_LOST);
+                        if let Some(error) = error.filter(|_| !ends) {
                             return error;
                         }
                         let real = REAL.load(Ordering::Relaxed);
                         // SAFETY: the driver gave this address for the function of this name, whose type
                         // it is, and the caller keeps to what Vulkan asks of it.
-                        unsafe { std::mem::transmute::<*mut c_void, vk::$type>(real)($($argument),*) }
+                        let result = unsafe {
+                            std::mem::transmute::<*mut c_void, vk::$type>(real)($($argument),*)
+                        };
+                        error.unwrap_or(result)
                     }
                     // Every device of the process has the same: one driver, one set of layers.
                     REAL.store(real.cast_mut(), Ordering::Relaxed);
@@ -166,6 +177,15 @@ failing! {
     vkCreateGraphicsPipelines: PFN_vkCreateGraphicsPipelines(device: vk::Device, cache: vk::PipelineCache, count: u32, infos: *const vk::GraphicsPipelineCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Pipeline);
     vkCreateQueryPool: PFN_vkCreateQueryPool(device: vk::Device, info: *const vk::QueryPoolCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::QueryPool);
     vkGetQueryPoolResults: PFN_vkGetQueryPoolResults(device: vk::Device, pool: vk::QueryPool, first: u32, count: u32, size: usize, data: *mut c_void, stride: vk::DeviceSize, flags: vk::QueryResultFlags);
+    vkCreateHeadlessSurfaceEXT: PFN_vkCreateHeadlessSurfaceEXT(instance: vk::Instance, info: *const vk::HeadlessSurfaceCreateInfoEXT<'_>, allocator: Allocator<'_>, made: *mut vk::SurfaceKHR);
+    vkGetPhysicalDeviceSurfaceSupportKHR: PFN_vkGetPhysicalDeviceSurfaceSupportKHR(adapter: vk::PhysicalDevice, family: u32, surface: vk::SurfaceKHR, supported: *mut vk::Bool32);
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR: PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(adapter: vk::PhysicalDevice, surface: vk::SurfaceKHR, capabilities: *mut vk::SurfaceCapabilitiesKHR);
+    vkGetPhysicalDeviceSurfaceFormatsKHR: PFN_vkGetPhysicalDeviceSurfaceFormatsKHR(adapter: vk::PhysicalDevice, surface: vk::SurfaceKHR, count: *mut u32, formats: *mut vk::SurfaceFormatKHR);
+    vkGetPhysicalDeviceSurfacePresentModesKHR: PFN_vkGetPhysicalDeviceSurfacePresentModesKHR(adapter: vk::PhysicalDevice, surface: vk::SurfaceKHR, count: *mut u32, modes: *mut vk::PresentModeKHR);
+    vkCreateSwapchainKHR: PFN_vkCreateSwapchainKHR(device: vk::Device, info: *const vk::SwapchainCreateInfoKHR<'_>, allocator: Allocator<'_>, made: *mut vk::SwapchainKHR);
+    vkGetSwapchainImagesKHR: PFN_vkGetSwapchainImagesKHR(device: vk::Device, swapchain: vk::SwapchainKHR, count: *mut u32, images: *mut vk::Image);
+    vkAcquireNextImageKHR: PFN_vkAcquireNextImageKHR(device: vk::Device, swapchain: vk::SwapchainKHR, timeout: u64, semaphore: vk::Semaphore, fence: vk::Fence, index: *mut u32);
+    vkQueuePresentKHR: PFN_vkQueuePresentKHR(queue: vk::Queue, info: *const vk::PresentInfoKHR<'_>);
     vkSetDebugUtilsObjectNameEXT: PFN_vkSetDebugUtilsObjectNameEXT(device: vk::Device, info: *const vk::DebugUtilsObjectNameInfoEXT<'_>);
 }
 
@@ -186,6 +206,11 @@ const NEVER_FAIL: [&str; 14] = [
     "vkFreeCommandBuffers",
     "vkFreeDescriptorSets",
 ];
+
+/// Whether the function `name` serves windows alone.
+pub(super) fn of_a_window(name: &str) -> bool {
+    name.ends_with("KHR") || name == "vkCreateHeadlessSurfaceEXT"
+}
 
 /// The address given for the function `name`, `real` being the driver's. None for one that this file does
 /// not know: `ash` then ends the program with its name, should it be called. It is to be added above.
@@ -212,45 +237,69 @@ unsafe extern "system" fn find(device: vk::Device, name: *const c_char) -> vk::P
     unsafe { std::mem::transmute(found(name, real)) }
 }
 
-/// Whether the layers check the calls.
-fn validates() -> bool {
-    std::env::var(instance::VALIDATION_ENV_VAR).as_deref() == Ok("1")
+/// Finds an instance's functions, as `vkGetInstanceProcAddr`, those of the windows among them.
+#[expect(unsafe_code, reason = "called as the loader's function is")]
+unsafe extern "system" fn find_of_instance(
+    instance: vk::Instance,
+    name: *const c_char,
+) -> vk::PFN_vkVoidFunction {
+    let (entry, _) = FIND.get().expect("set as the instance opened");
+    // SAFETY: the caller keeps to what Vulkan asks: an instance that lives, and a name that ends with a zero.
+    let (real, name) = unsafe {
+        (
+            entry.get_instance_proc_addr(instance, name),
+            CStr::from_ptr(name),
+        )
+    };
+    let real = real.map_or(std::ptr::null(), |real| real as *const c_void);
+    let given = if name == c"vkGetDeviceProcAddr" {
+        let find: vk::PFN_vkGetDeviceProcAddr = find;
+        find as *const c_void
+    } else {
+        found(name, real)
+    };
+    // SAFETY: an address of a function, or null, which is none.
+    unsafe { std::mem::transmute(given) }
 }
 
 /// Whether the errors may be made here: never on a graphics card, which they might hang.
-fn on_the_processor() -> bool {
-    let opened = Device::open(Arc::default(), None).expect("a driver of Vulkan 1.3 must be there");
+pub(super) fn on_the_processor() -> bool {
+    let opened = Device::open(Opening {
+        loss: Arc::default(),
+        memory_budget: None,
+        lost: None,
+    });
+    let opened = opened.expect("a driver of Vulkan 1.3 must be there");
     if !opened.software {
         eprintln!("skipped: no error is made on a graphics card");
     }
     opened.software
 }
 
-/// A device whose driver fails as [`inject`] says.
+/// `instance`, whose functions and those of its devices fail as [`inject`] says, if this thread injects.
 #[expect(unsafe_code, reason = "functions put in the place of the driver's")]
-fn open() -> Result<Gpu, GfxError> {
-    let mut instance = instance::Instance::open(validates())?;
+pub(in super::super) fn under_faults(mut instance: instance::Instance) -> instance::Instance {
+    if !CALLS.with_borrow(|calls| calls.injected) {
+        return instance;
+    }
     let handle = instance.raw.handle();
     // SAFETY: the loader's start has no condition; it is open already, for the instance.
     let entry = unsafe { ash::Entry::load() }.expect("the loader is there");
     let _ = FIND.set((entry.clone(), instance.raw.fp_v1_0().get_device_proc_addr));
-    let by_name = |name: &CStr| {
-        if name == c"vkGetDeviceProcAddr" {
-            let find: vk::PFN_vkGetDeviceProcAddr = find;
-            return find as *const c_void;
-        }
-        // SAFETY: the instance lives, and the name ends with a zero.
-        let real = unsafe { entry.get_instance_proc_addr(handle, name.as_ptr()) };
-        found(
-            name,
-            real.map_or(std::ptr::null(), |real| real as *const c_void),
-        )
+    let functions = ash::StaticFn {
+        get_instance_proc_addr: find_of_instance,
     };
     // SAFETY: each address is that of a function of the type that its name has, or null.
-    instance.raw = unsafe { ash::Instance::load_with(by_name, handle) };
-    let loss = Arc::new(OnceLock::new());
-    let opened = Device::open_by(instance, Arc::clone(&loss), None)?;
-    Ok(Gpu::by_own_backend(opened, loss))
+    instance.raw = unsafe { ash::Instance::load(&functions, handle) };
+    // SAFETY: as above. The loader's library lives as long as `FIND`.
+    instance.entry = unsafe { ash::Entry::from_static_fn(functions) };
+    instance
+}
+
+/// A device whose driver fails as [`inject`] says.
+fn open() -> Result<Gpu, GfxError> {
+    assert!(CALLS.with_borrow(|calls| calls.injected));
+    Gpu::new_by(GpuBackend::Own)
 }
 
 /// Reads a texture through a sampler, blocks that are zeros, and a storage buffer.
@@ -462,8 +511,9 @@ fn all_calls() -> Vec<&'static str> {
 fn for_each_call(fault: impl Fn(usize) -> Fault + Sync) {
     let calls = all_calls();
     for name in MAY_FAIL {
-        if name.ends_with("EXT") && !validates() {
-            // Objects have names for the layers alone.
+        // Those of the windows have a test of their own, and objects have names for the layers alone.
+        let names = name.ends_with("NameEXT") && !instance::validation_is_asked();
+        if names || of_a_window(name) {
             continue;
         }
         assert!(calls.contains(name), "the work never calls {name}");
@@ -564,7 +614,7 @@ fn an_object_whose_writes_are_refused_is_not_given() {
     let refused = |make: &dyn Fn(&Gpu) -> Result<(), GfxError>| {
         inject(None);
         let gpu = open().expect("nothing fails");
-        inject(Some(Fault::Next("vkQueueSubmit2")));
+        inject(Some(Fault::Next("vkQueueSubmit2", LACKS)));
         let made = make(&gpu);
         inject(None);
         assert!(matches!(made, Err(GfxError::DeviceLost { .. })), "{made:?}");
@@ -658,7 +708,7 @@ fn lose_at_work(waits: usize) -> Gpu {
         });
     };
     draw();
-    inject(Some(Fault::Next("vkQueueSubmit2")));
+    inject(Some(Fault::Next("vkQueueSubmit2", LACKS)));
     fail_waits(waits);
     draw();
     let state = gpu.check();

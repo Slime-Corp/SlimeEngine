@@ -63,7 +63,7 @@ impl Queue {
                 // piles up at every frame for as long as the run lasts.
                 self.queue.submit([]);
             }
-            image.released.store(true, Ordering::Relaxed);
+            image.release();
             self.queue.present(texture);
         });
     }
@@ -72,7 +72,7 @@ impl Queue {
     /// takes it from then on.
     pub(crate) fn discard(&self, texture: wgpu::SurfaceTexture, image: &TargetState) {
         self.alone(|| {
-            image.released.store(true, Ordering::Relaxed);
+            image.release();
             drop(texture);
         });
     }
@@ -81,7 +81,7 @@ impl Queue {
     /// takes it from then on.
     pub(crate) fn release(&self, texture: &wgpu::Texture, image: &TargetState) {
         self.alone(|| {
-            image.released.store(true, Ordering::Relaxed);
+            image.release();
             texture.destroy();
         });
     }
@@ -131,6 +131,11 @@ impl TargetState {
     /// Whether work that draws into it or copies it was submitted.
     pub(crate) fn was_submitted(&self) -> bool {
         self.submitted.load(Ordering::Relaxed)
+    }
+
+    /// Notes that its window takes the image back, shown or not.
+    pub(crate) fn release(&self) {
+        self.released.store(true, Ordering::Relaxed);
     }
 
     /// Checks that no window has taken the image back. Outside the lock, that says which call is
