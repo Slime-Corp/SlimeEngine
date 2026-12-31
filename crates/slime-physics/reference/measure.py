@@ -78,7 +78,7 @@ def run(command):
 
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    scenes = sys.argv[2:] or ["large", "balls", "modest", "handheld", "loose", "hill", "shapes", "fall", "small"]
+    scenes = sys.argv[2:] or ["large", "balls", "stools", "modest", "handheld", "loose", "hill", "shapes", "fall", "small"]
     figures = collections.defaultdict(list)
     others = collections.defaultdict(float)
     for _ in range(rounds):
