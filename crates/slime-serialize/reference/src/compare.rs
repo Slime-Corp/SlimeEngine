@@ -73,12 +73,15 @@ const PIECES: &[&str] = &[
 ];
 
 /// What the engine's reader alone refuses, on purpose. Anything else that one reader reads and the other refuses is a fault.
-const REFUSED: [&str; 4] = [
+const REFUSED: [&str; 3] = [
     "a date or a time, which the engine's values do not hold",
     "values nested deeper than the engine's, less deep than toml_edit's",
     "a line break beside the `=` of a table in braces, which the format's grammar does not have",
-    "keys added by a dotted key to a table under a header `[[a]]`, which the format forbids",
 ];
+
+/// What the engine's reader refuses on purpose too, and no damaged copy comes to: a dotted key that adds to an array of tables, which the
+/// format forbids and toml_edit takes.
+const ADDS_TO_SECTIONS: &str = "[[a.b]]\n[a]\nb.c.d = 1\n";
 
 /// How many texts came to each end.
 #[derive(Default)]
@@ -95,6 +98,13 @@ struct Counts {
 const THREADS: usize = 4;
 
 pub fn run(folders: &[String]) -> Result<(), String> {
+    if toml::parse(ADDS_TO_SECTIONS, DEEPEST).is_ok() || Document::parse(ADDS_TO_SECTIONS).is_err()
+    {
+        return Err(
+            "the readers no longer differ on a dotted key that adds to an array of tables"
+                .to_owned(),
+        );
+    }
     let mut files = Vec::new();
     for folder in folders {
         documents(Path::new(folder), &mut files)?;
@@ -102,13 +112,23 @@ pub fn run(folders: &[String]) -> Result<(), String> {
     let mut texts = Vec::new();
     let mut counts = Counts::default();
     for file in &files {
-        let Ok(text) = std::fs::read_to_string(file) else {
-            continue;
+        let refused = |error: String| format!("{}: {error}", file.display());
+        let text = std::fs::read_to_string(file).map_err(|error| refused(error.to_string()))?;
+        // A journal of the editor's is several documents, each from a comment of its own.
+        let text = match file.extension() {
+            Some(end) if end == "journal" => text.replace("\n# ", "\n\0# "),
+            _ => text,
         };
-        judge(&text, &mut counts).map_err(|error| format!("{}: {error}", file.display()))?;
-        texts.push(text);
+        for text in text.split('\0') {
+            let alike = counts.alike;
+            judge(text, &mut counts).map_err(refused)?;
+            if counts.alike == alike {
+                return Err(refused("it is not read".to_owned()));
+            }
+            texts.push(text.to_owned());
+        }
     }
-    println!("{} files of the folders", texts.len());
+    println!("{} documents of the folders", texts.len());
     counts.print();
     times(&texts);
 
@@ -172,7 +192,7 @@ fn documents(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
             if name != "target" && name != ".git" {
                 documents(&path, files)?;
             }
-        } else if [".toml", ".scene", ".meta", ".layout"]
+        } else if [".toml", ".scene", ".meta", ".layout", ".journal"]
             .iter()
             .any(|end| name.ends_with(end))
         {
@@ -240,7 +260,6 @@ fn judge(text: &str, counts: &mut Counts) -> Result<(), String> {
                 {
                     2
                 }
-                Problem::Syntax(what) if what.starts_with("nothing can be added") => 3,
                 Problem::Syntax(what) => {
                     let line = line(text, error.at);
                     return Err(format!("the engine's alone refuses line {line}: {what}"));

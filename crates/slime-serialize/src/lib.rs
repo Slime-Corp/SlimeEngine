@@ -29,9 +29,9 @@ pub const MAX_SIZE: usize = 16 << 20;
 /// upper bound linear in its size: one for each `=`, `,`, `[`, `{` and `.` that it holds, a float's
 /// point or a quoted key's included; the binary encoding's as they are read.
 ///
-/// Reading a text takes up to about 330 bytes of memory for each value counted, its keys included: the
-/// documents of that many values that took the most to read, half a million tables that hold one value
-/// each, or a million keys, took 348 MB and under half a second in a release build.
+/// Reading a text takes up to about 390 bytes of memory for each value counted, its keys included: of
+/// the documents of that many values tried, the one that took the most to read, a million empty tables
+/// whose names hold an escape, took 402 MB, and none took a second in a release build.
 pub const MAX_VALUES: usize = 1 << 20;
 
 /// The most warnings that a lenient reading keeps ([`Read::warnings`], [`Document::warnings`]):

@@ -88,8 +88,13 @@ const SCANNED: usize = 16;
 
 impl<'a> Table<'a> {
     fn new(made: Made) -> Self {
+        // A table on the way to another holds that one alone, most often.
+        let entries = match made {
+            Made::Named | Made::Dotted => Vec::with_capacity(1),
+            Made::Header | Made::Inline => Vec::new(),
+        };
         Self {
-            entries: Vec::new(),
+            entries,
             index: None,
             made,
         }

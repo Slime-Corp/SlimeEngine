@@ -785,24 +785,10 @@ fn documents_that_are_not_ones_give_errors_and_never_panic() {
     for depth in [MAX_DEPTH + 4, 200, 10_000] {
         let error = read(&registry, "test::Tint", &nested(depth), Mode::Strict).expect_err("deep");
         assert!(
-            matches!(
-                error.problem(),
-                ReadProblem::TooDeep { .. } | ReadProblem::Syntax(_)
-            ),
+            matches!(error.problem(), ReadProblem::TooDeep { limit: MAX_DEPTH }),
             "{depth}: {error}"
         );
     }
-    let error = read(
-        &registry,
-        "test::Tint",
-        &nested(MAX_DEPTH + 4),
-        Mode::Strict,
-    )
-    .unwrap_err();
-    assert!(matches!(
-        error.problem(),
-        ReadProblem::TooDeep { limit: MAX_DEPTH }
-    ));
     let large = " ".repeat(MAX_SIZE + 1);
     let error = read(&registry, "test::Tint", &large, Mode::Strict).expect_err("too large");
     assert!(matches!(error.problem(), ReadProblem::TooLarge { .. }));
