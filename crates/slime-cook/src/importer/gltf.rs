@@ -20,7 +20,7 @@ use crate::texture::{TextureRole, cook_texture};
 
 /// The version of what the cooker makes of a glTF file: raised whenever the same file would give
 /// other meshes, materials or scenes, so that every glTF file is imported again.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// The importer of glTF files.
 pub(crate) struct GltfFiles;

@@ -56,6 +56,7 @@ allow-wildcard-paths = true
 deny = [
     # Its idle threads wake every 500 ms forever; 1.6.2's end (docs/adr/0185-rest-checked-in-ci.md).
     { crate = "blocking:>=1.7.0", reason = "an idle thread of its pool wakes the editor at rest; held at 1.6.2 (docs/debt.md)" },
+    { crate = "bevy_mikktspace", reason = "slime-cook computes tangents itself (docs/rules/engine/independence.md)" },
     { crate = "glam", reason = "the engine's mathematics are slime-math's (docs/rules/engine/independence.md)" },
     { crate = "ktx2", reason = "slime-assets writes and reads KTX2 files itself (docs/rules/engine/independence.md)" },
     { crate = "uuid", wrappers = ["accesskit", "rmcp", "zbus"], reason = "slime-cook makes the IDs of assets itself (docs/rules/engine/independence.md)" },

@@ -59,6 +59,7 @@ use slime_serialize::{Document, Mode};
 
 use crate::ids::{SubAssetId, SubAssetKind, default_material_id, sub_asset_ids, texture_id};
 use crate::image::ImageKind;
+use crate::tangents::{Surface, corner_tangents};
 use crate::texture::TextureRole;
 
 mod extras;
@@ -1023,77 +1024,19 @@ fn flat_shaded(positions: &[[f32; 3]], uvs: &[[f32; 2]], indices: &[u32]) -> Mes
     mesh
 }
 
-/// The mesh's corners as MikkTSpace reads them, and the tangent it gives each corner.
-struct Corners<'a> {
-    mesh: &'a MeshArrays,
-    tangents: Vec<[f32; 4]>,
-}
-
-impl Corners<'_> {
-    fn vertex(&self, face: usize, corner: usize) -> usize {
-        self.mesh.indices[face * 3 + corner] as usize
-    }
-}
-
-impl bevy_mikktspace::Geometry for Corners<'_> {
-    fn num_faces(&self) -> usize {
-        self.mesh.indices.len() / 3
-    }
-
-    fn num_vertices_of_face(&self, _face: usize) -> usize {
-        3
-    }
-
-    fn position(&self, face: usize, corner: usize) -> [f32; 3] {
-        self.mesh.positions[self.vertex(face, corner)]
-    }
-
-    fn normal(&self, face: usize, corner: usize) -> [f32; 3] {
-        self.mesh.normals[self.vertex(face, corner)]
-    }
-
-    fn tex_coord(&self, face: usize, corner: usize) -> [f32; 2] {
-        // glTF counts v down the image, MikkTSpace up it, as Blender, whose tangents normal
-        // textures are baked against: turned over, the handedness comes out as glTF's.
-        let [u, v] = self.mesh.uvs[self.vertex(face, corner)];
-        [u, 1.0 - v]
-    }
-
-    fn set_tangent(
-        &mut self,
-        tangent_space: Option<bevy_mikktspace::TangentSpace>,
-        face: usize,
-        corner: usize,
-    ) {
-        let tangent = match tangent_space {
-            Some(space) => space.tangent_encoded(),
-            // A corner of degenerate triangles only: any direction across its normal.
-            None => {
-                let normal = Vec3::from(self.normal(face, corner));
-                let across = normal
-                    .try_normalize()
-                    .unwrap_or(Vec3::Y)
-                    .any_orthonormal_vector();
-                [across.x, across.y, across.z, 1.0]
-            }
-        };
-        self.tangents[face * 3 + corner] = tangent;
-    }
-}
-
 /// Gives `mesh` the tangents of MikkTSpace, against which normal textures are baked: one per
 /// corner of each triangle; a vertex whose corners get different tangents is split into one vertex
 /// per tangent.
 fn with_mikktspace_tangents(mesh: &mut MeshArrays) {
-    let mut corners = Corners {
-        mesh,
-        tangents: vec![[0.0; 4]; mesh.indices.len()],
-    };
-    // It fails only on a mesh of no triangle, or of more than it can number, which the limits
-    // refuse before.
-    bevy_mikktspace::generate_tangents(&mut corners)
-        .expect("MikkTSpace takes every mesh of the importer's limits");
-    let tangents = corners.tangents;
+    // glTF counts v down the image, MikkTSpace up it, as Blender, whose tangents normal textures are
+    // baked against: turned over, the side of the bitangent comes out as glTF's.
+    let uvs: Vec<[f32; 2]> = mesh.uvs.iter().map(|&[u, v]| [u, 1.0 - v]).collect();
+    let tangents = corner_tangents(Surface {
+        positions: &mesh.positions,
+        normals: &mesh.normals,
+        uvs: &uvs,
+        indices: &mesh.indices,
+    });
     let mut split = MeshArrays {
         positions: Vec::new(),
         normals: Vec::new(),
@@ -1103,7 +1046,14 @@ fn with_mikktspace_tangents(mesh: &mut MeshArrays) {
     };
     let mut made: HashMap<(u32, [u32; 4]), u32> = HashMap::new();
     for (corner, &vertex) in mesh.indices.iter().enumerate() {
-        let tangent = tangents[corner];
+        let tangent = tangents[corner].unwrap_or_else(|| {
+            // No triangle around gives one: any direction across its normal.
+            let across = Vec3::from(mesh.normals[vertex as usize])
+                .try_normalize()
+                .unwrap_or(Vec3::Y)
+                .any_orthonormal_vector();
+            [across.x, across.y, across.z, 1.0]
+        });
         let key = (vertex, tangent.map(f32::to_bits));
         let index = *made.entry(key).or_insert_with(|| {
             let v = vertex as usize;

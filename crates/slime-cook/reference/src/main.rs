@@ -1,10 +1,14 @@
 //! What the engine writes itself for its assets, beside the libraries whose place it took and what judges their formats: KTX2 files byte for
-//! byte with the crate `ktx2`'s and through Khronos's validator, `ktx validate`, and the IDs of assets with the crate `uuid`'s.
+//! byte with the crate `ktx2`'s and through Khronos's validator, `ktx validate`, the IDs of assets with the crate `uuid`'s, and the
+//! tangents of meshes with those of MikkTSpace's code in C and of the crate `bevy_mikktspace`.
 //!
-//! It takes files of cooked textures, or folders of them, to validate too: a zone's.
+//! It takes the folder of MikkTSpace's code, then folders of cooked data, or files of textures, to judge too: a zone's.
+
+#[path = "../../tests/drawn/mod.rs"]
+mod drawn;
+mod tangents;
 
 use std::error::Error;
-use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -18,21 +22,32 @@ use slime_cook::texture::TextureRole;
 const VALIDATORS: usize = 4;
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let mut given = std::env::args_os().skip(1).map(PathBuf::from);
+    let mikktspace = given.next().ok_or("give the folder of mikktspace.c")?;
+    let given: Vec<PathBuf> = given.collect();
+
     let ids = compare_ids();
     println!("{ids} IDs are those of uuid");
 
     let folder = std::env::temp_dir().join(format!("slime-cook-reference-{}", std::process::id()));
     fs::create_dir(&folder)?;
-    let judged = judge_textures(&folder, std::env::args_os().skip(1).collect());
+    let judged = tangents::judge(&mikktspace, &folder, &given)
+        .and_then(|tangents| Ok((tangents, judge_textures(&folder, given)?)));
     fs::remove_dir_all(&folder)?;
-    let (written, validated) = judged?;
+    let (tangents, (written, validated)) = judged?;
+    println!(
+        "{} drawn meshes and {} cooked ones, {} corners, have the tangents of mikktspace.c, and of bevy_mikktspace but where a triangle has no surface",
+        tangents.drawn, tangents.cooked, tangents.corners
+    );
+    let [ours, theirs] = tangents.times;
+    println!("the cooked ones take {ours:.1?}, and {theirs:.1?} by bevy_mikktspace");
     println!("{written} textures are written as ktx2 writes them");
     println!("{validated} files pass Khronos's validator, without a warning");
     Ok(())
 }
 
 /// Compares the textures' files with ktx2's, then has them and the `given` files validated. Gives how many of each.
-fn judge_textures(folder: &Path, given: Vec<OsString>) -> Result<(usize, usize), Box<dyn Error>> {
+fn judge_textures(folder: &Path, given: Vec<PathBuf>) -> Result<(usize, usize), Box<dyn Error>> {
     let mut files = Vec::new();
     for texture in textures() {
         let file = texture.to_ktx2();
@@ -46,7 +61,7 @@ fn judge_textures(folder: &Path, given: Vec<OsString>) -> Result<(usize, usize),
         files.push(path);
     }
     let written = files.len();
-    for path in given.into_iter().map(PathBuf::from) {
+    for path in given {
         let before = files.len();
         if path.is_dir() {
             for entry in fs::read_dir(&path)? {

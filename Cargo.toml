@@ -18,9 +18,6 @@ publish = false
 # The engine's own Vulkan, in slime-gfx (docs/rules/engine/gpu-backends.md): the functions of Vulkan as
 # they are, from the system's loader, opened at run time (`loaded`). Already built for wgpu, at its version.
 ash = { version = "0.38.0", default-features = false, features = ["loaded"] }
-# The asset pipeline's cooker only: computes the tangents of a mesh that has none with MikkTSpace,
-# as glTF asks and as normal textures are baked against (ADR-0069).
-bevy_mikktspace = "1.0.0"
 # The asset pipeline's cooker: hashes what made a cooked file and derives the IDs of the assets
 # inside a source file (ADR-0069). Built without its SIMD code in C and assembly (`pure`), so that no C
 # compiler is needed.

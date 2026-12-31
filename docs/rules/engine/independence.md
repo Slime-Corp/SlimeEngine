@@ -19,6 +19,8 @@ A *part* is what one library does today, or would do for a system to come.
   The crates whose place they took are named by [the program that compares them](../../../crates/slime-cook/README.md#beside-the-libraries-replaced) alone, a workspace apart, which
   has Khronos's validator judge the files too. Checked by `deny.toml`, which bans `ktx2` from the engine's, and `uuid` but for the
   libraries that bring it.
+- **The engine computes tangents,** `slime_cook::tangents`, after MikkTSpace's code in C, whose notice the file keeps. The same program compares them with that code's and
+  with those of `bevy_mikktspace`, whose place they took and which `deny.toml` bans. That crate's differ from the code in C for a mesh that has triangles without a surface.
 
 ## Not built yet
 
@@ -28,8 +30,7 @@ A *part* is what one library does today, or would do for a system to come.
   alone, which left the cooker's formats to others; and everything without exception.
 - **The engine writes (owner):**
   - *physics*, [on its own page](physics.md);
-  - *formats*: the reading of TOML and glTF, the compression of textures, and tangents, computed as MikkTSpace does,
-    the method that tools bake normal textures with;
+  - *formats*: the reading of TOML and glTF, and the compression of textures;
   - *sound*: the mixer, sounds placed around the head, rooms, and the output to the system's devices;
   - *animation* whole, the compression of clips and the reading of BVH included;
   - *gamepads*, wheels and their forces; *paths* for characters; *the network's* messages between a game's machines.

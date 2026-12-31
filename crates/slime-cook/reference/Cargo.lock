@@ -438,7 +438,6 @@ version = "0.6.0"
 name = "slime-cook"
 version = "0.6.0"
 dependencies = [
- "bevy_mikktspace",
  "blake3",
  "block_compression",
  "getrandom",
@@ -461,6 +460,7 @@ dependencies = [
 name = "slime-cook-reference"
 version = "0.0.0"
 dependencies = [
+ "bevy_mikktspace",
  "blake3",
  "ktx2",
  "slime-assets",

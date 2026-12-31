@@ -68,8 +68,8 @@ one of its files changes, for games that load their data again while they run
   file and line one that is not KDL or exceeds the reader's limits, and one of TOML by its name;
   `uwui` checks their types when it reads them.
 - Names each cooked file by the hash of all that made it, so that what is already cooked, and
-  reads back whole, is not cooked again, and the same sources cook into the same bytes on one
-  platform. Writes its files, and the metadata files it gives, under temporary names of the
+  reads back whole, is not cooked again, and the same sources cook into the same bytes on every
+  system. Writes its files, and the metadata files it gives, under temporary names of the
   process's own, forced to the disk, then renames them, so that a cook stopped half-way and two
   cooks at once leave the cooked data whole, and the manifest only when what it lists changed.
 
@@ -101,7 +101,7 @@ also read back in `whole` (`src/importer/gltf.rs`), and a new format of image is
 The library: `scan` (the module and its function) finds the source files of a directory and their
 IDs, and what is wrong with their metadata; `metadata` reads and writes metadata files, documents
 of a `Metadata` value, through `slime-serialize`; `ids` makes new IDs and derives those of
-sub-assets and textures; `image` decodes images; `texture::cook_texture` makes a cooked texture of
+sub-assets and textures; `tangents` computes those of a mesh; `image` decodes images; `texture::cook_texture` makes a cooked texture of
 an image for a role; `gltf_import::GltfFile` opens and imports a glTF file; `cook` (the module and
 its function) cooks a directory, and `watch` cooks it again at each change, with the engine's
 importers, as `Cooker`'s methods do with those that it holds. Their rustdoc gives
@@ -118,19 +118,23 @@ metadata files hold; [`slime-world`](../slime-world/README.md), which reads the 
 files that it checks; [`slime-tasks`](../slime-tasks/README.md), the engine's task pool, on which
 it encodes textures; [`uwui-kdl`](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-kdl/README.md), which checks the syntax of themes. `getrandom` for the system's
 random bytes, of which IDs are made, `blake3` to derive the IDs of sub-assets and name cooked files, `png` and `zune-jpeg` to decode
-images, `block_compression` to compress textures, `gltf` to read glTF files, `bevy_mikktspace` to
-compute tangents, [`slime-math`](../slime-math/README.md) for their vectors, `thiserror` for its error types.
+images, `block_compression` to compress textures, `gltf` to read glTF files,
+[`slime-math`](../slime-math/README.md) for the vectors and the arc cosine of tangents, `thiserror` for its error types.
 
 ## Beside the libraries replaced
 
-`reference/`, a workspace apart, holds `ktx2` and `uuid`, the libraries whose place the engine's own code took, which no crate of the engine's sees through it. Its
-program compares the files of textures and the IDs that each makes, byte for byte, then has Khronos's validator, `ktx validate`, judge the files, and those of the
-folders that it is given. From the repository's root:
+`reference/`, a workspace apart, holds `ktx2`, `uuid` and `bevy_mikktspace`, the libraries whose place the engine's own code took, which no crate of the engine's sees
+through it. Its program compares the files of textures and the IDs that each makes, byte for byte, then has Khronos's validator, `ktx validate`, judge the files, and those
+of the folders that it is given. It compares the tangents of drawn meshes, and of the cooked ones of those folders, with those of MikkTSpace's own code in C, bit for bit, and says
+how long the engine and `bevy_mikktspace` take for the cooked ones.
+
+The code in C is not in the repository: take `mikktspace.c` and `mikktspace.h` from [its own](https://github.com/mmikk/MikkTSpace). The SHA-256 of the two that judged
+begin with `de87e74107df766c` and `17fc433894f24c73`. From the repository's root, in the development shell, for its compiler of C:
 
 ```sh
 cargo run --locked -p slime-cook -- cook examples/assets target/cooked/examples
-cargo build --locked --manifest-path crates/slime-cook/reference/Cargo.toml --target-dir target/slime-cook-reference
-nix shell --inputs-from . nixpkgs#ktx-tools -c target/slime-cook-reference/debug/slime-cook-reference target/cooked/examples
+cargo build --release --locked --manifest-path crates/slime-cook/reference/Cargo.toml --target-dir target/slime-cook-reference
+nix shell --inputs-from . nixpkgs#ktx-tools -c target/slime-cook-reference/release/slime-cook-reference <folder of mikktspace.c> target/cooked/examples
 ```
 
 ## Must not

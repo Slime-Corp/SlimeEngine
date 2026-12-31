@@ -3,7 +3,7 @@
 159 crates/slime-app/src/drawing/canvas.rs draw
 108 crates/slime-app/src/drawing/canvas.rs new
 1067 crates/slime-app/src/windowed.rs
-1293 crates/slime-cook/src/gltf_import.rs
+1243 crates/slime-cook/src/gltf_import.rs
 104 crates/slime-cook/src/gltf_import.rs material
 157 crates/slime-cook/src/gltf_import.rs primitive
 124 crates/slime-cook/src/importer/gltf.rs cook_file
