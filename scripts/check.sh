@@ -445,6 +445,10 @@ if runs headless; then
     XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1 \
         cargo test --workspace --locked
 
+    step "The engine's reader of TOML passes the suite of the format's own project (docs/rules/engine/independence.md)"
+    cargo build --locked --manifest-path crates/slime-serialize/reference/Cargo.toml --target-dir target/slime-serialize-reference
+    crates/slime-serialize/reference/suite.sh target/slime-serialize-reference/debug/slime-serialize-reference
+
     step "The engine's mathematics give in a release build the bits of a debug one (docs/rules/engine/tasks.md)"
     cargo test --locked --release -p slime-math
     # Without the vector instructions, as on ARM: numbers one after the other, the same bits.
