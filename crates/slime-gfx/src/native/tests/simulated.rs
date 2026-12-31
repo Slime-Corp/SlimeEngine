@@ -87,6 +87,19 @@ struct Submission {
     passes: Vec<Pass>,
 }
 
+/// Why a creation or a write fails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failure {
+    Lost,
+    Memory,
+}
+
+impl From<Lost> for Failure {
+    fn from(_: Lost) -> Self {
+        Self::Lost
+    }
+}
+
 pub struct Gpu {
     random: Random,
     cells: HashMap<Place, u64>,
@@ -104,8 +117,10 @@ pub struct Gpu {
     last: u64,
     ended: u64,
     pub lost: bool,
-    /// The submission that the driver refuses, if any.
+    /// The submission that the driver refuses, if any: it loses the device, or lacks memory and goes on.
     pub refuses: Option<u64>,
+    /// The bytes that the driver gives in all.
+    pub capacity: u64,
 }
 
 /// What drawing `color` over `below` gives.
@@ -130,13 +145,17 @@ impl Gpu {
             ended: 0,
             lost: false,
             refuses: None,
+            capacity: u64::MAX,
         }
     }
 
-    pub fn create_block(&mut self, size: u64) -> u32 {
+    pub fn create_block(&mut self, size: u64) -> Result<u32, Failure> {
+        if self.blocks.values().sum::<u64>() + size > self.capacity {
+            return Err(Failure::Memory);
+        }
         self.blocks_made += 1;
         self.blocks.insert(self.blocks_made, size);
-        self.blocks_made
+        Ok(self.blocks_made)
     }
 
     pub fn free_block(&mut self, block: u32) {
@@ -166,6 +185,12 @@ impl Gpu {
             unseen: false,
         };
         (BufferName(insert(&mut self.buffers, buffer)), self.born)
+    }
+
+    /// The bytes of a buffer.
+    pub fn size(&self, name: BufferName) -> u64 {
+        let buffer = self.buffers[name.0].as_ref();
+        buffer.expect("the buffer exists").copied.len() as u64 * CELL
     }
 
     /// Destroys an object, and gives its memory back.
@@ -208,7 +233,8 @@ impl Gpu {
     ) -> Result<(), Lost> {
         assert_eq!(number, Number(self.last + 1), "numbers follow one another");
         if self.refuses == Some(number.0) {
-            self.lost = true;
+            self.lost |= self.random.once_in(2);
+            return Err(Lost);
         }
         if self.lost {
             return Err(Lost);
@@ -254,6 +280,12 @@ impl Gpu {
         for command in submission.commands {
             if let Command::Barrier { images, buffers } = command {
                 self.run_unordered(&mut unordered);
+                for (index, barrier) in images.iter().enumerate() {
+                    let again = images[..index]
+                        .iter()
+                        .any(|other| other.image == barrier.image);
+                    assert!(!again, "two barriers of {barrier:?} at once have no order");
+                }
                 for barrier in images {
                     self.image_barrier(barrier);
                 }
@@ -290,6 +322,7 @@ impl Gpu {
                     offset,
                     size,
                 }) => {
+                    assert!(size > 0, "a copy of nothing");
                     let cells = self.staged(from, start, size / CELL);
                     self.copy_into_buffer(to, offset, &cells);
                 }

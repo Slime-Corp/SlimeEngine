@@ -211,7 +211,8 @@ impl<M: Copy> Memory<M> {
     }
 
     /// Gives back the memory of an object, once it is destroyed; the block that it leaves empty is
-    /// returned, for the driver to free. One empty block is kept in each pool, so that an object made
+    /// returned, for the driver to free before another thread calls this, or it would hold one more
+    /// than its limit. One empty block is kept in each pool, so that an object made
     /// again and again does not ask the driver each time.
     pub(crate) fn free(&mut self, allocation: Allocation<M>) -> Option<M> {
         let pool = &mut self.pools[allocation.pool];

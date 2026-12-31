@@ -43,7 +43,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 - **While the owner's PC overheats** (it shut down so on 2026-12-30), the sessions build there on two cores at most, once they have read the processor's temperature, and take no figure of N5 nor N10: a chip that slows itself judges nothing.
 - **Names in captures** (RenderDoc) come with each object, from N5. **What the GPU did when it was lost,** by `VK_EXT_device_fault` and Direct3D 12's DRED, comes with N8 and N13, behind a switch.
 - **From N4 to N5.** `native` leaves its `#[cfg(test)]` with its first caller, and its `Submissions` takes the place of the lock of `queue.rs`. What it leaves to the backend: the retry when memory lacks, the barrier before the processor reads a copy, the image of a
-  window, Direct3D 12's ranges of descriptors and its state of a resolved image.
+  window, which comes back under a name already followed, Direct3D 12's ranges of descriptors and its state of a resolved image.
 - **The narrowest memory of known cards,** in Khronos's base (vulkan.gpuinfo.org, 2,941 reports on Windows and 3,005 on Linux, read on 2026-12-31): 4,096 blocks at once; a block of 1 GiB at most, and of 0.92 in one report; up to 64 KiB between a buffer and an image; offsets of buffers in multiples of 256.
 - **The faults of drivers that wgpu avoids** are read in its source at N5 and N11: each one that concerns us is copied with its origin and its test. A known one: NVIDIA fills the wrong bytes when a fill of over 4,096 starts off a multiple of 16.
 - **CI:** the engine's own way has jobs of its own; those of today are near their 20 minutes.

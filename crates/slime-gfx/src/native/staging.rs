@@ -14,6 +14,10 @@ pub(crate) struct Place<B> {
 /// Where a write starts in its chunk: a multiple that the processor copies to at its fastest.
 const ALIGNMENT: u64 = 16;
 
+/// How many submissions a chunk stays unused before it is destroyed: many times more than are on their
+/// way at once, so that a program which writes at each frame creates none.
+const KEPT: u64 = 64;
+
 /// A buffer that writes fill one after another.
 #[derive(Debug)]
 struct Chunk<B> {
@@ -23,14 +27,19 @@ struct Chunk<B> {
     used: u64,
     /// Whether a write waiting for its submission has bytes there.
     waiting: bool,
-    /// The last submission whose copies read it.
-    read_by: Option<Number>,
+    /// The last submission whose copies read it, or the last sent when it was made.
+    read_by: Number,
 }
 
 impl<B> Chunk<B> {
+    /// Where the next write starts.
+    fn end(&self) -> u64 {
+        self.used.next_multiple_of(ALIGNMENT)
+    }
+
     /// Whether no copy still to run reads it, the submissions up to `finished` having ended.
     fn is_over(&self, finished: Number) -> bool {
-        !self.waiting && self.read_by.is_none_or(|number| number <= finished)
+        !self.waiting && self.read_by <= finished
     }
 }
 
@@ -44,10 +53,8 @@ pub(crate) struct Staging<B> {
     current: Option<Chunk<B>>,
     /// Those filled, the first filled first.
     full: VecDeque<Chunk<B>>,
-    /// One to fill next, so that a program which writes at each frame creates none.
-    spare: Option<Chunk<B>>,
-    /// Those that two threads added at once, and that nothing used.
-    unused: Vec<B>,
+    /// Those that nothing uses.
+    free: Vec<Chunk<B>>,
 }
 
 impl<B: Copy> Staging<B> {
@@ -56,27 +63,34 @@ impl<B: Copy> Staging<B> {
             chunk,
             current: None,
             full: VecDeque::new(),
-            spare: None,
-            unused: Vec::new(),
+            free: Vec::new(),
         }
     }
 
-    /// The size of the chunk to [`add`](Self::add) when none has room for `size` bytes.
+    /// The size of the chunk to [`add`](Self::add) when none has room for `size` bytes. A power of two
+    /// for a large write, so that the next one, of about its size, finds it.
     pub(crate) fn chunk_for(&self, size: u64) -> u64 {
-        size.max(self.chunk)
+        if size <= self.chunk {
+            self.chunk
+        } else {
+            size.next_power_of_two()
+        }
     }
 
     /// Room for `size` bytes, which a write of the next submission fills, or `None` when a chunk is to
     /// be added.
     pub(crate) fn place(&mut self, size: u64) -> Option<Place<B>> {
-        let start = |chunk: &Chunk<B>| chunk.used.next_multiple_of(ALIGNMENT);
-        let fits = |chunk: &Chunk<B>| start(chunk) + size <= chunk.size;
+        let fits = |chunk: &Chunk<B>| chunk.end() + size <= chunk.size;
         if !self.current.as_ref().is_some_and(fits) {
-            let next = self.spare.take_if(|spare| fits(spare))?;
+            let free = self.free.iter().enumerate();
+            let (smallest, _) = free
+                .filter(|(_, chunk)| fits(chunk))
+                .min_by_key(|(_, chunk)| chunk.size)?;
+            let next = self.free.swap_remove(smallest);
             self.full.extend(self.current.replace(next));
         }
         let chunk = self.current.as_mut()?;
-        let offset = start(chunk);
+        let offset = chunk.end();
         chunk.used = offset + size;
         chunk.waiting = true;
         Some(Place {
@@ -85,17 +99,15 @@ impl<B: Copy> Staging<B> {
         })
     }
 
-    /// Adds a chunk of `size` bytes, to fill next.
-    pub(crate) fn add(&mut self, buffer: B, size: u64) {
-        let added = Chunk {
+    /// Adds a chunk of `size` bytes, made after the submission `last`.
+    pub(crate) fn add(&mut self, buffer: B, size: u64, last: Number) {
+        self.free.push(Chunk {
             buffer,
             size,
             used: 0,
             waiting: false,
-            read_by: None,
-        };
-        let unused = self.spare.replace(added);
-        self.unused.extend(unused.map(|chunk| chunk.buffer));
+            read_by: last,
+        });
     }
 
     /// Says that the writes waiting go with the submission `number`.
@@ -103,36 +115,30 @@ impl<B: Copy> Staging<B> {
         for chunk in self.full.iter_mut().chain(&mut self.current) {
             if chunk.waiting {
                 chunk.waiting = false;
-                chunk.read_by = Some(number);
+                chunk.read_by = number;
             }
         }
     }
 
-    /// Takes back what the submissions up to `finished` read, and gives the chunks to destroy: a
-    /// program that wrote much once does not keep them.
+    /// Takes back what the submissions up to `finished` read, and gives the chunks to destroy: those
+    /// that no write used for [`KEPT`] submissions.
     pub(crate) fn finished(&mut self, finished: Number) -> Vec<B> {
-        let mut surplus = std::mem::take(&mut self.unused);
-        while let Some(mut chunk) = self.full.pop_front_if(|chunk| chunk.is_over(finished)) {
-            chunk.used = 0;
-            if self.spare.is_none() && chunk.size == self.chunk {
-                self.spare = Some(chunk);
-            } else {
-                surplus.push(chunk.buffer);
-            }
+        let over = |chunk: &mut Chunk<B>| chunk.is_over(finished);
+        while let Some(chunk) = self.full.pop_front_if(over) {
+            self.free.push(Chunk { used: 0, ..chunk });
         }
-        if let Some(current) = self
-            .current
-            .as_mut()
-            .filter(|chunk| chunk.is_over(finished))
-        {
-            current.used = 0;
+        // The one being filled too, or a large one would stay for as long as small writes fill it.
+        if let Some(chunk) = self.current.take_if(over) {
+            self.free.push(Chunk { used: 0, ..chunk });
         }
-        surplus
+        let old = |chunk: &mut Chunk<B>| chunk.read_by.0 + KEPT < finished.0;
+        let old = self.free.extract_if(.., old);
+        old.map(|chunk| chunk.buffer).collect()
     }
 
     /// Every chunk, to destroy with the device.
     pub(crate) fn into_buffers(self) -> impl Iterator<Item = B> {
-        let chunks = self.full.into_iter().chain(self.current).chain(self.spare);
-        chunks.map(|chunk| chunk.buffer).chain(self.unused)
+        let chunks = self.full.into_iter().chain(self.current).chain(self.free);
+        chunks.map(|chunk| chunk.buffer)
     }
 }

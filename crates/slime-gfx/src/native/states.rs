@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
 
-/// What the GPU does with an image, or with buffers. Two uses of one access need the same of a driver:
-/// the same stages, the same layout.
+/// What the GPU does with an image, or with buffers. In Vulkan, two uses of one access need the same
+/// stages and the same layout; Direct3D 12 will part from the drawn images those that a pass resolves
+/// into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Access {
     /// A pass draws into it, as its color, its depth, or what it resolves into.
@@ -66,6 +67,11 @@ impl<I> Default for Recorded<I> {
 }
 
 impl<I: Copy + Eq> Recorded<I> {
+    /// The images used.
+    pub(crate) fn images(&self) -> impl Iterator<Item = I> {
+        self.0.iter().map(|(first, _)| first.image)
+    }
+
     /// Adds the uses of a pass or of a copy, and gives the barriers to record just before it. An
     /// image may be there several times, with one access.
     pub(crate) fn add(&mut self, uses: &[Use<I>]) -> Vec<Barrier<I>> {
@@ -115,8 +121,8 @@ impl<I: Copy + Debug + Eq + Hash> States<I> {
     ///
     /// If an image of this name is followed already.
     pub(crate) fn follow(&mut self, image: I) {
-        let known = self.0.insert(image, None);
-        assert!(known.is_none(), "{image:?} is created twice");
+        assert!(!self.0.contains_key(&image), "{image:?} is created twice");
+        self.0.insert(image, None);
     }
 
     /// Forgets `image`, about to be destroyed: its name may serve again.

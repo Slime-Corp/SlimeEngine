@@ -1,6 +1,6 @@
 //! What the CPU writes into buffers and textures: copies that wait for the next submission.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
 use super::Handles;
@@ -65,8 +65,8 @@ pub(crate) struct Writes<H: Handles> {
     textures: Vec<H::Image>,
     /// Whether they write a buffer.
     buffers: bool,
-    /// The bytes written in each buffer since the last barrier.
-    unordered: HashMap<H::Buffer, Vec<Range<u64>>>,
+    /// The bytes written in each buffer since the last barrier: the start of each range, and its end.
+    unordered: HashMap<H::Buffer, BTreeMap<u64, u64>>,
 }
 
 impl<H: Handles> Default for Writes<H> {
@@ -97,6 +97,7 @@ impl<H: Handles> Writes<H> {
             Copied::Range {
                 to, offset, size, ..
             } => {
+                debug_assert!(size > 0, "Vulkan refuses a copy of nothing");
                 self.buffers = true;
                 self.order(to, offset..offset + size);
             }
@@ -115,23 +116,29 @@ impl<H: Handles> Writes<H> {
     /// Adds a barrier if something since the last one wrote a byte of `range` of `buffer`.
     fn order(&mut self, buffer: H::Buffer, range: Range<u64>) {
         let written = self.unordered.entry(buffer).or_default();
-        if written
-            .iter()
-            .any(|written| written.start < range.end && range.start < written.end)
-        {
-            self.copies.push(Command::Barrier {
-                images: Vec::new(),
-                buffers: Some((Access::CopiedInto, Access::CopiedInto)),
-            });
-            self.unordered.clear();
-            self.unordered.insert(buffer, vec![range]);
-            return;
+        // The ranges are apart: of those that start before its end, the last reaches the furthest.
+        let before = written.range_mut(..range.end).next_back();
+        match before {
+            Some((_, end)) if *end > range.start => {
+                self.copies.push(Command::Barrier {
+                    images: Vec::new(),
+                    buffers: Some((Access::CopiedInto, Access::CopiedInto)),
+                });
+                self.unordered.clear();
+                let written = BTreeMap::from([(range.start, range.end)]);
+                self.unordered.insert(buffer, written);
+            }
+            // One write after another, as a mesh's into a shared buffer, stay one range.
+            Some((_, end)) if *end == range.start => *end = range.end,
+            _ => {
+                written.insert(range.start, range.end);
+            }
         }
-        // One write after another, as a mesh's into a shared buffer, stay one range.
-        match written.last_mut() {
-            Some(last) if last.end == range.start => last.end = range.end,
-            _ => written.push(range),
-        }
+    }
+
+    /// Whether they write the texture `image`.
+    pub(crate) fn writes_texture(&self, image: H::Image) -> bool {
+        self.textures.contains(&image)
     }
 
     /// Records, for the next submission, the writes, then what the images of its recording need,

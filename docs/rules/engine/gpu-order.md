@@ -8,20 +8,21 @@ A *barrier* tells the GPU to end some work before other work starts; a *fence*, 
 
 ## Not built yet
 
-wgpu does all this until the backends draw. The code is written, but for the descriptors and the filling with zeros, and tested by `crates/slime-gfx/src/native/tests.rs`; it is compiled for its tests alone until [N5](../../plan/n.md#the-steps) calls it.
+wgpu does all this until the backends draw. The code is written, but for the descriptors, the filling with zeros and what follows a lack of memory, and tested by `crates/slime-gfx/src/native/tests.rs`; it is compiled for its tests alone until [N5](../../plan/n.md#the-steps) calls it.
 
 ### Order and lifetimes
 
 - **The one lock of submissions,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back), covers besides the state of each image resolved and the submission's number taken: states must be resolved in the order of the submissions.
-  A second lock, taken for a few instants under it or alone, guards the states, the writes and the drops: a load never waits for a window's image to be shown.
+  A second lock, taken for a few instants under it or alone, guards the states, the writes and the drops: who writes or drops does not wait for a window's image to be shown, but to submit what waited too long (below).
 - **Each recording keeps its own first and last uses;** at the submission, a short list of barriers goes before it. No caller writes a barrier.
 - **A write takes its place among the submissions,** under that second lock, and goes with the next one. The memory that carries it is free once that submission's number has passed, never by counting frames: loads and programs without a window have none.
-  Past 16 MiB, the writes that wait are submitted by themselves.
+  Past 16 MiB, written or dropped since the first of them, the writes that wait are submitted by themselves: they hold what is dropped after them.
+  The memory that carried them is destroyed once 64 submissions did without it.
 - **No pass declares a buffer or a texture:** only writes change them, each between two barriers of its own. An image is followed whole, never by level.
 - **A write to a buffer in use waits for what reads it:** a barrier before the copy and one after. A copy of the buffer for each frame on its way replaces the first where it is measured faster.
 - **A dropped object lives until every recording open at that moment, and every submission sent, has ended.** Nothing is counted at each draw.
 - **A wait reads the fence, then asks whether the device is lost:** the fence of a removed Direct3D 12 device reads as the highest number, so that all would seem finished.
-- **A submission that the driver refuses, for any reason, loses the device:** its number would never come. What a lost device held is given back to destroy under the lock of submissions, once a wait for all its work has returned: no other thread is then sending it.
+- **A submission that the driver refuses, for any reason, loses the device,** even if the driver says that it works: its number would never come. Nothing dropped is given back until the loss is declared. What a lost device held is given back to destroy under the lock of submissions, once a wait for all its work has returned: no other thread is then sending it.
 
 ### Memory and bindings
 

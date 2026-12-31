@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, mpsc};
 use std::time::Duration;
 
-use self::simulated::{BufferName, CELL, Gpu, ImageName, Object, Pass, ROWS, Simulated};
+use self::simulated::{BufferName, CELL, Failure, Gpu, ImageName, Object, Pass, ROWS, Simulated};
 use super::memory::{Allocation, Kind, Limits, Memory, Refused, Request};
 use super::states::{Access, Barrier, Recorded, States, Use};
 use super::submissions::{Lost, Next, Number, Recording, Released, Sizes, Submissions, ended};
@@ -52,6 +52,16 @@ impl Random {
 const VIDEO: u32 = 0;
 const WRITTEN: u32 = 1;
 
+/// The bytes of an image.
+const IMAGE: u64 = ROWS as u64 * CELL;
+
+/// Whether what a thread does may submit, as it may not while the driver receives a submission of its.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MaySubmit {
+    Yes,
+    No,
+}
+
 /// What the threads share. A lock of `memory` is taken before one of `gpu`, and neither around a call
 /// of `submissions`, which takes that of `gpu` within its own.
 struct Shared {
@@ -82,48 +92,90 @@ impl Shared {
             targets: Mutex::default(),
         };
         for _ in 0..2 {
-            let target = shared.create_target();
+            let target = shared.create_target().expect("the GPU has memory for two");
             lock(&shared.targets).push(target);
         }
         shared
     }
 
-    fn allocate(&self, size: u64, kind: Kind, memory_type: u32) -> Allocation<u32> {
-        self.collect();
+    /// Finds memory as a backend does: when it lacks, and if it may submit, what waits is submitted, the
+    /// GPU waited for, and what nothing uses any more given back, before one more try.
+    fn allocate(&self, request: Request, may: MaySubmit) -> Result<Allocation<u32>, Failure> {
+        let attempt = || {
+            let create = |size| lock(&self.gpu).create_block(size);
+            lock(&self.memory).allocate(request, create)
+        };
+        if may == MaySubmit::Yes {
+            self.collect();
+            if let Ok(memory) = attempt() {
+                return Ok(memory);
+            }
+            let _ = self.submit(self.submissions.record(), Vec::new());
+            self.run_all();
+            self.collect();
+            let mut memory = lock(&self.memory);
+            for block in memory.take_empty() {
+                lock(&self.gpu).free_block(block);
+            }
+        }
+        attempt().map_err(|_| Failure::Memory)
+    }
+
+    fn run_all(&self) {
+        while lock(&self.gpu).late() > 0 {
+            lock(&self.gpu).run_one();
+        }
+    }
+
+    fn create_buffer(
+        &self,
+        size: u64,
+        memory_type: u32,
+        may: MaySubmit,
+    ) -> Result<(BufferName, u64, Allocation<u32>), Failure> {
         let request = Request {
             size,
             // The widest that known cards ask.
-            alignment: if kind == Kind::Buffer { 256 } else { 65_536 },
-            kind,
+            alignment: 256,
+            kind: Kind::Buffer,
             memory_type,
         };
-        let create = |size| Ok::<u32, Lost>(lock(&self.gpu).create_block(size));
-        let allocated = lock(&self.memory).allocate(request, create);
-        allocated.expect("the simulated GPU has memory")
-    }
-
-    fn create_buffer(&self, size: u64, memory_type: u32) -> (BufferName, u64, Allocation<u32>) {
-        let memory = self.allocate(size, Kind::Buffer, memory_type);
+        let memory = self.allocate(request, may)?;
         let (name, born) = lock(&self.gpu).create_buffer(&memory, size);
-        (name, born, memory)
+        Ok((name, born, memory))
     }
 
-    fn create_image(&self, kind: Kind) -> (ImageName, u64, Allocation<u32>) {
-        let memory = self.allocate(ROWS as u64 * CELL, kind, VIDEO);
+    fn create_image(&self, kind: Kind) -> Result<(ImageName, u64, Allocation<u32>), Failure> {
+        let memory = self.allocate(request(IMAGE, 65_536, kind), MaySubmit::Yes)?;
         let (name, born) = lock(&self.gpu).create_image(&memory);
         self.submissions.follow(name);
-        (name, born, memory)
+        Ok((name, born, memory))
     }
 
-    fn create_target(&self) -> Target {
-        let (name, born, memory) = self.create_image(Kind::Target);
-        Target { name, born, memory }
+    fn create_target(&self) -> Result<Target, Failure> {
+        let (name, born, memory) = self.create_image(Kind::Target)?;
+        Ok(Target { name, born, memory })
+    }
+
+    fn drop_image(&self, name: ImageName, memory: Allocation<u32>) {
+        let object = Object::Image(name, memory);
+        self.submissions.drop_later(object, IMAGE, Some(name));
+    }
+
+    fn drop_buffer(&self, name: BufferName, memory: Allocation<u32>, size: u64) {
+        let object = Object::Buffer(name, memory);
+        self.submissions.drop_later(object, size, None);
     }
 
     /// Writes `cells` into `to` from byte `offset`, as a small write.
-    fn write_bytes(&self, to: BufferName, offset: u64, cells: &[u64]) -> Result<Next, Lost> {
+    fn write_bytes(
+        &self,
+        (to, offset): (BufferName, u64),
+        cells: &[u64],
+        may: MaySubmit,
+    ) -> Result<Next, Failure> {
         let create = |size| {
-            let (chunk, _, memory) = self.create_buffer(size, WRITTEN);
+            let (chunk, _, memory) = self.create_buffer(size, WRITTEN, may)?;
             lock(&self.gpu).chunks.insert(chunk, memory);
             Ok(chunk)
         };
@@ -134,8 +186,8 @@ impl Shared {
     }
 
     /// Submits the writes waiting, if they are many.
-    fn follow_up(&self, next: Result<Next, Lost>) {
-        if next == Ok(Next::Submit) {
+    fn follow_up(&self, next: Next) {
+        if next == Next::Submit {
             let _ = self.submit(self.submissions.record(), Vec::new());
         }
     }
@@ -148,18 +200,14 @@ impl Shared {
         recording.submit(|number, commands| lock(&self.gpu).submit(number, commands, passes))
     }
 
-    /// Destroys what the GPU no longer uses.
+    /// Destroys what the GPU no longer uses, once the device is given up if it is lost.
     fn collect(&self) {
-        let last = ended(|| lock(&self.gpu).fence(), || lock(&self.gpu).lost);
-        self.destroy(match last {
-            Ok(last) => self.submissions.collect(last),
-            Err(Lost) => self.submissions.lose(|| {
-                let mut gpu = lock(&self.gpu);
-                while gpu.late() > 0 {
-                    gpu.run_one();
-                }
-            }),
-        });
+        let released = ended(|| lock(&self.gpu).fence(), || lock(&self.gpu).lost)
+            .and_then(|last| self.submissions.collect(last))
+            .unwrap_or_else(|Lost| self.submissions.lose(|| self.run_all()));
+        let next = released.next;
+        self.destroy(released);
+        self.follow_up(next);
     }
 
     fn destroy(&self, released: Released<Simulated>) {
@@ -186,19 +234,18 @@ impl Shared {
     /// Ends the run: checks that nothing dropped is kept, then that nothing at all is left.
     fn end(self) {
         for target in lock(&self.targets).drain(..) {
-            let object = Object::Image(target.name, target.memory);
-            self.submissions.drop_later(object, Some(target.name));
+            self.drop_image(target.name, target.memory);
         }
-        // The writes waiting hold what they name.
-        let _ = self.submit(self.submissions.record(), Vec::new());
-        while lock(&self.gpu).late() > 0 {
-            lock(&self.gpu).run_one();
+        // The first takes the writes waiting, which hold what they name; the others, the time after
+        // which a chunk that nothing uses goes.
+        let mut sent = Ok(Number(0));
+        for _ in 0..70 {
+            sent = self.submit(self.submissions.record(), Vec::new());
+            self.run_all();
         }
-        self.collect();
-        // After a loss, what the writes held is given by the call that follows.
         self.collect();
         let chunks = lock(&self.gpu).chunks.len();
-        assert!(chunks <= 2, "{chunks} chunks are kept");
+        assert!(sent.is_err() || chunks == 0, "{chunks} chunks are kept");
         assert_eq!(lock(&self.gpu).alive(), (0, chunks), "kept once dropped");
 
         let Self {
@@ -267,8 +314,9 @@ impl<'a> Worker<'a> {
     fn step(&mut self) {
         match self.random.below(16) {
             0 | 1 => self.create(),
-            2 | 3 => self.write_buffer(),
+            2 | 3 => self.write_buffer(MaySubmit::Yes),
             4 => self.write_texture(),
+            5 if self.random.once_in(4) => self.replace_shared_target(),
             5 => self.drop_something(),
             6..=9 => self.pass(),
             10 | 11 => self.submit(),
@@ -283,29 +331,36 @@ impl<'a> Worker<'a> {
         (0..count).map(|_| self.random.next()).collect()
     }
 
+    /// Creates something. When memory lacks, nothing is there.
     fn create(&mut self) {
-        match self.random.below(3) {
+        let _ = match self.random.below(3) {
             0 => self.create_buffer(),
             1 => self.create_texture(),
-            _ => self.targets.push(self.shared.create_target()),
-        }
+            _ => (self.shared.create_target()).map(|target| self.targets.push(target)),
+        };
     }
 
     /// A buffer, given with what it holds, or of zeros.
-    fn create_buffer(&mut self) {
+    fn create_buffer(&mut self) -> Result<(), Failure> {
         let count = [1, 4, 40][self.random.below(3)];
         let size = count as u64 * CELL;
-        let (name, born, memory) = self.shared.create_buffer(size, VIDEO);
+        let (name, born, memory) = self.shared.create_buffer(size, VIDEO, MaySubmit::Yes)?;
         let (cells, next) = if self.random.once_in(2) {
-            let blanks = [Blank::Buffer(name)];
-            let next = self.shared.submissions.write(size, blanks, []);
-            (vec![0; count], next)
+            let blanks = vec![Blank::Buffer(name)];
+            let next = self.shared.submissions.write(size, blanks, Vec::new());
+            (vec![0; count], next.map_err(Failure::from))
         } else {
             let cells = self.cells(count);
-            let next = self.shared.write_bytes(name, 0, &cells);
+            let next = self.shared.write_bytes((name, 0), &cells, MaySubmit::Yes);
             (cells, next)
         };
-        self.shared.follow_up(next);
+        match next {
+            Ok(next) => self.shared.follow_up(next),
+            Err(failure) => {
+                self.shared.drop_buffer(name, memory, size);
+                return Err(failure);
+            }
+        }
         self.held.insert(born, cells);
         self.buffers.push(Owned {
             name,
@@ -313,11 +368,12 @@ impl<'a> Worker<'a> {
             memory,
             rows: 0,
         });
+        Ok(())
     }
 
     /// A texture whose rows come at once, or later in bands, zeros until then.
-    fn create_texture(&mut self) {
-        let (name, born, memory) = self.shared.create_image(Kind::Texture);
+    fn create_texture(&mut self) -> Result<(), Failure> {
+        let (name, born, memory) = self.shared.create_image(Kind::Texture)?;
         self.held.insert(born, vec![0; ROWS]);
         let mut texture = Owned {
             name,
@@ -325,23 +381,26 @@ impl<'a> Worker<'a> {
             memory,
             rows: 0,
         };
-        if self.random.once_in(2) {
-            self.write_rows(&mut texture, ROWS);
+        let written = if self.random.once_in(2) {
+            self.write_rows(&mut texture, ROWS)
         } else {
-            let blanks = [Blank::Texture(name)];
-            let next = self
-                .shared
-                .submissions
-                .write(ROWS as u64 * CELL, blanks, []);
-            self.shared.follow_up(next);
+            let blanks = vec![Blank::Texture(name)];
+            let next = self.shared.submissions.write(IMAGE, blanks, Vec::new());
+            next.map(|next| self.shared.follow_up(next))
+                .map_err(Failure::from)
+        };
+        if written.is_err() {
+            self.shared.drop_image(name, texture.memory);
+            return written;
         }
         self.textures.push(texture);
+        Ok(())
     }
 
     /// Writes the next `rows` of a texture, in one band or two, from a buffer dropped at once.
-    fn write_rows(&mut self, texture: &mut Owned<ImageName>, rows: usize) {
+    fn write_rows(&mut self, texture: &mut Owned<ImageName>, rows: usize) -> Result<(), Failure> {
         let size = rows as u64 * CELL;
-        let (from, _, memory) = self.shared.create_buffer(size, WRITTEN);
+        let (from, _, memory) = self.shared.create_buffer(size, WRITTEN, MaySubmit::Yes)?;
         let cells = self.cells(rows);
         lock(&self.shared.gpu).fill(from, 0, &cells);
         let band = |first: usize, rows: usize| Copied::Band {
@@ -361,13 +420,13 @@ impl<'a> Worker<'a> {
             1 => vec![band(0, 1)],
             _ => vec![band(0, 1), band(1, rows - 1)],
         };
-        let next = self.shared.submissions.write(size, [], bands);
-        let object = Object::Buffer(from, memory);
-        self.shared.submissions.drop_later(object, None);
-        self.shared.follow_up(next);
+        let next = self.shared.submissions.write(size, Vec::new(), bands);
+        self.shared.drop_buffer(from, memory, size);
+        self.shared.follow_up(next?);
         let held = self.held.get_mut(&texture.born).expect("held since made");
         held[texture.rows..texture.rows + rows].copy_from_slice(&cells);
         texture.rows += rows;
+        Ok(())
     }
 
     fn write_texture(&mut self) {
@@ -377,12 +436,13 @@ impl<'a> Worker<'a> {
         };
         let mut texture = self.textures.swap_remove(index);
         let rows = 1 + self.random.below(ROWS - texture.rows);
-        self.write_rows(&mut texture, rows);
+        // Without memory, its rows stay as they were.
+        let _ = self.write_rows(&mut texture, rows);
         self.textures.push(texture);
     }
 
     /// Writes a part of a buffer, sometimes several that overlap.
-    fn write_buffer(&mut self) {
+    fn write_buffer(&mut self, may: MaySubmit) {
         if self.buffers.is_empty() {
             return;
         }
@@ -393,43 +453,47 @@ impl<'a> Worker<'a> {
             let first = self.random.below(count);
             let cells = self.random.below(count - first) + 1;
             let cells = self.cells(cells);
-            let next = self.shared.write_bytes(name, first as u64 * CELL, &cells);
+            let at = (name, first as u64 * CELL);
+            let Ok(next) = self.shared.write_bytes(at, &cells, may) else {
+                return;
+            };
             self.held.get_mut(&born).expect("held since made")[first..first + cells.len()]
                 .copy_from_slice(&cells);
-            self.shared.follow_up(next);
+            if may == MaySubmit::Yes {
+                self.shared.follow_up(next);
+            }
         }
     }
 
     /// Drops one of its objects, which the recording open may use.
     fn drop_something(&mut self) {
-        let submissions = &self.shared.submissions;
-        match self.random.below(4) {
+        match self.random.below(3) {
             0 => {
                 if let Some(buffer) = self.random.take(&mut self.buffers) {
-                    submissions.drop_later(Object::Buffer(buffer.name, buffer.memory), None);
+                    let size = self.held[&buffer.born].len() as u64 * CELL;
+                    self.shared.drop_buffer(buffer.name, buffer.memory, size);
                 }
             }
             1 => {
                 if let Some(texture) = self.random.take(&mut self.textures) {
-                    let object = Object::Image(texture.name, texture.memory);
-                    submissions.drop_later(object, Some(texture.name));
-                }
-            }
-            2 => {
-                if let Some(target) = self.random.take(&mut self.targets) {
-                    let object = Object::Image(target.name, target.memory);
-                    submissions.drop_later(object, Some(target.name));
+                    self.shared.drop_image(texture.name, texture.memory);
                 }
             }
             _ => {
-                // One that the other workers use too.
-                let new = self.shared.create_target();
-                let mut targets = lock(&self.shared.targets);
-                let old = self.random.take(&mut targets).expect("two are there");
-                targets.push(new);
-                let object = Object::Image(old.name, old.memory);
-                submissions.drop_later(object, Some(old.name));
+                if let Some(target) = self.random.take(&mut self.targets) {
+                    self.shared.drop_image(target.name, target.memory);
+                }
             }
+        }
+    }
+
+    /// Replaces a target that the other workers use too.
+    fn replace_shared_target(&mut self) {
+        if let Ok(new) = self.shared.create_target() {
+            let mut targets = lock(&self.shared.targets);
+            let old = self.random.take(&mut targets).expect("two are there");
+            targets.push(new);
+            self.shared.drop_image(old.name, old.memory);
         }
     }
 
@@ -514,7 +578,7 @@ impl<'a> Worker<'a> {
         let sent = recording.submit(|number, commands| {
             // As another thread may, while the driver takes its time.
             if self.random.once_in(3) {
-                self.write_buffer_only();
+                self.write_buffer(MaySubmit::No);
                 self.drop_something();
             }
             lock(&shared.gpu).submit(number, commands, passes)
@@ -522,17 +586,6 @@ impl<'a> Worker<'a> {
         if let Ok(number) = sent {
             assert!(self.last.is_none_or(|last| last < number));
             self.last = Some(number);
-        }
-    }
-
-    /// Writes a buffer without submitting what waits: another submission is under way.
-    fn write_buffer_only(&mut self) {
-        if let Some(buffer) = self.buffers.last() {
-            let count = self.held[&buffer.born].len();
-            let (name, born) = (buffer.name, buffer.born);
-            let cells = self.cells(count);
-            let _ = self.shared.write_bytes(name, 0, &cells);
-            self.held.insert(born, cells);
         }
     }
 
@@ -586,10 +639,20 @@ const NARROW: Sizes = Sizes {
     waiting: 512,
 };
 
-/// The memory of the narrowest known card: 4,096 blocks of 1 GiB at most (vulkan.gpuinfo.org, read on
-/// 2026-12-31).
+/// The narrowest limits of known cards: 4,096 blocks, of 983,236,096 bytes at most (vulkan.gpuinfo.org,
+/// read on 2026-12-31).
 fn narrowest() -> Limits {
-    Limits::of_device(1 << 30, 4096)
+    Limits::of_device(983_236_096, 4096)
+}
+
+/// So little memory that it lacks again and again.
+fn scarce() -> Limits {
+    Limits {
+        largest_allocation: 1 << 18,
+        allocations: 24,
+        smallest_block: 1 << 16,
+        largest_block: 1 << 18,
+    }
 }
 
 /// Runs `test` with each seed, and names the one that fails.
@@ -617,6 +680,19 @@ fn threads_in_any_order_break_no_rule_with_the_engines_sizes() {
     });
 }
 
+/// The blocks run out, or the bytes: what was dropped comes back in time, and a creation that fails
+/// leaves nothing.
+#[test]
+fn threads_short_of_memory_break_no_rule() {
+    with_seeds(100, |seed| {
+        let shared = Shared::new(seed, scarce(), NARROW);
+        if seed % 2 == 0 {
+            lock(&shared.gpu).capacity = 1 << 20;
+        }
+        run_in_turn(shared, seed, 400);
+    });
+}
+
 /// The driver refuses a submission: all that follows is refused, and nothing is kept nor destroyed too
 /// soon.
 #[test]
@@ -631,7 +707,8 @@ fn a_device_lost_at_any_submission_leaves_nothing() {
 #[test]
 fn threads_of_the_system_break_no_rule() {
     with_seeds(30, |seed| {
-        let shared = Shared::new(seed, narrowest(), NARROW);
+        let limits = if seed % 2 == 0 { narrowest() } else { scarce() };
+        let shared = Shared::new(seed, limits, NARROW);
         if seed % 3 == 0 {
             lock(&shared.gpu).refuses = Some(20 + seed);
         }
@@ -727,7 +804,8 @@ fn a_device_removed_ends_nothing() {
     let sent = shared.submit(shared.submissions.record(), Vec::new());
     let number = sent.expect("the device works");
     assert_eq!(shared.submissions.has_ended(number), Ok(false));
-    shared.destroy(shared.submissions.collect(Number(u64::MAX)));
+    let given = shared.submissions.collect(Number(u64::MAX));
+    assert_eq!(given.err(), Some(Lost));
     assert_eq!(shared.submissions.has_ended(number), Err(Lost));
     let refused = shared.submissions.record().submit(|_, _| panic!("sent"));
     assert_eq!(refused, Err(Lost));
@@ -750,10 +828,9 @@ fn a_panic_of_the_driver_s_call_loses_the_device() {
 #[test]
 fn a_panic_as_the_states_are_resolved_loses_the_device() {
     let shared = Shared::new(0, narrowest(), NARROW);
-    let target = shared.create_target();
-    let (name, memory) = (target.name, target.memory);
-    let object = Object::Image(name, memory);
-    shared.submissions.drop_later(object, Some(name));
+    let target = shared.create_target().expect("there is memory");
+    let name = target.name;
+    shared.drop_image(name, target.memory);
     shared.collect();
     let mut recording = shared.submissions.record();
     recording.uses(&[used(name, Access::Read)]);
@@ -792,8 +869,9 @@ fn an_older_progress_does_not_undo_a_later_one() {
         let sent = shared.submit(shared.submissions.record(), Vec::new());
         assert!(sent.is_ok());
     }
-    shared.destroy(shared.submissions.collect(Number(2)));
-    shared.destroy(shared.submissions.collect(Number(1)));
+    for ended in [2, 1] {
+        assert!(shared.submissions.collect(Number(ended)).is_ok());
+    }
     assert_eq!(shared.submissions.has_ended(Number(2)), Ok(true));
 }
 
@@ -802,25 +880,122 @@ fn an_older_progress_does_not_undo_a_later_one() {
 fn many_writes_ask_to_be_submitted() {
     let submissions = Submissions::<Simulated>::new(NARROW);
     for _ in 0..2 {
-        assert_eq!(
-            submissions.write(NARROW.waiting - 1, [], []),
-            Ok(Next::Wait)
-        );
-        assert_eq!(submissions.write(1, [], []), Ok(Next::Submit));
+        let write = |size| submissions.write(size, Vec::new(), Vec::new());
+        assert_eq!(write(NARROW.waiting - 1), Ok(Next::Wait));
+        assert_eq!(write(1), Ok(Next::Submit));
         assert!(submissions.record().submit(|_, _| Ok(())).is_ok());
     }
+}
+
+/// The drop of an object waits for the recordings open then, not for those begun since.
+#[test]
+fn a_dropped_object_does_not_wait_for_later_recordings() {
+    let shared = Shared::new(0, narrowest(), NARROW);
+    let target = shared.create_target().expect("there is memory");
+    let first = shared.submissions.record();
+    shared.drop_image(target.name, target.memory);
+    let _second = shared.submissions.record();
+    let given = |shared: &Shared| {
+        let released = shared.submissions.collect(Number(0));
+        released.expect("the device works").objects.len()
+    };
+    assert_eq!(given(&shared), 0);
+    drop(first);
+    assert_eq!(given(&shared), 1);
+}
+
+/// A small write that waits, as of a program whose window is hidden, holds all that is dropped after
+/// it.
+#[test]
+fn a_waiting_write_does_not_hold_what_is_dropped_without_bound() {
+    let shared = Shared::new(0, narrowest(), NARROW);
+    let created = shared.create_buffer(CELL, VIDEO, MaySubmit::Yes);
+    let (name, _, memory) = created.expect("there is memory");
+    let written = shared.write_bytes((name, 0), &[7], MaySubmit::Yes);
+    assert_eq!(written, Ok(Next::Wait));
+    let mut most = 0;
+    for _ in 0..500 {
+        let target = shared.create_target().expect("there is memory");
+        shared.drop_image(target.name, target.memory);
+        lock(&shared.gpu).run_one();
+        most = most.max(lock(&shared.gpu).alive().0);
+    }
+    assert!(most as u64 <= 2 * NARROW.waiting / IMAGE, "{most} images");
+    shared.drop_buffer(name, memory, CELL);
+    shared.end();
+}
+
+/// Writes of `sizes` cells at each frame, the GPU two frames late: gives the chunks made in all, and
+/// the bytes that they hold, after each frame.
+fn chunks_of_frames(frames: usize, sizes: impl Fn(usize) -> Vec<usize>) -> Vec<(usize, u64)> {
+    let shared = Shared::new(0, narrowest(), NARROW);
+    let created = shared.create_buffer(4096 * CELL, VIDEO, MaySubmit::Yes);
+    let (name, _, memory) = created.expect("there is memory");
+    let made = std::cell::Cell::new(0);
+    let mut after = Vec::new();
+    for frame in 0..frames {
+        for cells in sizes(frame) {
+            let create = |size| {
+                made.set(made.get() + 1);
+                let (chunk, _, memory) = shared.create_buffer(size, WRITTEN, MaySubmit::No)?;
+                lock(&shared.gpu).chunks.insert(chunk, memory);
+                Ok::<_, Failure>(chunk)
+            };
+            let write = (name, 0, cells as u64 * CELL);
+            let written = shared.submissions.write_bytes(write, create, |place| {
+                lock(&shared.gpu).fill(place.buffer, place.offset, &vec![1; cells]);
+            });
+            assert!(written.is_ok());
+        }
+        let sent = shared.submit(shared.submissions.record(), Vec::new());
+        assert!(sent.is_ok());
+        if lock(&shared.gpu).late() > 2 {
+            lock(&shared.gpu).run_one();
+        }
+        shared.collect();
+        let gpu = lock(&shared.gpu);
+        after.push((
+            made.get(),
+            gpu.chunks.keys().map(|&chunk| gpu.size(chunk)).sum(),
+        ));
+    }
+    shared.drop_buffer(name, memory, 0);
+    shared.end();
+    after
+}
+
+#[test]
+fn a_program_that_writes_at_each_frame_makes_no_chunk_after_the_first_frames() {
+    // Of 32 cells a chunk: less than one, more than one, several, and one write that grows a little.
+    let programs: [fn(usize) -> Vec<usize>; 4] = [
+        |_| vec![16],
+        |_| vec![48],
+        |_| vec![28, 28, 28, 28],
+        |frame| vec![40 + frame % 20],
+    ];
+    for sizes in programs {
+        let after = chunks_of_frames(200, sizes);
+        assert_eq!(after[10].0, after[199].0, "made late");
+    }
+}
+
+#[test]
+fn a_large_write_done_once_is_not_kept() {
+    let after = chunks_of_frames(200, |frame| vec![if frame == 5 { 4096 } else { 4 }]);
+    assert!(after[6].1 >= 4096 * CELL, "it takes a chunk of its size");
+    assert!(after[199].1 <= 4 * NARROW.chunk, "{} bytes", after[199].1);
 }
 
 /// A chunk that cannot be made is told, and leaves nothing behind.
 #[test]
 fn a_write_without_memory_writes_nothing() {
     let shared = Shared::new(0, narrowest(), NARROW);
-    let (name, _, memory) = shared.create_buffer(CELL, VIDEO);
+    let created = shared.create_buffer(CELL, VIDEO, MaySubmit::Yes);
+    let (name, _, memory) = created.expect("there is memory");
     let refuse = |_| Err::<BufferName, Lost>(Lost);
     let written = (shared.submissions).write_bytes((name, 0, CELL), refuse, |_| panic!("filled"));
     assert_eq!(written, Err(Lost));
-    let object = Object::Buffer(name, memory);
-    shared.submissions.drop_later(object, None);
+    shared.drop_buffer(name, memory, CELL);
     shared.end();
 }
 
@@ -990,6 +1165,7 @@ fn a_smaller_block_is_asked_when_memory_lacks_for_a_large_one() {
     }
     assert_eq!(refused, Some(Refused::Driver(4 << 20)));
     assert_eq!(asked, [32_u64, 16, 8, 4]);
-    let too_large = memory.allocate(request((1 << 30) + 1, 1, Kind::Buffer), |_| Ok::<_, ()>(()));
+    let size = narrowest().largest_allocation + 1;
+    let too_large = memory.allocate(request(size, 1, Kind::Buffer), |_| Ok::<_, ()>(()));
     assert_eq!(too_large.err(), Some(Refused::TooLarge));
 }
