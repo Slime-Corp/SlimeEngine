@@ -73,7 +73,7 @@ A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box
 1. `near.rs`: which parts of unlike bodies are near each other. A part has a *range*, larger than itself, and is looked for again only once it leaves it;
    `bounds.rs` holds the tree of boxes that this asks.
 2. Where two shapes touch, each point found again from one step to the next: up to four between two boxes, `collide.rs`; one for a ball, two for a capsule, `round.rs`.
-   Those of two bodies that touch by the same two flat faces are then joined in one contact, `joined.rs`: a crate cut in eight lies as a crate.
+   Those of two bodies that touch by the same two flat faces are then joined in one contact, or in two where four points do not hold them, `joined.rs`: a crate cut in eight lies as a crate.
 3. `colours.rs`: which contacts share no body, eight of which, with as many points, are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
 4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once, and holds from sliding, from turning and, if it is round, from rolling.
 5. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.

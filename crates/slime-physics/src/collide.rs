@@ -591,6 +591,38 @@ mod tests {
     }
 
     #[test]
+    fn a_ninth_point_that_bears_takes_the_place_of_its_neighbour() {
+        let ring = |count: u8| {
+            (0..count).map(move |place| {
+                let turn = std::f32::consts::TAU * f32::from(place) / f32::from(count);
+                Point {
+                    at: Quat::from_rotation_y(turn) * Vec3::X,
+                    gap: 0.0,
+                }
+            })
+        };
+        let hold = |points: &[Point], before: &[usize]| {
+            let before: Vec<Vec3> = before.iter().map(|&rank| points[rank].at).collect();
+            let mut kept = Vec::new();
+            holding_several(points, &before, Vec3::Y, &Mat3::IDENTITY, &mut kept);
+            kept.sort_unstable();
+            kept
+        };
+        let mut points: Vec<Point> = ring(9).collect();
+        // Nothing sinks: those of before are kept, and no other.
+        assert_eq!(hold(&points, &[0, 2, 4, 6]), [0, 2, 4, 6]);
+        points[7].gap = -0.01;
+        assert_eq!(hold(&points, &[0, 2, 4, 6]), [0, 2, 4, 6, 7]);
+        // It is a little nearer to the last than to the one before it.
+        let towards_last = points[8].at * 0.01;
+        points[7].at += towards_last;
+        assert_eq!(
+            hold(&points, &[0, 1, 2, 3, 4, 5, 6, 8]),
+            [0, 1, 2, 3, 4, 5, 6, 7]
+        );
+    }
+
+    #[test]
     fn two_faces_touch_at_the_corners_of_what_they_share() {
         let (first, second) = (turned(CUBE, Vec3::ZERO), turned(CUBE, Vec3::ZERO));
         let manifold = touching(&first, &second, Vec3::new(0.25, 1.01, -0.5), 0.02);

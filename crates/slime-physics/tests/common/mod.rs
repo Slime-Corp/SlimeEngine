@@ -290,6 +290,25 @@ pub fn cradle() -> Vec<Part> {
     ]
 }
 
+/// A table on a ring of so many legs, with a load near the side between two of them: more than four points may have to bear it.
+pub fn loaded_table(legs: usize, ring: f32, turn: f32) -> Vec<Part> {
+    use std::f32::consts::{PI, TAU};
+    // By turns, whose sines are the same on every system.
+    let foot = |leg: usize| {
+        let rotation = Quat::from_rotation_y(-(leg as f32) / legs as f32 * TAU);
+        let place = rotation * (Vec3::X * ring) + Vec3::Y * 0.25;
+        Part {
+            rotation,
+            ..piece(place, Vec3::new(0.05, 0.25, 0.05), 1.0)
+        }
+    };
+    let top = piece(Vec3::Y * 0.55, Vec3::new(0.6, 0.05, 0.6) * ring, 10.0);
+    let side = (Quat::from_rotation_y(PI / legs as f32) * Vec3::X).x * ring;
+    let load = Quat::from_rotation_y(-turn) * (Vec3::X * 0.86 * side) + Vec3::Y * 0.7;
+    let load = piece(load, Vec3::splat(0.1), 80.0);
+    (0..legs).map(foot).chain([top, load]).collect()
+}
+
 /// Moves a part of one body of three, adds one to it and removes another.
 pub fn change_parts(world: &mut slime_physics::World) {
     let bodies: Vec<_> = world.bodies().map(|(id, _)| id).collect();
