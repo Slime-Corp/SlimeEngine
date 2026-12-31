@@ -7609,3 +7609,22 @@ kept the processor busy the first time: the instructions, which `perf stat` coun
 
 The cooked files are the same, byte for byte, and a game reads them with the reader that it had. Nothing is slower, and no gain is claimed: the same work is done, and
 what else runs moves the times by more than the differences above. The Steam Deck was not measured.
+
+## I1, tangents and sRGB's curve, Ryzen 7 7800X3D
+
+*Hunna Wood*'s zone, 172 cooked files, on 2026-12-31, by the code of before the milestone (`146c860b`) and by the new one, on the Ryzen 7 7800X3D and its Radeon RX 9070 XT.
+Other programs kept the processor busy throughout, with a load of 15 for its 16 threads: the instructions, which `perf stat` counted, compare; the times only say that nothing
+stands out. The loads were run in turn, the old then the new; each cook ran on four cores.
+
+| What | Before | After |
+|---|---|---|
+| tangents of the 80 meshes of the zone and of the examples, best of 5 for each | 172.7 ms | 71.8 ms |
+| cooked from nothing, instructions | 3,213.63 billion | 3,204.36 billion |
+| cooked from nothing, processor time, on a busy machine | 275.4 s | 255.2 s |
+| nothing to cook, every cooked file read, instructions, median of 5 | 459.7 million | 459.6 million |
+| `loading.zone`, first frame that draws the meshes whole, median of 20 (range), on a busy machine | 98.9 ms (39.7 to 939.8) | 100.6 ms (48.6 to 505.3) |
+| `loading.zone`, cooked zone opened, median of 20 (range), on a busy machine | 78.1 µs (54.7 to 181.9) | 81.0 µs (59.6 to 101.9) |
+
+What the cooked files hold is the same, byte for byte, under other names for those that a glTF file gives. The examples cooked before the milestone were the same files on Windows,
+one of GitHub's machines, as on Linux. sRGB's curve by the system's `powf` and by `slime-math` gave the same byte for each of the 1,065,353,217 `f32` from 0 to 1, on both systems, and
+so did the arc cosine of every `f32` from −1 to 1. The Steam Deck was not measured.
