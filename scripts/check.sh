@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
-# what they are. CI runs it unchanged, inside the Nix development shell, in six jobs side by side
+# what they are. CI runs it unchanged, inside the Nix development shell, in seven jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
@@ -9,24 +9,25 @@
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
 # cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
 # `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
-# nothing else builds (ADR-0247), and `... scripts/check.sh miri`, the `unsafe` code of the crates that
-# Miri can run, in a shell of its own, which the script enters. Without an argument, it runs the six
-# parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
+# nothing else builds (ADR-0247), `... scripts/check.sh vulkan`, the tests that draw without a window nor
+# uwui, by the engine's own Vulkan (docs/plan/n.md), and `... scripts/check.sh miri`, the `unsafe` code of
+# the crates that Miri can run, in a shell of its own, which the script enters. Without an argument, it
+# runs the seven parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
 #
 # `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
 # the workspace is built. It ends by naming what it left out, and never says that a change is ready to
-# merge: that takes the six parts.
+# merge: that takes the seven parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | miri | docs | --fast) ;;
+    all | lint | headless | windowed | game | gles | vulkan | miri | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|miri|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|vulkan|miri|docs]" >&2
         exit 2
         ;;
 esac
@@ -685,6 +686,10 @@ if runs game; then
     cargo run --locked --release -p slime-cook -- cook games/hunnawood/assets/zone target/cooked/hunnawood
     # Its editor's too, which writes the zone back with its comments (ADR-0135).
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p hunnawood -p hunnawood-editor -- --ignored
+    # The one that gives the zone to a renderer, by the engine's own Vulkan too: the part `vulkan` has no zone.
+    VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1 \
+        cargo test --locked -p hunnawood -- --ignored --exact \
+        screen::tests::the_hero_arrives_before_the_zone_asked_for_before_it
     # An agent's session through the MCP server edits a copy of the zone with the game's editor, run
     # without its window: a component of the game changed, an entity created, undone, redone,
     # written back.
@@ -898,6 +903,22 @@ if runs gles; then
         cargo test --locked -p slime-app --features gles --test canvas_wgpu --test drawing_wgpu
 fi
 
+if runs vulkan; then
+    # The part `headless` runs the same tests by wgpu. Here too, a message of the validation layers fails a
+    # test, and the images are compared with the same references, within the same tolerances.
+    by_vulkan=(
+        env -u WAYLAND_DISPLAY -u DISPLAY VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD"
+        SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1
+    )
+
+    step "What the engine draws without a window, by its own Vulkan on lavapipe (docs/rules/engine/gpu-backends.md)"
+    "${by_vulkan[@]}" cargo test --locked -p slime-gfx -p slime-render -p slime-world-render -p slime-presentation
+
+    step "The images of the examples and the editor's view, by the engine's own Vulkan on lavapipe"
+    "${by_vulkan[@]}" cargo test --locked -p slime-examples --test gltf --test offscreen --test scene --test world
+    "${by_vulkan[@]}" cargo test --locked -p slime-editor --lib viewport
+fi
+
 if runs miri; then
     step "The \`unsafe\` code of slime-tasks and slime-math under Miri, which finds undefined behaviour (docs/rules/engine/lints.md)"
     # Miri needs a nightly Rust, which its own shell holds, so that nothing else is built with one. The
@@ -939,7 +960,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, game, gles and miri run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, game, gles, vulkan and miri run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac
