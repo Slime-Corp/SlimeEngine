@@ -1,5 +1,5 @@
 # Runs the fuzz targets of the engine's readers of files (fuzz/, docs/rules/engine/fuzzing.md),
-# each in a job of its own, for eight minutes: with the build, within the owner's limit of 20 minutes.
+# each in a job of its own, for eight minutes, or five: with the build, within the owner's limit of 20.
 # It blocks no merge: what it finds is no fault of the change just pushed. Actions are pinned to commit
 # SHAs, their release in a comment.
 name: Fuzz
@@ -55,14 +55,15 @@ jobs:
           path: fuzz/target/corpus/${{ matrix.target }}
           key: fuzz-${{ matrix.target }}-${{ github.run_id }}
           restore-keys: fuzz-${{ matrix.target }}-
-      - run: nix develop --no-update-lock-file .#fuzz --command scripts/fuzz.sh 480 ${{ matrix.target }}
+      # Five minutes for the two targets that build the editor (fuzz/Cargo.toml), which takes eight.
+      - run: nix develop --no-update-lock-file .#fuzz --command scripts/fuzz.sh ${{ contains(fromJSON('["journal", "save_record"]'), matrix.target) && 300 || 480 }} ${{ matrix.target }}
       # After a fault too, which the next run then meets at once until it is mended.
       - if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: fuzz/target/corpus/${{ matrix.target }}
           key: fuzz-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-      # The input that broke the reader; the log prints it in base64 too.
+      # The input that broke the reader.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

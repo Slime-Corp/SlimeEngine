@@ -7,7 +7,8 @@
 # A target starts from its valid files, which it writes itself, and from fuzz/seeds/, the inputs that
 # broke a reader once. It keeps what it finds of new in fuzz/target/corpus/, so that a second run goes on
 # from the first. One that crashes stops the script: libFuzzer names the input's file, in
-# fuzz/artifacts/, and prints it in base64. CONTRIBUTING.md, "Fuzzing", says what to do with it.
+# fuzz/artifacts/, which joins the corpus too, so that the next run meets it at once until the reader is
+# mended. CONTRIBUTING.md, "Fuzzing", says what to do with it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,6 +43,9 @@ for target in $targets; do
     # 8 KiB: longer than any valid file here. A small file is read in milliseconds and within a small
     # multiple of its size; 10 s and 1 GiB leave room for the sanitizer, and for other work that holds
     # the machine.
-    cargo fuzz run "${features[@]}" "$target" "${inputs[@]}" -- \
-        -max_total_time="$seconds" -print_final_stats=1 -max_len=8192 -timeout=10 -rss_limit_mb=1024
+    if ! cargo fuzz run "${features[@]}" "$target" "${inputs[@]}" -- \
+        -max_total_time="$seconds" -print_final_stats=1 -max_len=8192 -timeout=10 -rss_limit_mb=1024; then
+        [ ! -d "fuzz/artifacts/$target" ] || cp -r "fuzz/artifacts/$target/." "$found/"
+        exit 1
+    fi
 done

@@ -12,7 +12,7 @@ Beside any other milestone: it draws no new panel.
   ([ADR-0220](../adr/0220-the-roadmap-reshaped-by-the-market.md)); the journal synced to the disk, and
   read past a torn write at its end. Reports stay on the machine, and testers send theirs by hand;
   their sending by the user's choice comes at 0.14.
-- **Done when.** A program made to panic, and one made to crash
+- **Done when.** Each fuzz target ran in CI's scheduled run, from `main`; a program made to panic, and one made to crash
   otherwise, writes its report, and points to it at its next start; a test in CI kills the editor
   at random while it edits and finds no work lost; a journal cut in the middle of an entry opens
   with every whole step; CI is green.

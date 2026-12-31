@@ -457,7 +457,7 @@ nix develop .#fuzz -c scripts/fuzz.sh             # every target, a minute each
 ```
 
 A target uses one processor, and up to 1 GiB. It goes on from what its last run found, in `fuzz/target/corpus/`. When a reader breaks, the run stops and names the
-input, in `fuzz/artifacts/<target>/`; in CI, the job's artifact holds it, and its log gives it in base64. Then:
+input, in `fuzz/artifacts/<target>/`; in CI, the job's artifact holds it, for thirty days. Then:
 
 1. Make it small: `nix develop .#fuzz -c cargo fuzz tmin <target> <input>`.
 2. Keep it as `fuzz/seeds/<target>/<what-it-is>`: the crate's `tests/damaged.rs` now fails, on the stable toolchain.
