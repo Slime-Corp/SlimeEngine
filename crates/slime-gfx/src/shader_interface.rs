@@ -105,7 +105,7 @@ const CAPABILITIES: naga::valid::Capabilities = naga::valid::Capabilities::all()
 /// # Errors
 ///
 /// The message of naga, the compiler.
-fn parse(wgsl: &str) -> Result<naga::Module, String> {
+pub(crate) fn parse(wgsl: &str) -> Result<naga::Module, String> {
     let mut options = naga::front::wgsl::Options::new();
     options.capabilities = CAPABILITIES;
     naga::front::wgsl::Frontend::new_with_options(options)
@@ -113,16 +113,17 @@ fn parse(wgsl: &str) -> Result<naga::Module, String> {
         .map_err(|error| error.emit_to_string(wgsl))
 }
 
-/// Checks that `wgsl` asks for nothing that the engine never gives a shader, on a device whose
-/// limits are `limits`. WGSL that does not compile passes: wgpu's compiler says why.
+/// Checks that `module` asks for nothing that the engine never gives a shader, on a device whose
+/// limits are `limits`. An `override` without a value is refused even where no entry point reads it,
+/// which wgpu lets through: nothing would ever give it one.
 ///
 /// # Errors
 ///
 /// What it asks for.
-pub(crate) fn asks_for_what_is_given(wgsl: &str, limits: &wgpu::Limits) -> Result<(), String> {
-    let Ok(module) = parse(wgsl) else {
-        return Ok(());
-    };
+pub(crate) fn asks_for_what_is_given(
+    module: &naga::Module,
+    limits: &wgpu::Limits,
+) -> Result<(), String> {
     for (_, variable) in module.global_variables.iter() {
         if let Some(at) = variable.binding
             && at.group >= limits.max_bind_groups
@@ -147,24 +148,23 @@ pub(crate) fn asks_for_what_is_given(wgsl: &str, limits: &wgpu::Limits) -> Resul
 }
 
 impl ShaderInterface {
-    /// Reads the interface of `wgsl`, which wgpu has compiled: only what reads it again could
-    /// refuse it, a fault of the engine's.
+    /// Reads the interface of `module`, parsed from `wgsl`, which wgpu has compiled: only what reads
+    /// it again could refuse it, a fault of the engine's.
     ///
     /// # Errors
     ///
     /// The message of naga, the compiler, if it does.
-    pub(crate) fn read(wgsl: &str) -> Result<Self, String> {
-        let module = parse(wgsl)?;
+    pub(crate) fn read(module: &naga::Module, wgsl: &str) -> Result<Self, String> {
         // wgpu has checked the module: what is wanted is which entry point reads what.
         let info = naga::valid::Validator::new(naga::valid::ValidationFlags::empty(), CAPABILITIES)
-            .validate(&module)
+            .validate(module)
             .map_err(|error| error.emit_to_string(wgsl))?;
         let entry_points = module
             .entry_points
             .iter()
             .enumerate()
             .map(|(index, entry_point)| {
-                EntryPoint::read(&module, entry_point, info.get_entry_point(index))
+                EntryPoint::read(module, entry_point, info.get_entry_point(index))
             })
             .collect();
         Ok(Self { entry_points })
@@ -635,7 +635,9 @@ fn fs_far() -> @location(3) vec4<f32> {
 
     #[test]
     fn what_the_gpu_gives_a_fragment_shader_counts_among_its_values() {
-        let shader = ShaderInterface::read(SHADER).expect("wgpu takes it");
+        let shader = parse(SHADER)
+            .and_then(|module| ShaderInterface::read(&module, SHADER))
+            .expect("wgpu takes it");
         let vertex = shader.entry_point("vs_main", naga::ShaderStage::Vertex);
         let fragment = shader.entry_point("fs_main", naga::ShaderStage::Fragment);
         let limits = wgpu::Limits {

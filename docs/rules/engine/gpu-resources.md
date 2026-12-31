@@ -41,10 +41,11 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   ([ADR-0017](../../adr/0017-gpu-resource-types.md))
 - **A misuse is a bug, and panics,** as the rustdoc says under `# Panics`: at the call that is wrong, with the names of the
   pass and of the objects, in every build. `slime-gfx` finds by itself each one that would reach the driver, since [the
-  engine's own backends](gpu-backends.md) have no wgpu to find it. Whatever is added to the API brings its own checks: a
+  engine's own backends](gpu-backends.md) have no wgpu to find it; one [goes unreported](../../debt.md), a window's
+  frame dropped. Whatever enters the API brings its checks: a
   message that begins with `wgpu error` means that one is missing.
   `crates/slime-gfx/tests/misuses.rs` lists what is refused, each with its test.
-- **A draw checks without allocating:** what a pass has set is compared at the first draw that follows, not at each.
+- **A draw checks without allocating:** a pass compares what it has set at the first draw after it.
 
 ## What shaders read
 

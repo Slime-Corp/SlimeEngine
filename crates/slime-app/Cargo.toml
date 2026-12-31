@@ -104,3 +104,9 @@ harness = false
 name = "windowed_lifecycle"
 harness = false
 test = false
+
+# In a headless Yuna too, on the main thread.
+[[test]]
+name = "window_frames"
+harness = false
+test = false

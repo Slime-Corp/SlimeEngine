@@ -14,7 +14,7 @@
 //! | | an empty viewport, or beyond the targets; a vertex buffer beside slot 0 | [`calls_of_a_pass`] |
 //! | a pass | no color target, or two; a depth target of another size or number of samples; a resolution from one sample, into several, of another size or format | [`passes`], `passes.rs`, `drawing.rs`, `multisampling.rs` |
 //! | | its own targets declared as sampled | [`passes`], `passes.rs` |
-//! | | a window's image that the window took back, or declared as sampled | `src/queue.rs` |
+//! | | a window's image that the window took back, or declared as sampled | `src/queue.rs`, `window_frames.rs` of `slime-app` |
 //! | a copy | a target of several samples read back, or read as another format | `multisampling.rs`, `errors.rs` |
 //! | | a window's image read back once the window took it back, or where the window's system does not let it be copied (an error) | `src/queue.rs`, `src/bind_group.rs` |
 //! | | a write that is empty, out of line or beyond its buffer | `src/storage_buffer.rs`, `errors.rs` |
@@ -24,7 +24,8 @@
 //! | a bind group | a binding missing, twice or unknown; a resource of another kind; a buffer or a range too small, too large or beyond its buffer; a window's image | [`groups`], `src/bindings.rs`, `src/bind_group.rs` |
 //! | a pipeline | nothing to draw into; a format that is no target's, integers blended or multisampled; a depth bias that is not finite; a vertex layout out of line, beyond its vertex, twice at a location; too many groups or bindings | [`pipelines`], `src/pipeline_facts.rs` |
 //! | | an entry point that is not there; a resource that no layout holds, shows or holds alike, or holds too small; an input not given, or given as another type; an output that the target does not take; a depth written without a depth test; too many values from one shader to the next | [`pipelines`], `errors.rs`, `src/shader_interface.rs` |
-//! | a shader | WGSL that does not compile, with the compiler's words; a group beyond the device's; an `override` without a value | `errors.rs`, [`shaders`] |
+//! | a shader | WGSL that does not compile, with the compiler's words; a group beyond the device's; an `override` without a value, read or not | `errors.rs`, [`shaders`] |
+//! | a window | an image acquired, or the surface made again, while a frame is held | `window_frames.rs` of `slime-app` |
 //! | a timer | no pass, or more than its queries hold | [`timers`] |
 //!
 //! What wgpu refuses besides, the crate's types leave no way to ask for: a buffer used as another

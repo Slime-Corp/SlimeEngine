@@ -218,7 +218,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   How long the second reading takes, and the checks of a pass and of a draw, was not measured: the owner's PC overheated.
   The second reading lets in every capability of WGSL, since wgpu refused before what the device lacks: once shaders are compiled ahead, that compiler must refuse it.
   Followed at [N3](plan/n.md#the-steps), whose shaders compiled ahead carry what they ask for, and at N5 for the times.
-- **Nothing checks that the card filters depth,** as shadows ask: a sampler that blends the depths that it compares, on 32-bit depth, which Vulkan leaves optional and wgpu does not look at.
+- **Nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional and wgpu does not look at.
   Followed at N5, which asks for it as the device opens.
 - **On X11, losing the connection to the X server ends the process** with exit status 1, inside the X11 library (Xlib).
   `EventHandler::exiting`, the `stop` methods and the return of `run` do not happen, although ADR-0010 promises them once the `start` methods have run.

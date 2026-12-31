@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -74,7 +74,7 @@ fn choose_present_mode(requested: PresentMode, offered: &[wgpu::PresentMode]) ->
 pub struct Surface {
     /// The device that draws into it, whose identity its images carry.
     gpu: crate::gpu::GpuId,
-    surface: WindowSurface,
+    surface: Arc<WindowSurface>,
     instance: wgpu::Instance,
     /// Kept to create the surface again if it is lost.
     window: Arc<dyn WindowHandles>,
@@ -103,9 +103,6 @@ pub struct Surface {
     frame_outstanding: Arc<AtomicBool>,
     /// How many images presented the GPU has not finished drawing, as wgpu last told.
     unfinished: Arc<AtomicUsize>,
-    /// The last image acquired: its texture, which [`Surface::release_image`] destroys before the
-    /// window's swap chain is configured again or goes, and the state of its target.
-    image: Option<(wgpu::Texture, Arc<TargetState>)>,
 }
 
 impl Gpu {
@@ -274,7 +271,6 @@ impl Surface {
             lost: None,
             frame_outstanding: Arc::new(AtomicBool::new(false)),
             unfinished: Arc::new(AtomicUsize::new(0)),
-            image: None,
         };
         surface.resize(width, height);
         Ok((gpu, surface))
@@ -488,28 +484,16 @@ impl Surface {
         self.losses_in_a_row = 0;
         let target = RenderTarget::new(self.gpu, texture.texture.clone(), label, self.format);
         self.frame_outstanding.store(true, Ordering::Relaxed);
-        self.image = Some((texture.texture.clone(), Arc::clone(&target.state)));
+        self.surface
+            .hold(texture.texture.clone(), Arc::clone(&target.state));
         Some(SurfaceFrame {
             texture: Some(texture),
             target,
             queue: self.queue.clone(),
             unfinished: Arc::clone(&self.unfinished),
             _outstanding: Outstanding(Arc::clone(&self.frame_outstanding)),
+            _surface: Arc::clone(&self.surface),
         })
-    }
-
-    /// Lets the window's swap chain go, or be configured again, with the last image acquired, which
-    /// may still hold its synchronization: wgpu keeps an image acquired when the device refused to
-    /// present it, lost before the engine knew, and work still in flight holds an image that a
-    /// panic left unpresented. On Vulkan, wgpu panics when it destroys a swap chain whose
-    /// synchronization an image holds, and during a panic, that aborts the process. Destroying the
-    /// image's texture releases it, and does nothing to an image already presented; dropping the
-    /// texture lets Direct3D 12 resize the swap chain's images, which it refuses while one is
-    /// referred to.
-    fn release_image(&mut self) {
-        if let Some((texture, state)) = self.image.take() {
-            self.queue.release(&texture, &state);
-        }
     }
 
     /// Applies `config` to the surface, and whether an image can be acquired from it next. Not
@@ -522,7 +506,7 @@ impl Surface {
     fn configure(&mut self) -> bool {
         // On Direct3D 12, the swap chain's images cannot be resized while a texture of one exists:
         // the last image goes first.
-        self.release_image();
+        self.surface.release_image();
         // wgpu waits for the GPU to finish its work, then fails if work came meanwhile: no thread
         // submits until the surface is configured. The thread that owns the surface makes its own
         // submissions, and those of the frames, outside of this call.
@@ -634,9 +618,9 @@ impl Surface {
         }
     }
 
-    /// Draws into the window through `surface` from now on, to be configured first.
+    /// Draws into the window through `surface` from now on, to be configured first. The one before
+    /// goes at once: no frame holds it, which the callers know.
     fn replace(&mut self, surface: wgpu::Surface<'static>) {
-        self.release_image();
         self.surface = WindowSurface::new(surface, &self.queue);
         self.stale = true;
     }
@@ -647,35 +631,66 @@ impl Surface {
     }
 }
 
-impl Drop for Surface {
-    fn drop(&mut self) {
-        self.release_image();
-    }
-}
-
-/// wgpu's surface of a window, dropped while no other thread submits: its swap chain goes with it,
-/// for which Vulkan waits for the device, whose queue nobody may use meanwhile.
+/// wgpu's surface of a window, with the last image acquired from it. The [`Surface`] and each
+/// [`SurfaceFrame`] share it, since wgpu panics on an image whose surface went first.
+///
+/// It goes while no other thread submits: its swap chain goes with it, for which Vulkan waits for
+/// the device, whose queue nobody may use meanwhile.
 struct WindowSurface {
     /// There until it is dropped.
     surface: Option<wgpu::Surface<'static>>,
+    /// The last image acquired: its texture and the state of its target.
+    image: Mutex<Option<(wgpu::Texture, Arc<TargetState>)>>,
     queue: Queue,
 }
 
 impl WindowSurface {
-    fn new(surface: wgpu::Surface<'static>, queue: &Queue) -> Self {
-        Self {
+    fn new(surface: wgpu::Surface<'static>, queue: &Queue) -> Arc<Self> {
+        Arc::new(Self {
             surface: Some(surface),
+            image: Mutex::default(),
             queue: queue.clone(),
-        }
+        })
     }
 
     fn get(&self) -> &wgpu::Surface<'static> {
         self.surface.as_ref().expect("there until it is dropped")
     }
+
+    /// Keeps `texture`, the image just acquired, whose target has the state `state`.
+    fn hold(&self, texture: wgpu::Texture, state: Arc<TargetState>) {
+        *self.image.lock().unwrap_or_else(PoisonError::into_inner) = Some((texture, state));
+    }
+
+    /// Lets the window's swap chain go, or be configured again, with the last image acquired, which
+    /// may still hold its synchronization: wgpu keeps an image acquired when the device refused to
+    /// present it, lost before the engine knew, and work still in flight holds an image that a
+    /// panic left unpresented. On Vulkan, wgpu panics when it destroys a swap chain whose
+    /// synchronization an image holds, and during a panic, that aborts the process. Destroying the
+    /// image's texture releases it, and does nothing to an image already presented; dropping the
+    /// texture lets Direct3D 12 resize the swap chain's images, which it refuses while one is
+    /// referred to.
+    fn release_image(&self) {
+        let image = self
+            .image
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some((texture, state)) = image {
+            self.queue.release(&texture, &state);
+        }
+    }
+}
+
+impl fmt::Debug for WindowSurface {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WindowSurface").finish_non_exhaustive()
+    }
 }
 
 impl Drop for WindowSurface {
     fn drop(&mut self) {
+        self.release_image();
         let surface = self.surface.take();
         self.queue.alone(|| drop(surface));
     }
@@ -713,6 +728,8 @@ pub struct SurfaceFrame {
     unfinished: Arc<AtomicUsize>,
     /// Tells the surface that the frame is gone, when it is presented or dropped.
     _outstanding: Outstanding,
+    /// Kept while its image is.
+    _surface: Arc<WindowSurface>,
 }
 
 /// The surface's flag that a [`SurfaceFrame`] exists, cleared when the frame is presented or
@@ -753,13 +770,11 @@ impl SurfaceFrame {
     /// thread at a time reaches the device's queue. Once the GPU device is lost, nothing is shown:
     /// wgpu 30 refuses to present the image, silently, and keeps it acquired until the [`Surface`]
     /// releases it, when it is configured again, dropped or restored at the latest.
-    ///
-    /// # Panics
-    ///
-    /// If its [`Surface`] was dropped before.
-    #[track_caller]
     pub fn present(mut self) {
-        let texture = self.texture.take().expect("there until it is presented");
+        // Always there: only this and the drop take it.
+        let Some(texture) = self.texture.take() else {
+            return;
+        };
         self.queue.present(texture, &self.target.state);
         // Counted until the GPU has finished all that was submitted so far, this image's work last.
         let counted = Unfinished::count(Arc::clone(&self.unfinished));

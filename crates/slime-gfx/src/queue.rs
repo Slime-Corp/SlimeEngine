@@ -54,14 +54,8 @@ impl Queue {
 
     /// Hands `texture`, a window's image whose state is `image`, to the window. It can wait for the
     /// display, and every submission of the other threads with it.
-    ///
-    /// # Panics
-    ///
-    /// If the window has taken it back ([`TargetState::expect_held`]).
-    #[track_caller]
     pub(crate) fn present(&self, texture: wgpu::SurfaceTexture, image: &TargetState) {
         self.alone(|| {
-            image.expect_held();
             if !image.was_submitted() {
                 // wgpu clears an image that nothing drew into when it is presented, and keeps that
                 // work, with everything earlier frames used, until a submission lets it see what

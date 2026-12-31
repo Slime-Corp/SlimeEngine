@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::error::GfxError;
 use crate::gpu::Gpu;
-use crate::shader_interface::{ShaderInterface, asks_for_what_is_given};
+use crate::shader_interface::{ShaderInterface, asks_for_what_is_given, parse};
 
 /// A compiled shader module, holding the entry points that pipelines use.
 ///
@@ -39,7 +39,11 @@ impl Gpu {
             label: label.to_owned(),
             message,
         };
-        asks_for_what_is_given(wgsl, &self.limits).map_err(refused)?;
+        // WGSL that does not compile goes on to wgpu's compiler, which says why.
+        let parsed = parse(wgsl);
+        if let Ok(module) = &parsed {
+            asks_for_what_is_given(module, &self.limits).map_err(refused)?;
+        }
         let (module, error) = self.catch_errors(|| {
             self.device
                 .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -48,7 +52,7 @@ impl Gpu {
                 })
         })?;
         let interface = match error {
-            None => ShaderInterface::read(wgsl),
+            None => parsed.and_then(|module| ShaderInterface::read(&module, wgsl)),
             Some(error) => Err(error.to_string().trim_end().to_owned()),
         };
         match interface {

@@ -134,7 +134,7 @@ if runs lint; then
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked -- -D warnings
     # `--all-targets` leaves out the test targets marked `test = false`, so they are named here, in a
     # separate command: cargo ignores `--test` when `--all-targets` is given.
-    cargo clippy --locked -p slime-app --test windowed_lifecycle -- -D warnings
+    cargo clippy --locked -p slime-app --test windowed_lifecycle --test window_frames -- -D warnings
     cargo clippy --locked -p slime-mcp --test drive -- -D warnings
     cargo clippy --locked -p slime-mcp --test views -- -D warnings
     cargo clippy --locked -p slime-mcp --test interface -- -D warnings
@@ -154,7 +154,7 @@ if runs lint; then
 
     step "Clippy for Windows (compiles the Windows code paths without a Windows machine)"
     CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-    cargo clippy --locked -p slime-app --test windowed_lifecycle --target x86_64-pc-windows-msvc -- -D warnings
+    cargo clippy --locked -p slime-app --test windowed_lifecycle --test window_frames --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test drive --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test views --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test interface --target x86_64-pc-windows-msvc -- -D warnings
@@ -498,7 +498,7 @@ if runs windowed; then
     cargo build --locked --examples
     cargo test --locked --no-run -p slime-mcp --test interface --test widgets --test edit_window --test views \
         --test attach
-    cargo test --locked --no-run -p slime-app --test windowed_lifecycle
+    cargo test --locked --no-run -p slime-app --test windowed_lifecycle --test window_frames
     # A Yuna of its own for the runs given a person's keys and pointer, so that the pointer that they
     # leave lies over none of the windows that the others open; at 1920 by 1080 and a scale of 1, the
     # output that scripts/compositor-input.py counts in.
@@ -526,6 +526,10 @@ if runs windowed; then
     # cleanly, then SIGKILL if that is not enough, and the failure then prints Yuna's log.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example window -- --frames 120 ||
+        { cat "$runtime/yuna_check.log"; exit 1; }
+    # The images of a window kept beyond their time, each refused by slime-gfx.
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
+        timeout -k 10 120 cargo test --locked -p slime-app --test window_frames ||
         { cat "$runtime/yuna_check.log"; exit 1; }
     # The same interface over the window, which the canvas draws into without its sRGB encoding.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
