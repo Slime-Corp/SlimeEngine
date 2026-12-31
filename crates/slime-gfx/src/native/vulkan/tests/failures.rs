@@ -387,13 +387,16 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
 }
 
 /// The calls without which the work is done all the same when they lack memory: the names of objects, the
-/// times of a pass, the last wait, tried again, as memory is asked for again.
-const DONE_WITHOUT: [&str; 5] = [
+/// times of a pass, the last wait, tried again, as memory is asked for again, and the buffer of a write,
+/// made again at the write's own size.
+const DONE_WITHOUT: [&str; 7] = [
     "vkSetDebugUtilsObjectNameEXT",
     "vkGetQueryPoolResults",
     WAIT,
     "vkAllocateMemory",
     "vkMapMemory",
+    "vkCreateBuffer",
+    "vkBindBufferMemory",
 ];
 
 /// Opens a device and works with it as `fault` says, and checks what is told of

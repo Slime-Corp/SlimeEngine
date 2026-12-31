@@ -280,7 +280,7 @@ fn a_missing_mesh_stops_the_run_only_before_the_world_is_shown() {
         }
     }
     let world = yard();
-    let gpu = Gpu::new_by(GpuBackend::Wgpu).expect("a GPU adapter");
+    let gpu = Gpu::new().expect("a GPU adapter");
     let mut stage = Stage::new(assets, HOW_TO_COOK.to_owned());
     let first = meshes_of(&world, node(&world, "ring"));
     let error = stage

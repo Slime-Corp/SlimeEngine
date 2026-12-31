@@ -36,7 +36,8 @@ esac
 case "$part" in docs | miri) ;; *) : "${SLIME_LAVAPIPE_ICD:?run this script inside nix develop}" ;; esac
 # The checks render on lavapipe, which VK_DRIVER_FILES names: a choice of drivers that the user's
 # environment makes, as `VK_LOADER_DRIVERS_SELECT=*radeon*`, would hide it from the Vulkan loader.
-unset VK_LOADER_DRIVERS_SELECT VK_LOADER_DRIVERS_DISABLE
+# Each part draws by the backend that it names, whichever one the user's environment asks for.
+unset VK_LOADER_DRIVERS_SELECT VK_LOADER_DRIVERS_DISABLE SLIME_GPU_BACKEND
 
 # Whether the part named runs.
 runs() { [ "$part" = all ] || [ "$part" = "$1" ]; }

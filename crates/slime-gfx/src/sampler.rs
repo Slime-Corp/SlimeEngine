@@ -74,8 +74,8 @@ pub struct SamplerDescriptor {
 /// How shaders read a texture, bound next to it in a bind group
 /// ([`BindingResource::Sampler`](crate::BindingResource::Sampler)).
 ///
-/// Clones refer to the same sampler, which is freed when the last clone is dropped and the GPU no
-/// longer uses it.
+/// Clones refer to the same sampler. wgpu frees it when the last clone is dropped and the GPU no longer
+/// uses it; the engine's own backend keeps one for each description, until the device closes.
 #[derive(Clone, Debug)]
 pub struct Sampler {
     /// The identity of the device that created it, which each use checks.
@@ -93,8 +93,8 @@ pub struct Sampler {
 /// [`BindingType::ComparisonSampler`](crate::BindingType::ComparisonSampler) binding
 /// ([`BindingResource::ComparisonSampler`](crate::BindingResource::ComparisonSampler)).
 ///
-/// Clones refer to the same sampler, which is freed when the last clone is dropped and the GPU no
-/// longer uses it.
+/// Clones refer to the same sampler. wgpu frees it when the last clone is dropped and the GPU no longer
+/// uses it; the engine's own backend keeps one for each description, until the device closes.
 #[derive(Clone, Debug)]
 pub struct ComparisonSampler {
     /// The identity of the device that created it, which each use checks.
@@ -105,7 +105,7 @@ pub struct ComparisonSampler {
 impl Gpu {
     /// Creates a comparison sampler that compares with `compare` and reads between pixels with
     /// `filter`, magnified or minified alike. `label` names it in error messages and in GPU
-    /// capture tools.
+    /// capture tools, where the engine's own backend names it by its description, which others share.
     ///
     /// # Errors
     ///
@@ -145,7 +145,8 @@ impl Gpu {
         })
     }
 
-    /// Creates a sampler. `label` names it in error messages and in GPU capture tools.
+    /// Creates a sampler. `label` names it in error messages and in GPU capture tools, where the
+    /// engine's own backend names it by its description, which others share.
     ///
     /// # Errors
     ///

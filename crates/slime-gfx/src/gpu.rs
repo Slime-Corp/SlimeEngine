@@ -226,7 +226,7 @@ impl Gpu {
     /// the device does not even open ([`GfxError::RequestDevice`]).
     ///
     /// The `SLIME_GPU_BACKEND` environment variable, at `own`, draws by the engine's own Vulkan in wgpu's
-    /// place, to try it before it replaces wgpu. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
+    /// place, to try it before it replaces wgpu; on Linux only. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
     /// the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
     /// the memory of each kind that the GPU has, of which it counts what this device alone takes, on
     /// every driver.
@@ -835,7 +835,8 @@ pub(crate) fn check_floor(adapter: &str, offered: &wgpu::Limits) -> Result<(), G
 }
 
 /// The environment variable that lowers the GPU memory that creations may use, to a percentage of
-/// what the driver allows the process (ADR-0044).
+/// what the driver allows the process, or, by the engine's own backend, of each of the GPU's memories
+/// (ADR-0044).
 pub const MEMORY_BUDGET_ENV_VAR: &str = "SLIME_GPU_MEMORY_BUDGET";
 
 /// The memory budget that the environment asks for, as [`memory_budget`] reads it.

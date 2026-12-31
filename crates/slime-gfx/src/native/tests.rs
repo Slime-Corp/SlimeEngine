@@ -1115,29 +1115,32 @@ fn the_smallest_chunk_serves_and_the_oldest_goes_first() {
     assert_eq!(staging.finished(Number(1)), ["large"]);
 }
 
-/// A size rounded up may pass what the driver gives.
+/// A chunk larger than its write, to share or of a size rounded up, may pass what the driver gives.
 #[test]
-fn a_large_write_takes_a_chunk_of_its_size_when_no_larger_one_can_be_made() {
-    let shared = Shared::new(0, narrowest(), NARROW);
-    let created = shared.create_buffer(40 * CELL, VIDEO, MaySubmit::Yes);
-    let (name, _, memory) = created.expect("there is memory");
-    let mut asked = Vec::new();
-    let create = |size| {
-        asked.push(size);
-        if size > 40 * CELL {
-            return Err(Failure::Memory);
-        }
-        let (chunk, _, memory) = shared.create_buffer(size, WRITTEN, MaySubmit::No)?;
-        lock(&shared.gpu).chunks.insert(chunk, memory);
-        Ok(chunk)
-    };
-    let written = (shared.submissions).write_bytes((name, 0, 40 * CELL), create, |place| {
-        lock(&shared.gpu).fill(place.buffer, place.offset, &[1; 40]);
-    });
-    assert!(written.is_ok());
-    assert_eq!(asked, [256, 160]);
-    shared.drop_buffer(name, memory, 40 * CELL);
-    shared.end();
+fn a_write_takes_a_chunk_of_its_size_when_no_larger_one_can_be_made() {
+    for (cells, larger) in [(40, 256), (3, NARROW.chunk)] {
+        let own = cells as u64 * CELL;
+        let shared = Shared::new(0, narrowest(), NARROW);
+        let created = shared.create_buffer(own, VIDEO, MaySubmit::Yes);
+        let (name, _, memory) = created.expect("there is memory");
+        let mut asked = Vec::new();
+        let create = |size| {
+            asked.push(size);
+            if size > own {
+                return Err(Failure::Memory);
+            }
+            let (chunk, _, memory) = shared.create_buffer(size, WRITTEN, MaySubmit::No)?;
+            lock(&shared.gpu).chunks.insert(chunk, memory);
+            Ok(chunk)
+        };
+        let written = (shared.submissions).write_bytes((name, 0, own), create, |place| {
+            lock(&shared.gpu).fill(place.buffer, place.offset, &vec![1; cells]);
+        });
+        assert!(written.is_ok(), "{cells} cells");
+        assert_eq!(asked, [larger, own]);
+        shared.drop_buffer(name, memory, own);
+        shared.end();
+    }
 }
 
 /// A chunk that cannot be made is told, and leaves nothing behind.
