@@ -9,7 +9,7 @@ mod write;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-pub use aside::set_aside;
+pub use aside::{copy_aside, set_aside};
 pub use directories::{data_directory, state_directory};
 pub use held::{HeldFile, HoldError};
 pub use read::{read, read_text};
