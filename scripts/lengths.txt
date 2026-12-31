@@ -24,7 +24,6 @@
 149 crates/slime-editor/src/window.rs open_menu
 146 crates/slime-editor/src/window.rs prepare_viewports
 141 crates/slime-editor/src/window.rs run_window_operations
-133 crates/slime-gfx/src/texture.rs stage_texture
 143 crates/slime-mcp/src/describe.rs describe
 1134 crates/slime-mcp/src/main.rs
 145 crates/slime-reflect-derive/src/lib.rs expand_enum

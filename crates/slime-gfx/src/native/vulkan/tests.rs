@@ -2,6 +2,8 @@
 //! `SLIME_GPU_VALIDATION=1` turns them on, as `scripts/check.sh` does: a fault then fails the test that
 //! makes it.
 
+mod textures;
+
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use slime_color::LinearColor;

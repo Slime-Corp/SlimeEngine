@@ -349,7 +349,7 @@ impl Gpu {
                         buffer.buffer.wgpu().as_entire_binding()
                     }
                     BindingResource::Texture(texture) => {
-                        wgpu::BindingResource::TextureView(&texture.view)
+                        wgpu::BindingResource::TextureView(texture.view.wgpu())
                     }
                     BindingResource::Sampler(sampler) => {
                         wgpu::BindingResource::Sampler(&sampler.sampler)
@@ -385,7 +385,7 @@ impl Gpu {
 ///
 /// # Panics
 ///
-/// For a texture or a sampler, which that backend does not make yet.
+/// For a sampler, which that backend does not make yet.
 #[track_caller]
 fn own_resource(entry: &BindGroupEntry<'_>) -> own::Resource {
     match entry.resource {
@@ -402,10 +402,9 @@ fn own_resource(entry: &BindGroupEntry<'_>) -> own::Resource {
             own::Resource::Target(Arc::clone(target.image.own()))
         }
         BindingResource::DepthTarget(depth) => own::Resource::Target(Arc::clone(depth.view.own())),
-        BindingResource::Texture(_)
-        | BindingResource::Sampler(_)
-        | BindingResource::ComparisonSampler(_) => {
-            unreachable!("the engine's own backend makes no texture nor sampler yet")
+        BindingResource::Texture(texture) => own::Resource::Texture(Arc::clone(texture.view.own())),
+        BindingResource::Sampler(_) | BindingResource::ComparisonSampler(_) => {
+            unreachable!("the engine's own backend makes no sampler yet")
         }
     }
 }

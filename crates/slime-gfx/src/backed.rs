@@ -38,4 +38,17 @@ impl<W, O> Backed<W, O> {
             Self::Wgpu(_) => unreachable!("an object of wgpu's passed for the own backend's"),
         }
     }
+
+    /// As [`own`](Self::own), for an object that ends here.
+    ///
+    /// # Panics
+    ///
+    /// As [`own`](Self::own).
+    #[track_caller]
+    pub(crate) fn into_own(self) -> O {
+        match self {
+            Self::Own(held) => held,
+            Self::Wgpu(_) => unreachable!("an object of wgpu's passed for the own backend's"),
+        }
+    }
 }

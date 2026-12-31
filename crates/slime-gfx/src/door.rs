@@ -112,7 +112,7 @@ impl EngineObjects<'_> {
     #[track_caller]
     pub fn texture_view<'t>(&self, texture: &'t Texture) -> &'t wgpu::TextureView {
         self.gpu.owns(texture.gpu, "a texture");
-        &texture.view
+        texture.view.wgpu()
     }
 }
 

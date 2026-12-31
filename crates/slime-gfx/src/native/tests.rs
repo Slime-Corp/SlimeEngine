@@ -133,6 +133,15 @@ impl Shared {
         }
     }
 
+    /// Waits for a device given up, and says whether it could.
+    fn wait_for_all(&self) -> bool {
+        let waits = lock(&self.gpu).waits();
+        if waits {
+            self.run_all();
+        }
+        waits
+    }
+
     fn create_buffer(
         &self,
         size: u64,
@@ -210,7 +219,7 @@ impl Shared {
     fn collect(&self) {
         let released = ended(|| lock(&self.gpu).fence(), || lock(&self.gpu).lost)
             .and_then(|last| self.submissions.collect(last))
-            .unwrap_or_else(|Lost| self.submissions.lose(|| self.run_all()));
+            .unwrap_or_else(|Lost| self.submissions.lose(|| self.wait_for_all()));
         let next = released.next;
         self.destroy(released);
         self.follow_up(next);
@@ -249,7 +258,10 @@ impl Shared {
             sent = self.submit(self.submissions.record(), Vec::new());
             self.run_all();
         }
-        self.collect();
+        // Of a device lost, until a wait goes through.
+        for _ in 0..40 {
+            self.collect();
+        }
         let chunks = lock(&self.gpu).chunks.len();
         assert!(sent.is_err() || chunks == 0, "{chunks} chunks are kept");
         assert_eq!(lock(&self.gpu).alive(), (0, chunks), "kept once dropped");
@@ -924,6 +936,7 @@ fn a_loss_waits_for_the_submission_under_way() {
             assert!(over.load(Ordering::Relaxed), "the driver is in use");
             // Nor is anything given back before the wait is over.
             assert!(submissions.collect(Number(0)).is_err());
+            true
         });
     });
 }

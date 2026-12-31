@@ -5,15 +5,22 @@
 //! machine offers, like `device.rs`.
 
 use slime_color::LinearColor;
-use slime_gfx::{ColorTarget, Gpu, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, RenderPassDescriptor, TextureFormat};
+
+#[path = "common/ways.rs"]
+mod ways;
+
+use ways::{Way, on_both};
 
 /// A color whose sRGB encoding is known: 0.5 linear is 187.5 of 255, so 187 or 188.
 const CLEAR: LinearColor = LinearColor::rgb(1.0, 0.5, 0.0);
 
 #[test]
 fn readback_unpads_rows_and_orders_channels_for_every_size() {
-    let gpu =
-        Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+    on_both(reads_every_size);
+}
+
+fn reads_every_size(Way { gpu, .. }: &Way) {
     for (width, height) in [(1, 1), (3, 5), (63, 2), (64, 1), (65, 2), (257, 2)] {
         for format in [TextureFormat::Rgba8UnormSrgb, TextureFormat::Bgra8UnormSrgb] {
             let target = gpu
@@ -45,8 +52,10 @@ fn readback_unpads_rows_and_orders_channels_for_every_size() {
 
 #[test]
 fn a_float_target_keeps_values_beyond_0_and_1_for_every_size() {
-    let gpu =
-        Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+    on_both(reads_floats_of_every_size);
+}
+
+fn reads_floats_of_every_size(Way { gpu, .. }: &Way) {
     // Each value is exact in half precision, or rounds to the same one whichever way the driver
     // rounds: 60 000 is 1875 × 32, and 1/3 becomes 1365/4096 (0x3555) both to the nearest and
     // toward zero.
