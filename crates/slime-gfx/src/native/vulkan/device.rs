@@ -87,6 +87,7 @@ pub(crate) struct Opening<'a> {
 pub(crate) struct Opened {
     pub(crate) device: Arc<Device>,
     pub(crate) name: String,
+    pub(crate) driver: String,
     pub(crate) software: bool,
     pub(crate) limits: wgpu::Limits,
 }
@@ -125,7 +126,7 @@ impl Device {
         if let Some(lost) = opening.lost {
             lost.accepts(software, &name)?;
         }
-        tracing::info!(%name, kind = ?adapter.kind, "GPU adapter, by the engine's own Vulkan");
+        tracing::info!(%name, kind = ?adapter.kind, driver = %adapter.driver, "GPU adapter, by the engine's own Vulkan");
         check_floor(&name, &adapter.limits)?;
         if surface.is_some() && !adapter.shows_unencoded {
             return Err(GfxError::SurfaceWithoutEncoding);
@@ -135,6 +136,7 @@ impl Device {
         let opened = Opened {
             device: Arc::new(device),
             name,
+            driver: adapter.driver,
             software,
             limits,
         };

@@ -219,6 +219,11 @@ pub fn run(program: &Program) -> ExitCode {
         }
     };
     let shared = Shared::default();
+    // One count of the hours for every program of the editor, whose directory it is.
+    let reports = slime_app::keep_crash_reports(DIRECTORY, env!("CARGO_PKG_VERSION"));
+    if let Some(notice) = reports.notice() {
+        shared.tell(true, notice.to_owned());
+    }
     let recent = slime_files::state_directory().map(|directory| {
         directory
             .join(DIRECTORY)

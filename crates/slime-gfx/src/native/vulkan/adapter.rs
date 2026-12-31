@@ -15,6 +15,8 @@ use crate::error::GfxError;
 pub(super) struct Adapter {
     pub(super) raw: vk::PhysicalDevice,
     pub(super) name: String,
+    /// The driver and its version, as it tells them.
+    pub(super) driver: String,
     pub(super) kind: vk::PhysicalDeviceType,
     /// The major version of the conformance tests that the driver passed: 0 for none.
     conformance: u8,
@@ -75,12 +77,10 @@ impl Adapter {
         let instance = &instance.raw;
         // SAFETY: here and below, `raw` is one of the living instance's.
         let first = unsafe { instance.get_physical_device_properties(raw) };
-        let name = first
-            .device_name_as_c_str()
-            .unwrap_or(c"a GPU without a name");
         let mut adapter = Self {
             raw,
-            name: name.to_string_lossy().into_owned(),
+            name: name(&first),
+            driver: String::new(),
             kind: first.device_type,
             conformance: 0,
             lacks: None,
@@ -114,6 +114,7 @@ impl Adapter {
         // SAFETY: a device of Vulkan 1.3 knows each structure asked.
         unsafe { instance.get_physical_device_properties2(raw, &mut properties) };
         adapter.conformance = core_1_2.conformance_version.major;
+        adapter.driver = driver(&core_1_2);
         adapter.largest_allocation = core_1_1.max_memory_allocation_size;
         adapter.limits = limits(&Offered {
             core: &first.limits,
@@ -258,6 +259,23 @@ const INTEL: u32 = 0x8086;
 const AMD: u32 = 0x1002;
 const IMAGINATION: u32 = 0x1010;
 
+/// The card's name, as `properties` tell it.
+fn name(properties: &vk::PhysicalDeviceProperties) -> String {
+    let name = properties.device_name_as_c_str();
+    let name = name.unwrap_or(c"a GPU without a name");
+    name.to_string_lossy().into_owned()
+}
+
+/// The driver and its version, as `properties` tell them.
+fn driver(properties: &vk::PhysicalDeviceVulkan12Properties<'_>) -> String {
+    let told = [
+        properties.driver_name_as_c_str(),
+        properties.driver_info_as_c_str(),
+    ];
+    let told = told.map(|text| text.unwrap_or_default().to_string_lossy().into_owned());
+    told.join(" ").trim().to_owned()
+}
+
 /// The most color targets of a pass that the engine counts on.
 const MOST_COLORS: u32 = 8;
 
@@ -383,6 +401,7 @@ mod tests {
         Adapter {
             raw: vk::PhysicalDevice::null(),
             name: name.to_owned(),
+            driver: String::new(),
             kind,
             conformance: 1,
             lacks,

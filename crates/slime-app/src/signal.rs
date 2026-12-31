@@ -48,6 +48,7 @@ pub(crate) fn install_handler() {
             // Only this thread sets it, so nothing can set it between the two calls.
             if let Some(first) = FIRST.get() {
                 if first.elapsed() >= REPEAT_WINDOW {
+                    crate::crashes::insisted();
                     std::process::exit(130);
                 }
                 return;

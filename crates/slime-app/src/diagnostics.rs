@@ -61,7 +61,8 @@ pub const DEFAULT_LOG_FILTER: &str =
 ///   `log` logger installed before this call keeps receiving the records that dependencies emit
 ///   through `log`.
 /// - Installs a panic hook that logs the panic message, its location and the name of the thread
-///   as an `error` event, then runs the hook that was installed before it. By default that is the
+///   as an `error` event, keeps it for the crash report of a program that keeps them
+///   ([`keep_crash_reports`](crate::keep_crash_reports)), then runs the hook that was installed before it. By default that is the
 ///   standard library's hook, which prints the message and, when `RUST_BACKTRACE` asks for it, a
 ///   backtrace.
 ///
@@ -116,18 +117,14 @@ fn install_subscriber() {
         .log_internal_errors(false)
         // The log's filter is its own, so that the trace holds the spans that the log leaves out.
         .with_filter(filter(&directives));
-    // What the log writes, kept for the tools that read it through the development channel: from
-    // the start in a run that a tool started with a token, else from when the run listens, so that
-    // another run formats its events once.
+    // What the log writes, kept for a crash's report once the program keeps them, and for the tools
+    // that read it through the development channel: from the start in a run that a tool started with
+    // a token, else from when the run listens. Another run formats its events once.
     #[cfg(feature = "development")]
-    let kept = {
-        if std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_some() {
-            crate::log_lines::keep_from_now();
-        }
-        crate::log_lines::layer(filter(&directives))
-    };
-    #[cfg(not(feature = "development"))]
-    let kept = None::<tracing_subscriber::layer::Identity>;
+    if std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_some() {
+        crate::log_lines::keep_from_now();
+    }
+    let kept = crate::kept_lines::layer(filter(&directives));
     let trace_path = std::env::var_os(TRACE_ENV_VAR).filter(|path| !path.is_empty());
     let trace_file = trace_path
         .as_ref()
@@ -231,6 +228,7 @@ fn install_panic_hook() {
     let previous = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
         log_panic(info);
+        crate::crashes::keep_panic(info);
         previous(info);
     }));
 }

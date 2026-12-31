@@ -91,5 +91,5 @@ does to it. A run is one call of `slime_app::run`. What a frame holds is in
   only ask to stop
 - [The engine's windows](windows.md)
 - [A device, a surface or memory lost](gpu-loss.md): when the run goes on, and when it gives up
-- [Errors, logs, assertions, panics and crash reports](errors.md)
+- [Errors, logs, assertions and panics](errors.md), and [crash reports](crash-reports.md)
 - [The channel to a running game or editor](engine-channel.md): the tool that starts a program, and `run_editor`
