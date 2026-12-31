@@ -13,8 +13,6 @@ mod light;
 mod loads;
 mod material;
 mod mesh;
-#[cfg(all(test, not(windows)))]
-mod own_backend;
 mod pick;
 mod renderer;
 mod shaders;

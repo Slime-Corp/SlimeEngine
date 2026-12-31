@@ -45,7 +45,7 @@ use std::time::Duration;
 
 use cooked::sample;
 use sample_scene::{BLOOM, Bounds, EXPOSURE, SCENE, SKY};
-use slime_gfx::{Gpu, Image, RenderTarget, TextureFormat};
+use slime_gfx::{Gpu, GpuBackend, Image, RenderTarget, TextureFormat};
 use slime_math::{DAffine3, DVec3, Vec2};
 use slime_render::{AssetCache, Camera, Light, RenderStats, Renderer, View, ViewDraw, Viewport};
 use slime_world::{
@@ -514,9 +514,48 @@ fn the_picker_casts_through_what_it_is_told_to_leave_out() {
     assert_eq!(picker.bounds(&world, pillar, 0.0), None);
 }
 
+/// The whole renderer by wgpu and by the engine's own Vulkan, on one driver: the sample and its lamps, with
+/// its textures, its sky and the light that surfaces take of it, its shadows, its bloom, its samples
+/// resolved. On lavapipe, the same bits; a graphics card may compile the two codes of a shader otherwise.
+#[test]
+#[cfg(not(windows))]
+fn the_engine_s_own_vulkan_draws_the_yard_as_wgpu_does() {
+    let ways = [GpuBackend::Wgpu, GpuBackend::Own].map(|backend| {
+        let gpu = Gpu::new_by(backend).expect("a driver of Vulkan 1.3 must be there");
+        assert_eq!(gpu.backend(), backend);
+        let (bounds, _) = loaded(&gpu);
+        let mut world = yard(&mut SceneLibrary::of(sample().clone()));
+        let mut drawing = Drawing::new(&gpu);
+        let images = [(0.6, 0.45), (3.6, 0.25)].map(|(yaw, pitch)| {
+            let (camera, distance) = camera(&bounds, yaw, pitch);
+            reach(&mut world, distance);
+            drawing.draw(&gpu, &target(&gpu), &world, camera).0
+        });
+        (images, gpu.adapter_name().to_owned())
+    });
+    let [(theirs, _), (ours, adapter)] = &ways;
+    let allowed = if adapter.contains("llvmpipe") { 0 } else { 8 };
+    for (ours, theirs) in ours.iter().zip(theirs) {
+        let pairs = ours.pixels.iter().zip(&theirs.pixels);
+        let differ = pairs.filter(|(a, b)| a.abs_diff(**b) > allowed).count();
+        let most = if allowed == 0 {
+            0
+        } else {
+            ours.pixels.len() / 500
+        };
+        assert!(differ <= most, "{differ} values differ on {adapter}");
+        // No empty image.
+        let mut colors: Vec<_> = ours.pixels.chunks(4).collect();
+        colors.sort_unstable();
+        colors.dedup();
+        assert!(colors.len() > 1000, "{} colors", colors.len());
+    }
+}
+
 #[test]
 fn after_a_lost_device_the_cache_made_again_draws_the_same_world() {
-    let gpu = gpu();
+    // By wgpu: the engine's own backend puts no device back yet (`docs/plan/n.md`, N8).
+    let gpu = Gpu::new_by(GpuBackend::Wgpu).expect("a GPU adapter must be available");
     let (bounds, _) = loaded(&gpu);
     let mut world = world();
     let (camera, distance) = camera(&bounds, 0.6, 0.45);

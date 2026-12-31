@@ -5,6 +5,7 @@ mod bind_group;
 mod bindings;
 mod bound;
 mod buffer;
+mod choice;
 mod depth_target;
 #[cfg(feature = "wgpu")]
 mod door;
@@ -37,6 +38,8 @@ pub use bind_group::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
     ShaderStages,
 };
+#[doc(hidden)]
+pub use choice::GpuBackend;
 pub use depth_target::DepthTarget;
 #[cfg(feature = "wgpu")]
 pub use door::{EngineObjects, WgpuLoan};

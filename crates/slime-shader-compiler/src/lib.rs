@@ -90,11 +90,6 @@ impl<'s> Shader<'s> {
         })
     }
 
-    /// The package of this shader without its code, which wgpu compiles from the source.
-    pub fn package(self) -> ShaderPackage {
-        self.packed(Code::None)
-    }
-
     /// The package of this shader for Vulkan.
     ///
     /// # Errors
@@ -137,14 +132,19 @@ impl<'s> Shader<'s> {
     }
 }
 
-/// The package of the shader `wgsl` without its code, which wgpu compiles: for a shader read while a
-/// program runs.
+/// The package of the shader `wgsl` for the machine that runs this: for a shader read while a program
+/// runs, and in tests. It holds the code for Vulkan, and none on Windows, where wgpu compiles the source.
 ///
 /// # Errors
 ///
-/// As [`Shader::read`].
+/// As [`Shader::read`] and [`Shader::for_vulkan`].
 pub fn package(wgsl: &str) -> Result<ShaderPackage, CompileError> {
-    Shader::read(wgsl).map(Shader::package)
+    let shader = Shader::read(wgsl)?;
+    if cfg!(windows) {
+        Ok(shader.packed(Code::None))
+    } else {
+        shader.for_vulkan()
+    }
 }
 
 /// `module` and its `info` with `entry_point` alone and what it calls, each `override` replaced by its

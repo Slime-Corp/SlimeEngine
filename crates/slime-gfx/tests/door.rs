@@ -12,11 +12,14 @@ mod memory_budget;
 
 use memory_budget::{CHILD_ENV, PROBE, run_out_of_memory_in_a_child};
 use slime_gfx::{
-    GfxError, Gpu, MEMORY_BUDGET_ENV_VAR, PassUse, RenderTarget, TextureFormat, WgpuLoan,
+    GfxError, Gpu, GpuBackend, MEMORY_BUDGET_ENV_VAR, PassUse, RenderTarget, TextureFormat,
+    WgpuLoan,
 };
 
+/// By wgpu, which the door lends.
 fn gpu() -> Gpu {
-    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+    Gpu::new_by(GpuBackend::Wgpu)
+        .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
 }
 
 fn target(gpu: &Gpu, format: TextureFormat) -> RenderTarget {
@@ -236,7 +239,7 @@ fn memory_that_runs_out_inside_the_closure_is_an_error_and_the_device_goes_on() 
         assert!(stdout.contains("the device goes on"), "{stdout}");
         return;
     };
-    let gpu = match Gpu::new() {
+    let gpu = match Gpu::new_by(GpuBackend::Wgpu) {
         Ok(gpu) => gpu,
         Err(GfxError::RequestDevice(_)) => {
             println!("no device");

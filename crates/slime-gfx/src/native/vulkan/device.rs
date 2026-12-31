@@ -13,6 +13,7 @@ use super::commands::Recorders;
 use super::descriptors::Descriptors;
 use super::instance::{Instance, VALIDATION_ENV_VAR};
 use super::memory::{Block, MemoryTypes};
+use super::samplers::Samplers;
 use super::{Image, Object, Vulkan};
 use crate::error::GfxError;
 use crate::gpu::{Loss, LossKind, check_floor};
@@ -46,6 +47,7 @@ pub(crate) struct Device {
     pub(super) chunks: Mutex<HashMap<vk::Buffer, Allocation<Block>>>,
     pub(super) recorders: Mutex<Recorders>,
     pub(super) descriptors: Mutex<Descriptors>,
+    pub(super) samplers: Mutex<Samplers>,
     pub(crate) clock: Option<Clock>,
     /// Whether shaders sample textures of compressed blocks, the BC formats.
     pub(crate) samples_blocks: bool,
@@ -77,27 +79,32 @@ pub(super) fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Device {
-    /// Opens the best card of the machine, whose loss is told to `loss`.
+    /// Opens the best card of the machine, whose loss is told to `loss`, and of whose memory it takes
+    /// `memory_budget` percent at most, if that is given.
     ///
     /// # Errors
     ///
     /// Why none opens, as [`Gpu::new`](crate::Gpu::new) says.
-    pub(crate) fn open(loss: Arc<OnceLock<Loss>>) -> Result<Opened, GfxError> {
+    pub(crate) fn open(
+        loss: Arc<OnceLock<Loss>>,
+        memory_budget: Option<u8>,
+    ) -> Result<Opened, GfxError> {
         let validation = std::env::var(VALIDATION_ENV_VAR).is_ok_and(|value| value == "1");
-        Self::open_by(Instance::open(validation)?, loss)
+        Self::open_by(Instance::open(validation)?, loss, memory_budget)
     }
 
     /// As [`open`](Self::open), by an instance opened before.
     pub(super) fn open_by(
         instance: Instance,
         loss: Arc<OnceLock<Loss>>,
+        memory_budget: Option<u8>,
     ) -> Result<Opened, GfxError> {
         let adapter = Adapter::choose(&instance)?;
         let (name, software) = (adapter.name.clone(), adapter.is_software());
         tracing::info!(%name, kind = ?adapter.kind, "GPU adapter, by the engine's own Vulkan");
         check_floor(&name, &adapter.limits)?;
         let limits = adapter.limits.clone();
-        let device = Arc::new(Self::create(instance, &adapter, loss)?);
+        let device = Arc::new(Self::create(instance, &adapter, loss, memory_budget)?);
         Ok(Opened {
             device,
             name,
@@ -111,6 +118,7 @@ impl Device {
         instance: Instance,
         adapter: &Adapter,
         loss: Arc<OnceLock<Loss>>,
+        memory_budget: Option<u8>,
     ) -> Result<Self, GfxError> {
         let failed = |error: vk::Result| GfxError::RequestDevice(Box::new(error));
         let queues = [vk::DeviceQueueCreateInfo::default()
@@ -168,11 +176,12 @@ impl Device {
             fence,
             submissions: Submissions::new(Sizes::default()),
             memory: Mutex::new(Memory::new(limits)),
-            memory_types: MemoryTypes::new(&types),
+            memory_types: MemoryTypes::new(&types, memory_budget),
             largest_buffer: adapter.limits.max_buffer_size,
             chunks: Mutex::default(),
             recorders: Mutex::new(Recorders::new(adapter.queue_family)),
             descriptors: Mutex::default(),
+            samplers: Mutex::default(),
             clock: adapter.clock,
             samples_blocks: adapter.samples_blocks,
             zeros: OnceLock::new(),
@@ -487,6 +496,7 @@ impl Drop for Device {
         }
         lock(&self.recorders).destroy(self);
         lock(&self.descriptors).destroy(self);
+        lock(&self.samplers).destroy(self);
         let blocks = lock(&self.memory).take_empty();
         for block in blocks {
             self.free_block(block);

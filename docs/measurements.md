@@ -7572,6 +7572,44 @@ was quiet: at most half a core for the others in each run that was kept.
 - **Boxes take what they took, within 3 %** in their usual steps, once settled; their worst step on eight threads, 572 µs, stays within the budget, and as they are made, 742, over it by 12 %, where M7.5a2 had 3 %.
 - **A copy takes 13 µs with a third of balls and 45 with every shape in the pit,** where Jolt's takes 425 and 1,030.
 
+## N7, a job of CI for the engine's own Vulkan
+
+CI's jobs on 2026-12-31, on N7's pull request (`3868a263`), beside `main` just before (`ffb34de5`):
+
+| Job | `main` | Pull request |
+|---|---|---|
+| `check (vulkan)` | none | 8 min 8 s |
+| `check (headless)` | 14 min 16 s | 15 min 6 s |
+| `check (game)` | 12 min 41 s | 14 min 37 s |
+| `check (windowed)` | 13 min 5 s | 10 min 6 s |
+| `check (lint)` | 6 min 37 s | 7 min 7 s |
+| `check (gles)` | 5 min 4 s | 5 min 7 s |
+| `check (miri)` | 3 min 9 s | 3 min 28 s |
+| `windows-release` | 18 min 43 s | 17 min 33 s |
+| `windows (tests)` | 16 min 18 s | 12 min 28 s |
+| `windows (game)` | 6 min 16 s | 7 min 17 s |
+| `windows (render)` | 6 min 6 s | 6 min 57 s |
+
+None passes the limit of 20. The renderer's own time by each backend waits for a cool machine (`docs/debt.md`).
+
+## I1, KTX2 and identifiers, Ryzen 7 7800X3D
+
+*Hunna Wood*'s zone, 172 assets of which 65 textures, on 2026-12-31, by the code of before the milestone (`53438988`) and by the new one, on the Ryzen 7 7800X3D and its
+Radeon RX 9070 XT. The loads were run in turn, the old then the new. The whole cook was run twice with each, the old first both times, beside other programs that
+kept the processor busy the first time: the instructions, which `perf stat` counted then, compare better than the times.
+
+| What | Before | After |
+|---|---|---|
+| `loading.zone`, first frame that draws the meshes whole, median of 20 (range) | 47.1 ms (39.3 to 134.3) | 43.8 ms (38.9 to 111.1) |
+| `loading.zone`, cooked zone opened, median of 20 (range) | 60.8 µs (53.4 to 87.8) | 57.4 µs (53.3 to 81.4) |
+| cooked from nothing, instructions | 3,213.64 billion | 3,213.64 billion |
+| cooked from nothing, processor time, first run | 324.8 s | 322.9 s |
+| cooked from nothing, time, first run, then second | 53.0 s, 35.6 s | 46.2 s, 31.1 s |
+| nothing to cook, every cooked file read, instructions, median of 5 | 461.1 million | 461.1 million |
+
+The cooked files are the same, byte for byte, and a game reads them with the reader that it had. Nothing is slower, and no gain is claimed: the same work is done, and
+what else runs moves the times by more than the differences above. The Steam Deck was not measured.
+
 ## M7.5a3b, bodies of several shapes beside Jolt, Ryzen 7 7800X3D
 
 Commit `c61e65e9`, on 2026-12-31, by the same program, tools and versions as [M7.5a2's](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), whose way of reading holds: microseconds, usual / worst, the median of three rounds, both in double precision. The machine

@@ -14,7 +14,7 @@ M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-ope
 [one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The other milestones no longer wait for it (owner, 2026-12-31).** What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once the place is modelled.
 
-[N](plan/n.md), the engine's own GPU backends in wgpu's place, goes on beside it. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1 is done since 2026-12-31: [a pass declares all that it uses](rules/engine/gpu-resources.md#drawing-and-reading-back). N2 is done that day too: [`slime-gfx` finds each misuse by itself](rules/engine/gpu-resources.md#what-fails-and-how), and one lock covers the submissions. N3 is done that day as well: [the shaders are compiled ahead](rules/engine/shaders.md), and wgpu draws from their WGSL. N4 is done that day too: [the order, the lifetimes and the memory](rules/engine/gpu-order.md), tested without a driver. N5 is done that day as well: [the engine's own Vulkan draws the sun's shadows](rules/engine/gpu-backends.md#vulkan-beside-wgpu), wgpu's bit for bit. The owner, told what N5 cost, had the steps go on that day. N6 is done that day too: [textures, uploads and timers by the engine's own Vulkan](rules/engine/gpu-order.md), and [each of its calls on an open instance made to fail](rules/engine/gpu-backends.md#vulkan-beside-wgpu).
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, goes on beside it. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1 is done since 2026-12-31: [a pass declares all that it uses](rules/engine/gpu-resources.md#drawing-and-reading-back). N2 is done that day too: [`slime-gfx` finds each misuse by itself](rules/engine/gpu-resources.md#what-fails-and-how), and one lock covers the submissions. N3 is done that day as well: [the shaders are compiled ahead](rules/engine/shaders.md), and wgpu draws from their WGSL. N4 is done that day too: [the order, the lifetimes and the memory](rules/engine/gpu-order.md), tested without a driver. N5 is done that day as well: [the engine's own Vulkan draws the sun's shadows](rules/engine/gpu-backends.md#vulkan-beside-wgpu), wgpu's bit for bit. The owner, told what N5 cost, had the steps go on that day. N6 is done that day too: [textures, uploads and timers by the engine's own Vulkan](rules/engine/gpu-order.md), and [each of its calls on an open instance made to fail](rules/engine/gpu-backends.md#vulkan-beside-wgpu). N7 is done that day too: [all that is drawn without a window, by the engine's own Vulkan](rules/engine/gpu-backends.md#vulkan-beside-wgpu), alike to the bit on lavapipe.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
@@ -24,7 +24,7 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
-[I1](plan/i1.md), the engine's own small parts, is begun: its first milestone, KTX2's writing and the identifiers of assets, is taken on the branch `i1-ktx2-and-identifiers` (owner, 2026-12-31).
+[I1](plan/i1.md), the engine's own small parts, is begun. Its first milestone is done since 2026-12-31: [the engine writes KTX2 files and makes the identifiers of assets](rules/engine/independence.md). The second, tangents and the sRGB curve, is taken on the branch `i1-tangents-and-srgb`; TOML's reading follows. What comes after I1 is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
@@ -52,7 +52,6 @@ Two tracks side by side, a session each, and beside them [the GPU backends](plan
 Beside any of these, each when a session is free and the owner starts it:
 
 - [G1](plan/g1.md), the GPU measured by the owner's machine while it rests: before the large work on the image.
-- [I1](plan/i1.md), the engine's own small parts: KTX2, identifiers, tangents, TOML. What follows them is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
 - [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.
 

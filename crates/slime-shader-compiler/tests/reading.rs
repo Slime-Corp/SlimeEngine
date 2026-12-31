@@ -188,7 +188,7 @@ fn a_package_tells_what_each_entry_point_asks_for() {
     ];
     let package = package(SHADER).expect("it compiles");
     assert_eq!(package.wgsl, SHADER);
-    assert_eq!(package.code, Code::None);
+    assert_eq!(matches!(package.code, Code::None), cfg!(windows));
     assert_eq!(
         package.entry_points,
         [

@@ -9,7 +9,9 @@
 mod memory_budget;
 
 use memory_budget::{CHILD_ENV, PROBE, run_out_of_memory_in_a_child};
-use slime_gfx::{GfxError, Gpu, LossKind, MEMORY_BUDGET_ENV_VAR, RenderTarget, TextureFormat};
+use slime_gfx::{
+    GfxError, Gpu, GpuBackend, LossKind, MEMORY_BUDGET_ENV_VAR, RenderTarget, TextureFormat,
+};
 use slime_render::{Camera, RESIZE_DELAY, RenderError, Renderer, Scene, ViewDraw};
 
 const MIB: u64 = 1 << 20;
@@ -26,6 +28,9 @@ fn a_view_whose_new_size_does_not_fit_keeps_no_targets() {
     const NAME: &str = "a_view_whose_new_size_does_not_fit_keeps_no_targets";
     let Ok(mode) = std::env::var(CHILD_ENV) else {
         let Some(stdout) = run_out_of_memory_in_a_child(NAME) else {
+            // The engine's own backend counts its memory on every driver: there, it must run out.
+            let gpu = Gpu::new().expect("a GPU adapter");
+            assert_eq!(gpu.backend(), GpuBackend::Wgpu, "the memory never ran out");
             eprintln!("skipped: no memory budget makes the memory of this driver run out");
             return;
         };

@@ -5,27 +5,35 @@
 
 use std::process::Command;
 
-use slime_gfx::GfxError;
+use slime_gfx::{GfxError, Gpu, GpuBackend};
 
-#[path = "common/ways.rs"]
-mod ways;
-
-use ways::{Way, on_both};
+fn gpu() -> Gpu {
+    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+}
 
 #[test]
 fn opens_a_device_and_runs_work_without_a_window() {
-    on_both(|Way { gpu, .. }| {
-        assert!(!gpu.adapter_name().is_empty());
-        gpu.wait_idle().expect("the GPU finishes its work");
-    });
+    let gpu = &gpu();
+    assert!(!gpu.adapter_name().is_empty());
+    gpu.wait_idle().expect("the GPU finishes its work");
+}
+
+/// The suites run by each way of drawing (`scripts/check.sh vulkan`): one that ran by wgpu when the engine's
+/// own backend is asked would pass for nothing.
+#[test]
+fn the_backend_that_the_environment_names_draws() {
+    let asked = std::env::var("SLIME_GPU_BACKEND");
+    let expected = match asked.as_deref() {
+        Ok("own") => GpuBackend::Own,
+        _ => GpuBackend::Wgpu,
+    };
+    assert_eq!(gpu().backend(), expected);
 }
 
 #[test]
 fn an_object_used_with_another_device_than_its_own_panics() {
-    let open = || {
-        slime_gfx::Gpu::new()
-            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
-    };
+    let open =
+        || Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
     let (mine, other) = (open(), open());
     let buffer = mine
         .create_uniform_buffer("mine", &[0; 16])
@@ -52,7 +60,7 @@ fn an_object_used_with_another_device_than_its_own_panics() {
 fn no_graphics_api_means_no_adapter() {
     const CHILD_ENV: &str = "SLIME_GFX_TEST_CHILD";
     if std::env::var_os(CHILD_ENV).is_some() {
-        let result = slime_gfx::Gpu::new();
+        let result = Gpu::new_by(GpuBackend::Wgpu);
         assert!(
             matches!(result, Err(GfxError::NoAdapter(_))),
             "no graphics API, no adapter: {result:?}"
@@ -76,9 +84,8 @@ fn no_graphics_api_means_no_adapter() {
 
 #[test]
 fn the_largest_texture_and_buffer_are_the_adapter_s_at_least_the_floor_s() {
-    on_both(|Way { gpu, .. }| {
-        assert!(gpu.max_texture_dimension() >= 8192);
-        assert!(gpu.max_buffer_size() >= 256 << 20);
-        assert!(gpu.max_storage_buffer_size() >= 128 << 20);
-    });
+    let gpu = &gpu();
+    assert!(gpu.max_texture_dimension() >= 8192);
+    assert!(gpu.max_buffer_size() >= 256 << 20);
+    assert!(gpu.max_storage_buffer_size() >= 128 << 20);
 }

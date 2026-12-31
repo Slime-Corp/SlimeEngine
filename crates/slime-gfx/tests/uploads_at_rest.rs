@@ -6,12 +6,11 @@ use std::fs;
 use std::thread;
 use std::time::Duration;
 
-use slime_gfx::Uploader;
+use slime_gfx::{Gpu, Uploader};
 
-#[path = "common/ways.rs"]
-mod ways;
-
-use ways::{Way, on_both};
+fn gpu() -> Gpu {
+    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+}
 
 /// How many times the uploader's thread went to sleep, as Linux counts them: once after each wake.
 fn sleeps() -> u64 {
@@ -30,10 +29,7 @@ fn sleeps() -> u64 {
 
 #[test]
 fn frames_that_bring_nothing_leave_the_uploaders_thread_asleep() {
-    on_both(sleeps_at_rest);
-}
-
-fn sleeps_at_rest(Way { gpu, .. }: &Way) {
+    let gpu = &gpu();
     let uploader = Uploader::new(gpu, 64 << 10);
     // Until it waits.
     thread::sleep(Duration::from_millis(50));

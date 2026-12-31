@@ -778,11 +778,12 @@ impl Commands<'_> {
             }
             Backed::Own(commands) => {
                 let drawn = own::Drawn {
-                    color: color.map(|color| {
-                        let clear = color
+                    color: color.map(|color| own::Color {
+                        image: color.target.image.own().image,
+                        clear: color
                             .clear
-                            .map(|clear| [clear.r, clear.g, clear.b, clear.a]);
-                        (color.target.image.own().image, clear)
+                            .map(|clear| [clear.r, clear.g, clear.b, clear.a]),
+                        resolve: color.resolve.map(|resolve| resolve.image.own().image),
                     }),
                     depth: depth.map(|(depth, clear)| (depth.view.own().image, clear)),
                 };
@@ -869,13 +870,13 @@ fn to_wgpu(color: LinearColor) -> wgpu::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TextureFormat;
+    use crate::{GpuBackend, TextureFormat};
 
     #[test]
     fn a_target_counts_as_drawn_once_the_pass_that_draws_it_is_submitted() {
         // What `SurfaceFrame::present` relies on to give wgpu a submission when nothing drew.
-        let gpu =
-            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        let gpu = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         let drawn = gpu
             .create_render_target("drawn", 4, 4, TextureFormat::Rgba8UnormSrgb)
             .expect("the GPU has memory for it");

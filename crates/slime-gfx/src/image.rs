@@ -260,76 +260,74 @@ impl Gpu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gpu::both_ways;
     use crate::{
         ColorTarget, CullMode, FragmentState, RenderPassDescriptor, RenderPipelineDescriptor,
     };
 
     #[test]
     fn rows_read_in_bands_come_back_in_order() {
-        for gpu in both_ways() {
-            let is_own = matches!(gpu.way, Backed::Own(_));
-            let target = gpu
-                .create_render_target("bands", 3, 5, TextureFormat::Rgba16Float)
-                .expect("the GPU has memory for it");
-            let shader = gpu
-                .create_shader_module(
-                    "bands",
-                    &slime_shader_compiler::Shader::read(
-                        "@vertex
-                     fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
-                         return vec4<f32>(f32((i & 1u) * 4u) - 1.0, f32((i & 2u) * 2u) - 1.0, 0.0, 1.0);
-                     }
-                     @fragment
-                     fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
-                         return vec4<f32>(p.x, p.y, 0.0, 1.0);
-                     }",
-                    )
-                    .and_then(|read| read.for_vulkan())
-                    .expect("it compiles"),
+        let gpu = Gpu::new().expect("a GPU adapter must be available");
+        let is_own = matches!(gpu.way, Backed::Own(_));
+        let target = gpu
+            .create_render_target("bands", 3, 5, TextureFormat::Rgba16Float)
+            .expect("the GPU has memory for it");
+        let shader = gpu
+            .create_shader_module(
+                "bands",
+                &slime_shader_compiler::Shader::read(
+                    "@vertex
+                 fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                     return vec4<f32>(f32((i & 1u) * 4u) - 1.0, f32((i & 2u) * 2u) - 1.0, 0.0, 1.0);
+                 }
+                 @fragment
+                 fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
+                     return vec4<f32>(p.x, p.y, 0.0, 1.0);
+                 }",
                 )
-                .expect("the shader compiles");
-            let pipeline = gpu
-                .create_render_pipeline(&RenderPipelineDescriptor {
-                    label: "bands",
-                    shader: &shader,
-                    vertex_entry_point: "vs_main",
-                    vertex_layout: None,
-                    fragment: Some(FragmentState {
-                        entry_point: "fs_main",
-                        target_format: Some(TextureFormat::Rgba16Float),
-                        blend: None,
-                    }),
-                    bind_group_layouts: &[],
-                    depth: None,
-                    cull: CullMode::None,
-                    multisampled: false,
-                })
-                .expect("the pipeline is valid");
-            let targets = [ColorTarget::kept(&target)];
-            let pass = RenderPassDescriptor::new(&targets);
-            gpu.render(&pass, |pass| {
-                pass.set_pipeline(&pipeline);
-                pass.draw(0..3);
-            });
-            let whole = gpu
-                .read_texels(&target, 8)
-                .expect("the target is read back");
-            // Two rows padded to 256 bytes per band by wgpu: bands of 2, 2 and 1 rows.
-            // The engine's own way pads none, of 24 bytes.
-            let largest = if is_own { 48 } else { 512 };
-            let banded = gpu
-                .read_texels_in_bands(&target, 8, largest)
-                .expect("the target is read back");
-            assert_eq!(banded, whole);
-            let image = gpu
-                .read_float_render_target(&target)
-                .expect("the target is read back");
-            assert_eq!(&image.pixels[..4], [0.5, 0.5, 0.0, 1.0]);
-            assert_eq!(
-                &image.pixels[image.pixels.len() - 4..],
-                [2.5, 4.5, 0.0, 1.0]
-            );
-        }
+                .and_then(|read| read.for_vulkan())
+                .expect("it compiles"),
+            )
+            .expect("the shader compiles");
+        let pipeline = gpu
+            .create_render_pipeline(&RenderPipelineDescriptor {
+                label: "bands",
+                shader: &shader,
+                vertex_entry_point: "vs_main",
+                vertex_layout: None,
+                fragment: Some(FragmentState {
+                    entry_point: "fs_main",
+                    target_format: Some(TextureFormat::Rgba16Float),
+                    blend: None,
+                }),
+                bind_group_layouts: &[],
+                depth: None,
+                cull: CullMode::None,
+                multisampled: false,
+            })
+            .expect("the pipeline is valid");
+        let targets = [ColorTarget::kept(&target)];
+        let pass = RenderPassDescriptor::new(&targets);
+        gpu.render(&pass, |pass| {
+            pass.set_pipeline(&pipeline);
+            pass.draw(0..3);
+        });
+        let whole = gpu
+            .read_texels(&target, 8)
+            .expect("the target is read back");
+        // Two rows padded to 256 bytes per band by wgpu: bands of 2, 2 and 1 rows.
+        // The engine's own way pads none, of 24 bytes.
+        let largest = if is_own { 48 } else { 512 };
+        let banded = gpu
+            .read_texels_in_bands(&target, 8, largest)
+            .expect("the target is read back");
+        assert_eq!(banded, whole);
+        let image = gpu
+            .read_float_render_target(&target)
+            .expect("the target is read back");
+        assert_eq!(&image.pixels[..4], [0.5, 0.5, 0.0, 1.0]);
+        assert_eq!(
+            &image.pixels[image.pixels.len() - 4..],
+            [2.5, 4.5, 0.0, 1.0]
+        );
     }
 }

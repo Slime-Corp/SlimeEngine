@@ -47,7 +47,7 @@ impl<B> Chunk<B> {
 /// The chunks, each reused from its start once the last submission that reads it has ended, and never
 /// by counting frames: a load, or a program without a window, has none.
 ///
-/// Small writes share chunks of one size. A larger write has a chunk alone, which no small one takes:
+/// Small writes share chunks of one size, or of a write's own where memory lacks. A larger write has a chunk alone, which no small one takes:
 /// they would hold it for as long as they go on.
 #[derive(Debug)]
 pub(crate) struct Staging<B> {
@@ -116,7 +116,7 @@ impl<B: Copy> Staging<B> {
         let small = size <= self.shared;
         let free = self.free.iter().enumerate();
         let (smallest, _) = free
-            .filter(|(_, chunk)| chunk.size >= size && (chunk.size == self.shared) == small)
+            .filter(|(_, chunk)| chunk.size >= size && (chunk.size <= self.shared) == small)
             .min_by_key(|(_, chunk)| chunk.size)?;
         // In order: the last used serves first, and those that a burst left get old.
         Some(self.free.remove(smallest))
