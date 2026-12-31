@@ -1206,8 +1206,6 @@ fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
         (format!("{}\0\0", two.trim_end()), Some(1), true, "cut"),
         // An undo whose line has no end: it is left out, and the step stays.
         (format!("{two}# undo\0\0"), Some(2), true, "cut"),
-        // A save's mark: the level's files say the save.
-        (format!("{two}# written\0\0"), Some(2), false, "version-3"),
         // Its lines ended by another program's own way.
         (two.replace('\n', "\r\n"), Some(2), false, "version-3"),
         // Whole, and refused by the world: no crash explains it.
@@ -1256,6 +1254,27 @@ fn a_mark_of_a_save_cut_anywhere_is_no_damage() {
     for at in before + 3..whole.len() {
         let (_, editor) = yard.recover(&whole[..at]).expect("read");
         assert_eq!((editor.cut(), editor.unwritten()), (None, 0), "{at}");
+    }
+}
+
+/// So is one of version 3, whose mark zeros follow.
+#[test]
+fn a_mark_of_a_save_of_version_3_cut_before_zeros_is_no_damage() {
+    let yard = Yard::new("mark-cut-3");
+    let (mut world, mut editor) = yard.open();
+    let name = vec![name_the_well("a")];
+    editor
+        .apply(&mut world, Signature::person(), "Name", name, None)
+        .expect("made");
+    editor.write(&mut world).expect("written");
+    drop(editor);
+    let journal = yard.directory.join("journal");
+    let steps = of_yard(VERSION_3, &yard);
+    for mark in ["# written", "# written\n", "# written\0\0"] {
+        fs::write(&journal, format!("{steps}{mark}")).expect("written");
+        let (_, editor) = yard.keep_on(&journal).expect(mark);
+        assert_eq!((editor.cut(), editor.unwritten()), (None, 0), "{mark:?}");
+        assert_eq!(labels(editor.done()), ["Name the well a"], "{mark:?}");
     }
 }
 

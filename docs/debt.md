@@ -847,6 +847,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **A save that takes a level back to what an earlier save held may be taken for one that a crash undid** ([rule](rules/engine/editor-recovery.md)).
   A step saved, undone, then saved again, and a crash in the milliseconds between that save's files and the journal's mark of it: the level is right, but its history starts anew,
   and the person is told that steps are lacking, which a journal beside it keeps. Whoever changes `read` (`session/opening.rs`) compares the files with the level played.
+- **A journal of version 3 or before whose last mark of a save is cut is taken for a level saved** ([rule](rules/engine/editor-recovery.md)).
+  Were the save's files undone by the same crash, the level would open from them without the steps, which `<journal>.version-3` keeps and the log alone tells. This version's journals have no such case.
+  It asks for a journal of an earlier editor and that crash together. Whoever changes `read` (`session/opening.rs`) compares the files with what the journal last knew of them.
 - **An editor's journal keeps all that was never saved, and does not shrink while the editor runs** ([rule](rules/engine/editor-recovery.md)).
   A level edited for months, stopped each time without a save, has a journal that grows with that work, and takes longer to open. Followed if one is met.
 - **A selection made just before a crash is lost** ([ADR-0134](adr/0134-the-editors-core.md)).
