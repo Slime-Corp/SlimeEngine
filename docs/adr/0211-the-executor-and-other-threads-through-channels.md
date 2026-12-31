@@ -24,7 +24,7 @@ for signals fed by a state outside uwui, in batches, by parts and by key. Magnol
 that uwui's own threads stay few. The engine asks that a host give the core its threads
 ([ADR-0209](0209-platforms-the-editor-and-agents.md)). Nothing may run, draw or wake at rest.
 
-[uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#4-the-executor-and-its-waker)
+[uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#4-the-executor-and-its-waker)
 read the field:
 
 - SwiftUI and Floem bind a task to its view's life; GPUI and Rune bind it to a value that the code
@@ -132,7 +132,7 @@ On where the receiver lives across a reload:
 - A list fed by its changes by key, at their cost and not the list's, stays uwui's first stage's
   ([ADR-0205](0205-signals-change-uwuis-interface.md)). The channel only carries those changes.
 - The figures are in
-  [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md):
+  [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md):
   a change from another thread to the frame that shows it, a burst and a batch, and a frame at rest
   while a thousand tasks wait.
 - The prototype is thrown away once M6d.1 ends. uwui's first stage builds the executor and the

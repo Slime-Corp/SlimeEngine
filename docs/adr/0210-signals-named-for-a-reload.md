@@ -21,7 +21,7 @@ the page were lost. A shift between two signals of one type would give a wrong v
 word.
 
 No reference migrates a value whose type changed
-([uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#a-type-whose-state-migrates)).
+([uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#a-type-whose-state-migrates)).
 Iced, Rune and Dioxus start again. Flutter keeps fields by their names, through Dart's reflection.
 In Rust, a value survives a change of its type only through a form that does not depend on its
 layout. The engine asks for the same thing: an interface's state kept in a save and rewound
@@ -114,7 +114,7 @@ branch, `slime-benches` depends on them; nothing on `main` changes.
   before. An open screen makes a few allocations more, named or not: a list's path, a dynamic
   view's, and the maps' growth.
 - The figures, timed in the program without the compiler's part, are in
-  [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md).
+  [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md).
 - M6d.1c2 must answer how another thread's handle on a signal survives a reload, which makes new
   signals. M6d.1c3 runs the reload of a body over kept state.
 - The engine's saves of an interface's state can rest on the same names. Their format is the

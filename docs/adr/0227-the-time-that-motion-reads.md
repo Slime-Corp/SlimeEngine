@@ -42,9 +42,9 @@ The references read the frame's start: GPUI, Iced, Floem and Slint, and Android 
 documentation warns that animations then "skip forward after late frames". One reads when the frame
 will show, on macOS alone. What each platform gives of a frame's time, of input's, of saving power
 and of its clocks across a suspend was read on 2026-11-09 ([uwui's
-survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#what-platforms-give-of-a-frames-time),
+survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#what-platforms-give-of-a-frames-time),
 [and
-more](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#more-of-a-frames-time-of-power-and-of-clocks)).
+more](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#more-of-a-frames-time-of-power-and-of-clocks)).
 In short:
 
 - a future time of presentation on Apple and on Android from API 33;
