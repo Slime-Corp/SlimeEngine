@@ -603,7 +603,7 @@ script's comments say what each step checks, and why.
   that touches what they check: [compositors](docs/rules/engine/compositors.md).
 - **[`uwui-main.yml`](.github/workflows/uwui-main.yml)** builds the engine with uwui's `main` every Thursday at 06:23 UTC, and tells in its summary how many commits of uwui's the engine is behind.
   It blocks nothing, and is to fail once uwui's API moves on: [how the engine follows uwui](docs/rules/engine/following.md).
-- **[`fuzz.yml`](.github/workflows/fuzz.yml)** runs [the fuzz targets](#fuzzing), eight minutes each, every Tuesday and Friday at 03:41 UTC, and by hand. It blocks nothing.
+- **[`fuzz.yml`](.github/workflows/fuzz.yml)** runs [the fuzz targets](#fuzzing), five or eight minutes each, every Tuesday and Friday at 03:41 UTC, and by hand. It blocks nothing.
 - **`all checks`**, the last job of a pull request, is the one that GitHub requires before a merge. One that failed by chance is run again: `gh run rerun <id> --failed`.
 - **A merge refused "without `workflow` scope"**: the pull request and `main` both changed a file of `.github/workflows/`. Merge `main` into the branch, push it, and wait for its checks.
 - **A failed image test** publishes what it drew, as an artifact named `image-test-failures-…`.

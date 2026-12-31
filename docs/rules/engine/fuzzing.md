@@ -10,7 +10,8 @@ the tests of damaged input do not go.
   `tests/common/fuzzed.rs`, so that both hold it to the same. `scripts/check.sh lint` builds the targets, and refuses one that no test tries.
 - **The function checks more than the lack of a panic:** what the reader accepts is written back and read again the same; a command applied is
   undone; one refused changes nothing; what a level's folder holds changes nothing out of it. A scene file of the layout before is converted into one that says
-  the same, as a level and as a part.
+  the same, as a level and as a part; one that holds versions of types and no entity is refused as a part once converted, rather than
+  losing them.
 - **An input that broke a reader is kept,** made as small as it can be, in `fuzz/seeds/<target>/`, with the fix: the reader's test gives it
   again, on the stable toolchain. What else the fuzzer finds stays out of the repository, in CI's cache.
 - **CI runs each target twice a week,** eight minutes, or five for the two that build the editor, in a job of its own (`.github/workflows/fuzz.yml`). Refused: at each push, where the jobs lack the

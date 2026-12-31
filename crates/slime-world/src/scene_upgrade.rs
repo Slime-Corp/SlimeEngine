@@ -23,7 +23,8 @@ type Fields = Vec<(String, Value)>;
 /// comments kept, each before what it was before; `None` if it is of the layout now already. What
 /// it says is the same: no type is needed, and what it says wrong stays wrong, but for the paths of
 /// its overrides, which must name what the file places. A text converted reads back as the document
-/// that reading the old one makes, checked before it is returned.
+/// that reading the old one makes, checked before it is returned. A text that says versions of types
+/// and holds no entity then keeps them in its root, which a part of a level may not have.
 ///
 /// ```
 /// let old = "[assets]\nlamp = { id = \"00000000-0000-0000-0000-000000000002\" }\n\n\
@@ -181,18 +182,20 @@ pub(crate) fn upgraded(fields: Fields) -> Result<Fields, Problem> {
 
 /// Holds `versions`, which no component of the file `root` needs, in the record of its first entity:
 /// a file refused for one of them is not to read once converted. The root's record holds them where
-/// the file has no entity: a part of a level may not have one.
+/// the file has no entity: a part of a level, which may not have one, is refused then.
 fn keep_versions(root: &mut Fields, versions: Value) {
     let entities = root.iter_mut().find(|(key, _)| key == ENTITIES);
-    if let Some((_, Value::Struct(entities))) = entities
-        && let Some((_, record)) = entities.first_mut()
-    {
-        // A record that is no table is refused as it is.
-        if let Value::Struct(record) = record {
+    if let Some((_, Value::Struct(entities))) = entities {
+        let record = entities.iter_mut().find_map(|(_, record)| match record {
+            Value::Struct(record) => Some(record),
+            // Refused as it is.
+            _ => None,
+        });
+        if let Some(record) = record {
             let at = record.iter().position(|(key, _)| key == REMOVED);
             record.insert(at.unwrap_or(record.len()), (VERSIONS.to_owned(), versions));
+            return;
         }
-        return;
     }
     let refused =
         |(key, value): &(String, Value)| key == ROOT && !matches!(value, Value::Struct(_));

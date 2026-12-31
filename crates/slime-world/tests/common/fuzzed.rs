@@ -274,10 +274,16 @@ pub fn earlier_scene(bytes: &[u8]) -> bool {
     };
     let old = alone(&text);
     the_same(&old, alone(&new));
-    // A file that holds versions and no entity keeps them in its root, which a part may not have: it
-    // is refused then, where it added nothing to its level.
+    // The one that differs: a file that holds versions and no entity keeps them in its root, which a
+    // part may not have. It is refused then, where it added nothing to its level.
+    let whole = |text: &str| slime_world::outline("yard", text).is_ok_and(|outline| outline.whole);
     let nothing_but_its_root = start().len() + 1;
-    if old.as_ref().map(World::len) != Some(nothing_but_its_root) {
+    let given_a_root = whole(&new) && !whole(&text);
+    if !given_a_root
+        || old
+            .as_ref()
+            .is_some_and(|old| old.len() != nothing_but_its_root)
+    {
         the_same(&within(&text), within(&new));
     }
     old.is_some()
