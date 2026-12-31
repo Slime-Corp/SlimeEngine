@@ -521,7 +521,7 @@ impl<'a> Document<'a> {
     /// Measured in a release build on the owner's machine, on a document of 543 entities, the zone's
     /// count of nodes, each with a name and a struct of three fields, one in ten with a struct of 26
     /// fields of every kind: its 53 kB are decoded in 0.7 ms, where its text, 145 kB, is parsed in
-    /// 1.4 ms; reading every value then takes 6 ms more, from either. The first thousand errors and
+    /// 1.4 ms; reading every value then takes 5 ms more, from either. The first thousand errors and
     /// warnings that the document places are placed along their paths, the strings read once and
     /// each table or array walked through once, its entries kept; those after say no place.
     ///

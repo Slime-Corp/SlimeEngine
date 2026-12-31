@@ -31,7 +31,7 @@ pub const MAX_SIZE: usize = 16 << 20;
 ///
 /// Reading a text takes up to about 420 bytes of memory for each value counted, its keys included: of
 /// the documents of that many values tried, the one that took the most to read, tables of 33 keys whose
-/// names hold an escape, took about 430 MB, and none took a second in a release build.
+/// names hold an escape, took about 435 MB, and none took a second in a release build.
 pub const MAX_VALUES: usize = 1 << 20;
 
 /// The most warnings that a lenient reading keeps ([`Read::warnings`], [`Document::warnings`]):
