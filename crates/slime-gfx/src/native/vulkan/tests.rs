@@ -837,7 +837,7 @@ fn many_writes_do_not_wait_for_a_submission() {
     assert!(device(&gpu).submissions.last() > before);
 }
 
-/// A chunk rounded up beyond the device's largest buffer is refused, before one of the size that is asked.
+/// A buffer beyond the device's largest is refused as memory that lacks, as a chunk rounded up may be.
 #[test]
 fn no_buffer_is_larger_than_the_device_makes() {
     let gpu = own();

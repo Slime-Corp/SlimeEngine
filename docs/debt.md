@@ -308,6 +308,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   On 2026-10-22, `a_view_whose_new_size_does_not_fit_keeps_no_targets` failed twice locally and once in CI, run at the window's lower end; it now runs alone in its binary, `slime-render`'s `tests/oversize.rs`.
   On 2026-12-25, beside other sessions that built, it failed 5 times in 26, on `main` as on a branch, the memory available moving by gigabytes while it ran.
   Each of its probes makes a renderer: about 15 s on lavapipe, a minute or more on WARP.
+  On 2026-12-31, the two of `slime-gfx`'s `gpu::tests` failed in some runs on a machine short of memory: at the least budget, wgpu-hal 30.0.2 panics as it drops a device that it could not finish opening. That goes with wgpu, at N10.
   Followed at [M7.6](plan/m7.6.md), part 2.
 - **A picking draws all that its view sees, and picking by the CPU ignores masks** ([ADR-0130](adr/0130-picking.md)).
   A picking's pass draws every instance that the view's scene pass draws, not only those of its area, in the frame that it is drawn.
