@@ -10,16 +10,13 @@ use slime_math::{DVec3, Mat3, Vec3};
 use crate::body::{BodyId, PartId, Refused, Surface};
 use crate::bounds::{Bounds, Through, Tree};
 use crate::collide::Turned;
-use crate::ground::{Laid, UNDER};
+use crate::ground::Laid;
 use crate::layers::Layers;
 use crate::near::put;
 use crate::ray::{Entry, Line, Ray, TURNED};
 use crate::state::State;
 use crate::triangles::Corners;
 use crate::walls::Walls;
-
-/// The share of the farthest place at stake by which the roundings of an `f64` may put a line aside from where it is: some thirty of them.
-const ROUNDED: f64 = 1.0 / (1_u64 << 48) as f64;
 
 /// How far is still to be looked at once an answer is enough.
 const NO_FARTHER: f64 = -1.0;
@@ -36,9 +33,13 @@ const NO_FARTHER: f64 = -1.0;
 /// goes out or along it, nor if it leaves a box without having been that deep in it, through an edge: a ray may go on from where another met something. Of
 /// several faces of a box by which it goes in so deep, it is told the one that it heads into the most.
 ///
+/// A [`Ground`](crate::Ground) is met triangle by triangle, by the side that holds, and has no inside: a ray that begins on it, or up to a millimetre under its nearest place, meets
+/// it at once if it goes in, with a normal, and does not if it goes out; deeper, it is behind the ground, and does not see it. On a sheet listed from both sides, it begins
+/// on the side that it goes to.
+///
 /// The answers and their order depend on where the bodies and the walls are, and not on the order in which they were added nor on what the world did before.
 /// The nearest comes first. Of several as near, as where two blocks meet, the first is told by their places, their rotations, their sizes, their surfaces
-/// and their layers; then a body's part is before a wall. Two alike in all this, one in the other, are told apart by their names alone, which do follow the order in which
+/// and their layers; then a body's part is before a wall, and a wall before a ground. Two alike in all this, one in the other, are told apart by their names alone, which do follow the order in which
 /// they were added.
 ///
 /// # Errors
@@ -91,7 +92,7 @@ impl Default for Filter {
 /// What a ray met, and where.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
-    /// The body and its part, or the wall.
+    /// The body and its part, the wall, or the ground and its triangle.
     pub what: Struck,
     /// From where the ray begins, in metres.
     pub distance: f64,
@@ -272,7 +273,7 @@ impl Form<'_> {
 }
 
 /// The order of the first two numbers that are not the same, of as many on each side.
-fn first_unlike(one: &[f64], two: &[f64]) -> Ordering {
+pub(crate) fn first_unlike(one: &[f64], two: &[f64]) -> Ordering {
     let mut orders = one.iter().zip(two).map(|(a, b)| a.total_cmp(b));
     orders
         .find(|order| order.is_ne())
@@ -378,9 +379,8 @@ impl Sight {
         filter: &Filter,
         mut met: impl FnMut(Entry, Shown<'a>) -> f64,
     ) {
-        let at_stake = line.from.abs().max_element() + line.length;
         // By how much larger the boxes are taken, so that no rounding leaves out a shape that the line enters.
-        let margin = |largest: f64| largest * TURNED + at_stake * ROUNDED;
+        let margin = |largest: f64| largest * TURNED + line.rounded();
         let mut reach = line.length;
         let is_excepted =
             |what: Struck| matches!(what, Struck::Part { body, .. } if filter.except == Some(body));
@@ -403,16 +403,9 @@ impl Sight {
             let seen = &self.parts[rank as usize];
             look(&seen.shape, seen.shown())
         });
-        // One that begins a little under a ground begins on it.
-        let through = Through::new(line.from, line.direction, margin(0.0) + UNDER);
-        walls.ground_tree().along(&through, left, |rank| {
-            let ground = &walls.grounds()[rank as usize];
-            if ground.layers.meet(filter.layers) {
-                left = ground.along(line, margin(0.0), left, |entry, index| {
-                    met(entry, shown_triangle(ground, rank, index))
-                });
-            }
-            left
+        let is_seen = |ground: &Laid| ground.layers.meet(filter.layers);
+        walls.along_grounds(line, left, is_seen, |ground, rank, entry, index| {
+            met(entry, shown_triangle(ground, rank, index))
         });
     }
 }
@@ -574,11 +567,13 @@ mod tests {
             })
             .collect();
         for (rank, ground) in walls.grounds().iter().enumerate() {
-            // Every box of the tree, each made larger than all of them.
-            ground.along(&line, 1e13, line.length, |entry, index| {
-                met.push((entry, shown_triangle(ground, rank as u32, index)));
-                line.length
-            });
+            let seen = ground.see(&line);
+            for index in 0..ground.built().count() {
+                let entry = seen.enter(&ground.built().corners(index));
+                if let Some(entry) = entry.filter(|entry| entry.distance <= line.length) {
+                    met.push((entry, shown_triangle(ground, rank as u32, index)));
+                }
+            }
         }
         met.retain(|(_, shown)| shown.layers.meet(filter.layers));
         met.sort_by(before);

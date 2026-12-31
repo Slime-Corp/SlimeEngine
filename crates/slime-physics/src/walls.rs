@@ -3,11 +3,12 @@
 use slime_math::{DVec3, Mat3};
 
 use crate::body::{Refused, Surface, Wall, checked_pose};
-use crate::bounds::{Bounds, Tree};
+use crate::bounds::{Bounds, Through, Tree};
 use crate::collide::Turned;
-use crate::ground::{Ground, Laid};
+use crate::ground::{Ground, Laid, UNDER};
 use crate::hash::Hash;
 use crate::layers::Layers;
+use crate::ray::{Entry, Line};
 
 /// The shapes and the grounds that never move, which a [`World`](crate::World) is given at each step.
 ///
@@ -125,6 +126,26 @@ impl Walls {
 
     pub(crate) fn ground_tree(&self) -> &Tree {
         &self.ground_tree
+    }
+
+    /// Calls `met` with each triangle that a line enters within `reach`, of the grounds that `is_seen` says, and the rank of its ground. It gives how far is still to be looked at.
+    pub(crate) fn along_grounds<'a>(
+        &'a self,
+        line: &Line,
+        reach: f64,
+        is_seen: impl Fn(&Laid) -> bool,
+        mut met: impl FnMut(&'a Laid, u32, Entry, u32) -> f64,
+    ) {
+        // One that begins a little under a ground begins on it.
+        let through = Through::new(line.from, line.direction, line.rounded() + UNDER);
+        let mut left = reach;
+        self.ground_tree.along(&through, reach, |rank| {
+            let ground = &self.grounds[rank as usize];
+            if is_seen(ground) {
+                left = ground.along(line, left, |entry, index| met(ground, rank, entry, index));
+            }
+            left
+        });
     }
 
     pub(crate) fn tree(&self) -> &Tree {

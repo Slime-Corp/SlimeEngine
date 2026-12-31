@@ -102,8 +102,7 @@ struct Along {
     kind: Kind,
     surface: Surface,
     normal: Vec3,
-    is_behind: bool,
-    /// The least of its gaps.
+    /// The least of its gaps, without end if it has no point.
     gap: f32,
 }
 
@@ -162,7 +161,9 @@ impl Standing {
             let kind = Kind::on_ground(&placed[part].shape);
             let mut best = (STILL, None);
             for (rank, along) in self.alongs.iter().enumerate() {
-                let is_same = along.kind == kind && (kind == Kind::Flat || along.part == part);
+                let is_same = along.gap < f32::INFINITY
+                    && along.kind == kind
+                    && (kind == Kind::Flat || along.part == part);
                 let cosine = along.normal.dot(footing.normal);
                 if is_same && cosine > best.0 {
                     best = (cosine, Some(rank));
@@ -248,7 +249,6 @@ impl Standing {
                 kind: Kind::on_ground(&here.shape),
                 surface: state.pieces[part].part.surface.meet(&laid.surface),
                 normal: Vec3::ZERO,
-                is_behind: false,
                 gap: f32::INFINITY,
             };
             self.meet(&mover, centre, &laid.axes.as_mat3(), any, first);
@@ -262,7 +262,6 @@ impl Standing {
             let facet = Facet::new(*index, corners, centre);
             let of = |touching: Touching| Along {
                 normal: *axes * touching.normal,
-                is_behind: touching.is_behind,
                 ..any
             };
             let mut hold = |touching: Touching, points: &mut dyn Iterator<Item = (f32, Point)>| {
@@ -308,27 +307,17 @@ impl Standing {
         }
     }
 
-    /// Of what was found from `first` on, all of one part, leaves out what does not hold it.
+    /// Of what was found from `first` on, all of one part, keeps the [`MOST`] that it is the deepest in.
     fn leave_least(&mut self, first: usize) {
         let its = &self.alongs[first..];
-        // A sheet of two sides, thinner than a body sinks in it, has one that it is over and one that it is behind.
-        let is_between = |along: &Along| {
-            along.is_behind
-                && its
-                    .iter()
-                    .any(|other| !other.is_behind && other.normal.dot(along.normal) < 0.0)
-        };
-        let mut stays: Vec<bool> = its.iter().map(|along| !is_between(along)).collect();
-        let count = stays.iter().filter(|&&stays| stays).count();
-        if count > MOST {
-            let mut order: Vec<usize> = (0..its.len()).filter(|&rank| stays[rank]).collect();
-            order.sort_by(|&one, &other| its[one].gap.total_cmp(&its[other].gap));
-            for &rank in &order[MOST..] {
-                stays[rank] = false;
-            }
-        }
-        if stays.iter().all(|&stays| stays) {
+        if its.len() <= MOST {
             return;
+        }
+        let mut order: Vec<usize> = (0..its.len()).collect();
+        order.sort_by(|&one, &other| its[one].gap.total_cmp(&its[other].gap));
+        let mut stays = vec![true; its.len()];
+        for &rank in &order[MOST..] {
+            stays[rank] = false;
         }
         let mut left = first;
         let places: Vec<Option<usize>> = stays
@@ -360,13 +349,14 @@ impl Standing {
             if its.kind != Kind::Flat {
                 continue;
             }
-            let Some(first) = self.alongs[..rank]
-                .iter()
-                .position(|other| other.part != its.part && is_one(other, &its))
-            else {
+            let Some(first) = self.alongs[..rank].iter().position(|other| {
+                other.part != its.part && other.gap < f32::INFINITY && is_one(other, &its)
+            }) else {
                 continue;
             };
             let to_first = placed[its.part].arm - placed[self.alongs[first].part].arm;
+            self.alongs[first].gap = self.alongs[first].gap.min(its.gap);
+            self.alongs[rank].gap = f32::INFINITY;
             for held in &mut self.points {
                 if held.along == rank {
                     held.along = first;
@@ -501,7 +491,6 @@ impl Standing {
 fn is_one(one: &Along, other: &Along) -> bool {
     one.kind == other.kind
         && one.surface == other.surface
-        && one.is_behind == other.is_behind
         && one.normal.dot(other.normal) > SAME_WAY
 }
 

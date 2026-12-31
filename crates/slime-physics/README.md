@@ -98,7 +98,7 @@ A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box
 3. What holds bodies on grounds, found again from the triangles near each, whatever held it before: `footing.rs`, which asks `facet.rs` where a shape touches one triangle. It is solved with the contacts.
 4. `colours.rs`: which contacts share no body, eight of which, with as many points, are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
 5. `solve.rs`: eight small sub-steps, in each of which every contact pushes once, and holds from sliding, from turning and, if it is round, from rolling.
-6. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.
+6. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola. One of which a part went into a ground is brought back to where it did: `crossing.rs`.
 
 The threads of the engine's pool share each part, by blocks of bodies or of contacts, and [stay awake](../slime-tasks/README.md) from one to the next. Their count changes no
 bit: [the rules](../../docs/rules/engine/physics.md#on-every-core) say how.

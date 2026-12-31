@@ -57,8 +57,6 @@ pub(crate) struct Touching {
     pub normal: Vec3,
     /// Whether that is across the triangle.
     pub is_across: bool,
-    /// Whether the middle of the shape is behind the triangle.
-    pub is_behind: bool,
 }
 
 impl Touching {
@@ -67,7 +65,6 @@ impl Touching {
         Self {
             normal: facet.normal,
             is_across: true,
-            is_behind: false,
         }
     }
 }
@@ -164,6 +161,9 @@ enum On {
     Corner(usize),
 }
 
+/// How many triangles are crossed at most to tell whether the ground goes on under a way: it is taken to go on past them.
+const MOST_CROSSED: usize = 32;
+
 /// How many triangles that share a corner are looked at, each way round: a ground whose sides are shared in a strange way still ends.
 const MOST_AROUND: usize = 1024;
 
@@ -172,17 +172,29 @@ fn rises(normal: DVec3, from: DVec3, to: DVec3) -> bool {
     normal.dot(to - from) > LEVEL * to.distance(from)
 }
 
+/// Whether a triangle that has this side rises above the plane across `normal` that goes along it, as [`rises`] tells it of a place. Told straight away from the side: by how far
+/// its corner is from an end, that of a triangle two hundred times longer than wide would count as level whatever it did.
+fn rises_beside(normal: DVec3, side: [Vec3; 2], corners: &Corners) -> bool {
+    let from = side[0].as_dvec3();
+    let along = (side[1].as_dvec3() - from).normalize();
+    corners.iter().any(|corner| {
+        let way = corner.as_dvec3() - from;
+        !side.contains(corner) && rises(normal, DVec3::ZERO, way - along * along.dot(way))
+    })
+}
+
 impl Built {
     /// What of this triangle is the farthest along `normal`.
     fn top(&self, index: u32, normal: DVec3) -> On {
-        let corners = self.corners(index).map(Vec3::as_dvec3);
+        let corners = self.corners(index);
+        if across(&corners).normalize().cross(normal).length() <= LEVEL {
+            return On::Face;
+        }
+        let corners = corners.map(Vec3::as_dvec3);
         let level = [0, 1, 2].map(|rank| {
             let (one, next) = (corners[rank], corners[(rank + 1) % 3]);
             !rises(normal, one, next) && !rises(normal, next, one)
         });
-        if level.iter().filter(|&&level| level).count() > 1 {
-            return On::Face;
-        }
         let along = corners.map(|corner| normal.dot(corner));
         let mut top = 0;
         for rank in 1..3 {
@@ -190,8 +202,15 @@ impl Built {
                 top = rank;
             }
         }
-        let side = (0..3).find(|&rank| level[rank] && (rank == top || (rank + 1) % 3 == top));
-        side.map_or(On::Corner(top), On::Side)
+        // Two sides of a narrow one are nearly the same: the one that is the more level.
+        let slope = |&rank: &usize| {
+            let way = corners[(rank + 1) % 3] - corners[rank];
+            (normal.dot(way) / way.length()).abs()
+        };
+        (0..3)
+            .filter(|&rank| level[rank] && (rank == top || (rank + 1) % 3 == top))
+            .min_by(|one, other| slope(one).total_cmp(&slope(other)))
+            .map_or(On::Corner(top), On::Side)
     }
 
     /// Whether the ground pushes along `normal` there: nothing that shares the side or the corner rises above the plane across it, and it goes out of the ground.
@@ -201,11 +220,12 @@ impl Built {
             On::Face => normal.dot(own) > 0.0,
             On::Side(side) => {
                 let corners = self.corners(index);
-                let from = corners[side].as_dvec3();
-                let is_under = |corners: &Corners| {
-                    !corners.iter().any(|to| rises(normal, from, to.as_dvec3()))
-                };
-                if !is_under(&corners) {
+                let its = [corners[side], corners[(side + 1) % 3]];
+                let [from, to] = its.map(Vec3::as_dvec3);
+                if rises(normal, from, to)
+                    || rises(normal, to, from)
+                    || rises_beside(normal, its, &corners)
+                {
                     return false;
                 }
                 let Some(beside) = self.beside(index, side) else {
@@ -213,7 +233,7 @@ impl Built {
                 };
                 let others = self.corners(beside);
                 let out = own + across(&others).normalize();
-                normal.dot(out) > 0.0 && is_under(&others)
+                normal.dot(out) > 0.0 && !rises_beside(normal, its, &others)
             }
             On::Corner(corner) => self.pushes_by_corner(index, corner, normal),
         }
@@ -246,7 +266,8 @@ impl Built {
                 here = self.beside(now, if back { rank } else { (rank + 2) % 3 });
             }
         }
-        normal.dot(out) > 0.0
+        // Out of a rim, level as well.
+        normal.dot(out) > -LEVEL
     }
 }
 
@@ -286,6 +307,11 @@ impl Try {
         }
     }
 
+    /// The least that `gap` is within the step.
+    fn least(&self) -> f32 {
+        self.gap.min(self.gap - self.closing)
+    }
+
     /// At which share of the step they are apart again along it, once they were not.
     fn end(&self) -> f32 {
         if self.closing > 0.0 {
@@ -309,7 +335,7 @@ impl Mover<'_> {
         let extent = |normal: Vec3| (to_box * normal).abs().dot(half);
         let tall = extent(facet.normal);
         let gap = facet.height - tall;
-        if gap > self.reach || facet.height < -tall {
+        if gap > self.reach {
             return None;
         }
         let across = Try {
@@ -360,6 +386,10 @@ impl Mover<'_> {
             return None;
         }
         let (best, share) = self.best_of(tries, facet)?;
+        if facet.height <= 0.0 && best.gap <= -extent(best.normal) {
+            // Its centre is behind the triangle and behind what would push it: it comes from there, and goes through.
+            return None;
+        }
         // They are no deeper one in the other than along the direction by which they come apart the soonest, even where it is what is beside that pushes there: the box may
         // be right against a triangle that is far over it along the direction kept.
         let deepest = tries
@@ -380,7 +410,6 @@ impl Mover<'_> {
         (!flat.points().is_empty()).then_some(Touching {
             normal,
             is_across: matches!(best.feature, Feature::Facet),
-            is_behind: facet.height < 0.0,
         })
     }
 
@@ -409,19 +438,21 @@ impl Mover<'_> {
             self.built.pushes(facet.index, on, normal)
         };
         // What stays on one side of a plane, or in it by no more than what rests on it, slides along it: nothing else of the triangle stops it.
-        let is_clear = |one: &Try| one.gap > -step && one.gap - one.closing > -step;
-        if is_clear(&across) {
+        let is_clear = |one: &Try| one.least() > -step;
+        if across.least() >= 0.0 {
             return Some((across, 0.0));
         }
         // A direction that is all but that across it is this one, which has more to push by than a side.
         let others = tries[1..]
             .iter()
             .filter(|one| one.normal.dot(facet.normal) < SAME_WAY);
-        let mut widest: Option<Try> = None;
-        let mut any_clear = false;
+        // Of several such planes, that which it comes to the least: it may pass beside the triangle by one, and come down to another by a hair.
+        let mut widest = is_clear(&across).then_some(across);
+        let mut any_clear = widest.is_some();
         for one in others.clone().filter(|one| is_clear(one)) {
             any_clear = true;
-            if widest.is_none_or(|widest| one.gap > widest.gap + PREFERENCE) && pushes(one) {
+            if widest.is_none_or(|widest| one.least() > widest.least() + PREFERENCE) && pushes(one)
+            {
                 widest = Some(*one);
             }
         }
@@ -429,21 +460,23 @@ impl Mover<'_> {
             // If none is kept, it does not touch this triangle but what is beside it.
             return widest.map(|widest| (widest, 0.0));
         }
-        let mut last = across;
-        for one in others.clone() {
-            if one.share() > last.share() + 1e-3 {
-                last = *one;
-            }
-        }
-        let share = last.share();
+        let share = others
+            .clone()
+            .map(Try::share)
+            .fold(across.share(), f32::max);
         if share > 0.0 {
             let ends = tries.iter().map(Try::end).fold(f32::INFINITY, f32::min);
             if ends < share {
                 // It passes by.
                 return None;
             }
-            if matches!(last.feature, Feature::Facet) || pushes(&last) {
-                return Some((last, share));
+            // Of those along which it comes to it the last, all but at once, the first that pushes.
+            let is_last = |one: &Try| one.share() > share - 1e-3;
+            if is_last(&across) {
+                return Some((across, across.share()));
+            }
+            if let Some(last) = others.clone().find(|one| is_last(one) && pushes(one)) {
+                return Some((*last, last.share()));
             }
             // It comes to what is beside first, and over this one.
             return (across.gap > -step).then_some((across, share));
@@ -558,8 +591,7 @@ impl Mover<'_> {
     pub fn round_on(&self, facet: &Facet) -> Option<(Touching, OnCore)> {
         let (half, radius) = (self.half(), self.shape.radius);
         let tall = facet.normal.dot(half).abs();
-        let highest = facet.height + tall;
-        if facet.height - tall - radius > self.reach || highest < -radius {
+        if facet.height - tall - radius > self.reach {
             return None;
         }
         let core = self.core();
@@ -576,6 +608,10 @@ impl Mover<'_> {
             self.reach,
         )?;
         let normal = facing.normal;
+        if facet.height <= 0.0 && normal.dot(facing.on) >= 0.0 {
+            // As for a box: it comes from behind.
+            return None;
+        }
         if !facing.is_across()
             && !self
                 .built
@@ -613,7 +649,6 @@ impl Mover<'_> {
             Touching {
                 normal,
                 is_across: facing.is_across(),
-                is_behind: highest < 0.0,
             },
             points,
         ))
@@ -625,8 +660,10 @@ impl Mover<'_> {
         let (low, high) = self.core().over(facet, Vec3::ZERO)?;
         let point = |along: f32| {
             let lowest = half * along - facet.normal * radius;
-            self.stays_over(facet, lowest).then(|| {
-                let gap = facet.over(lowest);
+            let gap = facet.over(lowest);
+            // Its core is over the triangle there, by less than its radius: it is in it, though a side of the triangle that does not push is nearer to another place of it.
+            let is_in = -radius < gap && gap < -self.step();
+            (is_in || self.stays_over(facet, lowest)).then(|| {
                 let at = lowest - facet.normal * (0.5 * gap);
                 (along, Point { at, gap })
             })
@@ -655,25 +692,34 @@ impl Mover<'_> {
         (-step..=self.turns).contains(&gap) && (is_clear || self.goes_on(facet, place + self.way))
     }
 
-    /// Whether the ground is still at the height of the plane of this triangle, or over it, on the way from over it to that place: by what is beside it there.
+    /// Whether the ground is still at the height of the plane of this triangle, or over it, all the way from over it to that place: by what is beside it there, then beside that.
     fn goes_on(&self, facet: &Facet, place: Vec3) -> bool {
-        let past = facet.sides.map(|side| side.out.dot(place) - side.beyond);
-        let mut side = 0;
-        for rank in 1..3 {
-            if past[rank] > past[side] {
-                side = rank;
-            }
-        }
-        if past[side] <= SHARED {
-            return true;
-        }
-        let Some(beside) = self.built.beside(facet.index, side) else {
-            return false;
-        };
-        let from = self.built.corners(facet.index)[side].as_dvec3();
         let under = -facet.normal.as_dvec3();
-        let others = self.built.corners(beside);
-        !others.iter().any(|to| rises(under, from, to.as_dvec3()))
+        let place = place.as_dvec3();
+        let (mut index, mut corners) = (facet.index, facet.corners);
+        for _ in 0..MOST_CROSSED {
+            // The side that the place is the farthest past, seen across the plane.
+            let past = [0, 1, 2].map(|side| {
+                let along = corners[(side + 1) % 3] - corners[side];
+                let out = under.cross(along).normalize_or(DVec3::ZERO);
+                -out.dot(corners[side] - place)
+            });
+            let side = DVec3::from_array(past).max_position();
+            if past[side] <= f64::from(SHARED) {
+                return true;
+            }
+            let Some(beside) = self.built.beside(index, side) else {
+                return false;
+            };
+            let (its, others) = (self.built.corners(index), self.built.corners(beside));
+            if rises_beside(under, [its[side], its[(side + 1) % 3]], &others) {
+                return false;
+            }
+            // The corners that both have say where the others are from the shape.
+            let offset = corners[side] - its[side].as_dvec3();
+            (index, corners) = (beside, others.map(|corner| corner.as_dvec3() + offset));
+        }
+        true
     }
 }
 
@@ -787,6 +833,10 @@ impl Core<'_> {
                 continue;
             }
             let normal = across * (facet.normal.dot(across).signum() / length);
+            // All but across the triangle: what leans by a hair is centimetres aside at the other end of a wide one.
+            if normal.dot(facet.normal) > SAME_WAY {
+                continue;
+            }
             let gap = normal.dot(moved - side.foot);
             let against = On::Side(rank);
             if gap > widest && self.built.pushes(facet.index, against, normal.as_dvec3()) {
@@ -851,5 +901,107 @@ impl Core<'_> {
             }
         }
         (low <= high).then_some((low, high))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::triangles::Triangles;
+
+    /// Two triangles that share the side from (0, 0, −1) to (0, 0, 1), each `rise` higher a metre away from it, and which side of the first that is.
+    fn roof(rise: f32) -> (Triangles, u32, usize) {
+        let corners = [
+            Vec3::NEG_Z,
+            Vec3::Z,
+            Vec3::new(1.0, rise, 0.0),
+            Vec3::new(-1.0, rise, 0.0),
+        ];
+        let triangles = Triangles::new(&corners, &[[0, 1, 2], [1, 0, 3]]).unwrap();
+        let built = triangles.built();
+        let first = (0..2).find(|&index| built.name(index) == 0).unwrap();
+        let side = (0..3).find(|&side| built.beside(first, side).is_some());
+        (triangles, first, side.unwrap())
+    }
+
+    /// Whether the shared side pushes a way that leans by this much towards the first triangle.
+    fn pushes(rise: f32, lean: f64) -> bool {
+        let (triangles, first, side) = roof(rise);
+        let normal = DVec3::new(lean, 1.0, 0.0).normalize();
+        triangles.built().pushes(first, On::Side(side), normal)
+    }
+
+    #[test]
+    fn a_side_pushes_only_where_nothing_beside_rises() {
+        // Level: straight up alone, whichever triangle is asked.
+        assert!(pushes(0.0, 0.0));
+        assert!(!pushes(0.0, 0.1) && !pushes(0.0, -0.1));
+        // A crest pushes all the ways between those across its two slopes, and none past them.
+        assert!(pushes(-0.5, 0.0) && pushes(-0.5, 0.45) && pushes(-0.5, -0.45));
+        assert!(!pushes(-0.5, 0.55) && !pushes(-0.5, -0.55));
+        // A hollow, none.
+        assert!(
+            [-0.6, -0.3, 0.0, 0.3, 0.6]
+                .iter()
+                .all(|&lean| !pushes(0.5, lean))
+        );
+        // Nor does what is under push.
+        let (triangles, first, side) = roof(0.0);
+        assert!(
+            !triangles
+                .built()
+                .pushes(first, On::Side(side), DVec3::NEG_Y)
+        );
+    }
+
+    #[test]
+    fn a_rim_pushes_out_of_it_and_a_corner_as_all_that_have_it() {
+        let (triangles, first, side) = roof(0.0);
+        let built = triangles.built();
+        let corners = built.corners(first);
+        for rim in (0..3).filter(|&rim| rim != side) {
+            let along = (corners[(rim + 1) % 3] - corners[rim]).as_dvec3();
+            let out = along.cross(DVec3::Y).normalize();
+            assert!(built.pushes(first, On::Side(rim), out));
+            assert!(built.pushes(first, On::Side(rim), (out + DVec3::Y).normalize()));
+            assert!(!built.pushes(first, On::Side(rim), -out));
+            assert!(!built.pushes(first, On::Side(rim), (out - DVec3::Y).normalize()));
+        }
+        // The end of the shared side: the triangle beside rises above what leans to it, though the first does not.
+        for (corner, place) in corners
+            .into_iter()
+            .enumerate()
+            .filter(|(_, at)| at.x == 0.0)
+        {
+            let end = DVec3::Z * f64::from(place.z);
+            for (way, does) in [
+                (end, true),
+                (DVec3::Y, true),
+                (end + DVec3::X * 1.1, false),
+                (end - DVec3::X * 1.1, false),
+                (end + DVec3::X * 0.9, true),
+                (end - DVec3::X * 0.9, true),
+                (-end, false),
+            ] {
+                let pushes = built.pushes(first, On::Corner(corner), way.normalize());
+                assert_eq!(pushes, does, "{way} at {place}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_wide_triangle_is_seen_as_near_as_it_is() {
+        // A side of 1,800 km, slanted, that passes 0.5 m from the shape.
+        let away = DVec3::new(0.3, 0.0, -0.4);
+        let along = DVec3::new(0.8, 0.0, 0.6);
+        let corners = [along * -8e5, along * 1e6, DVec3::new(-6e5, 0.0, 8e5)];
+        let corners = corners.map(DVec3::as_vec3);
+        let [one, next, _] = corners.map(Vec3::as_dvec3);
+        let along = (next - one).normalize();
+        let centre = one - along * along.dot(one) - away;
+        let facet = Facet::new(0, &corners, centre);
+        let away = away - along * along.dot(away);
+        let foot = facet.sides[0].foot.as_dvec3();
+        assert!(foot.distance(away) < 1e-3, "{foot} for {away}");
     }
 }

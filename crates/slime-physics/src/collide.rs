@@ -211,6 +211,11 @@ impl Turned {
         }
     }
 
+    /// How far its surface is from its centre, where it is the nearest.
+    pub fn thinnest(&self) -> f32 {
+        self.half_size.min_element() + self.radius
+    }
+
     /// How far from its centre it goes at most.
     pub fn farthest(&self) -> f64 {
         self.half_size.as_dvec3().length() + f64::from(self.radius)

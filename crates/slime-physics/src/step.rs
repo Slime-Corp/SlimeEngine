@@ -14,6 +14,7 @@ use crate::body::{Surface, bounded_spin, bounded_velocity};
 use crate::collide::{Chosen, Flat, Point, boxes, four_of};
 use crate::colours::{Colours, NO_CONTACT};
 use crate::contact::{Contact, Kind, Link, Touch};
+use crate::crossing::Crossing;
 use crate::footing::Footings;
 use crate::joined::{Block, Patch, Several};
 use crate::matter::Matter;
@@ -57,6 +58,7 @@ pub(crate) struct Scratch {
     /// By rank of part.
     placed: Vec<Placed>,
     footings: Footings,
+    crossing: Crossing,
     /// By contact of the state's, what is there if its shapes touch or are about to; then by footing.
     met: Vec<Option<Met>>,
     /// How the state's contacts are cut in blocks: those between the same two bodies are in one.
@@ -122,7 +124,17 @@ impl Scratch {
             self.prepare(team, state);
             self.solve(team, state);
             self.keep(team, state);
+            let on_grounds = !walls.grounds().is_empty();
+            if on_grounds {
+                let first = self.touching.len() - state.footings.len();
+                let footings = self.met[state.contacts.len()..].iter();
+                let links = self.links[first..].iter();
+                self.crossing.begin(state, links.zip(footings));
+            }
             self.move_bodies(team, state);
+            if on_grounds {
+                self.crossing.end(team, state, walls, &self.placed);
+            }
         });
     }
 
@@ -847,7 +859,9 @@ fn spin_held(before: Quat, after: Quat, angular: Vec3, matter: &Matter, seconds:
 mod tests {
     use super::*;
     use crate::body::{Body, Part, Wall};
+    use crate::ground::Ground;
     use crate::shape::Shape;
+    use crate::triangles::Triangles;
 
     #[test]
     fn a_large_world_takes_every_thread_and_a_small_one_the_callers_alone() {
@@ -905,5 +919,36 @@ mod tests {
         state.set(0, &body, &body);
         scratch.step(&mut state, &walls, 1);
         assert!(usual(&state) > 0.5 * held, "{} of {held}", usual(&state));
+    }
+
+    #[test]
+    fn the_hash_sees_all_that_a_ground_holds_by() {
+        let heights = Triangles::from_heights(2, 10.0, &[0.0; 4]).expect("a square");
+        let ground = Ground {
+            position: DVec3::new(-5.0, 0.0, -5.0),
+            ..heights.into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a level ground");
+        let body = Body {
+            position: DVec3::Y * 0.499,
+            ..Body::default()
+        };
+        let changes: [fn(&mut State); 4] = [
+            |_| (),
+            |state| state.footings[0].normal = Vec3::X,
+            |state| state.footings[0].contact.touches[0].push += 1.0,
+            |state| state.footings.clear(),
+        ];
+        let mut hashes = changes.map(|change| {
+            let mut state = State::new(Vec3::Y * -10.0, 1.0 / 60.0);
+            state.add(&body, &[Part::default()]).expect("a crate");
+            Scratch::default().step(&mut state, &walls, 1);
+            assert_eq!(state.footings.len(), 1, "it stands on the ground");
+            change(&mut state);
+            state.hash()
+        });
+        hashes.sort_unstable();
+        assert!(hashes.windows(2).all(|two| two[0] != two[1]), "{hashes:?}");
     }
 }

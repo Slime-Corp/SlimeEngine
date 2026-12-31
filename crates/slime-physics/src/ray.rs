@@ -35,6 +35,14 @@ pub(crate) struct Line {
     pub length: f64,
 }
 
+impl Line {
+    /// How far, in metres, the roundings of an `f64` may put it aside from where it is: some thirty of them, of the farthest place at stake.
+    pub fn rounded(&self) -> f64 {
+        const ROUNDED: f64 = 1.0 / (1_u64 << 48) as f64;
+        (self.from.abs().max_element() + self.length) * ROUNDED
+    }
+}
+
 /// Where a line enters a shape, or a triangle.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Entry {

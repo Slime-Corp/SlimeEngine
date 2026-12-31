@@ -10,6 +10,9 @@ use crate::scenes::Heights;
 
 const ROUNDS: usize = 5;
 
+/// How many are kept at once to tell the memory of one: what the program freed while it made the first, and kept for itself, serves to make the others.
+const KEPT: usize = 8;
+
 /// The memory that this program holds, in bytes.
 fn held() -> u64 {
     let told = std::fs::read_to_string("/proc/self/statm").expect("a system that tells it");
@@ -21,11 +24,16 @@ fn held() -> u64 {
     pages * 4096
 }
 
-/// Tells the median time to make one, in milliseconds, and the bytes of one: those told, or else those that the program holds more with it.
+/// Tells the median time to make one, in milliseconds, and the bytes of one: those told, or else what the program holds more with each, once one is made.
 fn tell<T>(what: &str, library: &str, make: impl Fn() -> T, size: impl Fn(&T) -> Option<u64>) {
-    let before = held();
     let first = black_box(make());
-    let bytes = size(&first).unwrap_or_else(|| held().saturating_sub(before));
+    let bytes = size(&first).unwrap_or_else(|| {
+        let before = held();
+        let kept: [T; KEPT] = std::array::from_fn(|_| black_box(make()));
+        let more = held().saturating_sub(before);
+        drop(kept);
+        more / KEPT as u64
+    });
     let mut times: Vec<f64> = (0..ROUNDS)
         .map(|_| {
             let start = Instant::now();

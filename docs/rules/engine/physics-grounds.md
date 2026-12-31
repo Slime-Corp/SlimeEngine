@@ -9,6 +9,8 @@ what a ray is owed on [that of questions](physics-questions.md).
 
 - **Triangles are held by one side,** that from which their corners turn against the hands of a clock. What comes from behind goes through, and a ray does not see it: there is no inside to be pushed out of, unlike a box. Refused: two
   sides, with which a body that sank by a hair is pushed under, and a thing half through a sheet is held from both.
+- **The centre of a part tells which side it is on.** As long as it is before the triangles, what is under them is pushed out; once it is behind, nothing holds it. So what comes from behind is brought to the front when more than half of it is there. Refused: to
+  tell it by the corner that is the deepest, which a crate poked by a corner has behind.
 - **Triangles that share a side know it,** by the places of their corners, whether these are listed once or several times. All that is below stands on this: a model whose corners do not meet has rims there.
 - **Triangles are built once and shared:** a clone, a second ground and a second set of walls hold the same ones.
 - **A list with a triangle that is not well made is refused whole, with its rank.** A flat one has no direction, and to leave it out in silence would leave a hole that someone finds later.
@@ -17,7 +19,8 @@ what a ray is owed on [that of questions](physics-questions.md).
 
 - **No ray passes between two triangles that share a side,** nor by a corner. The side is seen from the ray the same way for both, and what is doubtful is worked out exactly. Checked by `tests/ground_rays.rs`, over the 650,000 rays of a car, right along the sides.
 - **A ray that begins on a ground, or up to a millimetre under it, begins on it:** it meets it at once if it goes in, and not at all if it goes out. What rests sinks by a fraction of that. This is told by the nearest place of the whole ground, never triangle by triangle, or a ray
-  that begins at a side would be too deep for the one and beside the other. Deeper, it is under the ground, and goes through as from behind.
+  that begins at a side would be too deep for the one and beside the other. At a corner, all that meet there tell the side, each by its angle: one of them alone, whichever is chosen, is wrong between steep ones. Deeper, the ray is under the ground, and goes through as from behind.
+- **A sheet listed from both sides has no under:** a ray meets the side that it comes to, however near it begins, and one that begins right on it is on the side that it goes to, or it could not go on from where another ended.
 
 ## What stands on them
 
@@ -28,6 +31,9 @@ what a ray is owed on [that of questions](physics-questions.md).
 - **A triangle is no deeper in a box than along the direction by which they come apart the soonest,** even one that does not push. Without it, a box that brushes a slope from its side is pushed out of the whole of it, and leaps by half a metre. Refused, each tried: to
   leave such a triangle out, with which boxes sink between two that each count on the other.
 - **What is over a triangle and could come down on it by turning within the step touches it too,** though something beside is nearer: a fast rod would else pass its other end through.
+- **No part of a body ends a step behind a ground that it was before:** once bodies have moved, the way of each part's centre is a ray, and one that went in is brought back to where it did (`src/crossing.rs`). What holds it cannot do so alone: a knife struck by an end turns
+  by a radian within a step, and ends with its middle under. A part that moved by less than it is thin, and that something holds, is not looked at: that is all of a pile at rest. Checked by `tests/grounds.rs`, up to 150 m/s.
+- **How narrow a triangle is changes nothing:** whether what is beside rises is measured straight away from the side that is shared, never at the far corner, which a triangle of a millimetre by ten metres puts anywhere.
 - **Level ground of triangles holds as a slab does,** within a centimetre after ten metres of sliding. Checked by `tests/grounds.rs`, whatever the size of the triangles. What it costs, and where it still gives way, is in [the debt](../../debt.md#physics).
 
 ## Not built yet

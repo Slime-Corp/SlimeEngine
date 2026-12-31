@@ -5,6 +5,8 @@
 
 mod common;
 
+use std::f32::consts::TAU;
+
 use common::hills::Hills;
 use common::{
     Body, G, Random, World, at, boxed, floor, furniture, heap, mixed, nothing, run, world,
@@ -271,16 +273,21 @@ fn heaps_come_to_rest_on_hills() {
         }
         run(&mut world, &walls, 900);
         let mut moving = 0;
-        for (_, body) in slime_physics::World::bodies(&world) {
-            let place = body.position + DVec3::new(30.0, 0.0, 30.0);
-            assert!(
-                hills.is_within(place),
-                "one went out of the ground: {body:?}"
-            );
-            assert!(
-                place.y > hills.plane(place, place) - 0.05,
-                "one is under the ground: {body:?}"
-            );
+        for (id, body) in slime_physics::World::bodies(&world) {
+            // The middle of each of its parts: that of a table's feet may have a bump of the ground between them.
+            for (_, part) in world.parts(id) {
+                let place = body.position
+                    + (body.rotation * part.position).as_dvec3()
+                    + DVec3::new(30.0, 0.0, 30.0);
+                assert!(
+                    hills.is_within(place),
+                    "one went out of the ground: {body:?}"
+                );
+                assert!(
+                    place.y > hills.plane(place, place),
+                    "one is under the ground: {body:?}"
+                );
+            }
             moving += usize::from(speed(&body) > 0.05);
         }
         // A ball or a rod may still roll in its hollow.
@@ -398,6 +405,103 @@ fn a_rock_of_triangles_is_held_from_and_struck_on_every_side() {
             assert!(inside.abs().max_element() > 1.0, "in the rock: {body:?}");
         }
     }
+}
+
+/// How far apart a box of a metre by half-size, unturned, and another body are, at least; below zero, they may touch.
+fn from_cube(body: &Body) -> f64 {
+    let axes = [DVec3::X, DVec3::Y, DVec3::Z];
+    let rotation = body.rotation.as_dquat().normalize();
+    let outside = |place: DVec3| {
+        let away = place.abs() - DVec3::ONE;
+        away.max(DVec3::ZERO).length() + away.max_element().min(0.0)
+    };
+    match body.shape {
+        Shape::Box { half_size } => {
+            let own = axes.map(|axis| rotation * axis);
+            let edges = axes
+                .iter()
+                .flat_map(|one| own.map(|other| one.cross(other)));
+            let ways = axes.into_iter().chain(own).chain(edges);
+            let gaps = ways.filter_map(DVec3::try_normalize).map(|way| {
+                let wide = |axes: [DVec3; 3], half: DVec3| {
+                    way.dot(axes[0]).abs() * half.x
+                        + way.dot(axes[1]).abs() * half.y
+                        + way.dot(axes[2]).abs() * half.z
+                };
+                way.dot(body.position).abs()
+                    - wide(axes, DVec3::ONE)
+                    - wide(own, half_size.as_dvec3())
+            });
+            gaps.fold(f64::NEG_INFINITY, f64::max)
+        }
+        Shape::Ball { radius } => outside(body.position) - f64::from(radius),
+        Shape::Capsule {
+            half_length,
+            radius,
+        } => {
+            let half = rotation * (DVec3::Y * f64::from(half_length));
+            let along = (-40..=40).map(|step| body.position + half * (f64::from(step) / 40.0));
+            along.map(outside).fold(f64::INFINITY, f64::min) - f64::from(radius)
+        }
+    }
+}
+
+/// What goes by a rock without touching it goes on as if it were not there, however fast; what goes into it does not.
+#[test]
+fn what_passes_beside_a_rock_is_not_touched() {
+    let rocks = [1, 5].map(|cuts| on([closed(1.0, cuts, false).into()]));
+    let mut random = Random(17);
+    let (mut passed, mut struck) = (0, 0);
+    for rank in 0..if cfg!(debug_assertions) { 200 } else { 6_000 } {
+        let mut any = |most: f64| {
+            DVec3::new(
+                random.within(most),
+                random.within(most),
+                random.within(most),
+            )
+        };
+        let (aim, turn, way) = (any(1.8), any(3.0), any(1.0).normalize());
+        let speed = [3.0, 30.0, 150.0][rank % 3];
+        let body = Body {
+            shape: shapes()[rank % 6].1,
+            position: aim - way * 6.0,
+            rotation: Quat::from_scaled_axis(turn.as_vec3()),
+            linear_velocity: way * speed,
+            ..Body::default()
+        };
+        let far = (0..=1_200).map(|step| {
+            let position = body.position + way * (0.01 * f64::from(step));
+            from_cube(&Body { position, ..body })
+        });
+        let nearest = far.fold(f64::INFINITY, f64::min);
+        let mut world = common::weightless();
+        let id = world.add(body).unwrap();
+        run(
+            &mut world,
+            &rocks[rank % 2],
+            (12.0 / speed * 60.0) as usize + 1,
+        );
+        let kept = world
+            .body(id)
+            .unwrap()
+            .linear_velocity
+            .distance(body.linear_velocity);
+        if nearest > 0.01 {
+            passed += 1;
+            // What is round is met by planes looked for step by step: one may be a hair before it.
+            assert!(
+                kept < 1e-2 * speed,
+                "{nearest} m aside, turned by {kept} m/s: {body:?}"
+            );
+        } else if nearest < -0.05 {
+            struck += 1;
+            assert!(kept > 1e-2 * speed, "went through by {nearest} m: {body:?}");
+        }
+    }
+    assert!(
+        passed.min(struck) > 50,
+        "{passed} passed and {struck} struck"
+    );
 }
 
 /// A plate far wider than the triangles, which touches hundreds of them. Under loads six times heavier than it, it trembles, as on a slab.
@@ -540,9 +644,9 @@ fn a_ground_holds_on_its_front_alone() {
     assert!((last.position.y - 0.5).abs() < 0.005, "{last:?}");
 }
 
+/// Whichever way the ground is turned.
 #[test]
 fn what_is_thrown_fast_does_not_go_through() {
-    let walls = on([level(0.5)]);
     for speed in [30.0, 70.0, 140.0] {
         for seed in 0..if cfg!(debug_assertions) { 6 } else { 60 } {
             let mut random = Random(seed);
@@ -551,24 +655,107 @@ fn what_is_thrown_fast_does_not_go_through() {
                 DVec3::new(any(), any(), any()).as_vec3()
             };
             let (turn, size) = (any(3.0), any(0.3).abs() + Vec3::splat(0.05));
+            let turned = Quat::from_scaled_axis(any(3.0));
+            let own = turned.as_dquat();
+            let level = level(0.5);
+            let walls = on([Ground {
+                position: own * level.position,
+                rotation: turned,
+                ..level
+            }]);
             let rod = Shape::Capsule {
                 half_length: 2.0 * size.x,
                 radius: size.y,
             };
             for shape in [boxed(Vec3::new(1.5, 0.05, 0.2)), boxed(size), rod] {
+                let mut world = common::weightless();
                 let body = Body {
                     shape,
                     rotation: Quat::from_scaled_axis(turn),
-                    linear_velocity: DVec3::new(3.0, -speed, 2.0),
-                    ..at(0.0, 3.0, 0.0)
+                    linear_velocity: own * DVec3::new(3.0, -speed, 2.0),
+                    position: own * DVec3::Y * 3.0,
+                    ..Body::default()
                 };
-                let last = *goes(body, &walls, 20).last().unwrap();
+                let id = world.add(body).unwrap();
+                run(&mut world, &walls, 20);
+                let last = world.body(id).unwrap();
                 assert!(
-                    last.position.y > 0.0,
+                    (own.inverse() * last.position).y > 0.0,
                     "seed {seed}, {speed} m/s: went through, {last:?}"
                 );
             }
         }
+    }
+}
+
+/// A sheet seen from both sides, each triangle there twice, holds from each side what is laid or thrown on it.
+#[test]
+fn a_sheet_of_two_sides_holds_from_both() {
+    let (mut places, mut triangles) = (Vec::new(), Vec::new());
+    for x in 0..10_u8 {
+        for z in 0..10_u8 {
+            let first = places.len() as u32;
+            let (x, z) = (f32::from(x) - 5.0, f32::from(z) - 5.0);
+            for (right, up) in [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)] {
+                places.push(Vec3::new(x + right, 0.0, z + up));
+            }
+            for ranks in [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]] {
+                triangles.push(ranks.map(|rank| first + rank));
+            }
+        }
+    }
+    let sheet = on([Triangles::new(&places, &triangles).unwrap().into()]);
+    for (name, shape, rotation) in shapes() {
+        for side in [1.0, -1.0] {
+            for speed in [0.0, 20.0] {
+                let mut world = World::new(Settings {
+                    pull: Vec3::NEG_Y * (G * side) as f32,
+                    ..Settings::default()
+                })
+                .unwrap();
+                let height = lowest(shape, rotation);
+                let body = Body {
+                    shape,
+                    rotation,
+                    linear_velocity: DVec3::NEG_Y * (side * speed),
+                    ..at(0.2, side * (height + 0.5), 0.3)
+                };
+                let id = world.add(body).unwrap();
+                run(&mut world, &sheet, 240);
+                let last = world.body(id).unwrap();
+                let over = last.position.y * side - lowest(shape, last.rotation);
+                assert!(
+                    over.abs() < 0.005,
+                    "{name}, {speed} m/s, side {side}: {over} m over"
+                );
+            }
+        }
+    }
+}
+
+/// A long plank that spins over the ground strikes it by its ends, which go far within a step: it is not in it by more than a slab lets it.
+#[test]
+fn a_plank_that_spins_strikes_by_its_ends() {
+    let shape = boxed(Vec3::new(1.5, 0.05, 0.2));
+    let deepest = |walls: &Walls, body| {
+        let depths = goes(body, walls, 90);
+        let depth = |body: &Body| lowest(shape, body.rotation) - body.position.y;
+        depths.iter().map(depth).fold(f64::NEG_INFINITY, f64::max)
+    };
+    let (slab, level) = (common::ground(), on([level(0.4)]));
+    for rank in 0..24_u8 {
+        let body = Body {
+            shape,
+            rotation: Quat::from_rotation_y(0.3 * f32::from(rank)),
+            angular_velocity: Quat::from_rotation_y(0.3 * f32::from(rank))
+                * Vec3::new(0.0, 1.0, 6.0 + f32::from(rank)),
+            ..at(0.0, 1.0 + 0.03 * f64::from(rank), 0.0)
+        };
+        let (found, expected) = (deepest(&level, body), deepest(&slab, body));
+        assert!(
+            found < expected.max(0.01) * 1.5,
+            "{rank}: {found} m deep, {expected} in a slab"
+        );
     }
 }
 
@@ -704,4 +891,487 @@ fn a_crate_cut_in_eight_goes_as_the_whole_one() {
         });
     let far = ends[0].position.distance(ends[1].position);
     assert!(far < 0.01, "{far} m apart");
+}
+
+/// What stands on many legs is held by two contacts along one direction, which share what the last step's held it by.
+#[test]
+fn a_table_loaded_on_one_side_stays_on_a_slope_of_triangles() {
+    for (slope, legs) in [(0.0_f32, 3..=8), (15.0, 5..=8)] {
+        let settings = Settings {
+            pull: Quat::from_rotation_z(slope.to_radians()) * Settings::default().pull,
+            ..Settings::default()
+        };
+        let walls = on([level(0.3)]);
+        for legs in legs {
+            for turn in 0..if cfg!(debug_assertions) { 1 } else { 8 } {
+                let mut world = slime_physics::World::new(settings).unwrap();
+                let parts = common::loaded_table(legs, 1.0, turn as f32 / 8.0 * TAU);
+                let id = world.add(slime_physics::Body::default(), &parts).unwrap();
+                let mut place = |steps: usize| {
+                    for _ in 0..steps {
+                        world.step(&walls);
+                    }
+                    world.body(id).unwrap().position
+                };
+                let moved = place(120).distance(place(300));
+                assert!(
+                    moved < 1e-3,
+                    "{moved} m, on {legs} legs, {turn}/8 of a turn, {slope} degrees"
+                );
+            }
+        }
+    }
+}
+
+/// What holds from rolling is carried from step to step, for each of the round parts of a body.
+#[test]
+fn what_is_round_stays_on_a_slope_of_triangles() {
+    let surface = Surface {
+        rolling: 0.3,
+        ..Surface::default()
+    };
+    let ball = |x: f32, radius: f32| Part {
+        position: Vec3::new(x, radius, 0.0),
+        shape: Shape::Ball { radius },
+        surface,
+        ..Part::default()
+    };
+    let rod = Part {
+        position: Vec3::Y * 0.2,
+        rotation: Quat::from_rotation_z(1.570_796_4),
+        shape: Shape::Capsule {
+            half_length: 0.5,
+            radius: 0.2,
+        },
+        surface,
+        ..Part::default()
+    };
+    let settings = Settings {
+        pull: Quat::from_rotation_x(0.2) * Settings::default().pull,
+        ..Settings::default()
+    };
+    // Of the last body, a ball bears nine times what the other does.
+    let heavy = Part {
+        mass: 900.0,
+        ..ball(0.5, 0.3)
+    };
+    for (rank, parts) in [
+        vec![ball(0.0, 0.3)],
+        vec![rod],
+        vec![ball(-0.5, 0.3), heavy],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for walls in [common::ground(), on([level(0.3)])] {
+            let mut world = slime_physics::World::new(settings).unwrap();
+            let id = world.add(slime_physics::Body::default(), &parts).unwrap();
+            let mut place = |steps: usize| {
+                for _ in 0..steps {
+                    world.step(&walls);
+                }
+                world.body(id).unwrap().position
+            };
+            let moved = place(120).distance(place(300));
+            assert!(moved < 1e-3, "body {rank}: {moved} m");
+        }
+    }
+}
+
+/// A rod that lies across a ridge lower than what it is looked for within, and higher than what it may sink by, bears on it and not on its ends.
+#[test]
+fn a_rod_bears_on_the_bump_between_its_ends() {
+    let (columns, spacing) = (41, 0.1);
+    let mut heights = vec![0.0; columns * columns];
+    for row in 0..columns {
+        heights[row * columns + 20] = 0.015;
+    }
+    let ground = Triangles::from_heights(columns, spacing, &heights).unwrap();
+    let half = 0.5 * f64::from(spacing) * (columns - 1) as f64;
+    let walls = on([Ground {
+        position: DVec3::new(-half, 0.0, -half),
+        ..ground.into()
+    }]);
+    let rod = Body {
+        shape: Shape::Capsule {
+            half_length: 0.5,
+            radius: 0.2,
+        },
+        rotation: Quat::from_rotation_z(1.570_796_4),
+        ..at(0.0, 0.22, 0.03)
+    };
+    for (step, body) in goes(rod, &walls, 300).iter().enumerate() {
+        let along = body.rotation * Vec3::Y;
+        // How high over the ridge the middle of the rod is.
+        let over = body.position.y - body.position.x * f64::from(along.y / along.x);
+        assert!(over > 0.215 - 0.004, "{over} m at step {step}");
+    }
+}
+
+/// A tank emptied is pushed no more than what is left of it weighs.
+#[test]
+fn what_gets_lighter_on_a_ground_is_not_thrown() {
+    let walls = on([level(0.7)]);
+    let mut world = world();
+    let tank = Body {
+        mass: 10_000.0,
+        ..at(0.0, 0.5, 0.0)
+    };
+    let id = world.add(tank).unwrap();
+    run(&mut world, &walls, 60);
+    let (part, full) = world.parts(id).next().unwrap();
+    let emptied = Part { mass: 1.0, ..full };
+    world.set_part(part, emptied).unwrap();
+    for _ in 0..30 {
+        world.step(&walls);
+        let body = world.body(id).unwrap().apart().0;
+        assert!(speed(&body) < 0.01, "{body:?}");
+    }
+}
+
+/// Whatever of a ground changes, the hash of a world whose bodies are far from it does too.
+#[test]
+fn the_hash_sees_every_part_of_a_ground() {
+    let heights = |last: f32| Triangles::from_heights(2, 1.0, &[0.0, 0.0, 0.0, last]).unwrap();
+    let ground = Ground::from(heights(0.0));
+    let slippery = Surface {
+        friction: 0.1,
+        ..Surface::default()
+    };
+    let grounds = [
+        vec![],
+        vec![ground.clone()],
+        vec![ground.clone(), ground.clone()],
+        vec![Ground {
+            position: DVec3::X * 1e-3,
+            ..ground.clone()
+        }],
+        vec![Ground {
+            rotation: Quat::from_rotation_y(1e-3),
+            ..ground.clone()
+        }],
+        vec![Ground {
+            surface: slippery,
+            ..ground
+        }],
+        vec![heights(1e-6).into()],
+    ];
+    let hash = |grounds| {
+        let mut world = world();
+        world.add(at(0.0, 1e3, 0.0)).unwrap();
+        world.step(&on(grounds));
+        world.hash()
+    };
+    let mut hashes: Vec<_> = grounds.into_iter().map(hash).collect();
+    hashes.sort_unstable();
+    hashes.dedup();
+    assert_eq!(hashes.len(), 7);
+}
+
+/// Everyday things, small and thin, thrown so that they strike by an end and spin: none ends under a ground, though its middle would be before the step is over.
+#[test]
+fn small_and_thin_things_do_not_go_through() {
+    let things = [
+        ("coin", boxed(Vec3::new(0.01, 0.001, 0.01))),
+        ("knife", boxed(Vec3::new(0.125, 0.002, 0.015))),
+        (
+            "pencil",
+            Shape::Capsule {
+                half_length: 0.09,
+                radius: 0.0035,
+            },
+        ),
+        (
+            "arrow",
+            Shape::Capsule {
+                half_length: 0.4,
+                radius: 0.004,
+            },
+        ),
+        ("sword", boxed(Vec3::new(0.5, 0.0025, 0.01))),
+        ("plank", boxed(Vec3::new(1.5, 0.05, 0.2))),
+    ];
+    let walls = [0.5, 10.0].map(|spacing| on([level(spacing)]));
+    let mut random = Random(61);
+    for rank in 0..if cfg!(debug_assertions) { 60 } else { 6_000 } {
+        let mut any = |most: f64| {
+            let (x, y, z) = (
+                random.within(most),
+                random.within(most),
+                random.within(most),
+            );
+            DVec3::new(x, y, z)
+        };
+        let (name, shape) = things[rank % 6];
+        let (fall, spin) = [(5.0, 3.0), (17.0, 15.0), (150.0, 20.0)][rank / 6 % 3];
+        let body = Body {
+            shape,
+            mass: 0.1,
+            rotation: Quat::from_scaled_axis(any(3.0).as_vec3()),
+            angular_velocity: any(spin).as_vec3(),
+            linear_velocity: any(2.0) - DVec3::Y * fall,
+            ..at(0.1, 2.0, 0.2)
+        };
+        for (step, after) in goes(body, &walls[rank / 18 % 2], 60).iter().enumerate() {
+            if after.position.abs().max_element() > 19.0 {
+                // It slides out of the ground.
+                break;
+            }
+            assert!(
+                after.position.y > 0.0,
+                "a {name} is under the ground at step {step}: {body:?}"
+            );
+        }
+    }
+}
+
+/// A thin rod that is a little in a level ground is pushed out as deep as it is, however far the sides of the triangle under it are.
+#[test]
+fn a_rod_through_a_wide_triangle_is_pushed_out() {
+    let mut random = Random(91);
+    let walls = [on([level(1.0)]), on([level(40.0)])];
+    for _ in 0..if cfg!(debug_assertions) { 200 } else { 20_000 } {
+        let leans = random.within(0.01) as f32;
+        let body = Body {
+            shape: Shape::Capsule {
+                half_length: 0.4,
+                radius: 0.004,
+            },
+            mass: 0.05,
+            rotation: Quat::from_rotation_y(random.within(3.0) as f32)
+                * Quat::from_rotation_z(1.570_796_4 + leans),
+            ..at(random.within(15.0), 0.001, random.within(15.0))
+        };
+        for walls in &walls {
+            let after = goes(body, walls, 1)[0];
+            let least = |body: &Body| body.position.y - lowest(body.shape, body.rotation);
+            assert!(
+                least(&after) > least(&body),
+                "it goes on down: {body:?}, then {after:?}"
+            );
+        }
+    }
+}
+
+/// A rod that lies along a crest is borne by both its ends: it stays level.
+#[test]
+fn a_rod_lies_along_a_crest() {
+    let corners = [
+        Vec3::new(0.0, 0.0, -5.0),
+        Vec3::new(0.0, 0.0, 5.0),
+        Vec3::new(5.0, -5.0, 0.0),
+        Vec3::new(-5.0, -5.0, 0.0),
+    ];
+    let roof = Triangles::new(&corners, &[[0, 1, 2], [1, 0, 3]]).unwrap();
+    let rod = Body {
+        shape: Shape::Capsule {
+            half_length: 0.5,
+            radius: 0.1,
+        },
+        rotation: Quat::from_rotation_x(TAU / 4.0),
+        ..at(0.0, 0.11, 0.7)
+    };
+    for (step, body) in goes(rod, &on([roof.into()]), 30).iter().enumerate() {
+        let leans = (body.rotation * Vec3::Y).y;
+        assert!(leans.abs() < 1e-3, "it leans by {leans} at step {step}");
+        assert!(body.position.y > 0.09, "it is not borne at step {step}");
+    }
+}
+
+/// A rod of 1.7 m and 5 cm thick that leans by 45 degrees, down towards a sheet that ends under it at x = 0, its middle there: what a step does to it, beside its fall.
+fn beside_a_rim(x: f64, y: f64, turned: f32) -> (DVec3, Vec3) {
+    let corners = [[-5.0, 5.0], [0.0, 5.0], [0.0, -5.0], [-5.0, -5.0]];
+    let corners = corners.map(|[x, z]| Vec3::new(x, 0.0, z));
+    let sheet = Triangles::new(&corners, &[[0, 1, 2], [0, 2, 3]]).unwrap();
+    let rod = Body {
+        shape: Shape::Capsule {
+            half_length: 0.85,
+            radius: 0.05,
+        },
+        rotation: Quat::from_rotation_z(turned),
+        ..at(x, y, 0.3)
+    };
+    let after = goes(rod, &on([sheet.into()]), 1)[0];
+    (
+        after.linear_velocity + DVec3::Y * G / 60.0,
+        after.angular_velocity,
+    )
+}
+
+/// Leaning on the rim, a rod is held by it, though its middle is lower. With one end under the sheet and the middle over it, 7 cm beside the rim, it is on another side.
+#[test]
+fn a_rod_leans_on_a_rim_and_goes_under_it() {
+    let (pushed, turned) = beside_a_rim(0.35, -0.29, TAU / 8.0);
+    assert!(
+        pushed.y > 0.01 && turned.length() > 0.01,
+        "{pushed} {turned}"
+    );
+    let (pushed, turned) = beside_a_rim(0.15, 0.05, -TAU / 8.0);
+    assert!(
+        pushed.length() < 1e-6 && turned == Vec3::ZERO,
+        "{pushed} {turned}"
+    );
+}
+
+/// Of a body of several blades, thrown at a ground that leans, near the origin or as far as Saturn: none ends behind it, whichever strikes first.
+#[test]
+fn no_part_of_a_body_goes_through() {
+    let blade = |x: f32, turned: f32| Part {
+        position: Vec3::X * x,
+        rotation: Quat::from_rotation_y(turned),
+        shape: boxed(Vec3::new(0.2, 0.1, 0.002)),
+        mass: 0.1,
+        ..Part::default()
+    };
+    let parts = [blade(-0.5, 0.0), blade(0.0, 1.2), blade(0.6, 0.4)];
+    let leans = Quat::from_rotation_z(0.6) * Quat::from_rotation_x(-0.3);
+    let axes = leans.as_dquat();
+    let mut random = Random(77);
+    for rank in 0..if cfg!(debug_assertions) { 40 } else { 2_000 } {
+        let origin = [DVec3::ZERO, DVec3::new(1e9, -3e8, 7e8)][rank % 2];
+        let flat = level(2.0);
+        let walls = on([Ground {
+            position: origin + axes * flat.position,
+            rotation: leans,
+            ..flat
+        }]);
+        let mut any = |most: f64| {
+            let (x, y) = (random.within(most), random.within(most));
+            DVec3::new(x, y, random.within(most))
+        };
+        let settings = Settings {
+            pull: leans * Vec3::NEG_Y * 10.0,
+            ..Settings::default()
+        };
+        let mut world = slime_physics::World::new(settings).unwrap();
+        let body = slime_physics::Body {
+            position: origin + axes * DVec3::Y * 2.0,
+            rotation: Quat::from_scaled_axis(any(3.0).as_vec3()),
+            linear_velocity: axes * (any(2.0) - DVec3::Y * 60.0),
+            angular_velocity: any(25.0).as_vec3(),
+        };
+        let id = world.add(body, &parts).unwrap();
+        for step in 0..40 {
+            world.step(&walls);
+            let after = world.body(id).unwrap();
+            for part in &parts {
+                let centre = after.position - origin + (after.rotation * part.position).as_dvec3();
+                let height = (axes.inverse() * centre).y;
+                assert!(height > -1e-5, "{height} m at step {step}: {body:?}");
+            }
+        }
+    }
+}
+
+/// How far a body goes from where the other of these floors takes it, within two seconds.
+fn off(body: Body, floor: &Walls, other: &Walls) -> f64 {
+    apart(&goes(body, floor, 120), &goes(body, other, 120)).0
+}
+
+/// A floor of boards, 20 m long, a side of each on the next: of these widths, over and over.
+fn boards(widths: &[f32]) -> Ground {
+    let (mut corners, mut triangles, mut across) = (Vec::new(), Vec::new(), -12.0);
+    for &width in widths.iter().cycle() {
+        if across > 12.0 {
+            break;
+        }
+        let first = corners.len() as u32;
+        for (x, z) in [
+            (across, -10.0),
+            (across, 10.0),
+            (across + width, 10.0),
+            (across + width, -10.0),
+        ] {
+            corners.push(Vec3::new(x, 0.0, z));
+        }
+        triangles.extend([[0, 1, 2], [0, 2, 3]].map(|ranks| ranks.map(|rank| first + rank)));
+        across += width;
+    }
+    Triangles::new(&corners, &triangles).unwrap().into()
+}
+
+/// Triangles hundreds of times longer than wide are as level as others.
+#[test]
+fn nothing_stops_at_a_narrow_triangle() {
+    let floors = [
+        ("strips", on([boards(&[0.05, 1.0])])),
+        ("joints", on([boards(&[0.005, 0.5])])),
+        ("lath", on([boards(&[0.2])])),
+    ];
+    // As a wheel cut in slices.
+    let slices = 200;
+    let rim = (0..slices).map(|rank| {
+        let (sine, cosine) = (rank as f32 / slices as f32 * TAU).sin_cos();
+        Vec3::new(cosine, 0.0, -sine) * 12.0
+    });
+    let corners: Vec<_> = std::iter::once(Vec3::ZERO).chain(rim).collect();
+    let list: Vec<_> = (0..slices)
+        .map(|rank| [0, 1 + rank, 1 + (rank + 1) % slices])
+        .collect();
+    let wheel = on([Triangles::new(&corners, &list).unwrap().into()]);
+    let floors = floors.into_iter().chain([("wheel", wheel)]);
+    for (floor, walls) in floors {
+        for (name, shape, rotation) in shapes() {
+            for friction in [0.0, 0.3] {
+                for way in [
+                    DVec3::X,
+                    DVec3::new(0.7, 0.0, 0.7),
+                    DVec3::new(0.1, 0.0, 1.0),
+                ] {
+                    let body = Body {
+                        shape,
+                        rotation,
+                        linear_velocity: way * 4.0,
+                        surface: Surface {
+                            friction,
+                            ..Surface::default()
+                        },
+                        ..at(-4.0 * way.x, lowest(shape, rotation), -4.0 * way.z)
+                    };
+                    let far = off(body, &walls, &common::ground());
+                    assert!(far < 0.01, "{name} on {floor}, {friction}, {way}: {far} m");
+                }
+            }
+        }
+        // Let go over it, a crate lands by an edge, and turns over what it meets then.
+        for rank in 0..if cfg!(debug_assertions) { 2 } else { 60 } {
+            let turn = Quat::from_rotation_y(0.1 * rank as f32);
+            let body = Body {
+                rotation: turn,
+                linear_velocity: DVec3::new(5.0, 0.0, 0.0),
+                ..at(-5.0, 0.55, 0.013 * f64::from(rank))
+            };
+            let far = off(body, &walls, &on([level(1.0)]));
+            assert!(
+                far < 0.03,
+                "a crate let go on {floor}, turn {rank}: {far} m"
+            );
+        }
+    }
+}
+
+/// What is under a sheet, or comes from there, is not brought over it, however slow: a ground holds what has its middle before it.
+#[test]
+fn what_is_behind_a_ground_is_left_there() {
+    // A floor, and a sheet at nine tenths of the height of the crate that stands there.
+    let sheet = Ground {
+        position: DVec3::Y * 0.9,
+        ..level(1.0)
+    };
+    let walls = common::ground().with_grounds([Ground {
+        position: sheet.position + level(1.0).position,
+        ..sheet
+    }]);
+    let walls = walls.unwrap();
+    for (name, shape, rotation) in shapes() {
+        let high = lowest(shape, rotation);
+        let body = Body {
+            shape,
+            rotation,
+            linear_velocity: DVec3::X * 2.0,
+            ..at(0.0, high, 0.0)
+        };
+        let far = off(body, &walls, &common::ground());
+        assert!(far < 1e-6, "{name}: {far} m");
+    }
 }

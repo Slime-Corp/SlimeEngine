@@ -11,7 +11,7 @@ mod scenes;
 use common::{Body, at, boxed};
 use scenes::Scene;
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Settings, Surface, Walls, World};
+use slime_physics::{Settings, Surface, World};
 
 const THREADS: [usize; 5] = [1, 2, 4, 8, 16];
 

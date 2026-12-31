@@ -7,7 +7,8 @@ use common::Random;
 use common::hills::Hills;
 use slime_math::{DMat3, DQuat, DVec3, Quat, Vec3};
 use slime_physics::{
-    Filter, Ground, Hit, Layers, Ray, Refused, Sight, Struck, Surface, Triangles, Walls,
+    Filter, Ground, Hit, Layers, Ray, Refused, Shape, Sight, Struck, Surface, Triangles, Wall,
+    Walls,
 };
 
 /// The axes of a ground, whose rotation is brought to a length of one in an `f32` first.
@@ -119,6 +120,29 @@ fn no_ray_passes_between_two_triangles() {
             );
             let place = own.transpose() * (hit.position - position);
             assert!(place.distance(reached) < 100.0 * off);
+        }
+    }
+}
+
+/// A level ground whose own height is far from 0, brought back there by its place: what is rounded away in its axes is more than in the world's.
+#[test]
+fn a_level_ground_far_from_its_own_origin_loses_no_ray() {
+    let mut random = Random(77);
+    for (spacing, height) in [(20.0_f32, 1500.0_f32), (5.0, 2000.0), (8.0, 100.0)] {
+        let half = f64::from(spacing) * 100.0;
+        let level = Triangles::from_heights(201, spacing, &[height; 201 * 201]).unwrap();
+        let walls = walls([Ground {
+            position: DVec3::new(-half, -f64::from(height), -half),
+            ..level.into()
+        }]);
+        for _ in 0..RAYS {
+            let aim = DVec3::new(0.0, 0.0, random.within(1.0));
+            let mut way = direction(&mut random);
+            way.y = -way.y.abs() - 0.3;
+            let way = way.normalize() * 3.6;
+            let from = aim - way * (0.45 + random.within(0.35));
+            let hit = nearest(&walls, from, way);
+            assert!(hit.is_some(), "cells of {spacing} m: {from:?}, {way:?}");
         }
     }
 }
@@ -236,6 +260,183 @@ fn a_ray_goes_on_from_where_another_ended() {
     assert!(all.iter().all(|&count| count > RAYS / 40), "{all:?}");
 }
 
+/// Under a corner by less than a millimetre, or over it, however steep what meets there is: a ray down begins on the ground, or meets it.
+#[test]
+fn a_ray_knows_on_which_side_of_a_corner_it_begins() {
+    let mut random = Random(4);
+    let mut asked = [0; 2];
+    for scene in 0..if cfg!(debug_assertions) { 500 } else { 20_000 } {
+        let steep = [1.0, 3.0, 10.0][scene % 3];
+        let count = 3 + random.next() % 6;
+        let lean = random.within(steep);
+        let mut corners = vec![Vec3::ZERO];
+        for rank in 0..count {
+            let turn = (rank as f64 + 0.45 + random.within(0.45)) / count as f64;
+            let (sine, cosine) = (turn * std::f64::consts::TAU).sin_cos();
+            corners.push(DVec3::new(cosine, lean + random.within(steep), sine).as_vec3());
+        }
+        let next = |rank: u32| rank % count as u32 + 1;
+        let list: Vec<_> = (1..=count as u32)
+            .map(|rank| [0, next(rank), rank])
+            .collect();
+        let sides: Vec<_> = list
+            .iter()
+            .map(|ranks| {
+                let [_, one, other] = ranks.map(|rank| corners[rank as usize].as_dvec3());
+                [one, other]
+            })
+            .collect();
+        // Seen from above, it goes once around the corner.
+        let around = |one: DVec3, other: DVec3| one.z * other.x - one.x * other.z;
+        if sides.iter().any(|&[one, other]| around(one, other) < 1e-3) {
+            continue;
+        }
+        let walls = walls([Triangles::new(&corners, &list).unwrap().into()]);
+        for _ in 0..30 {
+            let from = direction(&mut random) * 10.0_f64.powf(random.within(1.25) - 4.25);
+            let over = sides.iter().find_map(|&[one, other]| {
+                let all = around(one, other);
+                let shares = [around(from, other) / all, around(one, from) / all];
+                let height = from.y - shares[0] * one.y - shares[1] * other.y;
+                (shares[0] >= 0.0 && shares[1] >= 0.0).then_some(height)
+            });
+            // Too near of the plane of a wall, either answer is right.
+            let away = |&[one, other]: &[DVec3; 2]| other.cross(one).normalize().dot(from).abs();
+            let Some(over) = over.filter(|_| sides.iter().all(|side| away(side) > 2e-6)) else {
+                continue;
+            };
+            asked[usize::from(over < 0.0)] += 1;
+            let hit = nearest(&walls, from, DVec3::NEG_Y * 200.0);
+            let distance = hit.map(|hit| hit.distance);
+            // One that begins under a wall of a pit may still have some way to go to the other.
+            let off = if over > 0.0 { 1e-9 } else { 1e-3 };
+            assert!(
+                distance.is_some_and(|distance| (distance - over.max(0.0)).abs() < off),
+                "{over} m over, met at {distance:?}: from {from:?}, {corners:?}"
+            );
+        }
+    }
+    assert!(asked.iter().all(|&asked| asked > 1_000), "{asked:?}");
+}
+
+/// The distance is from where the ray begins, and not from the ground that it begins under, whatever its length.
+#[test]
+fn a_ray_that_begins_on_a_ground_is_told_from_where_it_begins() {
+    let corners = [
+        Vec3::ZERO,
+        Vec3::Z,
+        Vec3::X,
+        Vec3::new(0.0, 2.0, 0.0),
+        Vec3::new(0.0, 2.0, 1.0),
+        Vec3::new(1.0, 2.0, 0.0),
+    ];
+    let room = Triangles::new(&corners, &[[0, 1, 2], [3, 5, 4]]).unwrap();
+    let room = walls([room.into()]);
+    for under in [0.0, 1e-6, 3e-4, 9e-4] {
+        let up = nearest(&room, DVec3::new(0.2, -under, 0.2), DVec3::Y * 5.0).unwrap();
+        assert!((up.distance - 2.0 - under).abs() < 1e-9, "{up:?}");
+        assert!((up.position.y - 2.0).abs() < 1e-9, "{up:?}");
+    }
+    for (over, way) in [(0.0, 1e-7), (2e-7, 9e-7), (5e-6, 6e-6)] {
+        let from = DVec3::new(0.2, over, 0.2);
+        let down = nearest(&room, from, DVec3::NEG_Y * way);
+        assert!(down.is_some(), "{over} m over the floor, {way} m down");
+    }
+    assert_eq!(
+        nearest(&room, DVec3::new(0.2, 5e-6, 0.2), DVec3::NEG_Y * 4e-6),
+        None
+    );
+    // As long and narrow as triangles may be.
+    let long = [
+        Vec3::ZERO,
+        Vec3::new(9e5, 2e5, 4e5),
+        Vec3::new(-1.0, 0.0, 1.0),
+    ];
+    let walls = walls([Triangles::new(&long, &[[0, 2, 1]]).unwrap().into()]);
+    let mut random = Random(5);
+    for _ in 0..RAYS / 100 {
+        let mut share = || 0.5 + random.within(0.499);
+        let [a, b, c] = long.map(Vec3::as_dvec3);
+        let on = a.lerp(b, share()).lerp(c, share());
+        for under in [0.0, 1e-4] {
+            let from = on - DVec3::Y * under;
+            assert!(nearest(&walls, from, DVec3::NEG_Y).is_some(), "{from:?}");
+        }
+    }
+}
+
+/// A sheet held from both sides is met on that from which a ray comes, and has no inside.
+#[test]
+fn a_sheet_of_two_sides_is_met_from_each() {
+    let corners = [Vec3::ZERO, Vec3::Z, Vec3::X, Vec3::new(1.0, 0.3, 1.0)];
+    let sides = [[0, 1, 2], [0, 2, 1], [2, 1, 3], [2, 3, 1]];
+    for turn in 0..4 {
+        let mut list = sides;
+        list.rotate_left(turn);
+        let walls = walls([Triangles::new(&corners, &list).unwrap().into()]);
+        // In the middle of a triangle, on the side of the two, and on a rim.
+        for on in [
+            DVec3::new(0.2, 0.0, 0.2),
+            DVec3::new(0.5, 0.0, 0.5),
+            DVec3::new(0.4, 0.0, 0.0),
+        ] {
+            for away in [1e-5, 5e-4, 9e-4, 2e-3] {
+                for up in [DVec3::Y, DVec3::NEG_Y] {
+                    let from = on + up * away;
+                    let hit = nearest(&walls, from, -up).unwrap();
+                    assert!((hit.distance - away).abs() < 1e-9, "{hit:?}");
+                    assert!(hit.normal.unwrap().as_dvec3().dot(up) > 0.5, "{hit:?}");
+                    assert_eq!(nearest(&walls, from, up), None, "{from:?}");
+                }
+            }
+            // It begins on the side that it goes to: it goes on from where another ended.
+            assert_eq!(nearest(&walls, on, DVec3::Y), None);
+            assert_eq!(nearest(&walls, on, DVec3::NEG_Y), None);
+        }
+    }
+}
+
+/// Where several things are met at once, the first is the first of all.
+#[test]
+fn what_is_met_at_once_is_told_in_order() {
+    let block = Wall {
+        position: DVec3::new(10.0, -0.5, 0.0),
+        shape: Shape::Box {
+            half_size: Vec3::new(10.0, 0.5, 10.0),
+        },
+        ..Wall::default()
+    };
+    let level = Ground::from(Triangles::from_heights(3, 1.0, &[0.0; 9]).unwrap());
+    let other = Ground {
+        position: DVec3::X * 0.5,
+        ..level.clone()
+    };
+    let mut random = Random(11);
+    let hills = Hills::new(&mut random, 8, 8, 0.5, 0.8);
+    let hills = Ground {
+        position: DVec3::Y * -0.1,
+        ..hills.triangles().into()
+    };
+    let walls = Walls::new([block])
+        .unwrap()
+        .with_grounds([level, other, hills])
+        .unwrap();
+    let mut several = 0;
+    for rank in 0..RAYS / 10 {
+        let half = |numbers: u64| 0.25 * (numbers % 8) as f64;
+        let height = [0.0, -1e-7, -5e-4][rank % 3];
+        let from = DVec3::new(half(random.next()), height, half(random.next()));
+        let way = direction(&mut random);
+        let ray = Ray { from, way };
+        let all = Sight::default()
+            .all(&walls, &ray, &Filter::default())
+            .unwrap();
+        assert_eq!(nearest(&walls, from, way), all.first().copied(), "{ray:?}");
+        several += usize::from(all.iter().filter(|hit| hit.distance == 0.0).count() > 1);
+    }
+    assert!(several > RAYS / 100, "{several}");
+}
+
 /// A ball of triangles, seen from outside, of about this radius: an octahedron, each side of which is cut in two some times.
 fn rock(radius: f32, cuts: usize) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let mut triangles = Vec::new();
@@ -339,6 +540,7 @@ fn a_ray_beside_a_rim_or_in_the_plane_of_a_triangle_meets_nothing() {
     assert_eq!(up, None);
 }
 
+/// The same place, a side and a corner being as likely as the middle of a triangle, from afar and from right on the ground.
 #[test]
 fn the_answers_do_not_follow_the_order_of_the_triangles() {
     let mut random = Random(24);
@@ -352,8 +554,9 @@ fn the_answers_do_not_follow_the_order_of_the_triangles() {
     for _ in 0..RAYS / 20 {
         let aim = place_on(&mut random, &hills);
         let way = direction(&mut random);
+        let before = [3.0, 0.0, 5e-4][(random.next() % 3) as usize];
         let ray = Ray {
-            from: aim - way * 3.0,
+            from: aim - way * before,
             way: way * 6.0,
         };
         let answers = [&one, &two].map(|walls| {
@@ -365,7 +568,7 @@ fn the_answers_do_not_follow_the_order_of_the_triangles() {
                 .map(|hit| (hit.distance, hit.position, hit.normal));
             all.collect::<Vec<_>>()
         });
-        assert_eq!(answers[0], answers[1]);
+        assert_eq!(answers[0], answers[1], "{ray:?}");
         let pairs = answers[0].windows(2);
         shared += pairs.filter(|pair| pair[0].0 == pair[1].0).count();
     }

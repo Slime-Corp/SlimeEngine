@@ -5,15 +5,17 @@
 //! of 0 a side passes is then told without a rounding (S. Woop, C. Benthin and I. Wald, "Watertight Ray/Triangle Intersection", 2013, whose doubtful cases are worked out
 //! again in more digits; here, exactly).
 
-use slime_math::{DMat3, DVec3, Quat, Vec3};
+use slime_math::{DMat3, DVec3, Quat, Vec3, acos};
 
 use crate::body::{Refused, Surface, checked_pose};
 use crate::bounds::{Bounds, Through};
 use crate::layers::Layers;
-use crate::ray::{Entry, Line, ON_SURFACE};
+use crate::ray::{Entry, Line};
+use crate::sight::first_unlike;
 use crate::triangles::{Built, Corners, Triangles, across};
 
-/// What never moves and is made of [`Triangles`]: a hill, a road, a cave. Beside [`Wall`](crate::Wall)s, in [`Walls`](crate::Walls).
+/// What never moves and is made of [`Triangles`]: a hill, a road, a cave. Beside [`Wall`](crate::Wall)s, in [`Walls`](crate::Walls). What a ray meets of it is told by
+/// [`Sight`](crate::Sight).
 #[derive(Clone, Debug)]
 pub struct Ground {
     /// The place of the origin of its triangles, as a [`Body`](crate::Body)'s.
@@ -91,40 +93,84 @@ impl Laid {
         }
     }
 
-    /// Calls `found` with where the line enters each triangle within `reach`, whose boxes are taken larger by `margin`. It gives how far is still to be looked at, as
-    /// for [`Tree::along`](crate::bounds::Tree::along), whose answer it gives.
-    pub fn along(
-        &self,
-        line: &Line,
-        margin: f64,
-        reach: f64,
-        mut found: impl FnMut(Entry, u32) -> f64,
-    ) -> f64 {
-        let own = self.axes.transpose();
-        let mut from = own * (line.from - self.position);
-        let direction = own * line.direction;
-        let built = self.built();
-        let begins = begins_on(built, from);
-        if let Some(on) = &begins {
-            from = on.lifted;
+    /// The line, seen from this ground.
+    pub fn see(&self, line: &Line) -> Seen {
+        let to_own = self.axes.transpose();
+        let begins = to_own * (line.from - self.position);
+        let direction = to_own * line.direction;
+        let on = begins_on(self.built(), begins, direction);
+        let from = on.as_ref().map_or(begins, |on| on.lifted);
+        let own = Line {
+            from,
+            direction,
+            length: line.length,
+        };
+        Seen {
+            // The corners may be far from the origin of the world's axes, or from that of the ground's.
+            rounded: line.rounded() + own.rounded(),
+            nearer: (from - begins).dot(direction),
+            sight: Sheared::new(from, direction),
+            line: own,
+            on,
         }
-        let sight = Sheared::new(from, direction);
-        let through = Through::new(from, direction, margin);
+    }
+
+    /// Calls `found` with where the line enters each triangle within `reach`. It gives how far is still to be looked at, as for
+    /// [`Tree::along`](crate::bounds::Tree::along), whose answer it gives.
+    pub fn along(&self, line: &Line, reach: f64, mut found: impl FnMut(Entry, u32) -> f64) -> f64 {
+        let seen = self.see(line);
+        // What it begins on is to be found where it begins, not where it is under it: far, for one that goes nearly along it.
+        let (margin, slack) = if seen.on.is_some() {
+            (2.0 * LIFTED, 2.0 * UNDER)
+        } else {
+            (0.0, 0.0)
+        };
+        let Line {
+            from, direction, ..
+        } = seen.line;
+        let through = Through::new(from, direction, seen.rounded + margin);
         let mut reach = reach;
-        built.tree().along(&through, reach, |held| {
+        let built = self.built();
+        built.tree().along(&through, reach + slack, |held| {
             built.each_in(held, |index, corners| {
-                let Some((distance, at)) = sight.enter(&corners, reach) else {
-                    return;
-                };
-                let at_once = begins.as_ref().is_some_and(|on| on.is_on(&corners));
-                let entry = Entry {
-                    distance: if at_once { 0.0 } else { distance },
-                    at,
-                    normal: Some(across(&corners)),
-                };
-                reach = found(entry, index);
+                if let Some(entry) = seen.enter(&corners).filter(|entry| entry.distance <= reach) {
+                    reach = found(entry, index);
+                }
             });
-            reach
+            reach + slack
+        });
+        reach
+    }
+}
+
+/// A line along the axes of a ground, as its triangles are asked about it.
+pub(crate) struct Seen {
+    /// From a hair over the ground, if it begins on it.
+    line: Line,
+    /// How much nearer to what it meets it begins, along itself, than from there.
+    nearer: f64,
+    on: Option<On>,
+    sight: Sheared,
+    /// By how much larger the boxes are taken, so that no rounding leaves out a triangle that it enters.
+    rounded: f64,
+}
+
+impl Seen {
+    /// Where it enters this triangle, however far.
+    #[inline]
+    pub fn enter(&self, corners: &Corners) -> Option<Entry> {
+        let (distance, at) = self.sight.enter(corners)?;
+        let distance = if self.on.as_ref().is_some_and(|on| on.is_on(corners)) {
+            0.0
+        } else if distance < 0.0 {
+            return None;
+        } else {
+            (distance + self.nearer).max(0.0)
+        };
+        Some(Entry {
+            distance,
+            at,
+            normal: Some(across(corners)),
         })
     }
 }
@@ -138,18 +184,30 @@ struct On {
 }
 
 impl On {
-    /// Whether it is on this triangle.
+    /// Whether it is on this triangle, and over it.
     fn is_on(&self, corners: &Corners) -> bool {
-        nearest_on(corners, self.nearest).distance(self.nearest) <= 2.0 * LIFTED
+        across(corners).dot(self.lifted - self.nearest) > 0.0
+            && nearest_on(corners, self.nearest).distance(self.nearest) <= 2.0 * LIFTED
     }
+}
+
+/// A triangle near where a line begins.
+#[derive(Clone, Copy)]
+struct Near {
+    /// Its nearest place.
+    place: DVec3,
+    /// How far that is.
+    away: f64,
+    normal: DVec3,
+    /// How much of what is around that place is the triangle's: the angle between its sides at a corner of it, half a turn elsewhere.
+    angle: f64,
 }
 
 /// Whether what is there is on the ground, or under it by less than [`UNDER`]; nothing if it is over it, or away.
 ///
 /// It is told by the nearest place, for all that has it: were each triangle to say by its own plane whether a ray begins on it, one that begins near a side would be too
 /// deep for the one that it crosses, and beside the one that it is on.
-fn begins_on(built: &Built, from: DVec3) -> Option<On> {
-    // Each near triangle by its nearest place, how far that is, and its direction.
+fn begins_on(built: &Built, from: DVec3, direction: DVec3) -> Option<On> {
     let mut near = Vec::new();
     let mut least = UNDER;
     let around = Bounds {
@@ -162,94 +220,112 @@ fn begins_on(built: &Built, from: DVec3) -> Option<On> {
             let away = place.distance(from);
             if away <= least + 2.0 * LIFTED {
                 least = least.min(away);
-                near.push((place, away, across(&corners).normalize()));
+                near.push(Near {
+                    place,
+                    away,
+                    normal: across(&corners).normalize(),
+                    angle: angle_at(&corners, place),
+                });
             }
         });
     });
-    // Of those that have the nearest place, a side or a corner, the one whose plane is the farthest tells on which side of them all it is.
-    let nearest = near.iter().filter(|(_, away, _)| *away <= least + ROUNDED);
-    let over = |&(place, _, normal): &(DVec3, f64, DVec3)| normal.dot(from - place);
-    let told = nearest.reduce(|one, other| {
-        if over(other).abs() > over(one).abs() {
-            other
-        } else {
-            one
+    near.retain(|one| one.away <= least + 2.0 * LIFTED);
+    // By what they are, not in the order of the tree.
+    near.sort_unstable_by(|one, other| {
+        let numbers = |one: &Near| {
+            let (place, normal) = (one.place, one.normal);
+            [
+                one.away, normal.x, normal.y, normal.z, place.x, place.y, place.z,
+            ]
+        };
+        first_unlike(&numbers(one), &numbers(other))
+    });
+    let first = near.first()?;
+    if least > LIFTED {
+        // Of those that have the nearest place, on a side or at a corner, each tells by its angle on which side of them all it is (J. A. Bærentzen and H. Aanæs, "Signed
+        // Distance Computation Using the Angle Weighted Pseudonormal", 2005). A sheet of two sides has no under.
+        let (mut height, mut normal, mut all) = (0.0, DVec3::ZERO, 0.0);
+        for one in near
+            .iter()
+            .filter(|one| one.place.distance(first.place) <= SAME)
+        {
+            height += one.angle * one.normal.dot(from - one.place);
+            normal += one.angle * one.normal;
+            all += one.angle;
         }
-    })?;
-    let height = over(told);
-    if height > LIFTED || (least > ON_SURFACE && height > -BESIDE * least) {
-        return None;
+        if height > -BESIDE * least * normal.length().max(NO_WAY * all) {
+            return None;
+        }
     }
-    let up = near
-        .iter()
-        .filter(|(_, away, _)| *away <= least + 2.0 * LIFTED);
-    let up = out_of(up.map(|(_, _, normal)| *normal), told.2);
+    // Nothing goes away from both sides of a sheet: what begins on one is on the side that it goes to.
+    let normals = near.iter().map(|one| one.normal);
+    let up = out_of(normals.clone())
+        .or_else(|| out_of(normals.filter(|normal| normal.dot(direction) >= 0.0)))
+        .unwrap_or(first.normal);
     Some(On {
-        nearest: told.0,
-        lifted: told.0 + up * LIFTED,
+        nearest: first.place,
+        lifted: first.place + up * LIFTED,
     })
 }
 
-/// A direction that goes away from all of these sides at once, whose own directions are given, if there is one; else `otherwise`.
+/// The angle of a triangle at this place of it, in radians: half a turn if that is not one of its corners.
+fn angle_at(corners: &Corners, place: DVec3) -> f64 {
+    let corners = corners.map(Vec3::as_dvec3);
+    let at = (0..3).find(|&rank| corners[rank].distance(place) <= SAME);
+    at.map_or(std::f64::consts::PI, |at| {
+        let [one, other] = [1, 2].map(|next| (corners[(at + next) % 3] - corners[at]).normalize());
+        acos(one.dot(other).clamp(-1.0, 1.0))
+    })
+}
+
+/// A direction that goes away from all of these sides at once, whose own directions are given, if there is one.
 ///
 /// From a corner where many triangles meet a cliff of one, the sum of theirs may go into the cliff. That from 0 to the nearest place of the shape around their ends goes away
 /// from the one that it goes the least away from as fast as can be; a few steps towards it are enough (E. G. Gilbert, "An Iterative Procedure for Computing the Minimum of a
 /// Quadratic Form on a Convex Set", 1966).
-fn out_of(sides: impl Iterator<Item = DVec3> + Clone, otherwise: DVec3) -> DVec3 {
-    const STEPS: usize = 64;
-    let mut up = otherwise;
+fn out_of(sides: impl Iterator<Item = DVec3> + Clone) -> Option<DVec3> {
+    const STEPS: usize = 1024;
+    let mut up = sides.clone().next()?;
     for _ in 0..STEPS {
         let least = |one: &DVec3, other: &DVec3| one.dot(up).total_cmp(&other.dot(up));
-        let Some(worst) = sides.clone().min_by(least) else {
-            break;
-        };
-        let (reached, towards) = (up.length_squared(), worst - up);
-        if worst.dot(up) >= 0.5 * reached {
+        let worst = sides.clone().min_by(least)?;
+        let towards = worst - up;
+        if worst.dot(up) >= 0.5 * up.length_squared() {
             break;
         }
         let share = -up.dot(towards) / towards.length_squared();
         up += towards * share.min(1.0);
     }
-    up.normalize_or(otherwise)
+    (up.length() > NO_WAY).then(|| up.normalize())
 }
 
+/// The length under which what [`out_of`] finds is but what was rounded.
+const NO_WAY: f64 = 1e-6;
+
 /// How far from each other, in metres, two places are that are the same but for their roundings: some thousand kilometres from the origin of the triangles.
-const ROUNDED: f64 = 1e-9;
+const SAME: f64 = 1e-9;
 
 /// The place of a triangle that is the nearest to another place (Christer Ericson, "Real-Time Collision Detection", 2005).
 fn nearest_on(corners: &Corners, place: DVec3) -> DVec3 {
-    let [a, b, c] = corners.map(Vec3::as_dvec3);
-    let (ab, ac) = (b - a, c - a);
-    let to = place - a;
-    let (d1, d2) = (ab.dot(to), ac.dot(to));
-    if d1 <= 0.0 && d2 <= 0.0 {
-        return a;
+    let [a, b, c] = corners.map(|corner| corner.as_dvec3() - place);
+    let normal = (b - a).cross(c - a);
+    // Whether it is in, seen across each side: by the sides as seen from the place, which loses less than by their lengths when the triangle is long and narrow.
+    let is_in = |one: DVec3, other: DVec3| one.cross(other).dot(normal) >= 0.0;
+    if is_in(a, b) && is_in(b, c) && is_in(c, a) {
+        return place + normal * (normal.dot(a) / normal.length_squared());
     }
-    let to = place - b;
-    let (d3, d4) = (ab.dot(to), ac.dot(to));
-    if d3 >= 0.0 && d4 <= d3 {
-        return b;
-    }
-    let vc = d1 * d4 - d3 * d2;
-    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        return a + ab * (d1 / (d1 - d3));
-    }
-    let to = place - c;
-    let (d5, d6) = (ab.dot(to), ac.dot(to));
-    if d6 >= 0.0 && d5 <= d6 {
-        return c;
-    }
-    let vb = d5 * d2 - d1 * d6;
-    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        return a + ac * (d2 / (d2 - d6));
-    }
-    let va = d3 * d6 - d5 * d4;
-    let (e, f) = (d4 - d3, d5 - d6);
-    if va <= 0.0 && e >= 0.0 && f >= 0.0 {
-        return b + (c - b) * (e / (e + f));
-    }
-    let all = va + vb + vc;
-    a + ab * (vb / all) + ac * (vc / all)
+    let on_side = |one: DVec3, other: DVec3| {
+        let along = other - one;
+        one + along * (-one.dot(along) / along.length_squared()).clamp(0.0, 1.0)
+    };
+    let nearer = |one: DVec3, other: DVec3| {
+        if other.length_squared() < one.length_squared() {
+            other
+        } else {
+            one
+        }
+    };
+    place + nearer(nearer(on_side(a, b), on_side(b, c)), on_side(c, a))
 }
 
 /// A line as triangles are seen from it: from where it begins, along the axis on which it goes the most, the two others slanted so that it stays at 0 of each.
@@ -297,9 +373,9 @@ impl Sheared {
         }
     }
 
-    /// How far the line goes before it enters a triangle, and where, if that is within `reach`. What passes right through a side or a corner enters all that share it.
+    /// How far the line goes before it enters a triangle, and where; below zero, that is before it begins. What passes right through a side or a corner enters all that share it.
     #[inline]
-    fn enter(&self, corners: &Corners, reach: f64) -> Option<(f64, DVec3)> {
+    fn enter(&self, corners: &Corners) -> Option<(f64, DVec3)> {
         let [a, b, c] = corners.map(|corner| self.see(corner));
         let shares = [
             turn(b.aside, c.aside),
@@ -319,9 +395,6 @@ impl Sheared {
         let least = a.along.min(b.along).min(c.along);
         let most = a.along.max(b.along).max(c.along);
         let distance = (u * a.along + v * b.along + w * c.along).clamp(least, most);
-        if !(0.0..=reach).contains(&distance) {
-            return None;
-        }
         let [a, b, c] = corners.map(Vec3::as_dvec3);
         Some((distance, a * u + b * v + c * w))
     }
