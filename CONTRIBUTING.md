@@ -58,7 +58,8 @@ Nix only sees the files that git tracks. If you change `flake.nix` so that it re
 Install [rustup](https://rustup.rs). It reads `rust-toolchain.toml` and installs the pinned
 toolchain the first time you run `cargo` in the repository. Install the tools with
 `cargo install --locked cargo-deny lychee hyperfine`, Yuna from
-[its repository](https://github.com/Slime-Corp/Yuna), and heaptrack
+[its repository](https://github.com/Slime-Corp/Yuna), `toml-test` from
+[its own](https://github.com/toml-lang/toml-test), and heaptrack
 from your distribution's packages; CI uses the versions pinned by `flake.lock`. To open
 windows, the examples need the windowing system's libraries, which are loaded at run time: libxkbcommon for both
 windowing systems; libwayland-client for Wayland; libX11, libX11-xcb, libXcursor, libXi, libxcb and libxkbcommon-x11

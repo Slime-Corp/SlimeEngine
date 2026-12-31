@@ -92,7 +92,7 @@ The rustdoc holds the contracts: the format, what each function refuses, and the
 `reference/`, a workspace apart, holds `toml_edit`, the library whose place it took, which no crate of the engine's sees through it. Its program compares the two on every
 document of the folders that it is given, on 20,000 drawn at random and on copies of them damaged at random: the same keys, values, order and places, and the same texts refused,
 but for what it names, where the engine's reader refuses more. It is the decoder of [`toml-test`](https://github.com/toml-lang/toml-test) too, the format's own suite. From the
-repository's root:
+repository's root, in the shell of `nix develop`, which holds `toml-test`:
 
 ```sh
 cargo build --release --locked --manifest-path crates/slime-serialize/reference/Cargo.toml --target-dir target/slime-serialize-reference
