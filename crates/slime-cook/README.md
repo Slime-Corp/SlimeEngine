@@ -116,10 +116,22 @@ the formats and the rules.
 encodes scene files, and [`slime-reflect`](../slime-reflect/README.md), which describes what
 metadata files hold; [`slime-world`](../slime-world/README.md), which reads the layout of the scene
 files that it checks; [`slime-tasks`](../slime-tasks/README.md), the engine's task pool, on which
-it encodes textures; [`uwui-kdl`](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-kdl/README.md), which checks the syntax of themes. `uuid` for random
-IDs, `blake3` to derive the IDs of sub-assets and name cooked files, `png` and `zune-jpeg` to decode
+it encodes textures; [`uwui-kdl`](https://github.com/Slime-Corp/uwui/blob/main/crates/uwui-kdl/README.md), which checks the syntax of themes. `getrandom` for the system's
+random bytes, of which IDs are made, `blake3` to derive the IDs of sub-assets and name cooked files, `png` and `zune-jpeg` to decode
 images, `block_compression` to compress textures, `gltf` to read glTF files, `bevy_mikktspace` to
 compute tangents, [`slime-math`](../slime-math/README.md) for their vectors, `thiserror` for its error types.
+
+## Beside the libraries replaced
+
+`reference/`, a workspace apart, holds `ktx2` and `uuid`, the libraries whose place the engine's own code took, which no crate of the engine's sees through it. Its
+program compares the files of textures and the IDs that each makes, byte for byte, then has Khronos's validator, `ktx validate`, judge the files, and those of the
+folders that it is given. From the repository's root:
+
+```sh
+cargo run --locked -p slime-cook -- cook examples/assets target/cooked/examples
+cargo build --locked --manifest-path crates/slime-cook/reference/Cargo.toml --target-dir target/slime-cook-reference
+nix shell --inputs-from . nixpkgs#ktx-tools -c target/slime-cook-reference/debug/slime-cook-reference target/cooked/examples
+```
 
 ## Must not
 

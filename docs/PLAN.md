@@ -24,7 +24,7 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
-[I1](plan/i1.md), the engine's own small parts, is begun: its first milestone, KTX2's writing and the identifiers of assets, is taken on the branch `i1-ktx2-and-identifiers` (owner, 2026-12-31).
+[I1](plan/i1.md), the engine's own small parts, is begun. Its first milestone is done since 2026-12-31: [the engine writes KTX2 files and makes the identifiers of assets](rules/engine/independence.md). The second, tangents and the sRGB curve, is taken on the branch `i1-tangents-and-srgb`; TOML's reading follows. What comes after I1 is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
@@ -52,7 +52,6 @@ Two tracks side by side, a session each, and beside them [the GPU backends](plan
 Beside any of these, each when a session is free and the owner starts it:
 
 - [G1](plan/g1.md), the GPU measured by the owner's machine while it rests: before the large work on the image.
-- [I1](plan/i1.md), the engine's own small parts: KTX2, identifiers, tangents, TOML. What follows them is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
 - [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4](plan/m6c.q4.md), fuzzing and crash reports.
 

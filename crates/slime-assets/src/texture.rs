@@ -1,8 +1,6 @@
 //! Cooked textures: every level of a texture in the format the GPU samples, kept in a KTX2 file,
 //! the Khronos Group's container for GPU textures.
 
-use ktx2::dfd;
-
 use crate::bytes::Reader;
 use crate::error::CookedError;
 
@@ -58,15 +56,59 @@ impl TextureEncoding {
         }
     }
 
-    /// The Vulkan format that KTX2 files name the encoding by.
-    fn format(self) -> ktx2::Format {
+    /// The number of the Vulkan format that KTX2 files name the encoding by.
+    fn format(self) -> u32 {
         match self {
-            Self::Bc7Srgb => ktx2::Format::BC7_SRGB_BLOCK,
-            Self::Bc7 => ktx2::Format::BC7_UNORM_BLOCK,
-            Self::Bc5 => ktx2::Format::BC5_UNORM_BLOCK,
-            Self::Rgba8Srgb => ktx2::Format::R8G8B8A8_SRGB,
-            Self::Rgba8 => ktx2::Format::R8G8B8A8_UNORM,
+            Self::Bc7Srgb => 146,  // VK_FORMAT_BC7_SRGB_BLOCK
+            Self::Bc7 => 145,      // VK_FORMAT_BC7_UNORM_BLOCK
+            Self::Bc5 => 141,      // VK_FORMAT_BC5_UNORM_BLOCK
+            Self::Rgba8Srgb => 43, // VK_FORMAT_R8G8B8A8_SRGB
+            Self::Rgba8 => 37,     // VK_FORMAT_R8G8B8A8_UNORM
         }
+    }
+
+    /// The bytes of a block of 4 × 4 texels, or of a texel stored alone.
+    fn block_size(self) -> u8 {
+        if self.is_block_compressed() { 16 } else { 4 }
+    }
+
+    /// The data format descriptor of a KTX2 file: what the bits of a block hold, for a reader that
+    /// does not know Vulkan's formats. Its length, then one basic descriptor block of version 1.3 of
+    /// the Khronos Data Format Specification.
+    fn descriptor(self) -> Vec<u8> {
+        // The color model, then the channels that a block holds one after the other, each of as
+        // many bits, and the value that stands for 1. Alpha, channel 15, is linear even beside
+        // sRGB-encoded colors, which the bit above the channel's four says.
+        let (model, channels, bits, one): (u8, &[u8], u16, u32) = match self {
+            Self::Bc7Srgb | Self::Bc7 => (134, &[0], 128, u32::MAX),
+            Self::Bc5 => (132, &[0, 1], 64, u32::MAX),
+            Self::Rgba8Srgb => (1, &[0, 1, 2, 0x10 | 15], 8, 255),
+            Self::Rgba8 => (1, &[0, 1, 2, 15], 8, 255),
+        };
+        let transfer = if self.is_srgb() { 2 } else { 1 };
+        // A block's last texel along each side: the specification stores sides less one.
+        let last = if self.is_block_compressed() { 3 } else { 0 };
+        let block_length = 24 + 16 * channels.len() as u16;
+
+        let mut bytes = (4 + u32::from(block_length)).to_le_bytes().to_vec();
+        // Khronos is the vendor, 0, and a basic descriptor the type, 0; 2 is the number of version 1.3.
+        bytes.extend_from_slice(&[0, 0, 0, 0, 2, 0]);
+        bytes.extend_from_slice(&block_length.to_le_bytes());
+        // The color primaries of BT.709, sRGB's; alpha not multiplied into the colors.
+        bytes.extend_from_slice(&[model, 1, transfer, 0]);
+        bytes.extend_from_slice(&[last, last, 0, 0]);
+        // The bytes of a block in each of eight planes, of which one is used.
+        bytes.extend_from_slice(&[self.block_size(), 0, 0, 0, 0, 0, 0, 0]);
+        for (index, &channel) in channels.iter().enumerate() {
+            bytes.extend_from_slice(&(index as u16 * bits).to_le_bytes());
+            bytes.extend_from_slice(&[(bits - 1) as u8, channel]);
+            // Where the sample is in the block: its corner, as for every channel here.
+            bytes.extend_from_slice(&[0; 4]);
+            // The value that stands for 0, then the one that stands for 1.
+            bytes.extend_from_slice(&0_u32.to_le_bytes());
+            bytes.extend_from_slice(&one.to_le_bytes());
+        }
+        bytes
     }
 
     /// The encoding of the Vulkan format numbered `format`, if it is a cooked one.
@@ -79,7 +121,7 @@ impl TextureEncoding {
             Self::Rgba8,
         ]
         .into_iter()
-        .find(|encoding| encoding.format().value() == format)
+        .find(|encoding| encoding.format() == format)
     }
 }
 
@@ -115,60 +157,50 @@ impl CookedTexture {
     /// file.
     pub fn to_ktx2(&self) -> Vec<u8> {
         self.check().unwrap_or_else(|reason| panic!("{reason}"));
-        let format = self.encoding.format();
-        let (basic, type_size) =
-            dfd::Basic::from_format(format).expect("ktx2 describes every encoding");
-        let block = dfd::Block::Basic(basic).to_vec();
+        let descriptor = self.encoding.descriptor();
         let level_count = self.levels.len();
-        let dfd_offset = ktx2::Header::LENGTH + level_count * ktx2::LevelIndex::LENGTH;
-        let dfd_length = 4 + block.len();
-        let alignment = if self.encoding.is_block_compressed() {
-            16
-        } else {
-            4
-        };
-        // Level data starts after the descriptor, smallest level first.
-        let mut offset = dfd_offset + dfd_length;
-        let mut placed = vec![0; level_count];
-        for index in (0..level_count).rev() {
-            offset = offset.next_multiple_of(alignment);
-            placed[index] = offset;
-            offset += self.levels[index].len();
+        // After the header, of 80 bytes, and the index, of 24 bytes for each level.
+        let descriptor_start = 80 + level_count * 24;
+        // The levels start after the descriptor, the smallest first.
+        let alignment = usize::from(self.encoding.block_size());
+        let mut end = descriptor_start + descriptor.len();
+        let mut starts = vec![0; level_count];
+        for (start, level) in starts.iter_mut().zip(&self.levels).rev() {
+            *start = end.next_multiple_of(alignment);
+            end = *start + level.len();
         }
-        let header = ktx2::Header {
-            format: Some(format),
-            type_size,
-            pixel_width: self.width,
-            pixel_height: self.height,
-            pixel_depth: 0,
-            layer_count: 0,
-            face_count: 1,
-            level_count: level_count as u32,
-            supercompression_scheme: None,
-            index: ktx2::Index {
-                dfd_byte_offset: dfd_offset as u32,
-                dfd_byte_length: dfd_length as u32,
-                kvd_byte_offset: 0,
-                kvd_byte_length: 0,
-                sgd_byte_offset: 0,
-                sgd_byte_length: 0,
-            },
-        };
-        let mut file = Vec::with_capacity(offset);
-        file.extend_from_slice(&header.as_bytes());
-        for (level, &start) in self.levels.iter().zip(&placed) {
-            let entry = ktx2::LevelIndex {
-                byte_offset: start as u64,
-                byte_length: level.len() as u64,
-                uncompressed_byte_length: level.len() as u64,
-            };
-            file.extend_from_slice(&entry.as_bytes());
+
+        let mut file = Vec::with_capacity(end);
+        file.extend_from_slice(&KTX2_IDENTIFIER);
+        for value in [
+            self.encoding.format(),
+            1, // The bytes of a number that another byte order would turn around: single bytes.
+            self.width,
+            self.height,
+            0, // No depth: the image is flat.
+            0, // No layers: it is not an array.
+            1, // One face: it is not a cube.
+            level_count as u32,
+            0, // No supercompression.
+            descriptor_start as u32,
+            descriptor.len() as u32,
+            0, // No key-value data: where it is, then its length.
+            0,
+        ] {
+            file.extend_from_slice(&value.to_le_bytes());
         }
-        file.extend_from_slice(&(dfd_length as u32).to_le_bytes());
-        file.extend_from_slice(&block);
-        for index in (0..level_count).rev() {
-            file.resize(placed[index], 0);
-            file.extend_from_slice(&self.levels[index]);
+        // No data of a supercompression: where it is, then its length, 8 bytes each.
+        file.extend_from_slice(&[0; 16]);
+        for (&start, level) in starts.iter().zip(&self.levels) {
+            // The length is said twice: as stored, and once decompressed.
+            for value in [start, level.len(), level.len()] {
+                file.extend_from_slice(&(value as u64).to_le_bytes());
+            }
+        }
+        file.extend_from_slice(&descriptor);
+        for (&start, level) in starts.iter().zip(&self.levels).rev() {
+            file.resize(start, 0);
+            file.extend_from_slice(level);
         }
         file
     }
@@ -344,29 +376,117 @@ mod tests {
         }
     }
 
+    /// The data format descriptors that Khronos's own tool writes for each encoding, `ktx create --raw
+    /// --format <format>` of KTX-Software 4.4.2: the length of them all, then the one block.
+    const KHRONOS_DESCRIPTORS: [(TextureEncoding, u32, &str); 5] = [
+        (
+            TextureEncoding::Bc7Srgb,
+            146,
+            "2c000000 00000000 02002800 86010200 03030000 10000000 00000000 \
+             00007f00 00000000 00000000 ffffffff",
+        ),
+        (
+            TextureEncoding::Bc7,
+            145,
+            "2c000000 00000000 02002800 86010100 03030000 10000000 00000000 \
+             00007f00 00000000 00000000 ffffffff",
+        ),
+        (
+            TextureEncoding::Bc5,
+            141,
+            "3c000000 00000000 02003800 84010100 03030000 10000000 00000000 \
+             00003f00 00000000 00000000 ffffffff \
+             40003f01 00000000 00000000 ffffffff",
+        ),
+        (
+            TextureEncoding::Rgba8Srgb,
+            43,
+            "5c000000 00000000 02005800 01010200 00000000 04000000 00000000 \
+             00000700 00000000 00000000 ff000000 \
+             08000701 00000000 00000000 ff000000 \
+             10000702 00000000 00000000 ff000000 \
+             1800071f 00000000 00000000 ff000000",
+        ),
+        (
+            TextureEncoding::Rgba8,
+            37,
+            "5c000000 00000000 02005800 01010100 00000000 04000000 00000000 \
+             00000700 00000000 00000000 ff000000 \
+             08000701 00000000 00000000 ff000000 \
+             10000702 00000000 00000000 ff000000 \
+             1800070f 00000000 00000000 ff000000",
+        ),
+    ];
+
+    /// The number of `N` bytes at `at` in `file`, little-endian.
+    fn number<const N: usize>(file: &[u8], at: usize) -> usize {
+        let bytes = &file[at..at + N];
+        bytes
+            .iter()
+            .rev()
+            .fold(0, |number, &byte| number << 8 | usize::from(byte))
+    }
+
+    #[test]
+    fn each_encoding_is_described_as_khronos_describes_it() {
+        for (encoding, format, descriptor) in KHRONOS_DESCRIPTORS {
+            let file = texture(encoding, 8, 4).to_ktx2();
+            assert_eq!(number::<4>(&file, 12), format as usize, "{encoding:?}");
+            let (offset, length) = (number::<4>(&file, 48), number::<4>(&file, 52));
+            let written: String = file[offset..offset + length]
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            assert_eq!(written, descriptor.replace(' ', ""), "{encoding:?}");
+        }
+    }
+
+    /// Every byte of a file but its descriptor, as the KTX2 specification lays them out: another
+    /// layout would change the cooked files, whose importer's version would then be raised.
     #[test]
     fn the_file_follows_the_ktx2_layout() {
-        let file = texture(TextureEncoding::Bc7Srgb, 16, 8).to_ktx2();
-        let reader = ktx2::Reader::new(&file[..]).expect("valid KTX2");
-        assert_eq!(
-            reader.transfer_function(),
-            Some(ktx2::TransferFunction::SRGB)
-        );
-        let header = reader.header();
-        assert_eq!(
-            (header.pixel_width, header.pixel_height, header.level_count),
-            (16, 8, 5)
-        );
-        // Smallest level first, each at a multiple of 16.
-        let offsets: Vec<usize> = reader
-            .levels()
-            .map(|level| level.data.as_ptr() as usize - file.as_ptr() as usize)
-            .collect();
-        assert!(
-            offsets.windows(2).all(|pair| pair[0] > pair[1]),
-            "{offsets:?}"
-        );
-        assert!(offsets.iter().all(|offset| offset % 16 == 0), "{offsets:?}");
+        for (encoding, block, descriptor_length) in [
+            (TextureEncoding::Bc7Srgb, 16, 44),
+            (TextureEncoding::Bc5, 16, 60),
+            (TextureEncoding::Rgba8, 4, 92),
+        ] {
+            let original = texture(encoding, 16, 8);
+            let file = original.to_ktx2();
+            assert_eq!(file[..12], KTX2_IDENTIFIER);
+            // After the format: the size of a component, the width, the height, no depth, no
+            // layers, one face, five levels, no supercompression, then where the descriptor is.
+            let header: Vec<usize> = (0..12)
+                .map(|word| number::<4>(&file, 16 + 4 * word))
+                .collect();
+            let descriptor = 80 + 5 * 24;
+            assert_eq!(
+                header,
+                [1, 16, 8, 0, 0, 1, 5, 0, descriptor, descriptor_length, 0, 0],
+                "{encoding:?}"
+            );
+            // No supercompression data.
+            assert_eq!(file[64..80], [0; 16]);
+            // Smallest level first, each at the next multiple of its block's size, zeros between.
+            let mut end = descriptor + descriptor_length;
+            for (index, level) in original.levels.iter().enumerate().rev() {
+                let start = end.next_multiple_of(block);
+                assert!(
+                    file[end..start].iter().all(|&byte| byte == 0),
+                    "{encoding:?}"
+                );
+                let entry: Vec<usize> = (0..3)
+                    .map(|word| number::<8>(&file, 80 + index * 24 + 8 * word))
+                    .collect();
+                assert_eq!(
+                    entry,
+                    [start, level.len(), level.len()],
+                    "{encoding:?}, {index}"
+                );
+                end = start + level.len();
+                assert_eq!(&file[start..end], &level[..], "{encoding:?}, {index}");
+            }
+            assert_eq!(file.len(), end, "{encoding:?}");
+        }
     }
 
     #[test]
@@ -384,6 +504,14 @@ mod tests {
         file.truncate(file.len() - 8);
         assert!(CookedTexture::from_ktx2(&file).is_err());
         assert!(wrong.check().is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "level 1, of 2x2 texels, holds 15 bytes instead of 16")]
+    fn a_texture_that_would_not_be_read_back_is_not_written() {
+        let mut wrong = texture(TextureEncoding::Rgba8, 4, 4);
+        wrong.levels[1].pop();
+        let _ = wrong.to_ktx2();
     }
 
     #[test]

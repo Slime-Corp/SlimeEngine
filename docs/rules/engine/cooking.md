@@ -54,8 +54,9 @@ its program, turns one into the other; `slime-assets` reads what it writes.
   watch it. Two cooks at once leave the data whole if they are two processes; in one process, one may fail
   ([known debt](../../debt.md)). ([ADR-0076](../../adr/0076-hot-reload-of-cooked-data.md),
   [ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
-- **The engine reads cooked textures, KTX2 files, with a reader of its own.** The crate `ktx2`, which panicked on a
-  damaged one, only writes them. ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
+- **The engine reads cooked textures, KTX2 files, and writes them, by its own code.** Refused: the crate `ktx2`, which panicked on a
+  damaged one. Tests of `crates/slime-assets/src/texture.rs` hold their bytes, the description of each format as Khronos's own
+  tool writes it: a layout changed there raises the importers' versions. ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
 - **The same sources give the same bytes on one platform,** not on another, whose mathematical functions differ: tests
   compare decoded values across platforms. ([ADR-0069](../../adr/0069-the-asset-pipeline.md))
 - **uwui's themes, style sheets and shortcuts** are cooked as their text, so that an error keeps its line. The cook
