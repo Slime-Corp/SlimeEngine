@@ -68,7 +68,7 @@ logical pixels: a person's pointer, buttons, wheel and touchpad's scroll, throug
 **The GPU's power alone.** The processor's, from RAPL, only root reads.
 
 **Checked against Slatty's probe,** within a margin written in
-[uwui's `measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md).
+[uwui's `measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md).
 
 **The frames in motion also on the owner's display,** once, Opium's table scrolled: Umbriel offers
 the same protocols as sway, at the versions the method asks; that it copies with damage as sway
@@ -104,7 +104,7 @@ that uwui's `flake.lock` pins; CI does not build them.
 - A program that never stands still, a sign of loading that turns, has no still frame.
 - The copies cost the compositor: in motion at the display's rate, sway's processor and the GPU's
   load include them, measured in
-  [uwui's `measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md);
+  [uwui's `measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md);
   the program's own processor and the GPU's power do not move with them.
 - With the window beside others, as on the owner's display, their changes are counted as frames.
 - `scripts/input-to-present.sh`'s figures of M6c.Q2d counted the inputs that arrived; they are

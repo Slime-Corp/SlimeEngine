@@ -426,7 +426,7 @@ The *rivals*: games and engines named as benches of measure only, here and in `d
 - Stylised games: captures of Genshin Impact, Wuthering Waves and Mouse: P.I. for Hire. Menus: captures of Persona 5 Royal and Metaphor: ReFantazio.
 - The editor: Unreal, Unity, Godot and Blender, the same level opened in each; the best editors of games and of 3D content, for how fast they answer, their docking, and frames drawn only when something changes. Compiling: Unreal, Unity and Godot.
 - Agents: the same agents given the same tasks in the engine, Unreal, Unity and Godot, each with its own tools for agents.
-- The editor's interface: the most refined interfaces of the time, in motion, materials such as glass, type and responsiveness (ADR-0170, ADR-0171). Applications' references are in [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#2-quality-bar), which measures them as the engine is measured: the light sensor, blind tests by people, compiling's budgets and hours without a crash (ADR-0215).
+- The editor's interface: the most refined interfaces of the time, in motion, materials such as glass, type and responsiveness (ADR-0170, ADR-0171). Applications' references are in [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md), which measures them as the engine is measured: the light sensor, blind tests by people, compiling's budgets and hours without a crash (ADR-0215).
 
 ## Continuous tracks
 

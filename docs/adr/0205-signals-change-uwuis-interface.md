@@ -18,7 +18,7 @@ interface: signals, views that say they changed as in GPUI, or messages as in El
 rebuild by keys. [ADR-0202](0202-how-m6d1-compares-ways-of-writing-an-application.md) set how they
 are compared. M6d.1b wrote each screen of reference in each model, then prototyped and measured the
 four on one bench, without a window. The figures, and what they say, are in
-[uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#three-models-beside-the-control-on-m6d1bs-bench-2026-11-07).
+[uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#three-models-beside-the-control-on-m6d1bs-bench-2026-11-07).
 In short:
 
 - The four do the same work in the tree's phases. They differ in the application's code that

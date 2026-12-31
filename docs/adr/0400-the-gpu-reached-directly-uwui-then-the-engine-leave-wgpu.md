@@ -30,7 +30,7 @@ backends were planned at its Stage 9c.
 - A trial on 2026-12-27 drew one image, byte for byte the same, with wgpu 30.0.2 and with Vulkan alone. On a PC
   the gap is small. On the owner's Pixel 10, wgpu takes 4.5 ms to record and submit a frame at 120 frames a second,
   against 1.7: more than half of the 8.3 that a frame has. The figures, and what makes the two programs differ, are
-  in [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#wgpu-beside-vulkan-alone-2026-12-27).
+  in [uwui's measurements](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#wgpu-beside-vulkan-alone-2026-12-27).
 - On that phone, wgpu often said that it had stopped waiting for the GPU too soon. Whether wgpu or the phone's
   driver is at fault is not known: uwui may meet it too.
 

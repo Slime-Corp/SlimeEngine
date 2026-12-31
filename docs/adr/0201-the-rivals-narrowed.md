@@ -69,7 +69,7 @@ owner allowed it, Spotify's playback leaving the owner's other device.
 ## Consequences
 
 - The bar of each screen, in
-  [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#the-bar-of-each-screen),
+  [uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md#the-bar-of-each-screen),
   comes from fewer rivals, all of them drawn by the GPU.
 - Opium's floor is better than the market's bar on its start, its memory, its rest, a song
   playing and its frames.

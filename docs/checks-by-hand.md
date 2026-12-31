@@ -30,7 +30,7 @@ names one; the owner keeps what they cannot tell.
   reads well at 4K on the graphics card, and what a screen reader says as a step is proposed.
 - **The very modest laptop** (M6d.0c): its inventory lacks its display's size and rate, its storage and its Vulkan driver, which
   `nix-shell -p inxi pciutils vulkan-tools --run "inxi -GDz; vulkaninfo --summary"` and
-  `niri msg outputs` give; then its measures, [E1b's](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#on-the-lowest-machine)
+  `niri msg outputs` give; then its measures, [E1b's](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md#on-the-lowest-machine)
   before M6d.10b.
 - **The music player's Android prototype** (M6d.0c): written in Compose and measured on the Pixel.
 - **The system's dialog, the cursor held and the raw motion** (M6c.1b): on the owner's Linux

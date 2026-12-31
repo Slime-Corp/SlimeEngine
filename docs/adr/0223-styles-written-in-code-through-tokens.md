@@ -20,13 +20,13 @@ theme ([ADR-0190](0190-uwuis-requirements.md)). M6d.2 types styles per component
 The references write styles in code: GPUI and gpui-kit through methods with states, `hover` and
 `active`; Floem through `.style(|s| …)` with typed properties; SwiftUI through modifiers; Iced
 through each widget's `.style(|theme, status| …)`
-([uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#7-styles-written-in-code-beside-themes)).
+([uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#7-styles-written-in-code-beside-themes)).
 [ADR-0222](0222-what-a-theme-is.md) put the themes' parts in data files.
 
 A style in code reloads through `subsecond` and `dx`
 ([ADR-0212](0212-a-functions-body-reloaded-through-subsecond-and-dx.md)), 1.7 s at the size of
 Slatty's interface
-([measured](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07)).
+([measured](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07)).
 A file reloads through `uwui dev` in a tenth of that or less: its interval, then a few
 milliseconds of the program's
 ([ADR-0224](0224-a-files-change-reaches-the-application-through-the-development-tool.md)).
