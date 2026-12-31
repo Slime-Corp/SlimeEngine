@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::buffer::{Buffer, BufferKind};
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 use crate::storage_buffer::write_range;
@@ -17,7 +18,7 @@ use crate::storage_buffer::write_range;
 pub struct VertexBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) buffer: wgpu::Buffer,
+    pub(crate) buffer: Buffer,
     pub(crate) label: Arc<str>,
     pub(crate) size: u64,
 }
@@ -48,9 +49,7 @@ impl Gpu {
             "vertex buffer `{label}` is empty: wgpu cannot bind an empty buffer"
         );
         self.check_buffer_size("vertex buffer", label, contents.len() as u64);
-        let buffer = self.create(label, || {
-            self.create_buffer_with(label, contents, VERTEX_USES)
-        })?;
+        let buffer = self.create_buffer_with(label, contents, BufferKind::Vertices)?;
         Ok(VertexBuffer {
             gpu: self.id,
             buffer,
@@ -81,9 +80,7 @@ impl Gpu {
             "vertex buffer `{label}` holds {size} bytes; it needs at least 4, in multiples of 4"
         );
         self.check_buffer_size("vertex buffer", label, size);
-        let buffer = self.create(label, || {
-            self.create_zeroed_buffer(label, size, VERTEX_USES)
-        })?;
+        let buffer = self.create_zeroed_buffer(label, size, BufferKind::Vertices)?;
         Ok(VertexBuffer {
             gpu: self.id,
             buffer,
@@ -107,10 +104,6 @@ impl Gpu {
     pub fn write_vertex_buffer(&self, buffer: &VertexBuffer, offset: u64, contents: &[u8]) {
         self.id.owns(buffer.gpu, "a vertex buffer");
         write_range("vertex", &buffer.label, buffer.size, offset, contents);
-        self.queue.write_buffer(&buffer.buffer, offset, contents);
+        self.write_buffer(&buffer.buffer, offset, contents);
     }
 }
-
-/// The uses of a vertex buffer: vertices, and copies into it.
-const VERTEX_USES: wgpu::BufferUsages =
-    wgpu::BufferUsages::VERTEX.union(wgpu::BufferUsages::COPY_DST);

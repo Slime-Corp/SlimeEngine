@@ -180,6 +180,11 @@ The GPU layer uses Vulkan on Linux and Direct3D 12 on Windows
   they are installed, and `WGPU_DEBUG=1` passes the engine's labels and debug groups to the
   Vulkan driver in release builds, as debug builds always do (Direct3D 12 receives them in every
   build; `WGPU_DISCARD_HAL_LABELS=1` keeps them back).
+- `SLIME_GPU_VALIDATION=1` turns on the validation layers for [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu),
+  which its tests alone open; at their first message, the test fails. The Nix shell gives the layers; elsewhere, install
+  Khronos's (on Debian and Ubuntu, `vulkan-validationlayers`).
+- `cargo test --release -p slime-render --lib the_time_of -- --ignored --nocapture` tells how long the sun's shadows take
+  through wgpu and through the engine's own Vulkan, on your GPU.
 - `SLIME_GPU_MEMORY_BUDGET`, a percentage from 1 to 100, makes creations fail with
   `GfxError::OutOfMemory` once the memory in use would pass that share of what the driver allows,
   to try how a game handles a full GPU memory

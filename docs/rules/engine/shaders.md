@@ -35,7 +35,7 @@ The [engine's own backends](gpu-backends.md) bind by these numbers. A change her
 
 ## Not built yet
 
-- **Vulkan draws from the SPIR-V** at [N5](../../plan/n.md#the-steps), and **Direct3D 12 from the DXIL** at N11: until then the validator and DXC judged them, and no GPU ran them. The packages lose their WGSL at N15.
+- **Direct3D 12 draws from the DXIL** at [N11](../../plan/n.md#the-steps): until then DXC alone judged it. The engine's own Vulkan draws from the SPIR-V, and wgpu from the WGSL until it goes. The packages lose their WGSL at N15.
 - **The cooker compiles a game's own shaders** when games first write some, and a mod cannot bring one that the engine's tools have not compiled. Those packages are files that may be damaged: they get a checksum
   before a driver reads their code. Today's are in the program.
 - **The editor and a development build keep DXC on Windows,** to reload a shader there, from N11: today wgpu compiles what is reloaded.

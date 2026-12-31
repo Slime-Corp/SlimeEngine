@@ -256,11 +256,11 @@ impl Surface {
         };
         let mut surface = Surface {
             gpu: gpu.id,
-            surface: WindowSurface::new(surface, &gpu.queue),
+            surface: WindowSurface::new(surface, gpu.queue()),
             instance,
             window,
-            device: gpu.device.clone(),
-            queue: gpu.queue.clone(),
+            device: gpu.device().clone(),
+            queue: gpu.queue().clone(),
             device_loss: Arc::clone(&gpu.loss),
             config,
             present_mode,
@@ -807,7 +807,7 @@ impl Drop for Unfinished {
 /// wrapped as the render target of a frame.
 #[cfg(test)]
 pub(crate) fn window_image(gpu: &Gpu) -> RenderTarget {
-    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+    let texture = gpu.device().create_texture(&wgpu::TextureDescriptor {
         label: Some("window, frame 1"),
         size: wgpu::Extent3d {
             width: 4,

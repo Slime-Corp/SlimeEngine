@@ -3,8 +3,8 @@
 //! a dropped object lives, where a write takes its place, and which memory each object gets.
 //!
 //! Nothing here calls the GPU: a backend gives its own names of things ([`Handles`]), and is told what
-//! to record, and what to destroy when. Compiled for the tests alone until the first backend uses it
-//! (N5 of `docs/plan/n.md`), wgpu drawing until then.
+//! to record, and what to destroy when. The first backend is [`vulkan`], which draws what
+//! `docs/plan/n.md` says; wgpu draws the rest.
 //!
 //! All that threads share is behind locks: the two of [`submissions`], and the one that a backend puts
 //! around its [`memory`], never held with them. There is no atomic, nor anything read outside a lock, so
@@ -18,10 +18,24 @@ mod memory;
 mod staging;
 mod states;
 mod submissions;
+pub(crate) mod vulkan;
 mod writes;
 
 #[cfg(test)]
 mod tests;
+
+/// The backend of the system, by which the rest of the crate names it. Vulkan's everywhere until Direct3D
+/// 12's takes its place on Windows, with N11 of `docs/plan/n.md`.
+pub(crate) use vulkan as own;
+
+/// Why a backend made or did nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Failure {
+    /// Memory lacks, for this alone: the device goes on.
+    OutOfMemory,
+    /// The device is lost, and says why.
+    Lost,
+}
 
 /// How a backend names what its commands use. A name may serve again once its object is destroyed, as
 /// a driver's do.

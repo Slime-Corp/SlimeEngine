@@ -80,7 +80,7 @@ impl EngineObjects<'_> {
             target.label()
         );
         self.drawn.push(Arc::clone(&target.state));
-        &target.texture
+        &target.image.wgpu().texture
     }
 
     /// The view of `target`, to be sampled: a target that an earlier pass drew into, as a view
@@ -101,7 +101,7 @@ impl EngineObjects<'_> {
             "`{}` is lent to be sampled, but not declared to `Gpu::with_wgpu` as used",
             target.label()
         );
-        &target.view
+        &target.image.wgpu().view
     }
 
     /// The view of `texture`, to be sampled.
@@ -172,16 +172,18 @@ impl Gpu {
         for used in uses {
             used.check(self.id);
         }
-        let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let ((lent, valid), error) = within_error_scopes(&self.device, || {
+        let memory = self
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let ((lent, valid), error) = within_error_scopes(self.device(), || {
             let mut encoder = self
-                .device
+                .device()
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
             let mut drawn = Vec::new();
             let lent = lend(&mut WgpuLoan {
-                device: &self.device,
-                queue: self.queue.lent(),
-                downlevel: &self.downlevel,
+                device: self.device(),
+                queue: self.queue().lent(),
+                downlevel: &self.way.wgpu().downlevel,
                 encoder: &mut encoder,
                 objects: EngineObjects {
                     gpu: self.id,
@@ -191,7 +193,7 @@ impl Gpu {
                 },
             });
             // Finishing the encoder is where wgpu validates what was recorded: inside the scopes.
-            self.queue.submit([encoder.finish()], &drawn);
+            self.queue().submit([encoder.finish()], &drawn);
             (lent, self.still_valid())
         });
         let memory = pollster::block_on(memory.pop());

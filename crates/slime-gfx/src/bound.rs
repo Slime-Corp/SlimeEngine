@@ -7,7 +7,7 @@ use crate::bindings::GroupFacts;
 use crate::pipeline_facts::PipelineFacts;
 
 /// The most bind groups that a pipeline reads: wgpu's own bound, whatever the adapter offers.
-const MOST_GROUPS: usize = 8;
+pub(crate) const MOST_GROUPS: usize = 8;
 
 /// The pipeline, the groups and the buffers that a pass has set last. It allocates nothing: what
 /// it keeps is shared with the objects set.

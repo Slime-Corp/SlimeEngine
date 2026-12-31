@@ -1,5 +1,6 @@
 //! Buffers of storage data: arrays that shaders index, such as the values of many instances.
 
+use crate::buffer::{Buffer, BufferKind};
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 
@@ -14,7 +15,7 @@ use crate::gpu::Gpu;
 pub struct StorageBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) buffer: wgpu::Buffer,
+    pub(crate) buffer: Buffer,
     pub(crate) label: String,
     pub(crate) size: u64,
 }
@@ -45,13 +46,7 @@ impl Gpu {
             "storage buffer `{label}` holds {size} bytes, more than the {largest} that a shader \
              reads at once"
         );
-        let buffer = self.create(label, || {
-            self.create_zeroed_buffer(
-                label,
-                size,
-                wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            )
-        })?;
+        let buffer = self.create_zeroed_buffer(label, size, BufferKind::Storage)?;
         Ok(StorageBuffer {
             gpu: self.id,
             buffer,
@@ -75,7 +70,7 @@ impl Gpu {
     pub fn write_storage_buffer(&self, buffer: &StorageBuffer, offset: u64, contents: &[u8]) {
         self.id.owns(buffer.gpu, "a storage buffer");
         write_range("storage", &buffer.label, buffer.size, offset, contents);
-        self.queue.write_buffer(&buffer.buffer, offset, contents);
+        self.write_buffer(&buffer.buffer, offset, contents);
     }
 }
 

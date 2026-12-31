@@ -2,8 +2,10 @@
 
 use std::sync::Arc;
 
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::native::own;
 use crate::pass_use::ImageId;
 use crate::queue::TargetState;
 
@@ -177,22 +179,29 @@ pub struct RenderTarget {
     pub(crate) gpu: crate::gpu::GpuId,
     /// Its identity, by which a pass declares that it uses it.
     pub(crate) id: ImageId,
-    pub(crate) texture: wgpu::Texture,
-    pub(crate) view: wgpu::TextureView,
+    pub(crate) image: Backed<TargetImage, Arc<own::Target>>,
+    size: (u32, u32),
     format: TextureFormat,
     /// Its label, and what became of it, which the clones share.
     pub(crate) state: Arc<TargetState>,
 }
 
+/// What wgpu draws into.
+#[derive(Clone, Debug)]
+pub(crate) struct TargetImage {
+    pub(crate) texture: wgpu::Texture,
+    pub(crate) view: wgpu::TextureView,
+}
+
 impl RenderTarget {
     /// The width in pixels.
     pub fn width(&self) -> u32 {
-        self.texture.width()
+        self.size.0
     }
 
     /// The height in pixels.
     pub fn height(&self) -> u32 {
-        self.texture.height()
+        self.size.1
     }
 
     /// The format of the pixels.
@@ -202,7 +211,10 @@ impl RenderTarget {
 
     /// Whether it holds several samples per pixel ([`Gpu::create_multisampled_render_target`]).
     pub fn is_multisampled(&self) -> bool {
-        self.texture.sample_count() > 1
+        match &self.image {
+            Backed::Wgpu(image) => image.texture.sample_count() > 1,
+            Backed::Own(_) => false,
+        }
     }
 
     /// Checks that the GPU can copy the texture, as [`Gpu::read_render_target`] does.
@@ -222,7 +234,7 @@ impl RenderTarget {
             self.label()
         );
         self.state.expect_held();
-        if self.texture.usage().contains(wgpu::TextureUsages::COPY_SRC) {
+        if self.used_for(wgpu::TextureUsages::COPY_SRC) {
             Ok(())
         } else {
             Err(GfxError::NotReadable {
@@ -233,9 +245,15 @@ impl RenderTarget {
 
     /// Whether shaders can read the texture, which they cannot the image of a window.
     pub(crate) fn sampled(&self) -> bool {
-        self.texture
-            .usage()
-            .contains(wgpu::TextureUsages::TEXTURE_BINDING)
+        self.used_for(wgpu::TextureUsages::TEXTURE_BINDING)
+    }
+
+    /// Whether it has the use `usage`, which only the image of a window may lack.
+    fn used_for(&self, usage: wgpu::TextureUsages) -> bool {
+        match &self.image {
+            Backed::Wgpu(image) => image.texture.usage().contains(usage),
+            Backed::Own(_) => true,
+        }
     }
 
     /// The label given at creation. It names the target in error messages and, in GPU capture
@@ -349,11 +367,26 @@ impl Gpu {
             panic!("render target `{label}`: {format:?} {reason}");
         }
         self.check_image_size("render target", label, width, height);
+        if let Backed::Own(device) = &self.way {
+            assert!(
+                sample_count == 1,
+                "the engine's own backend draws no target of several samples yet: docs/plan/n.md"
+            );
+            let make = || device.create_target(label, (width, height), Some(format));
+            return Ok(RenderTarget {
+                gpu: self.id,
+                id: ImageId::new(),
+                image: Backed::Own(Arc::new(self.make(label, make)?)),
+                size: (width, height),
+                format,
+                state: Arc::new(TargetState::new(label)),
+            });
+        }
         // A target of an sRGB format can be seen without its encoding, as uwui's canvas draws
         // into it through the door (`Gpu::with_wgpu`).
         let unencoded = format.without_srgb().map(TextureFormat::to_wgpu);
         let texture = self.create(label, || {
-            self.device.create_texture(&wgpu::TextureDescriptor {
+            self.device().create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,
@@ -383,8 +416,8 @@ impl RenderTarget {
         Self {
             gpu,
             id: ImageId::new(),
-            texture,
-            view,
+            size: (texture.width(), texture.height()),
+            image: Backed::Wgpu(TargetImage { texture, view }),
             format,
             state: Arc::new(TargetState::new(label)),
         }

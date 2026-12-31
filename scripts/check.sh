@@ -112,7 +112,7 @@ for package in json.load(sys.stdin)["packages"]:
         print("--package=" + package["name"])
 print("\n".join(sorted(kinds)))' $packages)
         if [ -n "${targets[*]}" ]; then
-            cargo test --locked "${targets[@]}"
+            SLIME_GPU_VALIDATION=1 cargo test --locked "${targets[@]}"
         else
             echo "no library nor program among them"
         fi
@@ -430,7 +430,10 @@ if runs headless; then
     # The channel for agents listens in the user's runtime folder (ADR-0321): the tests' programs
     # listen in the script's own, which CI's runners may lack, and which keeps their sockets apart
     # from the developer's.
-    XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --workspace --locked
+    # Those of the engine's own Vulkan fail at the first message of the validation layers
+    # (docs/rules/engine/gpu-backends.md).
+    XDG_RUNTIME_DIR="$runtime" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1 \
+        cargo test --workspace --locked
 
     step "The engine's mathematics give in a release build the bits of a debug one (docs/rules/engine/tasks.md)"
     cargo test --locked --release -p slime-math

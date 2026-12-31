@@ -81,7 +81,6 @@ pub(crate) struct Released<H: Handles> {
 /// a window, but to submit what [must no longer wait](Next::Submit).
 #[derive(Debug)]
 pub(crate) struct Submissions<H: Handles> {
-    /// N5 puts here what `Queue` of `queue.rs` holds today.
     queue: Mutex<()>,
     order: Mutex<Order<H>>,
 }
@@ -329,6 +328,18 @@ impl<H: Handles> Submissions<H> {
         order.release()
     }
 
+    /// How many images are followed.
+    #[cfg(all(test, not(windows)))]
+    pub(crate) fn followed(&self) -> usize {
+        self.order().states.followed()
+    }
+
+    /// The last number taken.
+    #[cfg(all(test, not(windows)))]
+    pub(crate) fn last(&self) -> Number {
+        self.order().last
+    }
+
     /// The chunks that no write uses, to destroy when memory lacks, once [`collect`](Self::collect) has
     /// been called: they would make the next writes faster.
     pub(crate) fn take_free_chunks(&self) -> Vec<H::Buffer> {
@@ -337,12 +348,12 @@ impl<H: Handles> Submissions<H> {
 
     /// All that is left, to destroy with the device, all of whose work has ended. No recording is open:
     /// each borrows this.
-    pub(crate) fn close(self) -> Released<H> {
-        let mut order = (self.order.into_inner()).unwrap_or_else(PoisonError::into_inner);
+    pub(crate) fn close(&mut self) -> Released<H> {
+        let order = (self.order.get_mut()).unwrap_or_else(PoisonError::into_inner);
         order.lose();
         order.idle = true;
         let mut released = order.release();
-        released.chunks.extend(order.staging.into_buffers());
+        released.chunks.extend(order.staging.take_all());
         released
     }
 }

@@ -255,7 +255,7 @@ impl Shared {
         assert_eq!(lock(&self.gpu).alive(), (0, chunks), "kept once dropped");
 
         let Self {
-            submissions,
+            mut submissions,
             memory,
             gpu,
             targets,

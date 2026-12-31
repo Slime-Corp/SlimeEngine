@@ -1,10 +1,12 @@
 //! Reading render targets back to the CPU.
 
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::float16::f16_to_f32;
 use crate::gpu::{Gpu, LARGEST_STAGING};
+use crate::native::own;
 use crate::render_target::{RenderTarget, TextureFormat};
 
 /// An image in CPU memory: `width` × `height` pixels, rows from top to bottom, 4 bytes per pixel
@@ -150,6 +152,9 @@ impl Gpu {
             };
         let (width, height) = (target.width(), target.height());
         let row_bytes = width * bytes_per_pixel;
+        if let Backed::Own(device) = &self.way {
+            return self.read_by_own_backend(device, target, row_bytes, largest_buffer);
+        }
         // Copies from a texture to a buffer need rows aligned to 256 bytes.
         let padded_row_bytes = row_bytes.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         // A row always fits: the widest, 16 384 half-float pixels on the GPUs the engine is checked
@@ -158,7 +163,7 @@ impl Gpu {
             (largest_buffer / u64::from(padded_row_bytes)).min(u64::from(height)) as u32;
         let buffer_label = format!("{} readback", target.label());
         let buffer = self.create(&buffer_label, || {
-            self.device.create_buffer(&wgpu::BufferDescriptor {
+            self.device().create_buffer(&wgpu::BufferDescriptor {
                 label: Some(&buffer_label),
                 size: u64::from(padded_row_bytes) * u64::from(band_rows),
                 usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
@@ -169,14 +174,14 @@ impl Gpu {
         let mut texels = Vec::with_capacity(row_bytes as usize * height as usize);
         for first_row in (0..height).step_by(band_rows as usize) {
             let rows = band_rows.min(height - first_row);
-            let mut encoder = self
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some(&format!("{} readback", target.label())),
-                });
+            let mut encoder =
+                self.device()
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some(&format!("{} readback", target.label())),
+                    });
             encoder.copy_texture_to_buffer(
                 wgpu::TexelCopyTextureInfo {
-                    texture: &target.texture,
+                    texture: &target.image.wgpu().texture,
                     mip_level: 0,
                     origin: wgpu::Origin3d {
                         x: 0,
@@ -199,7 +204,7 @@ impl Gpu {
                     depth_or_array_layers: 1,
                 },
             );
-            self.queue
+            self.queue()
                 .submit([encoder.finish()], std::slice::from_ref(&target.state));
 
             let (sender, receiver) = mpsc::channel();
@@ -228,76 +233,103 @@ impl Gpu {
         }
         Ok(texels)
     }
+
+    /// The texels of `target`, of `row_bytes` a row, copied by the engine's own backend, as
+    /// [`read_texels_in_bands`](Self::read_texels_in_bands) says.
+    fn read_by_own_backend(
+        &self,
+        device: &Arc<own::Device>,
+        target: &RenderTarget,
+        row_bytes: u32,
+        largest_buffer: u64,
+    ) -> Result<Vec<u8>, GfxError> {
+        let (label, height) = (format!("{} readback", target.label()), target.height());
+        let rows = u32::try_from(largest_buffer / u64::from(row_bytes)).unwrap_or(u32::MAX);
+        let mut texels = Vec::with_capacity(row_bytes as usize * height as usize);
+        for first in (0..height).step_by(rows as usize) {
+            let band = first..height.min(first.saturating_add(rows));
+            texels.extend(self.make(&label, || {
+                let reading = device.read_rows(&label, target.image.own(), band, row_bytes)?;
+                Ok(device.wait_for(&reading)?)
+            })?);
+        }
+        Ok(texels)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gpu::both_ways;
     use crate::{
         ColorTarget, CullMode, FragmentState, RenderPassDescriptor, RenderPipelineDescriptor,
     };
 
     #[test]
     fn rows_read_in_bands_come_back_in_order() {
-        let gpu =
-            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
-        let target = gpu
-            .create_render_target("bands", 3, 5, TextureFormat::Rgba16Float)
-            .expect("the GPU has memory for it");
-        let shader = gpu
-            .create_shader_module(
-                "bands",
-                &slime_shader_compiler::package(
-                    "@vertex
-                 fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
-                     return vec4<f32>(f32((i & 1u) * 4u) - 1.0, f32((i & 2u) * 2u) - 1.0, 0.0, 1.0);
-                 }
-                 @fragment
-                 fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
-                     return vec4<f32>(p.x, p.y, 0.0, 1.0);
-                 }",
+        for gpu in both_ways() {
+            let is_own = matches!(gpu.way, Backed::Own(_));
+            let target = gpu
+                .create_render_target("bands", 3, 5, TextureFormat::Rgba16Float)
+                .expect("the GPU has memory for it");
+            let shader = gpu
+                .create_shader_module(
+                    "bands",
+                    &slime_shader_compiler::Shader::read(
+                        "@vertex
+                     fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                         return vec4<f32>(f32((i & 1u) * 4u) - 1.0, f32((i & 2u) * 2u) - 1.0, 0.0, 1.0);
+                     }
+                     @fragment
+                     fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
+                         return vec4<f32>(p.x, p.y, 0.0, 1.0);
+                     }",
+                    )
+                    .and_then(|read| read.for_vulkan())
+                    .expect("it compiles"),
                 )
-                .expect("it compiles"),
-            )
-            .expect("the shader compiles");
-        let pipeline = gpu
-            .create_render_pipeline(&RenderPipelineDescriptor {
-                label: "bands",
-                shader: &shader,
-                vertex_entry_point: "vs_main",
-                vertex_layout: None,
-                fragment: Some(FragmentState {
-                    entry_point: "fs_main",
-                    target_format: Some(TextureFormat::Rgba16Float),
-                    blend: None,
-                }),
-                bind_group_layouts: &[],
-                depth: None,
-                cull: CullMode::None,
-                multisampled: false,
-            })
-            .expect("the pipeline is valid");
-        let targets = [ColorTarget::kept(&target)];
-        let pass = RenderPassDescriptor::new(&targets);
-        gpu.render(&pass, |pass| {
-            pass.set_pipeline(&pipeline);
-            pass.draw(0..3);
-        });
-        let whole = gpu
-            .read_texels(&target, 8)
-            .expect("the target is read back");
-        // Two padded rows of 256 bytes per band: bands of 2, 2 and 1 rows.
-        let banded = gpu
-            .read_texels_in_bands(&target, 8, 512)
-            .expect("the target is read back");
-        assert_eq!(banded, whole);
-        let image = gpu
-            .read_float_render_target(&target)
-            .expect("the target is read back");
-        assert_eq!(&image.pixels[..4], [0.5, 0.5, 0.0, 1.0]);
-        assert_eq!(
-            &image.pixels[image.pixels.len() - 4..],
-            [2.5, 4.5, 0.0, 1.0]
-        );
+                .expect("the shader compiles");
+            let pipeline = gpu
+                .create_render_pipeline(&RenderPipelineDescriptor {
+                    label: "bands",
+                    shader: &shader,
+                    vertex_entry_point: "vs_main",
+                    vertex_layout: None,
+                    fragment: Some(FragmentState {
+                        entry_point: "fs_main",
+                        target_format: Some(TextureFormat::Rgba16Float),
+                        blend: None,
+                    }),
+                    bind_group_layouts: &[],
+                    depth: None,
+                    cull: CullMode::None,
+                    multisampled: false,
+                })
+                .expect("the pipeline is valid");
+            let targets = [ColorTarget::kept(&target)];
+            let pass = RenderPassDescriptor::new(&targets);
+            gpu.render(&pass, |pass| {
+                pass.set_pipeline(&pipeline);
+                pass.draw(0..3);
+            });
+            let whole = gpu
+                .read_texels(&target, 8)
+                .expect("the target is read back");
+            // Two rows padded to 256 bytes per band by wgpu: bands of 2, 2 and 1 rows.
+            // The engine's own way pads none, of 24 bytes.
+            let largest = if is_own { 48 } else { 512 };
+            let banded = gpu
+                .read_texels_in_bands(&target, 8, largest)
+                .expect("the target is read back");
+            assert_eq!(banded, whole);
+            let image = gpu
+                .read_float_render_target(&target)
+                .expect("the target is read back");
+            assert_eq!(&image.pixels[..4], [0.5, 0.5, 0.0, 1.0]);
+            assert_eq!(
+                &image.pixels[image.pixels.len() - 4..],
+                [2.5, 4.5, 0.0, 1.0]
+            );
+        }
     }
 }

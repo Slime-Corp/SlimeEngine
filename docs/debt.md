@@ -214,13 +214,16 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
   Followed at [M6c.7](plan/m6c.7.md).
-- **What `slime-gfx`'s checks of a pipeline, a pass and a draw cost** was not measured: the owner's PC overheated.
-  Followed at [N5](plan/n.md#the-steps).
-- **No GPU has run the shaders compiled ahead** ([their rules](rules/engine/shaders.md)): wgpu draws from their WGSL, and Khronos's validator and DXC alone judged the SPIR-V and the DXIL.
-  Whether the two draw the same images, and whether the registers of the DXIL suit Direct3D 12, is seen when each is drawn with.
-  Followed at [N5](plan/n.md#the-steps) for Vulkan, and at N11 for Direct3D 12.
-- **Nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional and wgpu does not look at.
-  Followed at N5, which asks for it as the device opens.
+- **What `slime-gfx`'s checks of a pipeline, a pass and a draw cost** was not measured, nor the time of the shadows by the engine's own Vulkan beside wgpu's: the owner's PC overheats.
+  The second is told by one command, `the_time_of_the_shadows_of_the_sun` in `crates/slime-render/src/own_backend.rs`.
+  Followed at [N10](plan/n.md#the-steps), or as soon as the PC allows.
+- **What lavapipe does not show of the engine's own Vulkan:** it keeps an image's texels whatever layout a barrier names, and reads zeros beyond a buffer without being asked to; and no test sees the barrier before the processor reads a copy missing.
+  Followed at [N10](plan/n.md#the-steps), which judges on cards.
+- **Most shaders compiled ahead were never drawn with** ([their rules](rules/engine/shaders.md)): the engine's own Vulkan draws the shadows from their SPIR-V, bit for bit as wgpu does from WGSL, on lavapipe and on an RX 9070 XT.
+  Khronos's validator and DXC alone judged the others, and the DXIL.
+  Followed at [N7](plan/n.md#the-steps) for Vulkan, and at N11 for Direct3D 12.
+- **On wgpu, nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional. The engine's own Vulkan asks for it as the device opens.
+  Followed at [N10](plan/n.md#the-steps), when wgpu leaves Linux.
 - **On X11, losing the connection to the X server ends the process** with exit status 1, inside the X11 library (Xlib).
   `EventHandler::exiting`, the `stop` methods and the return of `run` do not happen, although ADR-0010 promises them once the `start` methods have run.
   winit installs no IO error handler; installing one (`XSetIOErrorExitHandler`, libX11 1.7 or later) would need a new direct dependency such as `x11-dl`.
@@ -305,6 +308,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   On 2026-10-22, `a_view_whose_new_size_does_not_fit_keeps_no_targets` failed twice locally and once in CI, run at the window's lower end; it now runs alone in its binary, `slime-render`'s `tests/oversize.rs`.
   On 2026-12-25, beside other sessions that built, it failed 5 times in 26, on `main` as on a branch, the memory available moving by gigabytes while it ran.
   Each of its probes makes a renderer: about 15 s on lavapipe, a minute or more on WARP.
+  On 2026-12-31, the two of `slime-gfx`'s `gpu::tests` failed in some runs on a machine short of memory: at the least budget, wgpu-hal 30.0.2 panics as it drops a device that it could not finish opening. That goes with wgpu, at N10.
   Followed at [M7.6](plan/m7.6.md), part 2.
 - **A picking draws all that its view sees, and picking by the CPU ignores masks** ([ADR-0130](adr/0130-picking.md)).
   A picking's pass draws every instance that the view's scene pass draws, not only those of its area, in the frame that it is drawn.

@@ -3,10 +3,12 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
+use crate::backed::Backed;
 use crate::bindings::{GroupFacts, LayoutFacts};
 use crate::depth_target::DepthTarget;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::native::own;
 use crate::render_target::RenderTarget;
 use crate::sampler::{ComparisonSampler, Sampler};
 use crate::storage_buffer::StorageBuffer;
@@ -106,7 +108,7 @@ pub struct BindGroupLayoutEntry {
 pub struct BindGroupLayout {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) layout: wgpu::BindGroupLayout,
+    pub(crate) layout: Backed<wgpu::BindGroupLayout, Arc<own::GroupLayout>>,
     /// Its bindings, by which the groups and the pipelines made with it are checked.
     pub(crate) facts: Arc<LayoutFacts>,
 }
@@ -165,7 +167,7 @@ pub struct BindGroupEntry<'a> {
 pub struct BindGroup {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) group: wgpu::BindGroup,
+    pub(crate) group: Backed<wgpu::BindGroup, Arc<own::Group>>,
     /// What it holds, by which each pass that binds it is checked.
     pub(crate) facts: Arc<GroupFacts>,
 }
@@ -193,6 +195,14 @@ impl Gpu {
         entries: &[BindGroupLayoutEntry],
     ) -> Result<BindGroupLayout, GfxError> {
         let facts = LayoutFacts::new(label, entries, &self.limits);
+        if let Backed::Own(device) = &self.way {
+            let make = || device.create_group_layout(label, entries);
+            return Ok(BindGroupLayout {
+                gpu: self.id,
+                layout: Backed::Own(Arc::new(self.make(label, make)?)),
+                facts: Arc::new(facts),
+            });
+        }
         let entries: Vec<wgpu::BindGroupLayoutEntry> = entries
             .iter()
             .map(|entry| wgpu::BindGroupLayoutEntry {
@@ -249,7 +259,7 @@ impl Gpu {
             })
             .collect();
         let layout = self.create(label, || {
-            self.device
+            self.device()
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                     label: Some(label),
                     entries: &entries,
@@ -257,7 +267,7 @@ impl Gpu {
         })?;
         Ok(BindGroupLayout {
             gpu: self.id,
-            layout,
+            layout: Backed::Wgpu(layout),
             facts: Arc::new(facts),
         })
     }
@@ -308,20 +318,36 @@ impl Gpu {
             self.id.owns(owner, what);
         }
         let facts = GroupFacts::new(label, &layout.facts, entries, &self.limits);
+        if let Backed::Own(device) = &self.way {
+            let resources = entries
+                .iter()
+                .map(|entry| (entry.binding, own_resource(entry)));
+            let resources = resources.collect();
+            let make = || device.create_group(label, layout.layout.own(), resources);
+            return Ok(BindGroup {
+                gpu: self.id,
+                group: Backed::Own(Arc::new(self.make(label, make)?)),
+                facts: Arc::new(facts),
+            });
+        }
         let entries: Vec<wgpu::BindGroupEntry<'_>> = entries
             .iter()
             .map(|entry| wgpu::BindGroupEntry {
                 binding: entry.binding,
                 resource: match entry.resource {
-                    BindingResource::UniformBuffer(buffer) => buffer.buffer.as_entire_binding(),
+                    BindingResource::UniformBuffer(buffer) => {
+                        buffer.buffer.wgpu().as_entire_binding()
+                    }
                     BindingResource::UniformBufferRange { buffer, size } => {
                         wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer: &buffer.buffer,
+                            buffer: buffer.buffer.wgpu(),
                             offset: 0,
                             size: NonZeroU64::new(size as u64),
                         })
                     }
-                    BindingResource::StorageBuffer(buffer) => buffer.buffer.as_entire_binding(),
+                    BindingResource::StorageBuffer(buffer) => {
+                        buffer.buffer.wgpu().as_entire_binding()
+                    }
                     BindingResource::Texture(texture) => {
                         wgpu::BindingResource::TextureView(&texture.view)
                     }
@@ -329,10 +355,10 @@ impl Gpu {
                         wgpu::BindingResource::Sampler(&sampler.sampler)
                     }
                     BindingResource::RenderTarget(target) => {
-                        wgpu::BindingResource::TextureView(&target.view)
+                        wgpu::BindingResource::TextureView(&target.image.wgpu().view)
                     }
                     BindingResource::DepthTarget(depth) => {
-                        wgpu::BindingResource::TextureView(&depth.view)
+                        wgpu::BindingResource::TextureView(depth.view.wgpu())
                     }
                     BindingResource::ComparisonSampler(sampler) => {
                         wgpu::BindingResource::Sampler(&sampler.sampler)
@@ -341,17 +367,46 @@ impl Gpu {
             })
             .collect();
         let group = self.create(label, || {
-            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            self.device().create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(label),
-                layout: &layout.layout,
+                layout: layout.layout.wgpu(),
                 entries: &entries,
             })
         })?;
         Ok(BindGroup {
             gpu: self.id,
-            group,
+            group: Backed::Wgpu(group),
             facts: Arc::new(facts),
         })
+    }
+}
+
+/// What `entry` binds, for the engine's own backend.
+///
+/// # Panics
+///
+/// For a texture or a sampler, which that backend does not make yet.
+#[track_caller]
+fn own_resource(entry: &BindGroupEntry<'_>) -> own::Resource {
+    match entry.resource {
+        BindingResource::UniformBuffer(buffer) => {
+            own::Resource::Buffer(Arc::clone(buffer.buffer.own()), buffer.size() as u64)
+        }
+        BindingResource::UniformBufferRange { buffer, size } => {
+            own::Resource::Buffer(Arc::clone(buffer.buffer.own()), size as u64)
+        }
+        BindingResource::StorageBuffer(buffer) => {
+            own::Resource::Buffer(Arc::clone(buffer.buffer.own()), buffer.size)
+        }
+        BindingResource::RenderTarget(target) => {
+            own::Resource::Target(Arc::clone(target.image.own()))
+        }
+        BindingResource::DepthTarget(depth) => own::Resource::Target(Arc::clone(depth.view.own())),
+        BindingResource::Texture(_)
+        | BindingResource::Sampler(_)
+        | BindingResource::ComparisonSampler(_) => {
+            unreachable!("the engine's own backend makes no texture nor sampler yet")
+        }
     }
 }
 

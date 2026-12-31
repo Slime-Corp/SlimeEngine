@@ -31,6 +31,15 @@ pub enum GfxError {
         /// What the adapter offers.
         offered: u64,
     },
+    /// The adapter lacks something that the engine needs, whatever its limits: the engine does not open a
+    /// device that it would fail on later.
+    #[error("the GPU adapter {adapter} lacks {what}, which the engine needs")]
+    Lacks {
+        /// The adapter's name, as its driver gives it.
+        adapter: String,
+        /// What it lacks, in the words of its graphics API.
+        what: &'static str,
+    },
     /// The graphics API cannot draw into the window.
     #[error("cannot create a surface for the window")]
     CreateSurface(#[source] Source),

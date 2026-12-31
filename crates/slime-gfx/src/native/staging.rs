@@ -170,8 +170,9 @@ impl<B: Copy> Staging<B> {
     }
 
     /// Every chunk, to destroy with the device.
-    pub(crate) fn into_buffers(self) -> impl Iterator<Item = B> {
-        let chunks = self.full.into_iter().chain(self.current).chain(self.free);
-        chunks.map(|chunk| chunk.buffer)
+    pub(crate) fn take_all(&mut self) -> Vec<B> {
+        let chunks = self.full.drain(..).chain(self.current.take());
+        let chunks = chunks.chain(self.free.drain(..));
+        chunks.map(|chunk| chunk.buffer).collect()
     }
 }

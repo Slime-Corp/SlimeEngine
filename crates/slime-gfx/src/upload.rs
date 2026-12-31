@@ -384,14 +384,14 @@ impl Uploader {
             let (kind, name, to, size) = match target {
                 UploadTarget::Vertices(buffer) => {
                     shared.gpu.id.owns(buffer.gpu, "a vertex buffer");
-                    ("vertex", &buffer.label, &buffer.buffer, buffer.size)
+                    ("vertex", &buffer.label, buffer.buffer.wgpu(), buffer.size)
                 }
                 UploadTarget::Indices(buffer) => {
                     shared.gpu.id.owns(buffer.gpu, "an index buffer");
                     (
                         "index",
                         &buffer.label,
-                        &buffer.buffer,
+                        buffer.buffer.wgpu(),
                         u64::from(buffer.count()) * 4,
                     )
                 }
@@ -477,7 +477,7 @@ impl Shared {
             }
         }
         self.gpu.create(label, || {
-            self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            self.gpu.device().create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
                 size,
                 usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
@@ -568,7 +568,7 @@ impl Shared {
         if self.gpu.check().is_ok() {
             let mut encoder =
                 self.gpu
-                    .device
+                    .device()
                     .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                         label: Some("uploads"),
                     });
@@ -578,7 +578,7 @@ impl Shared {
                     copy.record(&mut encoder, &part.buffer);
                 }
             }
-            self.gpu.queue.submit([encoder.finish()], &[]);
+            self.gpu.queue().submit([encoder.finish()], &[]);
         }
         for part in parts {
             self.recycle(part.buffer);

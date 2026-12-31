@@ -172,7 +172,8 @@ mod tests {
     /// A window's image, whose window took it back.
     fn taken_back(gpu: &Gpu) -> RenderTarget {
         let image = window_image(gpu);
-        gpu.queue.release(&image.texture, &image.state);
+        gpu.queue()
+            .release(&image.image.wgpu().texture, &image.state);
         image
     }
 
@@ -182,7 +183,7 @@ mod tests {
         let image = window_image(&gpu);
         let (submitted, after) = mpsc::channel();
         std::thread::scope(|scope| {
-            gpu.queue.alone(|| {
+            gpu.queue().alone(|| {
                 scope.spawn(|| {
                     clear(&gpu, &image);
                     submitted.send(()).expect("the test listens");
@@ -202,7 +203,7 @@ mod tests {
     #[test]
     fn a_panic_under_the_lock_does_not_close_the_queue() {
         let gpu = gpu();
-        let queue = gpu.queue.clone();
+        let queue = gpu.queue().clone();
         let panicked = std::thread::spawn(move || queue.alone(|| panic!("under the lock"))).join();
         assert!(panicked.is_err());
         clear(&gpu, &window_image(&gpu));
@@ -247,6 +248,6 @@ mod tests {
     #[should_panic(expected = "was used after the window took it back")]
     fn an_image_taken_back_since_the_pass_was_recorded_is_not_submitted() {
         let gpu = gpu();
-        gpu.queue.submit([], &[taken_back(&gpu).state]);
+        gpu.queue().submit([], &[taken_back(&gpu).state]);
     }
 }

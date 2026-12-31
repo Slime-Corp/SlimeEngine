@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use crate::backed::Backed;
 use crate::error::GfxError;
+use crate::native::{Failure, own};
 use crate::queue::Queue;
 
 /// The graphics API used when `WGPU_BACKEND` does not choose another one: Vulkan on Linux,
@@ -38,18 +40,11 @@ const DEFAULT_BACKENDS: wgpu::Backends = wgpu::Backends::VULKAN;
 pub struct Gpu {
     /// The device's identity, which every object it creates carries.
     pub(crate) id: GpuId,
-    pub(crate) device: wgpu::Device,
-    /// The queue, and the lock under which every clone submits.
-    pub(crate) queue: Queue,
+    /// The device itself: wgpu's, or that of the engine's own backend.
+    pub(crate) way: Backed<Wgpu, Arc<own::Device>>,
     /// What the device allows, which the engine checks by itself.
     pub(crate) limits: Arc<wgpu::Limits>,
-    /// The wgpu instance that opened the device, which opens the device that replaces it.
-    instance: wgpu::Instance,
     adapter_name: String,
-    /// What the adapter can do below WebGPU's full feature set, which the door lends
-    /// ([`Gpu::with_wgpu`]).
-    #[cfg(feature = "wgpu")]
-    pub(crate) downlevel: wgpu::DownlevelCapabilities,
     /// Whether the adapter renders on the CPU (lavapipe, WARP).
     software: bool,
     /// Why the device was lost, once it has been: set by wgpu's device-lost callback, by the error
@@ -59,6 +54,20 @@ pub struct Gpu {
     /// callbacks hold `loss` too. What replaces a lost device asks it that none is left
     /// ([`Lost::of`]).
     pub(crate) clones: Arc<()>,
+}
+
+/// A device of wgpu's.
+#[derive(Clone, Debug)]
+pub(crate) struct Wgpu {
+    pub(crate) device: wgpu::Device,
+    /// The queue, and the lock under which every clone submits.
+    pub(crate) queue: Queue,
+    /// The instance that opened the device, which opens the device that replaces it.
+    pub(crate) instance: wgpu::Instance,
+    /// What the adapter can do below WebGPU's full feature set, which the door lends
+    /// ([`Gpu::with_wgpu`]).
+    #[cfg(feature = "wgpu")]
+    pub(crate) downlevel: wgpu::DownlevelCapabilities,
 }
 
 /// The identity of a GPU device, which no other device that the process opens has, and which each
@@ -225,6 +234,53 @@ impl Gpu {
         Self::open(&create_instance(), None, None).map(|(gpu, _adapter)| gpu)
     }
 
+    /// Opens the most capable GPU of the machine by the engine's own Vulkan, in wgpu's place: for the tests
+    /// and the measures that set the two side by side, until it draws all that wgpu does
+    /// (`docs/plan/n.md`).
+    ///
+    /// It takes Vulkan 1.3 with `VK_EXT_robustness2`, and shaders compiled ahead for Vulkan. At `1`, the
+    /// environment variable `SLIME_GPU_VALIDATION` turns on Khronos's validation layers, with their checks
+    /// of synchronization: the first call that they find wrong makes the program panic with what they say.
+    ///
+    /// # Errors
+    ///
+    /// As [`Gpu::new`], and [`GfxError::Lacks`] if no GPU has all that the engine needs.
+    ///
+    /// # Panics
+    ///
+    /// This does not, but what the `Gpu` cannot do yet does: textures, samplers, blending, several samples
+    /// per pixel, uploads, a window, a device put back after its loss.
+    #[doc(hidden)]
+    pub fn new_with_own_backend() -> Result<Self, GfxError> {
+        let loss = Arc::new(OnceLock::new());
+        let opened = own::Device::open(Arc::clone(&loss))?;
+        Ok(Self {
+            id: GpuId::new(),
+            way: Backed::Own(opened.device),
+            limits: Arc::new(opened.limits),
+            adapter_name: opened.name,
+            software: opened.software,
+            loss,
+            clones: Arc::default(),
+        })
+    }
+
+    /// wgpu's device, for what the engine's own backend does not do yet.
+    ///
+    /// # Panics
+    ///
+    /// If the engine's own backend draws.
+    #[track_caller]
+    pub(crate) fn device(&self) -> &wgpu::Device {
+        &self.way.wgpu().device
+    }
+
+    /// wgpu's queue, as [`device`](Self::device) gives its device.
+    #[track_caller]
+    pub(crate) fn queue(&self) -> &Queue {
+        &self.way.wgpu().queue
+    }
+
     /// Opens a device to replace this one, which was lost, without a window: the most capable
     /// adapter of the same wgpu instance, as [`Gpu::new`] chooses it, which is the lost device's
     /// adapter again after a driver reset. It takes the lost `Gpu`, and releases it before the new
@@ -247,7 +303,7 @@ impl Gpu {
     ///
     /// If the device is not lost ([`Gpu::check`]).
     pub fn restore(self) -> Result<Gpu, GfxError> {
-        let instance = self.instance.clone();
+        let instance = self.way.wgpu().instance.clone();
         let lost = Lost::of(self)?;
         Self::open(&instance, None, Some(&lost)).map(|(gpu, _adapter)| gpu)
     }
@@ -266,7 +322,11 @@ impl Gpu {
             kind: LossKind::Destroyed,
             message: "the program lost it on purpose".to_owned(),
         });
-        self.device.destroy();
+        match &self.way {
+            Backed::Wgpu(wgpu) => wgpu.device.destroy(),
+            // It sees the loss, and gives back what nothing holds any more.
+            Backed::Own(device) => device.collect(),
+        }
     }
 
     /// Opens the most capable adapter of `instance`, among those that can present to
@@ -302,7 +362,7 @@ impl Gpu {
         // Every limit the adapter offers, so that what the engine sizes by the device's limits,
         // the instances a frame draws among them, grows with the GPU (ADR-0114).
         let required_limits = adapter.limits();
-        check_floor(&info.name, &required_limits, &floor())?;
+        check_floor(&info.name, &required_limits)?;
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("SlimeEngine device"),
             required_features,
@@ -356,12 +416,14 @@ impl Gpu {
         let gpu = Self {
             id: GpuId::new(),
             limits: Arc::new(device.limits()),
-            device,
-            queue: Queue::new(queue),
-            instance: instance.clone(),
+            way: Backed::Wgpu(Wgpu {
+                device,
+                queue: Queue::new(queue),
+                instance: instance.clone(),
+                #[cfg(feature = "wgpu")]
+                downlevel: adapter.get_downlevel_capabilities(),
+            }),
             adapter_name: info.name,
-            #[cfg(feature = "wgpu")]
-            downlevel: adapter.get_downlevel_capabilities(),
             software,
             loss,
             clones: Arc::default(),
@@ -406,7 +468,7 @@ impl Gpu {
         &self,
         create: impl FnOnce() -> T,
     ) -> Result<(T, Option<wgpu::Error>), GfxError> {
-        let (created, error) = within_error_scopes(&self.device, create);
+        let (created, error) = within_error_scopes(self.device(), create);
         self.check()?;
         if !self.still_valid() {
             return Err(self.lost("creating a shader or a pipeline"));
@@ -426,7 +488,9 @@ impl Gpu {
     /// it returns, recorded or not yet.
     pub(crate) fn create<T>(&self, label: &str, create: impl FnOnce() -> T) -> Result<T, GfxError> {
         self.check()?;
-        let scope = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let scope = self
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let created = create();
         let valid = self.still_valid();
         let error = pollster::block_on(scope.pop());
@@ -442,7 +506,37 @@ impl Gpu {
 
     /// Whether wgpu still holds the device valid ([`still_valid`]).
     pub(crate) fn still_valid(&self) -> bool {
-        still_valid(&self.device)
+        still_valid(self.device())
+    }
+
+    /// Runs `make`, by which the engine's own backend makes `label`, unless the device is lost.
+    ///
+    /// # Errors
+    ///
+    /// [`GfxError::OutOfMemory`] and [`GfxError::DeviceLost`], as [`create`](Self::create) says for wgpu.
+    pub(crate) fn make<T>(
+        &self,
+        label: &str,
+        make: impl FnOnce() -> Result<T, Failure>,
+    ) -> Result<T, GfxError> {
+        self.check()?;
+        make().map_err(|failure| match failure {
+            Failure::OutOfMemory => GfxError::OutOfMemory {
+                label: label.to_owned(),
+            },
+            Failure::Lost => self
+                .check()
+                .expect_err("the own backend records a loss before it tells it"),
+        })
+    }
+
+    /// Gives the device up on a `failure` of the engine's own backend, met by `what`, that no caller hears
+    /// of, unless it is lost already.
+    pub(crate) fn unheard(&self, failure: Failure, what: &str) {
+        if failure == Failure::OutOfMemory {
+            let message = format!("out of GPU memory where no caller can be told: {what}");
+            self.way.own().lose(LossKind::OutOfMemory, message);
+        }
     }
 
     /// The loss of the device that `what` found, an operation that fails only on a lost device:
@@ -481,55 +575,13 @@ impl Gpu {
             if !self.still_valid() {
                 return Err(self.lost("waiting for the GPU"));
             }
-            self.queue.submit([], &[]);
+            self.queue().submit([], &[]);
             if let Some(ready) = ready() {
                 return Ok(ready);
             }
             std::thread::sleep(pause);
             pause = (pause * 2).min(Duration::from_millis(1));
         }
-    }
-
-    /// Creates a buffer of `usage` holding `contents`, which must not be empty, inside
-    /// [`create`](Self::create), which reports a buffer that could not be created.
-    pub(crate) fn create_buffer_with(
-        &self,
-        label: &str,
-        contents: &[u8],
-        usage: wgpu::BufferUsages,
-    ) -> wgpu::Buffer {
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some(label),
-            // A buffer mapped at creation has a size in multiples of 4 bytes.
-            size: (contents.len() as u64).next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT),
-            usage,
-            mapped_at_creation: true,
-        });
-        // wgpu's own `create_buffer_init` panics here when the buffer could not be created, on a
-        // lost device or out of memory: it is invalid and cannot be mapped. Such a buffer is
-        // returned as it is, and `create`, which this runs in, reports why (ADR-0022, ADR-0044).
-        if let Ok(mut mapped) = buffer.get_mapped_range_mut(..) {
-            mapped.slice(..contents.len()).copy_from_slice(contents);
-            drop(mapped);
-            buffer.unmap();
-        }
-        buffer
-    }
-
-    /// Creates a buffer of `usage` and of `size` bytes, all zero, inside [`create`](Self::create),
-    /// which reports a buffer that could not be created: wgpu zeroes what is not written.
-    pub(crate) fn create_zeroed_buffer(
-        &self,
-        label: &str,
-        size: u64,
-        usage: wgpu::BufferUsages,
-    ) -> wgpu::Buffer {
-        self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some(label),
-            size,
-            usage,
-            mapped_at_creation: false,
-        })
     }
 
     /// The identity of the device, which its clones share and no other device has: what an object
@@ -617,7 +669,11 @@ impl Gpu {
     /// memory back once the GPU has finished the work submitted with it: after
     /// [`Gpu::wait_idle`], at once.
     pub fn memory_in_use(&self) -> Option<u64> {
-        self.device
+        let Backed::Wgpu(wgpu) = &self.way else {
+            // The engine's own memory is counted with N6 of docs/plan/n.md.
+            return None;
+        };
+        wgpu.device
             .generate_allocator_report()
             .map(|report| report.total_allocated_bytes)
     }
@@ -633,14 +689,20 @@ impl Gpu {
     /// [`GfxError::DeviceLost`] once the device is lost ([`Gpu::check`]), before or while it waits.
     pub fn wait_idle(&self) -> Result<(), GfxError> {
         self.check()?;
-        let encoder = self
+        let wgpu = match &self.way {
+            Backed::Wgpu(wgpu) => wgpu,
+            Backed::Own(device) => {
+                return self.make("a wait", || Ok(device.wait_idle()?));
+            }
+        };
+        let encoder = wgpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("SlimeEngine wait_idle"),
             });
-        self.queue.submit([encoder.finish()], &[]);
+        wgpu.queue.submit([encoder.finish()], &[]);
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        self.queue.on_submitted_work_done({
+        wgpu.queue.on_submitted_work_done({
             let done = Arc::clone(&done);
             move || done.store(true, std::sync::atomic::Ordering::Release)
         });
@@ -729,15 +791,11 @@ fn floor() -> wgpu::Limits {
 /// buffers that its adapter offers.
 pub(crate) const LARGEST_STAGING: u64 = 256 << 20;
 
-/// Refuses `offered`, the limits of the adapter named `adapter`, if one is below `floor`, naming
+/// Refuses `offered`, the limits of the adapter named `adapter`, if one is below the [`floor`], naming
 /// the first such limit.
-fn check_floor(
-    adapter: &str,
-    offered: &wgpu::Limits,
-    floor: &wgpu::Limits,
-) -> Result<(), GfxError> {
+pub(crate) fn check_floor(adapter: &str, offered: &wgpu::Limits) -> Result<(), GfxError> {
     let mut below = None;
-    floor.check_limits_with_fail_fn(offered, true, |limit, needed, offered| {
+    floor().check_limits_with_fail_fn(offered, true, |limit, needed, offered| {
         below = Some((limit, needed, offered));
     });
     match below {
@@ -816,6 +874,20 @@ fn instance_flags() -> wgpu::InstanceFlags {
     flags.with_env()
 }
 
+/// A device of wgpu's, then one of the engine's own backend, where it draws: what is the same on both is
+/// tested on both.
+#[cfg(test)]
+pub(crate) fn both_ways() -> Vec<Gpu> {
+    let mut ways = vec![Gpu::new()];
+    if cfg!(not(windows)) {
+        ways.push(Gpu::new_with_own_backend());
+    }
+    let opened = ways.into_iter().map(|gpu| {
+        gpu.expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
+    });
+    opened.collect()
+}
+
 #[cfg(test)]
 #[path = "../tests/common/memory_budget.rs"]
 mod memory_budget;
@@ -834,7 +906,7 @@ mod tests {
             max_bind_groups: 3,
             ..floor.clone()
         };
-        let error = check_floor("an old GPU", &offered, &floor).expect_err("refused");
+        let error = check_floor("an old GPU", &offered).expect_err("refused");
         assert!(
             matches!(
                 &error,
@@ -853,7 +925,7 @@ mod tests {
             min_uniform_buffer_offset_alignment: 64,
             ..floor.clone()
         };
-        assert!(check_floor("a GPU", &finer, &floor).is_ok());
+        assert!(check_floor("a GPU", &finer).is_ok());
         assert_eq!(
             LARGEST_STAGING, floor.max_buffer_size,
             "the floor's largest buffer"
@@ -908,7 +980,7 @@ mod tests {
     #[test]
     fn the_device_opens_above_the_floor_and_prints_its_limits() {
         let gpu = Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists them");
-        let limits = gpu.device.limits();
+        let limits = gpu.device().limits();
         assert!(floor().check_limits(&limits), "{limits:#?}");
         eprintln!("the limits of {}: {limits:#?}", gpu.adapter_name);
     }
@@ -963,9 +1035,9 @@ mod tests {
             .expect("the GPU has memory for it");
         assert!(gpu.check().is_ok());
 
-        gpu.device.destroy();
+        gpu.device().destroy();
         // wgpu reports a destroyed device when it is next polled and its queue is empty.
-        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        let _ = gpu.device().poll(wgpu::PollType::wait_indefinitely());
         assert!(
             matches!(gpu.check(), Err(GfxError::DeviceLost { .. })),
             "the loss is reported"
@@ -1028,7 +1100,7 @@ mod tests {
             let target = gpu
                 .create_render_target("before", 4, 4, TextureFormat::Rgba8UnormSrgb)
                 .expect("the GPU has memory for it");
-            gpu.device.destroy();
+            gpu.device().destroy();
             assert!(gpu.check().is_ok(), "{what}: the loss is not recorded yet");
             let result = call(&gpu, &target);
             assert!(
@@ -1077,8 +1149,8 @@ mod tests {
         // On Vulkan, a driver that fails to create a pipeline makes wgpu lose the device without an
         // error that a scope catches; destroying the device does the same.
         let result = gpu.catch_errors(|| {
-            gpu.device.destroy();
-            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            gpu.device().destroy();
+            let _ = gpu.device().poll(wgpu::PollType::wait_indefinitely());
         });
         assert!(
             matches!(result, Err(GfxError::DeviceLost { .. })),
@@ -1190,7 +1262,7 @@ mod tests {
                 println!("never ran out");
                 return;
             }
-            textures.push(gpu.device.create_texture(&wgpu::TextureDescriptor {
+            textures.push(gpu.device().create_texture(&wgpu::TextureDescriptor {
                 label: Some("library texture"),
                 size: wgpu::Extent3d {
                     width: 8192,
