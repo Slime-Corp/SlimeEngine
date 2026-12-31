@@ -689,6 +689,8 @@ fn misuses_of_a_painter_are_refused() {
         "{message}"
     );
 
+    // The calls of what is opened from here on are counted.
+    inject(None);
     let (gpu, mut surface) = super::windows::open();
     let painter = InterfacePainter::new(&gpu, surface.format());
     let mut painter = painter.expect("the GPU has memory for it");
@@ -714,4 +716,5 @@ fn misuses_of_a_painter_are_refused() {
         "{message}"
     );
     ui.draw(&gpu, &mut painter, &into).expect("drawn");
+    assert!(!made().is_empty(), "a draw asks the driver");
 }
