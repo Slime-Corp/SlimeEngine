@@ -11,7 +11,7 @@ use slime_reflect::{Path, Problem, ReflectError, Registry, Step, Value};
 use crate::document::{Failure, Reader, Writer};
 use crate::error::{ReadError, ReadProblem};
 use crate::{
-    MAX_DEPTH, MAX_SIZE, MAX_VALUES, MAX_WARNINGS, Mode, References, binary, format, text,
+    MAX_DEPTH, MAX_SIZE, MAX_VALUES, MAX_WARNINGS, Mode, References, binary, format, text, toml,
 };
 
 /// The root's key of the version of the format.
@@ -432,10 +432,10 @@ fn depth(value: &Value) -> usize {
 
 /// What a document was read from, which places its errors.
 enum Source<'a> {
-    /// A text, and the parser's document, which knows where each part lies in it.
+    /// A text, and its tables, which know where each part lies in it.
     Text {
         text: &'a str,
-        parsed: Box<toml_edit::Document<&'a str>>,
+        places: toml::Table<'a>,
         /// The offsets of the text's line breaks, found when the first error is placed, so that
         /// placing many costs the text once.
         breaks: OnceCell<Vec<usize>>,
@@ -500,12 +500,12 @@ impl<'a> Document<'a> {
     /// format or of a type, a type that the registry does not hold under `$versions` in
     /// [`Mode::Strict`].
     pub fn parse(registry: &'a Registry, text: &'a str, mode: Mode) -> Result<Self, ReadError> {
-        let text::Parsed { document, root } = parsed(text)?;
+        let text::Parsed { places, root } = parsed(text)?;
         Self::checked(
             registry,
             Source::Text {
                 text,
-                parsed: Box::new(document),
+                places,
                 breaks: OnceCell::new(),
                 last: Cell::new(None),
             },
@@ -970,19 +970,15 @@ impl<'a> Document<'a> {
         match &self.source {
             Source::Text {
                 text,
-                parsed,
+                places,
                 breaks,
                 last,
             } => {
-                let span = text::locate(parsed, &failure.at, at_key);
+                let at = text::locate(places, &failure.at, at_key);
                 let breaks = breaks.get_or_init(|| line_breaks(text));
-                let place = span.map(|span| {
-                    let (offset, line, column) =
-                        position_after(text, breaks, span.start, last.get());
-                    last.set(Some((offset, line, column)));
-                    (line + 1, column)
-                });
-                ReadError::new(place, failure.path, failure.problem)
+                let (offset, line, column) = position_after(text, breaks, at, last.get());
+                last.set(Some((offset, line, column)));
+                ReadError::new(Some((line + 1, column)), failure.path, failure.problem)
             }
             Source::Binary { bytes, locator } => ReadError::at_byte(
                 locator
@@ -1005,9 +1001,9 @@ impl<'a> Document<'a> {
 /// it is parsed, nests deeper than [`MAX_DEPTH`] or is not TOML, at its line and column.
 pub(crate) fn parsed(text: &str) -> Result<text::Parsed<'_>, ReadError> {
     within_limits(text)?;
-    text::parse(text).map_err(|(span, problem)| {
+    text::parse(text).map_err(|(at, problem)| {
         ReadError::new(
-            span.map(|span| position(text, &line_breaks(text), span.start)),
+            Some(position(text, &line_breaks(text), at)),
             Path::default(),
             problem,
         )

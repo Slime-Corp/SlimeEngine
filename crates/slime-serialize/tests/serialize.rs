@@ -610,7 +610,7 @@ fn many_warnings_cost_time_in_proportion_with_the_document_and_are_capped() {
 #[test]
 fn a_document_of_more_values_than_a_reader_reads_is_refused_before_it_is_read() {
     let registry = registry();
-    // 16 MiB of empty arrays, more than 5 million, which the parser took gigabytes to read.
+    // 16 MiB of empty arrays, more than 5 million, which would take gigabytes to read.
     let text = format!("a = [{}]", vec!["[]"; (MAX_SIZE - 6) / 3].join(","));
     assert!(text.len() <= MAX_SIZE);
     let started = std::time::Instant::now();

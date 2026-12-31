@@ -1,156 +1,106 @@
-//! Documents as TOML text: parsed into values as documents hold them, and written by the engine's
-//! own writer, which gives the same bytes for the same document on every platform and with every
-//! version of the parser.
+//! Documents as TOML text: read into values as documents hold them ([`toml`]), and written, the same
+//! bytes for the same document on every platform.
 
 use std::fmt::Write as _;
-use std::ops::Range as Span;
 
 use slime_reflect::{Path, Problem, Step, Value};
-use toml_edit::{Document, Item, Key, Table};
 
 use crate::MAX_DEPTH;
 use crate::error::ReadProblem;
+use crate::toml::{self, Node, Table};
 
-/// A document's text parsed: the parser's document, which knows where each part lies in the text
-/// ([`locate`]), and the root table as a document holds values.
+/// A document's text parsed: its tables, which know where each part lies in the text ([`locate`]),
+/// and the root table as a document holds values.
 pub(crate) struct Parsed<'a> {
-    pub document: Document<&'a str>,
+    pub places: Table<'a>,
     pub root: Vec<(String, Value)>,
 }
 
-/// Why a text cannot be parsed, and where in it, if the parser says.
-pub(crate) type ParseError = (Option<Span<usize>>, ReadProblem);
+/// Why a text cannot be parsed, and the byte where.
+pub(crate) type ParseError = (usize, ReadProblem);
 
 /// Parses `text`: tables as [`Value::Struct`], arrays as [`Value::List`], strings, integers, floats
-/// and booleans as [`Value::Text`], [`Value::Int`], [`Value::F64`] and [`Value::Bool`]. Where each
-/// part lies is not noted: [`locate`] finds it when an error needs it.
+/// and booleans as [`Value::Text`], [`Value::Int`], [`Value::F64`] and [`Value::Bool`]; values nested
+/// deeper than [`MAX_DEPTH`] and dates are refused.
 pub(crate) fn parse(text: &str) -> Result<Parsed<'_>, ParseError> {
-    let document = Document::parse(text).map_err(|error| {
-        (
-            error.span(),
-            ReadProblem::Syntax(error.message().to_owned()),
-        )
+    let mut places = toml::parse(text, MAX_DEPTH).map_err(|error| {
+        let problem = match error.problem {
+            toml::Problem::Syntax(what) => ReadProblem::Syntax(what),
+            toml::Problem::TooDeep => ReadProblem::TooDeep { limit: MAX_DEPTH },
+            toml::Problem::Date => ReadProblem::Value(Problem::Invalid(
+                "a date or a time, which the engine's values do not hold".to_owned(),
+            )),
+        };
+        (error.at, problem)
     })?;
-    let root = table(document.as_table(), 1)?;
-    Ok(Parsed { document, root })
+    let root = fields(&mut places);
+    Ok(Parsed { places, root })
 }
 
-/// Refuses a part nested deeper than [`MAX_DEPTH`], at `span`.
-fn deep(span: Option<Span<usize>>, depth: usize) -> Result<(), ParseError> {
-    if depth > MAX_DEPTH {
-        return Err((span, ReadProblem::TooDeep { limit: MAX_DEPTH }));
-    }
-    Ok(())
-}
-
-fn table(table: &Table, depth: usize) -> Result<Vec<(String, Value)>, ParseError> {
-    deep(table.span(), depth)?;
-    table
-        .iter()
-        .map(|(key, item)| Ok((key.to_owned(), self::item(item, depth + 1)?)))
+/// The values of `table`, whose texts move out of it: what is left says where each part lies.
+fn fields(table: &mut Table<'_>) -> Vec<(String, Value)> {
+    let entries = table.entries.iter_mut();
+    entries
+        .map(|entry| (entry.name.as_ref().to_owned(), value(&mut entry.node)))
         .collect()
 }
 
-fn item(item: &Item, depth: usize) -> Result<Value, ParseError> {
-    match item {
-        Item::Value(value) => self::value(value, depth),
-        Item::Table(inner) => Ok(Value::Struct(table(inner, depth)?)),
-        Item::ArrayOfTables(tables) => {
-            deep(tables.span(), depth)?;
-            let elements = tables
-                .iter()
-                .map(|inner| Ok(Value::Struct(table(inner, depth + 1)?)))
-                .collect::<Result<_, ParseError>>()?;
-            Ok(Value::List(elements))
+fn value(node: &mut Node<'_>) -> Value {
+    match node {
+        Node::Text(text) => Value::Text(std::mem::take(text).into_owned()),
+        Node::Integer(number) => Value::Int(*number),
+        Node::Float(number) => Value::F64(*number),
+        Node::Boolean(boolean) => Value::Bool(*boolean),
+        Node::Array(elements) => {
+            Value::List(elements.iter_mut().map(|(_, node)| value(node)).collect())
         }
-        // A table lists no item that holds nothing.
-        Item::None => Ok(Value::Struct(Vec::new())),
+        Node::Table(table) => Value::Struct(fields(table)),
+        Node::Sections(tables) => {
+            let tables = tables.iter_mut();
+            Value::List(
+                tables
+                    .map(|(_, table)| Value::Struct(fields(table)))
+                    .collect(),
+            )
+        }
     }
 }
 
-fn value(value: &toml_edit::Value, depth: usize) -> Result<Value, ParseError> {
-    use toml_edit::Value as Toml;
-
-    deep(value.span(), depth)?;
-    Ok(match value {
-        Toml::String(text) => Value::Text(text.value().clone()),
-        Toml::Integer(number) => Value::Int(*number.value()),
-        Toml::Float(number) => Value::F64(*number.value()),
-        Toml::Boolean(boolean) => Value::Bool(*boolean.value()),
-        Toml::Datetime(_) => {
-            return Err((
-                value.span(),
-                ReadProblem::Value(Problem::Invalid(
-                    "a date or a time, which the engine's values do not hold".to_owned(),
-                )),
-            ));
-        }
-        Toml::Array(array) => Value::List(
-            array
-                .iter()
-                .map(|element| self::value(element, depth + 1))
-                .collect::<Result<_, _>>()?,
-        ),
-        Toml::InlineTable(inner) => Value::Struct(
-            inner
-                .iter()
-                .map(|(key, element)| Ok((key.to_owned(), self::value(element, depth + 1)?)))
-                .collect::<Result<_, ParseError>>()?,
-        ),
-    })
-}
-
-/// Where the part at `at`, a path through the values of `document`, lies in its text: its key's
-/// place if `key` and it has one, its value's otherwise; the place of the nearest part that holds
-/// it when the document has no such part, as for a part that an upgrade made; the text's start for
-/// the root.
-pub(crate) fn locate(document: &Document<&str>, at: &Path, key: bool) -> Option<Span<usize>> {
-    use toml_edit::Value as Toml;
-
-    #[derive(Clone, Copy)]
-    enum Node<'a> {
-        Table(&'a Table),
-        Item(&'a Item),
-        Value(&'a Toml),
+/// The byte where the part at `at`, a path through the values of the document whose tables are `root`,
+/// starts in its text: its key if `key` and it has one, its value otherwise, a table without a header
+/// where its key first stands; the nearest part that holds it when the document has no such part, as
+/// for a part that an upgrade made; the text's start for the root.
+pub(crate) fn locate(root: &Table<'_>, at: &Path, key: bool) -> usize {
+    enum Within<'t, 'a> {
+        Table(&'t Table<'a>),
+        Node(&'t Node<'a>),
     }
-    let mut node = Node::Table(document.as_table());
-    let mut found = Some(0..0);
+    let mut within = Within::Table(root);
+    let mut found = 0;
     for step in at.steps() {
-        let next = match (node, step) {
-            (Node::Table(table) | Node::Item(Item::Table(table)), Step::Field(name)) => table
-                .get_key_value(name)
-                .map(|(key, item)| (Some(key), Node::Item(item))),
-            (
-                Node::Item(Item::Value(Toml::InlineTable(table)))
-                | Node::Value(Toml::InlineTable(table)),
-                Step::Field(name),
-            ) => table
-                .get_key_value(name)
-                .map(|(key, item)| (Some(key), Node::Item(item))),
-            (Node::Item(Item::ArrayOfTables(tables)), &Step::Index(index)) => {
-                tables.get(index).map(|table| (None, Node::Table(table)))
+        let next = match (within, step) {
+            (Within::Table(table) | Within::Node(Node::Table(table)), Step::Field(name)) => {
+                table.find(name).map(|place| {
+                    let entry = &table.entries[place];
+                    let at = if key { entry.key_at } else { entry.at };
+                    (at, Within::Node(&entry.node))
+                })
             }
-            (
-                Node::Item(Item::Value(Toml::Array(array))) | Node::Value(Toml::Array(array)),
-                &Step::Index(index),
-            ) => array.get(index).map(|element| (None, Node::Value(element))),
+            (Within::Node(Node::Array(elements)), &Step::Index(index)) => {
+                let element = elements.get(index);
+                element.map(|(at, node)| (*at, Within::Node(node)))
+            }
+            (Within::Node(Node::Sections(tables)), &Step::Index(index)) => {
+                let table = tables.get(index);
+                table.map(|(at, table)| (*at, Within::Table(table)))
+            }
             _ => None,
         };
-        let Some((named, next)) = next else {
+        let Some((at, next)) = next else {
             break;
         };
-        let key_span = named.and_then(Key::span);
-        let span = match next {
-            Node::Table(table) => table.span(),
-            Node::Item(item) => item.span(),
-            Node::Value(value) => value.span(),
-        };
-        found = if key {
-            key_span.or(span).or(found)
-        } else {
-            span.or(key_span).or(found)
-        };
-        node = next;
+        found = at as usize;
+        within = next;
     }
     found
 }
@@ -360,7 +310,7 @@ fn float(nan: bool, negative: bool, infinite: bool, exponential: impl Fn() -> St
 }
 
 /// The digits that a reader brings back to `number`: its own shortest ones, unless reading them as
-/// a 64-bit float, as TOML's parser does, then rounding to 32 bits would give another `f32`; then
+/// a 64-bit float, as a TOML document's reader does, then rounding to 32 bits would give another `f32`; then
 /// those of the same number as an `f64`, which it is exactly. The shortest digits of an `f32`
 /// round to it directly, but rounding twice can miss it: 7.038531e-26 is one.
 fn f32_digits(number: f32) -> String {

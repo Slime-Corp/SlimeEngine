@@ -7,6 +7,7 @@ mod document;
 mod error;
 pub mod format;
 mod text;
+mod toml;
 mod upgrade;
 
 use std::io::Read as _;
@@ -28,9 +29,9 @@ pub const MAX_SIZE: usize = 16 << 20;
 /// upper bound linear in its size: one for each `=`, `,`, `[`, `{` and `.` that it holds, a float's
 /// point or a quoted key's included; the binary encoding's as they are read.
 ///
-/// The text's parser takes up to about 600 bytes of memory for each value counted, besides its keys
-/// and texts: the documents of that many values that took the most to read, a million keys each
-/// with its value, or a million tables, took 570 MB and up to 2 s in a release build.
+/// Reading a text takes up to about 330 bytes of memory for each value counted, its keys included: the
+/// documents of that many values that took the most to read, half a million tables that hold one value
+/// each, or a million keys, took 348 MB and under half a second in a release build.
 pub const MAX_VALUES: usize = 1 << 20;
 
 /// The most warnings that a lenient reading keeps ([`Read::warnings`], [`Document::warnings`]):
@@ -39,8 +40,7 @@ pub const MAX_VALUES: usize = 1 << 20;
 pub const MAX_WARNINGS: usize = 100;
 
 /// The deepest that a document's values nest, tables and arrays within others, as read: 64 levels,
-/// in a text as in the binary encoding. The text's parser refuses deeper ones before they are counted,
-/// past 80.
+/// in a text as in the binary encoding.
 pub const MAX_DEPTH: usize = 64;
 
 /// How a document names the entities and the assets that values refer to: entities by the

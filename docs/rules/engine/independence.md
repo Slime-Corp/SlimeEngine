@@ -21,6 +21,8 @@ A *part* is what one library does today, or would do for a system to come.
   libraries that bring it.
 - **The engine computes tangents,** `slime_cook::tangents`, after MikkTSpace's code in C, whose notice the file keeps. The same program compares them with that code's and
   with those of `bevy_mikktspace`, whose place they took and which `deny.toml` bans. That crate's differ from the code in C for a mesh that has triangles without a surface.
+- **The engine reads TOML,** in `slime-serialize`, judged by `toml-test` and compared with `toml_edit`, whose place it took, by [a program apart](../../../crates/slime-serialize/README.md#the-reader-of-toml-and-what-judges-it).
+  `deny.toml` bans `toml_edit` but for `proc-macro-crate`, a tool of derives that other libraries build with.
 
 ## Not built yet
 
@@ -30,7 +32,7 @@ A *part* is what one library does today, or would do for a system to come.
   alone, which left the cooker's formats to others; and everything without exception.
 - **The engine writes (owner):**
   - *physics*, [on its own page](physics.md);
-  - *formats*: the reading of TOML and glTF, and the compression of textures;
+  - *formats*: the reading of glTF, and the compression of textures;
   - *sound*: the mixer, sounds placed around the head, rooms, and the output to the system's devices;
   - *animation* whole, the compression of clips and the reading of BVH included;
   - *gamepads*, wheels and their forces; *paths* for characters; *the network's* messages between a game's machines.
@@ -63,7 +65,7 @@ in a workspace apart with its own `Cargo.lock`. What an engine changes:
   | Part | Judge |
   |---|---|
   | glTF | Khronos's validator and sample files |
-  | TOML | the suite `toml-test`, version 1.1, which today's reader takes |
+  | TOML | the suite `toml-test`, version 1.1 |
   | Tangents | MikkTSpace's own code in C, bit for bit |
   | Textures | a decoder true to Direct3D's specification, then quality at equal time beside the best free encoder |
   | KTX2 | Khronos's validator |

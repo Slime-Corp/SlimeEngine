@@ -38,7 +38,7 @@
 635 crates/slime-render/src/renderer.rs prepare
 239 crates/slime-render/src/renderer.rs record
 127 crates/slime-render/src/renderer.rs render
-1098 crates/slime-serialize/src/compose.rs
+1094 crates/slime-serialize/src/compose.rs
 116 crates/slime-serialize/src/document.rs fields
 196 crates/slime-serialize/src/document.rs value
 125 crates/slime-serialize/src/document.rs value

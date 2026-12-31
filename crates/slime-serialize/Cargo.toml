@@ -13,7 +13,6 @@ workspace = true
 [dependencies]
 slime-reflect.workspace = true
 thiserror.workspace = true
-toml_edit.workspace = true
 
 # The tests write values of slime-math's types, which reflection describes.
 [dev-dependencies]

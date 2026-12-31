@@ -24,7 +24,7 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
-[I1](plan/i1.md), the engine's own small parts, is begun. Its first milestone is done since 2026-12-31: [the engine writes KTX2 files and makes the identifiers of assets](rules/engine/independence.md). The second is done that day too: [tangents to the bit of MikkTSpace's own code, and the same cooked bytes on Linux and Windows](rules/engine/cooking.md#cooking). The last, [TOML's reading](plan/i1.md), is taken on the branch `i1-toml`. What comes after I1 is in [the roadmap](ROADMAP.md#the-engines-own-parts).
+I1, the engine's own small parts, is done since 2026-12-31, in three milestones: [the engine writes KTX2 files, makes the identifiers of assets, computes tangents and reads TOML](rules/engine/independence.md). What comes after it is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
