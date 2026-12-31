@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use slime_math::Vec3;
 
-use crate::body::{Body, BodyId, Refused, checked_pull};
+use crate::body::{Body, BodyId, Part, PartId, Refused, checked_pull};
 use crate::state::State;
 use crate::step::Scratch;
 use crate::walls::Walls;
@@ -65,16 +65,17 @@ impl World {
         })
     }
 
-    /// Adds a body.
+    /// Adds a body made of these parts, one at least.
     ///
     /// # Errors
     ///
-    /// What is wrong with it, by the bounds that [`Body`] gives.
-    pub fn add(&mut self, body: Body) -> Result<BodyId, Refused> {
-        self.state.add(&body.checked()?)
+    /// What is wrong with it or with one of them, by the bounds that [`Body`] and [`Part`] give; [`Refused::Empty`] without a part.
+    pub fn add(&mut self, body: Body, parts: &[Part]) -> Result<BodyId, Refused> {
+        let parts: Result<Vec<_>, _> = parts.iter().map(|part| part.checked()).collect();
+        self.state.add(&body.checked()?, &parts?)
     }
 
-    /// Removes a body, and gives it as it was; nothing if it was removed before.
+    /// Removes a body with its parts, and gives where it was; nothing if it was removed before.
     pub fn remove(&mut self, id: BodyId) -> Option<Body> {
         let rank = self.state.find(id)?;
         let body = self.state.body(rank);
@@ -88,18 +89,74 @@ impl World {
         self.state.find(id).map(|rank| self.state.body(rank))
     }
 
-    /// Changes a body: to push it, to put it elsewhere, to make it heavier. Says whether it is still there.
+    /// Changes where a body is and how it goes: to push it, to put it elsewhere. Says whether it is still there.
     ///
     /// # Errors
     ///
     /// What is wrong with what it would be, by the bounds that [`Body`] gives: it stays as it was.
     pub fn set(&mut self, id: BodyId, body: Body) -> Result<bool, Refused> {
-        let body = body.checked()?;
+        let checked = body.checked()?;
         let rank = self.state.find(id);
         if let Some(rank) = rank {
-            self.state.set(rank, &body);
+            self.state.set(rank, &checked, &body);
         }
         Ok(rank.is_some())
+    }
+
+    /// The parts of a body, in the order in which they were given; none if it was removed.
+    pub fn parts(&self, id: BodyId) -> impl Iterator<Item = (PartId, Part)> {
+        let parts = self.state.find(id).map(|body| self.state.parts_of(body));
+        let parts = parts.into_iter().flatten();
+        parts.map(|rank| (self.state.part_id(rank), self.state.pieces[rank].part))
+    }
+
+    /// A part as it was given; nothing if it was removed, alone or with its body.
+    #[must_use]
+    pub fn part(&self, id: PartId) -> Option<Part> {
+        let rank = self.state.find_part(id)?;
+        Some(self.state.pieces[rank].part)
+    }
+
+    /// Adds a part to a body, after those that it has; nothing if the body was removed.
+    ///
+    /// The part goes as the body does. The body's origin stays where it is, and each of its points as fast: its [`linear_velocity`](Body::linear_velocity) is then that
+    /// of its new centre of mass.
+    ///
+    /// # Errors
+    ///
+    /// What is wrong with the part, by the bounds that [`Part`] gives: the body stays as it was.
+    pub fn add_part(&mut self, id: BodyId, part: Part) -> Result<Option<PartId>, Refused> {
+        let part = part.checked()?;
+        let body = self.state.find(id);
+        body.map(|body| self.state.add_part(body, part)).transpose()
+    }
+
+    /// Changes a part: its place in its body, its shape, its mass, its surface. The body goes on as [`add_part`](Self::add_part) says. Says whether it is still there.
+    ///
+    /// # Errors
+    ///
+    /// What is wrong with what it would be, by the bounds that [`Part`] gives: it stays as it was.
+    pub fn set_part(&mut self, id: PartId, part: Part) -> Result<bool, Refused> {
+        let part = part.checked()?;
+        let rank = self.state.find_part(id);
+        if let Some(rank) = rank {
+            self.state.set_part(rank, part);
+        }
+        Ok(rank.is_some())
+    }
+
+    /// Removes a part from its body, and gives it; nothing if it was removed before. What is left goes on as [`add_part`](Self::add_part) says.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused::Empty`] for the last part of a body, which [`remove`](Self::remove) removes: it stays.
+    pub fn remove_part(&mut self, id: PartId) -> Result<Option<Part>, Refused> {
+        let Some(rank) = self.state.find_part(id) else {
+            return Ok(None);
+        };
+        let part = self.state.pieces[rank].part;
+        self.state.remove_part(rank)?;
+        Ok(Some(part))
     }
 
     /// The bodies, in an order that is the same for the same history.

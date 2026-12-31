@@ -5,9 +5,11 @@ mod common;
 
 use std::time::Duration;
 
-use common::{G, Random, STEP, at, boxed, floor, ground, nothing, run, weightless, world};
+use common::{
+    Body, G, Random, STEP, World, at, boxed, floor, ground, nothing, run, weightless, world,
+};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, BodyId, Settings, Shape, Surface, Wall, Walls, World};
+use slime_physics::{BodyId, Settings, Shape, Surface, Wall, Walls};
 
 const BALL: Shape = Shape::Ball { radius: 0.3 };
 

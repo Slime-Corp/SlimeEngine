@@ -5,9 +5,9 @@
 
 mod common;
 
-use common::{at, boxed, ground, heap, mixed, run, world};
+use common::{Body, World, at, boxed, ground, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, BodyId, Shape, Surface, Wall, Walls, World};
+use slime_physics::{BodyId, Shape, Surface, Wall, Walls};
 
 /// Steps in a second.
 const SECOND: usize = 60;
@@ -267,21 +267,24 @@ fn what_nothing_bears_any_more_falls() {
 
 #[test]
 fn a_pile_made_lighter_is_not_thrown_up() {
-    let (mut world, walls) = (world(), ground());
-    let ids = pile(&mut world, 3, 0.0);
-    let set_masses = |world: &mut World, mass: f32| {
-        for &id in &ids {
-            let body = world.body(id).unwrap();
-            assert_eq!(world.set(id, Body { mass, ..body }), Ok(true));
+    // The whole, then its top alone.
+    for lighter in [0..3, 2..3] {
+        let (mut world, walls) = (world(), ground());
+        let ids = pile(&mut world, 3, 0.0);
+        let set_masses = |world: &mut World, ids: &[BodyId], mass: f32| {
+            for &id in ids {
+                let body = world.body(id).unwrap();
+                assert_eq!(world.set(id, Body { mass, ..body }), Ok(true));
+            }
+        };
+        set_masses(&mut world, &ids, 10_000.0);
+        run(&mut world, &walls, 2 * SECOND);
+        set_masses(&mut world, &ids[lighter], 1.0);
+        for _ in 0..SECOND {
+            world.step(&walls);
+            let height = world.body(ids[2]).unwrap().position.y;
+            assert!((height - 2.5).abs() < 0.01, "{height} m high");
         }
-    };
-    set_masses(&mut world, 10_000.0);
-    run(&mut world, &walls, 2 * SECOND);
-    set_masses(&mut world, 1.0);
-    for _ in 0..SECOND {
-        world.step(&walls);
-        let height = world.body(ids[2]).unwrap().position.y;
-        assert!((height - 2.5).abs() < 0.01, "{height} m high");
     }
 }
 

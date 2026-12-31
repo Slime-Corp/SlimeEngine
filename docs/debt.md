@@ -887,13 +887,17 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   and nothing holds a body that spins or slips past its edge, or that another wall turned aside within the same step; near a rim, the 2 mm by which two boxes may pass each other add to it. Each alone in a closed room, for 2 s, bounced from wall to wall from 83 m/s:
   no ball leaves through 10 cm, of 80,000; through 2 cm, 8 of 40,000 do whose radius is 2 cm, and none whose radius is 10 cm. Of 3,000 capsules, struck by one end while the other swings through, 8 leave through 10 cm that are 24 cm long, of a radius of 2, and none that is 40 cm long, of a radius of 5. With 250 balls to a room, 30 of 10,000 leave through 2 cm. Followed at step 2.
 - **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
-  that comes fast to a step of more than 2 mm is stopped by it before it is there. What is round passes, nearly always. Followed at step 2.
+  that comes fast to a step of more than 2 mm is stopped by it before it is there. What is round passes, nearly always. A part that swings at the end of an arm is foreseen straight ahead, where it goes around:
+  it is stopped by what is beside its way by up to half the arm by the square of the turn in a step, 3 cm for 2 m at 10 rad/s, and a box by a few centimetres more. Followed at step 2.
 - **Very slender rods touch where they are not.** Two capsules that cross at less than 0.02 rad (`ALONG`, `src/round.rs`) touch at both ends of what they share, however far aside those are: a rod of 10 m by 2 cm, 2.5 m off its balance, stays up on nothing.
   Below 0.01 rad, two that cross are pushed out a little too far: by 1.5 cm for 20, 2 m long. Between two rods of 2 km by 2 mm, the direction is lost in the roundings. No game asks for either yet.
 - **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
   both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
 - **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
   No game asks for it yet.
+- **Parts that are round are not joined** (`src/joined.rs`): each foot of a table on four balls is a contact of its own, held apart. It stands, and slides a little otherwise than one foot would. No game asks for better yet.
+- **A body whose parts are many costs by its parts:** each pair of parts near each other is looked at by itself, and a body cut in a thousand parts that lies on another so cut has a block of contacts that one thread takes.
+  Followed at step 4.
 - **Walls are built whole, and one changed makes every body look again for its neighbours** (`Search::update`, `src/near.rs`). A door that moves is not a wall yet, and pushes nothing. Followed at step 1, with shapes changed while running.
 - **The tree of the bodies is built whole, on one thread, as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves: one sort of 2,000 bodies. Followed at step 1.
 - **A pile rocks as it is made, and what is heavy sinks in what is light.** Set down face on face, the top of ten crates sways by 2.5 to 4 mm in the first half-second and that of twenty by up to 17 mm; both then

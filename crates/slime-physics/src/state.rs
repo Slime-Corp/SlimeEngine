@@ -1,60 +1,98 @@
 //! All that the next steps of a world depend on, and nothing else.
 
-use slime_math::{DVec3, Mat3, Quat, Vec3};
+use slime_math::{DVec3, Quat, Vec3};
 
-use crate::body::{Body, BodyId, Refused, Surface};
+use crate::body::{
+    Body, BodyId, Part, PartId, Refused, bounded_position, bounded_velocity, in_bounds, on_grid,
+};
 use crate::bounds::Bounds;
 use crate::contact::{Contact, WALL};
 use crate::hash::Hash;
-use crate::shape::Shape;
+use crate::matter::Matter;
+use crate::slots::Slots;
 
 /// All that the next steps of a world depend on: what a copy holds, whole. What a step can work out again is not here, but in
 /// [`Scratch`](crate::step::Scratch), of which no step reads what another left.
 ///
-/// The bodies are in tight arrays, one for each use: a step goes through them in blocks, and reads of each only what it needs. A
-/// body's *rank*, its place in them, changes when another is removed; its *slot* does not, and the contacts name bodies by it.
+/// The bodies are in tight arrays, one for each use, and so are the parts of them all: a step goes through them in blocks, and reads of each only
+/// what it needs. The *rank* of a body or of a part, its place in them, changes when another is removed; its *slot* does not, and the contacts name parts by it.
 #[derive(Debug)]
 pub(crate) struct State {
     /// What pulls every body, in m/s².
     pub pull: Vec3,
     /// How long a step lasts, in seconds.
     pub duration: f64,
-    /// Where each body given is, by the slot of its identity.
-    pub slots: Vec<Slot>,
-    /// The slots without a body, the last freed at the end, taken first.
-    pub free: Vec<u32>,
-    /// By rank, as all that follows: the slot of the body.
-    pub slot_of: Vec<u32>,
+    pub bodies: Slots,
+    /// By rank of body, as the two that follow.
     pub poses: Vec<Pose>,
     pub velocities: Vec<Velocity>,
     pub matters: Vec<Matter>,
-    /// What each body cannot leave without its neighbours being looked for again. Empty for a body just given; one put elsewhere is found out of its own.
+    /// By rank of body, the slot of its first part.
+    pub firsts: Vec<u32>,
+    pub parts: Slots,
+    /// By rank of part.
+    pub pieces: Vec<Piece>,
+    /// By rank of part, what it cannot leave without its neighbours being looked for again. Empty for one just given; one put elsewhere is found out of its own.
     pub ranges: Vec<Bounds>,
-    /// The shapes near each other, in the order of [`Contact::pair`].
+    /// The shapes near each other, in the order of their [`Name`]s: those of the same two bodies follow each other.
     pub contacts: Vec<Contact>,
     /// The hash of the walls of the last step.
     pub walls: u64,
 }
 
-/// A place that a body has, had, or may have.
+/// A part, and whose it is.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Slot {
-    /// How many bodies had it before.
-    pub generation: u32,
-    /// The rank of the body, or [`NOBODY`].
-    pub rank: u32,
+pub(crate) struct Piece {
+    pub part: Part,
+    /// The slot of its body.
+    pub body: u32,
+    /// The slot of the next part of the same body, or [`NO_PART`].
+    next: u32,
 }
 
-/// The rank of a slot without a body.
-pub(crate) const NOBODY: u32 = u32::MAX;
+/// What orders the contacts, and names one: the slots of the two bodies, the wall as [`Contact::other`] tells it if one is a wall, then those of the
+/// two parts. One number, which sorts faster than four.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Name(u128);
+
+impl Name {
+    pub fn new(bodies: [u32; 2], parts: [u32; 2]) -> Self {
+        debug_assert!(bodies[0] < bodies[1], "two bodies have one name");
+        let pair = |[first, second]: [u32; 2]| u64::from(first) << 32 | u64::from(second);
+        Self(u128::from(pair(bodies)) << 64 | u128::from(pair(parts)))
+    }
+
+    /// The contact of this name, of two shapes that have not touched yet.
+    pub fn contact(self) -> Contact {
+        Contact::new((self.0 >> 32) as u32, self.0 as u32)
+    }
+
+    /// Whether the other is of the same two bodies.
+    pub fn is_beside(self, other: Self) -> bool {
+        self.0 >> 64 == other.0 >> 64
+    }
+}
+
+/// The slot after the last part of a body.
+const NO_PART: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pose {
-    /// On the grid.
+    /// Of its centre of mass, on the grid.
     pub position: DVec3,
     /// How much farther it is, less than a grain, which nothing but its next move reads.
     pub rest: Vec3,
     pub rotation: Quat,
+}
+
+impl Pose {
+    /// Goes this way. What the grid leaves of it is kept for the next: a slow body goes as far as its speed says, however short the steps.
+    pub fn advance(&mut self, way: DVec3) {
+        let way = way + self.rest.as_dvec3();
+        let whole = on_grid(way);
+        self.rest = (way - whole).as_vec3();
+        self.position = bounded_position(self.position + whole);
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -64,117 +102,101 @@ pub(crate) struct Velocity {
     pub angular: Vec3,
 }
 
-/// What a body is, which no step changes.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Matter {
-    pub shape: Shape,
-    pub mass: f32,
-    pub inverse_mass: f32,
-    /// How hard it is to turn around each of its own axes, in kg·m².
-    pub inertia: Vec3,
-    pub surface: Surface,
-}
-
-impl Matter {
-    fn new(shape: Shape, mass: f32, surface: Surface) -> Self {
-        Self {
-            shape,
-            mass,
-            inverse_mass: 1.0 / mass,
-            inertia: shape.inertia(mass),
-            surface,
-        }
-    }
-
-    /// How much it turns, in rad/s, for 1 N·m·s around the axis that it turns around the most easily.
-    pub fn turns_most(&self) -> f32 {
-        1.0 / self.inertia.min_element()
-    }
-
-    /// Whether it is as hard to turn around any axis: its spin then never changes by itself.
-    pub fn turns_alike(&self) -> bool {
-        self.inertia.x == self.inertia.y && self.inertia.y == self.inertia.z
-    }
-
-    /// The inverse of its inertia along the world's axes, for a body turned so.
-    pub fn inverse_inertia(&self, axes: &Mat3) -> Mat3 {
-        let scaled = Mat3::from_cols(
-            axes.x_axis / self.inertia.x,
-            axes.y_axis / self.inertia.y,
-            axes.z_axis / self.inertia.z,
-        );
-        scaled * axes.transpose()
-    }
-}
-
 impl State {
     pub fn new(pull: Vec3, duration: f64) -> Self {
         Self {
             pull,
             duration,
-            slots: Vec::new(),
-            free: Vec::new(),
-            slot_of: Vec::new(),
+            bodies: Slots::default(),
             poses: Vec::new(),
             velocities: Vec::new(),
             matters: Vec::new(),
+            firsts: Vec::new(),
+            parts: Slots::default(),
+            pieces: Vec::new(),
             ranges: Vec::new(),
             contacts: Vec::new(),
             walls: 0,
         }
     }
 
-    /// The rank of the body in this slot, which holds one.
-    pub fn rank(&self, slot: u32) -> usize {
-        self.slots[slot as usize].rank as usize
-    }
-
     /// The rank of this body, unless it was removed.
     pub fn find(&self, id: BodyId) -> Option<usize> {
-        let slot = self.slots.get(id.slot as usize)?;
-        (slot.generation == id.generation && slot.rank != NOBODY).then_some(slot.rank as usize)
+        self.bodies.find(id.slot, id.generation)
+    }
+
+    /// The rank of this part, unless it was removed.
+    pub fn find_part(&self, id: PartId) -> Option<usize> {
+        self.parts.find(id.slot, id.generation)
     }
 
     pub fn id(&self, rank: usize) -> BodyId {
-        let slot = self.slot_of[rank];
-        BodyId {
-            slot,
-            generation: self.slots[slot as usize].generation,
-        }
+        let slot = self.bodies.slot(rank);
+        let generation = self.bodies.generation(slot);
+        BodyId { slot, generation }
     }
 
     pub fn body(&self, rank: usize) -> Body {
-        let (pose, velocity, matter) =
-            (self.poses[rank], self.velocities[rank], self.matters[rank]);
+        let (pose, velocity) = (self.poses[rank], self.velocities[rank]);
+        let centre = self.matters[rank].centre;
         Body {
-            position: pose.position,
+            position: if centre == Vec3::ZERO {
+                pose.position
+            } else {
+                in_bounds(pose.position - from_origin(centre, pose.rotation))
+            },
             rotation: pose.rotation,
-            shape: matter.shape,
-            mass: matter.mass,
             linear_velocity: velocity.linear,
             angular_velocity: velocity.angular,
-            surface: matter.surface,
         }
     }
 
-    /// Adds a body that [`Body::checked`] gave.
-    pub fn add(&mut self, body: &Body) -> Result<BodyId, Refused> {
-        let slot = match self.free.last() {
-            Some(&slot) => slot,
-            None if self.slots.len() < WALL as usize => self.slots.len() as u32,
-            None => return Err(Refused::Count),
+    pub fn name(&self, contact: &Contact) -> Name {
+        let body = |part: u32| self.pieces[self.parts.rank(part)].body;
+        let Contact { part, other, .. } = *contact;
+        let other_body = if other & WALL != 0 {
+            other
+        } else {
+            body(other)
         };
-        if self.free.pop().is_none() {
-            self.slots.push(Slot {
-                generation: 0,
-                rank: NOBODY,
-            });
+        Name::new([body(part), other_body], [part, other])
+    }
+
+    /// The ranks of the parts of this body, in the order in which they were given.
+    pub fn parts_of(&self, body: usize) -> impl Iterator<Item = usize> + Clone {
+        let rank = |slot: u32| (slot != NO_PART).then(|| self.parts.rank(slot));
+        std::iter::successors(rank(self.firsts[body]), move |&part| {
+            rank(self.pieces[part].next)
+        })
+    }
+
+    pub fn part_id(&self, rank: usize) -> PartId {
+        let slot = self.parts.slot(rank);
+        let generation = self.parts.generation(slot);
+        PartId { slot, generation }
+    }
+
+    fn matter_of(&self, body: usize) -> Matter {
+        Matter::of(self.parts_of(body).map(|part| &self.pieces[part].part))
+    }
+
+    /// Adds a body that [`Body::checked`] gave, made of these parts that [`Part::checked`] did.
+    pub fn add(&mut self, body: &Body, parts: &[Part]) -> Result<BodyId, Refused> {
+        if parts.is_empty() {
+            return Err(Refused::Empty);
         }
-        let rank = self.slot_of.len();
-        self.slots[slot as usize].rank = rank as u32;
-        self.slot_of.push(slot);
+        // A body has a part at least: where there is room for the parts, there is for it.
+        if !self.parts.has_room_for(parts.len()) {
+            return Err(Refused::Count);
+        }
+        let matter = Matter::of(parts.iter());
+        let slot = self.bodies.add();
+        let mut before = None;
+        for &part in parts {
+            before = Some(self.add_piece(part, slot, before));
+        }
         self.poses.push(Pose {
-            position: body.position,
+            position: placed_centre(body, &matter),
             rest: Vec3::ZERO,
             rotation: body.rotation,
         });
@@ -182,31 +204,111 @@ impl State {
             linear: body.linear_velocity,
             angular: body.angular_velocity,
         });
-        self.matters
-            .push(Matter::new(body.shape, body.mass, body.surface));
-        self.ranges.push(Bounds::EMPTY);
-        Ok(self.id(rank))
+        self.matters.push(matter);
+        Ok(self.id(self.poses.len() - 1))
     }
 
-    /// Makes the body of this rank the one that [`Body::checked`] gave.
-    pub fn set(&mut self, rank: usize, body: &Body) {
-        let pose = &mut self.poses[rank];
-        if pose.position != body.position {
-            pose.position = body.position;
-            pose.rest = Vec3::ZERO;
+    /// Adds a part to the body of this slot, after that of this rank, or as its first. Gives its rank.
+    fn add_piece(&mut self, part: Part, body: u32, before: Option<usize>) -> usize {
+        let slot = self.parts.add();
+        match before {
+            Some(before) => self.pieces[before].next = slot,
+            None => self.firsts.push(slot),
         }
-        pose.rotation = body.rotation;
+        self.pieces.push(Piece {
+            part,
+            body,
+            next: NO_PART,
+        });
+        self.ranges.push(Bounds::EMPTY);
+        self.pieces.len() - 1
+    }
+
+    /// Puts the body of this rank where `body` says, and gives it its speeds. It is what [`Body::checked`] gave for `given`.
+    pub fn set(&mut self, rank: usize, body: &Body, given: &Body) {
+        let now = self.body(rank);
+        // One given back where it was read stays there to the last bit, with what is left of its last move.
+        if given.position != now.position || given.rotation != now.rotation {
+            let position = placed_centre(body, &self.matters[rank]);
+            let pose = &mut self.poses[rank];
+            if pose.position != position {
+                pose.position = position;
+                pose.rest = Vec3::ZERO;
+            }
+        }
+        self.poses[rank].rotation = body.rotation;
         self.velocities[rank] = Velocity {
             linear: body.linear_velocity,
             angular: body.angular_velocity,
         };
-        let lighter = body.mass / self.matters[rank].mass;
-        self.matters[rank] = Matter::new(body.shape, body.mass, body.surface);
+    }
+
+    /// Adds a part that [`Part::checked`] gave to the body of this rank.
+    pub fn add_part(&mut self, body: usize, part: Part) -> Result<PartId, Refused> {
+        if !self.parts.has_room_for(1) {
+            return Err(Refused::Count);
+        }
+        let last = self.parts_of(body).last();
+        let rank = self.add_piece(part, self.bodies.slot(body), last);
+        self.weigh_again(body);
+        Ok(self.part_id(rank))
+    }
+
+    /// Makes the part of this rank the one that [`Part::checked`] gave.
+    pub fn set_part(&mut self, rank: usize, part: Part) {
+        self.pieces[rank].part = part;
+        self.weigh_again(self.bodies.rank(self.pieces[rank].body));
+    }
+
+    /// Removes a part of a body that has others.
+    pub fn remove_part(&mut self, rank: usize) -> Result<(), Refused> {
+        let (slot, Piece { body, next, .. }) = (self.parts.slot(rank), self.pieces[rank]);
+        let body = self.bodies.rank(body);
+        let before = self
+            .parts_of(body)
+            .find(|&part| self.pieces[part].next == slot);
+        match before {
+            Some(before) => self.pieces[before].next = next,
+            None if next == NO_PART => return Err(Refused::Empty),
+            None => self.firsts[body] = next,
+        }
+        self.contacts
+            .retain(|contact| contact.part != slot && contact.other != slot);
+        self.take_piece(rank);
+        self.weigh_again(body);
+        Ok(())
+    }
+
+    /// Takes a part out of the arrays, whose last takes its place.
+    fn take_piece(&mut self, rank: usize) {
+        self.parts.remove(rank);
+        self.pieces.swap_remove(rank);
+        self.ranges.swap_remove(rank);
+    }
+
+    /// Works out again what a body weighs, once its parts changed. What is left of it goes on as it went: its origin stays where it is, and each of
+    /// its points as fast.
+    fn weigh_again(&mut self, rank: usize) {
+        let before = self.matters[rank];
+        let matter = self.matter_of(rank);
+        self.matters[rank] = matter;
+        if matter.centre != before.centre {
+            let pose = &mut self.poses[rank];
+            let velocity = &mut self.velocities[rank];
+            let way = from_origin(matter.centre, pose.rotation)
+                - from_origin(before.centre, pose.rotation);
+            let turning = velocity.angular.as_dvec3().cross(way);
+            velocity.linear = bounded_velocity(velocity.linear + turning);
+            pose.advance(way);
+        }
+        let lighter = matter.mass / before.mass;
         if lighter < 1.0 {
             // What pushed a body of ten tonnes would throw one of a kilogram away. In proportion: a tank that empties stays where it is.
-            let slot = self.slot_of[rank];
+            let slot = self.bodies.slot(rank);
+            let (parts, pieces) = (&self.parts, &self.pieces);
+            let is_its = |part: u32| pieces[parts.rank(part)].body == slot;
             for contact in &mut self.contacts {
-                if contact.body == slot || contact.other == slot {
+                if is_its(contact.part) || (contact.wall().is_none() && is_its(contact.other)) {
                     contact.weaken(lighter);
                 }
             }
@@ -214,22 +316,23 @@ impl State {
     }
 
     pub fn remove(&mut self, rank: usize) {
-        let slot = self.slot_of[rank];
-        self.contacts
-            .retain(|contact| contact.body != slot && contact.other != slot);
-        // The last body takes its place.
-        self.slot_of.swap_remove(rank);
+        let slot = self.bodies.slot(rank);
+        let (parts, pieces) = (&self.parts, &self.pieces);
+        let is_its = |part: u32| pieces[parts.rank(part)].body == slot;
+        self.contacts.retain(|contact| {
+            !is_its(contact.part) && (contact.wall().is_some() || !is_its(contact.other))
+        });
+        let mut part = self.firsts[rank];
+        while part != NO_PART {
+            let rank = self.parts.rank(part);
+            part = self.pieces[rank].next;
+            self.take_piece(rank);
+        }
+        self.bodies.remove(rank);
         self.poses.swap_remove(rank);
         self.velocities.swap_remove(rank);
         self.matters.swap_remove(rank);
-        self.ranges.swap_remove(rank);
-        if let Some(&moved) = self.slot_of.get(rank) {
-            self.slots[moved as usize].rank = rank as u32;
-        }
-        let freed = &mut self.slots[slot as usize];
-        freed.rank = NOBODY;
-        freed.generation = freed.generation.wrapping_add(1);
-        self.free.push(slot);
+        self.firsts.swap_remove(rank);
     }
 
     /// Makes this state the same as `other`, in the memory that it has. A field added and forgotten here does not compile.
@@ -237,24 +340,26 @@ impl State {
         let Self {
             pull,
             duration,
-            slots,
-            free,
-            slot_of,
+            bodies,
             poses,
             velocities,
             matters,
+            firsts,
+            parts,
+            pieces,
             ranges,
             contacts,
             walls,
         } = self;
         *pull = other.pull;
         *duration = other.duration;
-        slots.clone_from(&other.slots);
-        free.clone_from(&other.free);
-        slot_of.clone_from(&other.slot_of);
+        bodies.copy(&other.bodies);
         poses.clone_from(&other.poses);
         velocities.clone_from(&other.velocities);
         matters.clone_from(&other.matters);
+        firsts.clone_from(&other.firsts);
+        parts.copy(&other.parts);
+        pieces.clone_from(&other.pieces);
         ranges.clone_from(&other.ranges);
         contacts.clone_from(&other.contacts);
         *walls = other.walls;
@@ -265,12 +370,14 @@ impl State {
         let Self {
             pull,
             duration,
-            slots,
-            free,
-            slot_of,
+            bodies,
             poses,
             velocities,
-            matters,
+            // Worked out from the parts, and from nothing else.
+            matters: _,
+            firsts,
+            parts,
+            pieces,
             ranges,
             contacts,
             walls,
@@ -279,19 +386,9 @@ impl State {
         hash.vector(*pull);
         hash.word(duration.to_bits());
         hash.word(*walls);
-        // The counts too: a number may not pass from the end of a list to the start of the next.
-        hash.word(slots.len() as u64);
-        for Slot { generation, rank } in slots {
-            hash.word(u64::from(*generation) << 32 | u64::from(*rank));
-        }
-        hash.word(free.len() as u64);
-        for slot in free {
-            hash.word(u64::from(*slot));
-        }
-        hash.word(slot_of.len() as u64);
-        for slot in slot_of {
-            hash.word(u64::from(*slot));
-        }
+        // Each says how many it has: a number may not pass from the end of a list to the start of the next.
+        bodies.write(&mut hash);
+        parts.write(&mut hash);
         for Pose {
             position,
             rest,
@@ -306,11 +403,23 @@ impl State {
             hash.place(*linear);
             hash.vector(*angular);
         }
-        for matter in matters {
-            // The rest of a body's matter is worked out from these.
-            hash.shape(&matter.shape);
-            hash.number(matter.mass);
-            hash.surface(&matter.surface);
+        for first in firsts {
+            hash.word(u64::from(*first));
+        }
+        for Piece { part, body, next } in pieces {
+            let Part {
+                position,
+                rotation,
+                shape,
+                mass,
+                surface,
+            } = part;
+            hash.vector(*position);
+            hash.rotation(*rotation);
+            hash.shape(shape);
+            hash.number(*mass);
+            hash.surface(surface);
+            hash.word(u64::from(*body) << 32 | u64::from(*next));
         }
         for Bounds { min, max } in ranges {
             hash.place(*min);
@@ -322,4 +431,21 @@ impl State {
         }
         hash.finish()
     }
+}
+
+/// From the origin of a body turned so to its centre of mass, which is there along its axes.
+fn from_origin(centre: Vec3, rotation: Quat) -> DVec3 {
+    if centre == Vec3::ZERO {
+        // Most bodies: nothing to round.
+        return DVec3::ZERO;
+    }
+    rotation.as_dquat() * centre.as_dvec3()
+}
+
+/// Where the centre of mass of a body given so is.
+fn placed_centre(body: &Body, matter: &Matter) -> DVec3 {
+    if matter.centre == Vec3::ZERO {
+        return body.position;
+    }
+    bounded_position(body.position + from_origin(matter.centre, body.rotation))
 }

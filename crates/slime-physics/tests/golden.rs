@@ -9,9 +9,9 @@
 
 mod common;
 
-use common::{at, boxed, heap, mixed, run, world};
+use common::{Body, World, at, boxed, furniture, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Surface, Wall, Walls, World};
+use slime_physics::{Part, Surface, Wall, Walls};
 
 /// A floor, and a slope that throws what falls on it aside.
 fn slope() -> Walls {
@@ -34,8 +34,9 @@ fn slope() -> Walls {
     Walls::new([level, slope]).unwrap()
 }
 
-/// Each world once it ran: a heap that falls on a slope, crates that lean on each other, bodies that spin alone, a heap of every shape.
-fn worlds() -> [(&'static str, World); 4] {
+/// Each world once it ran: a heap that falls on a slope, crates that lean on each other, bodies that spin alone, a heap of every shape, one of bodies of
+/// several shapes, some of whose parts are changed as it falls.
+fn worlds() -> [(&'static str, World); 5] {
     let walls = slope();
     let mut falling = world();
     for body in heap(60) {
@@ -69,11 +70,32 @@ fn worlds() -> [(&'static str, World); 4] {
         every_shape.add(body).unwrap();
     }
     run(&mut every_shape, &walls, 240);
+
+    let mut furnished = world();
+    for (body, parts) in furniture(40) {
+        slime_physics::World::add(&mut furnished, body, &parts).unwrap();
+    }
+    for _ in 0..4 {
+        run(&mut furnished, &walls, 60);
+        let bodies: Vec<_> = furnished.bodies().map(|(id, _)| id).collect();
+        for id in bodies.into_iter().step_by(3) {
+            let (part, first) = furnished.parts(id).next().unwrap();
+            let raised = Part {
+                position: first.position + Vec3::Y * 0.1,
+                ..first
+            };
+            furnished.set_part(part, raised).unwrap();
+            furnished.add_part(id, first).unwrap();
+            let second = furnished.parts(id).nth(1).unwrap().0;
+            furnished.remove_part(second).unwrap();
+        }
+    }
     [
         ("falling", falling),
         ("piled", piled),
         ("alone", alone),
         ("mixed", every_shape),
+        ("furnished", furnished),
     ]
 }
 
@@ -96,11 +118,12 @@ fn motion(world: &World) -> u64 {
     hash
 }
 
-const GOLDEN: [(&str, u64, u64); 4] = [
-    ("falling", 0x7b70_81d7_11cc_48e4, 0x73a6_3bdd_7e16_1a74),
-    ("piled", 0x8465_2c82_8e62_f205, 0x3cd6_c36d_8bf0_6037),
-    ("alone", 0x3402_1875_88fb_1bf3, 0xc97e_a248_4887_3ee9),
-    ("mixed", 0x54f7_6ab4_6086_a961, 0xa622_a56e_88b9_daad),
+const GOLDEN: [(&str, u64, u64); 5] = [
+    ("falling", 0xdb60_605f_33d3_7c1c, 0x73a6_3bdd_7e16_1a74),
+    ("piled", 0xb452_e0a2_96a3_15fb, 0x3cd6_c36d_8bf0_6037),
+    ("alone", 0x5ee9_63b1_6c97_727b, 0xc97e_a248_4887_3ee9),
+    ("mixed", 0x1ffb_531f_250f_ec51, 0xa622_a56e_88b9_daad),
+    ("furnished", 0x2fbd_a1f3_f6cd_94ad, 0x46dc_00bb_e2f3_7d00),
 ];
 
 #[test]

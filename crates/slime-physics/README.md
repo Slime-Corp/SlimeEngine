@@ -4,7 +4,7 @@ The engine's own physics: bodies that fall, strike, slide and pile, a step at a 
 
 ## Status
 
-Begun. Boxes, balls and capsules, moved by forces or never moving, on every core. What comes, in five steps, is in
+Begun. Bodies made of boxes, balls and capsules, moved by forces or never moving, on every core. What comes, in five steps, is in
 [its milestones](../../docs/plan/m7.5a.md): grounds, hulls and questions to the world, thin walls that nothing passes, joints. No
 game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak meanwhile is in [the debt](../../docs/debt.md#physics).
 
@@ -17,10 +17,10 @@ game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak mea
 ## Entry points
 
 ```rust
-use slime_physics::{Body, Settings, Shape, Surface, Wall, Walls, World};
+use slime_physics::{Body, Part, Settings, Shape, Surface, Wall, Walls, World};
 use slime_math::{DVec3, Quat, Vec3};
 
-// A floor whose top is at the height 0, and a crate dropped from two metres above it.
+// A floor whose top is at the height 0, and a table dropped from two metres above it: a board on two legs.
 let floor = Wall {
     position: DVec3::new(0.0, -0.5, 0.0),
     rotation: Quat::IDENTITY,
@@ -29,8 +29,14 @@ let floor = Wall {
 };
 let walls = Walls::new([floor]).map_err(|(_, refused)| refused)?;
 let mut world = World::new(Settings::default())?;
-let dropped = Body { position: DVec3::new(0.0, 2.5, 0.0), ..Body::default() };
-let id = world.add(dropped)?;
+let part = |position, half_size, mass| Part { position, shape: Shape::Box { half_size }, mass, ..Part::default() };
+let parts = [
+    part(Vec3::new(0.0, 0.75, 0.0), Vec3::new(1.0, 0.05, 0.5), 20.0),
+    part(Vec3::new(-0.9, 0.35, 0.0), Vec3::new(0.05, 0.35, 0.5), 5.0),
+    part(Vec3::new(0.9, 0.35, 0.0), Vec3::new(0.05, 0.35, 0.5), 5.0),
+];
+let dropped = Body { position: DVec3::new(0.0, 2.0, 0.0), ..Body::default() };
+let id = world.add(dropped, &parts)?;
 for _ in 0..30 {
     world.step(&walls);
 }
@@ -45,13 +51,14 @@ let mut run = || {
 };
 assert_eq!(run(), run());
 let height = world.body(id).unwrap().position.y;
-assert!((height - 0.5).abs() < 0.001);
+assert!(height.abs() < 0.001);
 # Ok::<(), slime_physics::Refused>(())
 ```
 
-- `World`: `add`, `remove`, `set` and `body` its bodies; `step` among some walls, or `step_on` a count of threads; `snapshot`, `restore` and `hash`.
+- `Body` and `Part`: where a body is and how it moves; what it is made of, one shape or several, each with its place in it, its mass and its surface.
+- `World`: `add`, `remove`, `set` and `body` its bodies; `parts`, `part`, `add_part`, `set_part` and `remove_part` what they are made of; `step` among some walls, or `step_on` a count of threads; `snapshot`, `restore` and `hash`.
 - `Walls`: built once, given to each step, of one world or of several.
-- `Refused`: why a body, a wall or a setting was not taken. The bounds of each are in its documentation.
+- `Refused`: why a body, a part, a wall or a setting was not taken. The bounds of each are in its documentation.
 
 The documentation of each item holds its contracts.
 
@@ -59,11 +66,14 @@ The documentation of each item holds its contracts.
 
 A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box, a segment for a capsule, a point for a ball.
 
+`matter.rs` works out what the parts of a body weigh together: its centre of mass, and how hard it is to turn around each axis. The solver sees nothing else of them.
+
 `src/step.rs` runs a step, in this order. Each part is a file whose first lines say its method and where it comes from.
 
-1. `near.rs`: which shapes are near each other. A body has a *range*, larger than itself, and is looked for again only once it leaves it;
+1. `near.rs`: which parts of unlike bodies are near each other. A part has a *range*, larger than itself, and is looked for again only once it leaves it;
    `bounds.rs` holds the tree of boxes that this asks.
 2. Where two shapes touch, each point found again from one step to the next: up to four between two boxes, `collide.rs`; one for a ball, two for a capsule, `round.rs`.
+   Those of two bodies that touch by the same two flat faces are then joined in one contact, `joined.rs`: a crate cut in eight lies as a crate.
 3. `colours.rs`: which contacts share no body, eight of which, with as many points, are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
 4. `solve.rs`: eight small sub-steps, in each of which every contact pushes once, and holds from sliding, from turning and, if it is round, from rolling.
 5. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola.
@@ -71,7 +81,7 @@ A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box
 The threads of the engine's pool share each part, by blocks of bodies or of contacts, and [stay awake](../slime-tasks/README.md) from one to the next. Their count changes no
 bit: [the rules](../../docs/rules/engine/physics.md#on-every-core) say how.
 
-`state.rs` holds all that the next step depends on, and is what a copy takes; `Scratch`, in `step.rs`, holds the rest, which each step
+`state.rs`, whose names are in `slots.rs`, holds all that the next step depends on, and is what a copy takes; `Scratch`, in `step.rs`, holds the rest, which each step
 makes again. [The rules](../../docs/rules/engine/physics.md) that a change must keep say why.
 
 ## How it is judged
@@ -79,6 +89,7 @@ makes again. [The rules](../../docs/rules/engine/physics.md) that a change must 
 - `tests/calculated.rs`: what calculation gives exactly, a fall, a bounce, a slope, a blow, a spin.
 - `tests/round.rs`: balls and capsules that roll, stop, fall over, strike each other aside, bear and are borne.
 - `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
+- `tests/parts.rs`: bodies of several shapes, beside the same bodies whole, holding others, and changed while they run.
 - `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
 - `tests/copies.rs`: a world put back as it was.
 - `tests/threads.rs`: the same bits on 1, 2, 4, 8 and 16 threads, on the scenes that Jolt runs too.
@@ -108,5 +119,5 @@ target/double/release/slime-physics-reference standing ours  # how many heaps of
 ## Must not
 
 - Read in a step what another left in its scratch, or anything but the state and the walls: a world put back would run on otherwise.
-- Follow the order of a tree, of a thread or of a hash map: contacts are taken in the order of their bodies' slots.
+- Follow the order of a tree, of a thread or of a hash map: contacts are taken in the order of their bodies' slots, then of their parts'.
 - Call the system's functions of mathematics, or hold `unsafe` code.

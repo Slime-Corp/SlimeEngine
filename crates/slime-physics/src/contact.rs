@@ -8,14 +8,14 @@ use crate::hash::Hash;
 /// The bit of [`Contact::other`] that says that it is a wall.
 pub(crate) const WALL: u32 = 1 << 31;
 
-/// Two shapes near each other: a body, and another body or a wall.
+/// Two shapes near each other: a part of a body, and a part of another or a wall. Two bodies of several parts may have several.
 ///
 /// The impulses that held them at the last sub-step are the first guess of the next step's: a pile, whose lowest crates bear the
 /// others, is held by what many steps found.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Contact {
-    /// The body's slot, the lower of the two when the other is a body too.
-    pub body: u32,
+    /// The part's slot. When the other is a part too, it is that of the body whose slot is the lower.
+    pub part: u32,
     /// The other's slot, or a wall's rank with the bit [`WALL`].
     pub other: u32,
     /// Where they touched, up to four times, each in the place that it keeps.
@@ -65,12 +65,12 @@ impl Kind {
     }
 }
 
-/// The two sides of a contact that is there, as it is solved.
-#[derive(Clone, Copy, Debug)]
+/// The two bodies of a contact that is there, as it is solved.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Link {
     /// The rank of the body.
     pub body: u32,
-    /// The rank of the other, none for a wall.
+    /// The rank of the other body, none for a wall.
     pub other: Option<u32>,
     pub kind: Kind,
 }
@@ -87,7 +87,7 @@ pub(crate) struct Hold {
 /// A point where two shapes touch.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Touch {
-    /// From the centre of the contact's `body`, along that body's axes.
+    /// From the centre of the contact's `part`, along that part's axes: where the body's centre of mass goes changes nothing to it.
     pub at: Vec3,
     /// What pushed them apart there, in N·s.
     pub push: f32,
@@ -95,11 +95,40 @@ pub(crate) struct Touch {
     pub touched: bool,
 }
 
+impl Touch {
+    /// A point there, from the centre of the contact's `part` and along that part's axes, which this pushed.
+    pub fn new(at: Vec3, push: f32) -> Self {
+        Self {
+            at,
+            push,
+            touched: true,
+        }
+    }
+}
+
+impl Hold {
+    /// This share of it.
+    pub fn share(self, share: f32) -> Self {
+        Self {
+            friction: self.friction * share,
+            twist: self.twist * share,
+        }
+    }
+
+    /// With another that holds the same two bodies along the same direction.
+    pub fn and(self, other: Self) -> Self {
+        Self {
+            friction: self.friction + other.friction,
+            twist: self.twist + other.twist,
+        }
+    }
+}
+
 impl Contact {
     /// Two shapes that have not touched yet.
-    pub fn new(body: u32, other: u32) -> Self {
+    pub fn new(part: u32, other: u32) -> Self {
         Self {
-            body,
+            part,
             other,
             touches: [Touch::default(); 4],
             hold: Hold::default(),
@@ -114,25 +143,9 @@ impl Contact {
             touch.push *= share;
         }
         for hold in [&mut self.hold, &mut self.usual] {
-            hold.friction *= share;
-            hold.twist *= share;
+            *hold = hold.share(share);
         }
         self.rolling *= share;
-    }
-
-    /// What orders the contacts, and names one: the body, then the other. One number, which sorts faster than two.
-    pub fn pair(&self) -> u64 {
-        Self::pair_of(self.body, self.other)
-    }
-
-    /// The [`pair`](Self::pair) of these two.
-    pub fn pair_of(body: u32, other: u32) -> u64 {
-        u64::from(body) << 32 | u64::from(other)
-    }
-
-    /// The contact of this [`pair`](Self::pair), of two shapes that have not touched yet.
-    pub fn of_pair(pair: u64) -> Self {
-        Self::new((pair >> 32) as u32, pair as u32)
     }
 
     /// The wall's rank, if the other is one.
@@ -142,14 +155,14 @@ impl Contact {
 
     pub fn write(&self, hash: &mut Hash) {
         let Self {
-            body,
+            part,
             other,
             touches,
             hold,
             usual,
             rolling,
         } = self;
-        hash.word(u64::from(*body) << 32 | u64::from(*other));
+        hash.word(u64::from(*part) << 32 | u64::from(*other));
         for Touch { at, push, touched } in touches {
             hash.word(u64::from(*touched));
             hash.vector(*at);

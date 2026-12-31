@@ -1,61 +1,118 @@
 //! Which shapes are near enough to touch within the step.
 //!
-//! Each body has a *range*, a box larger than it by [`MARGIN`]: as long as what it may reach within a step stays inside, its
-//! neighbours are those of the last step. A body that leaves its range gets another, and its neighbours are looked for again.
+//! Each part of a body has a *range*, a box larger than it by [`MARGIN`]: as long as what it may reach within a step stays inside, its
+//! neighbours are those of the last step. A part that leaves its range gets another, and its neighbours are looked for again. The parts of one body
+//! are never neighbours.
 
-use slime_math::{Mat3, Vec3};
+use slime_math::{DVec3, Mat3, Quat, Vec3};
 use slime_tasks::Team;
 
 use crate::body::Surface;
 use crate::bounds::{Bounds, Tree};
 use crate::collide::Turned;
 use crate::contact::{Contact, WALL};
-use crate::shape::Shape;
-use crate::state::State;
-use crate::step::BODIES;
+use crate::state::{Name, Piece, State};
+use crate::step::BLOCK;
 use crate::walls::Walls;
 
 /// How far from each other, in metres, two still shapes are already looked at: their contact is then ready as they touch.
 pub(crate) const REACH: f32 = 0.02;
 
-/// How much larger than what a body may reach its range is, in metres. Larger, more shapes that do not touch are looked at; smaller,
+/// How much larger than what a part may reach its range is, in metres. Larger, more shapes that do not touch are looked at; smaller,
 /// neighbours are looked for more often.
 const MARGIN: f64 = 0.05;
+
+/// The arm of a part whose centre is that of its body. Added to any number, −0 gives it back to the last bit, where 0 would turn a −0 into 0.
+const NOWHERE: Vec3 = Vec3::splat(-0.0);
 
 /// What the search uses, made again at each step.
 #[derive(Debug, Default)]
 pub(crate) struct Search {
-    /// By rank, whether the body left its range.
+    /// By rank, whether the part left its range.
     left: Vec<bool>,
     tree: Tree,
-    /// Each as [`Contact::pair`] gives it.
-    found: Vec<u64>,
+    found: Vec<Name>,
     contacts: Vec<Contact>,
 }
 
-/// The most that a turn may bring any point of a body closer to something within a step, in metres.
-pub(crate) fn turn_reach(angular: Vec3, shape: &Shape, seconds: f32) -> f32 {
-    // Half a turn or more brings a corner to the other side at the farthest. What is around the core turns with it, and is as large on every side.
-    (angular.length() * seconds).min(2.0) * shape.core().length()
+/// A part as a step begins, seen from its body.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Placed {
+    /// The rank of its body.
+    pub body: u32,
+    /// Whether its body has no other.
+    pub alone: bool,
+    pub shape: Turned,
+    /// From the body's centre of mass to its own centre, along the world's axes.
+    pub arm: Vec3,
+    /// How far the spin of the body takes its centre within the step, if nothing holds it.
+    pub way: Vec3,
+    /// The most that this spin may bring any point of it closer to something within the step, in metres.
+    pub turn: f32,
+}
+
+impl Default for Placed {
+    fn default() -> Self {
+        Self {
+            body: 0,
+            alone: true,
+            shape: Turned::new(&crate::shape::Shape::Ball { radius: 0.0 }, Mat3::IDENTITY),
+            arm: NOWHERE,
+            way: NOWHERE,
+            turn: 0.0,
+        }
+    }
+}
+
+impl Placed {
+    /// This part, whose body, turned along these axes, spins so for so many seconds.
+    pub fn new(piece: &Piece, state: &State, axes: &[Mat3], seconds: f32) -> Self {
+        let (part, body) = (&piece.part, state.bodies.rank(piece.body));
+        let (axes, spin) = (axes[body], state.velocities[body].angular);
+        let from_centre = part.position - state.matters[body].centre;
+        // What is right at its body's centre, and turned as it is, is most of what there is: it needs neither product nor turn.
+        let (arm, way) = if from_centre == Vec3::ZERO {
+            (NOWHERE, NOWHERE)
+        } else {
+            let arm = axes * from_centre;
+            (arm, Quat::from_scaled_axis(spin * seconds) * arm - arm)
+        };
+        let shape = if part.rotation == Quat::IDENTITY {
+            axes
+        } else {
+            axes * Mat3::from_quat(part.rotation)
+        };
+        let shape = Turned::new(&part.shape, shape);
+        // Half a turn or more brings a corner to the other side at the farthest. What is around the core turns with it, and is as large on every side.
+        let farthest = from_centre.length() + shape.half_size.length();
+        Self {
+            body: body as u32,
+            alone: state.matters[body].alone,
+            shape,
+            arm,
+            way,
+            turn: (spin.length() * seconds).min(2.0) * farthest,
+        }
+    }
 }
 
 impl Search {
     /// Brings the ranges and the contacts of `state` up to date, for a step among these walls.
-    pub fn update(&mut self, team: &Team, state: &mut State, walls: &Walls, axes: &[Mat3]) {
+    pub fn update(&mut self, team: &Team, state: &mut State, walls: &Walls, placed: &[Placed]) {
         if state.walls != walls.hash() {
-            // Every body looks for its neighbours again. What held it on a wall of the same rank stays its first guess: a wall added
+            // Every part looks for its neighbours again. What held it on a wall of the same rank stays its first guess: a wall added
             // elsewhere moves no pile.
             state.walls = walls.hash();
             state.ranges.fill(Bounds::EMPTY);
         }
-        if !self.leave_ranges(team, state, axes) {
+        if !self.leave_ranges(team, state, placed) {
             return;
         }
         self.tree.build(&state.ranges);
-        let blocks = self.left.chunks(BODIES).enumerate();
+        let blocks = self.left.chunks(BLOCK).enumerate();
         let found = team.map(blocks, |(block, left)| {
             let mut found = Vec::new();
-            for (rank, _) in (block * BODIES..).zip(left).filter(|(_, left)| **left) {
+            for (rank, _) in (block * BLOCK..).zip(left).filter(|(_, left)| **left) {
                 self.look_around(rank, state, walls, &mut found);
             }
             found
@@ -67,41 +124,48 @@ impl Search {
         self.merge(state);
     }
 
-    /// Adds to `found` the pairs of this body, which left its range, with all that its new one overlaps.
-    fn look_around(&self, rank: usize, state: &State, walls: &Walls, found: &mut Vec<u64>) {
-        let (range, slot) = (&state.ranges[rank], state.slot_of[rank]);
+    /// Adds to `found` the pairs of this part, which left its range, with all that its new one overlaps.
+    fn look_around(&self, rank: usize, state: &State, walls: &Walls, found: &mut Vec<Name>) {
+        let (range, slot, body) = (
+            &state.ranges[rank],
+            state.parts.slot(rank),
+            state.pieces[rank].body,
+        );
         self.tree.overlapping(range, |other| {
-            let (other_slot, other_left) =
-                (state.slot_of[other as usize], self.left[other as usize]);
+            let other = other as usize;
+            let (other_slot, other_body) = (state.parts.slot(other), state.pieces[other].body);
             // Two that both left theirs find each other twice.
-            if other_slot != slot && (!other_left || slot < other_slot) {
-                found.push(Contact::pair_of(slot.min(other_slot), slot.max(other_slot)));
+            if other_body == body || (self.left[other] && other_slot < slot) {
+                return;
             }
+            found.push(if body < other_body {
+                Name::new([body, other_body], [slot, other_slot])
+            } else {
+                Name::new([other_body, body], [other_slot, slot])
+            });
         });
         walls.tree().overlapping(range, |wall| {
-            found.push(Contact::pair_of(slot, wall | WALL))
+            found.push(Name::new([body, wall | WALL], [slot, wall | WALL]));
         });
     }
 
-    /// Gives a new range to each body that may leave its own within the step, and says whether there is one.
-    fn leave_ranges(&mut self, team: &Team, state: &mut State, axes: &[Mat3]) -> bool {
+    /// Gives a new range to each part that may leave its own within the step, and says whether there is one.
+    fn leave_ranges(&mut self, team: &Team, state: &mut State, placed: &[Placed]) -> bool {
         let seconds = state.duration;
         let fall = state.pull.as_dvec3() * (0.5 * seconds * seconds);
-        let (poses, velocities, matters) = (&state.poses, &state.velocities, &state.matters);
+        let (poses, velocities) = (&state.poses, &state.velocities);
         self.left.resize(state.ranges.len(), false);
-        let ranges = state.ranges.chunks_mut(BODIES);
-        let blocks = ranges.zip(self.left.chunks_mut(BODIES)).enumerate();
-        let any_left = team.map(blocks, |(block, (ranges, left))| {
-            for (rank, (range, left)) in (block * BODIES..).zip(ranges.iter_mut().zip(&mut *left)) {
-                let (velocity, matter) = (velocities[rank], matters[rank]);
-                let turn = turn_reach(velocity.angular, &matter.shape, seconds as f32);
-                let reached = Bounds::around(
-                    poses[rank].position,
-                    &Turned::new(&matter.shape, axes[rank]),
-                )
-                .swept(velocity.linear * seconds)
-                .swept(fall)
-                .grown(f64::from(REACH + turn));
+        let ranges = state.ranges.chunks_mut(BLOCK);
+        let left = self.left.chunks_mut(BLOCK);
+        let blocks = ranges.zip(left).zip(placed.chunks(BLOCK));
+        let any_left = team.map(blocks, |((ranges, left), placed)| {
+            for ((range, left), placed) in ranges.iter_mut().zip(&mut *left).zip(placed) {
+                let body = placed.body as usize;
+                let centre = poses[body].position + placed.arm.as_dvec3();
+                let reached = Bounds::around(centre, &placed.shape)
+                    .swept(velocities[body].linear * seconds)
+                    .swept(fall)
+                    .grown(f64::from(REACH + placed.turn));
                 *left = !range.contains(&reached);
                 if *left {
                     *range = reached.grown(MARGIN);
@@ -114,52 +178,77 @@ impl Search {
 
     /// Makes the contacts those found, and those of the last step between two that stayed in their ranges.
     fn merge(&mut self, state: &mut State) {
-        let stayed = |slot: u32| slot & WALL != 0 || !self.left[state.rank(slot)];
+        let stayed = |slot: u32| slot & WALL != 0 || !self.left[state.parts.rank(slot)];
         self.contacts.clear();
         let mut found = self.found.iter().copied().peekable();
         for contact in &state.contacts {
-            while let Some(pair) = found.next_if(|&pair| pair < contact.pair()) {
-                self.contacts.push(Contact::of_pair(pair));
+            let mut again = false;
+            if found.peek().is_some() {
+                let name = state.name(contact);
+                while let Some(new) = found.next_if(|&new| new < name) {
+                    self.contacts.push(new.contact());
+                }
+                again = found.next_if_eq(&name).is_some();
             }
-            let again = found.next_if_eq(&contact.pair()).is_some();
-            if again || (stayed(contact.body) && stayed(contact.other)) {
+            if again || (stayed(contact.part) && stayed(contact.other)) {
                 self.contacts.push(*contact);
             }
         }
-        self.contacts.extend(found.map(Contact::of_pair));
+        self.contacts.extend(found.map(Name::contact));
         std::mem::swap(&mut self.contacts, &mut state.contacts);
     }
 }
 
-/// The other side of a contact, as the body's own sees it.
-pub(crate) struct Other {
+/// The other side of a contact, as the part's own sees it.
+pub(crate) struct Other<'a> {
     pub shape: Turned,
-    /// From the centre of the body to that of the other.
+    /// From the centre of the part to that of the other.
     pub offset: Vec3,
     pub surface: Surface,
-    /// The other's rank, or nothing for a wall.
-    pub rank: Option<usize>,
+    /// The other as the step begins, or nothing for a wall.
+    pub placed: Option<&'a Placed>,
 }
 
-impl Other {
-    /// What `contact` is with, for the body of this rank.
-    pub fn of(contact: &Contact, rank: usize, state: &State, walls: &Walls, axes: &[Mat3]) -> Self {
-        let here = state.poses[rank].position;
+impl<'a> Other<'a> {
+    /// From the centre of mass of its body to its own centre.
+    pub fn arm(&self) -> Vec3 {
+        self.placed.map_or(NOWHERE, |other| other.arm)
+    }
+
+    /// What `contact` is with, for the part placed `here`.
+    pub fn of(
+        contact: &Contact,
+        here: &Placed,
+        state: &State,
+        walls: &Walls,
+        placed: &'a [Placed],
+    ) -> Self {
+        let centre = state.poses[here.body as usize].position;
+        // The difference of two bodies' places is exact, however far they are. To add arms of nothing would turn a −0 into 0.
+        let seen = |position: DVec3, arm: Vec3| {
+            let way = position - centre;
+            if arm == Vec3::ZERO && here.arm == Vec3::ZERO {
+                way.as_vec3()
+            } else {
+                (way + arm.as_dvec3() - here.arm.as_dvec3()).as_vec3()
+            }
+        };
         if let Some(wall) = contact.wall() {
             let wall = walls.get(wall);
             return Self {
                 shape: wall.shape,
-                offset: (wall.position - here).as_vec3(),
+                offset: seen(wall.position, Vec3::ZERO),
                 surface: wall.surface,
-                rank: None,
+                placed: None,
             };
         }
-        let other = state.rank(contact.other);
+        let rank = state.parts.rank(contact.other);
+        let other = &placed[rank];
         Self {
-            shape: Turned::new(&state.matters[other].shape, axes[other]),
-            offset: (state.poses[other].position - here).as_vec3(),
-            surface: state.matters[other].surface,
-            rank: Some(other),
+            shape: other.shape,
+            offset: seen(state.poses[other.body as usize].position, other.arm),
+            surface: state.pieces[rank].part.surface,
+            placed: Some(other),
         }
     }
 }

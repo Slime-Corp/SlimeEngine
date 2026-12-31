@@ -8,10 +8,10 @@ mod common;
 #[path = "../reference/src/scenes.rs"]
 mod scenes;
 
-use common::{at, boxed, world};
+use common::{Body, at, boxed};
 use scenes::Scene;
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Surface, Walls, World};
+use slime_physics::{Settings, Surface, Walls, World};
 
 const THREADS: [usize; 5] = [1, 2, 4, 8, 16];
 
@@ -21,9 +21,9 @@ fn same_on(threads: &[usize], name: &str, scene: &Scene, steps: usize) {
     let mut worlds: Vec<(usize, World)> = threads
         .iter()
         .map(|&threads| {
-            let mut world = world();
-            for &body in &scene.bodies {
-                world.add(body).unwrap();
+            let mut world = World::new(Settings::default()).unwrap();
+            for (body, parts) in &scene.bodies {
+                world.add(*body, parts).unwrap();
             }
             (threads, world)
         })
@@ -61,7 +61,6 @@ fn everything(count: usize) -> Scene {
         mass: 2_000.0,
         ..at(0.0, 0.3, 0.0)
     };
-    scene.bodies = vec![plate];
     let mut bodies = common::mixed(count);
     for (rank, body) in bodies.iter_mut().enumerate() {
         // Over the plate and beyond its rim, some still in the air at the end.
@@ -84,7 +83,15 @@ fn everything(count: usize) -> Scene {
             body.rotation = Quat::IDENTITY;
         }
     }
-    scene.bodies.extend(bodies);
+    let bodies = std::iter::once(plate).chain(bodies);
+    let furniture = common::furniture(count + 1).into_iter();
+    let apart = bodies.zip(furniture).enumerate();
+    let apart = apart.map(|(rank, (body, (_, parts)))| {
+        let (body, part) = body.apart();
+        // One of three is of several shapes.
+        (body, if rank % 3 == 1 { parts } else { vec![part] })
+    });
+    scene.bodies = apart.collect();
     scene
 }
 
