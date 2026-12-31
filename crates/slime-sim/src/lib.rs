@@ -2,6 +2,7 @@
 
 mod command;
 mod control;
+mod error;
 mod host;
 mod input;
 mod simulation;
@@ -10,6 +11,7 @@ mod wake;
 
 pub use command::{Arrival, Arrivals, GameCommand, MAX_ARRIVALS, Refused, RunCommand};
 pub use control::{Control, Ending, MAX_COMMANDS, QueueFull};
+pub use error::error_chain;
 pub use host::{Host, HostConfig, SimulationContext, StepContext};
 pub use input::{Action, Input, InputChange, InputQueue};
 pub use simulation::{AppError, Simulation};

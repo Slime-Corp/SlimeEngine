@@ -6,6 +6,7 @@ use slime_gfx::{
     RenderPipelineDescriptor, ShaderStages, TextureFormat, VertexAttribute, VertexFormat,
     VertexLayout,
 };
+use slime_shader_compiler::package;
 
 const SHADER: &str = "
 @vertex
@@ -49,9 +50,12 @@ fn gpu() -> Gpu {
 }
 
 #[test]
-fn a_wgsl_error_is_returned_with_its_position() {
+fn a_shader_that_wgpu_refuses_is_an_error_with_its_position() {
+    // What the engine's compiler would have refused before.
+    let mut broken = package(SHADER).expect("it compiles");
+    broken.wgsl = "@fragment fn main( -> {}".to_owned();
     let error = gpu()
-        .create_shader_module("broken shader", "@fragment fn main( -> {}")
+        .create_shader_module("broken shader", &broken)
         .expect_err("invalid WGSL must be rejected");
     let GfxError::Shader { label, message } = &error else {
         panic!("expected a shader error, got {error:?}");
@@ -67,7 +71,7 @@ fn a_wgsl_error_is_returned_with_its_position() {
 fn a_pipeline_error_names_the_pipeline() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("white", SHADER)
+        .create_shader_module("white", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let error = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -86,12 +90,13 @@ fn a_pipeline_error_names_the_pipeline() {
             multisampled: false,
         })
         .expect_err("a missing entry point must be rejected");
-    let GfxError::Pipeline { message, .. } = &error else {
+    let GfxError::Pipeline { label, message } = &error else {
         panic!("expected a pipeline error, got {error:?}");
     };
+    assert_eq!(label, "pipeline with a missing entry point");
     assert!(
-        message.contains("pipeline with a missing entry point"),
-        "wgpu's message names the label: {message}"
+        message.contains("its module has no vertex shader `does_not_exist`"),
+        "the message says what is missing: {message}"
     );
 }
 
@@ -99,7 +104,10 @@ fn a_pipeline_error_names_the_pipeline() {
 fn a_pipeline_whose_shader_bindings_are_not_in_its_layouts_is_rejected() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("offset", SHADER_WITH_UNIFORM)
+        .create_shader_module(
+            "offset",
+            &package(SHADER_WITH_UNIFORM).expect("it compiles"),
+        )
         .expect("the shader compiles");
     let error = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -123,8 +131,8 @@ fn a_pipeline_whose_shader_bindings_are_not_in_its_layouts_is_rejected() {
     };
     assert_eq!(label, "pipeline without the layout of its uniform");
     assert!(
-        message.to_lowercase().contains("binding"),
-        "wgpu's message names the binding: {message}"
+        message.contains("reads `offset`, at @group(0) @binding(0)"),
+        "the message names the binding: {message}"
     );
 }
 
@@ -195,7 +203,7 @@ fn pipeline_error(gpu: &Gpu, descriptor: &RenderPipelineDescriptor<'_>) -> Strin
 fn pipelines_without_what_their_shaders_or_passes_need_are_rejected() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("white", SHADER)
+        .create_shader_module("white", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let fragment = Some(FragmentState {
         entry_point: "fs_main",
@@ -218,7 +226,7 @@ fn pipelines_without_what_their_shaders_or_passes_need_are_rejected() {
         },
     );
     assert!(
-        message.contains("not provided"),
+        message.contains("which its vertex layout does not give"),
         "the message says what is missing: {message}"
     );
     // Neither a fragment stage nor a depth test: nothing to draw into.
@@ -237,7 +245,7 @@ fn pipelines_without_what_their_shaders_or_passes_need_are_rejected() {
         },
     );
     assert!(
-        message.contains("no render target"),
+        message.contains("no render target and no depth test"),
         "the message says what is missing: {message}"
     );
 }
@@ -304,7 +312,10 @@ fn bindings_declared_as_another_kind_than_their_layout_are_rejected() {
     ];
     for (label, fragment, entries) in cases {
         let shader = gpu
-            .create_shader_module(label, &format!("{fullscreen}{fragment}"))
+            .create_shader_module(
+                label,
+                &package(&format!("{fullscreen}{fragment}")).expect("it compiles"),
+            )
             .expect("the shader compiles");
         let layout = gpu
             .create_bind_group_layout(label, &entries)
@@ -328,7 +339,7 @@ fn bindings_declared_as_another_kind_than_their_layout_are_rejected() {
             },
         );
         assert!(
-            message.contains("doesn't match the shader"),
+            message.contains("a binding where the layout"),
             "{label}: the message says the binding does not match: {message}"
         );
     }

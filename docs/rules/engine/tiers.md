@@ -73,8 +73,8 @@ The GPU's floor is in `slime-gfx`, the measures in `slime-benches`.
 
 - **A GPU has *mesh shaders* (owner, 2026-12-29),** which make a mesh's triangles by groups, so that a group out of sight costs little:
   NVIDIA's from the GTX 16, AMD's from the RX 6000, the Steam Deck's, Intel's Arc. One way of drawing geometry is then written and
-  tested. A GPU without them is refused once [the engine's own backends](gpu-layer.md#not-built-yet) draw: wgpu holds them as
-  experimental. Lavapipe has them, and so has Microsoft's package of WARP; that of CI's Windows machines is to be checked. Refused:
+  tested. A GPU without them is refused once [the engine's own backends](gpu-backends.md) draw alone ([N10, then N15](../../plan/n.md#the-steps)): wgpu holds them as
+  experimental. Lavapipe has them, and so has WARP on CI's Windows machines, `windows-2025`. Refused:
   an Intel HD 520 of 2015, promised until then for light games; and Stage 9a's measures first, though about one machine of Steam's
   in six lacks them.
 - **The floor rises for every tier** as [Stage 9a](../../ROADMAP.md#stage-9a--production-renderer--010) starts: materials in

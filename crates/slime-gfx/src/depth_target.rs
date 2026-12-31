@@ -1,8 +1,13 @@
 //! Depth targets: textures holding the depth of what was drawn, for depth testing and for later
 //! passes to sample.
 
+use std::sync::Arc;
+
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::native::own;
+use crate::pass_use::ImageId;
 use crate::render_target::MULTISAMPLE_COUNT;
 
 /// The format of every depth target: 32-bit floating-point depth, without stencil. The same on
@@ -33,10 +38,14 @@ pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth3
 pub struct DepthTarget {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) view: wgpu::TextureView,
+    /// Its identity, by which a pass declares that it uses it.
+    pub(crate) id: ImageId,
+    pub(crate) view: Backed<wgpu::TextureView, Arc<own::Target>>,
     pub(crate) label: String,
     width: u32,
     height: u32,
+    /// Whether it holds several samples per pixel.
+    pub(crate) multisampled: bool,
 }
 
 impl DepthTarget {
@@ -65,6 +74,7 @@ impl Gpu {
     ///
     /// If `width` or `height` is zero or larger than the device allows (8192 at
     /// least: the engine's floor, [`Gpu::new`]).
+    #[track_caller]
     pub fn create_depth_target(
         &self,
         label: &str,
@@ -92,6 +102,7 @@ impl Gpu {
     /// # Panics
     ///
     /// As [`Gpu::create_depth_target`].
+    #[track_caller]
     pub fn create_multisampled_depth_target(
         &self,
         label: &str,
@@ -108,6 +119,7 @@ impl Gpu {
     }
 
     /// Creates the texture of a depth target and its view.
+    #[track_caller]
     fn create_depth(
         &self,
         label: &str,
@@ -116,30 +128,45 @@ impl Gpu {
         sample_count: u32,
         usage: wgpu::TextureUsages,
     ) -> Result<DepthTarget, GfxError> {
-        let texture = self.create(label, || {
-            self.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH_FORMAT,
-                usage,
-                view_formats: &[],
-            })
-        })?;
-        // The view keeps the texture alive.
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.check_image_size("depth target", label, width, height);
+        let view = match &self.way {
+            Backed::Wgpu(wgpu) => {
+                let texture = self.create(label, || {
+                    wgpu.device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some(label),
+                        size: wgpu::Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: DEPTH_FORMAT,
+                        usage,
+                        view_formats: &[],
+                    })
+                })?;
+                // The view keeps the texture alive.
+                Backed::Wgpu(texture.create_view(&wgpu::TextureViewDescriptor::default()))
+            }
+            Backed::Own(device) => {
+                assert!(
+                    sample_count == 1,
+                    "the engine's own backend draws no target of several samples yet: docs/plan/n.md"
+                );
+                let make = || device.create_target(label, (width, height), None);
+                Backed::Own(Arc::new(self.make(label, make)?))
+            }
+        };
         Ok(DepthTarget {
             gpu: self.id,
+            id: ImageId::new(),
             view,
             label: label.to_owned(),
             width,
             height,
+            multisampled: sample_count > 1,
         })
     }
 }

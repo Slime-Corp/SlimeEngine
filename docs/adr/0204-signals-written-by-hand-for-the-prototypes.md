@@ -25,7 +25,7 @@ with a new interface built from the same state. Three candidates were weighed:
 The owner's decision of 2026-11-06: **the signals' runtime is written by hand,** on the branch,
 as Floem's works: one thread, signals, memos and bindings owned by scopes, values in a `RefCell`.
 No dependency is added. The review compares it with Floem's, and uwui's
-[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md)
+[`docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md)
 says where it may cost less.
 
 ## Alternatives considered

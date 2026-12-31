@@ -1,0 +1,15 @@
+# Front wings: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_front_wings = { id = "991ccb40-9492-418c-bb62-14813b9f7726", path = "pieces/st_front_wings.glb" }
+
+[entities.mesh]
+prefab = "st_front_wings"
+
+[entities."body 1".components.Transform]
+translation = { x = 3.2, y = 0.0, z = 0.42 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 0.6 } }

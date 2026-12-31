@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use slime_color::LinearColor;
-use slime_gfx::{DepthPassDescriptor, Gpu, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, DepthPassDescriptor, Gpu, RenderPassDescriptor, TextureFormat};
 
 /// Checks that `time` is one that a pass of these tests can take: more than nothing and less than
 /// a second. A timer whose timestamps are written in the wrong order, or not read at all, gives 0;
@@ -49,13 +49,8 @@ fn a_timed_pass_reports_how_long_it_took_when_the_adapter_can_tell() {
         .expect("the GPU has memory for it");
     let mut measured = None;
     for frame in 0..8 {
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: Some(&timer),
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
         gpu.render(&pass, |_pass| {});
         // Waiting is not needed to get a time back, but makes the test deterministic.
         gpu.wait_idle().expect("the GPU finishes the pass");
@@ -87,13 +82,8 @@ fn a_time_comes_back_with_later_frames_without_waiting() {
     let target = gpu
         .create_render_target("timed", 64, 64, TextureFormat::Rgba8UnormSrgb)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: Some(&timer),
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
     // Frames a millisecond apart, so that the GPU, however slow, finishes a pass well before the
     // last of them.
     let frames = 1000;
@@ -145,20 +135,12 @@ fn three_passes_timed_in_one_frame_each_get_their_own_time() {
     let mut times = [None; 3];
     for _frame in 0..8 {
         gpu.render_depth(
-            &DepthPassDescriptor {
-                depth: &depth,
-                timer: Some(&shadow),
-            },
+            &DepthPassDescriptor::new(&depth).with_timer(&shadow),
             |_pass| {},
         );
         for (target, timer) in [(&hdr, &scene), (&output, &tone_mapping)] {
-            let pass = RenderPassDescriptor {
-                target,
-                clear: Some(LinearColor::BLACK),
-                depth: None,
-                timer: Some(timer),
-                resolve: None,
-            };
+            let targets = [ColorTarget::cleared(target, LinearColor::BLACK)];
+            let pass = RenderPassDescriptor::new(&targets).with_timer(timer);
             gpu.render(&pass, |_pass| {});
         }
         // Waiting is not needed to get the times back, but makes the test deterministic.
@@ -205,20 +187,12 @@ fn three_passes_of_one_submission_each_get_their_own_time_from_one_timer() {
     for _frame in 0..8 {
         gpu.submit("frame", |commands| {
             commands.render_depth(
-                &DepthPassDescriptor {
-                    depth: &depth,
-                    timer: Some(&timer),
-                },
+                &DepthPassDescriptor::new(&depth).with_timer(&timer),
                 |_pass| {},
             );
             for target in [&hdr, &output] {
-                let pass = RenderPassDescriptor {
-                    target,
-                    clear: Some(LinearColor::BLACK),
-                    depth: None,
-                    timer: Some(&timer),
-                    resolve: None,
-                };
+                let targets = [ColorTarget::cleared(target, LinearColor::BLACK)];
+                let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
                 commands.render(&pass, |_pass| {});
             }
         });

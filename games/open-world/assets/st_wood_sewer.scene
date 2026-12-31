@@ -1,0 +1,15 @@
+# Wood sewer: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_wood_sewer = { id = "07dd9e7c-7de2-495c-890d-87f4dd657ae5", path = "pieces/st_wood_sewer.glb" }
+
+[entities.mesh]
+prefab = "st_wood_sewer"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = -0.75, z = 0.0 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 3.3, half_z = 0.55, height = 0.75 } }

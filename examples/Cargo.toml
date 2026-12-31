@@ -27,7 +27,7 @@ slime-editor.workspace = true
 slime-gfx.workspace = true
 slime-math.workspace = true
 slime-platform.workspace = true
-slime-presentation.workspace = true
+slime-presentation = { workspace = true, features = ["development"] }
 # The component that the `interface` example's world counts its presses in (ADR-0143).
 slime-reflect.workspace = true
 slime-render.workspace = true
@@ -36,6 +36,8 @@ slime-look.workspace = true
 # The tests only: a person's input, which they give through `host::Person` (ADR-0253). The examples
 # name uwui as a game does, through slime-app.
 uwui = { workspace = true, features = ["test-input"] }
+# With `--watch`, the `scene` example compiles the shaders that change.
+slime-shader-compiler.workspace = true
 slime-world.workspace = true
 slime-world-render.workspace = true
 tracing.workspace = true

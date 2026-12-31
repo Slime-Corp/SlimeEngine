@@ -2190,6 +2190,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "open-world"
+version = "0.6.0"
+dependencies = [
+ "open-world-rules",
+ "slime-app",
+ "slime-assets",
+ "slime-color",
+ "slime-devui",
+ "slime-gfx",
+ "slime-look",
+ "slime-math",
+ "slime-platform",
+ "slime-presentation",
+ "slime-render",
+ "slime-world",
+]
+
+[[package]]
+name = "open-world-editor"
+version = "0.6.0"
+dependencies = [
+ "open-world",
+ "open-world-rules",
+ "slime-editor",
+]
+
+[[package]]
+name = "open-world-rules"
+version = "0.6.0"
+dependencies = [
+ "slime-assets",
+ "slime-cook",
+ "slime-files",
+ "slime-math",
+ "slime-reflect",
+ "slime-serialize",
+ "slime-sim",
+ "slime-world",
+ "thiserror 2.0.24",
+ "tracing",
+]
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2976,6 +3019,7 @@ dependencies = [
  "slime-platform",
  "slime-reflect",
  "slime-serialize",
+ "slime-shader-compiler",
  "slime-sim",
  "slime-world",
  "thiserror 2.0.24",
@@ -3012,6 +3056,7 @@ dependencies = [
  "slime-look",
  "slime-math",
  "slime-render",
+ "slime-shader-compiler",
  "slime-world",
  "slime-world-render",
  "uwui",
@@ -3066,9 +3111,13 @@ dependencies = [
  "slime-gfx",
  "slime-look",
  "slime-math",
+ "slime-platform",
+ "slime-presentation",
  "slime-reflect",
  "slime-render",
  "slime-world",
+ "slime-world-render",
+ "tracing",
  "uwui",
 ]
 
@@ -3117,6 +3166,7 @@ dependencies = [
  "slime-presentation",
  "slime-reflect",
  "slime-render",
+ "slime-shader-compiler",
  "slime-world",
  "slime-world-render",
  "tracing",
@@ -3131,10 +3181,13 @@ version = "0.6.0"
 name = "slime-gfx"
 version = "0.6.0"
 dependencies = [
+ "ash",
  "block_compression",
  "pollster 1.0.3",
  "raw-window-handle",
  "slime-color",
+ "slime-shader",
+ "slime-shader-compiler",
  "thiserror 2.0.24",
  "tracing",
  "wgpu",
@@ -3205,6 +3258,7 @@ dependencies = [
  "slime-math",
  "slime-platform",
  "slime-render",
+ "slime-shader-compiler",
  "slime-world",
  "slime-world-render",
  "tracing",
@@ -3237,6 +3291,7 @@ dependencies = [
  "slime-gfx",
  "slime-math",
  "slime-reflect",
+ "slime-shader-compiler",
  "slime-tasks",
  "thiserror 2.0.24",
  "tracing",
@@ -3250,6 +3305,23 @@ dependencies = [
  "slime-reflect",
  "thiserror 2.0.24",
  "toml_edit",
+]
+
+[[package]]
+name = "slime-shader"
+version = "0.6.0"
+dependencies = [
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "slime-shader-compiler"
+version = "0.6.0"
+dependencies = [
+ "blake3",
+ "naga",
+ "slime-shader",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

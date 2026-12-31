@@ -9,9 +9,11 @@ use std::time::{Duration, Instant};
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor, TextureFormat,
-    UploadRank, UploadTarget, Uploader, VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
+    ColorTarget, CullMode, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
+    TextureFormat, UploadRank, UploadTarget, Uploader, VertexAttribute, VertexBuffer, VertexFormat,
+    VertexLayout,
 };
+use slime_shader_compiler::package;
 
 /// White triangles from positions in clip space.
 const SHADER: &str = "
@@ -70,7 +72,7 @@ fn ranges_of_buffers_that_an_uploader_brings_draw_once_their_upload_is_done() {
         .create_render_target("uploads", 8, 8, TextureFormat::Rgba8UnormSrgb)
         .expect("the GPU has memory for it");
     let shader = gpu
-        .create_shader_module("uploads", SHADER)
+        .create_shader_module("uploads", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -96,13 +98,8 @@ fn ranges_of_buffers_that_an_uploader_brings_draw_once_their_upload_is_done() {
             multisampled: false,
         })
         .expect("the pipeline is valid");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_vertex_buffer(0, &vertices);

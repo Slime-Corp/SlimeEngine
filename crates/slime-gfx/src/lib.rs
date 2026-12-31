@@ -1,6 +1,10 @@
 #![doc = include_str!("../README.md")]
 
+mod backed;
 mod bind_group;
+mod bindings;
+mod bound;
+mod buffer;
 mod depth_target;
 #[cfg(feature = "wgpu")]
 mod door;
@@ -9,12 +13,17 @@ mod float16;
 mod gpu;
 mod image;
 mod index_buffer;
+mod native;
 mod pass;
+mod pass_use;
 mod pipeline;
+mod pipeline_facts;
+mod queue;
 mod readback;
 mod render_target;
 mod sampler;
 mod shader;
+mod shader_interface;
 mod storage_buffer;
 mod surface;
 mod texture;
@@ -35,7 +44,8 @@ pub use float16::f32_to_f16;
 pub use gpu::{Gpu, GpuId, LossKind, MEMORY_BUDGET_ENV_VAR};
 pub use image::{FloatImage, Image};
 pub use index_buffer::IndexBuffer;
-pub use pass::{Commands, DepthPassDescriptor, RenderPass, RenderPassDescriptor};
+pub use pass::{ColorTarget, Commands, DepthPassDescriptor, RenderPass, RenderPassDescriptor};
+pub use pass_use::PassUse;
 pub use pipeline::{
     Blend, CullMode, DepthBias, DepthCompare, DepthState, FragmentState, RenderPipeline,
     RenderPipelineDescriptor, VertexAttribute, VertexFormat, VertexLayout,
@@ -44,6 +54,9 @@ pub use readback::Readback;
 pub use render_target::{MULTISAMPLE_COUNT, RenderTarget, TextureFormat};
 pub use sampler::{AddressMode, ComparisonSampler, Filter, Sampler, SamplerDescriptor};
 pub use shader::ShaderModule;
+/// A shader compiled ahead, which [`Gpu::create_shader_module`] takes, and the bytes of one kept beside
+/// its source.
+pub use slime_shader::{ShaderPackage, compiled_shader};
 pub use storage_buffer::StorageBuffer;
 pub use surface::{PresentMode, Surface, SurfaceFrame};
 pub use texture::Texture;

@@ -1,0 +1,69 @@
+# Club booth: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+club_booth = { id = "ec71d72a-d391-47cb-964c-fff379ba22df", path = "pieces/club_booth.glb" }
+
+[entities.mesh]
+prefab = "club_booth"
+
+[entities."body 1".components.Transform]
+translation = { x = 1.0942, y = 0.0, z = 0.3539 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 1.1317, y = 0.0, z = -0.2043 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 3".components.Transform]
+translation = { x = 0.9014, y = 0.0, z = -0.7141 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 4".components.Transform]
+translation = { x = 0.4579, y = 0.0, z = -1.0549 }
+
+[entities."body 4".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 5".components.Transform]
+translation = { x = -0.0941, y = 0.0, z = -1.1461 }
+
+[entities."body 5".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 6".components.Transform]
+translation = { x = -0.6237, y = 0.0, z = -0.9661 }
+
+[entities."body 6".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 7".components.Transform]
+translation = { x = -1.0058, y = 0.0, z = -0.5575 }
+
+[entities."body 7".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 8".components.Transform]
+translation = { x = -1.1499, y = 0.0, z = -0.017 }
+
+[entities."body 8".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 9".components.Transform]
+translation = { x = -1.0616, y = 0.0, z = 0.4422 }
+
+[entities."body 9".components]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 1.15 } }
+
+[entities."body 10".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.05 }
+
+[entities."body 10".components]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.3, height = 0.72 } }

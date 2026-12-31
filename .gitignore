@@ -9,6 +9,9 @@
 !/games/hunnawood/assets/**/*.meta
 # The zone's scene files, written by hand.
 !/games/hunnawood/assets/zone/*.scene
+# The pieces of the open world's place and the pictures of their matters, which games/open-world/place/make.sh makes.
+/games/open-world/assets/pieces/*.glb
+/games/open-world/assets/matter/*.png
 # What the editor leaves beside a level: the record of a save cut half-way, and the files that an undo
 # took out of it (docs/adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md).
 *.scene.writing*

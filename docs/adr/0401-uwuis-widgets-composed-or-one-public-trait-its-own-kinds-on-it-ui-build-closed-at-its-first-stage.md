@@ -111,7 +111,7 @@ then moves panel by panel, each old panel a `live` child that reads one signal, 
 
 - One more widget that changes in a frame costs 1.6 to 1.8 µs more than uwui's own today, 0.2 to 0.3 µs given again
   unchanged
-  ([measured](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#two-of-uwuis-kinds-written-outside-it)):
+  ([measured](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#two-of-uwuis-kinds-written-outside-it)):
   0.1 ms for fifty.
 - As many lines, in one file rather than ten: some 110 and 138 for the check box, 320 and 314 for the choice.
 - uwui makes public what its own field has under its hand: a caret's moves in a text laid out, the sums of a field of

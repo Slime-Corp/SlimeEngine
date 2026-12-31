@@ -11,12 +11,13 @@ use uwui::tree::Ui;
 
 use crate::context::{AppHost, ExitReason};
 use crate::controls::Controls;
-use crate::diagnostics::{error_chain, init_diagnostics};
+use crate::diagnostics::init_diagnostics;
 use crate::drawing::InterfaceRenderer;
 #[cfg(feature = "development")]
 use crate::editing::Editing;
 use crate::editing::Rules;
 use crate::error::RunError;
+use crate::error_chain;
 use crate::game::Presentation;
 use crate::runs::InProgress;
 use crate::signal;

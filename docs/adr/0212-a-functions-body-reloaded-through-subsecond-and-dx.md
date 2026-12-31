@@ -21,7 +21,7 @@ addresses that a test swaps.
 `subsecond`, by the Dioxus team, calls functions through a table of their latest addresses. Its
 tool `dx` watches the sources, compiles a change, links it against the running program's
 addresses, and sends the new table over a websocket. Iced, GPUI and Rune reload through it.
-[uwui's survey](https://github.com/Slime-Corp/uwui/blob/main/docs/survey-writing-an-application.md#8-reloads-on-the-web-and-on-android)
+[uwui's survey](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/survey-writing-an-application.md#8-reloads-on-the-web-and-on-android)
 found it the only tool for Rust's code that covers the desktop, the web and Android.
 
 At its start, M6d.1c3 held two dependencies, the tool `dx`, a prototype of Slatty's size and
@@ -96,7 +96,7 @@ is a shared library too, so the rule on thread-locals holds there.
 ## Consequences
 
 - The figures are in
-  [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07):
+  [uwui's `docs/measurements.md`](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-functions-body-reloaded-through-subsecond-2026-11-07):
   from a change saved to the frame that shows it, within the budget at Slatty's size with line
   tables alone, the state kept; nearly all of it `dx`'s build and link. A patch links the whole
   crate that changed, so the time grows with that crate's size: smaller crates for an

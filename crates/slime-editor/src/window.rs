@@ -22,7 +22,7 @@ use slime_app::{
 };
 use slime_channel::Author;
 use slime_devui::WorldPanel;
-use slime_gfx::{Gpu, Image, RenderPassDescriptor, RenderTarget, TextureFormat};
+use slime_gfx::{ColorTarget, Gpu, Image, RenderPassDescriptor, RenderTarget, TextureFormat};
 use slime_look::{self as look, Colors, Density};
 use slime_math::{DVec3, Vec2};
 use slime_platform::{ColorScheme, DialogId, Event, FileChoice};
@@ -2510,13 +2510,10 @@ impl Offscreen {
             }
             self.model.viewports_drew(|_| true);
             self.gpu.render(
-                &RenderPassDescriptor {
-                    target: &self.target,
-                    clear: Some(slime_color::LinearColor::BLACK),
-                    depth: None,
-                    timer: None,
-                    resolve: None,
-                },
+                &RenderPassDescriptor::new(&[ColorTarget::cleared(
+                    &self.target,
+                    slime_color::LinearColor::BLACK,
+                )]),
                 |_| {},
             );
             self.draw()?;

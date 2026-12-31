@@ -20,26 +20,25 @@
 110 crates/slime-editor/src/proposal_bar.rs build
 122 crates/slime-editor/src/session.rs answer
 139 crates/slime-editor/src/session/operations.rs asked_by
-3231 crates/slime-editor/src/window.rs
+3228 crates/slime-editor/src/window.rs
 149 crates/slime-editor/src/window.rs open_menu
 146 crates/slime-editor/src/window.rs prepare_viewports
 141 crates/slime-editor/src/window.rs run_window_operations
-112 crates/slime-gfx/src/pipeline.rs create_render_pipeline
-135 crates/slime-gfx/src/texture.rs stage_texture
+133 crates/slime-gfx/src/texture.rs stage_texture
 143 crates/slime-mcp/src/describe.rs describe
 1134 crates/slime-mcp/src/main.rs
 145 crates/slime-reflect-derive/src/lib.rs expand_enum
 1031 crates/slime-render/src/cache.rs
 1453 crates/slime-render/src/cooked.rs
-4375 crates/slime-render/src/renderer.rs
-132 crates/slime-render/src/renderer.rs build_frame
+4368 crates/slime-render/src/renderer.rs
+127 crates/slime-render/src/renderer.rs build_frame
 206 crates/slime-render/src/renderer.rs declare_frame
-267 crates/slime-render/src/renderer.rs new
+266 crates/slime-render/src/renderer.rs new
 232 crates/slime-render/src/renderer.rs new
 176 crates/slime-render/src/renderer.rs new
 635 crates/slime-render/src/renderer.rs prepare
 239 crates/slime-render/src/renderer.rs record
-128 crates/slime-render/src/renderer.rs render
+127 crates/slime-render/src/renderer.rs render
 1098 crates/slime-serialize/src/compose.rs
 116 crates/slime-serialize/src/document.rs fields
 196 crates/slime-serialize/src/document.rs value
@@ -71,4 +70,3 @@
 1155 examples/interface.rs
 120 examples/interface.rs build
 107 examples/scene.rs build_overlay
-107 examples/scene.rs extract

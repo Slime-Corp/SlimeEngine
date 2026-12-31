@@ -389,7 +389,7 @@ pub fn render_figures(stats: &RenderStats) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use slime_gfx::{RenderPassDescriptor, TextureFormat};
+    use slime_gfx::{ColorTarget, RenderPassDescriptor, TextureFormat};
     use uwui::action::Origin;
     use uwui::host::{Person, TargetSize};
     use uwui::input::{ButtonState, Key, KeyCode, KeyEvent, MouseButton, NamedKey};
@@ -588,13 +588,11 @@ mod tests {
                 TextureFormat::Rgba8UnormSrgb,
             )
             .expect("the GPU has memory for it");
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(slime_color::LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(
+            &target,
+            slime_color::LinearColor::BLACK,
+        )];
+        let pass = RenderPassDescriptor::new(&targets);
         gpu.render(&pass, |_| {});
         target
     }

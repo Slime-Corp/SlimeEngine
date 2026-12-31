@@ -1,0 +1,721 @@
+# Corner: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+atm = { id = "ffdaa27e-2bb1-4b4d-9064-447eaebf892e", path = "pieces/atm.glb" }
+bar_stool = { id = "b02fa330-a9a9-44ca-aa88-f98e56ee63a3", path = "pieces/bar_stool.glb" }
+bin_room = { id = "b8be6fd9-825d-4452-8390-a179b2ae813c", path = "pieces/bin_room.glb" }
+calendar = { id = "5881651c-aee2-4562-a258-f6ac4636443b", path = "pieces/calendar.glb" }
+cartons_a = { id = "b6da5ff5-72c0-492f-8f59-632b046c09b5", path = "pieces/cartons_a.glb" }
+cartons_b = { id = "f3521cc1-2ecd-4d40-9a9b-ae4e863d4245", path = "pieces/cartons_b.glb" }
+cartons_c = { id = "2c6b4b7f-3efb-4d1d-bcb4-122ae08dd2c0", path = "pieces/cartons_c.glb" }
+cigarette_wall = { id = "4505368c-9f4e-47ec-bc89-00608ffc9fd1", path = "pieces/cigarette_wall.glb" }
+coffee_station = { id = "647bbe35-6a3d-4ef2-9324-8fdaf7566d93", path = "pieces/coffee_station.glb" }
+computer = { id = "b0f0f166-8694-4706-ba46-c3dd4b90692f", path = "pieces/computer.glb" }
+cooler_shut = { id = "6c69c319-114f-4c8d-a839-d87ef832530f", path = "pieces/cooler_shut.glb" }
+crate = { id = "7f78acc7-5739-466a-841f-341f2b86ccdc", path = "pieces/crate.glb" }
+crate_apples = { id = "db24fd1b-ee2e-4c05-9a1e-15b51fb0d601", path = "pieces/crate_apples.glb" }
+crate_limes = { id = "a693212a-b059-4439-8e1c-73377b4be846", path = "pieces/crate_limes.glb" }
+crate_oranges = { id = "0a385f6e-4696-4b2a-a1c6-98a4c96cec5e", path = "pieces/crate_oranges.glb" }
+door_shop_red = { id = "309643bf-2966-4949-8bee-026db63d3637", path = "door_shop_red.scene" }
+door_steel = { id = "9242c61b-b7fb-4e81-9933-17a8fb6c4561", path = "door_steel.scene" }
+drinks_cooler_one = { id = "a6dd5480-6c9f-41d9-91b6-5aaf64d904d5", path = "pieces/drinks_cooler_one.glb" }
+drinks_cooler_wide = { id = "41ad4a35-0372-4197-81ec-267240be050f", path = "pieces/drinks_cooler_wide.glb" }
+fan = { id = "860f5922-08e3-4ab5-ad0e-0595c2b73838", path = "pieces/fan.glb" }
+gondola_home = { id = "8748ea41-5c72-4243-910d-884611534469", path = "pieces/gondola_home.glb" }
+gondola_short = { id = "27064da3-0c15-4d15-b6de-0f1c32c680bd", path = "pieces/gondola_short.glb" }
+gondola_snacks = { id = "1d278d2a-b625-419a-b27a-f280371d6166", path = "pieces/gondola_snacks.glb" }
+gondola_sweets = { id = "c0fea420-c79a-4f67-b99f-0262e25cd8ae", path = "pieces/gondola_sweets.glb" }
+gondola_tins = { id = "91183b4b-5c02-4924-8376-2cf5358f45a9", path = "pieces/gondola_tins.glb" }
+light_bulb_lit = { id = "50b5fb8a-d49d-4182-86f3-838720909476", path = "pieces/light_bulb_lit.glb" }
+light_bulb_out = { id = "a14931b8-568f-44f5-8a04-b01da983900f", path = "pieces/light_bulb_out.glb" }
+light_tube_lit = { id = "e657e90c-c16b-46da-be93-b9b1fdfdcc4c", path = "pieces/light_tube_lit.glb" }
+light_tube_out = { id = "741e91b7-5ea4-4b13-99c8-f431d48fce47", path = "pieces/light_tube_out.glb" }
+magazine_rack = { id = "a8eda0ba-1a7c-4029-8eaf-a1a0ecfb4a04", path = "pieces/magazine_rack.glb" }
+mat = { id = "b152e0c8-e64f-4e3b-bc07-a2beeeab6b27", path = "pieces/mat.glb" }
+metal_shelf_a = { id = "208c248b-178d-4cb2-80a7-f006a7846abc", path = "pieces/metal_shelf_a.glb" }
+metal_shelf_c = { id = "9f6d72e6-7f44-401d-b9a6-533d3253693b", path = "pieces/metal_shelf_c.glb" }
+metal_shelf_d = { id = "744b4238-97aa-4f44-827b-623f0c5dc5d5", path = "pieces/metal_shelf_d.glb" }
+microwave = { id = "22e00e4b-a1d8-4554-b8f2-77259456a163", path = "pieces/microwave.glb" }
+mop = { id = "b6649ea3-db86-4c08-aa8b-6085a97bf6f8", path = "pieces/mop.glb" }
+office_chair = { id = "60486b09-ebe4-4904-bc2c-922268fdf1df", path = "pieces/office_chair.glb" }
+office_desk_small = { id = "20847282-7d58-40b8-9f24-a5f239572ac8", path = "pieces/office_desk_small.glb" }
+phone_beige = { id = "035889d7-1cc5-4db9-96cc-d4bd8e9fd707", path = "pieces/phone_beige.glb" }
+plastic_chair = { id = "fcf320e7-8d27-44a0-b19f-a1054d2c7b69", path = "pieces/plastic_chair.glb" }
+register = { id = "bdecc746-5c00-4125-921c-3d82567730cc", path = "pieces/register.glb" }
+safe = { id = "19c01970-dbe2-4261-8184-01dbf27962a7", path = "pieces/safe.glb" }
+st_corner = { id = "920f32de-b77f-4623-b877-e9fbcc7e5375", path = "pieces/st_corner.glb" }
+st_corner_ceilings = { id = "66e53edd-d23a-4ee2-87f1-3bc30fb6b200", path = "pieces/st_corner_ceilings.glb" }
+till_counter = { id = "9b07fb7b-374c-47a6-a8fc-dfa0cf87710e", path = "pieces/till_counter.glb" }
+
+[entities.mesh]
+prefab = "st_corner"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = 3.55, z = -0.15 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 4.0, half_z = 0.15, height = 6.45 } }
+
+[entities."body 2".components.Transform]
+translation = { x = -3.85, y = 0.0, z = -7.15 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.15, half_z = 6.85, height = 10.0 } }
+
+[entities."body 3".components.Transform]
+translation = { x = 3.85, y = 0.0, z = -7.15 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.15, half_z = 6.85, height = 10.0 } }
+
+[entities."body 4".components.Transform]
+translation = { x = 0.0, y = 0.0, z = -13.85 }
+
+[entities."body 4".components]
+"open_world::Collider" = { Box = { half_x = 4.0, half_z = 0.15, height = 10.0 } }
+
+[entities."body 5".components.Transform]
+translation = { x = 0.0, y = 9.1, z = -7.0 }
+
+[entities."body 5".components]
+"open_world::Collider" = { Box = { half_x = 4.0, half_z = 6.7, height = 0.2 } }
+
+[entities."body 6".components.Transform]
+translation = { x = -2.14, y = 0.0, z = -0.15 }
+
+[entities."body 6".components]
+"open_world::Collider" = { Box = { half_x = 1.86, half_z = 0.15, height = 0.5 } }
+
+[entities."body 7".components.Transform]
+translation = { x = 2.39, y = 0.0, z = -0.15 }
+
+[entities."body 7".components]
+"open_world::Collider" = { Box = { half_x = 1.61, half_z = 0.15, height = 0.5 } }
+
+[entities."body 8".components.Transform]
+translation = { x = -3.775, y = 0.5, z = -0.15 }
+
+[entities."body 8".components]
+"open_world::Collider" = { Box = { half_x = 0.225, half_z = 0.15, height = 1.92 } }
+
+[entities."body 9".components.Transform]
+translation = { x = -0.39, y = 0.5, z = -0.15 }
+
+[entities."body 9".components]
+"open_world::Collider" = { Box = { half_x = 0.11, half_z = 0.15, height = 1.92 } }
+
+[entities."body 10".components.Transform]
+translation = { x = 0.89, y = 0.5, z = -0.15 }
+
+[entities."body 10".components]
+"open_world::Collider" = { Box = { half_x = 0.11, half_z = 0.15, height = 1.92 } }
+
+[entities."body 11".components.Transform]
+translation = { x = 3.775, y = 0.5, z = -0.15 }
+
+[entities."body 11".components]
+"open_world::Collider" = { Box = { half_x = 0.225, half_z = 0.15, height = 1.92 } }
+
+[entities."body 12".components.Transform]
+translation = { x = -3.775, y = 2.42, z = -0.15 }
+
+[entities."body 12".components]
+"open_world::Collider" = { Box = { half_x = 0.225, half_z = 0.15, height = 0.2 } }
+
+[entities."body 13".components.Transform]
+translation = { x = 0.25, y = 2.42, z = -0.15 }
+
+[entities."body 13".components]
+"open_world::Collider" = { Box = { half_x = 0.75, half_z = 0.15, height = 0.2 } }
+
+[entities."body 14".components.Transform]
+translation = { x = 3.775, y = 2.42, z = -0.15 }
+
+[entities."body 14".components]
+"open_world::Collider" = { Box = { half_x = 0.225, half_z = 0.15, height = 0.2 } }
+
+[entities."body 15".components.Transform]
+translation = { x = 0.0, y = 2.62, z = -0.15 }
+
+[entities."body 15".components]
+"open_world::Collider" = { Box = { half_x = 4.0, half_z = 0.15, height = 0.93 } }
+
+[entities."body 16".components.Transform]
+translation = { x = -2.025, y = 0.5, z = -0.125 }
+
+[entities."body 16".components]
+"open_world::Collider" = { Box = { half_x = 1.525, half_z = 0.075, height = 2.12 } }
+
+[entities."body 17".components.Transform]
+translation = { x = 2.275, y = 0.5, z = -0.125 }
+
+[entities."body 17".components]
+"open_world::Collider" = { Box = { half_x = 1.275, half_z = 0.075, height = 2.12 } }
+
+[entities."body 18".components.Transform]
+translation = { x = -2.1, y = 0.0, z = 0.475 }
+
+[entities."body 18".components]
+"open_world::Collider" = { Box = { half_x = 1.45, half_z = 0.475, height = 0.8 } }
+
+[entities."body 19".components.Transform]
+translation = { x = 2.6, y = 0.0, z = 0.425 }
+
+[entities."body 19".components]
+"open_world::Collider" = { Box = { half_x = 0.6, half_z = 0.425, height = 1.25 } }
+
+[entities."body 20".components.Transform]
+translation = { x = -0.55, y = 0.0, z = -10.26 }
+
+[entities."body 20".components]
+"open_world::Collider" = { Box = { half_x = 3.15, half_z = 0.06, height = 2.11 } }
+
+[entities."body 21".components.Transform]
+translation = { x = 3.65, y = 0.0, z = -10.26 }
+
+[entities."body 21".components]
+"open_world::Collider" = { Box = { half_x = 0.05, half_z = 0.06, height = 2.11 } }
+
+[entities."body 22".components.Transform]
+translation = { x = 0.0, y = 2.11, z = -10.26 }
+
+[entities."body 22".components]
+"open_world::Collider" = { Box = { half_x = 3.7, half_z = 0.06, height = 0.89 } }
+
+[entities."body 23".components.Transform]
+translation = { x = 3.475, y = 0.0, z = -3.2 }
+
+[entities."body 23".components]
+"open_world::Collider" = { Box = { half_x = 0.225, half_z = 1.1, height = 1.0 } }
+
+[entities."door shop red 1"]
+prefab = "door_shop_red"
+
+[entities."door shop red 1".changed.".".Transform]
+translation = { x = 0.25, y = 0.02, z = -0.15 }
+
+[entities."door shop red 1".changed.hinge."open_world::Door"]
+open = true
+turned = 1.43117
+swing = 1.43117
+
+[entities."door steel 1"]
+prefab = "door_steel"
+
+[entities."door steel 1".changed.".".Transform]
+translation = { x = 3.1, y = 0.02, z = -10.26 }
+
+[entities."gondola tins 1"]
+prefab = "gondola_tins"
+
+[entities."gondola tins 1".changed.".".Transform]
+translation = { x = -3.32, y = 0.0, z = -2.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola tins 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola snacks 1"]
+prefab = "gondola_snacks"
+
+[entities."gondola snacks 1".changed.".".Transform]
+translation = { x = -1.1, y = 0.0, z = -3.0 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola snacks 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola home 1"]
+prefab = "gondola_home"
+
+[entities."gondola home 1".changed.".".Transform]
+translation = { x = -3.32, y = 0.0, z = -4.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola home 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola sweets 1"]
+prefab = "gondola_sweets"
+
+[entities."gondola sweets 1".changed.".".Transform]
+translation = { x = -1.1, y = 0.0, z = -4.9 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola sweets 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola snacks 2"]
+prefab = "gondola_snacks"
+
+[entities."gondola snacks 2".changed.".".Transform]
+translation = { x = -3.32, y = 0.0, z = -6.4 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola snacks 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola tins 2"]
+prefab = "gondola_tins"
+
+[entities."gondola tins 2".changed.".".Transform]
+translation = { x = -1.1, y = 0.0, z = -6.8 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola tins 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola sweets 2"]
+prefab = "gondola_sweets"
+
+[entities."gondola sweets 2".changed.".".Transform]
+translation = { x = 1.1, y = 0.0, z = -6.6 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola sweets 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.9, half_z = 0.36, height = 1.45 } }
+
+[entities."gondola short 1"]
+prefab = "gondola_short"
+
+[entities."gondola short 1".changed.".".Transform]
+translation = { x = 1.1, y = 0.0, z = -8.15 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."gondola short 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.6, half_z = 0.36, height = 1.3 } }
+
+[entities."till counter 1"]
+prefab = "till_counter"
+
+[entities."till counter 1".changed.".".Transform]
+translation = { x = 2.2, y = 0.0, z = -3.2 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."till counter 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.1, half_z = 0.32, height = 1.0 } }
+
+[entities."register 1"]
+prefab = "register"
+
+[entities."register 1".changed.".".Transform]
+translation = { x = 2.25, y = 1.0, z = -2.6 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cigarette wall 1"]
+prefab = "cigarette_wall"
+
+[entities."cigarette wall 1".changed.".".Transform]
+translation = { x = 3.6, y = 1.15, z = -3.2 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."bar stool 1"]
+prefab = "bar_stool"
+
+[entities."bar stool 1".changed.".".Transform]
+translation = { x = 2.85, y = 0.0, z = -3.3 }
+
+[entities."bar stool 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.18, half_z = 0.18, height = 0.75 } }
+
+[entities."phone beige 1"]
+prefab = "phone_beige"
+
+[entities."phone beige 1".changed.".".Transform]
+translation = { x = 3.45, y = 1.0, z = -4.1 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."atm 1"]
+prefab = "atm"
+
+[entities."atm 1".changed.".".Transform]
+translation = { x = 3.35, y = 0.0, z = -1.15 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."atm 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.24, half_z = 0.28, height = 1.4 } }
+
+[entities."magazine rack 1"]
+prefab = "magazine_rack"
+
+[entities."magazine rack 1".changed.".".Transform]
+translation = { x = 1.9, y = 0.0, z = -0.75 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."magazine rack 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.15, height = 1.5 } }
+
+[entities."crate limes 1"]
+prefab = "crate_limes"
+
+[entities."crate limes 1".changed.".".Transform]
+translation = { x = -3.2, y = 0.5, z = -0.68 }
+
+[entities."crate limes 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."crate apples 1"]
+prefab = "crate_apples"
+
+[entities."crate apples 1".changed.".".Transform]
+translation = { x = -0.85, y = 0.5, z = -0.68 }
+
+[entities."crate apples 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."drinks cooler wide 1"]
+prefab = "drinks_cooler_wide"
+
+[entities."drinks cooler wide 1".changed.".".Transform]
+translation = { x = -2.55, y = 0.0, z = -9.82 }
+
+[entities."drinks cooler wide 1".added."."]
+"open_world::Collider" = { Box = { half_x = 1.08, half_z = 0.36, height = 2.05 } }
+
+[entities."drinks cooler wide 2"]
+prefab = "drinks_cooler_wide"
+
+[entities."drinks cooler wide 2".changed.".".Transform]
+translation = { x = -0.35, y = 0.0, z = -9.82 }
+
+[entities."drinks cooler wide 2".added."."]
+"open_world::Collider" = { Box = { half_x = 1.08, half_z = 0.36, height = 2.05 } }
+
+[entities."drinks cooler one 1"]
+prefab = "drinks_cooler_one"
+
+[entities."drinks cooler one 1".changed.".".Transform]
+translation = { x = 1.12, y = 0.0, z = -9.82 }
+
+[entities."drinks cooler one 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.36, half_z = 0.36, height = 2.05 } }
+
+[entities."coffee station 1"]
+prefab = "coffee_station"
+
+[entities."coffee station 1".changed.".".Transform]
+translation = { x = 3.37, y = 0.0, z = -6.3 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."coffee station 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.75, half_z = 0.3, height = 0.9 } }
+
+[entities."metal shelf d 1"]
+prefab = "metal_shelf_d"
+
+[entities."metal shelf d 1".changed.".".Transform]
+translation = { x = 3.46, y = 0.0, z = -8.2 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."metal shelf d 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.21, height = 1.9 } }
+
+[entities."bin room 1"]
+prefab = "bin_room"
+
+[entities."bin room 1".changed.".".Transform]
+translation = { x = 3.4, y = 0.0, z = -5.2 }
+
+[entities."bin room 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 0.6 } }
+
+[entities."crate oranges 1"]
+prefab = "crate_oranges"
+
+[entities."crate oranges 1".changed.".".Transform]
+translation = { x = -2.2, y = 0.0, z = -1.6 }
+rotation = { x = 0.0, y = 0.1736482, z = 0.0, w = 0.9848078 }
+
+[entities."crate oranges 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."cartons c 1"]
+prefab = "cartons_c"
+
+[entities."cartons c 1".changed.".".Transform]
+translation = { x = -2.3, y = 0.0, z = -8.5 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cartons c 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.4, half_z = 0.3, height = 0.75 } }
+
+[entities."mat 1"]
+prefab = "mat"
+
+[entities."mat 1".changed.".".Transform]
+translation = { x = 0.25, y = 0.02, z = -1.1 }
+
+[entities."cooler shut 1"]
+prefab = "cooler_shut"
+
+[entities."cooler shut 1".changed.".".Transform]
+translation = { x = 1.3, y = 0.0, z = -5.2 }
+rotation = { x = 0.0, y = 0.6427876, z = 0.0, w = 0.7660444 }
+
+[entities."cooler shut 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.18, height = 0.4 } }
+
+[entities."fan 1"]
+prefab = "fan"
+
+[entities."fan 1".changed.".".Transform]
+translation = { x = -1.0, y = 3.0, z = -5.4 }
+
+[entities."light tube lit 1"]
+prefab = "light_tube_lit"
+
+[entities."light tube lit 1".changed.".".Transform]
+translation = { x = -0.8, y = 3.0, z = -3.0 }
+
+[entities."light tube lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light tube out 1"]
+prefab = "light_tube_out"
+
+[entities."light tube out 1".changed.".".Transform]
+translation = { x = -0.8, y = 3.0, z = -3.0 }
+
+[entities."light tube out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."light tube lit 2"]
+prefab = "light_tube_lit"
+
+[entities."light tube lit 2".changed.".".Transform]
+translation = { x = -0.8, y = 3.0, z = -7.4 }
+
+[entities."light tube lit 2".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light tube out 2"]
+prefab = "light_tube_out"
+
+[entities."light tube out 2".changed.".".Transform]
+translation = { x = -0.8, y = 3.0, z = -7.4 }
+
+[entities."light tube out 2".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."metal shelf a 1"]
+prefab = "metal_shelf_a"
+
+[entities."metal shelf a 1".changed.".".Transform]
+translation = { x = -3.1, y = 0.0, z = -13.46 }
+
+[entities."metal shelf a 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.21, height = 1.9 } }
+
+[entities."metal shelf d 2"]
+prefab = "metal_shelf_d"
+
+[entities."metal shelf d 2".changed.".".Transform]
+translation = { x = -2.0, y = 0.0, z = -13.46 }
+
+[entities."metal shelf d 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.21, height = 1.9 } }
+
+[entities."metal shelf c 1"]
+prefab = "metal_shelf_c"
+
+[entities."metal shelf c 1".changed.".".Transform]
+translation = { x = -0.9, y = 0.0, z = -13.46 }
+
+[entities."metal shelf c 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.5, half_z = 0.21, height = 1.9 } }
+
+[entities."cartons a 1"]
+prefab = "cartons_a"
+
+[entities."cartons a 1".changed.".".Transform]
+translation = { x = -3.1, y = 0.0, z = -11.2 }
+rotation = { x = 0.0, y = 0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."cartons a 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.4, half_z = 0.3, height = 0.75 } }
+
+[entities."cartons b 1"]
+prefab = "cartons_b"
+
+[entities."cartons b 1".changed.".".Transform]
+translation = { x = -2.0, y = 0.0, z = -11.0 }
+rotation = { x = 0.0, y = 0.0436194, z = 0.0, w = 0.9990482 }
+
+[entities."cartons b 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.4, half_z = 0.3, height = 0.75 } }
+
+[entities."office desk small 1"]
+prefab = "office_desk_small"
+
+[entities."office desk small 1".changed.".".Transform]
+translation = { x = 0.6, y = 0.0, z = -13.3 }
+
+[entities."office desk small 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.575, half_z = 0.35, height = 0.75 } }
+
+[entities."computer 1"]
+prefab = "computer"
+
+[entities."computer 1".changed.".".Transform]
+translation = { x = 0.45, y = 0.75, z = -13.3 }
+
+[entities."office chair 1"]
+prefab = "office_chair"
+
+[entities."office chair 1".changed.".".Transform]
+translation = { x = 0.6, y = 0.0, z = -12.4 }
+rotation = { x = 0.0, y = 0.9961947, z = 0.0, w = 0.0871557 }
+
+[entities."office chair 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 0.5 } }
+
+[entities."safe 1"]
+prefab = "safe"
+
+[entities."safe 1".changed.".".Transform]
+translation = { x = 1.6, y = 0.0, z = -13.35 }
+
+[entities."safe 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.3, half_z = 0.3, height = 0.85 } }
+
+[entities."calendar 1"]
+prefab = "calendar"
+
+[entities."calendar 1".changed.".".Transform]
+translation = { x = 0.9, y = 1.5, z = -13.69 }
+
+[entities."mop 1"]
+prefab = "mop"
+
+[entities."mop 1".changed.".".Transform]
+translation = { x = 3.35, y = 0.0, z = -12.6 }
+rotation = { x = 0.0, y = -0.7071068, z = 0.0, w = 0.7071068 }
+
+[entities."mop 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.18, half_z = 0.25, height = 0.6 } }
+
+[entities."plastic chair 1"]
+prefab = "plastic_chair"
+
+[entities."plastic chair 1".changed.".".Transform]
+translation = { x = -0.6, y = 0.0, z = -10.75 }
+rotation = { x = 0.0, y = 1.0000000, z = 0.0, w = 0.0000000 }
+
+[entities."plastic chair 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.22, half_z = 0.22, height = 0.45 } }
+
+[entities."microwave 1"]
+prefab = "microwave"
+
+[entities."microwave 1".changed.".".Transform]
+translation = { x = 1.6, y = 0.87, z = -13.4 }
+
+[entities."light bulb lit 1"]
+prefab = "light_bulb_lit"
+
+[entities."light bulb lit 1".changed.".".Transform]
+translation = { x = -0.3, y = 3.0, z = -12.0 }
+
+[entities."light bulb lit 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light bulb out 1"]
+prefab = "light_bulb_out"
+
+[entities."light bulb out 1".changed.".".Transform]
+translation = { x = -0.3, y = 3.0, z = -12.0 }
+
+[entities."light bulb out 1".added."."]
+"open_world::ShownWhen" = "LampsOff"
+
+[entities."crate 1"]
+prefab = "crate"
+
+[entities."crate 1".changed.".".Transform]
+translation = { x = 2.6, y = 0.0, z = -13.4 }
+
+[entities."crate 1".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."crate 2"]
+prefab = "crate"
+
+[entities."crate 2".changed.".".Transform]
+translation = { x = 2.6, y = 0.31, z = -13.4 }
+rotation = { x = 0.0, y = 0.0436194, z = 0.0, w = 0.9990482 }
+
+[entities."crate 2".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."crate 3"]
+prefab = "crate"
+
+[entities."crate 3".changed.".".Transform]
+translation = { x = 2.6, y = 0.62, z = -13.4 }
+rotation = { x = 0.0, y = 0.0871557, z = 0.0, w = 0.9961947 }
+
+[entities."crate 3".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."crate 4"]
+prefab = "crate"
+
+[entities."crate 4".changed.".".Transform]
+translation = { x = 2.6, y = 0.93, z = -13.4 }
+rotation = { x = 0.0, y = 0.1305262, z = 0.0, w = 0.9914449 }
+
+[entities."crate 4".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 0.18, height = 0.3 } }
+
+[entities."corner ceilings 1"]
+prefab = "st_corner_ceilings"
+
+[entities."corner ceilings 1".added."."]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 1".components.Transform]
+translation = { x = -0.8, y = 2.88, z = -3.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 1".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 1".components.Light.Spot]
+color = { r = 0.93, g = 0.98, b = 0.88, a = 1.0 }
+intensity = 50.6
+range = 7.5
+inner_cone_angle = 1.25
+outer_cone_angle = 1.55
+casts_shadows = false
+
+[entities."light 2".components.Transform]
+translation = { x = -0.8, y = 2.88, z = -7.4 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 2".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 2".components.Light.Spot]
+color = { r = 0.93, g = 0.98, b = 0.88, a = 1.0 }
+intensity = 50.6
+range = 7.5
+inner_cone_angle = 1.25
+outer_cone_angle = 1.55
+casts_shadows = false
+
+[entities."light 3".components.Transform]
+translation = { x = -0.3, y = 2.88, z = -12.0 }
+rotation = { x = -0.7071068, y = 0.0000000, z = 0.0000000, w = 0.7071068 }
+
+[entities."light 3".components]
+"open_world::ShownWhen" = "LampsOn"
+
+[entities."light 3".components.Light.Spot]
+color = { r = 1.0, g = 0.85, b = 0.6, a = 1.0 }
+intensity = 29.9
+range = 6.0
+inner_cone_angle = 1.25
+outer_cone_angle = 1.55
+casts_shadows = false

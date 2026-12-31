@@ -69,7 +69,7 @@ design or a change of direction. What each system must reach is on [another page
 
 - **Art comes first from libraries under CC0,** as Poly Haven or Kenney, and from scans that the owner takes. What cannot be found
   is commissioned, first for the 2D game sold and one stylised scene of reference; the first test game's is
-  [made in Blender](test-game-open-world.md#its-art) (owner, 2026-12-30). Captured faces are those of volunteers who consented in writing.
+  [made in Blender](test-game-open-world-art.md) (owner, 2026-12-30). Captured faces are those of volunteers who consented in writing.
   ([ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md))
 - **The engine is neutral on how a game authors its source assets (owner, 2026-12-30; amends
   [ADR-0219](../../adr/0219-test-games-in-place-of-hunna-wood.md)):** models in the engine or its official tools keep

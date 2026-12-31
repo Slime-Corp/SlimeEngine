@@ -20,7 +20,7 @@ mod reference_image;
 #[path = "../common/triangle.rs"]
 mod triangle;
 
-use slime_gfx::{Gpu, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, Gpu, RenderPassDescriptor, TextureFormat};
 
 use triangle::{BACKGROUND, Triangle};
 
@@ -48,13 +48,8 @@ fn check_triangle(format: TextureFormat, name: &str) {
         .expect("the GPU has memory for it");
     let triangle =
         Triangle::new(&gpu, target.format()).expect("the triangle's GPU objects are valid");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(BACKGROUND),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, BACKGROUND)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| triangle.draw(pass));
     let image = gpu
         .read_render_target(&target)

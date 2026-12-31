@@ -1,0 +1,21 @@
+# Lawyer: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_lawyer = { id = "0d9005e0-7e1c-4155-a96a-dbbf793a0e31", path = "pieces/st_lawyer.glb" }
+
+[entities.mesh]
+prefab = "st_lawyer"
+
+[entities."body 1".components.Transform]
+translation = { x = -2.4, y = 0.0, z = -0.3 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 5.0 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 2.4, y = 0.0, z = -0.3 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.2, half_z = 0.2, height = 5.0 } }

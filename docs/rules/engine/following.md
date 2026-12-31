@@ -45,8 +45,8 @@ CI, the editor, `slime-app` or `slime-platform`. How the engine drives uwui, as 
 ### The port
 
 - **One port, after Pluto.** Pluto, the owner's client for driving agents, first runs on uwui on the desktop, on Android phones and on the
-  web, which ends [uwui's Stage 5b](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md). The engine then
-  [leaves wgpu](gpu-layer.md), and is ported just after. One port for each of the stages before would port the editor onto an API that
+  web, which ends [uwui's Stage 5b](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/stages.md). The engine,
+  which has [left wgpu](gpu-backends.md) by then, is ported just after. One port for each of the stages before would port the editor onto an API that
   Pluto is still to change.
 - **It takes the editor, the games and the examples** to uwui as it is then, with the versions of accesskit and rmcp that uwui uses, and
   ends when the editor runs whole on it. [What waits for it](stages.md) is listed with the engine's stages.

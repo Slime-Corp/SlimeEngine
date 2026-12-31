@@ -1,0 +1,15 @@
+# Cash club: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+cash_club = { id = "054c1b2a-625e-4fa4-ad74-c0cc0106b8ca", path = "pieces/cash_club.glb" }
+
+[entities.mesh]
+prefab = "cash_club"
+
+[entities."body 1".components.Transform]
+translation = { x = 0.0, y = 0.0, z = 0.235 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.28, half_z = 0.235, height = 1.6 } }

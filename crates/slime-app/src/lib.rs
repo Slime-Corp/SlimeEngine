@@ -32,9 +32,7 @@ pub use app::run_editor;
 pub use app::{AppConfig, run};
 pub use context::Context;
 pub use controls::{Button, Controls};
-pub use diagnostics::{
-    DEFAULT_LOG_FILTER, LOG_ENV_VAR, error_chain, init_diagnostics, since_start,
-};
+pub use diagnostics::{DEFAULT_LOG_FILTER, LOG_ENV_VAR, init_diagnostics, since_start};
 pub use drawing::{InterfaceImage, InterfaceRenderer};
 #[cfg(feature = "development")]
 pub use editing::Editing;
@@ -49,7 +47,7 @@ pub use {uwui, uwui_render};
 pub use slime_sim::{
     Action, AppError, Arrival, Arrivals, Control, Ending, GameCommand, Host, HostConfig, Input,
     InputChange, InputQueue, MAX_ARRIVALS, MAX_COMMANDS, QueueFull, Refused, RunCommand,
-    Simulation, SimulationContext, StepContext, Stopper, Waker, time,
+    Simulation, SimulationContext, StepContext, Stopper, Waker, error_chain, time,
 };
 pub use trace::TRACE_ENV_VAR;
 

@@ -82,12 +82,12 @@ input method sees one character; the same character typed, pasted or given by an
 - A widget whose state changed is measured again, though its size may not depend on it.
 - On an element that moves alone, the walks over the tree and the unchanged part of the list, sent again, are most of
   the frame: what to save first, later
-  ([figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#an-indicator-that-moves)).
+  ([figures](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#an-indicator-that-moves)).
 - **Each way of drawing of [ADR-0400](0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md) gives three
   things more:** a group turned about its middle, a group cut by a shape, and glyphs that say whose fonts they are of.
 - In a list of 100,000 rows, choosing all takes under 1 ms; from the first to the last, Shift and End, 25 to 29 ms,
   some seven images at 240 Hz late on one gesture
-  ([figures](https://github.com/Slime-Corp/uwui/blob/main/docs/measurements.md#a-feed-of-100000-rows-of-uneven-heights)).
+  ([figures](https://github.com/Slime-Corp/uwui/blob/6b912a0f122f370edf2d955a98c3df08d888d647/docs/measurements.md#a-feed-of-100000-rows-of-uneven-heights)).
   Ranges beside the keys would save it: uwui's own type, so without a break.
 - *Limits of the prototype,* for uwui's stages to take up: a thin line between two slanted boxes that touch; a group
   within a group cut by the straight box around the outer shape; one palette of commands for a `Ui`; screen readers

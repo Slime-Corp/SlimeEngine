@@ -7,9 +7,10 @@ use std::time::Duration;
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, GfxError, Gpu, Readback, RenderPassDescriptor,
+    ColorTarget, CullMode, FragmentState, GfxError, Gpu, Readback, RenderPassDescriptor,
     RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 /// A triangle over the target, each pixel writing its column and its row plus 1000.
 const SHADER: &str = "
@@ -35,7 +36,7 @@ fn numbered(gpu: &Gpu) -> RenderTarget {
         .create_render_target("numbers", 4, 2, TextureFormat::Rg32Uint)
         .expect("the GPU has memory for it");
     let shader = gpu
-        .create_shader_module("numbers", SHADER)
+        .create_shader_module("numbers", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -55,13 +56,7 @@ fn numbered(gpu: &Gpu) -> RenderTarget {
         })
         .expect("the pipeline is valid");
     gpu.render(
-        &RenderPassDescriptor {
-            target: &target,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        },
+        &RenderPassDescriptor::new(&[ColorTarget::cleared(&target, LinearColor::BLACK)]),
         |pass| {
             pass.set_pipeline(&pipeline);
             pass.draw(0..3);
@@ -80,13 +75,7 @@ fn read_after_frames(gpu: &Gpu, readback: &Readback) -> Result<Vec<u8>, GfxError
             return read;
         }
         gpu.render(
-            &RenderPassDescriptor {
-                target: &other,
-                clear: Some(LinearColor::BLACK),
-                depth: None,
-                timer: None,
-                resolve: None,
-            },
+            &RenderPassDescriptor::new(&[ColorTarget::cleared(&other, LinearColor::BLACK)]),
             |_| {},
         );
         std::thread::sleep(Duration::from_millis(1));

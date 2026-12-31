@@ -1,0 +1,14 @@
+[package]
+name = "slime-shader"
+description = "SlimeEngine's compiled shaders: the package that holds a shader's code and what it asks of a pipeline."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true

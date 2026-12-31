@@ -5,9 +5,10 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, GfxError, Gpu, Image, LossKind, RenderPassDescriptor,
+    ColorTarget, CullMode, FragmentState, GfxError, Gpu, Image, LossKind, RenderPassDescriptor,
     RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 /// A triangle over the left half of the target and its middle, in orange.
 const SHADER: &str = "
@@ -38,7 +39,7 @@ fn target(gpu: &Gpu) -> RenderTarget {
 /// The triangle drawn by `gpu` into `target`, read back: every object created with `gpu`.
 fn draw(gpu: &Gpu, target: &RenderTarget) -> Image {
     let shader = gpu
-        .create_shader_module("triangle", SHADER)
+        .create_shader_module("triangle", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -57,13 +58,8 @@ fn draw(gpu: &Gpu, target: &RenderTarget) -> Image {
             multisampled: false,
         })
         .expect("the pipeline is valid");
-    let pass = RenderPassDescriptor {
-        target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.draw(0..3);

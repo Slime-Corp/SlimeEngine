@@ -43,7 +43,7 @@ mod linux {
         Named, Outcome, Pending, Reply, Request, TOKEN_ENV_VAR, Token,
     };
     use slime_color::LinearColor;
-    use slime_gfx::{RenderPassDescriptor, RenderTarget};
+    use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget};
     use slime_platform::{KeyCode, WindowConfig};
     use slime_world::World;
     use uwui::host::TargetId;
@@ -199,14 +199,8 @@ mod linux {
         fn render(&mut self, ctx: &mut Context, target: &RenderTarget) {
             let frame = ctx.time().real().index();
             let gpu = ctx.gpu().expect("a windowed run");
-            let pass = RenderPassDescriptor {
-                target,
-                clear: Some(LinearColor::BLACK),
-                depth: None,
-                timer: None,
-                resolve: None,
-            };
-            gpu.render(&pass, |_| {});
+            let targets = [ColorTarget::cleared(target, LinearColor::BLACK)];
+            gpu.render(&RenderPassDescriptor::new(&targets), |_| {});
             self.prompted += u32::from(self.prompt().0);
             println!("render {frame}");
             if self.scenario == "surface-lost" && self.held > 0 && !self.surface_lost {

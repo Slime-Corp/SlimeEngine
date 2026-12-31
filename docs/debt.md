@@ -206,10 +206,16 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
   Followed at [M6c.7](plan/m6c.7.md).
-- **A pipeline that does not fit its pass, or a target sampled by the pass that draws into it, panics only when the commands of its submission are finished** inside `Gpu::submit` (or `Gpu::render`, `Gpu::render_depth`).
-  wgpu's message names the pass, not the faulty call (ADR-0033, ADR-0041).
-  For the renderer's frame, the render graph refuses a pass that samples what it draws into before wgpu sees it.
-  Followed at [M7.6](plan/m7.6.md), part 8.
+- **What `slime-gfx`'s checks of a pipeline, a pass and a draw cost** was not measured, nor the time of the shadows by the engine's own Vulkan beside wgpu's: the owner's PC overheats.
+  The second is told by one command, `the_time_of_the_shadows_of_the_sun` in `crates/slime-render/src/own_backend.rs`.
+  Followed at [N10](plan/n.md#the-steps), or as soon as the PC allows.
+- **What lavapipe does not show of the engine's own Vulkan:** it keeps an image's texels whatever layout a barrier names, and reads zeros beyond a buffer without being asked to; and no test sees the barrier before the processor reads a copy missing.
+  Followed at [N10](plan/n.md#the-steps), which judges on cards.
+- **Most shaders compiled ahead were never drawn with** ([their rules](rules/engine/shaders.md)): the engine's own Vulkan draws the shadows from their SPIR-V, bit for bit as wgpu does from WGSL, on lavapipe and on an RX 9070 XT.
+  Khronos's validator and DXC alone judged the others, and the DXIL.
+  Followed at [N7](plan/n.md#the-steps) for Vulkan, and at N11 for Direct3D 12.
+- **On wgpu, nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional. The engine's own Vulkan asks for it as the device opens.
+  Followed at [N10](plan/n.md#the-steps), when wgpu leaves Linux.
 - **On X11, losing the connection to the X server ends the process** with exit status 1, inside the X11 library (Xlib).
   `EventHandler::exiting`, the `stop` methods and the return of `run` do not happen, although ADR-0010 promises them once the `start` methods have run.
   winit installs no IO error handler; installing one (`XSetIOErrorExitHandler`, libX11 1.7 or later) would need a new direct dependency such as `x11-dl`.
@@ -294,6 +300,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   On 2026-10-22, `a_view_whose_new_size_does_not_fit_keeps_no_targets` failed twice locally and once in CI, run at the window's lower end; it now runs alone in its binary, `slime-render`'s `tests/oversize.rs`.
   On 2026-12-25, beside other sessions that built, it failed 5 times in 26, on `main` as on a branch, the memory available moving by gigabytes while it ran.
   Each of its probes makes a renderer: about 15 s on lavapipe, a minute or more on WARP.
+  On 2026-12-31, the two of `slime-gfx`'s `gpu::tests` failed in some runs on a machine short of memory: at the least budget, wgpu-hal 30.0.2 panics as it drops a device that it could not finish opening. That goes with wgpu, at N10.
   Followed at [M7.6](plan/m7.6.md), part 2.
 - **A picking draws all that its view sees, and picking by the CPU ignores masks** ([ADR-0130](adr/0130-picking.md)).
   A picking's pass draws every instance that the view's scene pass draws, not only those of its area, in the frame that it is drawn.
@@ -357,7 +364,7 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **Three AMD GPUs and two CPU drivers have run the engine.**
   The image tests' tolerances (ADR-0030), the measurements up to 2026-12-14 and the samples' looks come from an RX 6900 XT (RADV on Linux, AMD's driver on Windows), lavapipe and WARP; the owner's machine is an RX 9070 XT since 2026-12-18, beside a Ryzen 7 7800X3D's own.
   NVIDIA's and Intel's GPUs are untried, and stay so for now, the owner having no other machine (ADR-0097).
-  A GPU rented in the cloud, a Steam Deck, or contributors would end it.
+  The Steam Deck is measured at [N10](plan/n.md#the-steps); the owner rents no GPU for that work (2026-12-31), so contributors would end the rest.
   The ratios that scale the hardware tiers' budgets to the RX 6900 XT are estimates from public benchmarks until the tiers' machines are measured ([ADR-0114](adr/0114-hardware-tiers-and-the-gpus-limits.md)).
   The owner's GPU also draws the owner's desktop, whose work moves its figures ([`benches/README.md`](../benches/README.md#reading-the-figures)).
 - **The scenes' passes take an RX 9070 XT 1.4 to 2.7 times what they took the RX 6900 XT, multisampling most of it** ([its measure](measurements.md#calibration-rx-9070-xt-and-ryzen-7-7800x3d), [ADR-0060](adr/0060-resolving-the-samples-weighed-by-their-brightness.md)).
@@ -496,13 +503,10 @@ names again first, since one of them may have settled it. Once answered, it goes
   The rules take the scenes, and the presentation the rest, each by its own watch: changing them together asks the rules to wait for the renderer, which a run without a window does not have.
   It shows for a few frames, while a developer edits.
   Not followed yet.
-- **The dev overlay's panels of the views and of the world are put together twice,** in *Hunna Wood* and in the example `world`.
-  A game that copies the first is the third.
-  Followed at [M7.4](plan/m7.4.md), which writes that game.
-- **The tests that edit every leaf of every component are written twice** (ADR-0085): once in `slime-world` for its components, once in *Hunna Wood* for the game's.
-  They are about fifty lines that choose another value for a leaf.
-  One copy would need a test-support crate, or a feature of `slime-world` that only tests enable; neither is worth it yet.
-  Followed at [M7.4](plan/m7.4.md).
+- **The open world's one line of text wears the tools' look** (`games/open-world/src/line.rs`): its build for shipping holds `slime-look` and its fonts, which a game's should not.
+  Followed at [M7.13](plan/m7.13.md), which draws the game's own interface.
+- ***Hunna Wood* keeps its own copy of two things now written once:** the dev overlay's panels (`slime_devui::WithPanels`), and the test that edits every leaf of every component (`slime_world::testing`).
+  It leaves the repository at [M7.4](plan/m7.4.md), part c, with both.
 - **Rough metals reflect the sky with multiple scattering compensated, the lights without** (ADR-0039, as the Khronos glTF Sample Viewer).
   A white metal of roughness 1 reflects all of a uniform sky.
   Its lights keep glTF's single-scattering BRDF, under which it would reflect 31 % of that sky.
@@ -518,11 +522,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   The owner chose sixteen on 2026-10-28.
   Other GPUs are not measured; Direct3D 12 waits for a [check by hand](checks-by-hand.md) on a Windows PC with a graphics card.
   A stall that came back would show as spikes in `render.instances.10k`'s 90th percentile.
-- **The render graph trusts what a pass says it samples from imported targets** (ADR-0041).
-  The groups that sample transient targets are built from the declarations, but the scene pass's group holding the shadow atlases is built by the renderer.
-  A pass that binds an imported target must declare it, or the graph orders it without knowing.
-  The views after a frame's first read the spot lights' atlas, which the first drew, without declaring it: they rely on the order of the submissions, one view after the other ([ADR-0126](adr/0126-views-apart-from-the-renderer.md)).
-  Followed at [M7.6](plan/m7.6.md), part 8.
 - **An orthographic camera's shadows reach the sun's shadow distance from its eye** ([ADR-0126](adr/0126-views-apart-from-the-renderer.md)).
   A map drawn from higher above the ground than that distance shows none.
   Its four cascades are nearly as large, the image's width and height setting them more than their depths (`slime_render::Projection`).
@@ -909,6 +908,27 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 
+## The first test game's street
+
+What the street of [`games/open-world`](../games/open-world/README.md) costs and lacks, since M7.4a. Its figures were read on a machine that built other work at the same time.
+
+- **By night, it takes about 21 ms of the RX 9070 XT at 3840 × 2160, about 9 by day** (the wood and the town around it counted, 2026-12-30), where 240 images a second leave 4. Its lamps are near one another, so that each pixel is lit by most of the sixteen lights drawn; the vertices
+  of what is far are all drawn. Followed at [M7.4b](plan/m7.4.md), which sets the place's budgets, then at Stage 9a.
+- **It is past four of the five budgets of *Hunna Wood*'s zone** ([the bar](quality-bar.md)): 9.1 million triangles for 1, 2,560 pieces placed for 800, 57 spot lights for 6, and 656 MiB cooked for 320; its textures, 146 MiB, are within. Every triangle has corners
+  of its own, as it is flat, and no piece has a lighter version for far away. Followed at M7.4b.
+- **Of its 66 lamps, sixteen light at once,** the nearest: one that comes among them, or leaves, shows as one walks. Followed at Stage 9a, whose method takes many lights.
+- **Fine things shimmer as one walks:** leaves, wires, lines on the ground seen at a slant. Nothing smooths what moves from an image to the next, and textures are read without anisotropic filtering. Followed at Stage 9a.
+- **Three things stand in for light that the engine does not carry yet:** the ceilings glow a little; metals are half metal at most, as they would reflect a sky that is not there; and a bare lamp is one or more spots, as its light would cross walls. They leave at Stage 9a.
+- **The wood behind the filling station is all but black at night:** the moon alone lights it, as the sixteen lights drawn are the street's. Followed at Stage 9a.
+- **The things of the place are named by their count** (`door in 3`, in `scene_files.py`), and a save finds them by these names: once one is added before others, a run saved earlier gives each its neighbour's state, a door open for another. Nothing worse, as what
+  moves the story, the fuse and the panel, is one of its kind, and the side to which a door opens is the place's, not the save's. Followed at M7.4b, which places by hand.
+- **A run saved where the place is changed since may hold its person:** they are pushed out of a new wall, but not from between several (`person.rs`). Seen from 12 places of the club, filled in M7.4a before anyone had the game; any later change of
+  the place can do the same. The nearest place with room, found as the run is resumed, would settle it. Followed at M7.4b.
+- **Twelve black slats hang in the street before the club**, nine metres from the sign that they belong to (`club_bulbs`, in `street.py`). They leave when its pieces are next published, as a piece built again must match the release that the game fetches. Followed at M7.4c.
+- **The ground ends behind the buildings at a limit that stops the person and that nothing shows** (`Bounds`). A fence or a bank would say why. Followed at M7.4c.
+- **The scripts that make it are long and terse** (`games/open-world/place`, 19,000 lines): a piece is a run of measures under short names. Only its pieces' looks were judged. No check runs them: a piece built again is judged by eye.
+- **The editor draws the place's day, night, lamps on and lamps off at once,** as it does not know what `ShownWhen` hides; it says so by two suns. It also opens on all that is drawn, the town beyond too, where the street is a speck. Followed at [M6c.7](plan/m6c.7.md).
+
 ## Left by the review of the architecture before M6d.10
 
 A review of 2026-11-16 read the code against what contributors, a change and a failure ask of it; it built and ran nothing, and its counts come from searches.
@@ -922,10 +942,6 @@ How the engine follows uwui is [ADR-0276](adr/0276-the-engine-follows-uwui-by-on
   [ADR-0208](adr/0208-the-engines-promises-and-systems.md) promises a simulation that runs in parallel and replays bit for bit, its randomness seeded by the engine.
   Each system written before these rules is one more to change; meanwhile a simulation reads no clock and no randomness of the system ([ADR-0345](adr/0345-the-engines-runtime-beside-uwuis-stages-its-design-and-a-trial-first.md)).
   Decided by [ADR-0365](adr/0365-systems-in-the-order-written-each-loop-on-every-core.md) and [ADR-0366](adr/0366-the-same-bits-on-every-system-by-default.md); followed at [M7.2b2](plan/m7.2b2.md) for identities, randomness and order, at [M7.6](plan/m7.6.md) for the cores.
-- **No game's rules are built without the window yet.**
-  *Hunna Wood*'s rules lie in one crate with its view, on `slime-app`: they take `slime_app::error_chain` (`games/hunnawood/src/saves.rs`) and `slime_platform::KeyCode`.
-  `slime-sim` runs a simulation without a window, a GPU or uwui; a server of that game, or its replay in CI, would build them all.
-  Followed at [M7.4](plan/m7.4.md).
 - **Entities that an editor deletes one by one walk the world once each.**
   Once a component type may refer to an entity, each deletion that can be undone looks for who refers to it among every entity (`crates/slime-world/src/deletion.rs`): 4,096 of them took 9.9 s in a world of 100,000, on a loaded machine.
   A run's deletions record nothing to undo, and walk nothing (`World::carry_out`). One walk could serve all the deletions of a step of the editor's.
@@ -1036,8 +1052,8 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
 - **A text from the system's clipboard is read whole, whatever its size** (`crates/slime-platform/src/clipboard.rs`).
   arboard gives no way to bound it: another program can have the editor hold as much memory as it offers. Followed as the engine moves onto uwui's layer, which reads the clipboard itself and bounds it.
 - **Programs hold the paths of the machine that built them.**
-  `slime-render` holds the directory of its shaders' sources and *Hunna Wood* that of its cooked data (`crates/slime-render/src/shaders.rs`, `games/hunnawood/src/assets.rs`), both from `CARGO_MANIFEST_DIR`, which the shipping profile's `trim-paths` leaves as it is: a program given to others tells where it was built.
-  Followed at [M7.4](plan/m7.4.md), and before any program is given out.
+  `slime-render` holds the directory of its shaders' sources (`crates/slime-render/src/shaders.rs`), which every program takes with it, from `CARGO_MANIFEST_DIR`, which the shipping profile's `trim-paths` leaves as it is: a program given to others tells where it was built. *Hunna Wood* holds that of its cooked data too, until it leaves.
+  Followed before any program is given out.
 - **A test of the bloom fails on a real graphics card.**
   `light_beyond_the_largest_half_keeps_its_halo` (`crates/slime-render/tests/bloom.rs`) asks for 0.6 % at most and gets 0.7 % on an RX 9070 XT, under Mesa's RADV; it passes on lavapipe, which the checks use. The tolerance or the shader's precision is to find.
   Followed at [Stage 9a](ROADMAP.md#stage-9a--production-renderer--010).
@@ -1046,7 +1062,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   Followed at [M7.6](plan/m7.6.md), part 2.
 - **The editor's list of prefabs costs the square of their number** (`prefabs`, `crates/slime-editor/src/session/opening.rs`), as the cooked data loads: each source is compared with all the others. Not seen below thousands of files.
   Followed at [M6c.7](plan/m6c.7.md).
-- ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** Followed at [M7.4](plan/m7.4.md), which replaces the game.
+- ***Hunna Wood* reads its cooked materials on the thread that draws, and tells its log alone that its last save failed.** `games/open-world`, which replaces it at [M7.4](plan/m7.4.md), does neither.
 - **Emptying a parent, and marking scattered values, cost more than they did** (`World::set_parent`, `World::get_mut`): 22 ns a child where it was 6, 21 ns a light where it was 14 ([measured](measurements.md#m6d12-every-budget-measured-again-rx-9070-xt-and-ryzen-7-7800x3d)).
   What they do for saves since is the cause, as the code reads; no measure tells its parts apart. No budget holds them, and no frame was seen to suffer.
   Followed at [M7.6](plan/m7.6.md), part 5, which makes identities compact in memory.
@@ -1059,7 +1075,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   Followed at [M6c.7](plan/m6c.7.md) for `footprints`, by whoever changes the others.
 - **Sentences of more than a hundred words** remain in the documentation of public items: 41 on the day of the audit. Whoever changes one cuts it.
 - **Some promises are held by no test**, as mutants made by hand showed; the code keeps them today.
-  That the editor's journal is on the disk before its level is saved (`journal.rs`, `sync_data`); that the scenes a watched game cannot play leave it as it was (`take_assets`, `games/hunnawood/src/simulation.rs`);
+  That the editor's journal is on the disk before its level is saved (`journal.rs`, `sync_data`); that the scenes a watched game cannot play leave it as it was, in *Hunna Wood* alone (`take_assets`, `games/hunnawood/src/simulation.rs`);
   the ID of the default material, on which references rest (`crates/slime-cook/src/ids.rs`); that a link to nothing is not written over (`aside.rs` of `slime-files`, `upgrade.rs` of `slime-cook`).
-  The first is followed at [M6c.Q4](plan/m6c.q4.md), the second at [M7.4](plan/m7.4.md), the others by whoever changes these files.
+  The first is followed at [M6c.Q4](plan/m6c.q4.md), the second leaves with that game at [M7.4](plan/m7.4.md), the others by whoever changes these files.
 - **No tool finds a line that could be dropped without a test failing.** `cargo-mutants` changes operators and bodies, never drops a lone statement: the calls that force a file to the disk were found by hand. The render crates, `slime-tasks`, `slime-mcp` and `slime-channel` were not tried so. Followed at the next stage's audit.

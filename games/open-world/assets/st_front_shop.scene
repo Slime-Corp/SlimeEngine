@@ -1,0 +1,15 @@
+# Front shop: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_front_shop = { id = "50bf68e6-2537-41d3-a204-d85b55d2aed3", path = "pieces/st_front_shop.glb" }
+
+[entities.mesh]
+prefab = "st_front_shop"
+
+[entities."body 1".components.Transform]
+translation = { x = 3.6, y = 0.0, z = 0.42 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.17, half_z = 0.17, height = 1.2 } }

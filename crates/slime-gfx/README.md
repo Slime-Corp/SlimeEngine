@@ -37,6 +37,12 @@ them back, and draws into a window:
   waiting for the GPU (`Gpu::read_render_target_later`, `Readback`), as picking does
   (`docs/adr/0130-picking.md`).
 
+- It draws a first pass of the scene, the sun's shadows, by the engine's own Vulkan beside wgpu, for its
+  tests and measures (`Gpu::new_with_own_backend`,
+  [the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)): buffers, groups, passes over one
+  image and one depth, timers and reading back. Neither textures, samplers, blending, several samples, uploads
+  nor windows yet.
+
 Not there yet: array textures.
 
 ## Role
@@ -57,10 +63,11 @@ Drawing a triangle into an offscreen image and reading it back:
 ```rust
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, GfxError, Gpu, RenderPassDescriptor,
+    CullMode, FragmentState, GfxError, Gpu, ColorTarget, RenderPassDescriptor,
     RenderPipelineDescriptor, TextureFormat, VertexAttribute, VertexFormat, VertexLayout,
 };
 
+// The engine compiles its shaders ahead, and embeds them with `compiled_shader!`.
 const SHADER: &str = "
 @vertex
 fn vs_main(@location(0) position: vec2<f32>) -> @builtin(position) vec4<f32> {
@@ -76,7 +83,8 @@ fn fs_main() -> @location(0) vec4<f32> {
 fn main() -> Result<(), GfxError> {
     let gpu = Gpu::new()?;
     let target = gpu.create_render_target("image", 64, 64, TextureFormat::Rgba8UnormSrgb)?;
-    let shader = gpu.create_shader_module("white", SHADER)?;
+    let package = slime_shader_compiler::package(SHADER).expect("the shader compiles");
+    let shader = gpu.create_shader_module("white", &package)?;
     let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: "white triangles",
         shader: &shader,
@@ -105,13 +113,8 @@ fn main() -> Result<(), GfxError> {
     let vertices = gpu.create_vertex_buffer("triangle", &bytes)?;
 
     let black = LinearColor::BLACK;
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(black),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, black)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_vertex_buffer(0, &vertices);
@@ -138,7 +141,8 @@ fn main() -> Result<(), GfxError> {
   device, so that threads create GPU objects through it (ADR-0073). Each device that opens has an
   identity of its own, which every object that it creates carries: an object used with another
   `Gpu` than its own, or than its clones, panics, where wgpu would act on the other device's object
-  of the same number (ADR-0157). `Gpu::can_sample_bc` says whether it samples block-compressed
+  of the same number (ADR-0157). Any other use that the driver could not take panics too, at the call
+  that is wrong: `tests/misuses.rs` lists them, each with its test. `Gpu::can_sample_bc` says whether it samples block-compressed
   textures.
 - Every method that creates a GPU object returns a `Result`: a buffer, texture or timer that the
   GPU's memory cannot hold is `GfxError::OutOfMemory`, so that a game can free memory or ask for
@@ -162,7 +166,10 @@ fn main() -> Result<(), GfxError> {
   the budget, as a renderer does after each frame. `Texture::bytes` gives what a texture's levels
   take of the GPU's memory.
 - `Gpu::render` and `Gpu::render_depth` run one pass, through a `RenderPass`, and `Gpu::submit`
-  records several into one submission (ADR-0033). `RenderPass::draw_indexed` draws a range of
+  records several into one submission (ADR-0033). A `RenderPassDescriptor` or a
+  `DepthPassDescriptor` says all that the pass uses: the `ColorTarget` or the depth target that it
+  draws into, and, each a `PassUse`, the other targets that its bind groups hold. Binding a group
+  that holds a target left out panics. `RenderPass::draw_indexed` draws a range of
   instances, from a base vertex (ADR-0117). `RenderPass::set_viewport` draws into part of a
   pass's targets, so that one pass can draw several views side by side, as a shadow atlas holds
   them. `Gpu::read_render_target` and `Gpu::read_float_render_target` copy a target back to the
@@ -172,7 +179,7 @@ fn main() -> Result<(), GfxError> {
   as picking reads its numbers back (ADR-0130).
 - `Gpu::create_multisampled_render_target` and `Gpu::create_multisampled_depth_target` create
   targets of `MULTISAMPLE_COUNT` samples per pixel, which pipelines built `multisampled` draw into;
-  `RenderPassDescriptor::resolve` names the target of one sample that the pass averages them into
+  `ColorTarget::resolve` names the target of one sample that the pass averages them into
   as it ends (ADR-0059); a later pass's shader can also read them sample by sample, at a
   `BindingType::MultisampledTexture` binding (ADR-0060), and a depth target's at a
   `BindingType::MultisampledDepthTexture` one, as the outline's pass that resolves the scene's depth
@@ -183,11 +190,13 @@ fn main() -> Result<(), GfxError> {
   what its shaders write as it is, already encoded, as the interface's canvas blends in sRGB's
   encoding (ADR-0137). A window whose images do not allow it is refused
   (`GfxError::SurfaceWithoutEncoding`).
-- `Gpu::with_wgpu(label, |loan| …)`, behind the `wgpu` feature, is the guarded door (ADR-0244):
+- `Gpu::with_wgpu(label, targets, uses, |loan| …)`, behind the `wgpu` feature, is the guarded door
+  (ADR-0244):
   on a device not lost, it runs the closure on the calling thread, inside error scopes of memory,
   validation and internal errors, and lends it a `WgpuLoan`: the wgpu device, its queue, the
   adapter's downlevel capabilities, an encoder, and `EngineObjects`, the wgpu objects behind the
-  engine's targets and textures, each checked to be of the device. It then submits the encoder
+  engine's targets and textures, each checked to be of the device, and the targets among those that
+  the call declares, to draw into or to sample. It then submits the encoder
   under the engine's lock, marks drawn the targets lent to be drawn into, and asks whether the
   device is still valid: a loss is `GfxError::DeviceLost`, then memory that ran out
   `GfxError::OutOfMemory`, and any other error of wgpu a panic with its message.
@@ -208,7 +217,10 @@ how it behaves on each graphics API.
 
 ## Dependencies
 
+- `ash`: Vulkan's functions, for the engine's own backend, in `src/native/vulkan`.
 - `wgpu`: access to the GPU through Vulkan and Direct3D 12, and the WGSL shader compiler.
+- `slime-shader`: a shader compiled ahead, with what its entry points ask for, against which a
+  pipeline is checked. The tests compile theirs with `slime-shader-compiler`.
 - `pollster`: waits for wgpu's requests, which are futures.
 - `slime-color`: `LinearColor`, the color a render pass clears its target to, and the sRGB transfer
   function of the mipmaps it computes.

@@ -12,8 +12,9 @@ use slime_gfx::{GfxError, Gpu, RenderTarget, TextureFormat};
 use slime_math::{DAffine3, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, Instance, Light, Material, MaterialData, Mesh, MeshData,
-    RenderError, Renderer, Scene, ShaderSources, Sky, View, ViewDraw,
+    RenderError, Renderer, Scene, ShaderSources, Shaders, Sky, View, ViewDraw,
 };
+use slime_shader_compiler::package;
 
 const SIZE: u32 = 64;
 
@@ -118,7 +119,7 @@ fn the_sources_of_the_files_draw_as_the_embedded_ones_do() {
     let started = Instant::now();
     setup
         .renderer
-        .set_shaders(&setup.gpu, &sources)
+        .set_shaders(&setup.gpu, &compiled(&sources))
         .expect("the shaders compile");
     // What a game waits for when it gives the renderer new shaders, at one frame.
     eprintln!(
@@ -127,6 +128,11 @@ fn the_sources_of_the_files_draw_as_the_embedded_ones_do() {
         setup.gpu.adapter_name()
     );
     assert!(setup.drawn() == before, "the same pixels");
+}
+
+/// `sources` compiled as a program that hot-reloads does.
+fn compiled(sources: &ShaderSources) -> Shaders {
+    sources.compiled(package).expect("the shaders compile")
 }
 
 /// The embedded sources, but the tone-mapping pass's output inverted: a change that every pixel
@@ -149,7 +155,7 @@ fn new_sources_draw_the_next_frame() {
     let before = setup.drawn();
     setup
         .renderer
-        .set_shaders(&setup.gpu, &inverted())
+        .set_shaders(&setup.gpu, &compiled(&inverted()))
         .expect("the shaders compile");
     assert!(setup.drawn() != before, "the change shows");
 }
@@ -159,7 +165,7 @@ fn a_shader_that_does_not_compile_leaves_every_pipeline_as_it_was() {
     let mut setup = Setup::new();
     setup
         .renderer
-        .set_shaders(&setup.gpu, &inverted())
+        .set_shaders(&setup.gpu, &compiled(&inverted()))
         .expect("the shaders compile");
     let before = setup.drawn();
     // The embedded tone mapping, which would draw other pixels if it replaced the inverted one
@@ -169,9 +175,11 @@ fn a_shader_that_does_not_compile_leaves_every_pipeline_as_it_was() {
         bloom: format!("\n\nfn broken() {{ let x = ; }}\n{}", embedded.bloom),
         ..embedded
     };
-    let error = setup
-        .renderer
-        .set_shaders(&setup.gpu, &broken)
+    // As a game does: what does not compile never reaches the renderer.
+    let error = broken
+        .compiled(package)
+        .map_err(RenderError::from)
+        .and_then(|shaders| setup.renderer.set_shaders(&setup.gpu, &shaders))
         .expect_err("refused");
     let RenderError::Gfx(GfxError::Shader { label, message }) = &error else {
         panic!("{error:?}");
@@ -199,7 +207,7 @@ fn a_shader_that_reads_more_values_than_it_is_given_is_refused_with_its_pipeline
     };
     let error = setup
         .renderer
-        .set_shaders(&setup.gpu, &larger)
+        .set_shaders(&setup.gpu, &compiled(&larger))
         .expect_err("refused");
     assert!(
         matches!(error, RenderError::Gfx(GfxError::Pipeline { .. })),

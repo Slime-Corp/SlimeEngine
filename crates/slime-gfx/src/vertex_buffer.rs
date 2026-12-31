@@ -1,5 +1,8 @@
 //! Buffers of vertex data.
 
+use std::sync::Arc;
+
+use crate::buffer::{Buffer, BufferKind};
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 use crate::storage_buffer::write_range;
@@ -15,8 +18,8 @@ use crate::storage_buffer::write_range;
 pub struct VertexBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) buffer: wgpu::Buffer,
-    pub(crate) label: String,
+    pub(crate) buffer: Buffer,
+    pub(crate) label: Arc<str>,
     pub(crate) size: u64,
 }
 
@@ -33,7 +36,9 @@ impl Gpu {
     /// # Panics
     ///
     /// If `contents` is empty (wgpu cannot bind an empty buffer), or larger than the device allows
-    /// ([`Gpu::max_buffer_size`], 256 MiB at least: the engine's floor).
+    /// ([`Gpu::max_buffer_size`], 256 MiB at least: the engine's floor). Its length need not be a
+    /// multiple of 4 bytes: a draw reads no vertex that it does not hold whole.
+    #[track_caller]
     pub fn create_vertex_buffer(
         &self,
         label: &str,
@@ -43,13 +48,12 @@ impl Gpu {
             !contents.is_empty(),
             "vertex buffer `{label}` is empty: wgpu cannot bind an empty buffer"
         );
-        let buffer = self.create(label, || {
-            self.create_buffer_with(label, contents, VERTEX_USES)
-        })?;
+        self.check_buffer_size("vertex buffer", label, contents.len() as u64);
+        let buffer = self.create_buffer_with(label, contents, BufferKind::Vertices)?;
         Ok(VertexBuffer {
             gpu: self.id,
             buffer,
-            label: label.to_owned(),
+            label: label.into(),
             size: contents.len() as u64,
         })
     }
@@ -65,6 +69,7 @@ impl Gpu {
     ///
     /// If `size` is zero or not a multiple of 4 bytes, which GPU copies require, or larger than
     /// the device allows ([`Gpu::max_buffer_size`]).
+    #[track_caller]
     pub fn create_zeroed_vertex_buffer(
         &self,
         label: &str,
@@ -74,13 +79,12 @@ impl Gpu {
             size > 0 && size.is_multiple_of(4),
             "vertex buffer `{label}` holds {size} bytes; it needs at least 4, in multiples of 4"
         );
-        let buffer = self.create(label, || {
-            self.create_zeroed_buffer(label, size, VERTEX_USES)
-        })?;
+        self.check_buffer_size("vertex buffer", label, size);
+        let buffer = self.create_zeroed_buffer(label, size, BufferKind::Vertices)?;
         Ok(VertexBuffer {
             gpu: self.id,
             buffer,
-            label: label.to_owned(),
+            label: label.into(),
             size,
         })
     }
@@ -100,10 +104,6 @@ impl Gpu {
     pub fn write_vertex_buffer(&self, buffer: &VertexBuffer, offset: u64, contents: &[u8]) {
         self.id.owns(buffer.gpu, "a vertex buffer");
         write_range("vertex", &buffer.label, buffer.size, offset, contents);
-        self.queue.write_buffer(&buffer.buffer, offset, contents);
+        self.write_buffer(&buffer.buffer, offset, contents);
     }
 }
-
-/// The uses of a vertex buffer: vertices, and copies into it.
-const VERTEX_USES: wgpu::BufferUsages =
-    wgpu::BufferUsages::VERTEX.union(wgpu::BufferUsages::COPY_DST);

@@ -60,6 +60,8 @@ judges it. What a game may ask of it is on [a page of its own](physics-in-games.
 
 - **What no library tried can do is designed in from the first step:** a time and a "down" of a body's own, blows between bodies of
   unlike times.
+- **A body is made of one shape or of several (owner, 2026-12-30),** each with its surface and its mass, at [M7.5a3b](../../plan/m7.5a.md#step-1-shapes-and-queries); until then it has one. It comes before the rest of step 1, since contacts, the copy, the hashes
+  and the files would change after it. Refused: simple bodies held by joints in its place, which cost more and shake.
 
 ### What judges it
 

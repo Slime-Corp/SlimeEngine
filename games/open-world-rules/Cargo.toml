@@ -1,0 +1,33 @@
+[package]
+name = "open-world-rules"
+description = "The rules of the open-world test game: its place's components, what a step does, its saves. No window, GPU, sound or interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT-0"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The rules run without a window, a renderer, sound or an interface: scripts/check.sh refuses a
+# dependency that brings one.
+[dependencies]
+slime-assets.workspace = true
+# The save written whole or not at all, and held by one copy of the game.
+slime-files.workspace = true
+# The functions that give the same bits on every machine.
+slime-math.workspace = true
+slime-reflect.workspace = true
+# The size of the largest save, up to which the game reads its save's file.
+slime-serialize.workspace = true
+slime-sim.workspace = true
+slime-world.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# Cooks the scenes that change while a test plays.
+slime-cook.workspace = true
+# The check that every part of a component is edited through its path.
+slime-world = { workspace = true, features = ["test-support"] }

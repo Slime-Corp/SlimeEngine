@@ -13,15 +13,16 @@ mod settled;
 use settled::draw_settled;
 use slime_color::LinearColor;
 use slime_gfx::{
-    AddressMode, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, CullMode,
-    Filter, FloatImage, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
-    RenderTarget, SamplerDescriptor, ShaderStages, TextureFormat,
+    AddressMode, BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget,
+    CullMode, Filter, FloatImage, FragmentState, Gpu, PassUse, RenderPassDescriptor,
+    RenderPipelineDescriptor, RenderTarget, SamplerDescriptor, ShaderStages, TextureFormat,
 };
 use slime_math::{DAffine3, DQuat, DVec3, Vec3};
 use slime_render::{
     Camera, DirectionalLight, Environment, ImagePart, Instance, Light, Material, MaterialData,
     Mesh, MeshData, Projection, Renderer, Scene, Sky, SpotLight, View, ViewDraw, Viewport,
 };
+use slime_shader_compiler::package;
 
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 const MIB: u64 = 1 << 20;
@@ -590,7 +591,7 @@ fn a_view_s_image_is_sampled_by_another_pipeline() {
         )
         .expect("the GPU has memory for it");
     let shader = gpu
-        .create_shader_module("panel", PANEL)
+        .create_shader_module("panel", &package(PANEL).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -611,13 +612,8 @@ fn a_view_s_image_is_sampled_by_another_pipeline() {
         .expect("the pipeline is valid");
     let panel = output(&gpu, 64, 48);
     gpu.render(
-        &RenderPassDescriptor {
-            target: &panel,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        },
+        &RenderPassDescriptor::new(&[ColorTarget::cleared(&panel, LinearColor::BLACK)])
+            .with_uses(&[PassUse::SampledTarget(&image)]),
         |pass| {
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &group, &[]);

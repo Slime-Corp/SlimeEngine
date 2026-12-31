@@ -26,17 +26,19 @@
 //! its settings, and read two reports, `assets`, the cache's requests and its memory against its
 //! budgets, and `views`, the views' statistics.
 //!
-//! F2 shows the dev overlay's world panel (`slime_devui::WorldPanel`), which lists the entities by
-//! name and edits their components, the example sending each edit as a command, which the host
-//! applies before the frame's image (`slime_world::Command`); F3 its panel of the views,
-//! which shows the size each draws at and edits its settings (`slime_render::ViewSettings`,
-//! `slime_devui::ValueEditor`): its render scale, anti-aliasing, a mode of debugging that shows
-//! normals or shadows, and whether it draws the shadows, the sky and the bloom
-//! (`docs/adr/0127-the-settings-of-a-view.md`). F6 gives the keyboard's focus to the panels, one
-//! after the other, then back to the yard: while a panel holds it, Tab moves it among the panel's
-//! elements (`docs/adr/0153-tab-and-f6-in-a-games-interface.md`). Escape, closing the window or
-//! Ctrl+C quits, but Escape first leaves a field of the panels or closes a list of theirs that is
-//! open, and, while a panel holds the focus, gives it back to the yard.
+//! Over them lie the panels that every world shown has while it is made
+//! (`slime_devui::WithPanels`). F1 shows the statistics: what each view costs, the size it draws
+//! at and its settings (`slime_render::ViewSettings`), which it edits: its render scale,
+//! anti-aliasing, a mode of debugging that shows normals or shadows, and whether it draws the
+//! shadows, the sky and the bloom (`docs/adr/0127-the-settings-of-a-view.md`); the speed of game
+//! time, and buttons that lose the device and the window's surface. F2 shows the entities by name
+//! and edits their components, each edit sent as a command, which the host applies before the
+//! frame's image (`slime_world::Command`). F3 pauses the ring and lets it float again, F4 runs one
+//! step of it while paused. F6 gives the keyboard's focus to the panels, one after the other, then
+//! back to the yard: while a panel holds it, Tab moves it among the panel's elements
+//! (`docs/adr/0153-tab-and-f6-in-a-games-interface.md`). Escape, closing the window or Ctrl+C
+//! quits, but Escape first leaves a field of the panels or closes a list of theirs that is open,
+//! and, while a panel holds the focus, gives it back to the yard.
 //!
 //! After a lost GPU device, it goes on: the presentation loads the meshes again and makes the views
 //! again with their settings, the example its icons, and the world is untouched.
@@ -102,12 +104,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use slime_app::{
-    AppConfig, AppError, Context, GameCommand, Simulation, SimulationContext, StepContext, uwui,
+    AppConfig, AppError, Context, GameCommand, Simulation, SimulationContext, StepContext,
 };
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_color::LinearColor;
-use slime_devui::{Corner, Overlay, PanelId, PanelSpec, ValueEditor, WorldPanel};
-use slime_gfx::{AddressMode, Filter, RenderTarget, SamplerDescriptor, TextureFormat};
+use slime_devui::WithPanels;
+use slime_gfx::{AddressMode, Filter, SamplerDescriptor, TextureFormat};
 use slime_math::{DVec3, Vec3};
 use slime_platform::{ButtonState, Event, KeyCode, KeyEvent, MouseButton, WindowConfig};
 use slime_presentation::{Drawing, Picture, Seen, Show, Stage, WorldOptions, WorldPresentation};
@@ -118,8 +120,6 @@ use slime_render::{
 };
 use slime_world::{Entity, Light, Meshes, PersistentId, SceneLibrary, Tick, Transform, World};
 use slime_world_render::Frame;
-use uwui::style::FlexDirection;
-use uwui::tree::{Element, Ui};
 
 use sample_scene::{BLOOM, EXPOSURE, SKY};
 use yard::YARD;
@@ -187,18 +187,8 @@ enum Order {
     TakeScenes,
 }
 
-/// What the example shows of the yard: the camera turning around it, the map drawn from above, and
-/// the dev overlay's panels.
+/// What the example shows of the yard: the camera turning around it, and the map drawn from above.
 struct YardView {
-    /// The dev overlay: its world panel, shown with F2, and its panel of the views, which edits
-    /// their settings, shown with F3.
-    overlay: Overlay,
-    world_panel: PanelId,
-    views_panel: PanelId,
-    panel: WorldPanel,
-    editors: [ValueEditor; 2],
-    /// The revision of what the panel of the views shows.
-    views_revision: u64,
     /// The point the camera looks at, how far from it the yard reaches, and the world's structure
     /// when the yard was framed, which framing it again waits for.
     framing: (DVec3, f32),
@@ -286,39 +276,6 @@ impl Yard {
                     "the scenes that changed cannot be spawned: {error}; the example goes on with \
                      the world it has"
                 );
-            }
-        }
-    }
-}
-
-impl YardView {
-    /// Builds the overlay's panels that show.
-    fn build_overlay(&mut self, stage: &Stage, world: &World) {
-        if let Some(slot) = self.overlay.slot(self.world_panel) {
-            self.panel.build(self.overlay.ui_mut(), slot, world);
-        }
-        let Some(slot) = self.overlay.slot(self.views_panel) else {
-            return;
-        };
-        let sizes = VIEWS.map(|name| stage.render_size(name));
-        self.views_revision += 1;
-        let mut slots = [None; 2];
-        self.overlay
-            .ui_mut()
-            .build(slot, self.views_revision, |children| {
-                for ((index, name), size) in VIEWS.into_iter().enumerate().zip(sizes) {
-                    if let Some((width, height)) = size {
-                        let label = format!("{name}, drawn at {width} × {height} pixels");
-                        let label = Element::label(label);
-                        children.add(format!("{name} size"), label, |_| {});
-                    }
-                    let column = Element::container().style(|s| s.direction(FlexDirection::Column));
-                    slots[index] = Some(children.add_slot(name, column));
-                }
-            });
-        for (editor, (slot, name)) in self.editors.iter_mut().zip(slots.into_iter().zip(VIEWS)) {
-            if let Some(slot) = slot {
-                editor.build(self.overlay.ui_mut(), slot, name, &stage.settings(name));
             }
         }
     }
@@ -496,10 +453,9 @@ impl Show for YardView {
     }
 
     fn on_event(&mut self, ctx: &mut Context, stage: &mut Stage, event: &Event) -> bool {
-        // The overlay's interface took F2 and F3, which show and hide its panels, the keys that its
-        // fields and its focus take, Escape leaving a field or closing a list among them, and the
-        // presses on its panels: they do not reach the yard. Tab reaches it until F6 gives a
-        // panel the focus.
+        // The panels took the keys that open and close them, those that their fields and their focus
+        // take, Escape leaving a field or closing a list among them, and the presses on them: they
+        // do not reach the yard. Tab reaches it until F6 gives a panel the focus.
         match *event {
             Event::Key(KeyEvent {
                 physical,
@@ -529,24 +485,6 @@ impl Show for YardView {
         self.selected = entity;
     }
 
-    fn ui(&mut self) -> Option<&mut Ui> {
-        Some(self.overlay.ui_mut())
-    }
-
-    /// Does what the overlay's panels were asked since the last frame: the world panel's edits sent
-    /// to the host, the views' settings set.
-    fn update(&mut self, ctx: &mut Context, _world: &World, stage: &mut Stage) {
-        let mut actions = self.overlay.take_actions();
-        for command in self.panel.act(&mut actions) {
-            if let Err(full) = ctx.send(command) {
-                self.panel.refused(&full);
-            }
-        }
-        for (editor, name) in self.editors.iter_mut().zip(VIEWS) {
-            editor.apply(&actions, stage.settings_mut(name));
-        }
-    }
-
     fn picture(
         &mut self,
         ctx: &mut Context,
@@ -558,9 +496,6 @@ impl Show for YardView {
         if self.framed != Some(world.structure()) {
             self.framing = framing(world);
             self.framed = Some(world.structure());
-        }
-        for refused in ctx.refused() {
-            self.panel.refused(&refused.error);
         }
         let (center, radius) = self.framing;
         let (sin, cos) = self.yaw.sin_cos();
@@ -630,19 +565,6 @@ impl Show for YardView {
                     .collect(),
             };
         }
-        self.build_overlay(stage, world);
-        Ok(())
-    }
-
-    fn draw_over(
-        &mut self,
-        _ctx: &mut Context,
-        stage: &mut Stage,
-        target: &RenderTarget,
-    ) -> Result<(), AppError> {
-        if let Some(open) = stage.drawing() {
-            self.overlay.draw(open.gpu(), target)?;
-        }
         Ok(())
     }
 
@@ -652,7 +574,6 @@ impl Show for YardView {
     }
 
     fn lost(&mut self) {
-        self.overlay.release();
         self.icon = None;
     }
 }
@@ -822,28 +743,7 @@ fn main() -> ExitCode {
         watch,
         changed: None,
     };
-    let mut overlay = Overlay::new();
-    let world_panel = overlay.add_panel(PanelSpec {
-        title: "World",
-        chord: "F2",
-        command: "world",
-        corner: Corner::TopEnd,
-        size: [380.0, 640.0],
-    });
-    let views_panel = overlay.add_panel(PanelSpec {
-        title: "Views",
-        chord: "F3",
-        command: "views",
-        corner: Corner::TopStart,
-        size: [400.0, 640.0],
-    });
     let view = YardView {
-        overlay,
-        world_panel,
-        views_panel,
-        panel: WorldPanel::default(),
-        editors: Default::default(),
-        views_revision: 0,
         framing: (DVec3::ZERO, 1.0),
         framed: None,
         yaw: 0.6,
@@ -858,7 +758,7 @@ fn main() -> ExitCode {
         lose_device_at: options.lose_device_at,
         how_to_cook: HOW_TO_COOK.to_owned(),
     };
-    let mut presentation = WorldPresentation::new(assets, shown, view);
+    let mut presentation = WorldPresentation::new(assets, shown, WithPanels::new(view));
     match slime_app::run(&mut yard, &mut presentation, &config) {
         Ok(()) => ExitCode::SUCCESS,
         // `run` has logged the error with its causes.

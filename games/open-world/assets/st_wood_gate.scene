@@ -1,0 +1,27 @@
+# Wood gate: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_wood_gate = { id = "dae4f1be-cc97-4aed-9939-d56a9563b79a", path = "pieces/st_wood_gate.glb" }
+
+[entities.mesh]
+prefab = "st_wood_gate"
+
+[entities."body 1".components.Transform]
+translation = { x = -1.21, y = 0.0, z = 0.0 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 0.29, half_z = 0.05, height = 1.8 } }
+
+[entities."body 2".components.Transform]
+translation = { x = 1.21, y = 0.0, z = 0.0 }
+
+[entities."body 2".components]
+"open_world::Collider" = { Box = { half_x = 0.29, half_z = 0.05, height = 1.8 } }
+
+[entities."body 3".components.Transform]
+translation = { x = 0.97, y = 0.0, z = 0.915 }
+
+[entities."body 3".components]
+"open_world::Collider" = { Box = { half_x = 0.05, half_z = 0.865, height = 1.75 } }

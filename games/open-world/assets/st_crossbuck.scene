@@ -1,0 +1,15 @@
+# Crossbuck: its mesh, what stands in the way, what stands in it.
+
+layout = 2
+
+[assets]
+st_crossbuck = { id = "1136e085-6462-4900-8018-c96f2a71653e", path = "pieces/st_crossbuck.glb" }
+
+[entities.mesh]
+prefab = "st_crossbuck"
+
+[entities."body 1".components.Transform]
+translation = { x = -2.7, y = 0.0, z = 0.0 }
+
+[entities."body 1".components]
+"open_world::Collider" = { Box = { half_x = 3.0, half_z = 0.4, height = 1.5 } }

@@ -5,13 +5,15 @@ Concerns: `crates/slime-cook/src/gltf_import.rs`, `crates/slime-world`, `docs/mi
 **Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
 
 How a character is made and acts, and the units, axes and names that every file of the engine shares. A *performance* is
-how characters act a moment: voice, face, gaze, hands and body. Of this, only the units, the axes and former names are
+how characters act a moment: voice, face, gaze, hands and body. Of this, only the units, the axes, a body's front and former names are
 built; the milestones named are [Stage 7's](../../PLAN.md#what-follows).
 
 - **Units:** metres, kilograms, seconds, radians, newtons, decibels, hertz; candelas and lux for [light](lights.md); beats
   for music. An importer turns any other measure. An editor may show degrees.
   ([ADR-0371](../../adr/0371-what-the-files-of-the-runtime-hold-units-names-surfaces-a-characters-recipe.md))
 - **Axes:** glTF's, right-handed, +Y up. A camera and a light look along −Z.
+  ([ADR-0371](../../adr/0371-what-the-files-of-the-runtime-hold-units-names-surfaces-a-characters-recipe.md))
+- **A body faces +Z,** as the person of `games/open-world`. *Hunna Wood*'s hero faces −Z until that game leaves.
   ([ADR-0371](../../adr/0371-what-the-files-of-the-runtime-hold-units-names-surfaces-a-characters-recipe.md))
 - **A name once shipped is never given to another thing.** One that is replaced keeps its
   [former names](reflection.md). A renamed node of a glTF file has nowhere to say its own ([known debt](../../debt.md)):
@@ -22,8 +24,6 @@ built; the milestones named are [Stage 7's](../../PLAN.md#what-follows).
 
 ### What files name
 
-- **A body faces +Z.** *Hunna Wood*'s hero faces −Z until `games/open-world` receives its first person.
-  ([ADR-0371](../../adr/0371-what-the-files-of-the-runtime-hold-units-names-surfaces-a-characters-recipe.md))
 - **A 2D game writes how many pixels make a metre,** a power of two, so that a whole pixel is exact.
   ([ADR-0371](../../adr/0371-what-the-files-of-the-runtime-hold-units-names-surfaces-a-characters-recipe.md))
 - **A curve names what it moves** by a type and its field, `Light.intensity`, with the type's version, so that its upgrades

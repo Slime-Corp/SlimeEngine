@@ -1,0 +1,95 @@
+# The gantry and its hoist, its beam along x: the hook goes up and down with the station's power, the load
+# hanging from it. The hook's height and the cable's length are computed at each step, so their transforms
+# are driven: a save keeps them as this file has them.
+
+layout = 2
+
+[assets]
+gantry_beam = { id = "fb03dbe6-8236-482f-94b5-c107dbb76426", path = "pieces/gantry_beam.glb" }
+gantry_leg = { id = "f08fb042-358e-412d-8390-2d17aa7e6cfd", path = "pieces/gantry_leg.glb" }
+hoist_cable_mesh = { id = "98438394-bb0c-8c5c-86fc-9be65fdef2e5", path = "pieces/hoist_cable.glb" }
+hoist_control = { id = "4626b73a-f727-4cbb-b330-bd9705c67350", path = "pieces/hoist_control.glb" }
+hoist_hook = { id = "055dc241-888c-403d-98a9-b66e8a5a0ba7", path = "pieces/hoist_hook.glb" }
+hoist_trolley = { id = "8df20b62-061e-4f5a-80f7-c725ef6428e5", path = "pieces/hoist_trolley.glb" }
+stone_block = { id = "b7d5c25b-e844-4a98-96ed-26b574d3e3d3", path = "pieces/stone_block.glb" }
+
+[entities."west leg"]
+prefab = "gantry_leg"
+
+[entities."west leg".changed.".".Transform]
+translation = { x = -4.0, y = 0.0, z = 0.0 }
+
+[entities."west leg".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 2.0, height = 0.4 } }
+
+[entities."west post".components.Transform]
+translation = { x = -4.0, y = 0.0, z = 0.0 }
+
+[entities."west post".components]
+"open_world::Collider" = { Box = { half_x = 0.15, half_z = 0.15, height = 6.8 } }
+
+[entities."east leg"]
+prefab = "gantry_leg"
+
+[entities."east leg".changed.".".Transform]
+translation = { x = 4.0, y = 0.0, z = 0.0 }
+
+[entities."east leg".added."."]
+"open_world::Collider" = { Box = { half_x = 0.25, half_z = 2.0, height = 0.4 } }
+
+[entities."east post".components.Transform]
+translation = { x = 4.0, y = 0.0, z = 0.0 }
+
+[entities."east post".components]
+"open_world::Collider" = { Box = { half_x = 0.15, half_z = 0.15, height = 6.8 } }
+
+[entities.beam]
+prefab = "gantry_beam"
+
+[entities.beam.changed.".".Transform]
+translation = { x = 0.0, y = 6.8, z = 0.0 }
+
+[entities.trolley]
+prefab = "hoist_trolley"
+
+[entities.trolley.changed.".".Transform]
+translation = { x = 0.0, y = 6.8, z = 0.0 }
+
+[entities.cable.components.Transform]
+translation = { x = 0.0, y = 6.35, z = 0.0 }
+stretch = { x = 1.0, y = 4.2, z = 1.0 }
+
+[entities.cable.components]
+Meshes = { ids = ["hoist_cable_mesh"], casts_shadows = true }
+Driven = ["Transform"]
+"open_world::Cable" = {}
+
+[entities.hook]
+prefab = "hoist_hook"
+
+[entities.hook.changed.".".Transform]
+translation = { x = 0.0, y = 2.15, z = 0.0 }
+
+[entities.hook.added."."]
+Driven = ["Transform"]
+"open_world::Hoist" = { raised = false, height = 2.15, lowest = 2.15, highest = 5.2, speed = 0.5 }
+
+[entities.load]
+prefab = "stone_block"
+parent = "hook"
+
+[entities.load.changed.".".Transform]
+translation = { x = 0.0, y = -2.15, z = 0.0 }
+
+[entities.load.added."."]
+"open_world::Collider" = { Box = { half_x = 0.95, half_z = 0.8, height = 1.5 } }
+
+[entities.control]
+prefab = "hoist_control"
+
+[entities.control.changed.".".Transform]
+translation = { x = -2.6, y = 0.0, z = 2.2 }
+
+[entities.control.added."."]
+"open_world::Collider" = { Box = { half_x = 0.15, half_z = 0.1, height = 1.42 } }
+"open_world::Use" = "Hoist"

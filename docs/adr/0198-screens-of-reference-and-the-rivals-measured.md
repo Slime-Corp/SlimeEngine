@@ -40,7 +40,7 @@ nothing.
 The owner's decisions of 2026-11-06.
 
 **Four screens of reference,** written and frozen in
-[uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#screens-of-reference):
+[uwui's quality bar](https://github.com/Slime-Corp/uwui/blob/main/docs/quality-bar.md#screens-of-reference):
 
 - gpui-kit's "Hello, World!": the "Basic Example" of its README, copied word for word at a
   revision pinned;

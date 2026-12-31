@@ -1,5 +1,6 @@
 //! Buffers of uniform data: values that a whole draw reads, such as a camera's matrices.
 
+use crate::buffer::{Buffer, BufferKind};
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 
@@ -13,8 +14,8 @@ use crate::gpu::Gpu;
 pub struct UniformBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) buffer: wgpu::Buffer,
-    label: String,
+    pub(crate) buffer: Buffer,
+    pub(crate) label: String,
     /// The length of the contents given at creation, in bytes, which every write has.
     size: usize,
 }
@@ -42,6 +43,7 @@ impl Gpu {
     /// require, or if it is larger than the device allows (256 MiB at least: the engine's floor). A
     /// binding of the whole buffer is limited to 64 KiB at the floor; a buffer holding
     /// the values of many draws, bound one range at a time, can be larger.
+    #[track_caller]
     pub fn create_uniform_buffer(
         &self,
         label: &str,
@@ -52,13 +54,8 @@ impl Gpu {
             "uniform buffer `{label}` holds {} bytes; it needs at least 4, in multiples of 4",
             contents.len()
         );
-        let buffer = self.create(label, || {
-            self.create_buffer_with(
-                label,
-                contents,
-                wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            )
-        })?;
+        self.check_buffer_size("uniform buffer", label, contents.len() as u64);
+        let buffer = self.create_buffer_with(label, contents, BufferKind::Uniforms)?;
         Ok(UniformBuffer {
             gpu: self.id,
             buffer,
@@ -86,6 +83,6 @@ impl Gpu {
             buffer.size,
             contents.len()
         );
-        self.queue.write_buffer(&buffer.buffer, 0, contents);
+        self.write_buffer(&buffer.buffer, 0, contents);
     }
 }

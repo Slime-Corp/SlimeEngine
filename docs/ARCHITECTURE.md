@@ -5,7 +5,7 @@ code's documentation; each crate's role, dependencies and entry points, in its R
 
 ## Parts
 
-A Rust workspace holds the engine (crates `slime-*`), its tools, and a game, examples and benchmarks that use the engine as any client
+A Rust workspace holds the engine (crates `slime-*`), its tools, and games, examples and benchmarks that use the engine as any client
 would. uwui, the library of user interfaces that all of them draw with, comes from [its own
 repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/engine/following.md). From the bottom up:
 
@@ -20,14 +20,15 @@ repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/eng
   `slime-app` draws with on the engine's device), `uwui-accesskit` (screen readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents),
   `uwui-kdl` (documents) and `uwui-types` (colour, and the input and the times that a host gives). The engine is a host of uwui's; uwui's own
   host for the desktop, and the layer below it, it does not build.
-- **Drawing:** `slime-gfx`, the only engine crate that uses wgpu; `slime-render`, the renderer, on its types; `slime-world-render`, the
+- **Drawing:** `slime-shader`, a [shader compiled ahead](rules/engine/shaders.md) and its file; `slime-gfx`, the only engine crate that uses wgpu; `slime-render`, the renderer, on its types; `slime-world-render`, the
   bridge that builds each frame from a world.
 - **The window:** `slime-platform`, the only engine crate that uses winit.
 - **Running a game:** `slime-sim` hosts the *simulation*, a game's rules stepped at a fixed rate on the world, without a screen;
   `slime-app` drives it with a *presentation*, what the player sees. It owns the main loop, draws uwui's interfaces on the engine's
   device, and serves tools through `slime-channel`. `slime-presentation` is the presentation that the engine gives: it shows a world from the
   camera that a game says ([its rules](rules/engine/presentation.md)).
-- **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-editor` edits levels; `slime-devui` is the
+- **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-shader-compiler` compiles shaders, and is in a game's
+  development build to reload them; `slime-editor` edits levels; `slime-devui` is the
   overlay of a running program, and `slime-look` the look that both draw in; `slime-mcp` lets an AI agent drive one.
 - **Clients:** `games/`, `examples/`, `benches/`, through the public API only.
 
@@ -37,7 +38,7 @@ Dependencies point one way, down the list above, without a cycle. `cargo tree -p
 `scripts/check.sh lint` holds what matters most:
 
 - No crate depends on uwui's desktop host, `uwui-desktop`, nor on its layer, `uwui-windowing`.
-- The data layer and `slime-sim` build without the GPU, a window or uwui.
+- The data layer, `slime-sim` and the rules of `games/open-world` build without the GPU, a window or uwui.
 - `slime-gfx` alone depends on wgpu, and `slime-platform` alone on winit. `slime-app`'s bridge and the engine's tests alone reach wgpu's
   types, through `slime-gfx`'s door.
 - `slime-platform` and `slime-gfx` do not know each other: a window reaches the GPU as `raw-window-handle`'s traits.
