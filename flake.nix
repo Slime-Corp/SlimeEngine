@@ -56,6 +56,9 @@
             # `scripts/shaders.sh` in the same commit (docs/rules/engine/shaders.md).
             pkgs.directx-shader-compiler
             pkgs.spirv-tools
+            # The suite of TOML's own project, which scripts/check.sh runs on the engine's reader. Another
+            # version may hold other documents, which crates/slime-serialize/reference/suite.sh names.
+            pkgs.toml-test
             # Times a program's start, from its process's launch to its exit after its first image
             # (ADR-0189).
             pkgs.hyperfine

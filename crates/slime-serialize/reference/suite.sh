@@ -31,4 +31,16 @@ refused=(
   valid/spec-example-1-compact
 )
 skip=("${refused[@]/#/-skip=}")
-toml-test test -toml=1.1 -color=never -decoder="$program decode" "${skip[@]}" -skip-must-err
+toml-test test -toml=1.1 -color=never -decoder="$program decode" "${skip[@]}"
+
+# toml-test's own `-skip-must-err` takes a date read to a wrong value for a refusal: each must be refused for its date.
+documents=$(mktemp -d)
+trap 'rm -rf "$documents"' EXIT
+toml-test copy -toml=1.1 "$documents"
+for name in "${refused[@]}"; do
+  if said=$("$program" decode <"$documents/$name.toml" 2>&1) || [[ $said != *": Date" ]]; then
+    echo "$name is not refused for its date: $said" >&2
+    exit 1
+  fi
+done
+echo "${#refused[@]} valid documents refused for their date or time"
