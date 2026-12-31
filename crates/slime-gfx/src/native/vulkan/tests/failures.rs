@@ -1,0 +1,598 @@
+//! The driver refuses each call in turn: what follows is an error told, by which the device is lost or
+//! goes on, never a panic, a wait without end, an object left or one destroyed while it is in use, which
+//! the validation layers would tell.
+//!
+//! The functions of the driver are found by their names, one by one, as an instance opens and then its
+//! device: here each that may fail is found as one of this file's, which fails when it is told to, or calls
+//! the driver's. Nothing of it is in what programs run.
+
+use std::cell::RefCell;
+use std::ffi::{CStr, c_char, c_void};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicPtr, Ordering};
+
+use super::*;
+use crate::gpu::{LARGEST_STAGING, LossKind};
+
+/// Which calls fail, and how.
+#[derive(Clone, Copy, Debug)]
+enum Fault {
+    /// The call of this number, counted from 0.
+    Once(usize, vk::Result),
+    /// For lack of memory, that call and all those after it, but the waits.
+    Since(usize),
+    /// The next call of this name, for lack of memory.
+    Next(&'static str),
+}
+
+/// What is asked of the driver on this thread.
+#[derive(Debug, Default)]
+struct Calls {
+    fault: Option<Fault>,
+    /// How many of the next waits for the whole device fail, for lack of memory.
+    waits: usize,
+    /// The name of each call made that may fail.
+    made: Vec<&'static str>,
+    /// The first that failed.
+    failed: Option<&'static str>,
+}
+
+thread_local! {
+    static CALLS: RefCell<Calls> = RefCell::default();
+}
+
+const WAIT: &str = "vkDeviceWaitIdle";
+
+/// The error with which the call of `name` that is made now is to fail, if it is.
+fn fault(name: &'static str) -> Option<vk::Result> {
+    CALLS.with_borrow_mut(|calls| {
+        let error = calls.next(name);
+        if error.is_some() {
+            calls.failed.get_or_insert(name);
+        }
+        error
+    })
+}
+
+impl Calls {
+    /// Counts a call of `name`, and gives the error with which it is to fail, if it is.
+    fn next(&mut self, name: &'static str) -> Option<vk::Result> {
+        let number = self.made.len();
+        self.made.push(name);
+        let lacks = vk::Result::ERROR_OUT_OF_HOST_MEMORY;
+        if name == WAIT && self.waits > 0 {
+            self.waits -= 1;
+            return Some(lacks);
+        }
+        match self.fault? {
+            Fault::Once(failing, error) => (failing == number).then_some(error),
+            Fault::Since(first) => {
+                let waits = [WAIT, "vkWaitSemaphores"].contains(&name);
+                (first <= number && !waits).then_some(lacks)
+            }
+            Fault::Next(next) => (next == name).then(|| {
+                self.fault = None;
+                lacks
+            }),
+        }
+    }
+}
+
+/// Makes the calls of this thread fail as `fault` says, from now on, and counts them from 0.
+fn inject(fault: Option<Fault>) {
+    CALLS.set(Calls {
+        fault,
+        ..Calls::default()
+    });
+}
+
+/// Makes the next `count` waits for the whole device fail on this thread.
+fn fail_waits(count: usize) {
+    CALLS.with_borrow_mut(|calls| calls.waits = count);
+}
+
+/// How many waits are still to fail on this thread.
+fn waits_to_fail() -> usize {
+    CALLS.with_borrow(|calls| calls.waits)
+}
+
+/// The calls made on this thread since the last [`inject`].
+fn made() -> Vec<&'static str> {
+    CALLS.with_borrow(|calls| calls.made.clone())
+}
+
+/// A function that fails when it is told to, for each function of Vulkan's named, of the type and with the
+/// arguments given.
+macro_rules! failing {
+    ($($name:ident: $type:ident($($argument:ident: $of:ty),*);)*) => {
+        /// The functions that may fail.
+        const MAY_FAIL: &[&str] = &[$(stringify!($name)),*];
+
+        /// What takes the place of `real`, the driver's function `name`, if that may fail.
+        #[expect(unsafe_code, reason = "functions called as the driver's are")]
+        fn failing(name: &str, real: *const c_void) -> Option<*const c_void> {
+            match name {
+                $(stringify!($name) => {
+                    static REAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+                    unsafe extern "system" fn failing($($argument: $of),*) -> vk::Result {
+                        if let Some(error) = fault(stringify!($name)) {
+                            return error;
+                        }
+                        let real = REAL.load(Ordering::Relaxed);
+                        // SAFETY: the driver gave this address for the function of this name, whose type
+                        // it is, and the caller keeps to what Vulkan asks of it.
+                        unsafe { std::mem::transmute::<*mut c_void, vk::$type>(real)($($argument),*) }
+                    }
+                    // Every device of the process has the same: one driver, one set of layers.
+                    REAL.store(real.cast_mut(), Ordering::Relaxed);
+                    let failing: vk::$type = failing;
+                    Some(failing as *const c_void)
+                })*
+                _ => None,
+            }
+        }
+    };
+}
+
+type Allocator<'a> = *const vk::AllocationCallbacks<'a>;
+
+failing! {
+    vkEnumeratePhysicalDevices: PFN_vkEnumeratePhysicalDevices(instance: vk::Instance, count: *mut u32, devices: *mut vk::PhysicalDevice);
+    vkEnumerateDeviceExtensionProperties: PFN_vkEnumerateDeviceExtensionProperties(device: vk::PhysicalDevice, layer: *const c_char, count: *mut u32, properties: *mut vk::ExtensionProperties);
+    vkCreateDevice: PFN_vkCreateDevice(adapter: vk::PhysicalDevice, info: *const vk::DeviceCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Device);
+    vkCreateSemaphore: PFN_vkCreateSemaphore(device: vk::Device, info: *const vk::SemaphoreCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Semaphore);
+    vkGetSemaphoreCounterValue: PFN_vkGetSemaphoreCounterValue(device: vk::Device, semaphore: vk::Semaphore, value: *mut u64);
+    vkWaitSemaphores: PFN_vkWaitSemaphores(device: vk::Device, info: *const vk::SemaphoreWaitInfo<'_>, timeout: u64);
+    vkDeviceWaitIdle: PFN_vkDeviceWaitIdle(device: vk::Device);
+    vkQueueSubmit2: PFN_vkQueueSubmit2(queue: vk::Queue, count: u32, submissions: *const vk::SubmitInfo2<'_>, fence: vk::Fence);
+    vkCreateCommandPool: PFN_vkCreateCommandPool(device: vk::Device, info: *const vk::CommandPoolCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::CommandPool);
+    vkResetCommandPool: PFN_vkResetCommandPool(device: vk::Device, pool: vk::CommandPool, flags: vk::CommandPoolResetFlags);
+    vkAllocateCommandBuffers: PFN_vkAllocateCommandBuffers(device: vk::Device, info: *const vk::CommandBufferAllocateInfo<'_>, made: *mut vk::CommandBuffer);
+    vkBeginCommandBuffer: PFN_vkBeginCommandBuffer(commands: vk::CommandBuffer, info: *const vk::CommandBufferBeginInfo<'_>);
+    vkEndCommandBuffer: PFN_vkEndCommandBuffer(commands: vk::CommandBuffer);
+    vkAllocateMemory: PFN_vkAllocateMemory(device: vk::Device, info: *const vk::MemoryAllocateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::DeviceMemory);
+    vkMapMemory: PFN_vkMapMemory(device: vk::Device, memory: vk::DeviceMemory, offset: vk::DeviceSize, size: vk::DeviceSize, flags: vk::MemoryMapFlags, start: *mut *mut c_void);
+    vkCreateBuffer: PFN_vkCreateBuffer(device: vk::Device, info: *const vk::BufferCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Buffer);
+    vkBindBufferMemory: PFN_vkBindBufferMemory(device: vk::Device, buffer: vk::Buffer, memory: vk::DeviceMemory, offset: vk::DeviceSize);
+    vkCreateImage: PFN_vkCreateImage(device: vk::Device, info: *const vk::ImageCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Image);
+    vkBindImageMemory: PFN_vkBindImageMemory(device: vk::Device, image: vk::Image, memory: vk::DeviceMemory, offset: vk::DeviceSize);
+    vkCreateImageView: PFN_vkCreateImageView(device: vk::Device, info: *const vk::ImageViewCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::ImageView);
+    vkCreateDescriptorSetLayout: PFN_vkCreateDescriptorSetLayout(device: vk::Device, info: *const vk::DescriptorSetLayoutCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::DescriptorSetLayout);
+    vkCreateDescriptorPool: PFN_vkCreateDescriptorPool(device: vk::Device, info: *const vk::DescriptorPoolCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::DescriptorPool);
+    vkAllocateDescriptorSets: PFN_vkAllocateDescriptorSets(device: vk::Device, info: *const vk::DescriptorSetAllocateInfo<'_>, made: *mut vk::DescriptorSet);
+    vkCreateShaderModule: PFN_vkCreateShaderModule(device: vk::Device, info: *const vk::ShaderModuleCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::ShaderModule);
+    vkCreatePipelineLayout: PFN_vkCreatePipelineLayout(device: vk::Device, info: *const vk::PipelineLayoutCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::PipelineLayout);
+    vkCreateGraphicsPipelines: PFN_vkCreateGraphicsPipelines(device: vk::Device, cache: vk::PipelineCache, count: u32, infos: *const vk::GraphicsPipelineCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Pipeline);
+    vkCreateQueryPool: PFN_vkCreateQueryPool(device: vk::Device, info: *const vk::QueryPoolCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::QueryPool);
+    vkGetQueryPoolResults: PFN_vkGetQueryPoolResults(device: vk::Device, pool: vk::QueryPool, first: u32, count: u32, size: usize, data: *mut c_void, stride: vk::DeviceSize, flags: vk::QueryResultFlags);
+    vkSetDebugUtilsObjectNameEXT: PFN_vkSetDebugUtilsObjectNameEXT(device: vk::Device, info: *const vk::DebugUtilsObjectNameInfoEXT<'_>);
+}
+
+/// The functions that give no error, by the start of their names. The last always succeeds, Vulkan says.
+const NEVER_FAIL: [&str; 14] = [
+    "vkDestroy",
+    "vkCmd",
+    "vkFreeMemory",
+    "vkUpdateDescriptorSets",
+    "vkGetDeviceQueue",
+    "vkGetBufferMemoryRequirements",
+    "vkGetImageMemoryRequirements",
+    "vkGetPhysicalDeviceProperties",
+    "vkGetPhysicalDeviceFeatures",
+    "vkGetPhysicalDeviceQueueFamilyProperties",
+    "vkGetPhysicalDeviceMemoryProperties",
+    "vkGetPhysicalDeviceFormatProperties",
+    "vkFreeCommandBuffers",
+    "vkFreeDescriptorSets",
+];
+
+/// The address given for the function `name`, `real` being the driver's. None for one that this file does
+/// not know: `ash` then ends the program with its name, should it be called. It is to be added above.
+fn found(name: &CStr, real: *const c_void) -> *const c_void {
+    let name = name.to_str().expect("Vulkan's names are plain");
+    if real.is_null() || NEVER_FAIL.iter().any(|start| name.starts_with(start)) {
+        return real;
+    }
+    failing(name, real).unwrap_or(std::ptr::null())
+}
+
+/// Vulkan's own way to find a device's functions.
+static FIND: OnceLock<vk::PFN_vkGetDeviceProcAddr> = OnceLock::new();
+
+/// Finds a device's functions, as `vkGetDeviceProcAddr`.
+#[expect(unsafe_code, reason = "called as the driver's function is")]
+unsafe extern "system" fn find(device: vk::Device, name: *const c_char) -> vk::PFN_vkVoidFunction {
+    let find = FIND.get().expect("set as the instance opened");
+    // SAFETY: the caller keeps to what Vulkan asks: a device that lives, and a name that ends with a zero.
+    let (real, name) = unsafe { (find(device, name), CStr::from_ptr(name)) };
+    let real = real.map_or(std::ptr::null(), |real| real as *const c_void);
+    // SAFETY: an address of a function, or null, which is none.
+    unsafe { std::mem::transmute(found(name, real)) }
+}
+
+/// Whether the layers check the calls.
+fn validates() -> bool {
+    std::env::var(instance::VALIDATION_ENV_VAR).as_deref() == Ok("1")
+}
+
+/// Whether the errors may be made here: never on a graphics card, which they might hang.
+fn on_the_processor() -> bool {
+    let opened = Device::open(Arc::default()).expect("a driver of Vulkan 1.3 must be there");
+    if !opened.software {
+        eprintln!("skipped: no error is made on a graphics card");
+    }
+    opened.software
+}
+
+/// A device whose driver fails as [`inject`] says.
+#[expect(unsafe_code, reason = "functions put in the place of the driver's")]
+fn open() -> Result<Gpu, GfxError> {
+    let mut instance = instance::Instance::open(validates())?;
+    let handle = instance.raw.handle();
+    // SAFETY: the loader's start has no condition; it is open already, for the instance.
+    let entry = unsafe { ash::Entry::load() }.expect("the loader is there");
+    let _ = FIND.set(instance.raw.fp_v1_0().get_device_proc_addr);
+    let by_name = |name: &CStr| {
+        if name == c"vkGetDeviceProcAddr" {
+            let find: vk::PFN_vkGetDeviceProcAddr = find;
+            return find as *const c_void;
+        }
+        // SAFETY: the instance lives, and the name ends with a zero.
+        let real = unsafe { entry.get_instance_proc_addr(handle, name.as_ptr()) };
+        found(
+            name,
+            real.map_or(std::ptr::null(), |real| real as *const c_void),
+        )
+    };
+    // SAFETY: each address is that of a function of the type that its name has, or null.
+    instance.raw = unsafe { ash::Instance::load_with(by_name, handle) };
+    let loss = Arc::new(OnceLock::new());
+    let opened = Device::open_by(instance, Arc::clone(&loss))?;
+    Ok(Gpu::by_own_backend(opened, loss))
+}
+
+/// Reads a texture, blocks that are zeros, and a storage buffer.
+const SUM: &str = "
+@group(0) @binding(0) var colors: texture_2d<f32>;
+@group(0) @binding(1) var blocks: texture_2d<f32>;
+@group(0) @binding(2) var<storage, read> values: array<vec4<f32>>;
+
+@vertex
+fn vs(@location(0) at: vec2<f32>) -> @builtin(position) vec4<f32> {
+    return vec4(at, 0.0, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let texel = vec2<i32>(at.xy);
+    return textureLoad(colors, texel, 0) + textureLoad(blocks, texel, 0) + values[0];
+}
+";
+
+const COLORS: [u8; 16] = [
+    10, 20, 30, 0, 40, 50, 60, 0, 70, 80, 90, 0, 100, 110, 120, 0,
+];
+/// What [`work`] draws: each of the [`COLORS`], and the opaque green of the storage buffer.
+const DRAWN: [u8; 16] = [
+    10, 255, 30, 255, 40, 255, 60, 255, 70, 255, 90, 255, 100, 255, 120, 255,
+];
+
+/// Every kind of thing that the backend does: makes objects of each kind, some of them large, writes them,
+/// draws, times, waits, and reads back. Gives [`DRAWN`], twice.
+fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
+    static PACKAGE: OnceLock<slime_shader::ShaderPackage> = OnceLock::new();
+    let package = PACKAGE.get_or_init(|| {
+        let read = Wgsl::read(SUM).expect("the shader compiles");
+        read.for_vulkan().expect("the shader compiles for Vulkan")
+    });
+    let shader = gpu.create_shader_module("sum", package)?;
+    let entry = |binding, ty| BindGroupLayoutEntry {
+        binding,
+        visible_to: ShaderStages::Fragment,
+        ty,
+    };
+    let layout = gpu.create_bind_group_layout(
+        "sum",
+        &[
+            entry(0, BindingType::Texture),
+            entry(1, BindingType::Texture),
+            entry(2, BindingType::StorageBuffer { size: 16 }),
+        ],
+    )?;
+    let format = TextureFormat::Rgba8Unorm;
+    let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: "sum",
+        shader: &shader,
+        vertex_entry_point: "vs",
+        vertex_layout: Some(VertexLayout {
+            stride: 8,
+            attributes: &[VertexAttribute {
+                location: 0,
+                offset: 0,
+                format: VertexFormat::Float32x2,
+            }],
+        }),
+        fragment: Some(FragmentState {
+            entry_point: "fs",
+            target_format: Some(format),
+            blend: None,
+        }),
+        bind_group_layouts: &[&layout],
+        depth: None,
+        cull: CullMode::None,
+        multisampled: false,
+    })?;
+    // More than a megabyte, which goes by a way of its own.
+    let mut corners = bytes(&[-1.0, -1.0, 3.0, -1.0, -1.0, 3.0]);
+    corners.resize((1 << 20) + 8, 0);
+    let corners = gpu.create_vertex_buffer("corners", &corners)?;
+    let green = gpu.create_storage_buffer("green", 16)?;
+    gpu.write_storage_buffer(&green, 0, &bytes(&[0.0, 1.0, 0.0, 1.0]));
+    let colors = gpu.create_texture_with_levels("colors", 2, 2, format, &[&COLORS])?;
+    // As an uploader does, whose copies never come.
+    let (blocks, _) = gpu.stage_texture(
+        "blocks",
+        (4, 4, 1),
+        TextureFormat::Bc7RgbaUnorm,
+        &[&[255; 16]],
+        LARGEST_STAGING,
+        |size| gpu.create_staging("blocks", size),
+    )?;
+    gpu.zero_texture(&blocks)?;
+    let held = [
+        BindingResource::Texture(&colors),
+        BindingResource::Texture(&blocks),
+        BindingResource::StorageBuffer(&green),
+    ];
+    let mut binding = 0..;
+    let held = held.map(|resource| BindGroupEntry {
+        binding: binding.next().expect("numbers have no end"),
+        resource,
+    });
+    let group = gpu.create_bind_group("sum", &layout, &held)?;
+    let timer = gpu.create_timer("sum", 1)?.expect("lavapipe times");
+    let depth = gpu.create_depth_target("depth", 2, 2)?;
+    let mut read = Vec::new();
+    for _ in 0..2 {
+        let into = gpu.create_render_target("into", 2, 2, format)?;
+        gpu.submit("sum", |commands| {
+            commands.render_depth(&DepthPassDescriptor::new(&depth), |_| {});
+            let targets = [ColorTarget::cleared(&into, LinearColor::BLACK)];
+            let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
+            commands.render(&pass, |pass| {
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &group, &[]);
+                pass.set_vertex_buffer(0, &corners);
+                pass.draw(0..3);
+            });
+        });
+        let reading = gpu.read_render_target_later(&into)?;
+        gpu.wait_idle()?;
+        let _ = timer.latest(0);
+        read.extend(reading.try_read(gpu).expect("the wait is over")?);
+    }
+    gpu.check()?;
+    Ok(read)
+}
+
+/// The calls without which the work is done all the same when they lack memory: the names of objects, the
+/// times of a pass, the last wait, tried again, as memory is asked for again.
+const DONE_WITHOUT: [&str; 5] = [
+    "vkSetDebugUtilsObjectNameEXT",
+    "vkGetQueryPoolResults",
+    WAIT,
+    "vkAllocateMemory",
+    "vkMapMemory",
+];
+
+/// Opens a device and works with it as `fault` says, and checks what is told of
+/// it.
+fn check(fault: Fault) {
+    inject(Some(fault));
+    let gpu = match open() {
+        Ok(gpu) => gpu,
+        Err(GfxError::DeviceLost { .. } | GfxError::OutOfMemory { .. }) => {
+            panic!("an error of a device that is open")
+        }
+        // Told as it opened.
+        Err(_) => return,
+    };
+    let done = work(&gpu);
+    let Some(name) = CALLS.with_borrow(|calls| calls.failed) else {
+        // The call is one of those made as the device closes.
+        assert_eq!(done.expect("nothing has failed"), [DRAWN; 2].concat());
+        drop(gpu);
+        return inject(None);
+    };
+    inject(None);
+    match (&done, gpu.check()) {
+        (Ok(read), Ok(())) => {
+            assert_eq!(*read, [DRAWN; 2].concat());
+            let without = match fault {
+                Fault::Once(_, vk::Result::ERROR_DEVICE_LOST) => &DONE_WITHOUT[..1],
+                _ => &DONE_WITHOUT,
+            };
+            assert!(without.contains(&name), "the error of {name} is not told");
+        }
+        (Err(GfxError::OutOfMemory { .. }), Ok(())) => {}
+        // Both lacked it: what was asked for, then a call that the device cannot do without.
+        (
+            Err(GfxError::OutOfMemory { .. }),
+            Err(GfxError::DeviceLost {
+                kind: LossKind::OutOfMemory,
+                ..
+            }),
+        ) if matches!(fault, Fault::Since(_)) => {}
+        (Err(GfxError::DeviceLost { .. }), Err(GfxError::DeviceLost { kind, .. })) => {
+            let lacks = !matches!(fault, Fault::Once(_, vk::Result::ERROR_DEVICE_LOST));
+            let expected = if lacks {
+                LossKind::OutOfMemory
+            } else {
+                LossKind::Driver
+            };
+            assert_eq!(kind, expected);
+        }
+        (done, state) => panic!("{done:?} on a device that is {state:?}"),
+    }
+    if gpu.check().is_ok() {
+        // It goes on, as if nothing had failed.
+        let again = work(&gpu).expect("nothing fails any more");
+        assert_eq!(again, [DRAWN; 2].concat());
+    }
+}
+
+/// The calls that the work makes when none fails.
+fn all_calls() -> Vec<&'static str> {
+    inject(None);
+    let gpu = open().expect("nothing fails");
+    let read = work(&gpu).expect("nothing fails");
+    assert_eq!(read, [DRAWN; 2].concat());
+    drop(gpu);
+    made()
+}
+
+/// Does `check` for each call, on a few threads.
+fn for_each_call(fault: impl Fn(usize) -> Fault + Sync) {
+    let calls = all_calls();
+    for name in MAY_FAIL {
+        if name.ends_with("EXT") && !validates() {
+            // Objects have names for the layers alone.
+            continue;
+        }
+        assert!(calls.contains(name), "the work never calls {name}");
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(4) {
+            scope.spawn(|| {
+                loop {
+                    let number = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(name) = calls.get(number) else { break };
+                    let checked = catch_unwind(AssertUnwindSafe(|| check(fault(number))));
+                    if let Err(panic) = checked {
+                        eprintln!("when the call {number}, {name}, fails");
+                        std::panic::resume_unwind(panic);
+                    }
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn a_call_that_lacks_memory_is_told() {
+    if !on_the_processor() {
+        return;
+    }
+    for_each_call(|number| Fault::Once(number, vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
+}
+
+#[test]
+fn a_call_that_loses_the_device_is_told() {
+    if !on_the_processor() {
+        return;
+    }
+    for_each_call(|number| Fault::Once(number, vk::Result::ERROR_DEVICE_LOST));
+}
+
+#[test]
+fn memory_that_lacks_for_good_is_told() {
+    if !on_the_processor() {
+        return;
+    }
+    for_each_call(Fault::Since);
+}
+
+/// Keeps the GPU at work for a while.
+const LONG: &str = "
+@vertex
+fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    return vec4(f32(index & 1u) * 4.0 - 1.0, f32(index >> 1u) * 4.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    var value = at.x;
+    for (var turn = 0; turn < 3000; turn++) {
+        value = sin(value) + at.y;
+    }
+    return vec4(value);
+}
+";
+
+/// A device lost by a submission that lacks memory, while the GPU is at work on the one before it, whose
+/// objects have no other holder left. The next `waits` for its work fail.
+fn lose_at_work(waits: usize) -> Gpu {
+    inject(None);
+    let gpu = open().expect("nothing fails");
+    let shader = shader(&gpu, "long", LONG);
+    let pipeline = gpu
+        .create_render_pipeline(&RenderPipelineDescriptor {
+            label: "long",
+            shader: &shader,
+            vertex_entry_point: "vs",
+            vertex_layout: None,
+            fragment: Some(FragmentState {
+                entry_point: "fs",
+                target_format: Some(TextureFormat::Rgba8Unorm),
+                blend: None,
+            }),
+            bind_group_layouts: &[],
+            depth: None,
+            cull: CullMode::None,
+            multisampled: false,
+        })
+        .expect("the pipeline is made");
+    let into = target(&gpu, "long", (512, 512), TextureFormat::Rgba8Unorm);
+    let draw = || {
+        gpu.submit("long", |commands| {
+            let targets = [ColorTarget::cleared(&into, LinearColor::BLACK)];
+            commands.render(&RenderPassDescriptor::new(&targets), |pass| {
+                pass.set_pipeline(&pipeline);
+                pass.draw(0..3);
+            });
+        });
+    };
+    draw();
+    inject(Some(Fault::Next("vkQueueSubmit2")));
+    fail_waits(waits);
+    draw();
+    let state = gpu.check();
+    assert!(
+        matches!(
+            state,
+            Err(GfxError::DeviceLost {
+                kind: LossKind::OutOfMemory,
+                ..
+            })
+        ),
+        "{state:?}"
+    );
+    gpu
+}
+
+#[test]
+fn a_device_given_up_is_waited_for_until_it_is_over() {
+    if !on_the_processor() {
+        return;
+    }
+    drop(lose_at_work(5));
+    // Had anything been destroyed before, the layers would have told it.
+    assert_eq!(waits_to_fail(), 0);
+}
+
+#[test]
+fn a_device_that_cannot_be_waited_for_is_left_open() {
+    if !on_the_processor() {
+        return;
+    }
+    let all = usize::MAX;
+    let gpu = lose_at_work(all);
+    let before = waits_to_fail();
+    let start = std::time::Instant::now();
+    drop(gpu);
+    assert!(before - waits_to_fail() > 1, "it was not tried again");
+    assert!(start.elapsed().as_secs() < 5, "it never gave up");
+    fail_waits(0);
+}
