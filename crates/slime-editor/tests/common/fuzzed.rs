@@ -206,8 +206,9 @@ pub fn save_record(bytes: &[u8]) -> bool {
         if let Err(EditError::Record { .. }) = &ended {
             assert!(yard.untouched(), "a record refused changed the level");
             let _ = Editor::give_up_saving(&level);
-            let _ = fs::remove_file(&record);
         }
+        // Refused, it is still there, alone to differ in the yard, which the next read then takes.
+        let _ = fs::remove_file(&record);
         ended.is_ok()
     })
 }
