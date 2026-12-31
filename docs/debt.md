@@ -927,7 +927,7 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **A ray may pass between two walls laid side by side.** Their places are on a grid of 2 µm, and a turned slab's sides are where an `f32` puts them, up to a tenth of a millimetre aside for one of a kilometre: a gap as thin may be left where they meet. Followed by grounds, whose triangles share their edges.
 - **A ray that begins in the seam of two boxes goes along it and meets neither:** more than 10 µm under their top and less from their sides. A crate at rest on tiles sinks by some 40 µm, so that a ray down from a corner of it that stands over a seam meets nothing.
   Begin it above. Followed by grounds, as above.
-- **Millions of kilometres from the origin, a ray that goes on from less than 10 µm of an edge may meet the same box again,** where its place is rounded by 2 µm: 11 of 283,000 made for it at 10,000 km, 538 of 273,000 at 10 million. Not followed: none nearer.
+- **Thousands of kilometres from the origin, a ray that goes on from less than 10 µm of an edge may meet the same box again,** where its place is rounded, by up to 2 µm: 11 of 283,000 made for it at 10,000 km, 538 of 273,000 at 10 million; none at 10 km.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 
