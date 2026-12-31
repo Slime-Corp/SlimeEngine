@@ -162,3 +162,32 @@ impl Contact {
         hash.vector(*rolling);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_contact_made_weaker_keeps_that_share_of_all_that_held() {
+        let of = |share: f32| {
+            let hold = Hold {
+                friction: Vec3::new(2.0, 4.0, 8.0) * share,
+                twist: 6.0 * share,
+            };
+            Contact {
+                touches: [Touch {
+                    at: Vec3::X,
+                    push: 12.0 * share,
+                    touched: true,
+                }; 4],
+                hold,
+                usual: hold,
+                rolling: Vec3::new(10.0, 14.0, 16.0) * share,
+                ..Contact::new(1, 2)
+            }
+        };
+        let mut contact = of(1.0);
+        contact.weaken(0.25);
+        assert_eq!(contact, of(0.25));
+    }
+}

@@ -156,6 +156,27 @@ fn a_ball_stays_on_a_slope_that_does_not_overcome_its_hold() {
 }
 
 #[test]
+fn the_surface_that_holds_the_more_from_rolling_decides() {
+    // The tangent of the slope is 0.05.
+    let slope = Quat::from_rotation_z(-0.05_f32.atan());
+    for (ball, ground) in [(0.055, 0.0), (0.0, 0.055)] {
+        let mut world = world();
+        let start = slope.as_dquat() * DVec3::Y * 0.3;
+        let id = world
+            .add(Body {
+                position: start,
+                shape: BALL,
+                surface: surface(0.6, ball),
+                ..Body::default()
+            })
+            .unwrap();
+        run(&mut world, &floor(slope, surface(0.6, ground)), 120);
+        let way = world.body(id).unwrap().position.distance(start);
+        assert!(way < 1e-3, "{ball} on {ground}: it crept by {way} m");
+    }
+}
+
+#[test]
 fn a_ball_that_spins_on_the_spot_stops() {
     let mut world = world();
     let id = world
