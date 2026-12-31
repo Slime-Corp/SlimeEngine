@@ -19,7 +19,7 @@
 #
 # `--fast` is for the work under way, before each commit: what can tell most within two minutes, once
 # the workspace is built. It ends by naming what it left out, and never says that a change is ready to
-# merge: that takes the seven parts.
+# merge: that takes the eight parts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -814,7 +814,9 @@ if runs game-vulkan; then
     # The one that gives the zone to a renderer, which the part `vulkan` has not.
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1 \
         cargo test --locked -p hunnawood -- --ignored --exact \
-        screen::tests::the_hero_arrives_before_the_zone_asked_for_before_it
+        screen::tests::the_hero_arrives_before_the_zone_asked_for_before_it 2>&1 | tee "$runtime/hero.log"
+    # Under another name, no test would run, and none fail.
+    grep -q "1 passed" "$runtime/hero.log" || { echo "the test of the hero did not run"; exit 1; }
     # Built first, so that `timeout` bounds the runs alone.
     cargo build --locked -p hunnawood -p open-world -p open-world-editor
     cargo test --locked --no-run -p slime-mcp --test by_both --test drive
@@ -822,27 +824,32 @@ if runs game-vulkan; then
     # Each game by wgpu, then by the engine's own: the same image of its window. Then, by the engine's own
     # alone, what follows a lost device in each, the open world's editor, on a copy of its place, and the
     # game driven by an agent's session.
-    by_own=(
+    in_yuna=(
         env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
         WAYLAND_DISPLAY="$yuna_own" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1
         timeout -k 10 600
     )
-    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
+    by_own=("${in_yuna[@]}" env SLIME_GPU_BACKEND=own)
+    "${in_yuna[@]}" cargo test --locked -p slime-mcp --test by_both -- \
         hunnawood --assets target/cooked/hunnawood --new --save "$runtime/both.toml" ||
         { cat "$runtime/yuna_own.log"; exit 1; }
-    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
+    "${in_yuna[@]}" cargo test --locked -p slime-mcp --test by_both -- \
         open-world --assets target/cooked/open-world --new --save "$runtime/both-open-world.toml" ||
         { cat "$runtime/yuna_own.log"; exit 1; }
-    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p hunnawood -- --new --frames 2 --lose-device-at 1 ||
+    "${by_own[@]}" cargo run --locked -p hunnawood -- --new --frames 2 --lose-device-at 1 2>&1 |
+        tee "$runtime/own.log" ||
         { cat "$runtime/yuna_own.log"; exit 1; }
-    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world -- \
+    # A name of the backend that the engine does not know is ignored: every run would then be wgpu's.
+    grep -q "by the engine's own Vulkan" "$runtime/own.log" ||
+        { echo "the engine's own Vulkan did not draw"; exit 1; }
+    "${by_own[@]}" cargo run --locked -p open-world -- \
         --save "$runtime/own.toml" --new --frames 2 --lose-device-at 1 ||
         { cat "$runtime/yuna_own.log"; exit 1; }
     cp games/open-world/assets/place.scene games/open-world/assets/place.scene.meta "$runtime/"
-    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world-editor -- \
+    "${by_own[@]}" cargo run --locked -p open-world-editor -- \
         --level "$runtime/place.scene" --journal "$runtime/own.journal" --frames 3 ||
         { cat "$runtime/yuna_own.log"; exit 1; }
-    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo test --locked -p slime-mcp --test drive ||
+    "${by_own[@]}" cargo test --locked -p slime-mcp --test drive ||
         { cat "$runtime/yuna_own.log"; exit 1; }
 fi
 
