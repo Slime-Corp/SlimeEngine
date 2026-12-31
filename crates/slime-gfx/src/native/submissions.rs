@@ -43,6 +43,12 @@ pub(crate) enum Next {
     Submit,
 }
 
+/// The queue, for the one thread that is in it: nobody else submits, shows a window's image or waits for all
+/// the work until this is dropped. What takes it, as [`Submissions::lose`], is not to be called meanwhile.
+#[derive(Debug)]
+#[must_use]
+pub(crate) struct Alone<'a>(#[expect(dead_code, reason = "held, never read")] MutexGuard<'a, ()>);
+
 /// How much waits, and in what.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Sizes {
@@ -158,9 +164,10 @@ impl<H: Handles> Submissions<H> {
         }
     }
 
-    fn queue(&self) -> MutexGuard<'_, ()> {
+    /// Waits until no other thread is in the queue, and keeps them out.
+    pub(crate) fn alone(&self) -> Alone<'_> {
         // Nothing is guarded but the order of the calls: a lock poisoned is as good as whole.
-        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
+        Alone(self.queue.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     fn order(&self) -> MutexGuard<'_, Order<H>> {
@@ -183,6 +190,12 @@ impl<H: Handles> Submissions<H> {
     /// whole, or zeros first.
     pub(crate) fn follow(&self, image: H::Image) {
         self.order().states.follow(image);
+    }
+
+    /// Forgets `image`, that of a window, which took it back: no submission uses it any more. Its memory is
+    /// the window's: nothing is destroyed.
+    pub(crate) fn forget(&self, image: H::Image) {
+        self.order().states.forget(image);
     }
 
     /// Fills `blanks` with zeros, `size` bytes in all, then runs `copies` of as many, before the next
@@ -322,7 +335,7 @@ impl<H: Handles> Submissions<H> {
     /// No other thread is in the driver's queue meanwhile, which the wait asks, nor on its way to give
     /// it what is destroyed here.
     pub(crate) fn lose(&self, wait: impl FnOnce() -> bool) -> Released<H> {
-        let _queue = self.queue();
+        let _alone = self.alone();
         self.order().lose();
         let over = wait();
         let mut order = self.order();
@@ -472,8 +485,8 @@ impl<H: Handles> Recording<'_, H> {
     }
 
     /// Submits it, by `send`, which gives the driver the commands that come first, then the recording,
-    /// and asks it to bring its fence to the number. One thread at a time runs a `send`, in the order
-    /// of the numbers: called from there, this and [`Submissions::lose`] would wait for themselves.
+    /// and asks it to bring its fence to the number. The caller is [`Alone`] in the queue, so that they come
+    /// in the order of the numbers.
     ///
     /// # Errors
     ///
@@ -481,6 +494,7 @@ impl<H: Handles> Recording<'_, H> {
     /// taken and will never come, so that nothing could follow it.
     pub(crate) fn submit(
         mut self,
+        _alone: &Alone<'_>,
         send: impl FnOnce(Number, Vec<Command<H>>) -> Result<(), Lost>,
     ) -> Result<Number, Lost> {
         /// Loses the device unless the driver took the submission: after a panic too, which leaves a
@@ -498,7 +512,6 @@ impl<H: Handles> Recording<'_, H> {
         }
 
         let submissions = self.submissions;
-        let _queue = submissions.queue();
         let mut sending = Sending {
             submissions,
             sent: false,

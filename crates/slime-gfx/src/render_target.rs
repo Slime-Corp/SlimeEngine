@@ -234,7 +234,14 @@ impl RenderTarget {
             self.label()
         );
         self.state.expect_held();
-        if self.used_for(wgpu::TextureUsages::COPY_SRC) {
+        let is_copied = match &self.image {
+            Backed::Wgpu(image) => image
+                .texture
+                .usage()
+                .contains(wgpu::TextureUsages::COPY_SRC),
+            Backed::Own(target) => target.is_copied,
+        };
+        if is_copied {
             Ok(())
         } else {
             Err(GfxError::NotReadable {
@@ -245,14 +252,10 @@ impl RenderTarget {
 
     /// Whether shaders can read the texture, which they cannot the image of a window.
     pub(crate) fn sampled(&self) -> bool {
-        self.used_for(wgpu::TextureUsages::TEXTURE_BINDING)
-    }
-
-    /// Whether it has the use `usage`, which only the image of a window may lack.
-    fn used_for(&self, usage: wgpu::TextureUsages) -> bool {
+        let sampled = wgpu::TextureUsages::TEXTURE_BINDING;
         match &self.image {
-            Backed::Wgpu(image) => image.texture.usage().contains(usage),
-            Backed::Own(_) => true,
+            Backed::Wgpu(image) => image.texture.usage().contains(sampled),
+            Backed::Own(target) => target.is_sampled(),
         }
     }
 
@@ -403,6 +406,23 @@ impl Gpu {
 }
 
 impl RenderTarget {
+    /// The image of a window that the engine's own backend lends.
+    pub(crate) fn of_window(
+        gpu: crate::gpu::GpuId,
+        image: own::Target,
+        label: &str,
+        format: TextureFormat,
+    ) -> Self {
+        Self {
+            gpu,
+            id: ImageId::new(),
+            size: image.size(),
+            image: Backed::Own(Arc::new(image)),
+            format,
+            state: Arc::new(TargetState::new(label)),
+        }
+    }
+
     pub(crate) fn new(
         gpu: crate::gpu::GpuId,
         texture: wgpu::Texture,

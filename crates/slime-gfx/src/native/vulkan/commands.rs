@@ -9,6 +9,7 @@ use super::descriptors::{Bound, Group};
 use super::device::{Device, c_string, lock};
 use super::pipeline::Pipeline;
 use super::timer::Pair;
+use super::window::Loan;
 use super::{Buffer, Image, Vulkan};
 use crate::bound::MOST_GROUPS;
 use crate::native::states::{Access, Use};
@@ -328,6 +329,8 @@ pub(crate) struct Commands<'a> {
     recorder: Recorder,
     /// There until they are submitted.
     recording: Option<Recording<'a, Vulkan>>,
+    /// The windows' images that they use, which live until this goes.
+    loans: Vec<Arc<Loan>>,
 }
 
 impl<'a> Commands<'a> {
@@ -345,6 +348,7 @@ impl<'a> Commands<'a> {
             device,
             recorder,
             recording,
+            loans: Vec::new(),
         };
         // SAFETY: the recorder is this thread's until it is sent, and its commands were reset.
         unsafe { device.raw.begin_command_buffer(recorder.then, &ONCE) }
@@ -354,7 +358,16 @@ impl<'a> Commands<'a> {
     }
 
     /// Records what `uses` need before what follows them, and gives where to record this.
+    ///
+    /// # Panics
+    ///
+    /// If an image is that of a window, which took it back.
     pub(super) fn uses(&mut self, uses: &[Use<Image>]) -> vk::CommandBuffer {
+        for image in uses.iter().map(|used| used.image) {
+            if image.is_lent() && self.loans.iter().all(|loan| loan.image != image) {
+                self.loans.push(self.device.loan(image));
+            }
+        }
         let recording = self.recording.as_mut().expect("not submitted yet");
         let barriers = recording.uses(uses);
         self.device.barrier(self.recorder.then, &barriers, None);
@@ -397,20 +410,31 @@ impl<'a> Commands<'a> {
         pass
     }
 
-    /// Submits them.
+    /// Submits them, and leaves the windows' images that they use ready to be shown.
     ///
     /// # Errors
     ///
     /// [`Lost`] if the device is, or is by this.
+    ///
+    /// # Panics
+    ///
+    /// If a window took one of these images back meanwhile: nothing is submitted.
     #[expect(unsafe_code, reason = "a call of Vulkan's")]
     pub(crate) fn finish(mut self) -> Result<Number, Lost> {
         let (device, recorder) = (self.device, self.recorder);
+        // At each submission: nothing says which is the last of a frame.
+        let shown: Vec<_> = self.loans.iter().map(|loan| loan.image.shown()).collect();
+        self.uses(&shown);
         device.end_group(recorder.then);
         // SAFETY: begun by `begin`, and every pass was ended by its drop.
         unsafe { device.raw.end_command_buffer(recorder.then) }
             .map_err(|error| device.lost_by("recording commands", error))?;
+        let alone = device.submissions.alone();
+        for loan in &self.loans {
+            loan.expect_held(&alone);
+        }
         let recording = self.recording.take().expect("submitted once, here");
-        device.send(recording, recorder, true)
+        device.send(alone, recording, recorder, Some(&self.loans))
     }
 }
 

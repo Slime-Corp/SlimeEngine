@@ -166,16 +166,17 @@ impl Lost {
         })
     }
 
-    /// Whether the adapter that `info` describes may replace the lost one: a CPU one replaces no
-    /// hardware one, whose program would draw several times slower without anyone choosing it.
-    fn accepts(&self, info: &wgpu::AdapterInfo) -> Result<(), GfxError> {
-        if info.device_type != wgpu::DeviceType::Cpu || self.software {
+    /// Whether the adapter `name`, which renders on the CPU if it is `software`, may replace the lost one:
+    /// a CPU one replaces no hardware one, whose program would draw several times slower without anyone
+    /// choosing it.
+    pub(crate) fn accepts(&self, software: bool, name: &str) -> Result<(), GfxError> {
+        if !software || self.software {
             return Ok(());
         }
         Err(GfxError::CannotRestore {
             reason: format!(
-                "the only adapter left, {}, renders on the CPU, where the lost device was {}",
-                info.name, self.adapter_name
+                "the only adapter left, {name}, renders on the CPU, where the lost device was {}",
+                self.adapter_name
             ),
         })
     }
@@ -226,10 +227,11 @@ impl Gpu {
     /// the device does not even open ([`GfxError::RequestDevice`]).
     ///
     /// The `SLIME_GPU_BACKEND` environment variable, at `own`, draws by the engine's own Vulkan in wgpu's
-    /// place, to try it before it replaces wgpu; on Linux only. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
+    /// place, to try it before it replaces wgpu; on Linux only, and without uwui, which panics. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
     /// the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
     /// the memory of each kind that the GPU has, of which it counts what this device alone takes, on
-    /// every driver.
+    /// every driver. With `SLIME_GPU_FAULT_REPORT` at `1`, the reason of a loss that the driver finds says
+    /// what the GPU was doing, where the driver tells it (`VK_EXT_device_fault`).
     ///
     /// # Errors
     ///
@@ -242,8 +244,7 @@ impl Gpu {
     }
 
     /// As [`Gpu::new`], by `backend` whatever `SLIME_GPU_BACKEND` says: for the tests and the measures that
-    /// set the two side by side, and for the tests of what the engine's own backend does not do yet, a
-    /// window and a device put back after its loss, which make the program panic (`docs/plan/n.md`).
+    /// set the two side by side, and for the tests of what one of them alone does, as the door to wgpu.
     ///
     /// The engine's own Vulkan takes Vulkan 1.3 with `VK_EXT_robustness2`, and shaders compiled ahead for
     /// Vulkan. At `1`, the environment variable `SLIME_GPU_VALIDATION` turns on Khronos's validation
@@ -259,12 +260,19 @@ impl Gpu {
             GpuBackend::Wgpu => {
                 Self::open(&create_instance(), None, None).map(|(gpu, _adapter)| gpu)
             }
-            GpuBackend::Own => {
-                let loss = Arc::new(OnceLock::new());
-                let opened = own::Device::open(Arc::clone(&loss), asked_memory_budget())?;
-                Ok(Self::by_own_backend(opened, loss))
-            }
+            GpuBackend::Own => Self::open_own(None),
         }
+    }
+
+    /// Opens the engine's own device, to replace `lost` if it is given.
+    fn open_own(lost: Option<&Lost>) -> Result<Self, GfxError> {
+        let loss = Arc::new(OnceLock::new());
+        let opened = own::Device::open(own::Opening {
+            loss: Arc::clone(&loss),
+            memory_budget: asked_memory_budget(),
+            lost,
+        })?;
+        Ok(Self::by_own_backend(opened, loss))
     }
 
     /// What it draws by.
@@ -306,8 +314,8 @@ impl Gpu {
     }
 
     /// Opens a device to replace this one, which was lost, without a window: the most capable
-    /// adapter of the same wgpu instance, as [`Gpu::new`] chooses it, which is the lost device's
-    /// adapter again after a driver reset. It takes the lost `Gpu`, and releases it before the new
+    /// adapter, as [`Gpu::new`] chooses it, which is the lost device's again after a driver reset, by what
+    /// drew the lost one: the same wgpu instance, or the engine's own backend. It takes the lost `Gpu`, and releases it before the new
     /// device opens: every other clone of it, and every object it created, must be dropped first,
     /// since Direct3D 12 opens no device on an adapter while a removed one still exists in the
     /// process, and would offer only another adapter. Every object must then be created again with
@@ -327,9 +335,15 @@ impl Gpu {
     ///
     /// If the device is not lost ([`Gpu::check`]).
     pub fn restore(self) -> Result<Gpu, GfxError> {
-        let instance = self.way.wgpu().instance.clone();
+        let instance = match &self.way {
+            Backed::Wgpu(wgpu) => Some(wgpu.instance.clone()),
+            Backed::Own(_) => None,
+        };
         let lost = Lost::of(self)?;
-        Self::open(&instance, None, Some(&lost)).map(|(gpu, _adapter)| gpu)
+        match instance {
+            Some(instance) => Self::open(&instance, None, Some(&lost)).map(|(gpu, _adapter)| gpu),
+            None => Self::open_own(Some(&lost)),
+        }
     }
 
     /// How many other clones of this `Gpu` live.
@@ -369,7 +383,7 @@ impl Gpu {
         .map_err(|error| GfxError::NoAdapter(Box::new(error)))?;
         let info = adapter.get_info();
         let software = info.device_type == wgpu::DeviceType::Cpu;
-        lost.map_or(Ok(()), |lost| lost.accepts(&info))?;
+        lost.map_or(Ok(()), |lost| lost.accepts(software, &info.name))?;
         tracing::info!(
             name = %info.name,
             api = ?info.backend,
@@ -840,7 +854,7 @@ pub(crate) fn check_floor(adapter: &str, offered: &wgpu::Limits) -> Result<(), G
 pub const MEMORY_BUDGET_ENV_VAR: &str = "SLIME_GPU_MEMORY_BUDGET";
 
 /// The memory budget that the environment asks for, as [`memory_budget`] reads it.
-fn asked_memory_budget() -> Option<u8> {
+pub(crate) fn asked_memory_budget() -> Option<u8> {
     memory_budget(std::env::var(MEMORY_BUDGET_ENV_VAR).ok().as_deref())
 }
 
@@ -996,6 +1010,7 @@ mod tests {
     /// Prints the limits of the device, which CI's log shows for the drivers it runs on.
     #[test]
     fn the_device_opens_above_the_floor_and_prints_its_limits() {
+        // The limits that wgpu gives: the engine's own backend checks its own as it chooses the card.
         let gpu = Gpu::new_by(GpuBackend::Wgpu)
             .expect("a GPU adapter must be available; CONTRIBUTING.md lists them");
         let limits = gpu.device().limits();
@@ -1100,7 +1115,8 @@ mod tests {
     #[test]
     fn a_device_invalid_before_its_loss_is_recorded_gives_errors_not_panics() {
         // As a driver reset comes: wgpu holds the device invalid before it reports the loss, which,
-        // for a device destroyed, it does only when the device is next polled. Creating a texture
+        // for a device destroyed, it does only when the device is next polled. The engine's own backend
+        // records the loss itself, in the call that meets it. Creating a texture
         // panicked in wgpu's unmap of its uploads, and reading a target back in its mapping.
         type Call = fn(&Gpu, &RenderTarget) -> Result<(), GfxError>;
         let calls: [(&str, Call); 4] = [
@@ -1135,8 +1151,8 @@ mod tests {
 
     #[test]
     fn a_device_lost_on_hardware_is_not_replaced_by_one_that_renders_on_the_cpu() {
-        let mut lost = Gpu::new_by(GpuBackend::Wgpu)
-            .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
+        let mut lost =
+            Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         let cpu_only = lost.software;
         lost.lose();
         // As if the lost device had rendered on a GPU, whatever this machine's adapter is.

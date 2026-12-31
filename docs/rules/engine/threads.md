@@ -16,7 +16,8 @@ background is on [the task pool's page](tasks.md).
   ([ADR-0107](../../adr/0107-the-execution-model.md), [ADR-0118](../../adr/0118-the-task-pool-and-the-copies-to-the-gpu.md),
   [ADR-0157](../../adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md))
 - **Submissions wait while a window's surface is configured.** wgpu fails to configure one when another thread submits work
-  meanwhile, as the uploader does, so the `Gpu` holds them back, from any thread.
+  meanwhile, as the uploader does, so the `Gpu` holds them back, from any thread. [The engine's own Vulkan](gpu-windows.md)
+  holds them back only to show an image, and as the images of a window are destroyed.
 
 ## What may cross
 

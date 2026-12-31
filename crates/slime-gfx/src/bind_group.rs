@@ -411,6 +411,9 @@ mod tests {
     use crate::GpuBackend;
     use crate::surface::window_image;
 
+    // The image of a window here is wgpu's; that of the engine's own is in
+    // `native/vulkan/tests/windows.rs`.
+
     #[test]
     fn a_window_image_that_cannot_be_copied_is_not_read_back() {
         let gpu = Gpu::new_by(GpuBackend::Wgpu)

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use slime_assets::{AssetId, CookedAssets};
 use slime_color::LinearColor;
-use slime_gfx::{GfxError, Gpu, GpuBackend, Image, RenderTarget, TextureFormat};
+use slime_gfx::{GfxError, Gpu, Image, RenderTarget, TextureFormat};
 use slime_math::DVec3;
 use slime_render::{AntiAliasing, Camera, Sky, Viewport};
 use slime_world::{Entity, Hidden, Meshes, PersistentId, SceneLibrary, World};
@@ -85,22 +85,7 @@ struct Played {
 
 impl Played {
     fn open(assets: CookedAssets, world: &World, first: Vec<AssetId>) -> Self {
-        Self::open_on(Gpu::new(), assets, world, first)
-    }
-
-    /// As [`open`](Self::open), for a test that loses the device: by wgpu, since the engine's own backend
-    /// puts none back yet (`docs/plan/n.md`, N8).
-    fn open_to_lose(assets: CookedAssets, world: &World, first: Vec<AssetId>) -> Self {
-        Self::open_on(Gpu::new_by(GpuBackend::Wgpu), assets, world, first)
-    }
-
-    fn open_on(
-        gpu: Result<Gpu, GfxError>,
-        assets: CookedAssets,
-        world: &World,
-        first: Vec<AssetId>,
-    ) -> Self {
-        let gpu = gpu.expect("a GPU adapter; CONTRIBUTING.md lists the drivers");
+        let gpu = Gpu::new().expect("a GPU adapter; CONTRIBUTING.md lists the drivers");
         let mut played = Self {
             target: target(&gpu),
             gpu,
@@ -187,7 +172,7 @@ fn target(gpu: &Gpu) -> RenderTarget {
 fn a_lost_device_leaves_the_world_as_it_was_shown() {
     let mut world = yard();
     let ring = node(&world, "ring");
-    let mut played = Played::open_to_lose(sample(), &world, meshes_of(&world, ring));
+    let mut played = Played::open(sample(), &world, meshes_of(&world, ring));
     let first = played.stage.drawing().expect("open").cache();
     for id in meshes_of(&world, ring) {
         assert!(first.mesh(id).is_some(), "the first meshes are waited for");
@@ -243,7 +228,7 @@ fn a_lost_device_leaves_the_world_as_it_was_shown() {
 #[test]
 fn a_loss_during_the_first_load_does_not_stop_the_run() {
     let world = yard();
-    let mut played = Played::open_to_lose(sample(), &world, Vec::new());
+    let mut played = Played::open(sample(), &world, Vec::new());
     assert!(!played.stage.whole(), "the world still loads");
     played.gpu.lose();
     let mut waited = 0;
@@ -291,7 +276,7 @@ fn a_missing_mesh_stops_the_run_only_before_the_world_is_shown() {
     fs::remove_dir_all(&directory).expect("removed");
 
     let mut world = yard();
-    let mut played = Played::open_to_lose(sample(), &world, Vec::new());
+    let mut played = Played::open(sample(), &world, Vec::new());
     played.settle(&world);
     let unknown = AssetId::from_u128(1);
     let stray = world.spawn();
