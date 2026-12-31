@@ -5,6 +5,8 @@ mod bounds;
 mod collide;
 mod colours;
 mod contact;
+mod facet;
+mod footing;
 mod ground;
 mod hash;
 mod joined;

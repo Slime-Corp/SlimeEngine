@@ -17,7 +17,7 @@ use crate::step::{Met, SAME_POINT};
 const LEVEL: f32 = 0.001;
 
 /// The cosine of the angle, half a degree, between two directions that are the same.
-const SAME_WAY: f32 = 0.999_96;
+pub(crate) const SAME_WAY: f32 = 0.999_96;
 
 /// The rank of no contact.
 const NONE: u32 = u32::MAX;
@@ -239,7 +239,12 @@ impl Several {
             axes,
             &mut self.kept,
         );
-        let points = self.pushed();
+        let points = pushed(
+            &self.together,
+            &self.kept,
+            &mut self.before,
+            &mut self.pushes,
+        );
         let all: f32 = points.iter().flatten().map(|(_, push)| push).sum();
         // If they are two, each has one point of two, so that both hold everywhere.
         let count = if self.kept.len() > 4 { 2 } else { 1 };
@@ -282,29 +287,34 @@ impl Several {
         }
         patch
     }
+}
 
-    /// The points kept, each with the push that it begins with: that of the nearest point of the last step, given once.
-    fn pushed(&mut self) -> [Option<(Point, f32)>; HOLD_SEVERAL] {
-        let mut points = [None; HOLD_SEVERAL];
-        for (point, &kept) in points.iter_mut().zip(&self.kept) {
-            let kept = self.together[kept];
-            let mut nearest = SAME_POINT * SAME_POINT;
-            let mut found = None;
-            for (rank, at) in self.before.iter().enumerate() {
-                let distance = at.distance_squared(kept.at);
-                if distance < nearest {
-                    nearest = distance;
-                    found = Some(rank);
-                }
+/// The points kept, by their ranks, each with the push that it begins with: that of the nearest point of the last step, given once and taken out of these.
+pub(crate) fn pushed(
+    points: &[Point],
+    kept: &[usize],
+    before: &mut Vec<Vec3>,
+    pushes: &mut Vec<f32>,
+) -> [Option<(Point, f32)>; HOLD_SEVERAL] {
+    let mut held = [None; HOLD_SEVERAL];
+    for (point, &kept) in held.iter_mut().zip(kept) {
+        let kept = points[kept];
+        let mut nearest = SAME_POINT * SAME_POINT;
+        let mut found = None;
+        for (rank, at) in before.iter().enumerate() {
+            let distance = at.distance_squared(kept.at);
+            if distance < nearest {
+                nearest = distance;
+                found = Some(rank);
             }
-            let push = found.map_or(0.0, |rank| {
-                self.before.swap_remove(rank);
-                self.pushes.swap_remove(rank)
-            });
-            *point = Some((kept, push));
         }
-        points
+        let push = found.map_or(0.0, |rank| {
+            before.swap_remove(rank);
+            pushes.swap_remove(rank)
+        });
+        *point = Some((kept, push));
     }
+    held
 }
 
 impl Patch {

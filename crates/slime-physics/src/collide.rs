@@ -8,7 +8,7 @@
 //!
 //! All is in `f32`, around the centre of the first box: no figure here depends on where in the world the two are.
 
-use slime_math::{Mat3, Vec3};
+use slime_math::{Mat3, Real, Vec3, Vector3};
 
 use crate::shape::Shape;
 
@@ -54,7 +54,13 @@ pub(crate) struct Flat {
 }
 
 impl Flat {
-    fn add(&mut self, at: Vec3, gap: f32, reach: f32) {
+    /// Forgets its points: those to come are along this direction.
+    pub fn begin(&mut self, normal: Vec3) {
+        self.normal = normal;
+        self.count = 0;
+    }
+
+    pub fn add(&mut self, at: Vec3, gap: f32, reach: f32) {
         if gap <= reach {
             self.points[self.count] = Point { at, gap };
             self.count += 1;
@@ -95,8 +101,7 @@ pub(crate) fn boxes(
     let Some(best) = widest_gap(first, second, offset, reach) else {
         return false;
     };
-    touching.normal = best.normal;
-    touching.count = 0;
+    touching.begin(best.normal);
     match best.feature {
         Feature::First(axis) => {
             face_against(first, second, offset, best.normal, axis, |point, gap| {
@@ -220,7 +225,7 @@ impl Turned {
         self.axes_array()[rank]
     }
 
-    fn axes_array(&self) -> [Vec3; 3] {
+    pub fn axes_array(&self) -> [Vec3; 3] {
         [self.axes.x_axis, self.axes.y_axis, self.axes.z_axis]
     }
 }
@@ -257,11 +262,12 @@ fn face_against(
             corner.dot(normal) - face.half_size[axis],
         )
     };
-    let mut polygon = Polygon::default();
-    polygon.push(seen(middle - to_side - to_up));
-    polygon.push(seen(middle + to_side - to_up));
-    polygon.push(seen(middle + to_side + to_up));
-    polygon.push(seen(middle - to_side + to_up));
+    let mut polygon = Polygon::of([
+        seen(middle - to_side - to_up),
+        seen(middle + to_side - to_up),
+        seen(middle + to_side + to_up),
+        seen(middle - to_side + to_up),
+    ]);
     for (coordinate, half) in [(0, face.half_size[u]), (1, face.half_size[v])] {
         polygon = polygon.cut(|corner| half - corner[coordinate]);
         polygon = polygon.cut(|corner| half + corner[coordinate]);
@@ -277,17 +283,25 @@ fn face_against(
 
 /// The corners of a face as it is cut: four, and one more at most for each of the four cuts.
 #[derive(Default)]
-struct Polygon {
-    corners: [Vec3; 8],
+pub(crate) struct Polygon<T> {
+    corners: [Vector3<T>; 8],
     count: usize,
 }
 
-impl Polygon {
-    fn corners(&self) -> &[Vec3] {
+impl<T: Real> Polygon<T> {
+    pub fn of<const N: usize>(corners: [Vector3<T>; N]) -> Self {
+        let mut polygon = Self::default();
+        for corner in corners {
+            polygon.push(corner);
+        }
+        polygon
+    }
+
+    pub fn corners(&self) -> &[Vector3<T>] {
         &self.corners[..self.count]
     }
 
-    fn push(&mut self, corner: Vec3) {
+    fn push(&mut self, corner: Vector3<T>) {
         // A rounding could make a cut find more crossings than two, never a convex shape: what is past the eighth is as near another.
         if let Some(free) = self.corners.get_mut(self.count) {
             *free = corner;
@@ -296,16 +310,16 @@ impl Polygon {
     }
 
     /// What is left where `inside`, which changes evenly along a line, is not below zero.
-    fn cut(&self, inside: impl Fn(Vec3) -> f32) -> Self {
+    pub fn cut(&self, inside: impl Fn(Vector3<T>) -> T) -> Self {
         let mut left = Self::default();
         let corners = self.corners();
         for (rank, &corner) in corners.iter().enumerate() {
             let next = corners[(rank + 1) % corners.len()];
             let (here, there) = (inside(corner), inside(next));
-            if here >= 0.0 {
+            if here >= T::ZERO {
                 left.push(corner);
             }
-            if (here >= 0.0) != (there >= 0.0) {
+            if (here >= T::ZERO) != (there >= T::ZERO) {
                 left.push(corner + (next - corner) * (here / (here - there)));
             }
         }
@@ -414,8 +428,7 @@ pub(crate) fn holding_several(
     kept: &mut Vec<usize>,
 ) {
     kept.clear();
-    // Some points are in the middle of a side: the way is along no side, or one of these could be the farthest.
-    let way = *axes * Vec3::new(-1.0, -0.38, -0.62);
+    let way = way_of(axes);
     if points.len() <= 4 {
         kept.extend(0..points.len());
     } else {
@@ -431,13 +444,28 @@ pub(crate) fn holding_several(
             }
         }
         if let Some(deepest) = left_out(points, kept) {
-            if kept.len() < HOLD_SEVERAL {
-                kept.push(deepest);
-            } else {
-                replace_nearest(points, kept, deepest);
-            }
+            add_or_replace(points, kept, deepest);
         }
     }
+    go_around(points, normal, way, kept);
+}
+
+/// A way that none of several boxes that have these axes is along: some of their points are in the middle of a side, and one of these could otherwise be the farthest.
+fn way_of(axes: &Mat3) -> Vec3 {
+    *axes * Vec3::new(-1.0, -0.38, -0.62)
+}
+
+/// Adds this point to those that hold several boxes, or puts it in the place of the nearest if they are as many as may be.
+fn add_or_replace(points: &[Point], kept: &mut Vec<usize>, added: usize) {
+    if kept.len() < HOLD_SEVERAL {
+        kept.push(added);
+    } else {
+        replace_nearest(points, kept, added);
+    }
+}
+
+/// Puts the points kept in their order around their middle, from the farthest along `way`.
+fn go_around(points: &[Point], normal: Vec3, way: Vec3, kept: &mut [usize]) {
     let Some(&start) = kept.iter().reduce(|best, rank| {
         if points[*rank].at.dot(way) > points[*best].at.dot(way) {
             rank
@@ -464,6 +492,86 @@ pub(crate) fn holding_several(
         }
     };
     kept.sort_by(|&a, &b| around(a).total_cmp(&around(b)).then(a.cmp(&b)));
+}
+
+/// The points that hold boxes on a ground, as [`holding_several`]: any count of triangles gives any count of points, which come as the boxes turn down on them.
+/// So those of `before` are kept only as long as they are all but as wide as the widest of what there now is.
+pub(crate) fn holding_on_ground(
+    points: &[Point],
+    before: &[Vec3],
+    normal: Vec3,
+    axes: &Mat3,
+    kept: &mut Vec<usize>,
+) {
+    kept.clear();
+    let way = way_of(axes);
+    if points.len() <= 4 {
+        kept.extend(0..points.len());
+    } else {
+        let (four, area) = widest_four(|rank| points[rank].at, points.len(), normal, way);
+        if (4..=HOLD_SEVERAL).contains(&before.len()) {
+            let (_, was) = widest_four(|rank| before[rank], before.len(), normal, way);
+            kept.resize(before.len(), 0);
+            if was < AS_WIDE * area || !same(points, before, kept) {
+                kept.clear();
+            }
+        }
+        if kept.is_empty() {
+            for rank in four {
+                if !kept.contains(&rank) {
+                    kept.push(rank);
+                }
+            }
+        }
+        if let Some(deepest) = left_out(points, kept) {
+            add_or_replace(points, kept, deepest);
+        }
+    }
+    go_around(points, normal, way, kept);
+}
+
+/// The share of the widest four points' area that others have and are as good.
+const AS_WIDE: f32 = 0.9;
+
+/// Four places of those that `at` gives, around as much as four may be, and twice the area that they are around: the farthest one way, the farthest from it, the farthest from
+/// their line, then the farthest out of these three. Seen across `normal`.
+fn widest_four(
+    at: impl Fn(usize) -> Vec3,
+    count: usize,
+    normal: Vec3,
+    way: Vec3,
+) -> ([usize; 4], f32) {
+    let farthest = |measure: &dyn Fn(Vec3) -> f32| {
+        let (mut best, mut most) = (0, f32::NEG_INFINITY);
+        for rank in 0..count {
+            let its = measure(at(rank));
+            if its > most {
+                (best, most) = (rank, its);
+            }
+        }
+        (best, most)
+    };
+    let (one, _) = farthest(&|at| at.dot(way));
+    let first = at(one);
+    let (two, _) = farthest(&|at| at.distance_squared(first));
+    let second = at(two);
+    let line = (second - first).cross(normal);
+    let (three, triangle) = farthest(&|at| (at - first).dot(line).abs());
+    let third = at(three);
+    // The three as they turn around the normal, so that what is out of a side is above zero.
+    let corners = if (third - first).dot(line) < 0.0 {
+        [first, second, third]
+    } else {
+        [second, first, third]
+    };
+    let (four, more) = farthest(&|at| {
+        let out = |rank: usize| {
+            let (from, to) = (corners[rank], corners[(rank + 1) % 3]);
+            (at - from).dot((to - from).cross(normal))
+        };
+        out(0).max(out(1)).max(out(2))
+    });
+    ([one, two, three, four], triangle + more.max(0.0))
 }
 
 /// The deepest of the points, if none as deep is kept: it is never left out.

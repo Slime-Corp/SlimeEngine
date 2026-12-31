@@ -50,7 +50,6 @@ impl Bounds {
         }
     }
 
-    #[cfg(test)]
     pub fn overlaps(&self, other: &Self) -> bool {
         self.min.cmple(other.max).all() && other.min.cmple(self.max).all()
     }

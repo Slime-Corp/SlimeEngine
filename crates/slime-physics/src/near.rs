@@ -23,7 +23,7 @@ pub(crate) const REACH: f32 = 0.02;
 const MARGIN: f64 = 0.05;
 
 /// The arm of a part whose centre is that of its body. Added to any number, −0 gives it back to the last bit, where 0 would turn a −0 into 0.
-const NOWHERE: Vec3 = Vec3::splat(-0.0);
+pub(crate) const NOWHERE: Vec3 = Vec3::splat(-0.0);
 
 /// What the search uses, made again at each step.
 #[derive(Debug, Default)]

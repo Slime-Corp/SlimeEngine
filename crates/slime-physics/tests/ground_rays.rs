@@ -4,130 +4,11 @@
 mod common;
 
 use common::Random;
+use common::hills::Hills;
 use slime_math::{DMat3, DQuat, DVec3, Quat, Vec3};
 use slime_physics::{
     Filter, Ground, Hit, Layers, Ray, Refused, Sight, Struck, Surface, Triangles, Walls,
 };
-
-/// Heights whose surface is known by a function.
-struct Hills {
-    columns: usize,
-    rows: usize,
-    spacing: f64,
-    heights: Vec<f32>,
-}
-
-impl Hills {
-    /// Slopes of up to `steepest`, one cell of three being flat.
-    fn new(random: &mut Random, columns: usize, rows: usize, spacing: f32, steepest: f64) -> Self {
-        let mut heights = vec![0.0; columns * rows];
-        for height in &mut heights {
-            if !random.next().is_multiple_of(3) {
-                *height = (random.within(0.5) * steepest * f64::from(spacing)) as f32;
-            }
-        }
-        Self {
-            columns,
-            rows,
-            spacing: f64::from(spacing),
-            heights,
-        }
-    }
-
-    fn triangles(&self) -> Triangles {
-        Triangles::from_heights(self.columns, self.spacing as f32, &self.heights).unwrap()
-    }
-
-    /// The same surface, its triangles listed in any order, each from any of its corners and with corners of its own.
-    fn listed(&self, random: &mut Random) -> Triangles {
-        let mut triangles = Vec::new();
-        for row in 0..self.rows - 1 {
-            for column in 0..self.columns - 1 {
-                let corner = |x: usize, z: usize| self.corner(column + x, row + z).as_vec3();
-                triangles.push([corner(0, 0), corner(0, 1), corner(1, 1)]);
-                triangles.push([corner(0, 0), corner(1, 1), corner(1, 0)]);
-            }
-        }
-        for last in (1..triangles.len()).rev() {
-            triangles.swap(last, (random.next() % (last as u64 + 1)) as usize);
-            triangles[last].rotate_left((random.next() % 3) as usize);
-        }
-        let ranks: Vec<_> = (0..triangles.len() as u32)
-            .map(|rank| [3 * rank, 3 * rank + 1, 3 * rank + 2])
-            .collect();
-        Triangles::new(triangles.as_flattened(), &ranks).unwrap()
-    }
-
-    fn corner(&self, column: usize, row: usize) -> DVec3 {
-        let height = self.heights[row * self.columns + column];
-        let along = |place: usize| f64::from(place as f32 * self.spacing as f32);
-        DVec3::new(along(column), f64::from(height), along(row))
-    }
-
-    /// The height of the plane of the triangle that is over or under `cell`, at `place`.
-    fn plane(&self, cell: DVec3, place: DVec3) -> f64 {
-        let within = |along: f64, count: usize| {
-            ((along / self.spacing).floor().max(0.0) as usize).min(count - 2)
-        };
-        let (column, row) = (within(cell.x, self.columns), within(cell.z, self.rows));
-        let at = |x: usize, z: usize| self.corner(column + x, row + z).y;
-        let share = |place: DVec3| {
-            (place - DVec3::new(column as f64, 0.0, row as f64) * self.spacing) / self.spacing
-        };
-        let (side, share) = (share(cell), share(place));
-        if side.z >= side.x {
-            at(0, 0) + share.z * (at(0, 1) - at(0, 0)) + share.x * (at(1, 1) - at(0, 1))
-        } else {
-            at(0, 0) + share.x * (at(1, 0) - at(0, 0)) + share.z * (at(1, 1) - at(1, 0))
-        }
-    }
-
-    fn is_within(&self, place: DVec3) -> bool {
-        let most = |count: usize| (count - 1) as f64 * self.spacing;
-        (0.0..=most(self.columns)).contains(&place.x) && (0.0..=most(self.rows)).contains(&place.z)
-    }
-
-    /// How far a line goes before it is under the surface, by the places where it goes from one triangle to the next, between which the way down to
-    /// the surface changes evenly. One that begins under it by less than `under` begins on it.
-    fn enters(&self, from: DVec3, direction: DVec3, length: f64, under: f64) -> Option<f64> {
-        let mut turns = vec![0.0, length];
-        let mut add = |at: f64, along: f64, last: usize| {
-            for line in 0..=last {
-                let turn = (line as f64 * self.spacing - at) / along;
-                if turn > 0.0 && turn < length {
-                    turns.push(turn);
-                }
-            }
-        };
-        add(from.x, direction.x, self.columns - 1);
-        add(from.z, direction.z, self.rows - 1);
-        let last = self.columns.max(self.rows);
-        add(from.x - from.z, direction.x - direction.z, last);
-        add(from.z - from.x, direction.z - direction.x, last);
-        turns.sort_by(f64::total_cmp);
-        for pair in turns.windows(2) {
-            let middle = from + direction * (0.5 * (pair[0] + pair[1]));
-            if pair[1] - pair[0] < 1e-12 || !self.is_within(middle) {
-                continue;
-            }
-            let over = |turn: f64| {
-                let place = from + direction * turn;
-                place.y - self.plane(middle, place)
-            };
-            let (before, after) = (over(pair[0]), over(pair[1]));
-            if after >= 0.0 {
-                continue;
-            }
-            if before >= 0.0 {
-                return Some(pair[0] + (pair[1] - pair[0]) * (before / (before - after)));
-            }
-            if pair[0] == 0.0 && before > -under && after < before {
-                return Some(0.0);
-            }
-        }
-        None
-    }
-}
 
 /// The axes of a ground, whose rotation is brought to a length of one in an `f32` first.
 fn turned(ground: &Ground) -> DMat3 {
@@ -238,6 +119,37 @@ fn no_ray_passes_between_two_triangles() {
             );
             let place = own.transpose() * (hit.position - position);
             assert!(place.distance(reached) < 100.0 * off);
+        }
+    }
+}
+
+/// The rays of a car's four wheels at 1,020 sub-steps a second, as many as in the trial, which lost 1 to 3 of them in Jolt: it goes right along the sides of the
+/// triangles, over their corners, then aside.
+#[test]
+fn a_car_never_loses_a_wheel() {
+    let mut random = Random(8);
+    let hills = Hills::new(&mut random, 401, 41, 0.5, 0.2);
+    let walls = walls([hills.triangles().into()]);
+    let steps = if cfg!(debug_assertions) {
+        5_000
+    } else {
+        162_500
+    };
+    for step in 0..steps {
+        // A tenth of a millimetre aside at each length of the ground, at 40 m/s.
+        let (length, along) = (
+            f64::from(step / 4_096),
+            f64::from(step % 4_096) / 1024.0 * 40.0,
+        );
+        for (x, z) in [(0.0, 0.0), (2.5, 0.0), (0.0, 1.5), (2.5, 1.5)] {
+            let from = DVec3::new(10.0 + along + x, 0.6, 5.0 + z + 1e-4 * length);
+            let hit = nearest(&walls, from, DVec3::NEG_Y * 1.2).expect("a wheel's ray was lost");
+            let expected = 0.6 - hills.plane(from, from);
+            assert!(
+                (hit.distance - expected).abs() < 1e-6,
+                "{} for {expected}",
+                hit.distance
+            );
         }
     }
 }

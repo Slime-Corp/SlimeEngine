@@ -114,7 +114,7 @@ impl Triangles {
     ///
     /// Two of them share a side if it goes from one place to another in the one and back in the other, whether the list names these places once or several
     /// times: what a model holds twice, for the sake of its colours, is one corner here. Where more than two meet at a side, they are taken two by two. A side that nothing
-    /// shares is a rim. The answers do not depend on the order of the list nor of the triangles, nor on which corner of each comes first.
+    /// shares is a rim. What rays meet does not depend on the order of the list nor of the triangles, nor on which corner of each comes first.
     ///
     /// # Errors
     ///

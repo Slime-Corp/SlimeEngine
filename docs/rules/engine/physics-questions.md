@@ -2,7 +2,7 @@
 
 Concerns: `crates/slime-physics`
 
-What a game asks of the bodies and the walls of [`slime-physics`](../../../crates/slime-physics/README.md) without moving them, and what an answer owes to who asks. So far: what a *ray*, a line with a beginning and an
+What a game asks of the bodies, the walls and the grounds of [`slime-physics`](../../../crates/slime-physics/README.md) without moving them, and what an answer owes to who asks. So far: what a *ray*, a line with a beginning and an
 end, meets. What stands on it, a car's wheels or a guard's eyes, is [above the library](physics-in-games.md#what-stands-above-it).
 
 - **An answer is what looking at every shape gives, to the last bit.** The tree of boxes only says what may be left out, and takes each box a little larger than told, by what roundings may put
@@ -21,4 +21,5 @@ end, meets. What stands on it, a car's wheels or a guard's eyes, is [above the l
 
 - [Physics](physics.md): the library itself, the same bits, far from the origin
 - [Bodies and contacts](physics-contacts.md): what a body is made of
+- [Grounds of triangles](physics-grounds.md): which side holds, and what a body stands on
 - [Physics in games](physics-in-games.md): what stands above the library
