@@ -2287,6 +2287,8 @@ dependencies = [
  "slime-shader",
  "thiserror 2.0.24",
  "tracing",
+ "uwui",
+ "uwui-render",
  "wgpu",
 ]
 
@@ -2827,7 +2829,9 @@ name = "uwui-render"
 version = "0.6.0"
 source = "git+https://github.com/Slime-Corp/uwui?rev=d5b0b2b573c744ade87a518b7fe7655d72657037#d5b0b2b573c744ade87a518b7fe7655d72657037"
 dependencies = [
+ "ash",
  "etagere",
+ "naga",
  "thiserror 2.0.24",
  "tracing",
  "uwui",
