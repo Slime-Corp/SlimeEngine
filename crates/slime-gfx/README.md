@@ -39,9 +39,9 @@ them back, and draws into a window:
 
 - It draws a first pass of the scene, the sun's shadows, by the engine's own Vulkan beside wgpu, for its
   tests and measures (`Gpu::new_with_own_backend`,
-  [the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)): buffers, groups, passes over one
-  image and one depth, timers and reading back. Neither textures, samplers, blending, several samples, uploads
-  nor windows yet.
+  [the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)): buffers, textures, uploads, groups,
+  passes over one image and one depth, timers and reading back. Neither samplers, blending, several samples,
+  nor windows yet, nor a device put back after a loss.
 
 Not there yet: array textures.
 

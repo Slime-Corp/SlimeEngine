@@ -19,7 +19,6 @@ pub(crate) enum Copied<H: Handles> {
         size: u64,
     },
     /// Rows of a texture. Two bands never hold the same texels: nothing writes a texture twice.
-    #[cfg_attr(not(test), expect(dead_code, reason = "textures come with N6"))]
     Band {
         from: H::Buffer,
         band: Band,
@@ -32,7 +31,6 @@ pub(crate) enum Copied<H: Handles> {
 #[derive(Debug)]
 pub(crate) enum Blank<H: Handles> {
     Buffer(H::Buffer),
-    #[cfg_attr(not(test), expect(dead_code, reason = "textures come with N6"))]
     Texture(H::Image),
 }
 

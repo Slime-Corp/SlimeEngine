@@ -14,6 +14,7 @@ use crate::bound::MOST_GROUPS;
 use crate::native::states::{Access, Use};
 use crate::native::submissions::{Lost, Number, Recording};
 use crate::native::writes::Command;
+use crate::render_target::TextureFormat;
 
 /// The memory of the commands of one submission, recorded by one thread at a time.
 #[derive(Clone, Copy, Debug)]
@@ -208,7 +209,7 @@ impl Device {
         let colors: Vec<_> = (drawn.color.iter())
             .map(|&(image, clear)| {
                 let color = |float32: [f32; 4]| {
-                    if image.integers {
+                    if image.color.is_some_and(TextureFormat::is_integer) {
                         let uint32 = float32.map(|value| value as u32);
                         vk::ClearColorValue { uint32 }
                     } else {
@@ -253,7 +254,7 @@ pub(crate) struct Drawn {
 impl Drawn {
     /// A pass that fills `image` with zeros.
     pub(super) fn zeroed(image: Image) -> Self {
-        if image.depth {
+        if image.is_depth() {
             Self {
                 color: None,
                 depth: Some((image, true)),

@@ -248,13 +248,18 @@ impl Gpu {
     ///
     /// # Panics
     ///
-    /// This does not, but what the `Gpu` cannot do yet does: textures, samplers, blending, several samples
-    /// per pixel, uploads, a window, a device put back after its loss.
+    /// This does not, but what the `Gpu` cannot do yet does: samplers, blending, several samples per pixel,
+    /// a window, a device put back after its loss. [`MEMORY_BUDGET_ENV_VAR`] changes nothing.
     #[doc(hidden)]
     pub fn new_with_own_backend() -> Result<Self, GfxError> {
         let loss = Arc::new(OnceLock::new());
         let opened = own::Device::open(Arc::clone(&loss))?;
-        Ok(Self {
+        Ok(Self::by_own_backend(opened, loss))
+    }
+
+    /// What draws with `opened`, whose loss is told to `loss`.
+    pub(crate) fn by_own_backend(opened: own::Opened, loss: Arc<OnceLock<Loss>>) -> Self {
+        Self {
             id: GpuId::new(),
             way: Backed::Own(opened.device),
             limits: Arc::new(opened.limits),
@@ -262,7 +267,7 @@ impl Gpu {
             software: opened.software,
             loss,
             clones: Arc::default(),
-        })
+        }
     }
 
     /// wgpu's device, for what the engine's own backend does not do yet.
@@ -509,7 +514,8 @@ impl Gpu {
         still_valid(self.device())
     }
 
-    /// Runs `make`, by which the engine's own backend makes `label`, unless the device is lost.
+    /// Runs `make`, by which the engine's own backend makes `label`, unless the device is lost, before or
+    /// by this: writes that are many are submitted at once, which may lose it.
     ///
     /// # Errors
     ///
@@ -520,13 +526,14 @@ impl Gpu {
         make: impl FnOnce() -> Result<T, Failure>,
     ) -> Result<T, GfxError> {
         self.check()?;
-        make().map_err(|failure| match failure {
+        let made = make();
+        // Memory may lack on a device lost meanwhile: the loss is what is told.
+        self.check()?;
+        made.map_err(|failure| match failure {
             Failure::OutOfMemory => GfxError::OutOfMemory {
                 label: label.to_owned(),
             },
-            Failure::Lost => self
-                .check()
-                .expect_err("the own backend records a loss before it tells it"),
+            Failure::Lost => unreachable!("the own backend records a loss before it tells it"),
         })
     }
 
@@ -664,18 +671,18 @@ impl Gpu {
     }
 
     /// The bytes of GPU memory that the device's buffers, textures and other objects take, as the
-    /// allocator of wgpu counts them, without what the driver keeps for itself; `None` where wgpu
+    /// allocator of wgpu, or the engine's own, counts them, without what the driver keeps for itself; `None` where wgpu
     /// does not count them, which it does on Vulkan and Direct3D 12. An object dropped gives its
     /// memory back once the GPU has finished the work submitted with it: after
     /// [`Gpu::wait_idle`], at once.
     pub fn memory_in_use(&self) -> Option<u64> {
-        let Backed::Wgpu(wgpu) = &self.way else {
-            // The engine's own memory is counted with N6 of docs/plan/n.md.
-            return None;
-        };
-        wgpu.device
-            .generate_allocator_report()
-            .map(|report| report.total_allocated_bytes)
+        match &self.way {
+            Backed::Wgpu(wgpu) => wgpu
+                .device
+                .generate_allocator_report()
+                .map(|report| report.total_allocated_bytes),
+            Backed::Own(device) => Some(device.memory_in_use()),
+        }
     }
 
     /// Submits an empty piece of work, then blocks until the GPU has finished everything submitted

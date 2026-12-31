@@ -265,6 +265,11 @@ impl Gpu {
         if self.lost { u64::MAX } else { self.ended }
     }
 
+    /// Whether a wait for all its work goes through: it may lack memory, on a device that still works.
+    pub fn waits(&mut self) -> bool {
+        !self.random.once_in(3)
+    }
+
     /// How many submissions wait to run.
     pub fn late(&self) -> usize {
         self.sent.len()

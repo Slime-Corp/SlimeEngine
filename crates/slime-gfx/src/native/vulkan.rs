@@ -1,5 +1,5 @@
-//! The engine's own Vulkan (`docs/rules/engine/gpu-backends.md`): what it draws so far, a pass of the
-//! scene's depths and one that reads them back, is in `docs/plan/n.md`.
+//! The engine's own Vulkan (`docs/rules/engine/gpu-backends.md`): what it does so far is in
+//! `docs/plan/n.md`.
 //!
 //! Each use of an object is checked before it comes here, by this crate's public functions: no call of
 //! Vulkan's is given what it could not take. What the GPU still uses is told by
@@ -11,6 +11,7 @@ mod barriers;
 mod commands;
 mod descriptors;
 mod device;
+mod images;
 mod instance;
 mod memory;
 mod pipeline;
@@ -26,10 +27,12 @@ use ash::vk;
 
 use super::Handles;
 use super::memory::Allocation;
+use crate::render_target::TextureFormat;
 
 pub(crate) use commands::{Commands, Drawn, Pass};
 pub(crate) use descriptors::{Group, GroupLayout, Resource};
-pub(crate) use device::Device;
+pub(crate) use device::{Device, Opened};
+pub(crate) use memory::Staging;
 pub(crate) use pipeline::{Pipeline, Shader};
 pub(crate) use readback::Reading;
 pub(crate) use timer::{Pair, Queries};
@@ -51,12 +54,29 @@ impl Handles for Vulkan {
 pub(crate) struct Image {
     raw: vk::Image,
     view: vk::ImageView,
-    /// Whether it holds depths, or colors.
-    depth: bool,
-    /// Whether its colors are integers.
-    integers: bool,
+    /// How its colors are laid out, or none if it holds depths.
+    color: Option<TextureFormat>,
     width: u32,
     height: u32,
+    /// Each level is half the size of the one before.
+    levels: u32,
+    /// The images of each level: 1, or the 6 of a cube.
+    layers: u32,
+}
+
+/// One level of one image, of nothing yet.
+impl Default for Image {
+    fn default() -> Self {
+        Self {
+            raw: vk::Image::null(),
+            view: vk::ImageView::null(),
+            color: None,
+            width: 0,
+            height: 0,
+            levels: 1,
+            layers: 1,
+        }
+    }
 }
 
 /// What is destroyed once the GPU has finished with it.
@@ -120,4 +140,11 @@ pub(crate) struct Buffer {
 pub(crate) struct Target {
     pub(crate) image: Image,
     _held: Held,
+}
+
+/// An image that copies fill, and that shaders read.
+#[derive(Debug)]
+pub(crate) struct Texture {
+    image: Image,
+    held: Held,
 }
