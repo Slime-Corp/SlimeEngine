@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
 # what they are. CI runs it unchanged, inside the Nix development shell, in seven jobs side by side
-# (ADR-0123, ADR-0155, ADR-0228, ADR-0247): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
+# (ADR-0123, ADR-0155, ADR-0228): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
 # that needs neither a compositor nor the sample game's zone, `... scripts/check.sh windowed`, the
-# examples and the tests of a window run in headless Yuna compositors, and
+# examples and the tests of a window run in headless Yuna compositors, `... scripts/check.sh
+# windowed-vulkan`, the same runs drawn by the engine's own Vulkan (docs/plan/n.md),
+# `... scripts/check.sh vulkan`, the tests that draw without a compositor, by it too, and
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
-# cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and
-# `... scripts/check.sh gles`, the engine's drawing of uwui's canvas on wgpu's GL backend, which
-# nothing else builds (ADR-0247), `... scripts/check.sh vulkan`, the tests that draw without a compositor nor
-# uwui, by the engine's own Vulkan (docs/plan/n.md), and `... scripts/check.sh miri`, the `unsafe` code of
+# cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and `... scripts/check.sh miri`, the `unsafe` code of
 # the crates that Miri can run, in a shell of its own, which the script enters. Without an argument, it
 # runs the seven parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
@@ -25,9 +24,9 @@ cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | game | gles | vulkan | miri | docs | --fast) ;;
+    all | lint | headless | windowed | windowed-vulkan | game | vulkan | miri | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|game|gles|vulkan|miri|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|windowed-vulkan|game|vulkan|miri|docs]" >&2
         exit 2
         ;;
 esac
@@ -44,7 +43,7 @@ runs() { [ "$part" = all ] || [ "$part" = "$1" ]; }
 
 step() { printf '\n==> %s\n' "$*"; }
 
-# The sample, cooked from empty directories by the headless part, and drawn by the windowed part.
+# The sample, cooked from empty directories by the headless part, and drawn by the windowed parts.
 cooked=target/check-cooked
 
 # The windowed runs go into headless Yuna compositors (ADR-0321), each on a seat that takes a
@@ -150,6 +149,7 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test resources -- -D warnings
     cargo clippy --locked -p slime-mcp --test answer -- -D warnings
     cargo clippy --locked -p slime-mcp --test compositor -- -D warnings
+    cargo clippy --locked -p slime-mcp --test by_both -- -D warnings
     # The game built for shipping, without the development channel (ADR-0122): the code that stands in
     # for the channel is compiled only there.
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets -- -D warnings
@@ -171,6 +171,7 @@ if runs lint; then
     cargo clippy --locked -p slime-mcp --test resources --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test answer --target x86_64-pc-windows-msvc -- -D warnings
     cargo clippy --locked -p slime-mcp --test compositor --target x86_64-pc-windows-msvc -- -D warnings
+    cargo clippy --locked -p slime-mcp --test by_both --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p hunnawood --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
     CARGO_BUILD_WARNINGS=deny cargo clippy --locked -p open-world --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
@@ -489,14 +490,20 @@ if runs headless; then
         timeout -k 10 300 cargo test --locked -p slime-mcp --test edit_files -- "$cooked/first"
 fi
 
-if runs windowed; then
-    if [ "$part" = windowed ]; then
+# Every run in a window, drawn by the way that the first argument names, `wgpu` or `own`, the engine's own
+# Vulkan, with the validation layers: a message of theirs ends the program.
+windowed_runs() {
+    # What the runs write, apart from those by the other way.
+    local mine=$runtime/$1 input=$runtime/input-$1
+    mkdir "$mine"
+    if [ "$1" = own ]; then export SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1; fi
+    if [ "$part" != all ]; then
         # What the headless part cooks, when it does not run first.
         step "What the windowed runs draw: the sample, cooked"
         cargo run --locked -p slime-cook -- cook examples/assets "$cooked/first"
     fi
 
-    step "Windowed samples and the lifecycle test in headless Wayland compositors (Yuna), drawn with lavapipe"
+    step "Windowed samples and the lifecycle test in headless Wayland compositors (Yuna), drawn with lavapipe by $1"
     # Built first, with the features of the runs below, so that `timeout` bounds the runs alone: a
     # build from nothing, its dependencies optimised (ADR-0221), takes longer on CI's runners.
     cargo build --locked --examples
@@ -508,7 +515,7 @@ if runs windowed; then
     # leave lies over none of the windows that the others open; at 1920 by 1080 and a scale of 1, the
     # output that scripts/compositor-input.py counts in.
     start_yuna yuna_input 1920x1080@60,1
-    serve_input "$yuna_input" "$runtime/input"
+    serve_input "$yuna_input" "$input"
     # Agents attach to the `interface` example, started listening as a person would, through the
     # MCP server: the person allows one to look by the keys through the seat, then to act by a click
     # in the mark, refuses another, whose prompt an attached agent's `accept` leaves as it is, and
@@ -517,13 +524,13 @@ if runs windowed; then
     # proposes a step that the person shows and keeps by clicks (ADR-0321, ADR-0333, ADR-0360,
     # ADR-0377).
     env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_input" \
-        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_COMPOSITOR_INPUT="$runtime/input" \
+        VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_COMPOSITOR_INPUT="$input" \
         timeout -k 10 600 cargo test --locked -p slime-mcp --test attach -- "$cooked/first" ||
         { cat "$runtime/yuna_input.log"; exit 1; }
     # A person's keys typed into a window that shows 4 images a second: each is read by the step of
     # game time that it falls in (ADR-0364).
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_input" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        SLIME_COMPOSITOR_INPUT="$runtime/input" timeout -k 10 120 cargo test --locked -p slime-app --test windowed_lifecycle ||
+        SLIME_COMPOSITOR_INPUT="$input" timeout -k 10 120 cargo test --locked -p slime-app --test windowed_lifecycle ||
         { cat "$runtime/yuna_input.log"; exit 1; }
     # The runs below, in a Yuna that takes no input.
     start_yuna yuna_check 1920x1080@60,1
@@ -543,7 +550,7 @@ if runs windowed; then
     # An agent's session through the MCP server finds a button of its bar by its role and its name,
     # presses it, reads the count that the press changed in its world, captures the button, and opens
     # and closes its dialog (ADR-0143).
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_check" \
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$mine/data" WAYLAND_DISPLAY="$yuna_check" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test interface -- "$cooked/first" ||
         { cat "$runtime/yuna_check.log"; exit 1; }
@@ -552,7 +559,7 @@ if runs windowed; then
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example widgets -- --frames 120 ||
         { cat "$runtime/yuna_check.log"; exit 1; }
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_check" \
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$mine/data" WAYLAND_DISPLAY="$yuna_check" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test widgets ||
         { cat "$runtime/yuna_check.log"; exit 1; }
@@ -572,30 +579,30 @@ if runs windowed; then
     # and a state of its own, it presents its first image and quits after its first frame, its log saying when,
     # since the start; then, run again until its log says that it drew its level whole, it is
     # stopped by its pid (ADR-0189).
-    cp examples/assets/yard.scene examples/assets/yard.scene.meta "$runtime/"
+    cp examples/assets/yard.scene examples/assets/yard.scene.meta "$mine/"
     editor=(env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check"
-        XDG_STATE_HOME="$runtime/state" XDG_DATA_HOME="$runtime/data" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD"
-        target/debug/examples/editor --level "$runtime/yard.scene" --assets "$cooked/first"
-        --journal "$runtime/yard.journal")
-    timeout -k 10 120 "${editor[@]}" --frames 1 2>"$runtime/editor.log" ||
-        { cat "$runtime/editor.log" "$runtime/yuna_check.log"; exit 1; }
-    grep -q "the first image is presented" "$runtime/editor.log" || {
+        XDG_STATE_HOME="$mine/state" XDG_DATA_HOME="$mine/data" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD"
+        target/debug/examples/editor --level "$mine/yard.scene" --assets "$cooked/first"
+        --journal "$mine/yard.journal")
+    timeout -k 10 120 "${editor[@]}" --frames 1 2>"$mine/editor.log" ||
+        { cat "$mine/editor.log" "$runtime/yuna_check.log"; exit 1; }
+    grep -q "the first image is presented" "$mine/editor.log" || {
         echo "the editor's log does not say when it presented its first image"
-        cat "$runtime/editor.log"
+        cat "$mine/editor.log"
         exit 1
     }
-    "${editor[@]}" 2>"$runtime/editor.log" &
+    "${editor[@]}" 2>"$mine/editor.log" &
     editor_pid=$!
     for _ in $(seq 600); do
-        grep -q "the level is drawn whole" "$runtime/editor.log" && break
+        grep -q "the level is drawn whole" "$mine/editor.log" && break
         kill -0 "$editor_pid" 2>/dev/null || break
         sleep 0.1
     done
     kill "$editor_pid" 2>/dev/null || true
     wait "$editor_pid" || true
-    grep -q "the level is drawn whole" "$runtime/editor.log" || {
+    grep -q "the level is drawn whole" "$mine/editor.log" || {
         echo "the editor's log does not say, within 60 s, when it drew its level whole"
-        cat "$runtime/editor.log"
+        cat "$mine/editor.log"
         exit 1
     }
     # A client of AT-SPI, the service that Orca reads, reads and uses the same example as a screen
@@ -634,9 +641,9 @@ if runs windowed; then
     # And the example that shows a world in a few lines.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example world -- --assets "$cooked/first" --frames 20 --lose-device-at 1 2>&1 |
-        tee "$runtime/lost.log" ||
+        tee "$mine/lost.log" ||
         { cat "$runtime/yuna_check.log"; exit 1; }
-    grep -q "ring_lowest=0" "$runtime/lost.log" ||
+    grep -q "ring_lowest=0" "$mine/lost.log" ||
         { echo "game time did not go on after the lost GPU device"; exit 1; }
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo run --locked --example overlook -- "$cooked/first" 60 ||
@@ -645,7 +652,7 @@ if runs windowed; then
     # (ADR-0126), shows the map's normals, a setting of the view (ADR-0127), reads its reports
     # (ADR-0128) and picks an entity at a pixel (ADR-0130). The test needs a compositor, so it is
     # outside the default test run.
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_check" \
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$mine/data" WAYLAND_DISPLAY="$yuna_check" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test views -- "$cooked/first" ||
         { cat "$runtime/yuna_check.log"; exit 1; }
@@ -676,35 +683,12 @@ if runs windowed; then
         SLIME_APP_TEST_RESCALED=1 VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo test --locked -p slime-app --test windowed_lifecycle ||
         { cat "$runtime/yuna_floating.log"; exit 1; }
+    unset SLIME_GPU_BACKEND SLIME_GPU_VALIDATION
+}
 
-    step "Those that draw no interface of uwui's, by the engine's own Vulkan (docs/rules/engine/gpu-windows.md)"
-    # Those left out wait for uwui on the engine's own device (N9, docs/plan/n.md): the scene example, which
-    # writes a text; `hidden` and `asked` of windowed_channel, which show the person's prompt; and all that has
-    # no line here. A message of the validation layers ends the program.
-    # by_own <yuna> <command...>: runs the command in the Yuna that start_yuna started under this name.
-    by_own() {
-        local yuna=$1
-        shift
-        env -u DISPLAY -u YUNA_SOCKET XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="${!yuna}" \
-            VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1 \
-            timeout -k 10 120 "$@" ||
-            { cat "$runtime/$yuna.log"; exit 1; }
-    }
-    by_own yuna_check cargo run --locked --example window -- --frames 120
-    by_own yuna_check cargo test --locked -p slime-app --test window_frames
-    by_own yuna_check cargo run --locked --example world -- --assets "$cooked/first" --frames 60
-    by_own yuna_check cargo run --locked --example world -- --assets "$cooked/first" --frames 20 --lose-device-at 1 2>&1 |
-        tee "$runtime/lost_own.log"
-    grep -q "ring_lowest=0" "$runtime/lost_own.log" ||
-        { echo "game time did not go on after the lost GPU device"; exit 1; }
-    by_own yuna_check cargo run --locked --example overlook -- "$cooked/first" 60
-    by_own yuna_check cargo test --locked -p slime-app --features development --test windowed_channel -- \
-        closed at-rest surface-lost drawn-interface
-    by_own yuna_fast cargo test --locked -p slime-app --test windowed_lifecycle
-    by_own yuna_floating env SLIME_APP_TEST_RESCALED=1 cargo test --locked -p slime-app --test windowed_lifecycle
-    by_own yuna_input env SLIME_COMPOSITOR_INPUT="$runtime/input" \
-        cargo test --locked -p slime-app --test windowed_lifecycle
-fi
+if runs windowed; then windowed_runs wgpu; fi
+
+if runs windowed-vulkan; then windowed_runs own; fi
 
 if runs game; then
     step "The sample game's list of source assets, and the files of it that are cooked (ADR-0070)"
@@ -795,6 +779,26 @@ if runs game; then
         WAYLAND_DISPLAY="$yuna_game" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo run --locked -p open-world-editor -- --level "$runtime/place.scene" \
         --journal "$runtime/place.journal" --frames 3 ||
+        { cat "$runtime/yuna_game.log"; exit 1; }
+    # Each game by wgpu, then by the engine's own Vulkan: the same image of its window. Then what follows a
+    # lost device, and the open world's editor, by the engine's own alone.
+    by_own=(
+        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
+        WAYLAND_DISPLAY="$yuna_game" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1
+        timeout -k 10 600
+    )
+    cargo test --locked --no-run -p slime-mcp --test by_both
+    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
+        hunnawood --assets target/cooked/hunnawood --new --save "$runtime/both.toml" ||
+        { cat "$runtime/yuna_game.log"; exit 1; }
+    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
+        open-world --assets target/cooked/open-world --new --save "$runtime/both-open-world.toml" ||
+        { cat "$runtime/yuna_game.log"; exit 1; }
+    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world -- \
+        --save "$runtime/own.toml" --new --frames 2 --lose-device-at 1 ||
+        { cat "$runtime/yuna_game.log"; exit 1; }
+    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world-editor -- \
+        --level "$runtime/place.scene" --journal "$runtime/own.journal" --frames 3 ||
         { cat "$runtime/yuna_game.log"; exit 1; }
     # And driven by an agent's session through the MCP server, which starts it with a token and
     # connects to its development channel: pauses it, draws its view without shadows, steps it,
@@ -918,17 +922,18 @@ if runs vulkan; then
     )
 
     step "What the engine draws without a compositor, by its own Vulkan on lavapipe (docs/rules/engine/gpu-backends.md)"
-    "${by_vulkan[@]}" cargo test --locked -p slime-gfx -p slime-render -p slime-world-render -p slime-presentation
+    "${by_vulkan[@]}" cargo test --locked -p slime-gfx -p slime-render -p slime-world-render -p slime-presentation \
+        -p slime-app -p slime-devui
 
     step "A thousand losses of the device in a row, which leave nothing behind (docs/rules/engine/gpu-windows.md)"
-    # Alone in its process, whose memory, threads and files it counts.
-    "${by_vulkan[@]}" cargo test --locked -p slime-gfx --lib -- --ignored --exact --nocapture \
+    # Alone in its process, whose memory, threads and files it counts; uwui's renderer made again each time.
+    "${by_vulkan[@]}" cargo test --locked -p slime-gfx --features uwui --lib -- --ignored --exact --nocapture \
         native::vulkan::tests::windows::a_thousand_losses_leave_nothing 2>&1 | tee target/losses.log
     # Under another name, no test would run, and none fail.
     grep -q "1 passed" target/losses.log || { echo "the test of a thousand losses did not run"; exit 1; }
 
-    step "The images of the examples and the editor's view, by the engine's own Vulkan on lavapipe"
-    "${by_vulkan[@]}" cargo test --locked -p slime-examples --test gltf --test offscreen --test scene --test world
+    step "The images of the examples, the editor's window among them, by the engine's own Vulkan on lavapipe"
+    "${by_vulkan[@]}" cargo test --locked -p slime-examples
     "${by_vulkan[@]}" cargo test --locked -p slime-editor --lib viewport
 fi
 
@@ -973,7 +978,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, game, gles, vulkan and miri run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, windowed-vulkan, game, vulkan and miri run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac

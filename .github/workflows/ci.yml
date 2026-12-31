@@ -81,17 +81,16 @@ jobs:
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
   # code without running it, `headless`, the build, the tests and the runs that need neither a
   # compositor nor the sample game's zone, `windowed`, the examples and the tests of a window
-  # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`, the engine's
-  # drawing of uwui on wgpu's GL backend, which nothing else builds
-  # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `vulkan`, the
-  # tests that draw without a compositor nor uwui, by the engine's own Vulkan (docs/plan/n.md).
+  # run in headless Yuna compositors, `windowed-vulkan`, the same runs drawn by the engine's own
+  # Vulkan (docs/plan/n.md), `vulkan`, the tests that draw without a compositor, by it too, and
+  # `game`, everything that reads the zone.
   check:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, headless, windowed, game, gles, vulkan]
+        part: [lint, headless, windowed, windowed-vulkan, game, vulkan]
     name: check (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30

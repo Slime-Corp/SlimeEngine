@@ -562,10 +562,10 @@ script's comments say what each step checks, and why.
 |---|---|
 | `lint` | what reads the code without running it: formatting; clippy for Linux and for Windows; rustdoc; `cargo deny`; who may depend on whom; the commit of uwui; the documents. It needs the network |
 | `headless` | the build, the tests, and every run that needs neither a compositor nor the sample game's zone: the sample cooked twice to the same bytes, the game built for shipping |
-| `windowed` | the examples, agents' sessions, the windowed lifecycle test and that of the development channel in a window, in headless Yuna compositors; what draws no interface of uwui's, by [the engine's own Vulkan](docs/rules/engine/gpu-windows.md) too |
-| `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
-| `gles` | the engine's drawing of uwui on wgpu's OpenGL ES backend |
-| `vulkan` | the tests that draw without a compositor nor uwui, by [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu); `headless` runs them by wgpu; a thousand losses of the device |
+| `windowed` | the examples, agents' sessions, the windowed lifecycle test and that of the development channel in a window, in headless Yuna compositors |
+| `windowed-vulkan` | the same runs, drawn by [the engine's own Vulkan](docs/rules/engine/gpu-windows.md) |
+| `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna; the image of each game by wgpu and by the engine's own Vulkan |
+| `vulkan` | the tests that draw without a compositor, by [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu); `headless` runs them by wgpu; a thousand losses of the device |
 | `miri` | the `unsafe` code of `slime-tasks` and `slime-math` under Miri, Rust's interpreter that finds undefined behaviour. The part enters a shell of its own, `nix develop .#miri`, which holds the nightly Rust that Miri needs |
 
 `scripts/check.sh docs` runs the documents' checks alone: [what they check](docs/rules/engine/documentation.md#what-is-checked). [Commands](#commands) lists the commands to run one by one.

@@ -27,7 +27,7 @@ built yet.
 nix develop
 scripts/check.sh --fast                     # before each commit; says what it skipped
 scripts/check.sh                            # every check, as CI; before a merge
-scripts/check.sh [lint|headless|windowed|game|gles|vulkan|miri|docs]   # one part
+scripts/check.sh [lint|headless|windowed|windowed-vulkan|game|vulkan|miri|docs]   # one part
 cargo test -p <crate> <test>
 cargo run -p slime-cook -- cook examples/assets target/cooked/examples
 cargo run --example <name>
