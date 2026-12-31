@@ -22,7 +22,7 @@ O1 is done since 2026-12-30: [each part of the editor's state has one owner](rul
 
 O2 is done since 2026-12-30: [each family of an agent's requests is answered in a file of its own](rules/engine/engine-families.md#every-request).
 
-O3 is done since 2026-12-30: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
+O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
 M7.2b2a, the engine's mathematics, is done since 2026-12-29: [`slime-math`](../crates/slime-math/README.md) everywhere, glam gone.
 
@@ -36,7 +36,7 @@ The owner starts each milestone here, but M7.4 and [N](plan/n.md), which have th
 
 Two tracks side by side, a session each, and beside them [the GPU backends](plan/n.md), under way:
 
-- The editor and its tools: nothing before [what waits for uwui](#what-waits-for-uwui); then what follows below, as the owner starts it.
+- The editor and its tools: nothing before [what waits for uwui](#what-waits-for-uwui); then what follows below.
 - The runtime, [physics before the rest of Stage 7](rules/engine/stages.md#the-order-up-to-08), the owner's order of 2026-12-29:
   1. [M7.5a](plan/m7.5a.md), the engine's physics, in five steps, each put in games by [M7.8](plan/m7.8.md).
   2. Beside physics' first steps, what a game needs to receive it: [M7.2b2](plan/m7.2b2.md), the same bits
