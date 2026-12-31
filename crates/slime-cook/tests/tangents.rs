@@ -26,7 +26,7 @@ fn drawn_meshes_keep_the_bits_of_their_tangents() {
     }
     assert_eq!(
         hasher.finalize().to_hex().as_str(),
-        "9691e9f6eb73d1b8ccbc455fbfcfbf8bb71a9df598776a5cbf1b49958ad1ee5a"
+        "be1f3437d35d65dfcfde5901ff8b09506eba39d26bda096341bc657757dbe8bf"
     );
 }
 
@@ -61,9 +61,18 @@ fn a_corner_that_no_mapped_triangle_reaches_has_no_tangent() {
     assert_eq!(tangents(mapped, &[1, 1, 3]), [None; 3]);
 }
 
-/// Triangles around one vertex, as many as would overflow a thread's stack if each called the next: the test's has 2 MiB.
+/// Triangles around one vertex, so many that they would overflow the thread's stack if each called the next.
 #[test]
 fn a_large_fan_of_triangles_is_one_group() {
+    std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(large_fan)
+        .expect("a thread")
+        .join()
+        .expect("the fan's tangents");
+}
+
+fn large_fan() {
     let count = 6_000;
     let mut positions = vec![[0.0, 0.0, 0.0]];
     for step in 0..=count {

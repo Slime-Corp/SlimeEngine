@@ -3,6 +3,9 @@
 
 use slime_cook::tangents::Surface;
 
+/// The number whose square is the least that the method divides by: 2⁻⁶³.
+const LEAST_ROOT: f32 = f32::from_bits(0x2000_0000);
+
 /// A mesh to compute the tangents of, `v` up the image.
 pub struct Mesh {
     pub positions: Vec<[f32; 3]>,
@@ -25,8 +28,11 @@ impl Mesh {
     /// textures mirrored, zeros of both signs.
     pub fn drawn(seed: u64) -> Self {
         let mut random = Random(seed);
-        // How large its numbers are: usual ones, then so small or so large that products leave the range.
-        let size = [1.0, 0.1, 1e-20, 1e19, 3e38][random.below(20).saturating_sub(15)];
+        // How large its numbers are: usual ones, then so small or so large that products leave the range, or come near the least that the
+        // method divides by.
+        let size =
+            [1.0, 0.1, 1e-20, 1e19, 3e38, f32::MIN_POSITIVE][random.below(20).saturating_sub(14)];
+        let uv_size = [1.0, LEAST_ROOT, f32::MIN_POSITIVE][random.below(20).saturating_sub(17)];
         let vertices = 3 + random.below(if seed.is_multiple_of(10) { 200 } else { 12 });
         let triangles = 1 + random.below(3 * vertices);
         let steps = 2 + random.below(4);
@@ -60,7 +66,8 @@ impl Mesh {
             } else {
                 [x / length, y / length, z / length]
             });
-            mesh.uvs.push([number(&mut random), number(&mut random)]);
+            mesh.uvs
+                .push([number(&mut random), number(&mut random)].map(|x| x * uv_size));
         }
         for _ in 0..triangles * 3 {
             mesh.indices.push(random.below(vertices) as u32);

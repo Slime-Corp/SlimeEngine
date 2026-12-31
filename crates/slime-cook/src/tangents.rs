@@ -75,7 +75,7 @@ impl Surface<'_> {
 /// The tangent of each corner of `surface`: its direction, of length one, then the side of the *bitangent*, along which `v` grows: 1 if it
 /// is the cross product of the normal and the tangent, −1 if it is the opposite.
 ///
-/// `None` for a corner that has no triangle to take one from: around it, none has both a surface and a texture that spans it.
+/// `None` for a corner that no triangle with both a surface and a texture that spans it reaches, from edge to edge around the vertex.
 ///
 /// # Panics
 ///

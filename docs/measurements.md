@@ -7618,7 +7618,7 @@ stands out. The loads were run in turn, the old then the new; each cook ran on f
 
 | What | Before | After |
 |---|---|---|
-| tangents of the 80 meshes of the zone and of the examples, best of 5 for each | 172.7 ms | 71.8 ms |
+| tangents of the 80 meshes of the zone and of the examples, best of 5 for each | 163.1 ms | 70.0 ms |
 | cooked from nothing, instructions | 3,213.63 billion | 3,204.36 billion |
 | cooked from nothing, processor time, on a busy machine | 275.4 s | 255.2 s |
 | nothing to cook, every cooked file read, instructions, median of 5 | 459.7 million | 459.6 million |

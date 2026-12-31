@@ -191,6 +191,9 @@ names again first, since one of them may have settled it. Once answered, it goes
   Each waits up to 100 ms when the settings portal does not answer.
   The error they log when no session bus or portal answers is hidden by the default log filter (ADR-0282).
   Followed at the editor's port onto uwui's host ([uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#then-slimeengines-editor-and-yuna)).
+- **A mesh made to be slow stalls the cooker:** the time of its tangents grows with the square of the triangles around one vertex, as in MikkTSpace's own code.
+  80,000 of them take 10 s, and the importer lets millions through; usual meshes have a few dozen at most.
+  Followed by whoever cooks files that others give.
 - **A cook reads and hashes every source file at every run, and reads every cooked file it reuses**, and cooked files that no source makes any more stay in the output directory (ADR-0071, ADR-0102).
   Nothing records a source's size and time to skip unchanged ones; to measure on *Hunna Wood*'s zone.
   Nothing cleans the output: each change that `slime-cook watch` cooks leaves the files it replaced (ADR-0076).

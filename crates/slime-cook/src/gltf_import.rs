@@ -1047,7 +1047,7 @@ fn with_mikktspace_tangents(mesh: &mut MeshArrays) {
     let mut made: HashMap<(u32, [u32; 4]), u32> = HashMap::new();
     for (corner, &vertex) in mesh.indices.iter().enumerate() {
         let tangent = tangents[corner].unwrap_or_else(|| {
-            // No triangle around gives one: any direction across its normal.
+            // No triangle gives it one: any direction across its normal.
             let across = Vec3::from(mesh.normals[vertex as usize])
                 .try_normalize()
                 .unwrap_or(Vec3::Y)

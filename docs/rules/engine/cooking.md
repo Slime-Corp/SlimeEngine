@@ -57,8 +57,8 @@ its program, turns one into the other; `slime-assets` reads what it writes.
 - **The engine reads cooked textures, KTX2 files, and writes them, by its own code.** Refused: the crate `ktx2`, which panicked on a
   damaged one. Tests of `crates/slime-assets/src/texture.rs` hold their bytes, the description of each format as Khronos's own
   tool writes it: a layout changed there raises the importers' versions. ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
-- **The same sources give the same bytes on every system:** no function of the system's mathematics but the square root, which all round alike.
-  Checked on Linux and Windows by `tests/cook.rs`, on hashes, and `tests/tangents.rs`.
+- **The same sources give the same bytes on every system:** no function of the system's mathematics but the square root.
+  Checked on Linux and Windows, `x86-64` alone so far, by `tests/cook.rs`, on hashes, and `tests/tangents.rs`.
 - **A mesh without tangents gets MikkTSpace's,** which normal textures are baked against, to the bit of its code in C, whose error in sorting is
   kept: corrected, a texture would be lit otherwise than where it was baked.
 - **uwui's themes, style sheets and shortcuts** are cooked as their text, so that an error keeps its line. The cook
