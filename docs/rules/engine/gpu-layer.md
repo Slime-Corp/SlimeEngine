@@ -45,12 +45,12 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   processor is taken only when nothing else is there. The log names the one in use.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
 - **What the machine causes is an error, a wrong use is a bug.** No GPU, a device refused or a wait that fails is returned
-  as a `GfxError`. A use that wgpu rejects panics, in a release build too ([known debt](../../debt.md)). Where the machine
-  could cause such a rejection, the engine avoids it where it can: a window larger than the device's largest image is
+  as a `GfxError`. [A wrong use panics](gpu-resources.md#what-fails-and-how), in a release build too. Where the machine
+  could cause one, the engine avoids it where it can: a window larger than the device's largest image is
   drawn at that size, and [a shader or a pipeline that the driver refuses](gpu-resources.md) is an error, as are
   [a lost device and memory that runs out](gpu-loss.md). ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
 - **The validation layers of Vulkan and Direct3D 12 stay off,** in debug builds too, unless `WGPU_VALIDATION=1`: they are
-  slow, not always installed, and wgpu always checks what the engine asks of it.
+  slow, not always installed, and `slime-gfx` checks by itself [what the engine asks of it](gpu-resources.md#what-fails-and-how).
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
 
 ## The compiler of shaders on Windows

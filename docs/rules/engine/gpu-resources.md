@@ -17,7 +17,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   ([ADR-0115](../../adr/0115-what-the-gpu-layer-gives-the-editor.md),
   [ADR-0026](../../adr/0026-resource-binding-and-depth.md))
 - **One type for each use of a buffer:** vertices, indices, uniform values, storage. A buffer used as another then does
-  not compile, where wgpu would panic at a draw. ([ADR-0026](../../adr/0026-resource-binding-and-depth.md),
+  not compile. ([ADR-0026](../../adr/0026-resource-binding-and-depth.md),
   [ADR-0117](../../adr/0117-frustum-culling-and-instancing.md))
 - **Vertices and uniform values are given as bytes,** which the caller packs (`to_le_bytes`). No crate that casts
   structures to bytes comes in until a structure needs one. ([ADR-0017](../../adr/0017-gpu-resource-types.md),
@@ -35,16 +35,17 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   memory or asks for less. It is `GfxError::DeviceLost` on a device already lost, or that the creation loses, as when
   memory lacks to carry the object's data ([what follows](gpu-loss.md)).
   ([ADR-0044](../../adr/0044-running-out-of-gpu-memory.md))
-- **A shader or a pipeline refused is an error,** `GfxError::Shader` or `GfxError::Pipeline`, with wgpu's message. So
+- **A shader or a pipeline refused is an error,** `GfxError::Shader`, with the message of the compiler of WGSL, or
+  `GfxError::Pipeline`, whose message says what does not fit: a file changed while a program runs brings them. So
   is one that the driver of Direct3D 12 refuses; on Vulkan, wgpu takes a driver's refusal for a lost device.
   ([ADR-0017](../../adr/0017-gpu-resource-types.md))
-- **A misuse is a bug, and panics,** as the rustdoc says under `# Panics`. An invalid argument panics before anything is
-  made, and [an image that a pass uses without declaring it](#drawing-and-reading-back) as its group is bound. A pipeline
-  that does not fit its pass, a resource of another kind than its binding, a target declared as read by the pass that draws
-  into it: wgpu finds these, and `slime-gfx` adds no check of its own. In a pass, wgpu's panic comes at the end of its
-  submission, and names the pass, not the faulty call.
-  ([ADR-0033](../../adr/0033-gpu-layer-for-multi-pass-rendering.md), [ADR-0041](../../adr/0041-render-graph.md),
-  [ADR-0044](../../adr/0044-running-out-of-gpu-memory.md))
+- **A misuse is a bug, and panics,** as the rustdoc says under `# Panics`: at the call that is wrong, with the names of the
+  pass and of the objects, in every build. `slime-gfx` finds by itself each one that would reach the driver, since [the
+  engine's own backends](gpu-backends.md) have no wgpu to find it; one [goes unreported](../../debt.md), a window's
+  frame dropped. Whatever enters the API brings its checks: a
+  message that begins with `wgpu error` means that one is missing.
+  `crates/slime-gfx/tests/misuses.rs` lists what is refused, each with its test.
+- **A draw checks without allocating:** a pass compares what it has set at the first draw after it.
 
 ## What shaders read
 
@@ -85,6 +86,9 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   outlives its closure, so that wgpu's lifetimes stay inside. [The render graph](render-graph.md) says how many passes
   share a submission. ([ADR-0017](../../adr/0017-gpu-resource-types.md),
   [ADR-0041](../../adr/0041-render-graph.md))
+- **One thread at a time submits work, shows a window's image, or configures or drops the window's surface,** under one
+  lock, in `crates/slime-gfx/src/queue.rs`: Vulkan forbids two threads on one queue, and any on it while a swap chain goes.
+  A window's image is refused there once its window took it back.
 - **A pass declares all that it uses.** What it draws into, then, in any number, every other target that the groups it
   binds hold, read by its shaders or not, drawn before or not: [the engine's own backends](gpu-backends.md) will place their
   barriers from that list alone. A group that holds a target left out panics as it is bound, in every build. Textures and

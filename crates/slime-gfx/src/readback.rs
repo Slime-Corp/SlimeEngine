@@ -4,7 +4,7 @@
 use std::sync::mpsc;
 
 use crate::error::GfxError;
-use crate::gpu::{Gpu, submit};
+use crate::gpu::Gpu;
 use crate::render_target::RenderTarget;
 
 /// The texels of a render target on their way to the CPU ([`Gpu::read_render_target_later`]): the
@@ -43,25 +43,16 @@ impl Gpu {
     ///
     /// # Panics
     ///
-    /// If `target` is multisampled, or if its texels, each row padded to 256 bytes, take more than
-    /// the largest buffer the device allows (256 MiB at least: an `Rg32Uint` target of 4096 × 4096
-    /// texels takes 128 MiB).
+    /// If `target` is multisampled, or is the image of a window that has taken it back; or if its
+    /// texels, each row padded to 256 bytes, take more than the largest buffer the device allows
+    /// (256 MiB at least: an `Rg32Uint` target of 4096 × 4096 texels takes 128 MiB).
     ///
     /// If an object that it is given belongs to another `Gpu` than this one and its clones.
     #[track_caller]
     pub fn read_render_target_later(&self, target: &RenderTarget) -> Result<Readback, GfxError> {
         self.id.owns(target.gpu, "a render target");
-        assert!(
-            target.texture.sample_count() == 1,
-            "render target `{}` is multisampled: read the target that a pass resolves it into",
-            target.label
-        );
         self.check()?;
-        if !target.readable() {
-            return Err(GfxError::NotReadable {
-                label: target.label.clone(),
-            });
-        }
+        target.check_copy()?;
         let (width, height) = (target.width(), target.height());
         let row_bytes = width * target.format().texel_size();
         // Copies from a texture to a buffer need rows aligned to 256 bytes.
@@ -71,9 +62,9 @@ impl Gpu {
             size <= self.max_buffer_size(),
             "render target `{}` takes {size} bytes to read back, more than the device's largest \
              buffer",
-            target.label
+            target.label()
         );
-        let label = format!("{} readback", target.label);
+        let label = format!("{} readback", target.label());
         let buffer = self.create(&label, || {
             self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(&label),
@@ -108,7 +99,8 @@ impl Gpu {
                 depth_or_array_layers: 1,
             },
         );
-        submit(self, [encoder.finish()]);
+        self.queue
+            .submit([encoder.finish()], std::slice::from_ref(&target.state));
         let (sender, mapped) = mpsc::channel();
         buffer.map_async(wgpu::MapMode::Read, .., move |result| {
             // The readback may be gone by then: nobody wants the texels.
@@ -116,7 +108,7 @@ impl Gpu {
         });
         Ok(Readback {
             gpu: self.id,
-            label: target.label.clone(),
+            label: target.label().to_owned(),
             buffer,
             mapped,
             state: std::cell::Cell::new(None),

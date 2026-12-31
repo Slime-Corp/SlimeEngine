@@ -91,6 +91,7 @@ impl Gpu {
     ///
     /// If `passes` is 0 or more than 512: wgpu's query sets hold at most 4096 queries, two per pass
     /// in each of the four submissions a timer can have in flight.
+    #[track_caller]
     pub fn create_timer(&self, label: &str, passes: u32) -> Result<Option<GpuTimer>, GfxError> {
         assert!(
             (1..=MAX_PASSES).contains(&passes),
@@ -109,12 +110,13 @@ impl Gpu {
             slots,
             mapped,
             sender,
-            period: self.queue.get_timestamp_period(),
+            period: self.queue.timestamp_period(),
             latest: (0..passes).map(|_| Cell::new(None)).collect(),
         }))
     }
 
     /// The query set and the slots of a timer for `passes` passes per submission.
+    #[track_caller]
     fn create_timer_objects(&self, label: &str, passes: u32) -> (wgpu::QuerySet, Vec<Slot>) {
         let query_set = self.device.create_query_set(&wgpu::QuerySetDescriptor {
             label: Some(label),

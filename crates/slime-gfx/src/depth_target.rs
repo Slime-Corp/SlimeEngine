@@ -40,6 +40,8 @@ pub struct DepthTarget {
     pub(crate) label: String,
     width: u32,
     height: u32,
+    /// Whether it holds several samples per pixel.
+    pub(crate) multisampled: bool,
 }
 
 impl DepthTarget {
@@ -68,6 +70,7 @@ impl Gpu {
     ///
     /// If `width` or `height` is zero or larger than the device allows (8192 at
     /// least: the engine's floor, [`Gpu::new`]).
+    #[track_caller]
     pub fn create_depth_target(
         &self,
         label: &str,
@@ -95,6 +98,7 @@ impl Gpu {
     /// # Panics
     ///
     /// As [`Gpu::create_depth_target`].
+    #[track_caller]
     pub fn create_multisampled_depth_target(
         &self,
         label: &str,
@@ -111,6 +115,7 @@ impl Gpu {
     }
 
     /// Creates the texture of a depth target and its view.
+    #[track_caller]
     fn create_depth(
         &self,
         label: &str,
@@ -119,6 +124,7 @@ impl Gpu {
         sample_count: u32,
         usage: wgpu::TextureUsages,
     ) -> Result<DepthTarget, GfxError> {
+        self.check_image_size("depth target", label, width, height);
         let texture = self.create(label, || {
             self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
@@ -144,6 +150,7 @@ impl Gpu {
             label: label.to_owned(),
             width,
             height,
+            multisampled: sample_count > 1,
         })
     }
 }

@@ -15,8 +15,8 @@ pub struct StorageBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) buffer: wgpu::Buffer,
-    label: String,
-    size: u64,
+    pub(crate) label: String,
+    pub(crate) size: u64,
 }
 
 impl Gpu {
@@ -33,6 +33,7 @@ impl Gpu {
     /// If `size` is zero or not a multiple of 4 bytes, which GPU copies require, or if it is
     /// larger than a shader can read at once ([`Gpu::max_storage_buffer_size`], 128 MiB at
     /// least: the engine's floor).
+    #[track_caller]
     pub fn create_storage_buffer(&self, label: &str, size: u64) -> Result<StorageBuffer, GfxError> {
         assert!(
             size > 0 && size.is_multiple_of(4),
@@ -85,6 +86,7 @@ impl Gpu {
 ///
 /// If it cannot: `contents` empty, `offset` or the length of `contents` not a multiple of 4 bytes,
 /// or the range beyond the buffer.
+#[track_caller]
 pub(crate) fn write_range(kind: &str, label: &str, size: u64, offset: u64, contents: &[u8]) {
     let length = contents.len() as u64;
     assert!(

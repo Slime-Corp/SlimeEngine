@@ -1,5 +1,7 @@
 //! Buffers of vertex indices.
 
+use std::sync::Arc;
+
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 use crate::storage_buffer::write_range;
@@ -16,7 +18,7 @@ pub struct IndexBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) buffer: wgpu::Buffer,
-    pub(crate) label: String,
+    pub(crate) label: Arc<str>,
     count: u32,
 }
 
@@ -41,6 +43,7 @@ impl Gpu {
     /// If `indices` is empty (wgpu cannot bind an empty buffer), holds more than `u32::MAX`
     /// indices, or is larger than the device allows ([`Gpu::max_buffer_size`], 256 MiB at
     /// least, the engine's floor: 4 bytes per index).
+    #[track_caller]
     pub fn create_index_buffer(
         &self,
         label: &str,
@@ -52,13 +55,14 @@ impl Gpu {
         );
         let count = u32::try_from(indices.len())
             .unwrap_or_else(|_| panic!("index buffer `{label}` holds more than u32::MAX indices"));
+        self.check_buffer_size("index buffer", label, u64::from(count) * 4);
         let buffer = self.create(label, || {
             self.create_buffer_with(label, &index_bytes(indices), INDEX_USES)
         })?;
         Ok(IndexBuffer {
             gpu: self.id,
             buffer,
-            label: label.to_owned(),
+            label: label.into(),
             count,
         })
     }
@@ -73,6 +77,7 @@ impl Gpu {
     /// # Panics
     ///
     /// If `count` is zero, or the buffer larger than the device allows ([`Gpu::max_buffer_size`]).
+    #[track_caller]
     pub fn create_zeroed_index_buffer(
         &self,
         label: &str,
@@ -82,13 +87,14 @@ impl Gpu {
             count > 0,
             "index buffer `{label}` is empty: wgpu cannot bind an empty buffer"
         );
+        self.check_buffer_size("index buffer", label, u64::from(count) * 4);
         let buffer = self.create(label, || {
             self.create_zeroed_buffer(label, u64::from(count) * 4, INDEX_USES)
         })?;
         Ok(IndexBuffer {
             gpu: self.id,
             buffer,
-            label: label.to_owned(),
+            label: label.into(),
             count,
         })
     }

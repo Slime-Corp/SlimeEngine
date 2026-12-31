@@ -5,11 +5,11 @@
 //! any other error of wgpu is a bug, which panics.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::error::GfxError;
-use crate::gpu::{Gpu, GpuId, submit, within_error_scopes};
+use crate::gpu::{Gpu, GpuId, within_error_scopes};
 use crate::pass_use::PassUse;
+use crate::queue::TargetState;
 use crate::render_target::{RenderTarget, TextureFormat};
 use crate::texture::Texture;
 
@@ -55,8 +55,8 @@ pub struct EngineObjects<'a> {
     targets: &'a [&'a RenderTarget],
     /// What it was opened to sample.
     uses: &'a [PassUse<'a>],
-    /// The flags of the targets lent to be drawn into, set once the encoder is submitted.
-    drawn: &'a mut Vec<Arc<AtomicBool>>,
+    /// The targets lent to be drawn into, which the submission of the encoder takes.
+    drawn: &'a mut Vec<Arc<TargetState>>,
 }
 
 impl EngineObjects<'_> {
@@ -77,9 +77,9 @@ impl EngineObjects<'_> {
         assert!(
             self.targets.iter().any(|declared| declared.id == target.id),
             "`{}` is lent to be drawn into, but not declared to `Gpu::with_wgpu` as a target",
-            target.label
+            target.label()
         );
-        self.drawn.push(Arc::clone(&target.drawn));
+        self.drawn.push(Arc::clone(&target.state));
         &target.texture
     }
 
@@ -99,7 +99,7 @@ impl EngineObjects<'_> {
                 .iter()
                 .any(|declared| declared.image() == target.id),
             "`{}` is lent to be sampled, but not declared to `Gpu::with_wgpu` as used",
-            target.label
+            target.label()
         );
         &target.view
     }
@@ -170,7 +170,7 @@ impl Gpu {
             self.id.owns(target.gpu, "a render target");
         }
         for used in uses {
-            used.owned_by(self.id);
+            used.check(self.id);
         }
         let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let ((lent, valid), error) = within_error_scopes(&self.device, || {
@@ -180,7 +180,7 @@ impl Gpu {
             let mut drawn = Vec::new();
             let lent = lend(&mut WgpuLoan {
                 device: &self.device,
-                queue: &self.queue,
+                queue: self.queue.lent(),
                 downlevel: &self.downlevel,
                 encoder: &mut encoder,
                 objects: EngineObjects {
@@ -191,10 +191,7 @@ impl Gpu {
                 },
             });
             // Finishing the encoder is where wgpu validates what was recorded: inside the scopes.
-            submit(self, [encoder.finish()]);
-            for flag in drawn {
-                flag.store(true, Ordering::Relaxed);
-            }
+            self.queue.submit([encoder.finish()], &drawn);
             (lent, self.still_valid())
         });
         let memory = pollster::block_on(memory.pop());
@@ -228,7 +225,7 @@ mod tests {
                 .expect("the GPU has memory for it")
         };
         let (drawn, sampled) = (target("drawn"), target("sampled"));
-        let is_drawn = |target: &RenderTarget| target.drawn.load(Ordering::Relaxed);
+        let is_drawn = |target: &RenderTarget| target.state.was_submitted();
         let uses = [PassUse::SampledTarget(&sampled)];
         gpu.with_wgpu("lent", &[&drawn], &uses, |loan| {
             loan.objects.target(&drawn);

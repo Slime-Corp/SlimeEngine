@@ -1,10 +1,11 @@
 //! Opening the GPU: the adapter, the device and its queue.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use crate::error::GfxError;
+use crate::queue::Queue;
 
 /// The graphics API used when `WGPU_BACKEND` does not choose another one: Vulkan on Linux,
 /// Direct3D 12 on Windows (ADR-0016).
@@ -21,8 +22,12 @@ const DEFAULT_BACKENDS: wgpu::Backends = wgpu::Backends::VULKAN;
 /// Cloning a `Gpu` gives another handle to the same device and queue, cheaply: threads that share
 /// the device each hold a clone, and an object that one clone creates is used with any other, as
 /// the tasks of `slime-render`'s loads do. Each clone sees the loss of the device ([`Gpu::check`]).
-/// The work that a clone submits waits while the device's window surface is configured, which wgpu
-/// would otherwise fail: a resize of the window during a load does not lose the surface.
+/// One thread at a time submits work, shows a window's image or configures the window's surface; the
+/// others wait: a resize of the window during a load does not lose the surface.
+///
+/// A use that the GPU's driver could not take is a bug of the caller, which panics with the name of
+/// the object at the call that is wrong, in every build: `tests/misuses.rs` lists them. A shader or
+/// a pipeline refused is an error returned.
 ///
 /// Every object a `Gpu` creates belongs to its device, and carries the device's identity: using one
 /// with a `Gpu` that another call to [`Gpu::new`] or [`Gpu::new_for_window`] opened, or that
@@ -34,7 +39,10 @@ pub struct Gpu {
     /// The device's identity, which every object it creates carries.
     pub(crate) id: GpuId,
     pub(crate) device: wgpu::Device,
-    pub(crate) queue: wgpu::Queue,
+    /// The queue, and the lock under which every clone submits.
+    pub(crate) queue: Queue,
+    /// What the device allows, which the engine checks by itself.
+    pub(crate) limits: Arc<wgpu::Limits>,
     /// The wgpu instance that opened the device, which opens the device that replaces it.
     instance: wgpu::Instance,
     adapter_name: String,
@@ -47,11 +55,6 @@ pub struct Gpu {
     /// Why the device was lost, once it has been: set by wgpu's device-lost callback, by the error
     /// handler when memory runs out where no caller can be told, or by [`Gpu::lose`].
     pub(crate) loss: Arc<OnceLock<Loss>>,
-    /// Taken, shared, by each submission of work that the clones make ([`submit`]), and alone by
-    /// the configuration of the device's window surface: wgpu fails to configure a surface when
-    /// another thread submits while it waits for the GPU, as threads that load a scene do
-    /// (ADR-0074).
-    pub(crate) submissions: Arc<RwLock<()>>,
     /// Counts the clones of this `Gpu`, which each hold one: nothing else does, where wgpu's
     /// callbacks hold `loss` too. What replaces a lost device asks it that none is left
     /// ([`Lost::of`]).
@@ -181,8 +184,7 @@ impl Gpu {
     /// wgpu passes debug labels to the driver, so that capture tools such as RenderDoc show them:
     /// on Vulkan in debug builds (or with `WGPU_DEBUG=1`), on Direct3D 12 in every build (unless
     /// `WGPU_DISCARD_HAL_LABELS=1` is set). The graphics API's own validation layers stay off
-    /// unless `WGPU_VALIDATION=1` is set; wgpu always validates how the engine uses it, and a use
-    /// it rejects is a bug that panics, except once the device is lost ([`Gpu::check`]). Memory
+    /// unless `WGPU_VALIDATION=1` is set: this crate checks by itself how it is used. Memory
     /// that runs out is not a bug: see [`GfxError::OutOfMemory`]. The device has every limit that
     /// its adapter offers (ADR-0114), which must reach the engine's floor, WebGPU's default limits
     /// (wgpu's `Limits::default`): among them, 4 bind groups per pipeline, 16 sampled textures and
@@ -335,8 +337,8 @@ impl Gpu {
                 // Every use of a lost device fails; the loss itself is what matters, and the run
                 // stops on it (ADR-0022). Memory that runs out here ran out in a creation that no
                 // caller hears of: the device is given up as if it were lost, so that the run stops cleanly
-                // (ADR-0044). Before that, an error is a bug in the engine or the application, as
-                // with wgpu's default handler.
+                // (ADR-0044). Before that, wgpu refused what this crate let through, a check that
+                // it lacks, or what was recorded through the door (`Gpu::with_wgpu`): a bug.
                 if loss.get().is_some() {
                     tracing::debug!(%error, "GPU error after the device was lost");
                 } else if let wgpu::Error::OutOfMemory { .. } = error {
@@ -353,15 +355,15 @@ impl Gpu {
 
         let gpu = Self {
             id: GpuId::new(),
+            limits: Arc::new(device.limits()),
             device,
-            queue,
+            queue: Queue::new(queue),
             instance: instance.clone(),
             adapter_name: info.name,
             #[cfg(feature = "wgpu")]
             downlevel: adapter.get_downlevel_capabilities(),
             software,
             loss,
-            submissions: Arc::default(),
             clones: Arc::default(),
         };
         Ok((gpu, adapter))
@@ -372,7 +374,7 @@ impl Gpu {
     /// `Result` then return [`GfxError::DeviceLost`]; the others do nothing, since wgpu ignores
     /// every use of a lost device, and the objects they return cannot be used. The errors wgpu
     /// raises for those uses only repeat that the device is gone: they are logged at the `debug`
-    /// level, where other wgpu errors panic.
+    /// level.
     ///
     /// # Errors
     ///
@@ -479,7 +481,7 @@ impl Gpu {
             if !self.still_valid() {
                 return Err(self.lost("waiting for the GPU"));
             }
-            submit(self, []);
+            self.queue.submit([], &[]);
             if let Some(ready) = ready() {
                 return Ok(ready);
             }
@@ -548,7 +550,7 @@ impl Gpu {
     /// dynamic offset (256 at most: the engine's floor, [`Gpu::new`]): a uniform buffer that holds
     /// the values of many draws lays them out at multiples of it.
     pub fn uniform_offset_alignment(&self) -> usize {
-        self.device.limits().min_uniform_buffer_offset_alignment as usize
+        self.limits.min_uniform_buffer_offset_alignment as usize
     }
 
     /// The largest width or height, in pixels, of a texture, a render target, a depth target or a
@@ -556,7 +558,7 @@ impl Gpu {
     /// textures from files checks their size against it: [`Gpu::create_texture`] panics on a larger
     /// one.
     pub fn max_texture_dimension(&self) -> u32 {
-        self.device.limits().max_texture_dimension_2d
+        self.limits.max_texture_dimension_2d
     }
 
     /// The largest size, in bytes, of a buffer: the adapter's, 256 MiB at least, the engine's
@@ -564,17 +566,49 @@ impl Gpu {
     /// creates buffers from files checks their size against it: [`Gpu::create_vertex_buffer`] and
     /// [`Gpu::create_index_buffer`] panic on a larger one.
     pub fn max_buffer_size(&self) -> u64 {
-        self.device.limits().max_buffer_size
+        self.limits.max_buffer_size
     }
 
     /// The largest storage buffer that a shader reads at once, in bytes: the size of the largest
     /// buffer the device creates or of the largest range it binds for storage, whichever is
     /// smaller: the adapter's, 128 MiB at least, the engine's floor.
     pub fn max_storage_buffer_size(&self) -> u64 {
-        let limits = self.device.limits();
-        limits
+        self.limits
             .max_buffer_size
-            .min(limits.max_storage_buffer_binding_size)
+            .min(self.limits.max_storage_buffer_binding_size)
+    }
+
+    /// Checks that the device can hold an image of `width` × `height` pixels for `label`, of the
+    /// kind `kind`.
+    ///
+    /// # Panics
+    ///
+    /// If a side is zero or longer than [`Gpu::max_texture_dimension`].
+    #[track_caller]
+    pub(crate) fn check_image_size(&self, kind: &str, label: &str, width: u32, height: u32) {
+        assert!(
+            width > 0 && height > 0,
+            "{kind} `{label}` is {width}x{height}: a {kind} has at least one pixel"
+        );
+        let most = self.max_texture_dimension();
+        assert!(
+            width <= most && height <= most,
+            "{kind} `{label}` is {width}x{height}, where the device allows {most} pixels a side"
+        );
+    }
+
+    /// Checks that the device can hold a buffer of `size` bytes for `label`, of the kind `kind`.
+    ///
+    /// # Panics
+    ///
+    /// If it is larger than [`Gpu::max_buffer_size`], once rounded up to the 4 bytes of a copy.
+    #[track_caller]
+    pub(crate) fn check_buffer_size(&self, kind: &str, label: &str, size: u64) {
+        let most = self.max_buffer_size();
+        assert!(
+            size.next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT) <= most,
+            "{kind} `{label}` holds {size} bytes, where the device allows {most}"
+        );
     }
 
     /// The bytes of GPU memory that the device's buffers, textures and other objects take, as the
@@ -604,7 +638,7 @@ impl Gpu {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("SlimeEngine wait_idle"),
             });
-        submit(self, [encoder.finish()]);
+        self.queue.submit([encoder.finish()], &[]);
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.queue.on_submitted_work_done({
             let done = Arc::clone(&done);
@@ -638,17 +672,6 @@ pub(crate) fn still_valid(device: &wgpu::Device) -> bool {
     let mapped = probe.get_mapped_range_mut(..).is_ok();
     let out_of_memory = pollster::block_on(scope.pop()).is_some();
     mapped || out_of_memory
-}
-
-/// Submits `commands` to the queue of `gpu`, unless a surface of its device is being configured,
-/// which it waits for ([`Gpu::submissions`]).
-pub(crate) fn submit(gpu: &Gpu, commands: impl IntoIterator<Item = wgpu::CommandBuffer>) {
-    // Nothing is guarded but the order of the calls: a lock poisoned is as good as whole.
-    let _shared = gpu
-        .submissions
-        .read()
-        .unwrap_or_else(PoisonError::into_inner);
-    gpu.queue.submit(commands);
 }
 
 /// Runs `run` inside a validation and an internal error scope of `device`, and returns what it
@@ -835,6 +858,50 @@ mod tests {
             LARGEST_STAGING, floor.max_buffer_size,
             "the floor's largest buffer"
         );
+    }
+
+    #[test]
+    fn each_kind_of_buffer_is_as_large_as_the_device_allows_and_no_larger() {
+        let gpu = Gpu {
+            limits: Arc::new(wgpu::Limits {
+                max_buffer_size: 16,
+                ..wgpu::Limits::default()
+            }),
+            ..Gpu::new().expect("a GPU adapter must be available")
+        };
+        type Make = fn(&Gpu, usize) -> Result<(), GfxError>;
+        let kinds: [(&str, Make); 5] = [
+            ("vertex", |gpu, size| {
+                gpu.create_vertex_buffer("made", &vec![0; size]).map(|_| ())
+            }),
+            ("vertex", |gpu, size| {
+                gpu.create_zeroed_vertex_buffer("made", size as u64)
+                    .map(|_| ())
+            }),
+            ("index", |gpu, size| {
+                gpu.create_index_buffer("made", &vec![0; size / 4])
+                    .map(|_| ())
+            }),
+            ("index", |gpu, size| {
+                gpu.create_zeroed_index_buffer("made", size as u32 / 4)
+                    .map(|_| ())
+            }),
+            ("uniform", |gpu, size| {
+                gpu.create_uniform_buffer("made", &vec![0; size])
+                    .map(|_| ())
+            }),
+        ];
+        for (kind, make) in kinds {
+            make(&gpu, 16).expect("as large as the device allows");
+            let larger = std::panic::AssertUnwindSafe(|| make(&gpu, 20));
+            let panic = std::panic::catch_unwind(larger).expect_err("larger");
+            assert_eq!(
+                panic.downcast_ref::<String>(),
+                Some(&format!(
+                    "{kind} buffer `made` holds 20 bytes, where the device allows 16"
+                ))
+            );
+        }
     }
 
     /// Prints the limits of the device, which CI's log shows for the drivers it runs on.

@@ -174,14 +174,17 @@ fn the_depth_test_holds_for_each_sample() {
 }
 
 #[test]
-#[should_panic(expected = "COPY_SRC")]
+#[should_panic(expected = "render target `samples` is multisampled")]
 fn a_multisampled_target_cannot_be_read_back() {
     let gpu = gpu();
     let _ = gpu.read_float_render_target(&multisampled_target(&gpu));
 }
 
 #[test]
-#[should_panic(expected = "expects multisampled = false")]
+#[should_panic(
+    expected = "holds the render target `samples`, of several samples per pixel, where the layout \
+                takes a two-dimensional texture of colors, of one sample per pixel"
+)]
 fn a_multisampled_target_is_not_bound_as_a_texture_of_one_sample() {
     let gpu = gpu();
     let samples = multisampled_target(&gpu);
@@ -207,7 +210,10 @@ fn a_multisampled_target_is_not_bound_as_a_texture_of_one_sample() {
 }
 
 #[test]
-#[should_panic(expected = "expects multisampled = false")]
+#[should_panic(
+    expected = "holds the depth target `depth`, of several samples per pixel, where the layout \
+                takes a depth target of one sample per pixel"
+)]
 fn a_multisampled_depth_target_is_not_bound_as_a_depth_texture_of_one_sample() {
     let gpu = gpu();
     let depth = gpu
@@ -235,7 +241,10 @@ fn a_multisampled_depth_target_is_not_bound_as_a_depth_texture_of_one_sample() {
 }
 
 #[test]
-#[should_panic(expected = "Incompatible sample count")]
+#[should_panic(
+    expected = "no depth target, one sample per pixel, where the pass has a render target of \
+                Rgba16Float, no depth target, several samples per pixel"
+)]
 fn a_pipeline_of_one_sample_does_not_draw_in_a_multisampled_pass() {
     let gpu = gpu();
     let pipeline = pipeline(&gpu, false, None);
@@ -246,7 +255,7 @@ fn a_pipeline_of_one_sample_does_not_draw_in_a_multisampled_pass() {
 }
 
 #[test]
-#[should_panic(expected = "differing sample counts")]
+#[should_panic(expected = "differ in their samples per pixel")]
 fn a_depth_target_of_one_sample_does_not_go_with_a_multisampled_target() {
     let gpu = gpu();
     let samples = multisampled_target(&gpu);
@@ -259,7 +268,7 @@ fn a_depth_target_of_one_sample_does_not_go_with_a_multisampled_target() {
 }
 
 #[test]
-#[should_panic(expected = "must be multi-sampled")]
+#[should_panic(expected = "has one sample per pixel: there is nothing to resolve")]
 fn a_target_of_one_sample_is_not_resolved() {
     let gpu = gpu();
     let target = resolved_target(&gpu);

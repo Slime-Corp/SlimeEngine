@@ -1,10 +1,13 @@
 //! Render pipelines: how vertices are read, which shader entry points run, what they read, and
 //! what they render into.
 
+use std::sync::Arc;
+
 use crate::bind_group::BindGroupLayout;
 use crate::depth_target::DEPTH_FORMAT;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::pipeline_facts::PipelineFacts;
 use crate::render_target::{MULTISAMPLE_COUNT, TextureFormat};
 use crate::shader::ShaderModule;
 
@@ -21,6 +24,11 @@ pub enum VertexFormat {
 }
 
 impl VertexFormat {
+    /// The size of an attribute, in bytes.
+    pub(crate) fn size(self) -> u64 {
+        self.to_wgpu().size()
+    }
+
     fn to_wgpu(self) -> wgpu::VertexFormat {
         match self {
             Self::Float32x2 => wgpu::VertexFormat::Float32x2,
@@ -102,9 +110,9 @@ pub struct DepthState {
 ///
 /// Negative values push surfaces away, towards 0, the farthest depth. A shadow map is drawn with
 /// one, so that a surface does not shadow itself where its depth and the stored one differ only by
-/// rounding (shadow acne). The offset is not clamped, and `slope_scale` must be finite: wgpu passes
-/// it to the driver unchecked, and a NaN or an infinity gives undefined depths. The default, zero,
-/// is no bias.
+/// rounding (shadow acne). The offset is not clamped, and `slope_scale` must be finite: a NaN
+/// or an infinity would give undefined depths, and the pipeline is refused. The default, zero, is no
+/// bias.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DepthBias {
     /// The constant part, in units of r.
@@ -217,6 +225,8 @@ pub struct RenderPipeline {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) pipeline: wgpu::RenderPipeline,
+    /// What it asks of the passes that draw with it.
+    pub(crate) facts: Arc<PipelineFacts>,
 }
 
 impl Gpu {
@@ -224,7 +234,7 @@ impl Gpu {
     ///
     /// # Errors
     ///
-    /// [`GfxError::Pipeline`] if wgpu rejects the pipeline, for example because an entry point
+    /// [`GfxError::Pipeline`] if the pipeline cannot be made, for example because an entry point
     /// does not exist in the shader, its inputs do not match the vertex layout (or the vertex
     /// shader reads `@location` inputs without one), the pipeline has neither a fragment stage nor
     /// a depth test, or the shaders declare a binding that the bind group layouts do not hold or
@@ -232,8 +242,8 @@ impl Gpu {
     /// that is not a [`BindingType::DepthTexture`](crate::BindingType::DepthTexture) or
     /// [`BindingType::ComparisonSampler`](crate::BindingType::ComparisonSampler), or the reverse),
     /// or read larger values at a uniform binding than its layout's size;
-    /// or, on Direct3D 12, if the shader compiler or the graphics driver rejects it. The message
-    /// names the pipeline's label. [`GfxError::DeviceLost`] once the device is lost
+    /// or, on Direct3D 12, if the shader compiler or the graphics driver rejects it. The error
+    /// holds the pipeline's label. [`GfxError::DeviceLost`] once the device is lost
     /// ([`Gpu::check`]), including when creating the pipeline loses it: on Vulkan, wgpu treats a
     /// driver that fails to create it (which a conformant one does only when it runs out of
     /// memory) as a lost device.
@@ -251,6 +261,32 @@ impl Gpu {
             self.id.owns(layout.gpu, "a bind group layout");
         }
         self.check()?;
+        let refused = |message| GfxError::Pipeline {
+            label: descriptor.label.to_owned(),
+            message,
+        };
+        let facts = PipelineFacts::new(descriptor, &self.limits).map_err(refused)?;
+        descriptor
+            .shader
+            .interface
+            .fits(descriptor, &self.limits)
+            .map_err(refused)?;
+        let (pipeline, error) = self.catch_errors(|| self.make_render_pipeline(descriptor))?;
+        match error {
+            None => Ok(RenderPipeline {
+                gpu: self.id,
+                pipeline,
+                facts: Arc::new(facts),
+            }),
+            Some(error) => Err(refused(error.to_string().trim_end().to_owned())),
+        }
+    }
+
+    /// Makes wgpu's pipeline of `descriptor`, whose errors [`Gpu::catch_errors`] catches.
+    fn make_render_pipeline(
+        &self,
+        descriptor: &RenderPipelineDescriptor<'_>,
+    ) -> wgpu::RenderPipeline {
         let attributes: Vec<wgpu::VertexAttribute> = descriptor
             .vertex_layout
             .iter()
@@ -291,67 +327,55 @@ impl Gpu {
             .iter()
             .map(|layout| Some(&layout.layout))
             .collect();
-        let (pipeline, error) = self.catch_errors(|| {
-            let layout = self
-                .device
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some(descriptor.label),
-                    bind_group_layouts: &bind_group_layouts,
-                    immediate_size: 0,
-                });
-            self.device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(descriptor.label),
-                    layout: Some(&layout),
-                    vertex: wgpu::VertexState {
-                        module: &descriptor.shader.module,
-                        entry_point: Some(descriptor.vertex_entry_point),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        buffers: &vertex_buffers,
+        let layout = self
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(descriptor.label),
+                bind_group_layouts: &bind_group_layouts,
+                immediate_size: 0,
+            });
+        self.device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(descriptor.label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &descriptor.shader.module,
+                    entry_point: Some(descriptor.vertex_entry_point),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &vertex_buffers,
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: descriptor.cull.to_wgpu(),
+                    ..wgpu::PrimitiveState::default()
+                },
+                depth_stencil: descriptor.depth.map(|depth| wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(depth.write),
+                    depth_compare: Some(depth.compare.to_wgpu()),
+                    stencil: wgpu::StencilState::default(),
+                    // A clamp would need a downlevel flag, and nothing needs one.
+                    bias: wgpu::DepthBiasState {
+                        constant: depth.bias.constant,
+                        slope_scale: depth.bias.slope_scale,
+                        clamp: 0.0,
                     },
-                    primitive: wgpu::PrimitiveState {
-                        cull_mode: descriptor.cull.to_wgpu(),
-                        ..wgpu::PrimitiveState::default()
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: if descriptor.multisampled {
+                        MULTISAMPLE_COUNT
+                    } else {
+                        1
                     },
-                    depth_stencil: descriptor.depth.map(|depth| wgpu::DepthStencilState {
-                        format: DEPTH_FORMAT,
-                        depth_write_enabled: Some(depth.write),
-                        depth_compare: Some(depth.compare.to_wgpu()),
-                        stencil: wgpu::StencilState::default(),
-                        // A clamp would need a downlevel flag, and nothing needs one.
-                        bias: wgpu::DepthBiasState {
-                            constant: depth.bias.constant,
-                            slope_scale: depth.bias.slope_scale,
-                            clamp: 0.0,
-                        },
-                    }),
-                    multisample: wgpu::MultisampleState {
-                        count: if descriptor.multisampled {
-                            MULTISAMPLE_COUNT
-                        } else {
-                            1
-                        },
-                        ..wgpu::MultisampleState::default()
-                    },
-                    fragment: descriptor.fragment.map(|fragment| wgpu::FragmentState {
-                        module: &descriptor.shader.module,
-                        entry_point: Some(fragment.entry_point),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        targets: &color_targets,
-                    }),
-                    multiview_mask: None,
-                    cache: None,
-                })
-        })?;
-        match error {
-            None => Ok(RenderPipeline {
-                gpu: self.id,
-                pipeline,
-            }),
-            Some(error) => Err(GfxError::Pipeline {
-                label: descriptor.label.to_owned(),
-                message: error.to_string().trim_end().to_owned(),
-            }),
-        }
+                    ..wgpu::MultisampleState::default()
+                },
+                fragment: descriptor.fragment.map(|fragment| wgpu::FragmentState {
+                    module: &descriptor.shader.module,
+                    entry_point: Some(fragment.entry_point),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &color_targets,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
     }
 }

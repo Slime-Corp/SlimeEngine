@@ -1,4 +1,4 @@
-//! What a pass declares that it uses, and the check of what its bind groups hold against it.
+//! What a pass declares that it uses.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -36,11 +36,23 @@ impl PassUse<'_> {
         }
     }
 
-    /// Checks that the image belongs to the device `gpu`, as [`GpuId::owns`] says.
+    /// Checks that the image belongs to the device `gpu`, as [`GpuId::owns`] says, and that shaders
+    /// can read it.
+    ///
+    /// # Panics
+    ///
+    /// If not: the image of a window is only drawn into.
     #[track_caller]
-    pub(crate) fn owned_by(&self, gpu: GpuId) {
+    pub(crate) fn check(&self, gpu: GpuId) {
         match self {
-            Self::SampledTarget(target) => gpu.owns(target.gpu, "a render target"),
+            Self::SampledTarget(target) => {
+                gpu.owns(target.gpu, "a render target");
+                assert!(
+                    target.sampled(),
+                    "`{}`, the image of a window, is declared as sampled, but no shader reads it",
+                    target.label()
+                );
+            }
             Self::SampledDepth(depth) => gpu.owns(depth.gpu, "a depth target"),
         }
     }
@@ -55,34 +67,5 @@ impl ImageId {
     pub(crate) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         Self(NEXT.fetch_add(1, Ordering::Relaxed))
-    }
-}
-
-/// The images that passes draw into, among what a bind group holds: what a pass that binds it
-/// declares.
-#[derive(Debug)]
-pub(crate) struct HeldImages {
-    /// The label of the group.
-    pub(crate) group: String,
-    /// Each image, with its label.
-    pub(crate) images: Vec<(ImageId, String)>,
-}
-
-impl HeldImages {
-    /// Checks that `uses`, what the pass named `pass` declares, has each of these images.
-    ///
-    /// # Panics
-    ///
-    /// If one is missing: a bug of the caller, which could read an image still being drawn.
-    #[track_caller]
-    pub(crate) fn declared_in(&self, uses: &[PassUse<'_>], pass: &str) {
-        for (image, label) in &self.images {
-            assert!(
-                uses.iter().any(|declared| declared.image() == *image),
-                "the pass `{pass}` binds the group `{}`, which holds `{label}`, but does not declare \
-                 that it uses `{label}`",
-                self.group
-            );
-        }
     }
 }
