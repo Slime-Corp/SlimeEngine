@@ -100,7 +100,7 @@ const GOLDEN: [(&str, u64, u64); 4] = [
     ("falling", 0x7b70_81d7_11cc_48e4, 0x73a6_3bdd_7e16_1a74),
     ("piled", 0x8465_2c82_8e62_f205, 0x3cd6_c36d_8bf0_6037),
     ("alone", 0x3402_1875_88fb_1bf3, 0xc97e_a248_4887_3ee9),
-    ("mixed", 0x1f33_59d8_df09_4f71, 0x507d_2707_6127_68cd),
+    ("mixed", 0x8b07_63c4_50f3_70a2, 0xa440_aff8_23f3_985e),
 ];
 
 #[test]

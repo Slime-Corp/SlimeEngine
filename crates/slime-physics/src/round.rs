@@ -20,6 +20,9 @@ const CROSSED: f32 = 1e-3;
 /// How many times at most the place where two shapes first touch is looked for nearer.
 const TOUCHES: usize = 8;
 
+/// How many times at most the part of the way where two shapes pass each other is halved.
+const HALVINGS: usize = 16;
+
 /// Where a round shape touches another, all along one direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Round {
@@ -67,7 +70,7 @@ pub(crate) fn round(
 /// A contact holds each shape on its side of the plane across its direction. As seen from where it is, a ball that rolls to the next slab of its
 /// floor has the slab's edge before it, and would jump over it; from where it goes, the slab is under it. So, for two shapes apart: the
 /// direction from where they go, if the whole way is clear of its plane; or else that in which they first touch, as two balls of billiards do; or else, when
-/// they pass each other around a corner, that of the start. Each parts the two where the step begins.
+/// they pass each other, that of where they are the nearest, whose plane is clear of the whole way too. Each parts the two where the step begins.
 ///
 /// Nothing if they are farther apart than `reach`, which the length of the way never passes.
 fn foreseen<F: Copy>(
@@ -90,11 +93,12 @@ fn foreseen<F: Copy>(
         return Some(here);
     }
     let there = facing(1.0);
+    let is_clear = |facing: &F| gap(facing, 0.0) > -step && gap(facing, 1.0) > -step;
     // Those that touch keep the direction that they have, or a ball that rolls over another would be pushed on.
-    if (apart > 0.0 || is_face(&there)) && gap(&there, 0.0) > -step && gap(&there, 1.0) > -step {
+    if (apart > 0.0 || is_face(&there)) && is_clear(&there) {
         return Some(there);
     }
-    if apart <= 0.0 {
+    if apart <= 0.0 || is_clear(&here) {
         return Some(here);
     }
     // The gap along a straight way goes down, then up: Newton's method comes to its zero from before, and never passes it.
@@ -108,11 +112,27 @@ fn foreseen<F: Copy>(
         share += left / closing;
         // Not a number, or below zero, where they go away from each other.
         if !(0.0..=1.0).contains(&share) || closing <= 0.0 {
-            return Some(here);
+            return Some(beside(&facing, &gap));
         }
         now = facing(share);
     }
     Some(now)
+}
+
+/// As [`foreseen`], for two shapes that pass each other without touching: the direction where they are the nearest. They go along its plane there; before,
+/// they come closer, and after, they part.
+fn beside<F>(facing: impl Fn(f32) -> F, gap: impl Fn(&F, f32) -> f32) -> F {
+    let (mut before, mut after) = (0.0, 1.0);
+    for _ in 0..HALVINGS {
+        let share = 0.5 * (before + after);
+        let now = facing(share);
+        if gap(&now, 1.0) < gap(&now, 0.0) {
+            before = share;
+        } else {
+            after = share;
+        }
+    }
+    facing(0.5 * (before + after))
 }
 
 /// At which share of the way two shapes touch, whose gap is `before` at its start and `after` at its end; 0 if they do already, or never will.
@@ -402,11 +422,16 @@ fn on_round(first: &Turned, second: &Turned, offset: Vec3, way: Vec3, reach: f32
         if distance > CROSSED * radii {
             return (apart / distance, s, t);
         }
-        // The cores cross: across both, or across the only one there is.
+        // The cores cross: across both, or across one if they go the same way, whose product is but what rounding left, or if it is alone.
         let long = if a == Vec3::ZERO { b } else { a };
-        let across = a.cross(b).try_normalize();
-        let across = across.or_else(|| Some(long.try_normalize()?.any_orthonormal_vector()));
-        let across = across.unwrap_or(Vec3::Y);
+        let across = a.cross(b);
+        let least = PARALLEL * PARALLEL * a.length_squared() * b.length_squared();
+        let across = if across.length_squared() > least {
+            across.normalize()
+        } else {
+            let along = long.try_normalize();
+            along.map_or(Vec3::Y, |along| along.any_orthonormal_vector())
+        };
         let normal = if across.dot(offset) < 0.0 {
             -across
         } else {
@@ -646,6 +671,25 @@ mod tests {
     }
 
     #[test]
+    fn capsules_in_one_line_are_pushed_out_across_it() {
+        let mut numbers = Numbers(4);
+        for _ in 0..2_000 {
+            let axes = Mat3::from_quat(Quat::from_scaled_axis(numbers.vector(3.0)));
+            let [first, second] = [0, 1].map(|_| {
+                let capsule = Shape::Capsule {
+                    half_length: 1.0 + numbers.within(0.5),
+                    radius: 0.1,
+                };
+                Turned::new(&capsule, axes)
+            });
+            let offset = axes.y_axis * numbers.within(1.0);
+            let found = still(&first, &second, offset, 0.0).expect("they cross");
+            let along = found.normal.dot(axes.y_axis).abs();
+            assert!(along < 0.01, "pushed along their line: {found:?}");
+        }
+    }
+
+    #[test]
     fn what_goes_fast_is_met_where_it_touches() {
         let mut numbers = Numbers(3);
         let (mut hits, mut clear) = (0, 0);
@@ -686,8 +730,13 @@ mod tests {
                     .as_dvec3()
                     .distance(offset.as_dvec3() + way.as_dvec3() * share);
                 assert!(off < 0.2, "{off} m from where they touch");
-            } else if least(|along| gap_at(0.5 + 0.5 * along)) > 0.0 && closing < before {
+            } else if least(|along| gap_at(0.5 + 0.5 * along)) > 1e-3 {
                 clear += 1;
+                // A face may be slid over by `STEP`, and no more.
+                assert!(
+                    before - closing > -STEP,
+                    "held, though it passes beside: {found:?} {first:?} {second:?} {offset} {way}"
+                );
             }
         }
         assert!(hits > 2_000 && clear > 1_000, "{hits} hits, {clear} clear");

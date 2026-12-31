@@ -406,6 +406,70 @@ fn two_balls_that_strike_aside_part_as_the_book_says() {
     }
 }
 
+#[test]
+fn balls_that_pass_beside_each_other_do_not_touch() {
+    for (radius, speed) in [(0.1_f32, 10.0), (0.1, 40.0), (0.05, 83.0), (0.3, 40.0)] {
+        // From a hair beside to several radii, wherever in its step the one passes the other.
+        for beside in [0.002, 0.02, 0.1, 0.3] {
+            for phase in 0..10 {
+                let mut world = weightless();
+                let start = 2.0 + speed * STEP * f64::from(phase) / 10.0;
+                let still = world
+                    .add(Body {
+                        shape: Shape::Ball { radius },
+                        ..at(0.0, 0.0, 0.0)
+                    })
+                    .unwrap();
+                world
+                    .add(Body {
+                        shape: Shape::Ball { radius },
+                        linear_velocity: DVec3::X * speed,
+                        ..at(-start, 2.0 * f64::from(radius) + beside, 0.0)
+                    })
+                    .unwrap();
+                run(&mut world, &nothing(), 60);
+                let struck = world.body(still).unwrap().linear_velocity;
+                assert_eq!(
+                    struck,
+                    DVec3::ZERO,
+                    "{beside} m beside, radius {radius}, {speed} m/s"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_body_whose_shape_changes_where_it_lies_stays_there() {
+    let (mut world, walls) = (world(), ground());
+    let shapes = [
+        BALL,
+        boxed(Vec3::splat(0.3)),
+        Shape::Capsule {
+            half_length: 0.4,
+            radius: 0.3,
+        },
+        boxed(Vec3::new(0.3, 0.7, 0.3)),
+        BALL,
+    ];
+    let lying = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    let id = world
+        .add(Body {
+            shape: BALL,
+            rotation: lying,
+            ..at(0.0, 0.3, 0.0)
+        })
+        .unwrap();
+    for shape in shapes {
+        let body = world.body(id).unwrap();
+        world.set(id, Body { shape, ..body }).unwrap();
+        run(&mut world, &walls, 60);
+        let body = world.body(id).unwrap();
+        let off = body.position.distance(DVec3::Y * 0.3);
+        assert!(off < 2e-3, "{off} m off as {shape:?}");
+    }
+}
+
 /// The energy of a body for each kilogram, a height above the ground included.
 fn energy(body: &Body, inertia: DVec3) -> f64 {
     let spin = (body.rotation.inverse() * body.angular_velocity).as_dvec3();
