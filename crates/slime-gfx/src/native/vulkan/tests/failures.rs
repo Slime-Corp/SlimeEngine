@@ -511,8 +511,8 @@ fn memory_that_lacks_for_good_is_told() {
     for_each_call(Fault::Since);
 }
 
-/// Nobody hears of the error of a small write: without memory for its bytes, even at its own size, the
-/// device is given up, which every later call says.
+/// Nobody hears of the error of a write into a buffer that exists: without memory for its bytes, even at
+/// its own size, the device is given up, which [`Gpu::check`] says.
 #[test]
 fn a_small_write_that_no_memory_carries_gives_the_device_up() {
     if !on_the_processor() {
