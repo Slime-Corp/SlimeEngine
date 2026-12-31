@@ -143,7 +143,8 @@ impl<H: Handles> Submissions<H> {
                 writes: Writes::default(),
                 waiting: 0,
                 sizes,
-                staging: Staging::new(sizes.chunk),
+                // As many as the writes of four submissions, more than are on their way at once.
+                staging: Staging::new(sizes.chunk, 4 * sizes.waiting),
                 recordings: Recordings::default(),
                 writing: None,
                 dropped: Dropped {
@@ -202,13 +203,15 @@ impl<H: Handles> Submissions<H> {
         if order.lost {
             return Err(Lost);
         }
+        // First: what the writes name is held before any of them is there.
+        let next = order.wait_for(size);
         for blank in blanks {
             order.writes.zero(blank);
         }
         for copied in copies {
             order.writes.copy(copied);
         }
-        Ok(order.wait_for(size))
+        Ok(next)
     }
 
     /// Writes `size` bytes into `to` from byte `offset`, in their place among the submissions as
@@ -224,13 +227,14 @@ impl<H: Handles> Submissions<H> {
         mut create: impl FnMut(u64) -> Result<H::Buffer, E>,
         fill: impl FnOnce(Place<H::Buffer>),
     ) -> Result<Next, E> {
+        let mut order = self.order();
         loop {
-            let mut order = self.order();
             if order.lost {
                 return Err(Lost.into());
             }
             if let Some(place) = order.staging.place(size) {
                 fill(place);
+                let next = order.wait_for(size);
                 order.writes.copy(Copied::Range {
                     from: place.buffer,
                     start: place.offset,
@@ -238,21 +242,32 @@ impl<H: Handles> Submissions<H> {
                     offset,
                     size,
                 });
-                return Ok(order.wait_for(size));
+                return Ok(next);
             }
-            let chunk = order.staging.chunk_for(size);
+            let mut chunk = order.staging.chunk_for(size);
+            let alone = size > order.sizes.chunk;
             drop(order);
-            let buffer = create(chunk)?;
-            // Another thread may fill it first: then one more is made.
-            let mut order = self.order();
+            let buffer = match create(chunk) {
+                // Rounded up, it may pass the largest block of the driver, or what is left.
+                Err(_) if alone && chunk > size => {
+                    chunk = size;
+                    create(chunk)?
+                }
+                created => created?,
+            };
+            // Held until it is filled: no other thread takes it, nor finds it unused.
+            order = self.order();
             let last = order.last;
             order.staging.add(buffer, chunk, last);
         }
     }
 
-    /// Takes `object` of `size` bytes, dropped, and `image` if it is one, until the GPU has finished with it: until
-    /// each recording open now has ended, and each submission sent by then. Nothing is counted at
-    /// each draw. [`collect`](Self::collect) gives it back.
+    /// Takes `object` of `size` bytes, dropped, and `image` if it is one, until the GPU has finished
+    /// with it: until each recording open now has ended, and each submission sent by then. Nothing is
+    /// counted at each draw. [`collect`](Self::collect) gives it back.
+    ///
+    /// `size` counts towards the submission of the writes waiting, which hold the object: one without
+    /// memory of its own, as a group of bindings, gives what the driver keeps for it, never 0.
     pub(crate) fn drop_later(&self, object: H::Object, size: u64, image: Option<H::Image>) {
         let mut order = self.order();
         if order.writing.is_some() {
@@ -312,6 +327,12 @@ impl<H: Handles> Submissions<H> {
         let mut order = self.order();
         order.idle = true;
         order.release()
+    }
+
+    /// The chunks that no write uses, to destroy when memory lacks, once [`collect`](Self::collect) has
+    /// been called: they would make the next writes faster.
+    pub(crate) fn take_free_chunks(&self) -> Vec<H::Buffer> {
+        self.order().staging.take_all_free()
     }
 
     /// All that is left, to destroy with the device, all of whose work has ended. No recording is open:

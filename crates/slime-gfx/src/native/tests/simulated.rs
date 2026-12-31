@@ -280,15 +280,7 @@ impl Gpu {
         for command in submission.commands {
             if let Command::Barrier { images, buffers } = command {
                 self.run_unordered(&mut unordered);
-                for (index, barrier) in images.iter().enumerate() {
-                    let again = images[..index]
-                        .iter()
-                        .any(|other| other.image == barrier.image);
-                    assert!(!again, "two barriers of {barrier:?} at once have no order");
-                }
-                for barrier in images {
-                    self.image_barrier(barrier);
-                }
+                self.image_barriers(&images);
                 if let Some(barrier) = buffers {
                     self.buffer_barrier(barrier);
                 }
@@ -336,9 +328,7 @@ impl Gpu {
     }
 
     fn run_pass(&mut self, pass: Pass) {
-        for barrier in pass.barriers {
-            self.image_barrier(barrier);
-        }
+        self.image_barriers(&pass.barriers);
         for (name, born, wanted) in pass.buffers {
             let buffer = self.buffer(name);
             assert_eq!(buffer.born, born, "{name:?} was destroyed too soon");
@@ -375,6 +365,15 @@ impl Gpu {
                 assert_eq!(image.written, [false; ROWS], "{name:?} is read too soon");
                 image.read = true;
             }
+        }
+    }
+
+    fn image_barriers(&mut self, barriers: &[Barrier<ImageName>]) {
+        for (index, &barrier) in barriers.iter().enumerate() {
+            let mut before = barriers[..index].iter();
+            let again = before.any(|other| other.image == barrier.image);
+            assert!(!again, "two barriers of one image at once have no order");
+            self.image_barrier(barrier);
         }
     }
 

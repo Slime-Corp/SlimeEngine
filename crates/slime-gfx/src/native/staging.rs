@@ -45,11 +45,16 @@ impl<B> Chunk<B> {
 
 /// The chunks, each reused from its start once the last submission that reads it has ended, and never
 /// by counting frames: a load, or a program without a window, has none.
+///
+/// Small writes share chunks of one size. A larger write has a chunk alone, which no small one takes:
+/// they would hold it for as long as they go on.
 #[derive(Debug)]
 pub(crate) struct Staging<B> {
-    /// The size of a chunk, but for a write that is larger.
-    chunk: u64,
-    /// The one being filled.
+    /// The size of a chunk that writes share.
+    shared: u64,
+    /// The bytes of the free chunks kept at most, so that a program at rest holds little.
+    kept: u64,
+    /// The one that small writes fill.
     current: Option<Chunk<B>>,
     /// Those filled, the first filled first.
     full: VecDeque<Chunk<B>>,
@@ -58,9 +63,10 @@ pub(crate) struct Staging<B> {
 }
 
 impl<B: Copy> Staging<B> {
-    pub(crate) fn new(chunk: u64) -> Self {
+    pub(crate) fn new(shared: u64, kept: u64) -> Self {
         Self {
-            chunk,
+            shared,
+            kept,
             current: None,
             full: VecDeque::new(),
             free: Vec::new(),
@@ -68,10 +74,11 @@ impl<B: Copy> Staging<B> {
     }
 
     /// The size of the chunk to [`add`](Self::add) when none has room for `size` bytes. A power of two
-    /// for a large write, so that the next one, of about its size, finds it.
+    /// for a large write, so that the next one, of about its size, finds it; a chunk of `size` bytes
+    /// does too, where the driver has no larger one.
     pub(crate) fn chunk_for(&self, size: u64) -> u64 {
-        if size <= self.chunk {
-            self.chunk
+        if size <= self.shared {
+            self.shared
         } else {
             size.next_power_of_two()
         }
@@ -80,13 +87,17 @@ impl<B: Copy> Staging<B> {
     /// Room for `size` bytes, which a write of the next submission fills, or `None` when a chunk is to
     /// be added.
     pub(crate) fn place(&mut self, size: u64) -> Option<Place<B>> {
+        if size > self.shared {
+            let mut chunk = self.take_free(size)?;
+            chunk.used = size;
+            chunk.waiting = true;
+            let buffer = chunk.buffer;
+            self.full.push_back(chunk);
+            return Some(Place { buffer, offset: 0 });
+        }
         let fits = |chunk: &Chunk<B>| chunk.end() + size <= chunk.size;
         if !self.current.as_ref().is_some_and(fits) {
-            let free = self.free.iter().enumerate();
-            let (smallest, _) = free
-                .filter(|(_, chunk)| fits(chunk))
-                .min_by_key(|(_, chunk)| chunk.size)?;
-            let next = self.free.swap_remove(smallest);
+            let next = self.take_free(size)?;
             self.full.extend(self.current.replace(next));
         }
         let chunk = self.current.as_mut()?;
@@ -97,6 +108,16 @@ impl<B: Copy> Staging<B> {
             buffer: chunk.buffer,
             offset,
         })
+    }
+
+    /// The smallest free chunk for a write of `size` bytes: one to share, or one that it has alone.
+    fn take_free(&mut self, size: u64) -> Option<Chunk<B>> {
+        let small = size <= self.shared;
+        let free = self.free.iter().enumerate();
+        let (smallest, _) = free
+            .filter(|(_, chunk)| chunk.size >= size && (chunk.size == self.shared) == small)
+            .min_by_key(|(_, chunk)| chunk.size)?;
+        Some(self.free.swap_remove(smallest))
     }
 
     /// Adds a chunk of `size` bytes, made after the submission `last`.
@@ -121,19 +142,29 @@ impl<B: Copy> Staging<B> {
     }
 
     /// Takes back what the submissions up to `finished` read, and gives the chunks to destroy: those
-    /// that no write used for [`KEPT`] submissions.
+    /// that no write used for [`KEPT`] submissions, and the oldest of those beyond what is kept.
     pub(crate) fn finished(&mut self, finished: Number) -> Vec<B> {
         let over = |chunk: &mut Chunk<B>| chunk.is_over(finished);
         while let Some(chunk) = self.full.pop_front_if(over) {
             self.free.push(Chunk { used: 0, ..chunk });
         }
-        // The one being filled too, or a large one would stay for as long as small writes fill it.
         if let Some(chunk) = self.current.take_if(over) {
             self.free.push(Chunk { used: 0, ..chunk });
         }
-        let old = |chunk: &mut Chunk<B>| chunk.read_by.0 + KEPT < finished.0;
-        let old = self.free.extract_if(.., old);
-        old.map(|chunk| chunk.buffer).collect()
+        // The last used first, so that what is beyond is the oldest.
+        self.free
+            .sort_by_key(|chunk| std::cmp::Reverse(chunk.read_by));
+        let mut bytes = 0;
+        let surplus = self.free.extract_if(.., |chunk| {
+            bytes += chunk.size;
+            bytes > self.kept || chunk.read_by.0 + KEPT < finished.0
+        });
+        surplus.map(|chunk| chunk.buffer).collect()
+    }
+
+    /// Every free chunk, to destroy when memory lacks.
+    pub(crate) fn take_all_free(&mut self) -> Vec<B> {
+        self.free.drain(..).map(|chunk| chunk.buffer).collect()
     }
 
     /// Every chunk, to destroy with the device.

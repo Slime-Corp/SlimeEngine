@@ -129,7 +129,8 @@ impl<M: Copy> Memory<M> {
     /// # Errors
     ///
     /// [`Refused`]. The caller may then submit the writes waiting, wait for the GPU, give back what it
-    /// no longer uses and the [empty blocks](Self::take_empty), and ask again.
+    /// no longer uses, the free chunks of writes included, and the [empty blocks](Self::take_empty),
+    /// then ask again.
     pub(crate) fn allocate<E>(
         &mut self,
         request: Request,
@@ -211,8 +212,8 @@ impl<M: Copy> Memory<M> {
     }
 
     /// Gives back the memory of an object, once it is destroyed; the block that it leaves empty is
-    /// returned, for the driver to free before another thread calls this, or it would hold one more
-    /// than its limit. One empty block is kept in each pool, so that an object made
+    /// returned, for the driver to free before another thread [allocates](Self::allocate), or it would
+    /// hold one more than its limit. One empty block is kept in each pool, so that an object made
     /// again and again does not ask the driver each time.
     pub(crate) fn free(&mut self, allocation: Allocation<M>) -> Option<M> {
         let pool = &mut self.pools[allocation.pool];
@@ -231,7 +232,8 @@ impl<M: Copy> Memory<M> {
             .map(|block| block.memory)
     }
 
-    /// Takes the empty blocks, for the driver to free: when memory runs out, and before the device goes.
+    /// Takes the empty blocks, for the driver to free, as [`free`](Self::free) says: when memory runs
+    /// out, and before the device goes.
     pub(crate) fn take_empty(&mut self) -> Vec<M> {
         let blocks = self.pools.iter_mut().flat_map(|pool| &mut pool.blocks);
         let empty: Vec<M> = blocks

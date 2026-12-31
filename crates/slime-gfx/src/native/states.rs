@@ -73,7 +73,7 @@ impl<I: Copy + Eq> Recorded<I> {
     }
 
     /// Adds the uses of a pass or of a copy, and gives the barriers to record just before it. An
-    /// image may be there several times, with one access.
+    /// image may be there several times if each use reads, by one access.
     pub(crate) fn add(&mut self, uses: &[Use<I>]) -> Vec<Barrier<I>> {
         let mut barriers = Vec::new();
         for &used in uses {

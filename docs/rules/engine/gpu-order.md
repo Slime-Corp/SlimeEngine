@@ -17,7 +17,7 @@ wgpu does all this until the backends draw. The code is written, but for the des
 - **Each recording keeps its own first and last uses;** at the submission, a short list of barriers goes before it. No caller writes a barrier.
 - **A write takes its place among the submissions,** under that second lock, and goes with the next one. The memory that carries it is free once that submission's number has passed, never by counting frames: loads and programs without a window have none.
   Past 16 MiB, written or dropped since the first of them, the writes that wait are submitted by themselves: they hold what is dropped after them.
-  The memory that carried them is destroyed once 64 submissions did without it.
+  The memory that carried them serves again; it is destroyed once 64 submissions did without it, and past 64 MiB at once. A write of more than 1 MiB has its own, which no small one takes.
 - **No pass declares a buffer or a texture:** only writes change them, each between two barriers of its own. An image is followed whole, never by level.
 - **A write to a buffer in use waits for what reads it:** a barrier before the copy and one after. A copy of the buffer for each frame on its way replaces the first where it is measured faster.
 - **A dropped object lives until every recording open at that moment, and every submission sent, has ended.** Nothing is counted at each draw.
@@ -29,7 +29,7 @@ wgpu does all this until the backends draw. The code is written, but for the des
 - **The engine's own allocator,** pure arithmetic shared by the two backends: blocks from 1 to 64 MiB, each doubling what its pool holds; alone, an image that passes draw into, and what exceeds half of the largest block; limits given as values, so that CI also runs with the narrowest that known cards have. Refused: gpu-allocator, since
   [bindings alone](independence.md#the-boundary) come from outside.
 - **A buffer and an image never share a block:** some cards ask up to 64 KiB between the two, and Direct3D 12 forbids it on others.
-- **When memory lacks,** the writes that wait are submitted, the GPU waited for, what is over and the empty blocks given back, then the creation tried once more.
+- **When memory lacks,** the writes that wait are submitted, the GPU waited for, what is over, the memory that no write uses and the empty blocks given back, then the creation tried once more.
 - **Memory reads as zeros until written,** reused memory and an image whose data is still on its way included.
 - **Vulkan's classic descriptor sets; in Direct3D 12, one heap, a range for each group,** freed by the submission's number. One sampler for each distinct description: a heap holds 2,048. A heap that is full makes the creation fail with an error, as memory does. `VK_EXT_descriptor_heap`, of 2026, is weighed again at Stage 9a.
 - **One queue.** A number is a type of its own, to which Stage 9c adds the queue's name.

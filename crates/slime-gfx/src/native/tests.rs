@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use self::simulated::{BufferName, CELL, Failure, Gpu, ImageName, Object, Pass, ROWS, Simulated};
 use super::memory::{Allocation, Kind, Limits, Memory, Refused, Request};
+use super::staging::Staging;
 use super::states::{Access, Barrier, Recorded, States, Use};
 use super::submissions::{Lost, Next, Number, Recording, Released, Sizes, Submissions, ended};
 use super::writes::{Blank, Copied};
@@ -113,6 +114,11 @@ impl Shared {
             let _ = self.submit(self.submissions.record(), Vec::new());
             self.run_all();
             self.collect();
+            self.destroy(Released {
+                objects: Vec::new(),
+                chunks: self.submissions.take_free_chunks(),
+                next: Next::Wait,
+            });
             let mut memory = lock(&self.memory);
             for block in memory.take_empty() {
                 lock(&self.gpu).free_block(block);
@@ -788,6 +794,18 @@ fn a_target_that_nothing_drew_is_zeroed_unless_it_is_replaced() {
     assert_eq!((opening.zeroed.len(), opening.barriers.len()), (0, 0));
 }
 
+/// Its state would be lost, and the next barrier start from a layout that it does not have.
+#[test]
+fn an_image_followed_twice_is_refused_and_keeps_its_state() {
+    let mut states = States::default();
+    states.follow("target");
+    states.change(cleared("target"));
+    let again = panic::catch_unwind(AssertUnwindSafe(|| states.follow("target")));
+    assert!(again.is_err());
+    let read = states.change(used("target", Access::Read));
+    assert_eq!(read.and_then(|read| read.before), Some(Access::Drawn));
+}
+
 /// Direct3D 12's fence of a device removed reads as the highest number.
 #[test]
 fn a_device_removed_ends_nothing() {
@@ -840,6 +858,22 @@ fn a_panic_as_the_states_are_resolved_loses_the_device() {
     shared.end();
 }
 
+/// Its writes leave it as every pass reads it: a pass that declared it would move it from there.
+#[test]
+fn a_texture_declared_while_its_write_waits_is_refused() {
+    let shared = Shared::new(0, narrowest(), NARROW);
+    let texture = shared.create_target().expect("there is memory");
+    let blanks = vec![Blank::Texture(texture.name)];
+    let written = shared.submissions.write(IMAGE, blanks, Vec::new());
+    assert!(written.is_ok());
+    let mut recording = shared.submissions.record();
+    recording.uses(&[used(texture.name, Access::Read)]);
+    let sent = panic::catch_unwind(AssertUnwindSafe(|| shared.submit(recording, Vec::new())));
+    assert!(sent.is_err());
+    shared.drop_image(texture.name, texture.memory);
+    shared.end();
+}
+
 /// What a thread is giving to the driver may name what a loss gives back.
 #[test]
 fn a_loss_waits_for_the_submission_under_way() {
@@ -858,7 +892,11 @@ fn a_loss_waits_for_the_submission_under_way() {
             })
         });
         begins.recv().expect("the submission begins");
-        submissions.lose(|| assert!(over.load(Ordering::Relaxed), "the driver is in use"));
+        submissions.lose(|| {
+            assert!(over.load(Ordering::Relaxed), "the driver is in use");
+            // Nor is anything given back before the wait is over.
+            assert!(submissions.collect(Number(0)).is_err());
+        });
     });
 }
 
@@ -925,9 +963,13 @@ fn a_waiting_write_does_not_hold_what_is_dropped_without_bound() {
     shared.end();
 }
 
-/// Writes of `sizes` cells at each frame, the GPU two frames late: gives the chunks made in all, and
+/// Writes of `sizes` cells at each frame, the GPU `late` frames behind: gives the chunks made in all, and
 /// the bytes that they hold, after each frame.
-fn chunks_of_frames(frames: usize, sizes: impl Fn(usize) -> Vec<usize>) -> Vec<(usize, u64)> {
+fn chunks_of_frames(
+    late: usize,
+    frames: usize,
+    sizes: impl Fn(usize) -> Vec<usize>,
+) -> Vec<(usize, u64)> {
     let shared = Shared::new(0, narrowest(), NARROW);
     let created = shared.create_buffer(4096 * CELL, VIDEO, MaySubmit::Yes);
     let (name, _, memory) = created.expect("there is memory");
@@ -949,7 +991,7 @@ fn chunks_of_frames(frames: usize, sizes: impl Fn(usize) -> Vec<usize>) -> Vec<(
         }
         let sent = shared.submit(shared.submissions.record(), Vec::new());
         assert!(sent.is_ok());
-        if lock(&shared.gpu).late() > 2 {
+        if lock(&shared.gpu).late() > late {
             lock(&shared.gpu).run_one();
         }
         shared.collect();
@@ -974,16 +1016,78 @@ fn a_program_that_writes_at_each_frame_makes_no_chunk_after_the_first_frames() {
         |frame| vec![40 + frame % 20],
     ];
     for sizes in programs {
-        let after = chunks_of_frames(200, sizes);
-        assert_eq!(after[10].0, after[199].0, "made late");
+        for late in 0..3 {
+            let after = chunks_of_frames(late, 200, sizes);
+            assert_eq!(after[10].0, after[199].0, "made late");
+        }
     }
 }
 
 #[test]
 fn a_large_write_done_once_is_not_kept() {
-    let after = chunks_of_frames(200, |frame| vec![if frame == 5 { 4096 } else { 4 }]);
-    assert!(after[6].1 >= 4096 * CELL, "it takes a chunk of its size");
-    assert!(after[199].1 <= 4 * NARROW.chunk, "{} bytes", after[199].1);
+    // It fills its chunk, leaves room there that small writes would take, or has one that is kept.
+    for large in [4096, 3000, 200] {
+        for late in 0..3 {
+            let sizes = |frame| vec![if frame == 5 { large } else { 4 }];
+            let after = chunks_of_frames(late, 200, sizes);
+            assert!(after[5].0 > after[4].0, "it has a chunk of its own");
+            assert!(after[199].1 <= 4 * NARROW.chunk, "{} bytes", after[199].1);
+        }
+    }
+}
+
+/// Nothing is submitted any more, so that no chunk gets old.
+#[test]
+fn a_program_at_rest_keeps_few_chunks_and_none_when_memory_lacks() {
+    let mut staging = Staging::new(NARROW.chunk, 4 * NARROW.waiting);
+    for chunk in 0..100 {
+        assert!(staging.place(NARROW.chunk).is_none());
+        staging.add(chunk, NARROW.chunk, Number(0));
+        assert!(staging.place(NARROW.chunk).is_some());
+    }
+    staging.submitted(Number(1));
+    assert_eq!(staging.finished(Number(0)), []);
+    let kept = (4 * NARROW.waiting / NARROW.chunk) as usize;
+    assert_eq!(staging.finished(Number(1)).len(), 100 - kept);
+    assert_eq!(staging.finished(Number(1)), []);
+    assert_eq!(staging.take_all_free().len(), kept);
+}
+
+#[test]
+fn the_smallest_chunk_serves_and_the_oldest_goes_first() {
+    let mut staging = Staging::new(128, 1024);
+    staging.add("large", 1024, Number(0));
+    staging.add("smaller", 512, Number(0));
+    let place = staging.place(300).expect("two have room");
+    assert_eq!(place.buffer, "smaller");
+    staging.submitted(Number(1));
+    // Together they pass what is kept.
+    assert_eq!(staging.finished(Number(1)), ["large"]);
+}
+
+/// A size rounded up may pass what the driver gives.
+#[test]
+fn a_large_write_takes_a_chunk_of_its_size_when_no_larger_one_can_be_made() {
+    let shared = Shared::new(0, narrowest(), NARROW);
+    let created = shared.create_buffer(40 * CELL, VIDEO, MaySubmit::Yes);
+    let (name, _, memory) = created.expect("there is memory");
+    let mut asked = Vec::new();
+    let create = |size| {
+        asked.push(size);
+        if size > 40 * CELL {
+            return Err(Failure::Memory);
+        }
+        let (chunk, _, memory) = shared.create_buffer(size, WRITTEN, MaySubmit::No)?;
+        lock(&shared.gpu).chunks.insert(chunk, memory);
+        Ok(chunk)
+    };
+    let written = (shared.submissions).write_bytes((name, 0, 40 * CELL), create, |place| {
+        lock(&shared.gpu).fill(place.buffer, place.offset, &[1; 40]);
+    });
+    assert!(written.is_ok());
+    assert_eq!(asked, [256, 160]);
+    shared.drop_buffer(name, memory, 40 * CELL);
+    shared.end();
 }
 
 /// A chunk that cannot be made is told, and leaves nothing behind.
