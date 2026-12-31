@@ -31,9 +31,6 @@ blake3 = { version = "1.8.7", features = ["pure"] }
 block_compression = { version = "0.10.1", default-features = false, features = ["bc15", "bc7"] }
 # `termination` also handles SIGTERM and SIGHUP, not only SIGINT.
 ctrlc = { version = "3.5.2", features = ["termination"] }
-# Writes the KTX2 files that hold cooked textures (ADR-0069); slime-assets reads them with a reader
-# of its own, which checks a file before it copies its levels (ADR-0102).
-ktx2 = "0.5.0"
 # Reads glTF files: the asset pipeline's importer (ADR-0069), and the examples' tests, which write
 # glTF files to cook. Without the `import` feature, which would bring the `image` and `base64`
 # crates: the importer reads buffers and images itself, and decodes images with `png` and

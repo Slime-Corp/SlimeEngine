@@ -59,7 +59,7 @@ tasks of the engine's pool.
 ## Dependencies
 
 `slime-reflect`, which it describes its asset IDs and the custom values of nodes to, and no other
-engine crate. `ktx2` to write KTX2 files, which it reads itself, `thiserror` for its error types.
+engine crate; `thiserror` for its error types.
 
 ## Must not
 
