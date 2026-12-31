@@ -613,6 +613,7 @@ mod tests {
         assert_eq!(hold(&points, &[0, 2, 4, 6]), [0, 2, 4, 6]);
         points[7].gap = -0.01;
         assert_eq!(hold(&points, &[0, 2, 4, 6]), [0, 2, 4, 6, 7]);
+        assert_eq!(hold(&points, &[0, 1, 2, 4, 6]), [0, 1, 2, 4, 6, 7]);
         // It is a little nearer to the last than to the one before it.
         let towards_last = points[8].at * 0.01;
         points[7].at += towards_last;
