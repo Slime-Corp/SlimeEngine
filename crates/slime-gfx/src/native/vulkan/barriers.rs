@@ -8,10 +8,9 @@ use super::{Image, Vulkan};
 use crate::native::states::{Access, Barrier};
 use crate::native::writes::{Command, Copied};
 
-/// What an access is to the GPU: the stages where it happens, how it reaches the memory, and how the
-/// texels of an image are laid out meanwhile.
-fn meaning(access: Access) -> (vk::PipelineStageFlags2, vk::AccessFlags2, vk::ImageLayout) {
-    use vk::{AccessFlags2 as To, ImageLayout as Layout, PipelineStageFlags2 as Stage};
+/// What an access is to the GPU: the stages where it happens, and how it reaches the memory.
+fn meaning(access: Access) -> (vk::PipelineStageFlags2, vk::AccessFlags2) {
+    use vk::{AccessFlags2 as To, PipelineStageFlags2 as Stage};
     match access {
         Access::Drawn => (
             Stage::COLOR_ATTACHMENT_OUTPUT
@@ -21,7 +20,6 @@ fn meaning(access: Access) -> (vk::PipelineStageFlags2, vk::AccessFlags2, vk::Im
                 | To::COLOR_ATTACHMENT_WRITE
                 | To::DEPTH_STENCIL_ATTACHMENT_READ
                 | To::DEPTH_STENCIL_ATTACHMENT_WRITE,
-            Layout::ATTACHMENT_OPTIMAL,
         ),
         Access::Read => (
             Stage::VERTEX_INPUT | Stage::VERTEX_SHADER | Stage::FRAGMENT_SHADER,
@@ -30,25 +28,29 @@ fn meaning(access: Access) -> (vk::PipelineStageFlags2, vk::AccessFlags2, vk::Im
                 | To::UNIFORM_READ
                 | To::SHADER_STORAGE_READ
                 | To::SHADER_SAMPLED_READ,
-            Layout::READ_ONLY_OPTIMAL,
         ),
-        Access::CopiedInto => (
-            Stage::ALL_TRANSFER,
-            To::TRANSFER_WRITE,
-            Layout::TRANSFER_DST_OPTIMAL,
-        ),
-        Access::CopiedFrom => (
-            Stage::ALL_TRANSFER,
-            To::TRANSFER_READ,
-            Layout::TRANSFER_SRC_OPTIMAL,
-        ),
+        Access::CopiedInto => (Stage::ALL_TRANSFER, To::TRANSFER_WRITE),
+        Access::CopiedFrom => (Stage::ALL_TRANSFER, To::TRANSFER_READ),
         // No memory is reached: what drew the image is made visible by the semaphore that the window waits
         // for, and what comes from the window waits, at this stage, for the one that it signals (`send`).
-        Access::Shown => (
-            Stage::COLOR_ATTACHMENT_OUTPUT,
-            To::NONE,
-            Layout::PRESENT_SRC_KHR,
-        ),
+        Access::Shown => (Stage::COLOR_ATTACHMENT_OUTPUT, To::NONE),
+    }
+}
+
+impl Image {
+    /// How its texels are laid out during `access`. Those of colors by the names that uwui's renderer asks
+    /// for (`uwui_render::vulkan`): Vulkan takes two names for two layouts, though a driver may not.
+    pub(super) fn layout(&self, access: Access) -> vk::ImageLayout {
+        use vk::ImageLayout as Layout;
+        match access {
+            Access::Drawn if self.is_depth() => Layout::ATTACHMENT_OPTIMAL,
+            Access::Drawn => Layout::COLOR_ATTACHMENT_OPTIMAL,
+            Access::Read if self.is_depth() => Layout::READ_ONLY_OPTIMAL,
+            Access::Read => Layout::SHADER_READ_ONLY_OPTIMAL,
+            Access::CopiedInto => Layout::TRANSFER_DST_OPTIMAL,
+            Access::CopiedFrom => Layout::TRANSFER_SRC_OPTIMAL,
+            Access::Shown => Layout::PRESENT_SRC_KHR,
+        }
     }
 }
 
@@ -56,29 +58,21 @@ fn meaning(access: Access) -> (vk::PipelineStageFlags2, vk::AccessFlags2, vk::Im
 fn of_image(barrier: &Barrier<Image>) -> vk::ImageMemoryBarrier2<'static> {
     // An image never used waits for nothing: what had its memory before is destroyed, so that the GPU had
     // finished with it. One just lent by a window waits for the window, whatever it held.
-    let lent = barrier.image.is_lent().then_some(Access::Shown);
-    let (before, written, old) = barrier.before.or(lent).map_or(
-        (
-            vk::PipelineStageFlags2::NONE,
-            vk::AccessFlags2::NONE,
-            vk::ImageLayout::UNDEFINED,
-        ),
-        meaning,
-    );
-    let (after, reached, new) = meaning(barrier.after);
+    let image = barrier.image;
+    let last = barrier.before.or(image.is_lent().then_some(Access::Shown));
+    let nothing = (vk::PipelineStageFlags2::NONE, vk::AccessFlags2::NONE);
+    let (before, written) = last.map_or(nothing, meaning);
+    let (after, reached) = meaning(barrier.after);
+    let kept = last.filter(|_| barrier.keeps);
     vk::ImageMemoryBarrier2::default()
-        .image(barrier.image.raw)
-        .subresource_range(barrier.image.whole())
+        .image(image.raw)
+        .subresource_range(image.whole())
         .src_stage_mask(before)
         .src_access_mask(written)
         .dst_stage_mask(after)
         .dst_access_mask(reached)
-        .old_layout(if barrier.keeps {
-            old
-        } else {
-            vk::ImageLayout::UNDEFINED
-        })
-        .new_layout(new)
+        .old_layout(kept.map_or(vk::ImageLayout::UNDEFINED, |last| image.layout(last)))
+        .new_layout(image.layout(barrier.after))
         // One queue: nothing changes hands.
         .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
         .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
@@ -86,7 +80,7 @@ fn of_image(barrier: &Barrier<Image>) -> vk::ImageMemoryBarrier2<'static> {
 
 /// The barrier of all buffers at once.
 fn of_buffers((before, after): (Access, Access)) -> vk::MemoryBarrier2<'static> {
-    let ((before, written, _), (after, reached, _)) = (meaning(before), meaning(after));
+    let ((before, written), (after, reached)) = (meaning(before), meaning(after));
     vk::MemoryBarrier2::default()
         .src_stage_mask(before)
         .src_access_mask(written)

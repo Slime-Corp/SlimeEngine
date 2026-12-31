@@ -426,13 +426,14 @@ the index of the `frame` span; the image itself keeps the name the graphics API 
 ## How the bridge draws
 
 uwui draws with the graphics interface of each system itself, on a device of that interface that its
-host lends, where the engine's device is wgpu's. So, until the engine draws with Vulkan and Direct3D
-12 itself (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`), the bridge
+host lends. Where the engine draws by its own Vulkan, `slime-gfx` lends it that device
+(`slime_gfx::InterfacePainter`), and the bridge has nothing to add. Elsewhere, until the engine leaves
+wgpu (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`), the bridge
 draws uwui with wgpu, from what `uwui-render` opens to it alone, its module `parts`: the shader, the
 bytes that the shader reads, the draws that they take, and the atlas of the glyphs. The bridge adds
 what is wgpu's:
 
-- `src/drawing.rs`, `InterfaceRenderer`: each call opens `slime-gfx`'s guarded door (`Gpu::with_wgpu`),
+- `src/drawing.rs`, `InterfaceRenderer`: each call then opens `slime-gfx`'s guarded door (`Gpu::with_wgpu`),
   the only code outside the engine's tests that does, records into an encoder of its own, which the door
   submits, and has the device checked once after;
 - `src/drawing/canvas.rs`: a canvas drawn in one pass, its items in the *store*, a storage buffer;

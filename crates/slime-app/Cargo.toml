@@ -23,7 +23,8 @@ slime-files = { workspace = true, optional = true }
 slime-reflect.workspace = true
 # `wgpu`: the guarded door through which the bridge draws uwui on the engine's device, and wgpu's
 # types by their names (ADR-0244); scripts/check.sh keeps it to slime-app and the engine's tests.
-slime-gfx = { workspace = true, features = ["wgpu"] }
+# `uwui`: the same interfaces drawn by the engine's own backend.
+slime-gfx = { workspace = true, features = ["uwui", "wgpu"] }
 slime-platform.workspace = true
 # The simulation's host, which the run drives, and which games take from here (ADR-0364).
 slime-sim.workspace = true

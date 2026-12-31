@@ -223,8 +223,8 @@ impl Gpu {
     /// the device does not even open ([`GfxError::RequestDevice`]).
     ///
     /// The `SLIME_GPU_BACKEND` environment variable, at `own`, draws by the engine's own Vulkan in wgpu's
-    /// place, to try it before it replaces wgpu; on Linux only, and without uwui, which panics. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
-    /// the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
+    /// place, to try it before it replaces wgpu; on Linux only. It takes a GPU with Vulkan 1.3,
+    /// `VK_EXT_robustness2` and the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
     /// the memory of each kind that the GPU has, of which it counts what this device alone takes, on
     /// every driver. With `SLIME_GPU_FAULT_REPORT` at `1`, the reason of a loss that the driver finds says
     /// what the GPU was doing, where the driver tells it (`VK_EXT_device_fault`).

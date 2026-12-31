@@ -15,6 +15,9 @@ workspace = true
 # for `slime-app`'s bridge to uwui's renderer and the engine's own tests, which scripts/check.sh
 # keeps to them.
 wgpu = []
+# uwui's interfaces drawn by the engine's own backend, on its device (`InterfacePainter`): for
+# `slime-app`'s bridge, so that what draws no interface does not build uwui.
+uwui = ["dep:uwui", "dep:uwui-render"]
 
 [dependencies]
 ash.workspace = true
@@ -26,6 +29,10 @@ slime-color.workspace = true
 slime-shader.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+# What an interface is made of, and its renderer by Vulkan, which draws on the engine's own device
+# (docs/rules/engine/gpu-backends.md, "uwui").
+uwui = { workspace = true, optional = true }
+uwui-render = { workspace = true, features = ["vulkan"], optional = true }
 wgpu.workspace = true
 
 [dev-dependencies]

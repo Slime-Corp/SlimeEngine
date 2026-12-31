@@ -3,6 +3,8 @@
 //! makes it.
 
 pub(super) mod failures;
+#[cfg(feature = "uwui")]
+mod interface;
 mod textures;
 mod windows;
 
