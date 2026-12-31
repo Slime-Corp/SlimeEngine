@@ -23,6 +23,12 @@ pub(super) enum Fault {
     Since(usize),
     /// The next call of this name.
     Next(&'static str, vk::Result),
+    /// Every call of this name.
+    #[cfg_attr(
+        not(feature = "uwui"),
+        expect(dead_code, reason = "asked of uwui's calls alone")
+    )]
+    Each(&'static str, vk::Result),
 }
 
 /// What is asked of the driver on this thread.
@@ -37,6 +43,10 @@ struct Calls {
     made: Vec<&'static str>,
     /// The first that failed.
     failed: Option<&'static str>,
+    /// Whether what is asked now is asked again, whole, when memory lacks.
+    tried_again: bool,
+    /// Whether the first that failed was made for such a thing.
+    failed_tried_again: bool,
 }
 
 thread_local! {
@@ -52,8 +62,9 @@ const LACKS: vk::Result = vk::Result::ERROR_OUT_OF_HOST_MEMORY;
 fn fault(name: &'static str) -> Option<vk::Result> {
     CALLS.with_borrow_mut(|calls| {
         let error = calls.next(name);
-        if error.is_some() {
-            calls.failed.get_or_insert(name);
+        if error.is_some() && calls.failed.is_none() {
+            calls.failed = Some(name);
+            calls.failed_tried_again = calls.tried_again;
         }
         error
     })
@@ -78,6 +89,7 @@ impl Calls {
                 self.fault = None;
                 error
             }),
+            Fault::Each(each, error) => (each == name).then_some(error),
         }
     }
 }
@@ -92,8 +104,13 @@ pub(super) fn inject(fault: Option<Fault>) {
 }
 
 /// Makes the next `count` waits for the whole device fail on this thread.
-fn fail_waits(count: usize) {
+pub(super) fn fail_waits(count: usize) {
     CALLS.with_borrow_mut(|calls| calls.waits = count);
+}
+
+/// How many calls of `name` this thread made since the last [`inject`].
+pub(super) fn calls(name: &str) -> usize {
+    made().iter().filter(|call| **call == name).count()
 }
 
 /// How many waits are still to fail on this thread.
@@ -179,6 +196,8 @@ failing! {
     vkAllocateDescriptorSets: PFN_vkAllocateDescriptorSets(device: vk::Device, info: *const vk::DescriptorSetAllocateInfo<'_>, made: *mut vk::DescriptorSet);
     vkCreateShaderModule: PFN_vkCreateShaderModule(device: vk::Device, info: *const vk::ShaderModuleCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::ShaderModule);
     vkCreatePipelineLayout: PFN_vkCreatePipelineLayout(device: vk::Device, info: *const vk::PipelineLayoutCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::PipelineLayout);
+    vkCreateRenderPass: PFN_vkCreateRenderPass(device: vk::Device, info: *const vk::RenderPassCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::RenderPass);
+    vkCreateFramebuffer: PFN_vkCreateFramebuffer(device: vk::Device, info: *const vk::FramebufferCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Framebuffer);
     vkCreateGraphicsPipelines: PFN_vkCreateGraphicsPipelines(device: vk::Device, cache: vk::PipelineCache, count: u32, infos: *const vk::GraphicsPipelineCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::Pipeline);
     vkCreateQueryPool: PFN_vkCreateQueryPool(device: vk::Device, info: *const vk::QueryPoolCreateInfo<'_>, allocator: Allocator<'_>, made: *mut vk::QueryPool);
     vkGetQueryPoolResults: PFN_vkGetQueryPoolResults(device: vk::Device, pool: vk::QueryPool, first: u32, count: u32, size: usize, data: *mut c_void, stride: vk::DeviceSize, flags: vk::QueryResultFlags);
@@ -215,6 +234,11 @@ const NEVER_FAIL: [&str; 14] = [
 /// Whether the function `name` serves windows alone.
 pub(super) fn of_a_window(name: &str) -> bool {
     name.ends_with("KHR") || name == "vkCreateHeadlessSurfaceEXT"
+}
+
+/// Whether uwui's renderer alone calls the function `name`.
+fn of_an_interface(name: &str) -> bool {
+    ["vkCreateRenderPass", "vkCreateFramebuffer"].contains(&name)
 }
 
 /// The address given for the function `name`, `real` being the driver's. None for one that this file does
@@ -302,7 +326,7 @@ pub(in super::super) fn under_faults(mut instance: instance::Instance) -> instan
 }
 
 /// A device whose driver fails as [`inject`] says.
-fn open() -> Result<Gpu, GfxError> {
+pub(super) fn open() -> Result<Gpu, GfxError> {
     assert!(CALLS.with_borrow(|calls| calls.injected));
     Gpu::new_by(GpuBackend::Own)
 }
@@ -335,9 +359,21 @@ const DRAWN: [u8; 16] = [
     10, 255, 30, 255, 40, 255, 60, 255, 70, 255, 90, 255, 100, 255, 120, 255,
 ];
 
+/// What [`work`] gives when nothing fails.
+fn expected() -> Vec<u8> {
+    #[cfg_attr(
+        not(feature = "uwui"),
+        expect(unused_mut, reason = "it is drawn whole")
+    )]
+    let mut read = [DRAWN; 2].concat();
+    #[cfg(feature = "uwui")]
+    read.extend(super::interface::as_written());
+    read
+}
+
 /// Every kind of thing that the backend does: makes objects of each kind, some of them large, writes them,
 /// draws into several samples and resolves them, blended, times, waits, and reads back. Gives [`DRAWN`],
-/// twice.
+/// twice, then an interface.
 fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
     static PACKAGE: OnceLock<slime_shader::ShaderPackage> = OnceLock::new();
     let package = PACKAGE.get_or_init(|| super::package(SUM).expect("the shader compiles"));
@@ -436,8 +472,22 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
         let _ = timer.latest(0);
         read.extend(reading.try_read(gpu).expect("the wait is over")?);
     }
+    #[cfg(feature = "uwui")]
+    read.extend(super::interface::written(gpu)?);
     gpu.check()?;
     Ok(read)
+}
+
+/// Does `ask`, which is asked again, whole, when a call that it makes lacks memory.
+#[cfg_attr(
+    not(feature = "uwui"),
+    expect(dead_code, reason = "asked of uwui's calls alone")
+)]
+pub(super) fn tried_again<T>(ask: impl FnOnce() -> T) -> T {
+    CALLS.with_borrow_mut(|calls| calls.tried_again = true);
+    let done = ask();
+    CALLS.with_borrow_mut(|calls| calls.tried_again = false);
+    done
 }
 
 /// The calls without which the work is done all the same when they lack memory: the names of objects, the
@@ -466,21 +516,22 @@ fn check(fault: Fault) {
         Err(_) => return,
     };
     let done = work(&gpu);
+    let tried_again = CALLS.with_borrow(|calls| calls.failed_tried_again);
     let Some(name) = CALLS.with_borrow(|calls| calls.failed) else {
         // The call is one of those made as the device closes.
-        assert_eq!(done.expect("nothing has failed"), [DRAWN; 2].concat());
+        assert_eq!(done.expect("nothing has failed"), expected());
         drop(gpu);
         return inject(None);
     };
     inject(None);
     match (&done, gpu.check()) {
         (Ok(read), Ok(())) => {
-            assert_eq!(*read, [DRAWN; 2].concat());
-            let without = match fault {
-                Fault::Once(_, vk::Result::ERROR_DEVICE_LOST) => &DONE_WITHOUT[..1],
-                _ => &DONE_WITHOUT,
+            assert_eq!(*read, expected());
+            let done_without = match fault {
+                Fault::Once(_, vk::Result::ERROR_DEVICE_LOST) => DONE_WITHOUT[..1].contains(&name),
+                _ => tried_again || DONE_WITHOUT.contains(&name),
             };
-            assert!(without.contains(&name), "the error of {name} is not told");
+            assert!(done_without, "the error of {name} is not told");
         }
         (Err(GfxError::OutOfMemory { .. }), Ok(()))
             if !matches!(fault, Fault::Once(_, vk::Result::ERROR_DEVICE_LOST)) => {}
@@ -498,7 +549,7 @@ fn check(fault: Fault) {
     if gpu.check().is_ok() {
         // It goes on, as if nothing had failed.
         let again = work(&gpu).expect("nothing fails any more");
-        assert_eq!(again, [DRAWN; 2].concat());
+        assert_eq!(again, expected());
     }
 }
 
@@ -507,7 +558,7 @@ fn all_calls() -> Vec<&'static str> {
     inject(None);
     let gpu = open().expect("nothing fails");
     let read = work(&gpu).expect("nothing fails");
-    assert_eq!(read, [DRAWN; 2].concat());
+    assert_eq!(read, expected());
     drop(gpu);
     made()
 }
@@ -518,7 +569,8 @@ fn for_each_call(fault: impl Fn(usize) -> Fault + Sync) {
     for name in MAY_FAIL {
         // Those of the windows have a test of their own, and objects have names for the layers alone.
         let names = name.ends_with("NameEXT") && !instance::validation_is_asked();
-        if names || of_a_window(name) {
+        let interface = of_an_interface(name) && !cfg!(feature = "uwui");
+        if names || interface || of_a_window(name) {
             continue;
         }
         assert!(calls.contains(name), "the work never calls {name}");
@@ -679,14 +731,16 @@ fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
 }
 ";
 
-/// A device lost by a submission that lacks memory, while the GPU is at work on the one before it, whose
-/// objects have no other holder left. The next `waits` for its work fail.
-fn lose_at_work(waits: usize) -> Gpu {
-    inject(None);
-    let gpu = open().expect("nothing fails");
-    let shader = shader(&gpu, "long", LONG);
-    let pipeline = gpu
-        .create_render_pipeline(&RenderPipelineDescriptor {
+/// What keeps the GPU at work for a while, each time that it is drawn.
+pub(super) struct Long {
+    pipeline: RenderPipeline,
+    into: RenderTarget,
+}
+
+impl Long {
+    pub(super) fn new(gpu: &Gpu) -> Self {
+        let shader = shader(gpu, "long", LONG);
+        let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
             label: "long",
             shader: &shader,
             vertex_entry_point: "vs",
@@ -700,22 +754,40 @@ fn lose_at_work(waits: usize) -> Gpu {
             depth: None,
             cull: CullMode::None,
             multisampled: false,
-        })
-        .expect("the pipeline is made");
-    let into = target(&gpu, "long", (512, 512), TextureFormat::Rgba8Unorm);
-    let draw = || {
+        });
+        Self {
+            pipeline: pipeline.expect("the pipeline is made"),
+            into: target(gpu, "long", (512, 512), TextureFormat::Rgba8Unorm),
+        }
+    }
+
+    pub(super) fn draw(&self, gpu: &Gpu) {
         gpu.submit("long", |commands| {
-            let targets = [ColorTarget::cleared(&into, LinearColor::BLACK)];
+            let targets = [ColorTarget::cleared(&self.into, LinearColor::BLACK)];
             commands.render(&RenderPassDescriptor::new(&targets), |pass| {
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&self.pipeline);
                 pass.draw(0..3);
             });
         });
-    };
-    draw();
+    }
+}
+
+/// A device lost by a submission that lacks memory, while the GPU is at work on the one before it, whose
+/// objects have no other holder left. The next `waits` for its work fail.
+fn lose_at_work(waits: usize) -> Gpu {
+    inject(None);
+    let gpu = open().expect("nothing fails");
+    let long = Long::new(&gpu);
+    long.draw(&gpu);
+    lose_as_it_is_given_work(&gpu, &long, waits);
+    gpu
+}
+
+/// Has the submission of `long` lack memory, by which the device is lost, then the next `waits` for its work.
+pub(super) fn lose_as_it_is_given_work(gpu: &Gpu, long: &Long, waits: usize) {
     inject(Some(Fault::Next("vkQueueSubmit2", LACKS)));
     fail_waits(waits);
-    draw();
+    long.draw(gpu);
     let state = gpu.check();
     assert!(
         matches!(
@@ -727,7 +799,6 @@ fn lose_at_work(waits: usize) -> Gpu {
         ),
         "{state:?}"
     );
-    gpu
 }
 
 #[test]

@@ -280,7 +280,7 @@ impl Device {
     }
 
     /// Gives back to the driver all the memory that nothing needs.
-    fn make_room(&self) -> Result<(), Lost> {
+    pub(super) fn make_room(&self) -> Result<(), Lost> {
         self.wait_idle()?;
         self.destroy_chunks(self.submissions.take_free_chunks());
         let mut memory = lock(&self.memory);

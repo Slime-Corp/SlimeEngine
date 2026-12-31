@@ -17,17 +17,17 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   - `lint`: what reads the code and the documents without running anything;
   - `headless`: the build, the tests, and the runs that need neither a compositor nor the *zone*, the level of the
     sample game, *Hunna Wood*;
-  - `windowed`: what needs a compositor, [a headless one](compositors.md), what draws no uwui [by both backends](gpu-windows.md#what-checks-it);
+  - `windowed`: what needs a compositor, [a headless one](compositors.md);
+  - `windowed-vulkan`: the same runs, [by the engine's own Vulkan](gpu-windows.md#what-checks-it), until wgpu leaves Linux;
   - `game`: everything that reads that zone, in a compositor or not;
-  - `gles`: wgpu's OpenGL, which [nothing else builds](gpu-layer.md);
-  - `vulkan`: the tests that draw without a compositor nor uwui, which `headless` runs by wgpu, [by the engine's own Vulkan](gpu-backends.md#vulkan-beside-wgpu);
+  - `game-vulkan`: the games [by the engine's own Vulkan](gpu-windows.md#what-checks-it), beside wgpu, as long as `windowed-vulkan`;
+  - `vulkan`: the tests that draw without a compositor, which `headless` runs by wgpu, [by the engine's own Vulkan](gpu-backends.md#vulkan-beside-wgpu);
   - `miri`: [`unsafe` code under Miri](lints.md#unsafe), which needs a nightly Rust. A shell of its own holds that Rust, and nothing else is built with it.
 
   What checks uwui alone is in its own repository.
 
   ([ADR-0123](../../adr/0123-the-linux-checks-in-two-jobs.md),
-  [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md),
-  [ADR-0247](../../adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md))
+  [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
 - **The checks draw without a GPU,** on drivers that draw on the processor: on Linux, Mesa's lavapipe, which the script names to
   Vulkan's loader, whatever GPU the machine has; on CI's Windows machines, Microsoft's WARP.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))

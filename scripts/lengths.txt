@@ -1,7 +1,6 @@
 # The Rust files and functions too long when scripts/lengths.py came, with their lengths in lines, which may only fall.
 # `scripts/lengths.py --write` lowers them. No line is added, but for one that follows what moved.
-159 crates/slime-app/src/drawing/canvas.rs draw
-108 crates/slime-app/src/drawing/canvas.rs new
+152 crates/slime-app/src/drawing/canvas.rs draw
 1067 crates/slime-app/src/windowed.rs
 1243 crates/slime-cook/src/gltf_import.rs
 104 crates/slime-cook/src/gltf_import.rs material

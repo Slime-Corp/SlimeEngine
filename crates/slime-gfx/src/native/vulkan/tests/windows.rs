@@ -8,7 +8,9 @@ use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
 };
 
-use super::failures::{Fault, MAY_FAIL, failed, inject, made, of_a_window, on_the_processor};
+use super::failures::{
+    Fault, MAY_FAIL, calls, failed, inject, made, of_a_window, on_the_processor,
+};
 use super::*;
 use crate::gpu::LossKind;
 use crate::surface::WindowHandles;
@@ -35,15 +37,15 @@ fn try_open(window: Arc<dyn WindowHandles>) -> Result<(Gpu, Surface), GfxError> 
     Gpu::new_for_window_by(GpuBackend::Own, window, SIZE, PresentMode::Mailbox)
 }
 
-fn open() -> (Gpu, Surface) {
+pub(super) fn open() -> (Gpu, Surface) {
     try_open(Arc::new(Unseen)).expect("a driver that shows images in no window")
 }
 
-fn acquire(surface: &mut Surface) -> SurfaceFrame {
+pub(super) fn acquire(surface: &mut Surface) -> SurfaceFrame {
     surface.acquire("frame").expect("the window gives an image")
 }
 
-fn clear(gpu: &Gpu, target: &RenderTarget, color: LinearColor) {
+pub(super) fn clear(gpu: &Gpu, target: &RenderTarget, color: LinearColor) {
     let targets = [ColorTarget::cleared(target, color)];
     gpu.render(&RenderPassDescriptor::new(&targets), |_| {});
 }
@@ -58,11 +60,6 @@ fn show(gpu: &Gpu, surface: &mut Surface) {
     let frame = acquire(surface);
     clear(gpu, frame.target(), LinearColor::WHITE);
     frame.present();
-}
-
-/// How many calls of `name` this thread made since the last [`inject`].
-fn calls(name: &str) -> usize {
-    made().iter().filter(|call| **call == name).count()
 }
 
 /// Nothing is left of the images that the window took back.
@@ -81,7 +78,7 @@ const BLACK: [u8; 4] = [0; 4];
 
 /// The panic of `misuse`.
 #[track_caller]
-fn refusal(misuse: impl FnOnce()) -> String {
+pub(super) fn refusal(misuse: impl FnOnce()) -> String {
     let panic = catch_unwind(AssertUnwindSafe(misuse)).expect_err("it is refused");
     match panic.downcast::<String>() {
         Ok(message) => *message,
@@ -334,18 +331,23 @@ enum Moment {
     /// While a frame is held, not drawn, then drawn.
     BeforeTheDrawing,
     BeforeTheWindow,
+    /// By the driver, as uwui makes something.
+    #[cfg(feature = "uwui")]
+    AsAnInterfaceIsDrawn,
     /// By the driver, as it shows the image, or lends one.
     AsItShows,
     AsItLends,
 }
 
 impl Moment {
-    const ALL: [Self; 7] = [
+    const ALL: &[Self] = &[
         Self::AtRest,
         Self::AtWork,
         Self::AsItIsGivenWork,
         Self::BeforeTheDrawing,
         Self::BeforeTheWindow,
+        #[cfg(feature = "uwui")]
+        Self::AsAnInterfaceIsDrawn,
         Self::AsItShows,
         Self::AsItLends,
     ];
@@ -363,6 +365,9 @@ fn lose_and_restore(gpu: Gpu, mut surface: Surface, moment: Moment) -> (Gpu, Sur
         let color = target(&gpu, "color", (256, 256), TextureFormat::Rgba8Unorm);
         let buffer = storage(&gpu, "values", &[1.0; 64]);
         clear(&gpu, &color, LinearColor::WHITE);
+        // Drawn before the loss, and there still.
+        #[cfg(feature = "uwui")]
+        let (ui, mut painter) = super::interface::drawn(&gpu, &color);
         match moment {
             Moment::AtRest => {
                 gpu.wait_idle().expect("the GPU finishes");
@@ -391,6 +396,15 @@ fn lose_and_restore(gpu: Gpu, mut surface: Surface, moment: Moment) -> (Gpu, Sur
                 clear(&gpu, frame.target(), LinearColor::WHITE);
                 gpu.lose();
                 frame.present();
+            }
+            #[cfg(feature = "uwui")]
+            Moment::AsAnInterfaceIsDrawn => {
+                next_fails("vkCreateFramebuffer");
+                let drawn = ui.draw(&gpu, &mut painter, &color);
+                assert!(
+                    matches!(drawn, Err(GfxError::DeviceLost { .. })),
+                    "{drawn:?}"
+                );
             }
             Moment::AsItShows => {
                 next_fails("vkQueuePresentKHR");

@@ -78,6 +78,13 @@ pub(super) fn format(format: TextureFormat) -> vk::Format {
     }
 }
 
+/// The formats by which a target of the format `target` is seen: its own, then the same without its sRGB
+/// encoding, if it has one, by which uwui's canvas blends.
+pub(super) fn seen_as(target: TextureFormat) -> Vec<vk::Format> {
+    let seen = [Some(target), target.without_srgb()];
+    seen.into_iter().flatten().map(format).collect()
+}
+
 impl Device {
     /// Makes the pipeline that `descriptor` describes, of objects of this device, which the caller checked:
     /// its shaders fit together, and with its layouts and its targets.

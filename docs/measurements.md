@@ -7734,3 +7734,26 @@ What it says:
 - **A car's four rays fit in its sub-step's budget:** 13 µs alone and 7 among thirty others on a Ryzen 7 5800X, some 7.8 and 4.2 here, by the 1.66 between the two that [M7.5a2](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d) takes. They are 12 and 22 % of it. At 960 times a second, 0.9 ms of each second. To look at the world is apart, once a step.
 - **A step costs at most 2 % more than it did,** and 5 % less on eight threads where every body changes place at each step.
 - Not measured: another processor, rays asked from several threads at once.
+
+## N9, CI's jobs with uwui on the engine's own Vulkan
+
+CI's jobs on 2026-12-31, on N9's pull request (`16e4e0b9`), beside `main` just before (`5d1bc526`):
+
+| Job | `main` | Pull request |
+|---|---|---|
+| `check (headless)` | 21 min 11 s | 23 min 14 s |
+| `check (windowed)` | 14 min 9 s | 15 min 36 s |
+| `check (windowed-vulkan)` | none | 13 min 2 s |
+| `check (game)` | 14 min 1 s | 13 min 26 s |
+| `check (game-vulkan)` | none | 15 min 6 s |
+| `check (vulkan)` | 9 min 1 s | 12 min 8 s |
+| `check (lint)` | 8 min 58 s | 9 min 16 s |
+| `check (gles)` | 4 min 55 s | none |
+| `check (miri)` | 2 min 27 s | 2 min 33 s |
+| `windows-release` | 10 min 59 s | 19 min 13 s |
+| `windows (tests)` | 25 min 33 s | 23 min 1 s |
+| `windows (game)` | 6 min 53 s | 8 min 10 s |
+| `windows (render)` | 5 min 42 s | 6 min 17 s |
+
+Two pass the limit of 20, as they did on `main`. Of the 23 minutes of `check (headless)`, six and a half build the workspace, eight and a half are its tests, of which those of `slime-physics` take some three and a half, and those of `slime-gfx` half a minute.
+The renderer's own time by each backend waits for a cool machine (`docs/debt.md`).

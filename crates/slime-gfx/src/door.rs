@@ -13,9 +13,8 @@ use crate::queue::TargetState;
 use crate::render_target::{RenderTarget, TextureFormat};
 use crate::texture::Texture;
 
-/// What [`Gpu::with_wgpu`] lends its closure: the wgpu device behind the engine's, its queue, the
-/// adapter's downlevel capabilities, an encoder that the door submits once the closure returns,
-/// and the wgpu objects behind the engine's targets and textures ([`EngineObjects`]).
+/// What [`Gpu::with_wgpu`] lends its closure: the wgpu device behind the engine's, its queue,
+/// an encoder that the door submits once the closure returns, and the wgpu objects behind the engine's targets and textures ([`EngineObjects`]).
 ///
 /// What the closure creates belongs to the device, and must be dropped before
 /// [`Gpu::restore`] or [`Surface::restore`](crate::Surface::restore) replaces a lost one, as the
@@ -27,9 +26,6 @@ pub struct WgpuLoan<'a> {
     pub device: &'a wgpu::Device,
     /// Its queue. What it writes reaches the GPU before the encoder's commands.
     pub queue: &'a wgpu::Queue,
-    /// What the adapter can do below WebGPU's full feature set, as what draws at WebGL2's limits
-    /// too reads it.
-    pub downlevel: &'a wgpu::DownlevelCapabilities,
     /// The encoder that the closure records into, submitted by the door after it returns.
     pub encoder: &'a mut wgpu::CommandEncoder,
     /// The wgpu objects behind the engine's, each checked to be of this device.
@@ -183,7 +179,6 @@ impl Gpu {
             let lent = lend(&mut WgpuLoan {
                 device: self.device(),
                 queue: self.queue().lent(),
-                downlevel: &self.way.wgpu().downlevel,
                 encoder: &mut encoder,
                 objects: EngineObjects {
                     gpu: self.id,
