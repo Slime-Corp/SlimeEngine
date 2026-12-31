@@ -11,7 +11,7 @@ has come. A *descriptor* tells a shader where a resource is. *WARP* and *lavapip
 
 - **Two ways live side by side,** until Vulkan takes wgpu's place on Linux at N10: a `Gpu` is wgpu's or the engine's own for as long as it lives, and so is each object that it creates, a `Backed`. The checks of misuse are shared, before either. The environment variable `SLIME_GPU_BACKEND`, at `own`, has `Gpu::new`
   open the engine's own, where [the door](gpu-layer.md) alone panics. [Its windows and its losses](gpu-windows.md) have a page. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
-- **Each suite runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`; what needs a window in `windowed` and `windowed-vulkan`; with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does, and says why. On lavapipe all is alike to the bit: the examples' yard (`examples/tests/world.rs`), uwui (`crates/slime-app/tests/interface_by_both.rs`), and the window of each game (`crates/slime-mcp/tests/by_both.rs`).
+- **Each suite that draws runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`, but for the examples' images written to a file and the benchmarks; what needs a window in `windowed` and `windowed-vulkan`; with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does. On lavapipe all is alike to the bit: the examples' yard (`examples/tests/world.rs`), uwui (`crates/slime-app/tests/interface_by_both.rs`), each game's window (`crates/slime-mcp/tests/by_both.rs`).
 - **All that the engine needs of a card is asked as the device opens,** or `GfxError::Lacks` names what is missing: Vulkan 1.3, `VK_EXT_robustness2` with `robustBufferAccess2` and `robustImageAccess2`, always on, and 32-bit depths read through a filter, as shadows are.
 - **`SLIME_GPU_VALIDATION=1` turns on Khronos's validation layers,** with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen. At their first message the program panics, and the test fails; `scripts/check.sh` sets it for all. `a_barrier_left_out_is_seen` makes such a fault on purpose.
 - **Each call that may fail, once the instance is open, is made to fail in turn,** on the test's own thread, by `crates/slime-gfx/src/native/vulkan/tests/failures.rs`: once for lack of memory, once with the device lost, then for lack of memory from that call on. An error is told, or the work is right; nothing hangs, leaks or is destroyed in use. Programs carry nothing of it: the tests take the
@@ -21,10 +21,9 @@ has come. A *descriptor* tells a shader where a resource is. *WARP* and *lavapip
 
 ## uwui, on the engine's Vulkan
 
-- **uwui draws with its own renderer, on the device that the engine lends:** `slime_gfx::InterfacePainter`, which [the bridge](engine-host.md#drawing) takes where the engine's own backend draws. wgpu's half of the bridge leaves with wgpu, never rewritten.
-- **The engine keeps what uwui asks of a host,** in the rustdoc of `uwui_render::vulkan`, each point with a test in `crates/slime-gfx/src/native/vulkan/tests/interface.rs`, since one missed is undefined behaviour: its draws are submitted in the order in which they were recorded; a frame never submitted is told to it, after a panic too;
+- **uwui draws with its own renderer, on the device that the engine lends:** `slime_gfx::InterfacePainter`, which [the bridge](engine-host.md#drawing) takes where the engine's own backend draws. wgpu's half leaves with wgpu.
+- **The engine keeps what uwui asks of a host,** in the rustdoc of `uwui_render::vulkan`, since one missed is undefined behaviour, each with a test in `crates/slime-gfx/src/native/vulkan/tests/interface.rs` or held by the types: its draws are submitted in the order recorded, each by the call that records it; a frame never submitted is told to it, after a panic too;
   its renderer is destroyed only once the GPU has finished its frames. uwui numbers its frames as it records, the engine as it submits: the painter counts by itself.
-- **What lacks memory is asked again, once,** after the engine gave back all that nothing uses.
 
 ## Not built yet
 

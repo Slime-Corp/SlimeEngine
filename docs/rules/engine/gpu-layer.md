@@ -14,7 +14,7 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   traits of `raw-window-handle`, so that the engine draws into an image without a window.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md), [ADR-0084](../../adr/0084-what-the-world-draws.md))
 - **wgpu is built for Vulkan, Direct3D 12 and Metal,** the last on Apple's systems alone. WebGPU and
-  OpenGL stay out.
+  OpenGL stay out, the second by a check of `scripts/check.sh lint`.
   ([ADR-0338](../../adr/0338-m6d7d-cut-in-four-uwuis-crates-tested-on-a-hosted-mac-the-channels-sockets-in-the-users-folder.md))
 - **A feature of the GPU that wgpu blocks** is reached through wgpu's own access to the interface underneath, until the
   engine calls the GPU itself (below). ([ADR-0098](../../adr/0098-the-games-the-engine-aims-at.md))

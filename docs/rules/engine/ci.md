@@ -20,6 +20,7 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   - `windowed`: what needs a compositor, [a headless one](compositors.md);
   - `windowed-vulkan`: the same runs, [by the engine's own Vulkan](gpu-windows.md#what-checks-it), until wgpu leaves Linux;
   - `game`: everything that reads that zone, in a compositor or not;
+  - `game-vulkan`: the games [by the engine's own Vulkan](gpu-windows.md#what-checks-it), beside wgpu, as long as `windowed-vulkan`;
   - `vulkan`: the tests that draw without a compositor, which `headless` runs by wgpu, [by the engine's own Vulkan](gpu-backends.md#vulkan-beside-wgpu);
   - `miri`: [`unsafe` code under Miri](lints.md#unsafe), which needs a nightly Rust. A shell of its own holds that Rust, and nothing else is built with it.
 

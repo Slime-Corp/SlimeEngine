@@ -28,7 +28,7 @@ A *surface* is a window as Vulkan knows it, and a *swapchain* its images of one 
 ## What checks it
 
 - **Without a compositor,** on `VK_EXT_headless_surface`, a window that nobody sees, which lavapipe has: `crates/slime-gfx/src/native/vulkan/tests/windows.rs`. Each call of a window is made to fail there too, for lack of memory, by a lost device, a lost surface and images out of date.
-- **In a headless Yuna,** every windowed test, example and session of agents runs by both ways: `scripts/check.sh windowed`, then `windowed-vulkan`.
+- **In a headless Yuna,** every windowed test, example and session of agents runs by both ways: `scripts/check.sh windowed`, then `windowed-vulkan`. In `game-vulkan`, each game draws the same image by both, comes back from a lost device and is driven by an agent; its nights, its days and its saves are wgpu's alone.
 
 ## See also
 

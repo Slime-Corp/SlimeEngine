@@ -555,7 +555,7 @@ nix develop -c scripts/check.sh          # everything, before a merge
 **`--fast`** checks the format, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
 within two minutes once the workspace is built. It ends by naming what it left out: a change is ready to merge only once the whole script passed.
 
-Without an argument, [`scripts/check.sh`](scripts/check.sh) runs seven parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
+Without an argument, [`scripts/check.sh`](scripts/check.sh) runs eight parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
 script's comments say what each step checks, and why.
 
 | Part | What it runs |
@@ -564,7 +564,8 @@ script's comments say what each step checks, and why.
 | `headless` | the build, the tests, and every run that needs neither a compositor nor the sample game's zone: the sample cooked twice to the same bytes, the game built for shipping |
 | `windowed` | the examples, agents' sessions, the windowed lifecycle test and that of the development channel in a window, in headless Yuna compositors |
 | `windowed-vulkan` | the same runs, drawn by [the engine's own Vulkan](docs/rules/engine/gpu-windows.md) |
-| `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna; the image of each game by wgpu and by the engine's own Vulkan |
+| `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
+| `game-vulkan` | the games drawn by the engine's own Vulkan in Yuna, their images beside wgpu's |
 | `vulkan` | the tests that draw without a compositor, by [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu); `headless` runs them by wgpu; a thousand losses of the device |
 | `miri` | the `unsafe` code of `slime-tasks` and `slime-math` under Miri, Rust's interpreter that finds undefined behaviour. The part enters a shell of its own, `nix develop .#miri`, which holds the nightly Rust that Miri needs |
 
@@ -573,7 +574,7 @@ script's comments say what each step checks, and why.
 ### What CI runs
 
 - **[`ci.yml`](.github/workflows/ci.yml)** runs on every push to `main`, on every pull request, and every Monday at 06:17 UTC on `main`, for a project at rest to learn of new advisories and of
-  changes to CI's machines. Its comments say what each job runs: the seven parts on Linux; on Windows, the tests in three jobs, and `windows-release`, whose artifact `slime-examples-windows`
+  changes to CI's machines. Its comments say what each job runs: the eight parts on Linux; on Windows, the tests in three jobs, and `windows-release`, whose artifact `slime-examples-windows`
   is to run by hand.
 - **[`docs.yml`](.github/workflows/docs.yml)** runs `scripts/check.sh docs` alone, in a minute or so, for a change of Markdown files outside `crates/`. The crates' READMEs are their rustdoc, whose
   code runs as tests: a change of them runs CI whole.

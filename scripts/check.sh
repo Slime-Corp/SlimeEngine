@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every automated check that a merge asks (AGENTS.md, "Done"); CONTRIBUTING.md, "Checks", says
-# what they are. CI runs it unchanged, inside the Nix development shell, in seven jobs side by side
+# what they are. CI runs it unchanged, inside the Nix development shell, in eight jobs side by side
 # (ADR-0123, ADR-0155, ADR-0228): `nix develop --no-update-lock-file -c scripts/check.sh lint`, the
 # checks that read the code without running it, formatting, clippy, rustdoc, the dependencies and
 # the documentation's links, `... scripts/check.sh headless`, the build, the tests and every run
@@ -9,9 +9,10 @@
 # windowed-vulkan`, the same runs drawn by the engine's own Vulkan (docs/plan/n.md),
 # `... scripts/check.sh vulkan`, the tests that draw without a compositor, by it too, and
 # `... scripts/check.sh game`, everything that reads the sample game's zone, which it fetches and
-# cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), and `... scripts/check.sh miri`, the `unsafe` code of
+# cooks first (the flag makes an incomplete flake.lock an error instead of a silent update), `...
+# scripts/check.sh game-vulkan`, the games drawn by the engine's own Vulkan, beside wgpu, and `... scripts/check.sh miri`, the `unsafe` code of
 # the crates that Miri can run, in a shell of its own, which the script enters. Without an argument, it
-# runs the seven parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
+# runs the eight parts, one after the other. What checks uwui alone is in its own repository. `docs` checks the links
 # between Markdown files, the form of the pages of rules, the lengths and the changelog's fragments
 # alone, which the lint part does too: CI's `docs` workflow runs it, with lychee and Python alone, on
 # a change of Markdown files outside the crates (ADR-0188, ADR-0281).
@@ -24,9 +25,9 @@ cd "$(dirname "$0")/.."
 
 part=${1:-all}
 case "$part" in
-    all | lint | headless | windowed | windowed-vulkan | game | vulkan | miri | docs | --fast) ;;
+    all | lint | headless | windowed | windowed-vulkan | game | game-vulkan | vulkan | miri | docs | --fast) ;;
     *)
-        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|windowed-vulkan|game|vulkan|miri|docs]" >&2
+        echo "usage: scripts/check.sh [--fast|lint|headless|windowed|windowed-vulkan|game|game-vulkan|vulkan|miri|docs]" >&2
         exit 2
         ;;
 esac
@@ -360,6 +361,15 @@ if runs lint || [ "$part" = --fast ]; then
         fi
     fi
 
+    step "Nothing in the workspace builds wgpu's OpenGL, on which no program draws (docs/rules/engine/gpu-layer.md)"
+    # glow, the bindings that this backend alone brings, stands for it in the tree.
+    workspace_dependencies=$(cargo tree --locked --workspace -e normal,build,dev --target all \
+        --prefix none)
+    if grep '^glow ' <<< "$workspace_dependencies"; then
+        echo "the workspace builds wgpu's OpenGL"
+        exit 1
+    fi
+
     # The windowing libraries and the GPU's, which the data layer builds without.
     window_and_gpu='winit|wgpu|wgpu-core|wgpu-hal|wgpu-types|naga|ash|raw-window-handle|wayland-client|wayland-backend|wayland-protocols|wayland-sys|xkbcommon-dl|x11rb|x11-dl|smithay-client-toolkit|objc2-app-kit'
 
@@ -540,8 +550,11 @@ windowed_runs() {
     # Each run takes a few seconds; `timeout` ends a stalled one, with SIGTERM, which stops the engine
     # cleanly, then SIGKILL if that is not enough, and the failure then prints Yuna's log.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
-        timeout -k 10 120 cargo run --locked --example window -- --frames 120 ||
+        timeout -k 10 120 cargo run --locked --example window -- --frames 120 2>&1 | tee "$mine/window.log" ||
         { cat "$runtime/yuna_check.log"; exit 1; }
+    # A name of the backend that the engine does not know is ignored: every run would then be wgpu's.
+    [ "$1" = wgpu ] || grep -q "by the engine's own Vulkan" "$mine/window.log" ||
+        { echo "the engine's own Vulkan did not draw"; exit 1; }
     # The images of a window kept beyond their time, each refused by slime-gfx.
     env -u DISPLAY XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$yuna_check" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 120 cargo test --locked -p slime-app --test window_frames ||
@@ -693,7 +706,7 @@ if runs windowed; then windowed_runs wgpu; fi
 
 if runs windowed-vulkan; then windowed_runs own; fi
 
-if runs game; then
+if runs game || runs game-vulkan; then
     step "The sample game's list of source assets, and the files of it that are cooked (ADR-0070)"
     scripts/fetch-assets.sh zone/
 
@@ -702,14 +715,19 @@ if runs game; then
 
     # A release build: a debug build of the cooker takes minutes to compress the zone's textures. A
     # cache may hold the zone cooked already, which is cooked again only where it changed.
-    step "The sample game's zone, cooked, and the tests that read it"
+    step "The sample game's zone, cooked"
     cargo run --locked --release -p slime-cook -- cook games/hunnawood/assets/zone target/cooked/hunnawood
+
+    step "The open world's pieces, fetched, checked and cooked"
+    scripts/fetch-assets.sh --game open-world
+    cargo run --locked -p slime-cook -- check games/open-world/assets
+    cargo run --locked --release -p slime-cook -- cook games/open-world/assets target/cooked/open-world
+fi
+
+if runs game; then
+    step "The tests that read the sample game's zone"
     # Its editor's too, which writes the zone back with its comments (ADR-0135).
     VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" cargo test --locked -p hunnawood -p hunnawood-editor -- --ignored
-    # The one that gives the zone to a renderer, by the engine's own Vulkan too: the part `vulkan` has no zone.
-    VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1 \
-        cargo test --locked -p hunnawood -- --ignored --exact \
-        screen::tests::the_hero_arrives_before_the_zone_asked_for_before_it
     # An agent's session through the MCP server edits a copy of the zone with the game's editor, run
     # without its window: a component of the game changed, an entity created, undone, redone,
     # written back.
@@ -719,11 +737,6 @@ if runs game; then
     cargo build --locked -p hunnawood
     env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$runtime" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test edit_zone
-
-    step "The open world's pieces, fetched, checked and cooked"
-    scripts/fetch-assets.sh --game open-world
-    cargo run --locked -p slime-cook -- check games/open-world/assets
-    cargo run --locked --release -p slime-cook -- cook games/open-world/assets target/cooked/open-world
 
     step "The benchmarks' counters and ratios, on lavapipe (ADR-0186)"
     # Each scenario that gives counters runs once, its ratios of times in whole series, and its
@@ -783,26 +796,6 @@ if runs game; then
         timeout -k 10 300 cargo run --locked -p open-world-editor -- --level "$runtime/place.scene" \
         --journal "$runtime/place.journal" --frames 3 ||
         { cat "$runtime/yuna_game.log"; exit 1; }
-    # Each game by wgpu, then by the engine's own Vulkan: the same image of its window. Then what follows a
-    # lost device, and the open world's editor, by the engine's own alone.
-    by_own=(
-        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
-        WAYLAND_DISPLAY="$yuna_game" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1
-        timeout -k 10 600
-    )
-    cargo test --locked --no-run -p slime-mcp --test by_both
-    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
-        hunnawood --assets target/cooked/hunnawood --new --save "$runtime/both.toml" ||
-        { cat "$runtime/yuna_game.log"; exit 1; }
-    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
-        open-world --assets target/cooked/open-world --new --save "$runtime/both-open-world.toml" ||
-        { cat "$runtime/yuna_game.log"; exit 1; }
-    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world -- \
-        --save "$runtime/own.toml" --new --frames 2 --lose-device-at 1 ||
-        { cat "$runtime/yuna_game.log"; exit 1; }
-    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world-editor -- \
-        --level "$runtime/place.scene" --journal "$runtime/own.journal" --frames 3 ||
-        { cat "$runtime/yuna_game.log"; exit 1; }
     # And driven by an agent's session through the MCP server, which starts it with a token and
     # connects to its development channel: pauses it, draws its view without shadows, steps it,
     # reads and changes the hero, walks it with a scripted key, saves its run and loads it back, uses
@@ -814,6 +807,43 @@ if runs game; then
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test drive ||
         { cat "$runtime/yuna_game.log"; exit 1; }
+fi
+
+if runs game-vulkan; then
+    step "The games by the engine's own Vulkan, in a headless Wayland compositor (Yuna), drawn with lavapipe"
+    # The one that gives the zone to a renderer, which the part `vulkan` has not.
+    VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_BACKEND=own SLIME_GPU_VALIDATION=1 \
+        cargo test --locked -p hunnawood -- --ignored --exact \
+        screen::tests::the_hero_arrives_before_the_zone_asked_for_before_it
+    # Built first, so that `timeout` bounds the runs alone.
+    cargo build --locked -p hunnawood -p open-world -p open-world-editor
+    cargo test --locked --no-run -p slime-mcp --test by_both --test drive
+    start_yuna yuna_own 1024x640@60,1
+    # Each game by wgpu, then by the engine's own: the same image of its window. Then, by the engine's own
+    # alone, what follows a lost device in each, the open world's editor, on a copy of its place, and the
+    # game driven by an agent's session.
+    by_own=(
+        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state"
+        WAYLAND_DISPLAY="$yuna_own" VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" SLIME_GPU_VALIDATION=1
+        timeout -k 10 600
+    )
+    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
+        hunnawood --assets target/cooked/hunnawood --new --save "$runtime/both.toml" ||
+        { cat "$runtime/yuna_own.log"; exit 1; }
+    "${by_own[@]}" cargo test --locked -p slime-mcp --test by_both -- \
+        open-world --assets target/cooked/open-world --new --save "$runtime/both-open-world.toml" ||
+        { cat "$runtime/yuna_own.log"; exit 1; }
+    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p hunnawood -- --new --frames 2 --lose-device-at 1 ||
+        { cat "$runtime/yuna_own.log"; exit 1; }
+    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world -- \
+        --save "$runtime/own.toml" --new --frames 2 --lose-device-at 1 ||
+        { cat "$runtime/yuna_own.log"; exit 1; }
+    cp games/open-world/assets/place.scene games/open-world/assets/place.scene.meta "$runtime/"
+    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo run --locked -p open-world-editor -- \
+        --level "$runtime/place.scene" --journal "$runtime/own.journal" --frames 3 ||
+        { cat "$runtime/yuna_own.log"; exit 1; }
+    "${by_own[@]}" env SLIME_GPU_BACKEND=own cargo test --locked -p slime-mcp --test drive ||
+        { cat "$runtime/yuna_own.log"; exit 1; }
 fi
 
 if runs headless; then
@@ -981,7 +1011,7 @@ fi
 case "$part" in
     all) step "All checks passed" ;;
     --fast)
-        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, windowed-vulkan, game, vulkan and miri run. Before a merge: scripts/check.sh"
+        step "The quick checks passed. Left out: clippy for Windows, for the features that the workspace leaves off and for the tests marked \`test = false\`, rustdoc, cargo deny, the integration tests and those in the documentation, the unit tests of the packages not changed, whether uwui's repository keeps the commit that the engine follows, and all that the parts headless, windowed, windowed-vulkan, game, game-vulkan, vulkan and miri run. Before a merge: scripts/check.sh"
         ;;
     *) step "The checks of the part $part passed" ;;
 esac
