@@ -44,25 +44,22 @@ pub(crate) struct Point {
     pub gap: f32,
 }
 
-/// Where two boxes touch, all along one direction.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Manifold {
+/// Where two boxes touch, all along one direction: every corner of what they share.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Flat {
     /// From the first box to the second.
     pub normal: Vec3,
-    points: [Point; 4],
+    points: [Point; 8],
     count: usize,
 }
 
-impl Manifold {
-    /// Of two boxes too far apart.
-    pub const NONE: Self = Self {
-        normal: Vec3::Y,
-        points: [Point {
-            at: Vec3::ZERO,
-            gap: 0.0,
-        }; 4],
-        count: 0,
-    };
+impl Flat {
+    fn add(&mut self, at: Vec3, gap: f32, reach: f32) {
+        if gap <= reach {
+            self.points[self.count] = Point { at, gap };
+            self.count += 1;
+        }
+    }
 
     pub fn points(&self) -> &[Point] {
         &self.points[..self.count]
@@ -86,19 +83,20 @@ enum Feature {
     Edges(usize, usize),
 }
 
-/// Where `first` touches `second`, whose centre is `offset` from its own: the points whose gap is at most `reach`. Of more than four, it
-/// keeps those where the two touched `before`, from the centre of `first` in the world's axes, if they are still there.
+/// Whether `first` touches `second`, whose centre is `offset` from its own, or is about to: writes in `touching` where, the points whose gap is at most
+/// `reach`. What it held is lost.
 pub(crate) fn boxes(
     first: &Turned,
     second: &Turned,
     offset: Vec3,
     reach: f32,
-    before: &[Option<Vec3>; 4],
-) -> Manifold {
+    touching: &mut Flat,
+) -> bool {
     let Some(best) = widest_gap(first, second, offset, reach) else {
-        return Manifold::NONE;
+        return false;
     };
-    let mut touching = Touching::default();
+    touching.normal = best.normal;
+    touching.count = 0;
     match best.feature {
         Feature::First(axis) => {
             face_against(first, second, offset, best.normal, axis, |point, gap| {
@@ -115,7 +113,7 @@ pub(crate) fn boxes(
             touching.add(at, best.gap, reach);
         }
     }
-    touching.manifold(best.normal, before)
+    touching.count > 0
 }
 
 /// The direction along which the two boxes are the farthest apart, or overlap the least; nothing if they are farther than `reach`.
@@ -210,6 +208,11 @@ impl Turned {
 
     pub fn is_ball(&self) -> bool {
         self.half_size == Vec3::ZERO
+    }
+
+    /// Its axis of this rank.
+    pub fn axis(&self, rank: usize) -> Vec3 {
+        self.axes_array()[rank]
     }
 
     fn axes_array(&self) -> [Vec3; 3] {
@@ -342,104 +345,189 @@ fn between_edges(
     (on_first + along_first * along_a + on_second + along_second * along_b) * 0.5
 }
 
-/// The points found, before four are kept.
-#[derive(Default)]
-struct Touching {
-    points: [Point; 8],
+/// Up to four of the points where two bodies touch along one direction, by their ranks.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Chosen {
+    ranks: [usize; 4],
     count: usize,
 }
 
-impl Touching {
-    fn add(&mut self, at: Vec3, gap: f32, reach: f32) {
-        if gap <= reach {
-            self.points[self.count] = Point { at, gap };
-            self.count += 1;
-        }
+impl Chosen {
+    pub fn ranks(&self) -> &[usize] {
+        &self.ranks[..self.count]
     }
+}
 
-    /// The four points that hold the most, if there are more.
-    fn manifold(&self, normal: Vec3, before: &[Option<Vec3>; 4]) -> Manifold {
-        let points = &self.points[..self.count];
-        let mut manifold = Manifold {
-            normal,
-            ..Manifold::NONE
+/// The four points that hold the most, if there are more: those where the two touched `before`, if they are still there; or else the widest.
+pub(crate) fn four_of(
+    points: &[Point],
+    before: impl FnOnce() -> [Option<Vec3>; 4],
+    normal: Vec3,
+) -> Chosen {
+    if points.len() <= 4 {
+        return Chosen {
+            ranks: [0, 1, 2, 3],
+            count: points.len(),
         };
-        if points.len() <= 4 {
-            manifold.points[..points.len()].copy_from_slice(points);
-            manifold.count = points.len();
-            return manifold;
-        }
-        let mut kept = self.same(before).unwrap_or_else(|| self.widest(normal));
-        // The deepest is never left out: it takes the place of the nearest.
-        let mut deepest = 0;
-        for (rank, point) in points.iter().enumerate() {
-            if point.gap < points[deepest].gap - PREFERENCE {
-                deepest = rank;
-            }
-        }
-        let holds_it = |rank: &usize| points[*rank].gap <= points[deepest].gap + PREFERENCE;
-        if !kept.iter().any(holds_it) {
-            let distance = |rank: usize| points[rank].at.distance_squared(points[deepest].at);
-            let mut nearest = 0;
-            for place in 1..4 {
-                if distance(kept[place]) < distance(kept[nearest]) {
-                    nearest = place;
-                }
-            }
-            kept[nearest] = deepest;
-        }
-        for (rank, &point) in kept.iter().enumerate() {
-            if !kept[..rank].contains(&point) {
-                manifold.points[manifold.count] = points[point];
-                manifold.count += 1;
-            }
-        }
-        manifold
     }
-
-    /// The four points nearest to those of before, if there were four and each is still there. Between points that hold as much, as the
-    /// eight of two crates turned by an eighth, a rounding would otherwise choose others at each step, and the pile would creep.
-    fn same(&self, before: &[Option<Vec3>; 4]) -> Option<[usize; 4]> {
-        let mut kept = [usize::MAX; 4];
-        for place in 0..4 {
-            let was = before[place]?;
-            let distance = |rank: usize| self.points[rank].at.distance_squared(was);
-            let nearest = (0..self.count).reduce(|best, rank| {
-                if distance(rank) < distance(best) {
-                    rank
-                } else {
-                    best
-                }
-            })?;
-            if distance(nearest) > SAME * SAME || kept[..place].contains(&nearest) {
-                return None;
-            }
-            kept[place] = nearest;
+    let mut kept = [0; 4];
+    let still_there = match before() {
+        [Some(one), Some(two), Some(three), Some(four)] => {
+            same(points, &[one, two, three, four], &mut kept)
         }
-        Some(kept)
+        _ => false,
+    };
+    if !still_there {
+        kept = widest(points, normal);
     }
+    if let Some(deepest) = left_out(points, &kept) {
+        replace_nearest(points, &mut kept, deepest);
+    }
+    let mut chosen = Chosen::default();
+    for (rank, &point) in kept.iter().enumerate() {
+        if !kept[..rank].contains(&point) {
+            chosen.ranks[chosen.count] = point;
+            chosen.count += 1;
+        }
+    }
+    chosen
+}
 
-    /// The widest quarter of the points: the farthest one way, the farthest from it, then the farthest from their line on each side.
-    /// Which way is first does not matter.
-    fn widest(&self, normal: Vec3) -> [usize; 4] {
-        let points = &self.points[..self.count];
-        let (way, _) = normal.any_orthonormal_pair();
-        let farthest = |measure: &dyn Fn(Vec3) -> f32| {
-            let mut best = 0;
-            for (rank, point) in points.iter().enumerate() {
-                if measure(point.at) > measure(points[best].at) {
-                    best = rank;
+/// How many points hold several boxes at most.
+pub(crate) const HOLD_SEVERAL: usize = 8;
+
+/// The points that hold several boxes, the first of which has these axes: as [`four_of`], and those that turn out to bear and are not among the four,
+/// [`HOLD_SEVERAL`] at most. They go around, from one that turns with the boxes.
+///
+/// One box is held by four of its corners wherever its load is. A table on five legs is not, and were the leg that bears to take the place of its
+/// neighbour, this one would bear in its turn: the table would rock from one to the other, and walk.
+pub(crate) fn holding_several(
+    points: &[Point],
+    before: &[Vec3],
+    normal: Vec3,
+    axes: &Mat3,
+    kept: &mut Vec<usize>,
+) {
+    kept.clear();
+    // Some points are in the middle of a side: the way is along no side, or one of these could be the farthest.
+    let way = *axes * Vec3::new(-1.0, -0.38, -0.62);
+    if points.len() <= 4 {
+        kept.extend(0..points.len());
+    } else {
+        // More than may hold them are those of contacts that were not joined yet.
+        let may_be = (4..=HOLD_SEVERAL).contains(&before.len());
+        kept.resize(before.len(), 0);
+        if !may_be || !same(points, before, kept) {
+            kept.clear();
+            for rank in widest_from(points, normal, farthest(points, |at| at.dot(way))) {
+                if !kept.contains(&rank) {
+                    kept.push(rank);
                 }
             }
+        }
+        if let Some(deepest) = left_out(points, kept) {
+            if kept.len() < HOLD_SEVERAL {
+                kept.push(deepest);
+            } else {
+                replace_nearest(points, kept, deepest);
+            }
+        }
+    }
+    let Some(&start) = kept.iter().reduce(|best, rank| {
+        if points[*rank].at.dot(way) > points[*best].at.dot(way) {
+            rank
+        } else {
             best
-        };
-        let one = farthest(&|at| at.dot(way));
-        let two = farthest(&|at| at.distance_squared(points[one].at));
-        let line = (points[two].at - points[one].at).cross(normal);
-        let three = farthest(&|at| (at - points[one].at).dot(line));
-        let four = farthest(&|at| -(at - points[one].at).dot(line));
-        [one, two, three, four]
+        }
+    }) else {
+        return;
+    };
+    let middle = kept.iter().map(|&rank| points[rank].at).sum::<Vec3>() / kept.len() as f32;
+    let ahead = points[start].at - middle;
+    let aside = normal.cross(ahead);
+    // From 0 to 4 around the middle, as an angle would, without a sine.
+    let around = |rank: usize| {
+        let from_middle = points[rank].at - middle;
+        let (x, y) = (from_middle.dot(ahead), from_middle.dot(aside));
+        let length = x.abs() + y.abs();
+        if rank == start || length == 0.0 {
+            0.0
+        } else if y >= 0.0 {
+            1.0 - x / length
+        } else {
+            3.0 + x / length
+        }
+    };
+    kept.sort_by(|&a, &b| around(a).total_cmp(&around(b)).then(a.cmp(&b)));
+}
+
+/// The deepest of the points, if none as deep is kept: it is never left out.
+fn left_out(points: &[Point], kept: &[usize]) -> Option<usize> {
+    let mut deepest = 0;
+    for (rank, point) in points.iter().enumerate() {
+        if point.gap < points[deepest].gap - PREFERENCE {
+            deepest = rank;
+        }
     }
+    let holds_it = |rank: &usize| points[*rank].gap <= points[deepest].gap + PREFERENCE;
+    (!kept.iter().any(holds_it)).then_some(deepest)
+}
+
+/// Puts this point in the place of the nearest to it of those kept.
+fn replace_nearest(points: &[Point], kept: &mut [usize], by: usize) {
+    let distance = |rank: usize| points[rank].at.distance_squared(points[by].at);
+    let mut nearest = 0;
+    for place in 1..kept.len() {
+        if distance(kept[place]) < distance(kept[nearest]) {
+            nearest = place;
+        }
+    }
+    kept[nearest] = by;
+}
+
+/// Puts in `kept` the points nearest to those of before, and whether each is still there. Between points that hold as much, as the
+/// eight of two crates turned by an eighth, a rounding would otherwise choose others at each step, and the pile would creep.
+fn same(points: &[Point], before: &[Vec3], kept: &mut [usize]) -> bool {
+    for (place, &was) in before.iter().enumerate() {
+        let (mut nearest, mut distance) = (0, f32::INFINITY);
+        for (rank, point) in points.iter().enumerate() {
+            let its = point.at.distance_squared(was);
+            if its < distance {
+                (nearest, distance) = (rank, its);
+            }
+        }
+        if distance > SAME * SAME || kept[..place].contains(&nearest) {
+            return false;
+        }
+        kept[place] = nearest;
+    }
+    true
+}
+
+/// The rank of the point of which `measure` gives the most, the first of those.
+fn farthest(points: &[Point], measure: impl Fn(Vec3) -> f32) -> usize {
+    let mut best = 0;
+    for (rank, point) in points.iter().enumerate() {
+        if measure(point.at) > measure(points[best].at) {
+            best = rank;
+        }
+    }
+    best
+}
+
+/// The widest quarter of the corners of what two boxes share: the farthest one way, the farthest from it, then the farthest from their line on
+/// each side. Which way is first does not matter.
+fn widest(points: &[Point], normal: Vec3) -> [usize; 4] {
+    let (way, _) = normal.any_orthonormal_pair();
+    widest_from(points, normal, farthest(points, |at| at.dot(way)))
+}
+
+fn widest_from(points: &[Point], normal: Vec3, one: usize) -> [usize; 4] {
+    let two = farthest(points, |at| at.distance_squared(points[one].at));
+    let line = (points[two].at - points[one].at).cross(normal);
+    let three = farthest(points, |at| (at - points[one].at).dot(line));
+    let four = farthest(points, |at| -(at - points[one].at).dot(line));
+    [one, two, three, four]
 }
 
 #[cfg(test)]
@@ -458,12 +546,81 @@ mod tests {
         }
     }
 
+    /// The points kept of those where two boxes touch.
+    #[derive(Debug)]
+    struct Manifold {
+        normal: Vec3,
+        points: Vec<Point>,
+    }
+
+    impl Manifold {
+        fn points(&self) -> &[Point] {
+            &self.points
+        }
+    }
+
+    fn after(
+        first: &Turned,
+        second: &Turned,
+        offset: Vec3,
+        reach: f32,
+        before: &[Option<Vec3>; 4],
+    ) -> Manifold {
+        let mut flat = Flat::default();
+        if !boxes(first, second, offset, reach, &mut flat) {
+            let best = widest_gap(first, second, offset, reach);
+            return Manifold {
+                normal: best.map_or(Vec3::Y, |best| best.normal),
+                points: Vec::new(),
+            };
+        }
+        let chosen = four_of(flat.points(), || *before, flat.normal);
+        let points = chosen.ranks().iter().map(|&rank| flat.points()[rank]);
+        Manifold {
+            normal: flat.normal,
+            points: points.collect(),
+        }
+    }
+
     fn touching(first: &Turned, second: &Turned, offset: Vec3, reach: f32) -> Manifold {
-        boxes(first, second, offset, reach, &[None; 4])
+        after(first, second, offset, reach, &[None; 4])
     }
 
     fn is_near(a: Vec3, b: Vec3) -> bool {
         a.distance(b) < 1e-4
+    }
+
+    #[test]
+    fn a_ninth_point_that_bears_takes_the_place_of_its_neighbour() {
+        let ring = |count: u8| {
+            (0..count).map(move |place| {
+                let turn = std::f32::consts::TAU * f32::from(place) / f32::from(count);
+                Point {
+                    at: Quat::from_rotation_y(turn) * Vec3::X,
+                    gap: 0.0,
+                }
+            })
+        };
+        let hold = |points: &[Point], before: &[usize]| {
+            let before: Vec<Vec3> = before.iter().map(|&rank| points[rank].at).collect();
+            let mut kept = Vec::new();
+            holding_several(points, &before, Vec3::Y, &Mat3::IDENTITY, &mut kept);
+            kept.sort_unstable();
+            kept
+        };
+        let mut points: Vec<Point> = ring(9).collect();
+        // Nothing sinks: those of before are kept, and no other.
+        assert_eq!(hold(&points, &[0, 2, 4, 6]), [0, 2, 4, 6]);
+        points[7].gap = -0.01;
+        assert_eq!(hold(&points, &[0, 2, 4, 6]), [0, 2, 4, 6, 7]);
+        assert_eq!(hold(&points, &[0, 1, 2, 4, 6]), [0, 1, 2, 4, 6, 7]);
+        // It is a little nearer to the last than to the one before it.
+        let towards_last = points[8].at * 0.01;
+        points[7].at += towards_last;
+        assert_eq!(
+            hold(&points, &[0, 1, 2, 3, 4, 5, 6, 8]),
+            [0, 1, 2, 3, 4, 5, 6, 7]
+        );
     }
 
     #[test]
@@ -543,7 +700,7 @@ mod tests {
             at.map(|at| eighth * at + Vec3::X * 0.001)
         });
         for before in [chosen, others] {
-            let kept = four(&boxes(&first, &second, place, 0.02, &before));
+            let kept = four(&after(&first, &second, place, 0.02, &before));
             for (kept, before) in kept.iter().flatten().zip(before.iter().flatten()) {
                 assert!(kept.distance(*before) < 0.002, "{kept:?} for {before:?}");
             }
@@ -555,7 +712,7 @@ mod tests {
             gaps.fold(f32::INFINITY, f32::min)
         };
         let alone = deepest(&touching(&first, &leaning, place, 0.05));
-        assert!((deepest(&boxes(&first, &leaning, place, 0.05, &others)) - alone).abs() < 0.002);
+        assert!((deepest(&after(&first, &leaning, place, 0.05, &others)) - alone).abs() < 0.002);
     }
 
     /// How far `point`, from the centre of the box, is out of it.

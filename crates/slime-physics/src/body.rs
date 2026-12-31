@@ -19,7 +19,9 @@ const FARTHEST: f64 = 1e12;
 const FASTEST: f64 = 1e5;
 /// The fastest a body may turn around an axis, in radians a second. One that a blow would take past it keeps to it.
 const FASTEST_TURN: f32 = 1e4;
-/// A body's mass, in kilograms.
+/// The farthest a part may be from its body's origin along an axis, in metres.
+const FARTHEST_PART: f64 = 1000.0;
+/// A part's mass, in kilograms.
 const MASSES: std::ops::RangeInclusive<f32> = 1e-6..=1e9;
 
 /// The nearest position on the grid of [`GRAINS`].
@@ -28,10 +30,16 @@ pub(crate) fn on_grid(position: DVec3) -> DVec3 {
     (position * GRAINS).round() * (1.0 / GRAINS)
 }
 
-/// A position within the bounds that [`Body`] gives, on the grid.
+/// A position within the bounds that [`Body`] gives.
+#[inline]
+pub(crate) fn in_bounds(position: DVec3) -> DVec3 {
+    position.clamp(DVec3::splat(-FARTHEST), DVec3::splat(FARTHEST))
+}
+
+/// As [`in_bounds`], on the grid.
 #[inline]
 pub(crate) fn bounded_position(position: DVec3) -> DVec3 {
-    on_grid(position).clamp(DVec3::splat(-FARTHEST), DVec3::splat(FARTHEST))
+    in_bounds(on_grid(position))
 }
 
 /// A speed within the bounds that [`Body`] gives.
@@ -75,39 +83,62 @@ impl Default for Surface {
     }
 }
 
-/// A shape moved by forces: as a game gives it to a [`World`](crate::World), and as it reads it back.
+/// What forces move: where it is and how it goes, as a game gives it to a [`World`](crate::World), and as it reads it back. What it is made
+/// of is its [`Part`]s.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
-    /// The place of its centre, in metres, at most 10¹² along each axis. It is kept to the nearest of a grid whose step is 2⁻¹⁹ m, some
-    /// 2 µm: what is left of a move is added to the next. Past
+    /// The place of its *origin*, from which those of its parts are told, in metres, at most 10¹² along each axis.
+    ///
+    /// Its centre of mass is kept to the nearest of a grid whose step is 2⁻¹⁹ m, some 2 µm: what is left of a move is added to the next. Past
     /// 17 million kilometres a `f64` is coarser than the grid, and a slow body goes less far than it should, or stays.
     pub position: DVec3,
     /// Its rotation, brought back to a length of one. One so short or so long that its square is 0 or infinite in an `f32` is refused.
     pub rotation: Quat,
-    /// What it is, around its centre.
-    pub shape: Shape,
-    /// Its mass in kilograms, from 10⁻⁶ to 10⁹, spread evenly through its shape.
-    pub mass: f32,
-    /// The speed of its centre, in metres a second, at most 10⁵ along each axis.
+    /// The speed of its centre of mass, in metres a second, at most 10⁵ along each axis.
     pub linear_velocity: DVec3,
     /// How it turns: around the vector's direction, by its length in radians a second, at most 10⁴ along each axis.
     pub angular_velocity: Vec3,
+}
+
+impl Default for Body {
+    /// Still, at the origin.
+    fn default() -> Self {
+        Self {
+            position: DVec3::ZERO,
+            rotation: Quat::IDENTITY,
+            linear_velocity: DVec3::ZERO,
+            angular_velocity: Vec3::ZERO,
+        }
+    }
+}
+
+/// One of the shapes that a [`Body`] is made of, held in it for good or until the game changes it. Those of one body may overlap, and never
+/// touch each other: each has its whole mass all the same.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Part {
+    /// The place of its centre from the body's origin, along the body's axes, in metres, at most 1 km along each.
+    pub position: Vec3,
+    /// Its rotation from the body's, as a [`Body`]'s own.
+    pub rotation: Quat,
+    /// What it is, around its centre.
+    pub shape: Shape,
+    /// Its mass in kilograms, from 10⁻⁶ to 10⁹, spread evenly through its shape. The body's centre of mass, and how hard it is to turn, follow
+    /// from those of all its parts.
+    pub mass: f32,
     /// How it holds and bounces.
     pub surface: Surface,
 }
 
-impl Default for Body {
-    /// A crate of a metre and 100 kg, still, at the origin.
+impl Default for Part {
+    /// A crate of a metre and 100 kg, its centre at the body's origin.
     fn default() -> Self {
         Self {
-            position: DVec3::ZERO,
+            position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             shape: Shape::Box {
                 half_size: Vec3::splat(0.5),
             },
             mass: 100.0,
-            linear_velocity: DVec3::ZERO,
-            angular_velocity: Vec3::ZERO,
             surface: Surface::default(),
         }
     }
@@ -134,11 +165,18 @@ pub struct BodyId {
     pub(crate) generation: u32,
 }
 
+/// Which part of which body of a [`World`](crate::World). As a [`BodyId`], it names no other for as long as that world runs on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PartId {
+    pub(crate) slot: u32,
+    pub(crate) generation: u32,
+}
+
 /// Why physics did not take what it was given. The world is as it was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refused {
-    /// A position that is not a number, or too far.
+    /// A position that is not a number, or too far: from the origin, or for a part, from its body's.
     Position,
     /// A rotation of no length, or too long, or that is not a number.
     Rotation,
@@ -154,14 +192,16 @@ pub enum Refused {
     Pull,
     /// A step shorter than 0.1 ms or longer than 0.1 s.
     Step,
-    /// More than two thousand million bodies or walls.
+    /// A body without a part.
+    Empty,
+    /// More than two thousand million parts or walls.
     Count,
 }
 
 impl fmt::Display for Refused {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Position => "the position is not a number, or is too far from the origin",
+            Self::Position => "the position is not a number, or is too far",
             Self::Rotation => "the rotation has no length, or is not a number",
             Self::Size => "half a side, half a length or a radius is not between 1 mm and 1 km",
             Self::Mass => "the mass is not between a milligram and a million tonnes",
@@ -171,7 +211,8 @@ impl fmt::Display for Refused {
             }
             Self::Pull => "the pull is not a number, or is too strong",
             Self::Step => "the step does not last between 0.1 ms and 0.1 s",
-            Self::Count => "there are too many bodies or walls",
+            Self::Empty => "the body would have no part",
+            Self::Count => "there are too many parts or walls",
         })
     }
 }
@@ -183,16 +224,21 @@ fn within(vector: DVec3, most: f64) -> bool {
     vector.abs().cmple(DVec3::splat(most)).all()
 }
 
+/// The rotation brought back to a length of one.
+fn checked_rotation(rotation: Quat) -> Result<Quat, Refused> {
+    let Quat { x, y, z, w } = rotation;
+    let unit = Vec4::new(x, y, z, w)
+        .try_normalize()
+        .ok_or(Refused::Rotation)?;
+    Ok(Quat::from_array(unit.to_array()))
+}
+
 /// The pose of what is well made: its position on the grid, its rotation of length one.
 pub(crate) fn checked_pose(position: DVec3, rotation: Quat) -> Result<(DVec3, Quat), Refused> {
     if !within(position, FARTHEST) {
         return Err(Refused::Position);
     }
-    let Quat { x, y, z, w } = rotation;
-    let unit = Vec4::new(x, y, z, w)
-        .try_normalize()
-        .ok_or(Refused::Rotation)?;
-    Ok((on_grid(position), Quat::from_array(unit.to_array())))
+    Ok((on_grid(position), checked_rotation(rotation)?))
 }
 
 impl Surface {
@@ -223,14 +269,25 @@ impl Body {
     /// This body, its position on the grid and its rotation of length one, or why it is refused.
     pub(crate) fn checked(mut self) -> Result<Self, Refused> {
         (self.position, self.rotation) = checked_pose(self.position, self.rotation)?;
+        let turns = within(self.angular_velocity.as_dvec3(), f64::from(FASTEST_TURN));
+        if !turns || !within(self.linear_velocity, FASTEST) {
+            return Err(Refused::Velocity);
+        }
+        Ok(self)
+    }
+}
+
+impl Part {
+    /// This part, its rotation of length one, or why it is refused.
+    pub(crate) fn checked(mut self) -> Result<Self, Refused> {
+        if !within(self.position.as_dvec3(), FARTHEST_PART) {
+            return Err(Refused::Position);
+        }
+        self.rotation = checked_rotation(self.rotation)?;
         self.shape.check()?;
         self.surface.check()?;
         if !MASSES.contains(&self.mass) {
             return Err(Refused::Mass);
-        }
-        let turns = within(self.angular_velocity.as_dvec3(), f64::from(FASTEST_TURN));
-        if !turns || !within(self.linear_velocity, FASTEST) {
-            return Err(Refused::Velocity);
         }
         Ok(self)
     }
