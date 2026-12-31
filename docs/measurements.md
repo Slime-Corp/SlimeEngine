@@ -7571,3 +7571,18 @@ was quiet: at most half a core for the others in each run that was kept.
 - **Every shape in one pit takes 15 % more than in Jolt on one thread,** settled, and 11 to 21 % less on four cores and more. As the pit fills, it takes 7 to 15 % more on every count. No count of threads brings it within the budget: 1,601 µs at worst on eight, 2.4 times it.
 - **Boxes take what they took, within 3 %** in their usual steps, once settled; their worst step on eight threads, 572 µs, stays within the budget, and as they are made, 742, over it by 12 %, where M7.5a2 had 3 %.
 - **A copy takes 13 µs with a third of balls and 45 with every shape in the pit,** where Jolt's takes 425 and 1,030.
+
+## I1, KTX2 and identifiers, Ryzen 7 7800X3D
+
+*Hunna Wood*'s zone, 172 assets of which 65 textures, on 2026-12-31, by the code of before the milestone (`53438988`) and by the new one, on the Ryzen 7 7800X3D and its
+Radeon RX 9070 XT. Other programs kept all of the processor's 16 threads busy meanwhile: **the times are disturbed**, and only the instructions that `perf stat` counts compare.
+
+| What | Before | After |
+|---|---|---|
+| cooked from nothing, instructions | 3,213.64 billion | 3,213.64 billion |
+| cooked from nothing, one run each, disturbed | 52.98 s | 46.19 s |
+| nothing to cook, every cooked file read, instructions, median of 5 | 461.1 million | 461.1 million |
+| `loading.zone`, first frame that draws the meshes whole, median of 20, disturbed | 171 ms (69 to 593) | 137 ms (54 to 533) |
+| `loading.zone`, cooked zone opened, median of 20, disturbed | 89.0 µs | 87.7 µs |
+
+The cooked files are the same, byte for byte. A game reads them with the reader that it had: nothing slows a load, and the difference between the two medians above is noise.
