@@ -9,7 +9,7 @@ use super::device::{Device, lock};
 use super::{Buffer, Held, Object};
 use crate::buffer::BufferKind;
 use crate::native::Failure;
-use crate::native::memory::{Allocation, Kind, Refused, Request};
+use crate::native::memory::{Allocation, Kind, Memory, Refused, Request};
 use crate::native::staging::Place;
 use crate::native::submissions::Lost;
 use crate::native::writes::{Blank, Copied};
@@ -46,9 +46,17 @@ pub(super) enum Purpose {
     Read,
 }
 
-/// The kinds of memory of a device, as its driver numbers them, with the bytes that there are of each.
+/// The kinds of memory of a device, as its driver numbers them, and the heaps that they share.
 #[derive(Clone, Debug)]
-pub(super) struct MemoryTypes(Vec<(vk::MemoryPropertyFlags, u64)>);
+pub(super) struct MemoryTypes {
+    /// What each kind can do, and the number of its heap.
+    kinds: Vec<(vk::MemoryPropertyFlags, usize)>,
+    /// The bytes of each heap.
+    heaps: Vec<u64>,
+    /// The share of each heap, in percent, that objects may take, if the environment asks one
+    /// ([`MEMORY_BUDGET_ENV_VAR`](crate::MEMORY_BUDGET_ENV_VAR)).
+    budget: Option<u8>,
+}
 
 /// Memory that the processor sees, coherent: what one side writes, the other sees without a call.
 const SEEN: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
@@ -57,15 +65,16 @@ const SEEN: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
 );
 
 impl MemoryTypes {
-    pub(super) fn new(properties: &vk::PhysicalDeviceMemoryProperties) -> Self {
-        let types = properties.memory_types_as_slice().iter();
-        let size =
-            |memory: &vk::MemoryType| properties.memory_heaps[memory.heap_index as usize].size;
-        Self(
-            types
-                .map(|memory| (memory.property_flags, size(memory)))
+    pub(super) fn new(properties: &vk::PhysicalDeviceMemoryProperties, budget: Option<u8>) -> Self {
+        let kinds = properties.memory_types_as_slice().iter();
+        let heaps = properties.memory_heaps_as_slice().iter();
+        Self {
+            kinds: kinds
+                .map(|kind| (kind.property_flags, kind.heap_index as usize))
                 .collect(),
-        )
+            heaps: heaps.map(|heap| heap.size).collect(),
+            budget,
+        }
     }
 
     /// The kind for `wanted`, among those that `allowed` has the bits of: what `wanted` asks for, then as
@@ -92,9 +101,13 @@ impl MemoryTypes {
         let score = |flags: Flags| {
             u32::from(flags.contains(preferred)) * 2 + u32::from(!flags.intersects(avoided))
         };
-        let usable = self.0.iter().enumerate().filter(|&(index, (flags, _))| {
-            allowed & (1 << index) != 0 && flags.contains(needed) && !flags.intersects(special)
-        });
+        let usable = self
+            .kinds
+            .iter()
+            .enumerate()
+            .filter(|&(index, (flags, _))| {
+                allowed & (1 << index) != 0 && flags.contains(needed) && !flags.intersects(special)
+            });
         // The first of the best: `max_by_key` alone would give the last.
         let (index, _) = usable.rev().max_by_key(|&(_, &(flags, _))| score(flags))?;
         u32::try_from(index).ok()
@@ -102,12 +115,23 @@ impl MemoryTypes {
 
     /// Whether the processor sees the memory of the kind `index`.
     fn are_seen(&self, index: u32) -> bool {
-        self.0[index as usize].0.contains(SEEN)
+        self.kinds[index as usize].0.contains(SEEN)
     }
 
     /// The bytes that the device has of the kind `index`.
     fn size(&self, index: u32) -> u64 {
-        self.0[index as usize].1
+        self.heaps[self.kinds[index as usize].1]
+    }
+
+    /// Whether `asked` bytes more of the kind `index` stay within the budget of its heap, where `memory`
+    /// holds what the objects take.
+    fn allow(&self, index: u32, asked: u64, memory: &Memory<Block>) -> bool {
+        let Some(percent) = self.budget else {
+            return true;
+        };
+        let heap = |index: u32| self.kinds[index as usize].1;
+        let taken = memory.in_use_of(|other| heap(other) == heap(index));
+        taken.saturating_add(asked) <= self.size(index) / 100 * u64::from(percent)
     }
 }
 
@@ -227,7 +251,11 @@ impl Device {
             memory_type,
         };
         let attempt = || {
-            let allocated = lock(&self.memory).allocate(request, |size| {
+            let mut memory = lock(&self.memory);
+            if !self.memory_types.allow(memory_type, needs.size, &memory) {
+                return Err(Failure::OutOfMemory);
+            }
+            let allocated = memory.allocate(request, |size| {
                 // Told here: `Memory` asks again for less, whatever the error is.
                 self.create_block(size, memory_type, wanted)
                     .map_err(|error| self.refused("asking for memory", error))
@@ -556,23 +584,59 @@ impl Seen {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::native::memory::Limits;
     use vk::MemoryPropertyFlags as Flags;
+
+    /// Kinds of memory that can do `kinds`: a card's own from a heap of 1,000 bytes, the others from one of
+    /// 500.
+    fn types(kinds: &[Flags]) -> MemoryTypes {
+        let heap = |flags: &Flags| usize::from(!flags.contains(Flags::DEVICE_LOCAL));
+        MemoryTypes {
+            kinds: kinds.iter().map(|flags| (*flags, heap(flags))).collect(),
+            heaps: vec![1000, 500],
+            budget: None,
+        }
+    }
+
+    /// Two kinds of memory of one heap share its budget, and another heap has its own.
+    #[test]
+    fn a_budget_is_a_share_of_each_heap() {
+        let mut types = types(&[Flags::DEVICE_LOCAL, Flags::DEVICE_LOCAL | SEEN, SEEN]);
+        let mut memory = Memory::new(Limits::of_device(1 << 30, 100));
+        let mut take = |size, memory_type| {
+            let request = Request {
+                size,
+                alignment: 1,
+                kind: Kind::Target,
+                memory_type,
+            };
+            let block = Block {
+                memory: vk::DeviceMemory::null(),
+                mapped: None,
+            };
+            let taken = memory.allocate(request, |_| Ok::<_, ()>(block));
+            taken.expect("nothing refuses it");
+        };
+        take(200, 0);
+        take(100, 1);
+        assert!(types.allow(0, u64::MAX, &memory), "no budget is asked");
+        types.budget = Some(40);
+        assert!(types.allow(0, 100, &memory) && types.allow(1, 100, &memory));
+        assert!(!types.allow(0, 101, &memory) && !types.allow(1, 101, &memory));
+        assert!(types.allow(2, 200, &memory) && !types.allow(2, 201, &memory));
+    }
 
     /// As RADV gives them on a card whose memory the processor sees whole, its special ones last.
     #[test]
     fn each_use_gets_its_kind_of_memory_on_a_card() {
-        let types = MemoryTypes(
-            [
-                Flags::DEVICE_LOCAL,
-                SEEN,
-                Flags::DEVICE_LOCAL | SEEN,
-                SEEN | Flags::HOST_CACHED,
-                Flags::DEVICE_LOCAL | Flags::DEVICE_COHERENT_AMD,
-                SEEN | Flags::DEVICE_COHERENT_AMD,
-            ]
-            .map(|flags| (flags, 1 << 30))
-            .to_vec(),
-        );
+        let types = types(&[
+            Flags::DEVICE_LOCAL,
+            SEEN,
+            Flags::DEVICE_LOCAL | SEEN,
+            SEEN | Flags::HOST_CACHED,
+            Flags::DEVICE_LOCAL | Flags::DEVICE_COHERENT_AMD,
+            SEEN | Flags::DEVICE_COHERENT_AMD,
+        ]);
         assert_eq!(types.find(u32::MAX, Purpose::Gpu), Some(0));
         assert_eq!(types.find(u32::MAX, Purpose::Written), Some(1));
         assert_eq!(types.find(u32::MAX, Purpose::Read), Some(3));
@@ -589,10 +653,7 @@ mod tests {
     /// As lavapipe gives it, and near what integrated cards do.
     #[test]
     fn one_kind_of_memory_does_for_all() {
-        let types = MemoryTypes(vec![(
-            Flags::DEVICE_LOCAL | SEEN | Flags::HOST_CACHED,
-            1 << 30,
-        )]);
+        let types = types(&[Flags::DEVICE_LOCAL | SEEN | Flags::HOST_CACHED]);
         for wanted in [Purpose::Gpu, Purpose::Written, Purpose::Read] {
             assert_eq!(types.find(1, wanted), Some(0), "{wanted:?}");
         }

@@ -37,11 +37,9 @@ them back, and draws into a window:
   waiting for the GPU (`Gpu::read_render_target_later`, `Readback`), as picking does
   (`docs/adr/0130-picking.md`).
 
-- It draws a first pass of the scene, the sun's shadows, by the engine's own Vulkan beside wgpu, for its
-  tests and measures (`Gpu::new_with_own_backend`,
-  [the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)): buffers, textures, uploads, groups,
-  passes over one image and one depth, timers and reading back. Neither samplers, blending, several samples,
-  nor windows yet, nor a device put back after a loss.
+- It draws all that it draws without a window by the engine's own Vulkan too, when the environment variable
+  `SLIME_GPU_BACKEND` is `own` ([the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)):
+  not into a window yet, nor for the door, and it puts no device back after a loss.
 
 Not there yet: array textures.
 
@@ -147,8 +145,9 @@ fn main() -> Result<(), GfxError> {
 - Every method that creates a GPU object returns a `Result`: a buffer, texture or timer that the
   GPU's memory cannot hold is `GfxError::OutOfMemory`, so that a game can free memory or ask for
   less (ADR-0044); the `SLIME_GPU_MEMORY_BUDGET` environment variable (`MEMORY_BUDGET_ENV_VAR`)
-  lowers that memory, to a percentage of what the driver allows. `Gpu::memory_in_use` gives what
-  the device's objects take, as wgpu counts it on Vulkan and Direct3D 12.
+  lowers that memory, to a percentage of what the driver allows, or of all that the GPU has by the
+  engine's own Vulkan. `Gpu::memory_in_use` gives what the device's objects take, as wgpu counts it
+  on Vulkan and Direct3D 12, or as the engine does.
 - The GPU objects, each created by a method of `Gpu` with a label that names it in error messages
   and capture tools, are handles that their clones share (ADR-0017): `RenderTarget` and
   `DepthTarget`, which passes draw into and later passes sample; `Texture`, `Sampler` and

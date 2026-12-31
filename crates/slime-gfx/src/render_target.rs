@@ -213,7 +213,7 @@ impl RenderTarget {
     pub fn is_multisampled(&self) -> bool {
         match &self.image {
             Backed::Wgpu(image) => image.texture.sample_count() > 1,
-            Backed::Own(_) => false,
+            Backed::Own(target) => target.is_multisampled(),
         }
     }
 
@@ -368,11 +368,8 @@ impl Gpu {
         }
         self.check_image_size("render target", label, width, height);
         if let Backed::Own(device) = &self.way {
-            assert!(
-                sample_count == 1,
-                "the engine's own backend draws no target of several samples yet: docs/plan/n.md"
-            );
-            let make = || device.create_target(label, (width, height), Some(format));
+            let make =
+                || device.create_target(label, (width, height), Some(format), sample_count > 1);
             return Ok(RenderTarget {
                 gpu: self.id,
                 id: ImageId::new(),

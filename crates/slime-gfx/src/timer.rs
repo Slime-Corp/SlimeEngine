@@ -405,85 +405,83 @@ impl std::fmt::Debug for GpuTimer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gpu::both_ways;
+    use crate::Gpu;
     use crate::{ColorTarget, RenderPassDescriptor, TextureFormat};
     use slime_color::LinearColor;
 
     #[test]
     fn passes_beyond_the_slots_go_untimed_until_reading_frees_them() {
-        for gpu in both_ways() {
-            let Some(timer) = gpu
-                .create_timer("slots", 1)
-                .expect("the GPU has memory for it")
-            else {
-                eprintln!("adapter `{}` cannot time its work", gpu.adapter_name());
-                continue;
-            };
-            let target = gpu
-                .create_render_target("timed", 4, 4, TextureFormat::Rgba8UnormSrgb)
-                .expect("the GPU has memory for it");
-            let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
-            let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
-            let in_flight = || timer.in_flight.iter().filter(|slot| slot.get()).count();
+        let gpu = Gpu::new().expect("a GPU adapter must be available");
+        let Some(timer) = gpu
+            .create_timer("slots", 1)
+            .expect("the GPU has memory for it")
+        else {
+            eprintln!("adapter `{}` cannot time its work", gpu.adapter_name());
+            return;
+        };
+        let target = gpu
+            .create_render_target("timed", 4, 4, TextureFormat::Rgba8UnormSrgb)
+            .expect("the GPU has memory for it");
+        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
+        let in_flight = || timer.in_flight.iter().filter(|slot| slot.get()).count();
 
-            // One pass more than there are slots, none of them read: the last finds every slot
-            // waiting for its time, and goes untimed rather than map a readback whose map is pending,
-            // which wgpu would reject.
-            for _ in 0..=SLOTS {
-                gpu.render(&pass, |_pass| {});
-            }
-            assert_eq!(in_flight(), SLOTS, "every slot waits for its time");
-
-            gpu.wait_idle().expect("the GPU finishes the passes");
-            assert!(timer.latest(0).is_some(), "the times have come back");
-            assert_eq!(in_flight(), 0, "reading them frees every slot");
-
+        // One pass more than there are slots, none of them read: the last finds every slot
+        // waiting for its time, and goes untimed rather than map a readback whose map is pending,
+        // which wgpu would reject.
+        for _ in 0..=SLOTS {
             gpu.render(&pass, |_pass| {});
-            assert_eq!(in_flight(), 1, "a freed slot times the next pass");
-            gpu.wait_idle().expect("the GPU finishes the pass");
-            // `latest` still gives the time read before, so only the slot shows this one was read.
-            timer.latest(0);
-            assert_eq!(in_flight(), 0, "reading its time frees the slot again");
         }
+        assert_eq!(in_flight(), SLOTS, "every slot waits for its time");
+
+        gpu.wait_idle().expect("the GPU finishes the passes");
+        assert!(timer.latest(0).is_some(), "the times have come back");
+        assert_eq!(in_flight(), 0, "reading them frees every slot");
+
+        gpu.render(&pass, |_pass| {});
+        assert_eq!(in_flight(), 1, "a freed slot times the next pass");
+        gpu.wait_idle().expect("the GPU finishes the pass");
+        // `latest` still gives the time read before, so only the slot shows this one was read.
+        timer.latest(0);
+        assert_eq!(in_flight(), 0, "reading its time frees the slot again");
     }
 
     #[test]
     fn one_slot_times_the_passes_of_a_submission_up_to_the_timer_s_number() {
-        for gpu in both_ways() {
-            let Some(timer) = gpu
-                .create_timer("passes", 2)
-                .expect("the GPU has memory for it")
-            else {
-                eprintln!("adapter `{}` cannot time its work", gpu.adapter_name());
-                continue;
-            };
-            let target = gpu
-                .create_render_target("timed", 4, 4, TextureFormat::Rgba8UnormSrgb)
-                .expect("the GPU has memory for it");
-            let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
-            let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
-            let in_flight = || timer.in_flight.iter().filter(|slot| slot.get()).count();
+        let gpu = Gpu::new().expect("a GPU adapter must be available");
+        let Some(timer) = gpu
+            .create_timer("passes", 2)
+            .expect("the GPU has memory for it")
+        else {
+            eprintln!("adapter `{}` cannot time its work", gpu.adapter_name());
+            return;
+        };
+        let target = gpu
+            .create_render_target("timed", 4, 4, TextureFormat::Rgba8UnormSrgb)
+            .expect("the GPU has memory for it");
+        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+        let pass = RenderPassDescriptor::new(&targets).with_timer(&timer);
+        let in_flight = || timer.in_flight.iter().filter(|slot| slot.get()).count();
 
-            // Three passes for a timer of two: one slot, the third pass untimed.
-            gpu.submit("three passes", |commands| {
-                for _ in 0..3 {
-                    commands.render(&pass, |_pass| {});
-                }
-                assert_eq!(in_flight(), 1, "one slot for the whole submission");
-            });
-            gpu.wait_idle().expect("the GPU finishes the passes");
-            assert!(timer.latest(0).is_some() && timer.latest(1).is_some());
-            assert_eq!(in_flight(), 0, "reading the times frees the slot");
+        // Three passes for a timer of two: one slot, the third pass untimed.
+        gpu.submit("three passes", |commands| {
+            for _ in 0..3 {
+                commands.render(&pass, |_pass| {});
+            }
+            assert_eq!(in_flight(), 1, "one slot for the whole submission");
+        });
+        gpu.wait_idle().expect("the GPU finishes the passes");
+        assert!(timer.latest(0).is_some() && timer.latest(1).is_some());
+        assert_eq!(in_flight(), 0, "reading the times frees the slot");
 
-            // A submission of one pass: the second pass's time goes with the older submission.
-            gpu.render(&pass, |_pass| {});
-            gpu.wait_idle().expect("the GPU finishes the pass");
-            assert!(timer.latest(0).is_some());
-            assert_eq!(
-                timer.latest(1),
-                None,
-                "the latest submission timed one pass"
-            );
-        }
+        // A submission of one pass: the second pass's time goes with the older submission.
+        gpu.render(&pass, |_pass| {});
+        gpu.wait_idle().expect("the GPU finishes the pass");
+        assert!(timer.latest(0).is_some());
+        assert_eq!(
+            timer.latest(1),
+            None,
+            "the latest submission timed one pass"
+        );
     }
 }

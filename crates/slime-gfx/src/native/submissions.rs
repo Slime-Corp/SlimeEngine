@@ -244,11 +244,12 @@ impl<H: Handles> Submissions<H> {
                 return Ok(next);
             }
             let mut chunk = order.staging.chunk_for(size);
-            let alone = size > order.sizes.chunk;
             drop(order);
             let buffer = match create(chunk) {
-                // Rounded up, it may pass the largest block of the driver, or what is left.
-                Err(_) if alone && chunk > size => {
+                // Larger than the write, it may pass the largest block of the driver, or what is left.
+                // A chunk to share too: most callers of a small write hear of no error, and a write
+                // not made loses the device.
+                Err(_) if chunk > size => {
                     chunk = size;
                     create(chunk)?
                 }

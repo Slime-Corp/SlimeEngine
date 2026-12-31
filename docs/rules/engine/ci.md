@@ -20,6 +20,7 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   - `windowed`: what needs a compositor, [a headless one](compositors.md);
   - `game`: everything that reads that zone, in a compositor or not;
   - `gles`: wgpu's OpenGL, which [nothing else builds](gpu-layer.md);
+  - `vulkan`: the tests that draw without a window nor uwui, which `headless` runs by wgpu, [by the engine's own Vulkan](gpu-backends.md#vulkan-beside-wgpu);
   - `miri`: [`unsafe` code under Miri](lints.md#unsafe), which needs a nightly Rust. A shell of its own holds that Rust, and nothing else is built with it.
 
   What checks uwui alone is in its own repository.

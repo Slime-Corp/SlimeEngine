@@ -216,12 +216,14 @@ impl Gpu {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GpuBackend;
 
     /// A window's image presented counts on it: one that the door lent to be drawn into is not
     /// given an empty submission of its own ([`crate::SurfaceFrame::present`]).
     #[test]
     fn a_target_lent_to_be_drawn_into_counts_as_drawn_once_submitted_one_sampled_does_not() {
-        let gpu = Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists them");
+        let gpu = Gpu::new_by(GpuBackend::Wgpu)
+            .expect("a GPU adapter must be available; CONTRIBUTING.md lists them");
         let target = |label| {
             gpu.create_render_target(label, 4, 4, TextureFormat::Rgba8UnormSrgb)
                 .expect("the GPU has memory for it")

@@ -2,7 +2,7 @@
 //! and the misuses that are caught at creation or when reading back, which panic with the label.
 
 use slime_gfx::{
-    BindGroupLayoutEntry, BindingType, CullMode, FragmentState, GfxError, Gpu,
+    BindGroupLayoutEntry, BindingType, CullMode, FragmentState, GfxError, Gpu, GpuBackend,
     RenderPipelineDescriptor, ShaderStages, TextureFormat, VertexAttribute, VertexFormat,
     VertexLayout,
 };
@@ -54,7 +54,8 @@ fn a_shader_that_wgpu_refuses_is_an_error_with_its_position() {
     // What the engine's compiler would have refused before.
     let mut broken = package(SHADER).expect("it compiles");
     broken.wgsl = "@fragment fn main( -> {}".to_owned();
-    let error = gpu()
+    let gpu = Gpu::new_by(GpuBackend::Wgpu).expect("a GPU adapter must be available");
+    let error = gpu
         .create_shader_module("broken shader", &broken)
         .expect_err("invalid WGSL must be rejected");
     let GfxError::Shader { label, message } = &error else {

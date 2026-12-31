@@ -151,11 +151,7 @@ impl Gpu {
                 Backed::Wgpu(texture.create_view(&wgpu::TextureViewDescriptor::default()))
             }
             Backed::Own(device) => {
-                assert!(
-                    sample_count == 1,
-                    "the engine's own backend draws no target of several samples yet: docs/plan/n.md"
-                );
-                let make = || device.create_target(label, (width, height), None);
+                let make = || device.create_target(label, (width, height), None, sample_count > 1);
                 Backed::Own(Arc::new(self.make(label, make)?))
             }
         };

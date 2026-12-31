@@ -7571,3 +7571,23 @@ was quiet: at most half a core for the others in each run that was kept.
 - **Every shape in one pit takes 15 % more than in Jolt on one thread,** settled, and 11 to 21 % less on four cores and more. As the pit fills, it takes 7 to 15 % more on every count. No count of threads brings it within the budget: 1,601 µs at worst on eight, 2.4 times it.
 - **Boxes take what they took, within 3 %** in their usual steps, once settled; their worst step on eight threads, 572 µs, stays within the budget, and as they are made, 742, over it by 12 %, where M7.5a2 had 3 %.
 - **A copy takes 13 µs with a third of balls and 45 with every shape in the pit,** where Jolt's takes 425 and 1,030.
+
+## N7, a job of CI for the engine's own Vulkan
+
+CI's jobs on 2026-12-31, on N7's pull request (`3868a263`), beside `main` just before (`ffb34de5`):
+
+| Job | `main` | Pull request |
+|---|---|---|
+| `check (vulkan)` | none | 8 min 8 s |
+| `check (headless)` | 14 min 16 s | 15 min 6 s |
+| `check (game)` | 12 min 41 s | 14 min 37 s |
+| `check (windowed)` | 13 min 5 s | 10 min 6 s |
+| `check (lint)` | 6 min 37 s | 7 min 7 s |
+| `check (gles)` | 5 min 4 s | 5 min 7 s |
+| `check (miri)` | 3 min 9 s | 3 min 28 s |
+| `windows-release` | 18 min 43 s | 17 min 33 s |
+| `windows (tests)` | 16 min 18 s | 12 min 28 s |
+| `windows (game)` | 6 min 16 s | 7 min 17 s |
+| `windows (render)` | 6 min 6 s | 6 min 57 s |
+
+None passes the limit of 20. The renderer's own time by each backend waits for a cool machine (`docs/debt.md`).
