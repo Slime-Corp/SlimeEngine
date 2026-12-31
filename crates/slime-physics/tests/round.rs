@@ -411,12 +411,17 @@ fn balls_that_pass_beside_each_other_do_not_touch() {
     for (radius, speed) in [(0.1_f32, 10.0), (0.1, 40.0), (0.05, 83.0), (0.3, 40.0)] {
         // From a hair beside to several radii, wherever in its step the one passes the other.
         for beside in [0.002, 0.02, 0.1, 0.3] {
-            for phase in 0..10 {
+            for phase in 0..400 {
                 let mut world = weightless();
-                let start = 2.0 + speed * STEP * f64::from(phase) / 10.0;
+                let surface = Surface {
+                    restitution: 1.0,
+                    ..Surface::default()
+                };
+                let start = 2.0 + speed * STEP * f64::from(phase) / 400.0;
                 let still = world
                     .add(Body {
                         shape: Shape::Ball { radius },
+                        surface,
                         ..at(0.0, 0.0, 0.0)
                     })
                     .unwrap();
@@ -424,6 +429,7 @@ fn balls_that_pass_beside_each_other_do_not_touch() {
                     .add(Body {
                         shape: Shape::Ball { radius },
                         linear_velocity: DVec3::X * speed,
+                        surface,
                         ..at(-start, 2.0 * f64::from(radius) + beside, 0.0)
                     })
                     .unwrap();
@@ -463,10 +469,12 @@ fn a_body_whose_shape_changes_where_it_lies_stays_there() {
     for shape in shapes {
         let body = world.body(id).unwrap();
         world.set(id, Body { shape, ..body }).unwrap();
-        run(&mut world, &walls, 60);
-        let body = world.body(id).unwrap();
-        let off = body.position.distance(DVec3::Y * 0.3);
-        assert!(off < 2e-3, "{off} m off as {shape:?}");
+        for step in 0..60 {
+            world.step(&walls);
+            let place = world.body(id).unwrap().position;
+            let off = place.distance(DVec3::Y * 0.3);
+            assert!(off < 2e-3, "{off} m off as {shape:?} at {step}");
+        }
     }
 }
 

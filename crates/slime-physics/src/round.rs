@@ -20,7 +20,7 @@ const CROSSED: f32 = 1e-3;
 /// How many times at most the place where two shapes first touch is looked for nearer.
 const TOUCHES: usize = 8;
 
-/// How many times at most the part of the way where two shapes pass each other is halved.
+/// How many times the part of the way where two shapes pass each other is halved.
 const HALVINGS: usize = 16;
 
 /// Where a round shape touches another, all along one direction.
@@ -93,12 +93,11 @@ fn foreseen<F: Copy>(
         return Some(here);
     }
     let there = facing(1.0);
-    let is_clear = |facing: &F| gap(facing, 0.0) > -step && gap(facing, 1.0) > -step;
     // Those that touch keep the direction that they have, or a ball that rolls over another would be pushed on.
-    if (apart > 0.0 || is_face(&there)) && is_clear(&there) {
+    if (apart > 0.0 || is_face(&there)) && gap(&there, 0.0) > -step && gap(&there, 1.0) > -step {
         return Some(there);
     }
-    if apart <= 0.0 || is_clear(&here) {
+    if apart <= 0.0 {
         return Some(here);
     }
     // The gap along a straight way goes down, then up: Newton's method comes to its zero from before, and never passes it.
@@ -732,9 +731,14 @@ mod tests {
                 assert!(off < 0.2, "{off} m from where they touch");
             } else if least(|along| gap_at(0.5 + 0.5 * along)) > 1e-3 {
                 clear += 1;
-                // A face may be slid over by `STEP`, and no more.
+                // A face may be slid over by `STEP`; nothing else holds what passes beside.
+                let faces = [&first, &second].map(|shape| {
+                    let seen = (shape.axes.transpose() * found.normal).abs();
+                    shape.radius == 0.0 && seen.max_element() > 0.9999
+                });
+                let slid = if faces.contains(&true) { STEP } else { 1e-4 };
                 assert!(
-                    before - closing > -STEP,
+                    before - closing > -slid,
                     "held, though it passes beside: {found:?} {first:?} {second:?} {offset} {way}"
                 );
             }
