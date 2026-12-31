@@ -32,7 +32,7 @@ what a ray is owed on [that of questions](physics-questions.md).
   leave such a triangle out, with which boxes sink between two that each count on the other.
 - **What is over a triangle and could come down on it by turning within the step touches it too,** though something beside is nearer: a fast rod would else pass its other end through.
 - **No part of a body ends a step behind a ground that it was before:** once bodies have moved, the way of each part's centre is a ray, and one that went in is brought back to where it did (`src/crossing.rs`). What holds it cannot do so alone: a knife struck by an end turns
-  by a radian within a step, and ends with its middle under. A part that moved by less than it is thin, and that something holds, is not looked at: that is all of a pile at rest. Checked by `tests/grounds.rs`, up to 150 m/s.
+  by a radian within a step, and ends with its middle under. One wedged in a cleft, which leaves a side only to enter the other, is put where the step found it, still. A part that moved by less than it is thin, and that something holds, is not looked at: that is all of a pile at rest. Checked by `tests/grounds.rs`, up to 150 m/s.
 - **How narrow a triangle is changes nothing:** whether what is beside rises is measured straight away from the side that is shared, never at the far corner, which a triangle of a millimetre by ten metres puts anywhere.
 - **Level ground of triangles holds as a slab does,** within a centimetre after ten metres of sliding. Checked by `tests/grounds.rs`, whatever the size of the triangles. What it costs, and where it still gives way, is in [the debt](../../debt.md#physics).
 

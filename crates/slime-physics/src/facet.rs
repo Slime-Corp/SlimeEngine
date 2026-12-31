@@ -184,13 +184,9 @@ fn rises_beside(normal: DVec3, side: [Vec3; 2], corners: &Corners) -> bool {
 }
 
 impl Built {
-    /// What of this triangle is the farthest along `normal`.
+    /// What of this triangle is the farthest along `normal`, which is not across it.
     fn top(&self, index: u32, normal: DVec3) -> On {
-        let corners = self.corners(index);
-        if across(&corners).normalize().cross(normal).length() <= LEVEL {
-            return On::Face;
-        }
-        let corners = corners.map(Vec3::as_dvec3);
+        let corners = self.corners(index).map(Vec3::as_dvec3);
         let level = [0, 1, 2].map(|rank| {
             let (one, next) = (corners[rank], corners[(rank + 1) % 3]);
             !rises(normal, one, next) && !rises(normal, next, one)
@@ -475,11 +471,11 @@ impl Mover<'_> {
             if is_last(&across) {
                 return Some((across, across.share()));
             }
-            if let Some(last) = others.clone().find(|one| is_last(one) && pushes(one)) {
-                return Some((*last, last.share()));
-            }
-            // It comes to what is beside first, and over this one.
-            return (across.gap > -step).then_some((across, share));
+            // If none does, it comes to what is beside first, and over this one.
+            return others
+                .clone()
+                .find(|one| is_last(one) && pushes(one))
+                .map(|last| (*last, last.share()));
         }
         let mut best = across;
         for one in others {
@@ -990,11 +986,39 @@ mod tests {
     }
 
     #[test]
+    fn the_crest_of_a_narrow_triangle_is_its_top() {
+        // A millimetre wide and ten metres long: its two long sides are both all but level, and only one is the crest. Turned each way, for its corners are put in order.
+        for turned in 0..4 {
+            let turn = |[x, y, z]: [f32; 3]| {
+                let [x, z] = [[x, z], [z, -x], [-x, -z], [-z, x]][turned];
+                Vec3::new(x, y, z)
+            };
+            let corners = [[0.0, 0.0, 0.0], [0.0, 0.0, 10.0], [0.001, -0.001, 0.0]].map(turn);
+            let triangles = Triangles::new(&corners, &[[0, 1, 2]]).expect("a narrow triangle");
+            let built = triangles.built();
+            let its = built.corners(0);
+            for leans in [-1e-6, 0.0, 1e-6] {
+                let normal = DVec3::Y + turn([0.0, 0.0, leans]).as_dvec3();
+                let top = built.top(0, normal.normalize());
+                let On::Side(side) = top else {
+                    panic!("{top:?} of {its:?}");
+                };
+                let crest = [its[side], its[(side + 1) % 3]];
+                assert!(!crest.contains(&corners[2]), "{side} of {its:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_wide_triangle_is_seen_as_near_as_it_is() {
         // A side of 1,800 km, slanted, that passes 0.5 m from the shape.
         let away = DVec3::new(0.3, 0.0, -0.4);
         let along = DVec3::new(0.8, 0.0, 0.6);
-        let corners = [along * -8e5, along * 1e6, DVec3::new(-6e5, 0.0, 8e5)];
+        let corners = [
+            along * -812_345.7,
+            along * 987_654.3,
+            DVec3::new(-6e5, 0.0, 8e5),
+        ];
         let corners = corners.map(DVec3::as_vec3);
         let [one, next, _] = corners.map(Vec3::as_dvec3);
         let along = (next - one).normalize();

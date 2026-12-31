@@ -951,4 +951,87 @@ mod tests {
         hashes.sort_unstable();
         assert!(hashes.windows(2).all(|two| two[0] != two[1]), "{hashes:?}");
     }
+
+    #[test]
+    fn a_part_is_held_along_sixteen_directions_at_most() {
+        // Spikes, each of another height: a crate that is in them touches the sides of some four hundred.
+        let heights: Vec<f32> = (0..33 * 33)
+            .map(|rank| (rank * rank * 7919 % 1009) as f32 * 1e-4)
+            .collect();
+        let ground = Ground {
+            position: DVec3::new(-0.8, 0.0, -0.8),
+            ..Triangles::from_heights(33, 0.05, &heights)
+                .expect("spikes")
+                .into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a ground of spikes");
+        let mut state = State::new(Vec3::Y * -10.0, 1.0 / 60.0);
+        let body = Body {
+            position: DVec3::Y * 0.5,
+            ..Body::default()
+        };
+        state.add(&body, &[Part::default()]).expect("a crate");
+        Scratch::default().step(&mut state, &walls, 1);
+        // One that four points do not hold is two footings.
+        let mut directions: Vec<_> = state.footings.iter().map(|one| one.normal).collect();
+        directions.dedup();
+        assert_eq!(directions.len(), 16);
+    }
+
+    /// Two crates side by side in one body, a little pushed aside, once they rest on ground that rises by as little as counts as level under the second; then the footing
+    /// that holds them, changed so; then how they go after a step.
+    fn go_on(change: fn(&mut State)) -> (DVec3, Vec3) {
+        let heights = [0.0, 0.0, 0.015].repeat(3);
+        let heights = Triangles::from_heights(3, 5.0, &heights).expect("a bent square");
+        let ground = Ground {
+            position: DVec3::new(-5.0, 0.0, -5.0),
+            ..heights.into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a bent ground");
+        let mut state = State::new(Vec3::new(2.0, -10.0, 0.0), 1.0 / 60.0);
+        let body = Body {
+            position: DVec3::Y * 0.5,
+            ..Body::default()
+        };
+        let parts = [-1.0, 1.0].map(|x| Part {
+            position: Vec3::X * x,
+            ..Part::default()
+        });
+        state.add(&body, &parts).expect("two crates");
+        let mut scratch = Scratch::default();
+        for _ in 0..60 {
+            scratch.step(&mut state, &walls, 1);
+        }
+        assert_eq!(state.footings.len(), 1, "one floor");
+        change(&mut state);
+        scratch.step(&mut state, &walls, 1);
+        let after = state.velocities[0];
+        (after.linear, after.angular)
+    }
+
+    #[test]
+    fn a_footing_goes_on_whichever_part_it_is_told_from() {
+        let (linear, angular) = go_on(|_| ());
+        let off = |change| {
+            let (its, others) = go_on(change);
+            (its - linear).length() as f32 + (others - angular).length()
+        };
+        let from_the_other = off(|state| {
+            let contact = &mut state.footings[0].contact;
+            contact.part = state.parts.slot(1);
+            for touch in &mut contact.touches {
+                touch.at -= Vec3::X * 2.0;
+            }
+        });
+        // That of the ground under the second crate, which is one with that under the first.
+        let along_the_other =
+            off(|state| state.footings[0].normal = Vec3::new(-0.003, 1.0, 0.0).normalize());
+        let lost = off(|state| state.footings.clear());
+        assert!(
+            from_the_other < 0.1 * lost && along_the_other < 0.1 * lost,
+            "{from_the_other}, {along_the_other}, {lost} without any"
+        );
+    }
 }

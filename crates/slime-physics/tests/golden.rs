@@ -186,7 +186,7 @@ const GOLDEN: [(&str, u64, u64); 7] = [
     ("mixed", 0xbf44_bc70_9721_b2bc, 0xa622_a56e_88b9_daad),
     ("furnished", 0xbdae_52c7_96f9_4d2f, 0x5e7f_26e2_afb4_4983),
     ("loaded", 0x2595_c721_0ee7_fa20, 0x9a15_70e4_bee6_51cc),
-    ("hilly", 0x6fba_a770_ca9d_d530, 0x6aaf_26a3_49d1_19f9),
+    ("hilly", 0x2fee_911c_e5e5_c78a, 0x574e_a23d_4a3b_06be),
 ];
 
 #[test]
@@ -198,7 +198,7 @@ fn worlds_run_to_the_bits_kept_here() {
 }
 
 /// The hash of all that some rays meet in a heap of every shape that fell, and how many things that is: on a slope, then on hills.
-const RAYS: [(u64, usize); 2] = [(0x225f_756f_a92c_aaaa, 6224), (0x4b9f_3163_e82e_9ee7, 6918)];
+const RAYS: [(u64, usize); 2] = [(0x225f_756f_a92c_aaaa, 6224), (0x4026_6a2b_1144_c2ae, 6996)];
 
 #[test]
 fn rays_give_the_bits_kept_here() {

@@ -4,14 +4,14 @@
 //! middle under the ground before the step is over. So once the bodies have moved, the way of each part's centre is looked at as a ray is, which passes between no two triangles. One that
 //! went into a ground is brought back to where it did, and is pushed out by what holds it from the next step on.
 
-use slime_math::DVec3;
+use slime_math::{DVec3, Quat, Vec3};
 use slime_tasks::Team;
 
 use crate::contact::Link;
 use crate::near::Placed;
 use crate::ray::Line;
 use crate::sight::first_unlike;
-use crate::state::State;
+use crate::state::{State, Velocity};
 use crate::step::{BLOCK, Met};
 use crate::walls::Walls;
 
@@ -24,8 +24,8 @@ const ROUNDS: usize = 4;
 /// What went into grounds, found again at each step.
 #[derive(Debug, Default)]
 pub(crate) struct Crossing {
-    /// By rank of body, where it was as the step began.
-    before: Vec<DVec3>,
+    /// By rank of body, where it was as the step began, and how it was turned.
+    before: Vec<(DVec3, Quat)>,
     /// By rank of body, how deep in a ground it was, in metres; without end if no ground held it, which says nothing.
     sunk: Vec<f32>,
 }
@@ -36,6 +36,8 @@ struct Back {
     way: DVec3,
     /// Out of the grounds that it went into.
     out: Vec<DVec3>,
+    /// Whether it is still in one: it is wedged between several.
+    is_wedged: bool,
 }
 
 impl Crossing {
@@ -46,8 +48,12 @@ impl Crossing {
         held: impl Iterator<Item = (&'a Link, &'a Option<Met>)>,
     ) {
         self.before.clear();
-        self.before
-            .extend(state.poses.iter().map(|pose| pose.position));
+        self.before.extend(
+            state
+                .poses
+                .iter()
+                .map(|pose| (pose.position, pose.rotation)),
+        );
         self.sunk.clear();
         self.sunk.resize(state.poses.len(), f32::INFINITY);
         for (link, met) in held {
@@ -61,16 +67,32 @@ impl Crossing {
         }
     }
 
-    /// Brings back the bodies that went into a ground since.
+    /// Brings back the bodies that went into a ground since. One that is wedged is put where the step found it, still: it was over them all there.
     pub fn end(&self, team: &Team, state: &mut State, walls: &Walls, placed: &[Placed]) {
         let blocks = self.before.chunks(BLOCK).enumerate();
         let found = team.map(blocks, |(block, before)| {
             let bodies = (block * BLOCK..).zip(before);
-            let found =
-                bodies.filter_map(|(body, &before)| self.back(body, before, state, walls, placed));
+            let found = bodies
+                .filter_map(|(body, &(before, _))| self.back(body, before, state, walls, placed));
             found.collect::<Vec<_>>()
         });
-        for Back { body, way, out } in found.into_iter().flatten() {
+        for back in found.into_iter().flatten() {
+            let Back {
+                body,
+                way,
+                out,
+                is_wedged,
+            } = back;
+            if is_wedged {
+                let (position, rotation) = self.before[body];
+                let pose = &mut state.poses[body];
+                (pose.position, pose.rotation) = (position, rotation);
+                state.velocities[body] = Velocity {
+                    linear: DVec3::ZERO,
+                    angular: Vec3::ZERO,
+                };
+                continue;
+            }
             state.poses[body].advance(way);
             let linear = &mut state.velocities[body].linear;
             for out in out {
@@ -92,6 +114,7 @@ impl Crossing {
             body,
             way: DVec3::ZERO,
             out: Vec::new(),
+            is_wedged: true,
         };
         for _ in 0..ROUNDS {
             let known = back.out.len();
@@ -111,6 +134,7 @@ impl Crossing {
                 }
             }
             if back.out.len() == known {
+                back.is_wedged = false;
                 break;
             }
         }
@@ -156,5 +180,79 @@ impl Walls {
             };
             (line.direction * (distance - short), out)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use slime_math::Mat3;
+    use slime_tasks::Priority;
+
+    use super::*;
+    use crate::body::{Body, Part};
+    use crate::collide::Turned;
+    use crate::contact::Kind;
+    use crate::ground::Ground;
+    use crate::shape::Shape;
+    use crate::triangles::Triangles;
+
+    /// How far over a ground that leans two thin plates of one body are, and how fast they leave it, which were a millimetre over it and went into it by two, less than they
+    /// are thick, held by something or by nothing.
+    fn goes_down(is_held: bool) -> (f64, f64) {
+        let square = Triangles::from_heights(2, 2.0, &[0.0; 4]).expect("a square");
+        let rotation = Quat::from_scaled_axis(Vec3::new(0.7, 0.0, 0.4));
+        let up = rotation.as_dquat() * DVec3::Y;
+        let ground = Ground {
+            position: rotation.as_dquat() * DVec3::new(-1.0, 0.0, -1.0),
+            rotation,
+            ..square.into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a ground that leans");
+        let mut state = State::new(Vec3::ZERO, 1.0 / 60.0);
+        let shape = Shape::Box {
+            half_size: Vec3::new(0.1, 0.005, 0.1),
+        };
+        let parts = [-0.3, 0.3].map(|x| Part {
+            position: Vec3::X * x,
+            shape,
+            ..Part::default()
+        });
+        let body = Body {
+            position: up * 0.001,
+            rotation,
+            linear_velocity: up * -0.18,
+            ..Body::default()
+        };
+        state.add(&body, &parts).expect("two plates");
+        let axes = Mat3::from_quat(rotation);
+        let placed = parts.map(|part| Placed {
+            shape: Turned::new(&shape, axes),
+            arm: axes * part.position,
+            ..Placed::default()
+        });
+        let link = Link {
+            body: 0,
+            other: None,
+            kind: Kind::Flat,
+        };
+        let mut crossing = Crossing::default();
+        crossing.begin(&state, is_held.then_some((&link, &None)).into_iter());
+        state.poses[0].advance(up * -0.003);
+        slime_tasks::team(Priority::Frame, 1, |team| {
+            crossing.end(team, &mut state, &walls, &placed);
+        });
+        let after = state.poses[0].position.dot(up);
+        (after, state.velocities[0].linear.dot(up))
+    }
+
+    #[test]
+    fn what_nothing_holds_is_brought_back_however_slowly_it_goes() {
+        // Both plates went in: it is brought back once.
+        let (height, speed) = goes_down(false);
+        assert!((0.0..1.1 * OVER).contains(&height), "{height}");
+        assert!(speed.abs() < 1e-6, "{speed}");
+        // What holds it brings it back itself: this is not done for all that rests.
+        assert!(goes_down(true).0 < -0.0019);
     }
 }

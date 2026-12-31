@@ -9,7 +9,7 @@ use std::f32::consts::TAU;
 
 use common::hills::Hills;
 use common::{
-    Body, G, Random, World, at, boxed, floor, furniture, heap, mixed, nothing, run, world,
+    Body, G, Random, World, at, boxed, floor, furniture, ground, heap, mixed, nothing, run, world,
 };
 use slime_math::{DVec3, Quat, Vec3};
 use slime_physics::{Ground, Part, Settings, Shape, Surface, Triangles, Walls};
@@ -656,32 +656,48 @@ fn what_is_thrown_fast_does_not_go_through() {
             };
             let (turn, size) = (any(3.0), any(0.3).abs() + Vec3::splat(0.05));
             let turned = Quat::from_scaled_axis(any(3.0));
-            let own = turned.as_dquat();
-            let level = level(0.5);
-            let walls = on([Ground {
-                position: own * level.position,
-                rotation: turned,
-                ..level
-            }]);
+            let floors = [Quat::IDENTITY, turned].map(|turned| {
+                let level = level(0.5);
+                let ground = Ground {
+                    position: turned.as_dquat() * level.position,
+                    rotation: turned,
+                    ..level
+                };
+                (turned, on([ground]))
+            });
             let rod = Shape::Capsule {
                 half_length: 2.0 * size.x,
                 radius: size.y,
             };
             for shape in [boxed(Vec3::new(1.5, 0.05, 0.2)), boxed(size), rod] {
-                let mut world = common::weightless();
-                let body = Body {
-                    shape,
-                    rotation: Quat::from_scaled_axis(turn),
-                    linear_velocity: own * DVec3::new(3.0, -speed, 2.0),
-                    position: own * DVec3::Y * 3.0,
-                    ..Body::default()
-                };
-                let id = world.add(body).unwrap();
-                run(&mut world, &walls, 20);
-                let last = world.body(id).unwrap();
+                // Level, then turned with all that is on it.
+                let ends = floors.each_ref().map(|(turned, walls)| {
+                    let own = turned.as_dquat();
+                    let mut world = common::weightless();
+                    let body = Body {
+                        shape,
+                        rotation: *turned * Quat::from_scaled_axis(turn),
+                        linear_velocity: own * DVec3::new(3.0, -speed, 2.0),
+                        position: own * DVec3::Y * 3.0,
+                        ..Body::default()
+                    };
+                    let id = world.add(body).unwrap();
+                    // Until it struck, and a little after. The faster it goes, the more what is rounded away turns it.
+                    run(&mut world, walls, (180.0 / speed) as usize + 2);
+                    let struck = world.body(id).unwrap().position;
+                    run(&mut world, walls, 12);
+                    (
+                        own.inverse() * struck,
+                        own.inverse() * world.body(id).unwrap().position,
+                    )
+                });
                 assert!(
-                    (own.inverse() * last.position).y > 0.0,
-                    "seed {seed}, {speed} m/s: went through, {last:?}"
+                    ends.iter().all(|(_, end)| end.y > 0.0),
+                    "seed {seed}, {speed} m/s: went through, {ends:?}"
+                );
+                assert!(
+                    speed > 30.0 || ends[0].0.distance(ends[1].0) < 0.1,
+                    "seed {seed}, {speed} m/s: {ends:?}"
                 );
             }
         }
@@ -1169,11 +1185,12 @@ fn a_rod_lies_along_a_crest() {
             radius: 0.1,
         },
         rotation: Quat::from_rotation_x(TAU / 4.0),
-        ..at(0.0, 0.11, 0.7)
+        angular_velocity: Vec3::X * 0.5,
+        ..at(0.0, 0.1, 0.7)
     };
     for (step, body) in goes(rod, &on([roof.into()]), 30).iter().enumerate() {
         let leans = (body.rotation * Vec3::Y).y;
-        assert!(leans.abs() < 1e-3, "it leans by {leans} at step {step}");
+        assert!(leans.abs() < 5e-3, "it leans by {leans} at step {step}");
         assert!(body.position.y > 0.09, "it is not borne at step {step}");
     }
 }
@@ -1213,7 +1230,34 @@ fn a_rod_leans_on_a_rim_and_goes_under_it() {
     );
 }
 
-/// Of a body of several blades, thrown at a ground that leans, near the origin or as far as Saturn: none ends behind it, whichever strikes first.
+/// The strongest pull that a world takes brings a body down by more than a metre in a step, from rest: it stops on a ground as on a slab.
+#[test]
+fn the_strongest_pull_stops_at_a_ground() {
+    let settings = Settings {
+        pull: Vec3::Y * -1e4,
+        ..Settings::default()
+    };
+    for (name, shape, rotation) in shapes() {
+        let [on_ground, on_slab] = [on([level(1.0)]), ground()].map(|walls| {
+            let mut world = World::new(settings).unwrap();
+            let body = Body {
+                shape,
+                rotation,
+                ..at(0.3, lowest(shape, rotation) + 0.6, 0.2)
+            };
+            let id = world.add(body).unwrap();
+            world.step(&walls);
+            world.body(id).unwrap().position.y
+        });
+        let off = (on_ground - on_slab).abs();
+        assert!(
+            off < 0.01,
+            "a {name} is at {on_ground} m, {on_slab} on a slab"
+        );
+    }
+}
+
+/// Of a body of several blades, thrown between two grounds that lean, near the origin or as far as Saturn: none ends behind either, whichever strikes first.
 #[test]
 fn no_part_of_a_body_goes_through() {
     let blade = |x: f32, turned: f32| Part {
@@ -1226,15 +1270,20 @@ fn no_part_of_a_body_goes_through() {
     let parts = [blade(-0.5, 0.0), blade(0.0, 1.2), blade(0.6, 0.4)];
     let leans = Quat::from_rotation_z(0.6) * Quat::from_rotation_x(-0.3);
     let axes = leans.as_dquat();
+    // The slopes of the two sides of a wide one, and of a narrow one.
+    let valleys = [[0.7, -0.8], [1.3, -1.25]];
     let mut random = Random(77);
     for rank in 0..if cfg!(debug_assertions) { 40 } else { 2_000 } {
         let origin = [DVec3::ZERO, DVec3::new(1e9, -3e8, 7e8)][rank % 2];
-        let flat = level(2.0);
-        let walls = on([Ground {
-            position: origin + axes * flat.position,
-            rotation: leans,
-            ..flat
-        }]);
+        let sides = valleys[rank / 2 % 2].map(|turned| leans * Quat::from_rotation_z(turned));
+        let walls = on(sides.map(|rotation| {
+            let flat = level(2.0);
+            Ground {
+                position: origin + rotation.as_dquat() * flat.position,
+                rotation,
+                ..flat
+            }
+        }));
         let mut any = |most: f64| {
             let (x, y) = (random.within(most), random.within(most));
             DVec3::new(x, y, random.within(most))
@@ -1245,7 +1294,7 @@ fn no_part_of_a_body_goes_through() {
         };
         let mut world = slime_physics::World::new(settings).unwrap();
         let body = slime_physics::Body {
-            position: origin + axes * DVec3::Y * 2.0,
+            position: origin + axes * DVec3::Y * 4.0,
             rotation: Quat::from_scaled_axis(any(3.0).as_vec3()),
             linear_velocity: axes * (any(2.0) - DVec3::Y * 60.0),
             angular_velocity: any(25.0).as_vec3(),
@@ -1256,11 +1305,47 @@ fn no_part_of_a_body_goes_through() {
             let after = world.body(id).unwrap();
             for part in &parts {
                 let centre = after.position - origin + (after.rotation * part.position).as_dvec3();
-                let height = (axes.inverse() * centre).y;
-                assert!(height > -1e-5, "{height} m at step {step}: {body:?}");
+                for side in sides {
+                    let height = (side.as_dquat().inverse() * centre).y;
+                    assert!(height > -1e-5, "{height} m at step {step}: {body:?}");
+                }
             }
         }
     }
+}
+
+/// A gate that falls astride a post: the middle of the whole is over the post, those of its legs beside it, and nothing touches.
+#[test]
+fn a_body_astride_a_post_falls_freely() {
+    let post = Ground {
+        position: DVec3::Y * -0.25,
+        ..closed(0.25, 2, false).into()
+    };
+    let part = |x: f32, y: f32, half: Vec3, mass: f32| Part {
+        position: Vec3::new(x, y, 0.0),
+        shape: boxed(half),
+        mass,
+        ..Part::default()
+    };
+    let leg = Vec3::new(0.03, 0.3, 0.03);
+    let parts = [
+        part(0.0, 0.2, Vec3::new(0.7, 0.05, 0.05), 10.0),
+        part(-0.6, -0.5, leg, 0.1),
+        part(0.6, -0.5, leg, 0.1),
+    ];
+    let mut world = slime_physics::World::new(Settings::default()).unwrap();
+    let body = slime_physics::Body {
+        position: DVec3::Y * 0.1,
+        ..slime_physics::Body::default()
+    };
+    let id = world.add(body, &parts).unwrap();
+    let walls = on([post]);
+    for _ in 0..10 {
+        world.step(&walls);
+    }
+    let after = world.body(id).unwrap();
+    let falls = after.linear_velocity + DVec3::Y * G * 10.0 / 60.0;
+    assert!(falls.length() < 1e-5 && after.angular_velocity == Vec3::ZERO);
 }
 
 /// How far a body goes from where the other of these floors takes it, within two seconds.

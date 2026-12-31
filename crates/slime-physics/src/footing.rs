@@ -543,3 +543,33 @@ fn bearing(points: &[Held], kind: Kind) -> [Option<Point>; 2] {
 
 /// How far apart, as a share of half a capsule, two places are that are not the same.
 const SAME_PLACE: f32 = 1e-3;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rod_is_borne_by_a_bump_that_is_nearer_than_its_ends() {
+        let held = |(on_core, gap): (f32, f32)| Held {
+            along: 0,
+            point: Point {
+                at: Vec3::X * on_core,
+                gap,
+            },
+            on_core,
+        };
+        let borne = |points: &[(f32, f32)], kind| {
+            let points: Vec<Held> = points.iter().copied().map(held).collect();
+            bearing(&points, kind).map(|point| point.map(|point| point.at.x))
+        };
+        // The bump takes the place of the end that is the farthest.
+        let bump = [(-1.0, 0.01), (0.2, -0.001), (1.0, 0.012)];
+        assert_eq!(borne(&bump, Kind::Long), [Some(-1.0), Some(0.2)]);
+        let level = [(-1.0, 0.0), (0.2, 0.0), (1.0, 0.0)];
+        assert_eq!(borne(&level, Kind::Long), [Some(-1.0), Some(1.0)]);
+        assert_eq!(borne(&bump, Kind::Ball), [Some(0.2), None]);
+        // One place alone is in the half that it is on.
+        assert_eq!(borne(&[(0.2, 0.0)], Kind::Long), [None, Some(0.2)]);
+        assert_eq!(borne(&[], Kind::Long), [None; 2]);
+    }
+}

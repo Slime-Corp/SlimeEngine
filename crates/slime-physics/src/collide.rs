@@ -899,4 +899,27 @@ mod tests {
             "{met} met, {crossed} by their edges"
         );
     }
+
+    #[test]
+    fn what_holds_on_a_ground_goes_on_until_much_wider_points_come() {
+        let square = |half: f32| {
+            [[-half, -half], [half, -half], [half, half], [-half, half]]
+                .map(|[x, z]| Vec3::new(x, 0.0, z))
+        };
+        let points = [square(1.0), square(0.98), square(0.5)].concat();
+        let points: Vec<Point> = points
+            .into_iter()
+            .map(|at| Point { at, gap: 0.0 })
+            .collect();
+        for (half, wanted) in [
+            (1.0, [0, 1, 2, 3]),
+            (0.98, [4, 5, 6, 7]),
+            (0.5, [0, 1, 2, 3]),
+        ] {
+            let mut kept = Vec::new();
+            holding_on_ground(&points, &square(half), Vec3::Y, &Mat3::IDENTITY, &mut kept);
+            kept.sort_unstable();
+            assert_eq!(kept, wanted, "of those at {half} m");
+        }
+    }
 }
