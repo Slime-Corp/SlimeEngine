@@ -196,13 +196,14 @@ fn found(name: &CStr, real: *const c_void) -> *const c_void {
     failing(name, real).unwrap_or(std::ptr::null())
 }
 
-/// Vulkan's own way to find a device's functions.
-static FIND: OnceLock<vk::PFN_vkGetDeviceProcAddr> = OnceLock::new();
+/// Vulkan's own way to find a device's functions, with the loader that it belongs to: closed with the last
+/// instance, its library would come back at another address.
+static FIND: OnceLock<(ash::Entry, vk::PFN_vkGetDeviceProcAddr)> = OnceLock::new();
 
 /// Finds a device's functions, as `vkGetDeviceProcAddr`.
 #[expect(unsafe_code, reason = "called as the driver's function is")]
 unsafe extern "system" fn find(device: vk::Device, name: *const c_char) -> vk::PFN_vkVoidFunction {
-    let find = FIND.get().expect("set as the instance opened");
+    let (_, find) = FIND.get().expect("set as the instance opened");
     // SAFETY: the caller keeps to what Vulkan asks: a device that lives, and a name that ends with a zero.
     let (real, name) = unsafe { (find(device, name), CStr::from_ptr(name)) };
     let real = real.map_or(std::ptr::null(), |real| real as *const c_void);
@@ -231,7 +232,7 @@ fn open() -> Result<Gpu, GfxError> {
     let handle = instance.raw.handle();
     // SAFETY: the loader's start has no condition; it is open already, for the instance.
     let entry = unsafe { ash::Entry::load() }.expect("the loader is there");
-    let _ = FIND.set(instance.raw.fp_v1_0().get_device_proc_addr);
+    let _ = FIND.set((entry.clone(), instance.raw.fp_v1_0().get_device_proc_addr));
     let by_name = |name: &CStr| {
         if name == c"vkGetDeviceProcAddr" {
             let find: vk::PFN_vkGetDeviceProcAddr = find;
@@ -416,14 +417,6 @@ fn check(fault: Fault) {
         }
         (Err(GfxError::OutOfMemory { .. }), Ok(()))
             if !matches!(fault, Fault::Once(_, vk::Result::ERROR_DEVICE_LOST)) => {}
-        // Both lacked it: what was asked for, then a call that the device cannot do without.
-        (
-            Err(GfxError::OutOfMemory { .. }),
-            Err(GfxError::DeviceLost {
-                kind: LossKind::OutOfMemory,
-                ..
-            }),
-        ) if matches!(fault, Fault::Since(_)) => {}
         (Err(GfxError::DeviceLost { .. }), Err(GfxError::DeviceLost { kind, .. })) => {
             let lacks = !matches!(fault, Fault::Once(_, vk::Result::ERROR_DEVICE_LOST));
             let expected = if lacks {
@@ -524,6 +517,13 @@ fn an_object_whose_writes_are_refused_is_not_given() {
         let made = gpu.stage_texture("large", size, format, &[&texels], LARGEST_STAGING, staging);
         gpu.zero_texture("large", &made?.0)
     };
+    // Its zeros alone: the copies of an uploader's are its thread's to submit.
+    let uploaded = |gpu: &Gpu| {
+        let uploader = crate::Uploader::new(gpu, 64 << 10);
+        let rank = crate::UploadRank::default();
+        let made = uploader.texture("large", &rank, (2048, 2048), format, &[&texels], |_| {});
+        made.map(drop)
+    };
     let buffer = |gpu: &Gpu| gpu.create_vertex_buffer("large", &texels).map(drop);
     let refused = |make: &dyn Fn(&Gpu) -> Result<(), GfxError>| {
         inject(None);
@@ -535,6 +535,7 @@ fn an_object_whose_writes_are_refused_is_not_given() {
     };
     refused(&texture);
     refused(&zeros);
+    refused(&uploaded);
     refused(&buffer);
 }
 

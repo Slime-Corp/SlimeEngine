@@ -526,16 +526,15 @@ impl Gpu {
         make: impl FnOnce() -> Result<T, Failure>,
     ) -> Result<T, GfxError> {
         self.check()?;
-        let made = make().map_err(|failure| match failure {
+        let made = make();
+        // Memory may lack on a device lost meanwhile: the loss is what is told.
+        self.check()?;
+        made.map_err(|failure| match failure {
             Failure::OutOfMemory => GfxError::OutOfMemory {
                 label: label.to_owned(),
             },
-            Failure::Lost => self
-                .check()
-                .expect_err("the own backend records a loss before it tells it"),
-        })?;
-        self.check()?;
-        Ok(made)
+            Failure::Lost => unreachable!("the own backend records a loss before it tells it"),
+        })
     }
 
     /// Gives the device up on a `failure` of the engine's own backend, met by `what`, that no caller hears
