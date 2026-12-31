@@ -4,7 +4,8 @@
 //! A frame is lost by its worst step: the 99th percentile judges.
 //!
 //! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead, `slime-physics-reference rays` times the rays of both, and
-//! `slime-physics-reference grounds` what a ground of a million triangles takes to be made and to be kept.
+//! `slime-physics-reference grounds` what a ground of a million triangles takes to be made and to be kept: the memory is to be read with `MALLOC_MMAP_THRESHOLD_=65536`,
+//! with which what is freed leaves the program at once, and the times without it.
 
 mod grounds;
 #[expect(unsafe_code, reason = "Jolt is C++, called through a thin layer in C")]
