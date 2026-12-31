@@ -15,8 +15,8 @@ pub(crate) struct Place<B> {
 const ALIGNMENT: u64 = 16;
 
 /// How many submissions a chunk stays unused before it is destroyed: many times more than are on their
-/// way at once, so that a program which writes at each frame creates none, unless it writes more than
-/// is kept.
+/// way at once, so that a program which writes at each frame creates none, unless its chunks pass
+/// what is kept.
 const KEPT: u64 = 64;
 
 /// A buffer that writes fill one after another.
