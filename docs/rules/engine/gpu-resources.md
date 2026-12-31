@@ -89,7 +89,8 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   binds hold, read by its shaders or not, drawn before or not: [the engine's own backends](gpu-backends.md) will place their
   barriers from that list alone. A group that holds a target left out panics as it is bound, in every build. Textures and
   buffers are not listed: no pass writes them. A pass has one color target, in a list, since a pipeline writes one. Checked
-  by `crates/slime-gfx/tests/passes.rs`.
+  by `crates/slime-gfx/tests/passes.rs`; what the renderer declares, by `crates/slime-render/tests/shadows.rs`, and the
+  interface, by the tests of `crates/slime-app/src/drawing.rs`.
 - **`Gpu::read_render_target_later` reads a target back without holding up a frame.** Its `Readback` never waits for the
   GPU, nor [polls](gpu-loss.md) it: the texels come a frame or more later, and only if more work is submitted meanwhile,
   which is when wgpu sees the copy done. On a lost device, it gives the loss. The other methods that read back wait.

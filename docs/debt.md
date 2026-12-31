@@ -214,7 +214,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
   Followed at [M6c.7](plan/m6c.7.md).
-- **A pipeline that does not fit its pass, or a target sampled by the pass that draws into it, panics only when the commands of its submission are finished** inside `Gpu::submit` (or `Gpu::render`, `Gpu::render_depth`).
+- **A pipeline that does not fit its pass, or a target that a pass draws into and declares as sampled too, panics only when the commands of its submission are finished** inside `Gpu::submit` (or `Gpu::render`, `Gpu::render_depth`).
   wgpu's message names the pass, not the faulty call (ADR-0033, ADR-0041).
   For the renderer's frame, the render graph refuses a pass that samples what it draws into before wgpu sees it.
   Followed at [M7.6](plan/m7.6.md), part 8.
