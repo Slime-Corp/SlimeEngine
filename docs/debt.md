@@ -916,8 +916,11 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **Eight threads give 3.9 times one, where Jolt has 4.4,** and one great heap 3.7 for 4.5 ([measured](measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d)): the solver, cut in over a hundred
   stages, gains least. `World::step` takes every thread, two a core, on which the worst steps are longer than on one a core.
   On a loaded machine, a thread that the system takes away holds the others: steps of 7 to 20 ms were seen, longer than Jolt's. Followed at step 4.
-- **2,000 bodies in motion, a third of them balls, are over physics' budget at worst,** by 8 % on eight threads once settled and by 48 % as their heaps are made ([measured](measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d)); a pit
+- **2,000 bodies in motion, a third of them balls, are over physics' budget at worst,** by 8 to 11 % on eight threads once settled and by 48 to 63 % as their heaps are made ([measured](measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d)); a pit
   of every shape takes 2.4 times the budget at worst on eight threads, and 15 % more than Jolt's on one. Followed at step 4.
+- **Bodies of several shapes take up to 65 % more than in Jolt:** 38 % settled, on one thread and on eight, with a third of 2,000 bodies stools of five boxes, whose worst steps take 1.9 times physics' budget on eight threads, 3 times it as their heaps are
+  made ([measured](measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d)). Jolt keeps the contacts of two bodies that did not move beside each other; here each is worked out again at each step. Followed at step 4.
+- **Balls and capsules cost 2 to 6 % more since bodies may hold several shapes,** and a copy of the world 3 µs more; bodies of one box, nothing. Followed at step 4.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 

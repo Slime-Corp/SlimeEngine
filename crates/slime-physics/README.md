@@ -110,7 +110,7 @@ for variant in double single usual; do JOLT_VARIANT=$variant cargo build --relea
 target/double/release/slime-physics-reference standing ours  # how many heaps of five fall after they were made; `jolt` too
 ```
 
-`src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d).
+`src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d), then [furniture](../../docs/measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d).
 
 ## Dependencies
 

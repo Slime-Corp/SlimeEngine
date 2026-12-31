@@ -7571,3 +7571,39 @@ was quiet: at most half a core for the others in each run that was kept.
 - **Every shape in one pit takes 15 % more than in Jolt on one thread,** settled, and 11 to 21 % less on four cores and more. As the pit fills, it takes 7 to 15 % more on every count. No count of threads brings it within the budget: 1,601 µs at worst on eight, 2.4 times it.
 - **Boxes take what they took, within 3 %** in their usual steps, once settled; their worst step on eight threads, 572 µs, stays within the budget, and as they are made, 742, over it by 12 %, where M7.5a2 had 3 %.
 - **A copy takes 13 µs with a third of balls and 45 with every shape in the pit,** where Jolt's takes 425 and 1,030.
+
+## M7.5a3b, bodies of several shapes beside Jolt, Ryzen 7 7800X3D
+
+Commit `c61e65e9`, on 2026-12-31, by the same program, tools and versions as [M7.5a2's](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), whose way of reading holds: microseconds, usual / worst, the median of three rounds, both in double precision. The machine
+was quiet: at most half a core for the others in each run that was kept, except where it is said.
+
+- *A third of stools:* the large world, 20,000 bodies of which 2,000 move in heaps of five, one of three a stool of the size of a box: a seat on four legs, five boxes, 5 kg in all. Some 4,700 shapes move. For Jolt, a stool is one of its static compounds.
+- *A third of balls*, *every shape* and *boxes:* the scenes of [M7.5a3](#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d), run again.
+
+| Scene | When | 1 thread | 4 cores | 6 cores | 8 threads |
+|---|---|---|---|---|---|
+| A third of stools | settled | 2,610 / 3,634<br>1,895 / 3,807 | 830 / 1,472<br>632 / 1,231 | 674 / 1,184<br>544 / 889 | 644 / 1,244<br>468 / 706 |
+| A third of stools | made | 3,896 / 4,907<br>3,954 / 4,974 | 1,495 / 1,946<br>1,166 / 1,436 | 1,191 / 1,789<br>831 / 1,022 | 1,136 / 2,017<br>690 / 807 |
+| A third of balls | settled | 1,829 / 2,442<br>2,747 / 4,152 | 682 / 951<br>879 / 1,355 | 595 / 766<br>690 / 977 (a) | 609 / 734<br>578 / 795 |
+| A third of balls | made | 1,895 / 2,817<br>2,765 / 3,928 | 765 / 978<br>864 / 1,299 | 623 / 867<br>601 / 936 (a) | 627 / 1,078<br>495 / 734 |
+| Every shape | settled | 4,695 / 5,352<br>3,998 / 5,135 (a) | 1,617 / 2,068 (b)<br>1,815 / 2,592 | 1,263 / 1,647<br>1,505 / 1,889 | 1,206 / 1,681<br>1,408 / 1,735 |
+| Every shape | made | 5,466 / 7,087<br>4,822 / 6,598 (a) | 2,126 / 2,712 (b)<br>1,834 / 2,681 | 1,650 / 2,253<br>1,465 / 1,997 | 1,576 / 2,249<br>1,337 / 1,880 |
+| Boxes | settled | 1,650 / 1,923<br>2,040 / 2,371 | 585 / 728<br>750 / 860 | 449 / 534<br>554 / 594 | 426 / 543<br>464 / 501 |
+| Boxes | made | 1,905 / 2,503<br>2,489 / 3,724 | 673 / 861<br>796 / 1,063 | 532 / 804<br>576 / 747 | 504 / 799<br>481 / 674 |
+
+`slime-physics` above, Jolt below. Other programs took (a) 0.9 to 1.0 core, (b) 0.6.
+
+The same boxes, balls and shapes before this milestone (`61c03721`) and after it, in turns on the same quiet machine, by a program that times only `slime-physics`; the change of the usual step:
+
+| Scene | 1 thread, settled | 1 thread, made | 8 threads, settled | 8 threads, made | A copy |
+|---|---|---|---|---|---|
+| Boxes | −0.6 % | −0.4 % | +0.3 % | −0.2 % | 11 → 14 µs |
+| A third of balls | +3.3 % | +1.7 % | +2.4 % | +2.6 % | 13 → 16 µs |
+| Every shape | +2.1 % | +2.9 % | +2.8 % | +6.4 % | 46 → 49 µs |
+
+What it says:
+
+- **Bodies of one box cost what they did; with balls and capsules among them, 2 to 6 % more.** Callgrind counts 3 % more instructions with a third of balls and 6 % more with every shape, so that this is the code's, not chance's.
+- **With a third of stools, the large world takes 38 % more than in Jolt on one thread,** settled, 24 to 31 % more on four and six cores, 38 % on eight threads. As its heaps are made, as much on one thread, and 28 to 65 % more on the others.
+- **It is over physics' budget at worst:** 1,244 µs on eight threads for the 663 of 2,000 bodies in motion, 1.9 times it, and 2,017 as the heaps are made, 3 times it. The usual step, 644, is just within.
+- **A copy of the world with its stools takes 30 µs,** where Jolt's takes 460 to 485.
