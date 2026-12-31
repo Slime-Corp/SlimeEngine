@@ -7566,8 +7566,8 @@ was quiet: at most half a core for the others in each run that was kept.
 `slime-physics` above, Jolt below. What it says:
 
 - **With a third of balls, the large world takes a third less than in Jolt on one thread,** settled, 29 % less on four cores, 15 % less on six, and as much on eight threads, where its worst steps are shorter by 8 %. As its heaps are made, it takes 23 % less on one thread, as much
-  on six, and a fifth more on eight.
+  on six, and a fifth more on eight, where its worst steps are longer by 31 %.
 - **It is over physics' budget at worst:** 717 µs on eight threads for the 663 of 2,000 bodies in motion, by 8 %, and 983 as the heaps are made. The counts of the two lower tiers, 900 and 1,500, were not measured with balls.
-- **Every shape in one pit takes 15 % more than in Jolt on one thread,** settled, and 11 to 21 % less on four cores and more. As the pit fills, it takes 7 to 15 % more on every count.
+- **Every shape in one pit takes 15 % more than in Jolt on one thread,** settled, and 11 to 21 % less on four cores and more. As the pit fills, it takes 7 to 15 % more on every count. No count of threads brings it within the budget: 1,601 µs at worst on eight, 2.4 times it.
 - **Boxes take what they took, within 3 %** in their usual steps, once settled; their worst step on eight threads, 572 µs, stays within the budget, and as they are made, 742, over it by 12 %, where M7.5a2 had 3 %.
 - **A copy takes 13 µs with a third of balls and 45 with every shape in the pit,** where Jolt's takes 425 and 1,030.
