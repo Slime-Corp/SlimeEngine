@@ -327,6 +327,7 @@ fn a_heap_of_furniture_comes_to_rest() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(5.0, 40.0, 5.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let bottom = Wall {
         position: DVec3::Y * -5.0,
@@ -664,6 +665,7 @@ fn an_axle_and_its_wheels_roll_over_a_floor_in_several_pieces() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(half, 0.5, 50.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let whole = Walls::new([slab(0, 500.0)]).unwrap();
     let pieces = Walls::new((-2..12).map(|rank| slab(rank, 1.0))).unwrap();
@@ -697,6 +699,7 @@ fn how_thick_the_slabs_of_a_floor_are_hardly_matters() {
                 rotation: Quat::IDENTITY,
                 shape: boxed(Vec3::new(1.0, half, 50.0)),
                 surface: Surface::default(),
+                ..Wall::default()
             }
         };
         Walls::new((-2..12).map(slab)).unwrap()
@@ -992,6 +995,7 @@ fn a_heap_far_from_the_origin_does_the_same_to_the_last_bit() {
             rotation: Quat::IDENTITY,
             shape: boxed(Vec3::new(20.0, 1.0, 20.0)),
             surface: Surface::default(),
+            ..Wall::default()
         };
         (world, Walls::new([wall]).unwrap())
     });

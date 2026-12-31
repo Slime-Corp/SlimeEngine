@@ -6,6 +6,7 @@ use crate::body::{Refused, Surface, Wall, checked_pose};
 use crate::bounds::{Bounds, Tree};
 use crate::collide::Turned;
 use crate::hash::Hash;
+use crate::layers::Layers;
 
 /// The shapes that never move, which a [`World`](crate::World) is given at each step.
 ///
@@ -14,6 +15,8 @@ use crate::hash::Hash;
 pub struct Walls {
     walls: Vec<Fixed>,
     tree: Tree,
+    /// How far from its centre the largest of them goes.
+    pub(crate) largest: f64,
     /// Of every wall, in their order: a world knows by it that it is given others.
     hash: u64,
 }
@@ -24,6 +27,7 @@ pub(crate) struct Fixed {
     pub position: DVec3,
     pub shape: Turned,
     pub surface: Surface,
+    pub layers: Layers,
 }
 
 impl Walls {
@@ -48,18 +52,22 @@ impl Walls {
             hash.rotation(rotation);
             hash.shape(&wall.shape);
             hash.surface(&wall.surface);
+            // Not its layers, which no step reads: bodies need not look for their neighbours again when they alone change.
             fixed.push(Fixed {
                 position,
                 shape: Turned::new(&wall.shape, Mat3::from_quat(rotation)),
                 surface: wall.surface,
+                layers: wall.layers,
             });
         }
         let mut tree = Tree::default();
         let bounds = fixed
             .iter()
             .map(|wall| Bounds::around(wall.position, &wall.shape));
-        tree.build(&bounds.collect::<Vec<_>>());
+        tree.build_to_last(&bounds.collect::<Vec<_>>());
+        let sizes = fixed.iter().map(|wall| wall.shape.farthest());
         Ok(Self {
+            largest: sizes.fold(0.0, f64::max),
             walls: fixed,
             tree,
             hash: hash.finish(),
@@ -72,6 +80,11 @@ impl Walls {
 
     pub(crate) fn tree(&self) -> &Tree {
         &self.tree
+    }
+
+    #[cfg(test)]
+    pub(crate) fn count(&self) -> u32 {
+        self.walls.len() as u32
     }
 
     /// The wall of this rank, among those that the tree found.

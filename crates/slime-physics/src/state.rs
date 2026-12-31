@@ -413,12 +413,15 @@ impl State {
                 shape,
                 mass,
                 surface,
+                layers,
             } = part;
             hash.vector(*position);
             hash.rotation(*rotation);
             hash.shape(shape);
             hash.number(*mass);
             hash.surface(surface);
+            // No step reads them, but a game does, by its questions: two worlds that answer otherwise are not the same.
+            hash.word(u64::from(layers.0));
             hash.word(u64::from(*body) << 32 | u64::from(*next));
         }
         for Bounds { min, max } in ranges {

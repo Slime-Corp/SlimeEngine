@@ -4,9 +4,6 @@ use slime_math::DVec3;
 
 use crate::collide::Turned;
 
-/// How many boxes a leaf holds at most.
-const LEAF: usize = 4;
-
 /// What lies between two corners.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Bounds {
@@ -53,7 +50,7 @@ impl Bounds {
         }
     }
 
-    #[inline]
+    #[cfg(test)]
     pub fn overlaps(&self, other: &Self) -> bool {
         self.min.cmple(other.max).all() && other.min.cmple(self.max).all()
     }
@@ -68,26 +65,65 @@ impl Bounds {
     }
 }
 
-/// A part of the tree: what holds all that is below it.
+/// How many children a node of the tree has at most: as many `f64` as a register of AVX2 holds.
+const WIDE: usize = 4;
+
+/// What a child is: the index of a node, or with this bit that of a box. No tree holds as many of either: a world refuses more than 2³¹ parts.
+const BOX: u32 = 1 << 31;
+
+/// One coordinate of a side of each child of a node, beside each other: what is done to the four at once is one instruction.
+type Sides = [f64; WIDE];
+
+/// A part of the tree: the bounds of each of its children, which hold all that is below them.
 #[derive(Clone, Copy, Debug)]
+#[repr(C, align(64))]
 struct Node {
-    bounds: Bounds,
-    /// A leaf's first item, or the second child of a node whose first child follows it.
-    next: u32,
-    /// How many items a leaf holds, 0 for a node with children.
-    count: u32,
+    /// For each axis, the least coordinates of the children, then the greatest. Those of a child that is not there are of [`Bounds::EMPTY`].
+    sides: [[Sides; 3]; 2],
+    children: [u32; WIDE],
 }
 
-/// Boxes in a tree of halves: what overlaps a box is found without looking at them all.
+impl Node {
+    const EMPTY: Self = Self {
+        sides: [[[f64::INFINITY; WIDE]; 3], [[f64::NEG_INFINITY; WIDE]; 3]],
+        children: [0; WIDE],
+    };
+
+    fn put(&mut self, place: usize, child: u32, bounds: &Bounds) {
+        self.children[place] = child;
+        for (side, corner) in [bounds.min, bounds.max].into_iter().enumerate() {
+            for axis in 0..3 {
+                self.sides[side][axis][place] = corner[axis];
+            }
+        }
+    }
+
+    /// Which children overlap `bounds`.
+    #[inline]
+    fn overlapping(&self, bounds: &Bounds) -> [bool; WIDE] {
+        let mut overlap = [true; WIDE];
+        for axis in 0..3 {
+            let (min, max) = (bounds.min[axis], bounds.max[axis]);
+            for (child, overlap) in overlap.iter_mut().enumerate() {
+                *overlap &= self.sides[0][axis][child] <= max;
+                *overlap &= min <= self.sides[1][axis][child];
+            }
+        }
+        overlap
+    }
+}
+
+/// Boxes in a tree: what overlaps a box, or is on the way of a line, is found without looking at them all.
 ///
 /// They are put in the order of a curve that goes through all of space, on which what is near is most often near too (G. M. Morton, "A
 /// Computer Oriented Geodetic Data Base", 1966; for a tree of boxes, C. Lauterbach and others, "Fast BVH Construction on GPUs", 2009), and
-/// each node holds half of its parent's: one sort, or a few where one box is very far from the others, where to look for the best cut of each node takes several times as long.
+/// each four that follow each other make a node, then each four of these: one sort, or a few where one box is very far from the others, where to look for the best cut of each node takes several times as long.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tree {
+    /// Those that hold the boxes, then those that hold these, up to the last, which holds all.
     nodes: Vec<Node>,
-    /// The index and the bounds of each box, leaf after leaf.
-    items: Vec<(u32, Bounds)>,
+    /// The bounds of the nodes of the level being put together, kept only so that their memory is.
+    level: Vec<Bounds>,
     /// Where each box is on the curve, then its index in the last 32 bits: one number, which sorts faster than two.
     order: Vec<u128>,
 }
@@ -138,10 +174,35 @@ fn arrange(order: &mut [u128], boxes: &[Bounds]) {
     // One box very far away makes the parts so large that many boxes share one. Those are put in order among themselves: they never are all of
     // them, since the two farthest apart are not in the same part, and what is in one part is two million times less wide than the whole.
     for together in order.chunk_by_mut(|a, b| a >> 32 == b >> 32) {
-        if together.len() > LEAF {
+        if together.len() > WIDE {
             arrange(together, boxes);
         }
     }
+}
+
+/// Puts these boxes, whose indices are the last 32 bits of `order`, so that each half of them that a [`Tree`] makes a part of is on one side of the other: along
+/// the axis on which their centres are the farthest apart.
+fn cut(order: &mut [u128], boxes: &[Bounds]) {
+    if order.len() <= WIDE {
+        return;
+    }
+    let middle = |place: u128| boxes[place as u32 as usize].middle();
+    let middles = order.iter().fold(Bounds::EMPTY, |all, &place| {
+        let middle = middle(place);
+        all.union(Bounds {
+            min: middle,
+            max: middle,
+        })
+    });
+    let axis = (middles.max - middles.min).max_position();
+    // Where the parts of the tree end: the first is whole, of 4, 8, 16 boxes and so on.
+    let half = order.len().next_power_of_two() / 2;
+    order.select_nth_unstable_by(half, |&one, &two| {
+        middle(one)[axis].total_cmp(&middle(two)[axis])
+    });
+    let (one, two) = order.split_at_mut(half);
+    cut(one, boxes);
+    cut(two, boxes);
 }
 
 impl Tree {
@@ -150,69 +211,171 @@ impl Tree {
         self.order.clear();
         self.order.extend(0..boxes.len() as u128);
         arrange(&mut self.order, boxes);
-        self.items.clear();
-        let ordered = self.order.iter();
-        self.items
-            .extend(ordered.map(|&place| (place as u32, boxes[place as u32 as usize])));
-        self.nodes.clear();
-        if !self.items.is_empty() {
-            self.split(0, self.items.len());
-        }
+        self.join(boxes);
     }
 
-    /// Adds the node of the items from `start` to `end`, and those below it, and gives its bounds. Each level halves the items: its depth is
-    /// that of their count's logarithm.
-    fn split(&mut self, start: usize, end: usize) -> Bounds {
-        let node = self.nodes.len();
-        let count = end - start;
-        if count <= LEAF {
-            let items = self.items[start..end].iter();
-            let bounds = items.fold(Bounds::EMPTY, |all, (_, item)| all.union(*item));
-            self.nodes.push(Node {
-                bounds,
-                next: start as u32,
-                count: count as u32,
-            });
-            return bounds;
+    /// As [`build`](Self::build), in twice the time, for boxes that are then looked at many times: a line goes through a fifth less of the tree.
+    pub fn build_to_last(&mut self, boxes: &[Bounds]) {
+        self.order.clear();
+        self.order.extend(0..boxes.len() as u128);
+        cut(&mut self.order, boxes);
+        self.join(boxes);
+    }
+
+    /// Makes the nodes, once the boxes are in order.
+    fn join(&mut self, boxes: &[Bounds]) {
+        self.nodes.clear();
+        self.level.clear();
+        for four in self.order.chunks(WIDE) {
+            let (mut node, mut all) = (Node::EMPTY, Bounds::EMPTY);
+            for (place, &rank) in four.iter().enumerate() {
+                let bounds = &boxes[rank as u32 as usize];
+                node.put(place, rank as u32 | BOX, bounds);
+                all = all.union(*bounds);
+            }
+            self.nodes.push(node);
+            self.level.push(all);
         }
-        self.nodes.push(Node {
-            bounds: Bounds::EMPTY,
-            next: 0,
-            count: 0,
-        });
-        let half = start + count / 2;
-        let first = self.split(start, half);
-        self.nodes[node].next = self.nodes.len() as u32;
-        let bounds = first.union(self.split(half, end));
-        self.nodes[node].bounds = bounds;
-        bounds
+        // Level after level: each has a fourth of the nodes of the one before, whose bounds are read ahead of where its own are written.
+        let mut first = 0;
+        while self.level.len() > 1 {
+            let count = self.level.len();
+            for (place, start) in (0..count).step_by(WIDE).enumerate() {
+                let (mut node, mut all) = (Node::EMPTY, Bounds::EMPTY);
+                let four = &self.level[start..(start + WIDE).min(count)];
+                for (child, bounds) in four.iter().enumerate() {
+                    node.put(child, (first + start + child) as u32, bounds);
+                    all = all.union(*bounds);
+                }
+                self.nodes.push(node);
+                self.level[place] = all;
+            }
+            self.level.truncate(count.div_ceil(WIDE));
+            first += count;
+        }
     }
 
     /// Calls `found` with the index of each box that overlaps `bounds`.
     pub fn overlapping(&self, bounds: &Bounds, mut found: impl FnMut(u32)) {
-        // A level of the tree leaves one node here at most, and a tree of 2³² boxes has 32 levels.
-        let mut waiting = [0_u32; 33];
-        let mut count = usize::from(!self.nodes.is_empty());
+        let mut waiting = [0_u32; WAITING];
+        let mut count = 0;
+        if let Some(last) = self.nodes.len().checked_sub(1) {
+            waiting[0] = last as u32;
+            count = 1;
+        }
         while count > 0 {
             count -= 1;
-            let index = waiting[count] as usize;
-            let node = &self.nodes[index];
-            if !node.bounds.overlaps(bounds) {
-                continue;
-            }
-            if node.count == 0 {
-                waiting[count] = node.next;
-                waiting[count + 1] = index as u32 + 1;
-                count += 2;
-                continue;
-            }
-            let first = node.next as usize;
-            for (item, item_bounds) in &self.items[first..first + node.count as usize] {
-                if item_bounds.overlaps(bounds) {
-                    found(*item);
+            let node = &self.nodes[waiting[count] as usize];
+            for (overlaps, child) in node.overlapping(bounds).into_iter().zip(node.children) {
+                if !overlaps {
+                    continue;
+                }
+                if child & BOX != 0 {
+                    found(child & !BOX);
+                } else {
+                    waiting[count] = child;
+                    count += 1;
                 }
             }
         }
+    }
+
+    /// Calls `found` with the index of each box that the line goes through within `reach`, the nearest first of those that it knows of. It gives
+    /// how far is still to be looked at, below zero to stop. Gives what it gave last, or `reach`.
+    pub fn along(&self, line: &Through, reach: f64, mut found: impl FnMut(u32) -> f64) -> f64 {
+        let mut reach = reach;
+        // Nodes and boxes, with how far the line goes before it is in each.
+        let mut waiting = [(0_u32, 0.0_f64); WAITING];
+        let mut count = 0;
+        if let Some(last) = self.nodes.len().checked_sub(1) {
+            waiting[0].0 = last as u32;
+            count = 1;
+        }
+        while count > 0 {
+            count -= 1;
+            let (child, enters) = waiting[count];
+            if enters > reach {
+                continue;
+            }
+            if child & BOX != 0 {
+                reach = found(child & !BOX);
+                continue;
+            }
+            let node = &self.nodes[child as usize];
+            let (enters, mut met) = line.enters(node, reach);
+            let before = count;
+            while met != 0 {
+                let place = met.trailing_zeros() as usize;
+                met &= met - 1;
+                let enters = enters[place];
+                // The nearest last, which is taken first.
+                let mut at = count;
+                while at > before && waiting[at - 1].1 < enters {
+                    waiting[at] = waiting[at - 1];
+                    at -= 1;
+                }
+                waiting[at] = (node.children[place], enters);
+                count += 1;
+            }
+        }
+        reach
+    }
+}
+
+/// How many nodes and boxes may wait to be looked at: a level of the tree leaves three at most, but for the last, and a tree of 2³¹ boxes has 16.
+const WAITING: usize = 3 * 16 + 1;
+
+/// A line, as the tree is asked what it goes through.
+pub(crate) struct Through {
+    /// For each axis, which of the two sides of a box the line comes to first.
+    first: [usize; 3],
+    /// Where it begins, brought back from the first side and forth from the other by how much larger than told each box is taken to be.
+    from: [DVec3; 2],
+    /// How far it goes to advance by a metre along each axis, without end where it does not advance: it is then between the two sides of a box from always to
+    /// always, or never. Right on a side, which gives no number, it may be found or not: with the margin, nothing that is in the box is there.
+    per_metre: DVec3,
+}
+
+impl Through {
+    /// Beginning there, in this direction, each box being larger by `margin` on every side.
+    pub fn new(from: DVec3, direction: DVec3, margin: f64) -> Self {
+        let per_metre = direction.map(f64::recip);
+        let margin = DVec3::splat(margin) * per_metre.signum();
+        Self {
+            first: per_metre.to_array().map(|along| usize::from(along < 0.0)),
+            from: [from + margin, from - margin],
+            per_metre,
+        }
+    }
+
+    /// How far the line goes before it is in each child of this node, 0 if it begins there, and a bit for each in which it is within `reach`.
+    #[inline]
+    fn enters(&self, node: &Node, reach: f64) -> (Sides, u32) {
+        let (mut enters, mut leaves) = ([0.0; WIDE], [reach; WIDE]);
+        for axis in 0..3 {
+            let (first, per_metre) = (self.first[axis], self.per_metre[axis]);
+            let (near, far) = (&node.sides[first][axis], &node.sides[1 - first][axis]);
+            let from = self.from.map(|from| from[axis]);
+            for child in 0..WIDE {
+                let one = (near[child] - from[0]) * per_metre;
+                let other = (far[child] - from[1]) * per_metre;
+                enters[child] = if one > enters[child] {
+                    one
+                } else {
+                    enters[child]
+                };
+                leaves[child] = if other < leaves[child] {
+                    other
+                } else {
+                    leaves[child]
+                };
+            }
+        }
+        let mut met = 0;
+        for child in 0..WIDE {
+            met |= u32::from(enters[child] <= leaves[child]) << child;
+        }
+        (enters, met)
     }
 }
 
@@ -241,10 +404,15 @@ mod tests {
 
     #[test]
     fn the_tree_finds_what_looking_at_every_box_finds() {
-        for count in [0, 1, 4, 5, 9, 700] {
+        for (count, build) in [0, 1, 4, 5, 9, 16, 17, 700].into_iter().flat_map(|count| {
+            [
+                (count, Tree::build as fn(&mut Tree, &[Bounds])),
+                (count, Tree::build_to_last),
+            ]
+        }) {
             let boxes = scattered(count);
             let mut tree = Tree::default();
-            tree.build(&boxes);
+            build(&mut tree, &boxes);
             for asked in scattered(50).iter().chain(&[Bounds::EMPTY]) {
                 let mut found = Vec::new();
                 tree.overlapping(asked, |index| found.push(index));
@@ -254,6 +422,40 @@ mod tests {
                     .collect();
                 assert_eq!(found, expected, "{count} boxes, asked {asked:?}");
             }
+        }
+    }
+
+    #[test]
+    fn a_line_looks_at_what_is_near_first() {
+        // A row of 4,096 boxes, a metre apart.
+        let boxes: Vec<_> = (0..4096)
+            .map(|rank| {
+                let min = DVec3::X * f64::from(rank);
+                Bounds {
+                    min,
+                    max: min + DVec3::splat(0.5),
+                }
+            })
+            .collect();
+        let mut tree = Tree::default();
+        tree.build(&boxes);
+        let middle = DVec3::splat(0.25);
+        for (from, way, first) in [(-10.0, 1.0, 0), (5000.0, -1.0, 4095)] {
+            let line = Through::new(middle + DVec3::X * from, DVec3::X * way, 1e-6);
+            let (mut looked, mut nearest) = (0, (f64::INFINITY, 0));
+            tree.along(&line, 1e4, |rank| {
+                looked += 1;
+                let side = boxes[rank as usize].min.x + 0.25 - 0.25 * way;
+                let distance = (side - middle.x - from) * way;
+                nearest = if distance < nearest.0 {
+                    (distance, rank)
+                } else {
+                    nearest
+                };
+                nearest.0
+            });
+            assert_eq!(nearest.1, first);
+            assert!(looked <= WIDE, "{looked} looked at");
         }
     }
 
@@ -272,24 +474,28 @@ mod tests {
         });
         let mut boxes: Vec<_> = boxes.collect();
         // How many nodes are gone through to look around each of them.
-        let looked = |boxes: &[Bounds]| {
+        let looked = |boxes: &[Bounds], build: fn(&mut Tree, &[Bounds])| {
             let mut tree = Tree::default();
-            tree.build(boxes);
+            build(&mut tree, boxes);
             let through = |asked: &Bounds| {
                 let nodes = tree.nodes.iter();
-                nodes.filter(|node| node.bounds.overlaps(asked)).count()
+                nodes
+                    .map(|node| node.overlapping(asked).into_iter().filter(|&it| it).count())
+                    .sum::<usize>()
             };
             boxes[..4096].iter().map(through).sum::<usize>()
         };
-        let near = looked(&boxes);
+        let near = looked(&boxes, Tree::build);
         for away in [1e6, 1e8, 1e12] {
             let far = DVec3::new(0.0, -away, 0.0);
             boxes.push(Bounds { min: far, max: far });
-            let with_far = looked(&boxes);
-            assert!(
-                with_far < near * 3 / 2,
-                "{away} m away: {with_far} nodes, for {near}"
-            );
+            for build in [Tree::build, Tree::build_to_last] {
+                let with_far = looked(&boxes, build);
+                assert!(
+                    with_far < near * 3 / 2,
+                    "{away} m away: {with_far} nodes and boxes, for {near}"
+                );
+            }
         }
     }
 

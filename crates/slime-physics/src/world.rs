@@ -6,6 +6,7 @@ use std::time::Duration;
 use slime_math::Vec3;
 
 use crate::body::{Body, BodyId, Part, PartId, Refused, checked_pull};
+use crate::sight::Sight;
 use crate::state::State;
 use crate::step::Scratch;
 use crate::walls::Walls;
@@ -178,6 +179,20 @@ impl World {
     /// not one bit of what it gives.
     pub fn step_on(&mut self, threads: usize, walls: &Walls) {
         self.scratch.step(&mut self.state, walls, threads);
+    }
+
+    /// The bodies as they are now, to ask what a [`Ray`](crate::Ray) meets. What the world does afterwards changes nothing of it.
+    #[must_use]
+    pub fn look(&self) -> Sight {
+        let mut sight = Sight::default();
+        self.look_into(&mut sight);
+        sight
+    }
+
+    /// Makes `sight` what [`look`](Self::look) gives, in the memory that it has. It goes through every body: a game looks once after each step, then asks
+    /// all that it has to.
+    pub fn look_into(&self, sight: &mut Sight) {
+        sight.look(&self.state);
     }
 
     /// The world as it is now.
