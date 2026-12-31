@@ -15,16 +15,17 @@ project's checks run in, and where a new check goes. It concerns `scripts/check.
 - **Yuna is used wherever it can be,** for [measures](measures.md) too. ([ADR-0337](../../adr/0337-yuna-in-westons-place.md))
 - **The checks' compositors run in a private runtime directory** (`XDG_RUNTIME_DIR`), never in the developer's session's.
   ([ADR-0013](../../adr/0013-windowed-smoke-test-in-weston.md))
-- **A check of a window that needs no input** is a scenario of the program `crates/slime-app/tests/windowed_lifecycle.rs`, which runs
-  each in a process of its own, since a process can run one windowed application. A scenario uses the engine's public API alone,
-  but to lose the GPU's device on purpose. ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md))
-- **That program stays out of `cargo test`'s default run,** and `scripts/check.sh` names it: a test that skipped itself without a
-  compositor would hide its own absence. It has no test harness, which would run it on another thread than the main one, the
+- **A check of a window that needs no input** is a scenario of the program `crates/slime-app/tests/windowed_lifecycle.rs`, or of
+  `windowed_channel.rs` beside it when a tool drives the run through its [development channel](engine-channel.md). Each runs
+  in a process of its own, since a process can run one windowed application. A scenario uses the engine's public API alone,
+  but to lose the GPU's device or the window's surface on purpose. ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md))
+- **These programs stay out of `cargo test`'s default run,** and `scripts/check.sh` names them: a test that skipped itself without a
+  compositor would hide its own absence. They have no test harness, which would run it on another thread than the main one, the
   only one where a window opens. ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md))
 - **A window that changes its size** is checked in a Yuna of its own, whose output goes from scale 1 to 2 once the window is open:
   every image drawn is as large as its window, before and after. The other scenarios and the samples stay at scale 1.
   ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md))
-- **What appears on the screen** stays checked by hand. On Windows, where that program does not run, a window's life is checked by
+- **How the screen looks** stays checked by hand; that a prompt shows there is a scenario's, by Yuna's capture of the window. On Windows, where these programs do not run, a window's life is checked by
   hand too, [on a hosted machine](platforms.md). ([ADR-0024](../../adr/0024-windowed-lifecycle-check-in-weston.md),
   [ADR-0363](../../adr/0363-windows-checked-by-hand-on-hosted-machines.md))
 
