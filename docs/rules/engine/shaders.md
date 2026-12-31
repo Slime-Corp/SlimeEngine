@@ -19,7 +19,7 @@ shader compiled for one system, in a file. An *entry point* is a function that a
 
 ## What a shader may ask for
 
-- **What the engine never gives is refused as the shader is compiled,** not as it is drawn: an optional feature of GPUs, shading each sample by itself, a `@group` of 4 or more, an `override` without a value, a compute shader, a buffer that a shader writes. The first user of one adds it, once every GPU that the engine
+- **What the engine never gives is refused as the shader is compiled,** not as it is drawn: an optional feature of GPUs, shading or masking each sample by itself, a `@group` of 4 or more, an `override` without a value, a compute shader, a buffer that a shader writes. The first user of one adds it, once every GPU that the engine
   takes has it. Checked by `crates/slime-shader-compiler/tests/reading.rs`.
 - **A fragment shader leaves only the last of what its vertex shader passes to it,** in this order: the locations, `@builtin(position)`, then what the GPU gives it, as `@builtin(front_facing)`; types and `@interpolate` are equal. Direct3D 12 finds these values by their order, and each entry point is compiled without the other. `slime-gfx`
   refuses the pipeline otherwise, on every system, so that a shader written on Linux works on Windows. Refused: vertex shaders compiled once for each fragment shader that follows, more files for a case that nothing needs.

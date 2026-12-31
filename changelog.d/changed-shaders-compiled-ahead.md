@@ -6,5 +6,5 @@
   on `slime-presentation`'s feature `development`.
 - **Breaking:** a fragment shader leaves only the last of what its vertex shader passes to it: the
   locations, `@builtin(position)`, then what the GPU gives it, with the same types. A pipeline that
-  differs is an error, on every system, where wgpu let it through. Shading each sample by itself is
-  refused.
+  differs is an error, on every system, where wgpu let it through. Shading or masking each sample by
+  itself is refused.

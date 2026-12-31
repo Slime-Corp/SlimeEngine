@@ -4,6 +4,10 @@ use slime_shader::{
     EntryPoint, Interpolation, NumberKind, Resource, ResourceType, Stage, ValueType, Variable,
 };
 
+/// Why a shader that reads or writes which samples it covers is refused: naga writes this value as
+/// SPIR-V that Khronos's validator refuses.
+const SAMPLE_MASK: &str = "@builtin(sample_mask) is of no shader of the engine's";
+
 /// The stage of `entry_point`, as naga names it.
 pub(crate) fn stage(entry_point: &EntryPoint) -> naga::ShaderStage {
     match entry_point.stage {
@@ -73,9 +77,8 @@ pub(crate) fn read(
                     Value::Location(variable) => read.inputs.push(variable?),
                     Value::BuiltIn(naga::BuiltIn::Position { .. }) => read.reads_position = true,
                     // Those that take the place of a `@location`, among the inputs that every GPU has.
-                    Value::BuiltIn(naga::BuiltIn::FrontFacing | naga::BuiltIn::SampleMask) => {
-                        read.counted_builtins += 1;
-                    }
+                    Value::BuiltIn(naga::BuiltIn::FrontFacing) => read.counted_builtins += 1,
+                    Value::BuiltIn(naga::BuiltIn::SampleMask) => return Err(SAMPLE_MASK.to_owned()),
                     Value::BuiltIn(_) => {}
                 }
                 Ok(())
@@ -87,6 +90,7 @@ pub(crate) fn read(
             match value {
                 Value::Location(variable) => read.outputs.push(variable?),
                 Value::BuiltIn(naga::BuiltIn::FragDepth) => read.writes_depth = true,
+                Value::BuiltIn(naga::BuiltIn::SampleMask) => return Err(SAMPLE_MASK.to_owned()),
                 Value::BuiltIn(_) => {}
             }
             Ok(())

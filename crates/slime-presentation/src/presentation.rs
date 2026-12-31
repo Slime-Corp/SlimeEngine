@@ -20,8 +20,7 @@ use crate::stage::Stage;
 pub struct WorldOptions {
     /// Whether the world is drawn again as its cooked data and the renderer's shader files change
     /// (`docs/rules/engine/hot-reload.md`). The game's rules follow the scenes that change
-    /// themselves. A build without the feature `development` holds no compiler: its shaders stay as
-    /// they are.
+    /// themselves. A build without the feature `development` does not follow the shader files.
     pub watch: bool,
     /// The number of frames after which the run stops, counted once the world is drawn whole
     /// ([`Stage::whole`]), those while it loads again after a lost device left out, for the checks

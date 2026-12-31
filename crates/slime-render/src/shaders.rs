@@ -112,7 +112,7 @@ impl ShaderSources {
     }
 
     /// These sources compiled by `compile`, `slime_shader_compiler::package`, which the renderer does
-    /// not hold itself, so that a game built for shipping has no compiler.
+    /// not hold itself, so that a game built for shipping does not either.
     ///
     /// # Errors
     ///

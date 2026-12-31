@@ -46,6 +46,16 @@ fn what_the_engine_never_gives_is_refused() {
             "@compute @workgroup_size(1) fn cs() {}",
             "`cs` is a Compute shader",
         ),
+        (
+            "@fragment fn fs(@builtin(sample_mask) mask: u32) -> @location(0) vec4<f32> {
+                 return vec4<f32>(f32(mask));
+             }",
+            "@builtin(sample_mask)",
+        ),
+        (
+            "@fragment fn fs() -> @builtin(sample_mask) u32 { return 1u; }",
+            "@builtin(sample_mask)",
+        ),
         // No binding of the engine's is written by a shader, nor holds integers.
         (
             "@group(0) @binding(2) var<storage, read_write> written: array<u32>;
