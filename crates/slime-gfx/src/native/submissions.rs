@@ -143,7 +143,7 @@ impl<H: Handles> Submissions<H> {
                 writes: Writes::default(),
                 waiting: 0,
                 sizes,
-                // As many as the writes of four submissions, more than are on their way at once.
+                // As many as the writes of four submissions, more than are usually on their way.
                 staging: Staging::new(sizes.chunk, 4 * sizes.waiting),
                 recordings: Recordings::default(),
                 writing: None,

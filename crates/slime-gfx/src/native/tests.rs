@@ -858,6 +858,34 @@ fn a_panic_as_the_states_are_resolved_loses_the_device() {
     shared.end();
 }
 
+/// Those queued before the wrong one go with the next submission, which still reads what they name.
+#[test]
+fn a_write_refused_half_way_holds_what_it_names() {
+    let shared = Shared::new(0, narrowest(), NARROW);
+    let created = shared.create_buffer(CELL, WRITTEN, MaySubmit::Yes);
+    let (from, _, from_memory) = created.expect("there is memory");
+    let created = shared.create_buffer(CELL, VIDEO, MaySubmit::Yes);
+    let (to, _, to_memory) = created.expect("there is memory");
+    lock(&shared.gpu).fill(from, 0, &[1]);
+    let copy = |size| Copied::Range {
+        from,
+        start: 0,
+        to,
+        offset: 0,
+        size,
+    };
+    let copies = vec![copy(CELL), copy(0)];
+    let written = panic::catch_unwind(AssertUnwindSafe(|| {
+        shared.submissions.write(CELL, Vec::new(), copies)
+    }));
+    assert!(written.is_err(), "a copy of nothing is refused");
+    shared.drop_buffer(from, from_memory, CELL);
+    shared.drop_buffer(to, to_memory, CELL);
+    shared.collect();
+    assert_eq!(lock(&shared.gpu).alive().1, 2, "given back too soon");
+    shared.end();
+}
+
 /// Its writes leave it as every pass reads it: a pass that declared it would move it from there.
 #[test]
 fn a_texture_declared_while_its_write_waits_is_refused() {
@@ -1033,6 +1061,15 @@ fn a_large_write_done_once_is_not_kept() {
             assert!(after[5].0 > after[4].0, "it has a chunk of its own");
             assert!(after[199].1 <= 4 * NARROW.chunk, "{} bytes", after[199].1);
         }
+    }
+}
+
+#[test]
+fn the_chunks_of_a_burst_are_not_kept() {
+    for late in 0..3 {
+        let sizes = |frame| vec![32; if frame == 5 { 14 } else { 2 }];
+        let after = chunks_of_frames(late, 200, sizes);
+        assert!(after[199].1 <= 8 * NARROW.chunk, "{} bytes", after[199].1);
     }
 }
 

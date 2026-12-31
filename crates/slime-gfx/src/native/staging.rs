@@ -15,7 +15,8 @@ pub(crate) struct Place<B> {
 const ALIGNMENT: u64 = 16;
 
 /// How many submissions a chunk stays unused before it is destroyed: many times more than are on their
-/// way at once, so that a program which writes at each frame creates none.
+/// way at once, so that a program which writes at each frame creates none, unless it writes more than
+/// is kept.
 const KEPT: u64 = 64;
 
 /// A buffer that writes fill one after another.
@@ -117,7 +118,8 @@ impl<B: Copy> Staging<B> {
         let (smallest, _) = free
             .filter(|(_, chunk)| chunk.size >= size && (chunk.size == self.shared) == small)
             .min_by_key(|(_, chunk)| chunk.size)?;
-        Some(self.free.swap_remove(smallest))
+        // In order: the last used serves first, and those that a burst left get old.
+        Some(self.free.remove(smallest))
     }
 
     /// Adds a chunk of `size` bytes, made after the submission `last`.
