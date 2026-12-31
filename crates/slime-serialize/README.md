@@ -21,7 +21,7 @@ comments of the levels that it writes again (`crates/slime-editor`,
 
 - `write` and `write_partial`: a value of a registered type, or a part of one, as a document, by
   the engine's own writer: the same value gives the same bytes, with LF line endings, on every
-  platform and with every version of the parser, and what could not be read back is refused.
+  platform, and what could not be read back is refused.
   TOML lacks enum variants, absent values and the largest integers: the module `format` says how
   a document holds every kind of value, and is the home of those conventions.
 - `read`, `read_partial` and `read_file`: the value of a registered type that a document holds,
@@ -82,8 +82,26 @@ The rustdoc holds the contracts: the format, what each function refuses, and the
 
 ## Dependencies
 
-`slime-reflect`, whose descriptions lead both ways; `toml_edit`, its parser only, which brings
-`toml_parser`, `winnow` and `toml_datetime`; `thiserror`, for its error type.
+`slime-reflect`, whose descriptions lead both ways; `thiserror`, for its error type.
+
+## The reader of TOML, and what judges it
+
+`src/toml.rs` reads version 1.1 of TOML whole, but for dates and times, which the engine's values do not hold: it refuses one at its place, whatever it says.
+`tests/toml.rs` holds it to each rule of the format, on documents drawn at random too, at every run.
+
+`reference/`, a workspace apart, holds `toml_edit`, the library whose place it took, which no crate of the engine's sees through it. Its program compares the two on every
+document of the folders that it is given, on 20,000 drawn at random and on copies of them damaged at random: the same keys, values, order and places, and the same texts refused,
+but for what it names, where the engine's reader refuses more. It is the decoder of [`toml-test`](https://github.com/toml-lang/toml-test) too, the format's own suite. From the
+repository's root:
+
+```sh
+cargo build --release --locked --manifest-path crates/slime-serialize/reference/Cargo.toml --target-dir target/slime-serialize-reference
+target/slime-serialize-reference/release/slime-serialize-reference compare .
+nix shell --inputs-from . nixpkgs#toml-test -c crates/slime-serialize/reference/suite.sh target/slime-serialize-reference/release/slime-serialize-reference
+```
+
+`suite.sh` names one by one the 23 valid documents of the suite that hold a date or a time, and are refused for it; the other 191 are read to the right values, and the 467 that
+are not TOML refused (`toml-test` 2.2.0, 2026-12-31).
 
 ## Must not
 

@@ -11,7 +11,7 @@ use slime_reflect::{Path, Problem, ReflectError, Registry, Step, Value};
 use crate::document::{Failure, Reader, Writer};
 use crate::error::{ReadError, ReadProblem};
 use crate::{
-    MAX_DEPTH, MAX_SIZE, MAX_VALUES, MAX_WARNINGS, Mode, References, binary, format, text,
+    MAX_DEPTH, MAX_SIZE, MAX_VALUES, MAX_WARNINGS, Mode, References, binary, format, text, toml,
 };
 
 /// The root's key of the version of the format.
@@ -432,10 +432,10 @@ fn depth(value: &Value) -> usize {
 
 /// What a document was read from, which places its errors.
 enum Source<'a> {
-    /// A text, and the parser's document, which knows where each part lies in it.
+    /// A text, and its tables, which know where each part lies in it.
     Text {
         text: &'a str,
-        parsed: Box<toml_edit::Document<&'a str>>,
+        places: toml::Table<'a>,
         /// The offsets of the text's line breaks, found when the first error is placed, so that
         /// placing many costs the text once.
         breaks: OnceCell<Vec<usize>>,
@@ -500,12 +500,12 @@ impl<'a> Document<'a> {
     /// format or of a type, a type that the registry does not hold under `$versions` in
     /// [`Mode::Strict`].
     pub fn parse(registry: &'a Registry, text: &'a str, mode: Mode) -> Result<Self, ReadError> {
-        let text::Parsed { document, root } = parsed(text)?;
+        let text::Parsed { places, root } = parsed(text)?;
         Self::checked(
             registry,
             Source::Text {
                 text,
-                parsed: Box::new(document),
+                places,
                 breaks: OnceCell::new(),
                 last: Cell::new(None),
             },
@@ -520,8 +520,8 @@ impl<'a> Document<'a> {
     ///
     /// Measured in a release build on the owner's machine, on a document of 543 entities, the zone's
     /// count of nodes, each with a name and a struct of three fields, one in ten with a struct of 26
-    /// fields of every kind: its 53 kB are decoded in 0.7 ms, where its text, 143 kB, is parsed in
-    /// 4.2 ms; reading every value then takes 7 ms more, from either. The first thousand errors and
+    /// fields of every kind: its 53 kB are decoded in 0.7 ms, where its text, 145 kB, is parsed in
+    /// 1.4 ms; reading every value then takes 5 ms more, from either. The first thousand errors and
     /// warnings that the document places are placed along their paths, the strings read once and
     /// each table or array walked through once, its entries kept; those after say no place.
     ///
@@ -970,19 +970,15 @@ impl<'a> Document<'a> {
         match &self.source {
             Source::Text {
                 text,
-                parsed,
+                places,
                 breaks,
                 last,
             } => {
-                let span = text::locate(parsed, &failure.at, at_key);
+                let at = text::locate(places, &failure.at, at_key);
                 let breaks = breaks.get_or_init(|| line_breaks(text));
-                let place = span.map(|span| {
-                    let (offset, line, column) =
-                        position_after(text, breaks, span.start, last.get());
-                    last.set(Some((offset, line, column)));
-                    (line + 1, column)
-                });
-                ReadError::new(place, failure.path, failure.problem)
+                let (offset, line, column) = position_after(text, breaks, at, last.get());
+                last.set(Some((offset, line, column)));
+                ReadError::new(Some((line + 1, column)), failure.path, failure.problem)
             }
             Source::Binary { bytes, locator } => ReadError::at_byte(
                 locator
@@ -1005,9 +1001,9 @@ impl<'a> Document<'a> {
 /// it is parsed, nests deeper than [`MAX_DEPTH`] or is not TOML, at its line and column.
 pub(crate) fn parsed(text: &str) -> Result<text::Parsed<'_>, ReadError> {
     within_limits(text)?;
-    text::parse(text).map_err(|(span, problem)| {
+    text::parse(text).map_err(|(at, problem)| {
         ReadError::new(
-            span.map(|span| position(text, &line_breaks(text), span.start)),
+            Some(position(text, &line_breaks(text), at)),
             Path::default(),
             problem,
         )

@@ -405,7 +405,7 @@ part correct them. The project made some 250 milestones in its first 77 days.
 |---|---|---|
 | First of Stage 7 | [mathematics](../crates/slime-math/README.md), in glam's place: done | 1 |
 | Then, before the rest of Stage 7 | [physics](plan/m7.5a.md), in five steps | 50 to 120 |
-| Beside, when a session is free | KTX2, identifiers and tangents, done in two milestones; [TOML](plan/i1.md) | 4 to 8 |
+| Beside, when a session is free | KTX2, identifiers, tangents and [TOML](../crates/slime-serialize/README.md#the-reader-of-toml-and-what-judges-it): done | 3 |
 | The rest of Stage 7 | the log and its spans of time, gamepads, the output of sound: in uwui's repository, for the owner's other projects too | 8 to 16 |
 | From 2026-12-31, then beside physics | [the GPU backends](plan/n.md), shaders compiled ahead among them | 13 to 18 |
 | Once uwui has JSON | the reading of glTF; serde out of the development channel | 5 to 10 |

@@ -22,10 +22,14 @@ crate is `slime-serialize`; how a type is described, and brought from an older v
   [their new file](save-files.md#not-built-yet) replaces the text.
   ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
   [ADR-0368](../../adr/0368-going-back-saves-in-parts-and-what-an-update-never-breaks.md))
-- **Only `slime-serialize` depends on TOML,** so that a program that writes no file builds no parser. It parses with
-  `toml_edit` and writes with a writer of its own: the same value gives the same bytes on every system, whatever the
-  version of the parser. ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
+- **Only `slime-serialize` reads and writes TOML,** by code of its own: the same value gives the same bytes on every
+  system, and a text is read alike everywhere. It reads version 1.1 of the format whole, but for dates and times, which
+  no value of the engine's holds. [What judges it](../../../crates/slime-serialize/README.md#the-reader-of-toml-and-what-judges-it)
+  runs again before a change of the reader is merged. ([ADR-0080](../../adr/0080-reflection-and-serialization.md),
   [ADR-0086](../../adr/0086-serialization.md))
+- **A table stands where its own header does,** even when another header named it before, as `[a.b]` names `a`; one without
+  a header, where it is first named. TOML gives tables no order, but a scene file's entities have one, and what is cooked
+  from it keeps it.
 - **What TOML lacks,** an enum's variants, an absent value, the largest integers, has one convention, in the rustdoc of
   `slime_serialize::format`. Keys that start with `$` are the format's: no field, variant or alias takes one.
   ([ADR-0086](../../adr/0086-serialization.md))

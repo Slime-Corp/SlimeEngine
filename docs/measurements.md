@@ -7666,3 +7666,27 @@ What it says:
 - **With a third of stools, the large world takes 38 % more than in Jolt on one thread,** settled, 24 to 31 % more on four and six cores, 38 % on eight threads. As its heaps are made, as much on one thread, and 28 to 65 % more on the others.
 - **It is over physics' budget at worst:** 1,244 µs on eight threads for the 663 of 2,000 bodies in motion, 1.9 times it, and 2,017 as the heaps are made, 3 times it. The usual step, 644, is just within.
 - **A copy of the world with its stools takes 30 µs,** where Jolt's takes 460 to 485.
+
+## I1, TOML, Ryzen 7 7800X3D
+
+On 2026-12-31, by the code of before the milestone (`bf83cfcb`), which read TOML with `toml_edit` 0.25, and by the engine's own reader, on the Ryzen 7 7800X3D and its Radeon RX 9070 XT. Other
+programs kept the processor busy throughout, with a load of 14 to 20 for its 16 threads: the instructions, which `perf stat` counted, compare better than the times. What is timed was run in turn, the old
+then the new, and both cooks at once, on two cores each.
+
+| What | Before | After |
+|---|---|---|
+| a document of 543 entities, 145 kB, parsed, median of 20 (range) | 4.2 ms (3.7 to 6.7) | 1.4 ms (1.2 to 2.1) |
+| the same, parsed and every value read, median of 20 (range) | 10.4 ms (8.8 to 14.7) | 6.6 ms (5.9 to 9.4) |
+| the 914 TOML documents of the repository, 1.13 MB, parsed by `toml_edit` alone, then by the reader alone, median of 9 runs, each the best of ten (range) | 23.0 ms (21.8 to 34.2) | 4.8 ms (4.7 to 8.4) |
+| the worst documents tried within the limits: 16,900 dotted keys of 62 parts, 2.2 MB, memory taken | 1,509 MB | 218 MB |
+| … half a million tables with a key, 7.2 MB | 1,020 MB | 240 MB |
+| … a million empty tables whose names hold an escape, 12.5 MB | 597 MB | 412 MB |
+| … tables of 33 keys whose names hold an escape, 12.5 MB, the most now | 784 MB | 435 MB |
+| *Hunna Wood*'s zone cooked from nothing, 172 files, instructions | 3,204.36 billion | 3,204.35 billion |
+| the same, nothing to cook, instructions, median of 5 | 459.1 million | 458.7 million |
+| the examples' assets, 27 files, nothing to cook, instructions, median of 5 | 5.86 million | 5.16 million |
+| `loading.zone`, first frame that draws the meshes whole, median of 20 (range) | 51.7 ms (41.3 to 110.0) | 48.5 ms (42.2 to 122.7) |
+| `loading.zone`, cooked zone opened, median of 20 (range) | 75.2 µs (54.3 to 84.3) | 67.3 µs (54.0 to 89.7) |
+
+The cooked files are the same, byte for byte. A cooked zone holds no TOML, so that its load gains nothing, and the cook reads so little of it that its images hide the gain: what reads faster is a scene
+file, a metadata file or a save. The Steam Deck was not measured.

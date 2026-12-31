@@ -62,7 +62,7 @@ pub enum ReadProblem {
     /// A file that is not text in UTF-8.
     #[error("not UTF-8 text")]
     NotText,
-    /// Text that is not TOML: the parser's message.
+    /// Text that is not TOML: what is wrong, for the person who wrote it.
     #[error("not TOML: {0}")]
     Syntax(String),
     /// Bytes that are not the engine's binary encoding of a document: what is wrong with them.
