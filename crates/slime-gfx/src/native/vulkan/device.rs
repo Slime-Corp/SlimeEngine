@@ -25,8 +25,9 @@ pub(super) const DEPTH_FORMAT: vk::Format = vk::Format::D32_SFLOAT;
 
 /// The device of the engine's own Vulkan, which every object that it makes holds.
 ///
-/// Its locks are never held together, but that of the commands' memory and that of the chunks, taken for
-/// an instant under those of [`Submissions`].
+/// Its locks are held together in two ways alone, each for an instant: the chunks' under those of
+/// [`Submissions`], as a write is filled; and those of [`Submissions`] under the recorders', to see which
+/// have ended.
 pub(crate) struct Device {
     pub(super) raw: ash::Device,
     /// Names objects and groups of commands, where the loader can.
@@ -37,6 +38,8 @@ pub(crate) struct Device {
     pub(super) submissions: Submissions<Vulkan>,
     pub(super) memory: Mutex<Memory<Block>>,
     pub(super) memory_types: MemoryTypes,
+    /// The bytes of the largest buffer that the driver makes.
+    pub(super) largest_buffer: u64,
     /// The memory of each chunk that the writes share.
     pub(super) chunks: Mutex<HashMap<vk::Buffer, Allocation<Block>>>,
     pub(super) recorders: Mutex<Recorders>,
@@ -151,6 +154,7 @@ impl Device {
             submissions: Submissions::new(Sizes::default()),
             memory: Mutex::new(Memory::new(limits)),
             memory_types: MemoryTypes::new(&types),
+            largest_buffer: adapter.limits.max_buffer_size,
             chunks: Mutex::default(),
             recorders: Mutex::new(Recorders::new(adapter.queue_family)),
             descriptors: Mutex::default(),
@@ -310,7 +314,8 @@ impl Device {
     #[expect(unsafe_code, reason = "a call of Vulkan's")]
     fn wait_for_all(&self) {
         // SAFETY: no other thread is in the queue. A lost device returns at once, with an error that says
-        // no more; its work is then over.
+        // no more; its work is then over. One given up may also lack the memory to wait, and still work:
+        // N6 of docs/plan/n.md, which injects the driver's errors, is to say what is then done.
         let _ = unsafe { self.raw.device_wait_idle() };
     }
 

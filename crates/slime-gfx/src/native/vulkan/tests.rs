@@ -9,6 +9,7 @@ use slime_shader_compiler::Shader as Wgsl;
 
 use super::*;
 use crate::backed::Backed;
+use crate::buffer::BufferKind;
 use crate::native::memory::{Limits, Memory};
 use crate::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
@@ -637,6 +638,31 @@ fn drawn_white(gpu: &Gpu, corners: &VertexBuffer, drawn: std::ops::Range<u32>) -
     texels(gpu, &into)
 }
 
+/// A pipeline of `shader` that draws whole pixels by `vs` and `entry_point`, from groups of `layouts`.
+fn reading(
+    gpu: &Gpu,
+    shader: &ShaderModule,
+    entry_point: &str,
+    layouts: &[&BindGroupLayout],
+) -> RenderPipeline {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: entry_point,
+        shader,
+        vertex_entry_point: "vs",
+        vertex_layout: None,
+        fragment: Some(FragmentState {
+            entry_point,
+            target_format: Some(TextureFormat::Rgba8Unorm),
+            blend: None,
+        }),
+        bind_group_layouts: layouts,
+        depth: None,
+        cull: CullMode::None,
+        multisampled: false,
+    })
+    .expect("the pipeline is valid")
+}
+
 /// A group stays set as pipelines change, and one set before any pipeline serves the first: the engine
 /// binds it again where Vulkan lets it go.
 #[test]
@@ -660,24 +686,8 @@ fn groups_stay_set_across_pipelines() {
         @fragment fn fs_sum() -> @location(0) vec4<f32> { return a[0] + b[0]; }
         @fragment fn fs_other() -> @location(0) vec4<f32> { return c[0] + b[0]; }";
     let shader = shader(&gpu, "groups", wgsl);
-    let pipeline = |entry_point, layouts: &[&BindGroupLayout]| {
-        gpu.create_render_pipeline(&RenderPipelineDescriptor {
-            label: entry_point,
-            shader: &shader,
-            vertex_entry_point: "vs",
-            vertex_layout: None,
-            fragment: Some(FragmentState {
-                entry_point,
-                target_format: Some(TextureFormat::Rgba8Unorm),
-                blend: None,
-            }),
-            bind_group_layouts: layouts,
-            depth: None,
-            cull: CullMode::None,
-            multisampled: false,
-        })
-        .expect("the pipeline is valid")
-    };
+    let pipeline =
+        |entry_point, layouts: &[&BindGroupLayout]| reading(&gpu, &shader, entry_point, layouts);
     let sum = pipeline("fs_sum", &[&one, &one]);
     let other = pipeline("fs_other", &[&two, &one]);
     let red = storage(&gpu, "red", &[1.0, 0.0, 0.0, 0.0]);
@@ -715,6 +725,127 @@ fn groups_stay_set_across_pipelines() {
     });
     let (magenta, cyan) = ([255, 0, 255, 0], [0, 255, 255, 0]);
     assert_eq!(texels(&gpu, &into), [magenta, cyan, magenta].concat());
+}
+
+/// A layout without bindings keeps the numbers of the groups after it: what is set there is not the
+/// pipeline's, and stays for the next.
+#[test]
+fn a_group_set_where_a_pipeline_reads_nothing_waits_for_another() {
+    let gpu = own();
+    let ty = BindingType::StorageBuffer { size: 16 };
+    let one = layout(&gpu, "one", ShaderStages::Fragment, ty);
+    let nothing = gpu.create_bind_group_layout("nothing", &[]);
+    let nothing = nothing.expect("it is made");
+    let wgsl = "
+        @group(0) @binding(0) var<storage, read> a: array<vec4<f32>>;
+        @group(1) @binding(0) var<storage, read> b: array<vec4<f32>>;
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+            return vec4(vec2(f32(i & 1u), f32(i >> 1u)) * 4.0 - 1.0, 0.0, 1.0);
+        }
+        @fragment fn fs_sum() -> @location(0) vec4<f32> { return a[0] + b[0]; }
+        @fragment fn fs_second() -> @location(0) vec4<f32> { return b[0]; }";
+    let shader = shader(&gpu, "groups", wgsl);
+    let sum = reading(&gpu, &shader, "fs_sum", &[&one, &one]);
+    let second = reading(&gpu, &shader, "fs_second", &[&nothing, &one]);
+    let [red, green, blue] = [
+        ("red", [1.0, 0.0, 0.0, 0.0]),
+        ("green", [0.0, 1.0, 0.0, 0.0]),
+        ("blue", [0.0, 0.0, 1.0, 0.0]),
+    ]
+    .map(|(label, color)| {
+        let values = storage(&gpu, label, &color);
+        group(&gpu, label, &one, BindingResource::StorageBuffer(&values))
+    });
+
+    let into = target(&gpu, "four pixels", (4, 1), TextureFormat::Rgba8Unorm);
+    let targets = [ColorTarget::cleared(&into, LinearColor::BLACK)];
+    gpu.render(&RenderPassDescriptor::new(&targets), |pass| {
+        pass.set_bind_group(0, &red, &[]);
+        pass.set_bind_group(1, &blue, &[]);
+        for (x, pipeline) in [(0, &sum), (1, &second), (2, &sum)] {
+            pass.set_pipeline(pipeline);
+            pass.set_viewport(x, 0, 1, 1);
+            pass.draw(0..3);
+        }
+        // Set while the pipeline reads nothing there, and drawn by the next.
+        pass.set_pipeline(&second);
+        pass.set_bind_group(0, &green, &[]);
+        pass.set_viewport(1, 0, 1, 1);
+        pass.draw(0..3);
+        pass.set_pipeline(&sum);
+        pass.set_viewport(3, 0, 1, 1);
+        pass.draw(0..3);
+    });
+    let (magenta, blue, cyan) = ([255, 0, 255, 0], [0, 0, 255, 0], [0, 255, 255, 0]);
+    assert_eq!(texels(&gpu, &into), [magenta, blue, magenta, cyan].concat());
+}
+
+/// Each format of a target holds the same bytes both ways, those of integers included.
+#[test]
+fn each_format_is_cleared_as_by_wgpu() {
+    let ways = [by_wgpu(), own()];
+    for format in [
+        TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Bgra8UnormSrgb,
+        TextureFormat::Bgra8Unorm,
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Rgba16Float,
+        TextureFormat::Rg32Uint,
+    ] {
+        let clear = if format.is_integer() {
+            LinearColor::rgb(3.0, 70_000.0, 0.0)
+        } else {
+            LinearColor::rgb(1.0, 0.25, 0.0)
+        };
+        let [by_wgpu, own] = ways.each_ref().map(|gpu| {
+            let into = target(gpu, "cleared", (1, 1), format);
+            let targets = [ColorTarget::cleared(&into, clear)];
+            gpu.render(&RenderPassDescriptor::new(&targets), |_| {});
+            texels(gpu, &into)
+        });
+        assert_eq!(own, by_wgpu, "{format:?}");
+    }
+}
+
+/// An image destroyed is forgotten: its name may come back for another.
+#[test]
+fn images_destroyed_are_no_longer_followed() {
+    let gpu = own();
+    let before = device(&gpu).submissions.followed();
+    for _ in 0..3 {
+        let into = pixel(&gpu);
+        let targets = [ColorTarget::cleared(&into, LinearColor::WHITE)];
+        gpu.render(&RenderPassDescriptor::new(&targets), |_| {});
+    }
+    gpu.wait_idle().expect("the GPU finishes");
+    assert_eq!(device(&gpu).submissions.followed(), before);
+}
+
+/// Many writes are submitted before the program submits anything: their memory would otherwise have no
+/// bound.
+#[test]
+fn many_writes_do_not_wait_for_a_submission() {
+    let gpu = own();
+    let contents = vec![0; 1 << 20];
+    let buffer = gpu
+        .create_storage_buffer("written", contents.len() as u64)
+        .expect("the GPU has memory for it");
+    let before = device(&gpu).submissions.last();
+    for _ in 0..16 {
+        gpu.write_storage_buffer(&buffer, 0, &contents);
+    }
+    assert!(device(&gpu).submissions.last() > before);
+}
+
+/// A chunk rounded up beyond the device's largest buffer is refused, before one of the size that is asked.
+#[test]
+fn no_buffer_is_larger_than_the_device_makes() {
+    let gpu = own();
+    let device = device(&gpu);
+    let kind = BufferKind::Storage;
+    let made = device.create_buffer("too large", device.largest_buffer + 1, kind);
+    assert!(matches!(made, Err(crate::native::Failure::OutOfMemory)));
+    gpu.check().expect("a creation refused loses nothing");
 }
 
 /// What a pass uses may be dropped as soon as the pass has it.

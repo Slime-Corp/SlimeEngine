@@ -292,7 +292,10 @@ fn limits(offered: &Offered<'_>) -> wgpu::Limits {
         max_storage_buffer_binding_size: bound(core.max_storage_buffer_range),
         max_buffer_size: largest_buffer,
         max_vertex_attributes: core.max_vertex_input_attributes,
-        max_vertex_buffer_array_stride: core.max_vertex_input_binding_stride,
+        // An attribute, which is within its vertex, then begins no further than the driver takes.
+        max_vertex_buffer_array_stride: core
+            .max_vertex_input_binding_stride
+            .min(core.max_vertex_input_attribute_offset.saturating_add(1)),
         min_uniform_buffer_offset_alignment: alignment(core.min_uniform_buffer_offset_alignment),
         min_storage_buffer_offset_alignment: alignment(core.min_storage_buffer_offset_alignment),
         // One is taken by the position.
@@ -420,7 +423,8 @@ mod tests {
             max_uniform_buffer_range: u32::MAX,
             max_storage_buffer_range: u32::MAX,
             max_vertex_input_attributes: 32,
-            max_vertex_input_binding_stride: 2048,
+            max_vertex_input_binding_stride: 4096,
+            max_vertex_input_attribute_offset: 2047,
             max_vertex_output_components: 128,
             max_fragment_input_components: 128,
             min_uniform_buffer_offset_alignment: 64,
@@ -448,6 +452,7 @@ mod tests {
         assert_eq!(limits.max_texture_dimension_2d, 16_384);
         assert_eq!(limits.min_uniform_buffer_offset_alignment, 64);
         assert_eq!(limits.max_bind_groups, 8);
+        assert_eq!(limits.max_vertex_buffer_array_stride, 2048);
         assert_eq!(limits.max_inter_stage_shader_variables, 31);
         assert_eq!(limits.max_dynamic_uniform_buffers_per_pipeline_layout, 15);
     }

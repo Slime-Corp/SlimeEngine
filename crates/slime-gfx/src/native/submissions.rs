@@ -328,6 +328,18 @@ impl<H: Handles> Submissions<H> {
         order.release()
     }
 
+    /// How many images are followed.
+    #[cfg(all(test, not(windows)))]
+    pub(crate) fn followed(&self) -> usize {
+        self.order().states.followed()
+    }
+
+    /// The last number taken.
+    #[cfg(all(test, not(windows)))]
+    pub(crate) fn last(&self) -> Number {
+        self.order().last
+    }
+
     /// The chunks that no write uses, to destroy when memory lacks, once [`collect`](Self::collect) has
     /// been called: they would make the next writes faster.
     pub(crate) fn take_free_chunks(&self) -> Vec<H::Buffer> {

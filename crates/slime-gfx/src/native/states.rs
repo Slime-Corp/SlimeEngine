@@ -130,6 +130,11 @@ impl<I: Copy + Debug + Eq + Hash> States<I> {
         self.0.remove(&image);
     }
 
+    #[cfg(all(test, not(windows)))]
+    pub(crate) fn followed(&self) -> usize {
+        self.0.len()
+    }
+
     /// Takes the image of `used` to that use, and gives the barrier that it needs.
     ///
     /// # Panics

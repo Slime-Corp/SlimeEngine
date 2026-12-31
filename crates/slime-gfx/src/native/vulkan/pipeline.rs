@@ -55,6 +55,8 @@ pub(crate) struct Pipeline {
     pub(super) layout: vk::PipelineLayout,
     /// The layouts of the groups that it reads, by their numbers, then nulls.
     pub(super) set_layouts: [vk::DescriptorSetLayout; MOST_GROUPS],
+    /// Whether each of those has bindings: a group is bound there alone.
+    pub(super) reads: [bool; MOST_GROUPS],
     _held: Held,
     /// Alive, so that no other layout takes the name of one, by which a pass tells them apart.
     _layouts: Vec<Arc<GroupLayout>>,
@@ -105,8 +107,10 @@ impl Device {
             .map(|layout| Arc::clone(layout.layout.own()))
             .collect();
         let mut set_layouts = [vk::DescriptorSetLayout::null(); MOST_GROUPS];
-        for (place, layout) in set_layouts.iter_mut().zip(&layouts) {
-            *place = layout.raw;
+        let mut reads = [false; MOST_GROUPS];
+        for (index, layout) in layouts.iter().enumerate() {
+            set_layouts[index] = layout.raw;
+            reads[index] = !layout.is_empty();
         }
         let info =
             vk::PipelineLayoutCreateInfo::default().set_layouts(&set_layouts[..layouts.len()]);
@@ -150,6 +154,7 @@ impl Device {
             raw,
             layout,
             set_layouts,
+            reads,
             _held: Held::new(
                 self,
                 Object::Pipeline(raw, layout),

@@ -46,9 +46,9 @@ pub(super) enum Purpose {
     Read,
 }
 
-/// The kinds of memory of a device, as its driver numbers them.
+/// The kinds of memory of a device, as its driver numbers them, with the bytes that there are of each.
 #[derive(Clone, Debug)]
-pub(super) struct MemoryTypes(Vec<vk::MemoryPropertyFlags>);
+pub(super) struct MemoryTypes(Vec<(vk::MemoryPropertyFlags, u64)>);
 
 /// Memory that the processor sees, coherent: what one side writes, the other sees without a call.
 const SEEN: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
@@ -59,7 +59,13 @@ const SEEN: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
 impl MemoryTypes {
     pub(super) fn new(properties: &vk::PhysicalDeviceMemoryProperties) -> Self {
         let types = properties.memory_types_as_slice().iter();
-        Self(types.map(|memory| memory.property_flags).collect())
+        let size =
+            |memory: &vk::MemoryType| properties.memory_heaps[memory.heap_index as usize].size;
+        Self(
+            types
+                .map(|memory| (memory.property_flags, size(memory)))
+                .collect(),
+        )
     }
 
     /// The kind for `wanted`, among those that `allowed` has the bits of: what `wanted` asks for, then as
@@ -86,17 +92,22 @@ impl MemoryTypes {
         let score = |flags: Flags| {
             u32::from(flags.contains(preferred)) * 2 + u32::from(!flags.intersects(avoided))
         };
-        let usable = self.0.iter().enumerate().filter(|&(index, flags)| {
+        let usable = self.0.iter().enumerate().filter(|&(index, (flags, _))| {
             allowed & (1 << index) != 0 && flags.contains(needed) && !flags.intersects(special)
         });
         // The first of the best: `max_by_key` alone would give the last.
-        let (index, _) = usable.rev().max_by_key(|&(_, &flags)| score(flags))?;
+        let (index, _) = usable.rev().max_by_key(|&(_, &(flags, _))| score(flags))?;
         u32::try_from(index).ok()
     }
 
     /// Whether the processor sees the memory of the kind `index`.
     fn are_seen(&self, index: u32) -> bool {
-        self.0[index as usize].contains(SEEN)
+        self.0[index as usize].0.contains(SEEN)
+    }
+
+    /// The bytes that the device has of the kind `index`.
+    fn size(&self, index: u32) -> u64 {
+        self.0[index as usize].1
     }
 }
 
@@ -160,8 +171,13 @@ impl Device {
         usage: vk::BufferUsageFlags,
         purpose: Purpose,
     ) -> Result<(vk::Buffer, Allocation<Block>), Failure> {
+        if size > self.largest_buffer {
+            // What the public functions let pass is smaller; a chunk rounded up may not be, and is then
+            // asked for again as it is.
+            return Err(Failure::OutOfMemory);
+        }
         let info = vk::BufferCreateInfo::default().size(size).usage(usage);
-        // SAFETY: the caller asks for no more than the device's largest buffer, and not for nothing.
+        // SAFETY: the size is within the device's largest, and not 0, as the caller checked.
         let buffer = unsafe { self.raw.create_buffer(&info, None) }
             .map_err(|error| self.refused("creating a buffer", error))?;
         self.name(buffer, label);
@@ -257,6 +273,7 @@ impl Device {
             raw,
             view,
             depth,
+            integers: color.is_some_and(TextureFormat::is_integer),
             width,
             height,
         };
@@ -340,6 +357,9 @@ impl Device {
         memory_type: u32,
         wanted: &Wanted,
     ) -> Result<Block, vk::Result> {
+        if size > self.memory_types.size(memory_type) {
+            return Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY);
+        }
         let mut dedicated = vk::MemoryDedicatedAllocateInfo::default();
         let mut info = vk::MemoryAllocateInfo::default()
             .allocation_size(size)
@@ -348,7 +368,8 @@ impl Device {
             dedicated = dedicated.image(image);
             info = info.push_next(&mut dedicated);
         }
-        // SAFETY: the size is within the device's limits, which `Memory` keeps, and is that of the image
+        // SAFETY: the size is within the device's largest block, which `Memory` keeps, as it does the count
+        // of blocks, and within all that there is of that kind, seen above; it is that of the image
         // when the block is for it alone; the kind is one of the device's.
         let memory = unsafe { self.raw.allocate_memory(&info, None) }?;
         // Whatever the first buffer is for: where all memory is of one kind, as on many computers without a
@@ -549,14 +570,18 @@ mod tests {
     /// As RADV gives them on a card whose memory the processor sees whole, its special ones last.
     #[test]
     fn each_use_gets_its_kind_of_memory_on_a_card() {
-        let types = MemoryTypes(vec![
-            Flags::DEVICE_LOCAL,
-            SEEN,
-            Flags::DEVICE_LOCAL | SEEN,
-            SEEN | Flags::HOST_CACHED,
-            Flags::DEVICE_LOCAL | Flags::DEVICE_COHERENT_AMD,
-            SEEN | Flags::DEVICE_COHERENT_AMD,
-        ]);
+        let types = MemoryTypes(
+            [
+                Flags::DEVICE_LOCAL,
+                SEEN,
+                Flags::DEVICE_LOCAL | SEEN,
+                SEEN | Flags::HOST_CACHED,
+                Flags::DEVICE_LOCAL | Flags::DEVICE_COHERENT_AMD,
+                SEEN | Flags::DEVICE_COHERENT_AMD,
+            ]
+            .map(|flags| (flags, 1 << 30))
+            .to_vec(),
+        );
         assert_eq!(types.find(u32::MAX, Purpose::Gpu), Some(0));
         assert_eq!(types.find(u32::MAX, Purpose::Written), Some(1));
         assert_eq!(types.find(u32::MAX, Purpose::Read), Some(3));
@@ -573,7 +598,10 @@ mod tests {
     /// As lavapipe gives it, and near what integrated cards do.
     #[test]
     fn one_kind_of_memory_does_for_all() {
-        let types = MemoryTypes(vec![Flags::DEVICE_LOCAL | SEEN | Flags::HOST_CACHED]);
+        let types = MemoryTypes(vec![(
+            Flags::DEVICE_LOCAL | SEEN | Flags::HOST_CACHED,
+            1 << 30,
+        )]);
         for wanted in [Purpose::Gpu, Purpose::Written, Purpose::Read] {
             assert_eq!(types.find(1, wanted), Some(0), "{wanted:?}");
         }

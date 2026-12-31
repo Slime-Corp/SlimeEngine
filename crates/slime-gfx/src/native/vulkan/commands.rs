@@ -106,12 +106,13 @@ impl Device {
     /// [`Lost`] if the device is, or if none can be made, which gives it up: nothing can be submitted.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
     pub(super) fn recorder(&self) -> Result<Recorder, Lost> {
-        if self.is_lost() {
-            // A recorder whose commands the driver refused may be anything until the device goes.
-            return Err(Lost);
-        }
         let (used, over, queue_family) = {
             let mut recorders = lock(&self.recorders);
+            // Under the lock: a submission that fails loses the device, then gives its recorder back, though
+            // the GPU may still run it.
+            if self.is_lost() {
+                return Err(Lost);
+            }
             let has_ended = |&mut (number, _): &mut (Number, Recorder)| {
                 self.submissions.has_ended(number) == Ok(true)
             };
@@ -135,8 +136,9 @@ impl Device {
                 .reset_command_pool(recorder.pool, vk::CommandPoolResetFlags::empty())
         };
         if let Err(error) = reset {
+            let lost = self.lost_by("recording commands", error);
             lock(&self.recorders).free.push(recorder);
-            return Err(self.lost_by("recording commands", error));
+            return Err(lost);
         }
         Ok(recorder)
     }
@@ -205,10 +207,18 @@ impl Device {
         };
         let colors: Vec<_> = (drawn.color.iter())
             .map(|&(image, clear)| {
-                let color = |float32| vk::ClearValue {
-                    color: vk::ClearColorValue { float32 },
+                let color = |float32: [f32; 4]| {
+                    if image.integers {
+                        let uint32 = float32.map(|value| value as u32);
+                        vk::ClearColorValue { uint32 }
+                    } else {
+                        vk::ClearColorValue { float32 }
+                    }
                 };
-                attachment(image, clear.map(color))
+                let value = clear.map(|clear| vk::ClearValue {
+                    color: color(clear),
+                });
+                attachment(image, value)
             })
             .collect();
         let depth = drawn.depth.map(|(image, clear)| {
@@ -234,8 +244,7 @@ impl Device {
 /// What a pass draws into, and what it clears each to: what it held is kept otherwise.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Drawn {
-    /// The red, the green, the blue and the alpha, as the format of the image holds them. The zeros of an
-    /// image of integers are the same bits.
+    /// The red, the green, the blue and the alpha, made integers for an image of integers.
     pub(crate) color: Option<(Image, Option<[f32; 4]>)>,
     /// Cleared to the farthest.
     pub(crate) depth: Option<(Image, bool)>,
@@ -349,6 +358,7 @@ impl<'a> Commands<'a> {
             into,
             timed,
             layouts: Default::default(),
+            reads: Default::default(),
             layout: vk::PipelineLayout::null(),
             bound: Default::default(),
         };
@@ -391,6 +401,8 @@ pub(crate) struct Pass<'a> {
     timed: Option<Pair>,
     /// The layouts of the groups that the last pipeline set reads, and what holds them together.
     layouts: [vk::DescriptorSetLayout; MOST_GROUPS],
+    /// Whether each of those has bindings.
+    reads: [bool; MOST_GROUPS],
     layout: vk::PipelineLayout,
     /// The groups set, which are bound at the next draw: how Vulkan binds one depends on the pipeline.
     bound: [Bound; MOST_GROUPS],
@@ -416,6 +428,7 @@ impl Pass<'_> {
             bound.waits = true;
         }
         self.layouts = pipeline.set_layouts;
+        self.reads = pipeline.reads;
         self.layout = pipeline.layout;
     }
 
@@ -511,11 +524,11 @@ impl Pass<'_> {
 
     /// Binds the groups set since the last draw, or let go by the last pipeline, that this one reads.
     fn bind_groups(&mut self) {
-        let layouts = self.layouts.iter().enumerate();
-        for ((index, layout), bound) in layouts.zip(&mut self.bound) {
-            if *layout == vk::DescriptorSetLayout::null() {
-                // The pipeline reads no more: what is set there waits for another.
-                break;
+        for (index, (bound, read)) in self.bound.iter_mut().zip(self.reads).enumerate() {
+            if !read {
+                // What is set there waits for another pipeline: it is of no layout of this one's, which may
+                // have one without bindings to keep the numbers of those after.
+                continue;
             }
             let Some(group) = bound.group.filter(|_| bound.waits) else {
                 continue;

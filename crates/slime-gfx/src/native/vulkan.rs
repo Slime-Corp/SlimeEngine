@@ -53,6 +53,8 @@ pub(crate) struct Image {
     view: vk::ImageView,
     /// Whether it holds depths, or colors.
     depth: bool,
+    /// Whether its colors are integers.
+    integers: bool,
     width: u32,
     height: u32,
 }

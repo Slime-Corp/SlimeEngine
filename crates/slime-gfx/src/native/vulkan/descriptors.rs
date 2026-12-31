@@ -25,6 +25,12 @@ pub(crate) struct GroupLayout {
     _held: Held,
 }
 
+impl GroupLayout {
+    pub(super) fn is_empty(&self) -> bool {
+        self.kinds.is_empty()
+    }
+}
+
 /// A group.
 #[derive(Debug)]
 pub(crate) struct Group {
@@ -209,7 +215,7 @@ impl Device {
 }
 
 impl Descriptors {
-    #[cfg(test)]
+    #[cfg(all(test, not(windows)))]
     pub(super) fn pools(&self) -> usize {
         self.pools.len()
     }
