@@ -215,6 +215,9 @@ names again first, since one of them may have settled it. Once answered, it goes
   The sun's shadows alone were drawn so on a graphics card: textures, samplers, blending, several samples and windows never were, and no device was lost there.
   Nor does it show a window's semaphore used again too soon: it finishes each image before it shows it, so that it is never behind.
   Followed at [N10](plan/n.md#the-steps), which judges on cards.
+- **Memory may leak at each loss of the device, on the engine's own Vulkan.** On 2026-12-31, `a_thousand_losses_leave_nothing` failed once in CI, on a change that touches nothing of the drawing:
+  the last 800 losses added 4.3 MiB, for a limit of 4. Two other runs of that day, one of them of `main`, added 2.4 MiB. It climbs from one count to the next, about 3 to 5 KiB for each loss, where memory that settles would
+  stop. Whether the engine, uwui's renderer or lavapipe keeps it is not known: ten thousand losses, then a profile of the heap, would say. The limit stays.
 - **The shaders compiled ahead for Direct3D 12 were never drawn with** ([their rules](rules/engine/shaders.md)): DXC alone judged the DXIL.
   Followed at [N11](plan/n.md#the-steps).
 - **On wgpu, nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional. The engine's own Vulkan asks for it as the device opens.
