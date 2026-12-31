@@ -9,6 +9,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+bevy_mikktspace = "1.0.0"
 blake3 = { version = "1.8.7", features = ["pure"] }
 ktx2 = "0.5.0"
 slime-assets = { path = "../../slime-assets" }

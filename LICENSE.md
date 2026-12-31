@@ -26,7 +26,8 @@ What this notice does not cover:
   `v0.6.0`, and the commits before 2026-11-05, under the Mozilla Public License 2.0. The history of
   the repository holds those terms.
 - **The work of others** keeps its own licence: the dependencies, listed in
-  [`docs/dependencies.md`](docs/dependencies.md); the fonts and icons, beside their files; the
+  [`docs/dependencies.md`](docs/dependencies.md); the method of MikkTSpace, whose notice
+  `crates/slime-cook/src/tangents.rs` holds; the fonts and icons, beside their files; the
   games' assets, in [`games/hunnawood/assets/sources.tsv`](games/hunnawood/assets/sources.tsv) and
   [`games/open-world/assets/sources.tsv`](games/open-world/assets/sources.tsv).
 - **The engine's logo** has terms of its own: [`docs/logo/README.md`](docs/logo/README.md).

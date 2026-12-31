@@ -16,9 +16,12 @@ user-interface library. The type is `slime_color::LinearColor`.
   opacity, and checks its own range: a colour that clears a target of floats may be negative, a sky's must fit in 16-bit
   floats. ([ADR-0045](../../adr/0045-one-linear-color-type.md))
 - **`slime-color` depends on no crate,** and lies below every crate that holds a colour, so that a world holds colours without
-  the GPU layer. It holds the type and sRGB's curve; its licence is MIT OR Apache-2.0. Neither `slime-render` nor `slime-app`
+  the GPU layer; its tests alone name `slime-math`. It holds the type and sRGB's curve; its licence is MIT OR Apache-2.0. Neither `slime-render` nor `slime-app`
   gives the type again: a game names `slime-color` itself.
   ([ADR-0084](../../adr/0084-what-the-world-draws.md))
+- **sRGB's curve is two tables of constants,** the linear value of each byte and where each byte begins, so that a cooked texture and one made in code
+  have the same bits on every system. Refused: `powf`, which each system may round its own way; and `slime-math`'s `pow` called from there, a dependency, under the
+  engine's licence, for a crate that has none and is free to all. Checked by the crate's tests, which compute the tables again with that `pow`.
 - **uwui has [a colour of its own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/colour.md),** and `slime-color` stays in the engine, so that the crates that hold and
   read levels and saves depend on nothing of uwui's. sRGB's curve is written on both sides.
   ([ADR-0296](../../adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md),
