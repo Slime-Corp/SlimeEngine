@@ -719,6 +719,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **`render.canvas` and `ui.draw.menu` measure what the interface adds only where the device gives timestamps** ([ADR-0245](adr/0245-the-interfaces-gpu-budget-counts-what-it-adds-to-the-frame.md)).
   Elsewhere, they give nothing but its passes' count, where ADR-0245 takes the difference on the wall time of a loop that the GPU bounds.
   Their frames with and without the interface alternate in blocks of three, the times of a block's second frame kept, rather than frame by frame as ADR-0245 writes: a frame's times come back at the next frame, so that a block reports a frame of its own kind.
+- **The video memory that uwui takes on the engine's own Vulkan is outside the engine's budget.**
+  uwui's renderer allocates by itself on the device that it is lent: `SLIME_GPU_MEMORY_BUDGET` refuses it nothing, and `Gpu`'s count leaves it out. It is small, 16 MiB of glyphs at most for each painter and what a frame's items take.
+  A program that fills the budget to the brim would meet the driver's refusal instead, which the painter answers as any lack of memory. uwui takes no allocator of its host's yet: a need to put to it.
 - **The engine draws uwui through wgpu, whose error scopes it reads at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
   On every backend that the engine builds, Vulkan, Direct3D 12 and Metal, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
   uwui itself, which calls the browser's WebGPU by `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.

@@ -16,8 +16,8 @@ repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/eng
   nothing uses it yet.
 - **Data, without a screen:** `slime-reflect` describes types at run time, by the macros of `slime-reflect-derive`; `slime-serialize` writes and reads their values;
   `slime-assets` reads cooked data by ID; `slime-world` keeps a game's entities, components and hierarchy.
-- **uwui, of which the engine uses:** `uwui` (elements, layout, styles, text), `uwui-render` (the canvas's shader and its parts, which
-  `slime-app` draws with on the engine's device), `uwui-accesskit` (screen readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents),
+- **uwui, of which the engine uses:** `uwui` (elements, layout, styles, text), `uwui-render` (its Vulkan renderer, which
+  `slime-gfx` lends the engine's own device to, and the canvas's shader and parts, with which `slime-app` draws on wgpu's), `uwui-accesskit` (screen readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents),
   `uwui-kdl` (documents) and `uwui-types` (colour, and the input and the times that a host gives). The engine is a host of uwui's; uwui's own
   host for the desktop, and the layer below it, it does not build.
 - **Drawing:** `slime-shader`, a [shader compiled ahead](rules/engine/shaders.md) and its file; `slime-gfx`, the only engine crate that uses wgpu; `slime-render`, the renderer, on its types; `slime-world-render`, the
