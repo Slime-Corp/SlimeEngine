@@ -14,6 +14,7 @@ workspace = true
 bevy_mikktspace.workspace = true
 blake3.workspace = true
 block_compression.workspace = true
+getrandom.workspace = true
 gltf.workspace = true
 png.workspace = true
 slime-assets.workspace = true
@@ -31,5 +32,4 @@ slime-world.workspace = true
 thiserror.workspace = true
 # The interface's themes are cooked as their text, checked by uwui's reader of KDL (ADR-0241).
 uwui-kdl.workspace = true
-uuid.workspace = true
 zune-jpeg.workspace = true

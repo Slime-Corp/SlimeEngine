@@ -1,0 +1,16 @@
+# The engine's own small parts beside the libraries whose place they took: a workspace apart, with a lockfile of its own, so that no crate of
+# the engine's sees them through it (docs/rules/engine/independence.md#the-proof).
+[workspace]
+
+[package]
+name = "slime-cook-reference"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+blake3 = { version = "1.8.7", features = ["pure"] }
+ktx2 = "0.5.0"
+slime-assets = { path = "../../slime-assets" }
+slime-cook = { path = ".." }
+uuid = { version = "1.30.0", features = ["v8"] }
