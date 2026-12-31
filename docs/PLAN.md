@@ -24,7 +24,7 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
-M6c.Q4, fuzzing and crash reports: [the readers of files are fuzzed](rules/engine/fuzzing.md) since 2026-12-31. What is left is cut in two (owner, that day): [M6c.Q4b](plan/m6c.q4b.md), the editor's journal, is taken on the branch `m6c.q4b-journal`; [M6c.Q4c](plan/m6c.q4c.md), crash reports and the hours of use, follows it.
+M6c.Q4, fuzzing and crash reports: [the readers of files are fuzzed](rules/engine/fuzzing.md) since 2026-12-31, and [the editor's journal loses no work](rules/engine/editor-journal.md) since that day. What is left, [M6c.Q4c](plan/m6c.q4c.md), crash reports and the hours of use, is taken on the branch `m6c.q4c-crash-reports`; it first asks the owner how to catch the crashes that are not panics.
 
 I1, the engine's own small parts, is done since 2026-12-31, in three milestones: [the engine writes KTX2 files, makes the identifiers of assets, computes tangents and reads TOML](rules/engine/independence.md). What comes after it is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 
@@ -55,7 +55,7 @@ Beside any of these, each when a session is free and the owner starts it:
 
 - [G1](plan/g1.md), the GPU measured by the owner's machine while it rests: before the large work on the image.
 - Levels: [M6c.6a2b](plan/m6c.6a2b.md), some of a level's files; [M6c.6a3](plan/m6c.6a3.md), what the editor does not know; [M6c.M](plan/m6c.m.md), the merge tool.
-- [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search; [M6c.Q4c](plan/m6c.q4c.md), crash reports.
+- [T1](plan/t1.md), the tools ready for agents that write scripts; [M6c.Q3](plan/m6c.q3.md), the hierarchy's search.
 
 ## What waits for uwui
 

@@ -118,6 +118,8 @@ scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the ren
 UWUI_DESCRIBE=write cargo test -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
 cargo test --release -p slime-editor --lib proposals_timed -- --ignored --nocapture  # measure what an agent's proposal costs the editor's thread (ADR-0377)
+cargo test --release -p slime-editor --test files what_a_journal_costs -- --ignored --nocapture  # measure what the editor's journal costs a step, and what a long one costs as its level opens; TMPDIR=<directory> says which disk
+SLIME_KILL_SEED=<number> cargo test -p slime-editor --lib killed  # kill the editor at other random moments than CI's; a failure prints its seed
 cargo test --release -p slime-editor --lib journal_pages_timed -- --ignored --nocapture  # measure a page of the editor's journal on the editor's thread, on Linux (ADR-0265)
 cargo test --release -p slime-mcp --test answer -- <cooked examples>  # time the engine's answer through its MCP server, and a step or a press to a waiting tool's answer, the editor's window in a headless Yuna with lavapipe (ADR-0269, ADR-0310, ADR-0316)
 cargo test --release -p slime-mcp --test answer -- --at-once  # time what the MCP server and the channel add, on a program that answers at once; SLIME_MCP_SERVER=<another build> times that server instead (ADR-0274)

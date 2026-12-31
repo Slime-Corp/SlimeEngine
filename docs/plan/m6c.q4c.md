@@ -1,6 +1,6 @@
 # M6c.Q4c — Crash reports and the hours of use
 
-After [M6c.Q4b](m6c.q4b.md) (owner, 2026-12-31). It draws no new panel.
+What is left of M6c.Q4 (owner, 2026-12-31), after the fuzzing of the readers and [the editor's journal](../rules/engine/editor-journal.md). It draws no new panel.
 
 - **Goal.** A crash leaves a report that the user can attach to an issue.
 - **Crates.** The programs' start; `slime-app`'s diagnostics.
