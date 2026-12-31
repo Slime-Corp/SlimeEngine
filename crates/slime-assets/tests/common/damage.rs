@@ -1,9 +1,14 @@
 //! Damaged copies of a valid file, which the tests of the engine's readers give them
 //! (`docs/adr/0096-the-files-the-engine-reads.md`): the file cut at every byte, each of its bytes
 //! changed, and copies of it mutated at random, from a fixed seed, so that a failure comes back at
-//! each run. Shared by the tests of every crate that reads files, which include it with `#[path]`.
+//! each run; and the inputs that broke a reader when `scripts/fuzz.sh` tried it, kept in
+//! `fuzz/seeds/`. Shared by the tests of every crate that reads files, which include it with
+//! `#[path]`.
 
+use std::fs;
+use std::io::Write as _;
 use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// How many copies of a file are mutated at random.
@@ -13,9 +18,32 @@ const MUTATED: usize = 2000;
 /// is linear in its file's size takes far less, for the small files that tests damage.
 const BUDGET: Duration = Duration::from_secs(20);
 
+/// Gives `read`, the reader that the fuzz target `target` tries, each of the valid `files`, which it
+/// accepts, then every damaged copy of them, then the inputs of `fuzz/seeds/<target>`, each of which
+/// broke it once. `read` tells whether it accepted what it was given.
+pub fn try_reader(target: &str, files: &[Vec<u8>], read: impl Fn(&[u8]) -> bool) {
+    assert!(!files.is_empty(), "{target}: a reader is tried on a file");
+    for (index, file) in files.iter().enumerate() {
+        assert!(read(file), "{target}: the valid file {index} is refused");
+        damage(file, &read);
+    }
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fuzz/seeds")
+        .join(target);
+    // A reader that nothing broke has no directory.
+    for input in fs::read_dir(kept).into_iter().flatten() {
+        let input = input.expect("the inputs kept are listed").path();
+        // Named first, as an input that exhausts the stack or the memory ends the test at once; not by
+        // `println!`, whose text the test's harness would hold back, and lose then.
+        let _ = writeln!(std::io::stderr(), "{target}: {}", input.display());
+        let bytes = fs::read(&input).expect("an input kept is read");
+        read(&bytes);
+    }
+}
+
 /// Gives `read` each damaged copy of `file`; panics, naming the copy, if `read` panics on one, and
 /// if the reads take longer than their budget. `read` refuses a copy or reads it, as it can.
-pub fn damage<T>(file: &[u8], mut read: impl FnMut(&[u8]) -> T) {
+fn damage<T>(file: &[u8], mut read: impl FnMut(&[u8]) -> T) {
     let start = Instant::now();
     let mut check = |copy: &[u8], what: &dyn Fn() -> String| {
         if panic::catch_unwind(AssertUnwindSafe(|| drop(read(copy)))).is_err() {

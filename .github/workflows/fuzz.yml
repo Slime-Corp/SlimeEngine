@@ -1,0 +1,73 @@
+# Runs the fuzz targets of the engine's readers of files (fuzz/, docs/rules/engine/fuzzing.md),
+# each in a job of its own, for eight minutes, or five: with the build, within the owner's limit of 20.
+# It blocks no merge: what it finds is no fault of the change just pushed. Actions are pinned to commit
+# SHAs, their release in a comment.
+name: Fuzz
+
+on:
+  # Every Tuesday and Friday at 03:41 UTC, apart from the other weekly runs, off the hour, when GitHub
+  # delays scheduled runs. Twice a week, since GitHub drops a cache that nothing read for seven days: the
+  # inputs found by a run would often be gone a week later.
+  schedule:
+    - cron: "41 3 * * 2,5"
+  workflow_dispatch:
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The targets, as fuzz/targets/ holds them: one added runs without a change here.
+  targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: targets
+        run: |
+          targets=$(cd fuzz/targets && ls -- *.rs | jq -R -s -c 'split("\n") | map(select(. != "") | rtrimstr(".rs"))')
+          echo "targets=$targets" | tee -a "$GITHUB_OUTPUT"
+
+  fuzz:
+    needs: targets
+    strategy:
+      # One target that finds a fault stops no other.
+      fail-fast: false
+      # Room left for the other workflows: GitHub runs 20 jobs at once for the whole organisation.
+      max-parallel: 8
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.targets) }}
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      # What the runs before found, from which this one goes on. A cache is never written over: each run
+      # writes its own, and reads the last.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/target/corpus/${{ matrix.target }}
+          key: fuzz-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-${{ matrix.target }}-
+      # Five minutes for the two targets that build the editor (fuzz/Cargo.toml), which takes eight.
+      - run: nix develop --no-update-lock-file .#fuzz --command scripts/fuzz.sh ${{ contains(fromJSON('["journal", "save_record"]'), matrix.target) && 300 || 480 }} ${{ matrix.target }}
+      # After a fault too, which the next run then meets at once until it is mended.
+      - if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/target/corpus/${{ matrix.target }}
+          key: fuzz-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # The input that broke the reader.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 30

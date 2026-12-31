@@ -38,10 +38,11 @@ back. It concerns every crate that reads a file from outside the program, and wh
   time, linear in that size. A limit on the file's size or on its count of entities is not enough: a small file can ask for
   gigabytes. One reader still takes more time than that ([known debt](../../debt.md)).
   ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
-- **It comes with its tests of damaged input,** through the helper that the engine's crates share,
+- **It comes with its tests of damaged input,** in its crate's `tests/damaged.rs`, through the helper that the engine's crates share,
   `crates/slime-assets/tests/common/damage.rs`: a valid file cut at every byte, each byte changed, copies changed at random
   from a fixed seed. No read may panic or take too long.
   ([ADR-0102](../../adr/0102-a-damaged-file-gives-an-error.md))
+- **It is [fuzzed](fuzzing.md),** by a target of its own.
 - **Its rustdoc says** what it bounds and what it refuses. ([ADR-0096](../../adr/0096-the-files-the-engine-reads.md))
 
 ## The rank of a defect
@@ -82,14 +83,6 @@ back. It concerns every crate that reads a file from outside the program, and wh
 
 ## Not built yet
 
-- **The readers are fuzzed,** at [M6c.Q4](../../plan/m6c.q4.md): a program feeds each one
-  changed files, and changes again those that reach new code. A package `fuzz/`, outside the workspace, holds a
-  target for each reader of files from outside, on `cargo-fuzz`. Its nightly toolchain, pinned to a date, serves nothing
-  else, in a development shell of its own. CI's weekly run gives each target a few minutes, within a job's 20.
-  ([ADR-0176](../../adr/0176-fuzzing-and-crash-reports.md))
-- **An input that crashes a reader** is then kept in the repository, made as small as it can be, and `cargo test` replays it
-  on the stable toolchain. The other inputs that the fuzzer keeps stay in CI's cache, and the tests of damaged input stay.
-  ([ADR-0176](../../adr/0176-fuzzing-and-crash-reports.md))
 - **What comes from others:** at Stage 8, what players make in a game and send to each other is data alone, never code, read
   as a file that may be hostile; a mod's code runs only in a sandbox. At Stage 10b, these rules extend to the network.
   ([ADR-0352](../../adr/0352-the-needs-that-no-stage-served-found-by-the-minutes-of-play.md),
@@ -101,6 +94,7 @@ back. It concerns every crate that reads a file from outside the program, and wh
 
 ## See also
 
+- [Fuzzing](fuzzing.md): what tries the readers far from a valid file
 - [A save's file, and what an update keeps](save-files.md): when a save is refused and set aside
 - [Documents: text, binary, versions, bounds](serialization.md) and [Scenes](scenes.md): their limits
 - [The asset pipeline](cooking.md): what the cooker and the cooked data's readers check

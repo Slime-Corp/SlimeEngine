@@ -42,6 +42,8 @@ allow = [
 ]
 confidence-threshold = 0.8
 unused-allowed-license = "allow"
+# LLVM's libFuzzer, in the fuzz targets alone (fuzz/), which scripts/check.sh checks with this file too.
+exceptions = [{ allow = ["NCSA"], crate = "libfuzzer-sys" }]
 
 [licenses.private]
 # Workspace crates are not published; their licence is set once in the workspace Cargo.toml, and

@@ -1,4 +1,7 @@
 /target/
+# What the fuzz targets build and find (scripts/fuzz.sh).
+/fuzz/target/
+/fuzz/artifacts/
 # Written by `cargo run --example offscreen` from the repository root.
 /triangle.png
 # What scripts/fetch-assets.sh fetches (docs/adr/0070-the-sample-games-source-assets.md): git keeps
