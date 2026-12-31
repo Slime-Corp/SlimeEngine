@@ -70,7 +70,8 @@ fn choose_present_mode(requested: PresentMode, offered: &[wgpu::PresentMode]) ->
 /// [`SurfaceFrame::present`] hands it to the window once drawn. The images are in an sRGB format
 /// ([`format`](Self::format)), and are shown as the [`PresentMode`] chosen at creation says.
 ///
-/// The surface keeps the window alive: drop it before the windowing system's connection closes.
+/// The surface keeps the window alive, and so does a [`SurfaceFrame`] of it: drop them before the
+/// windowing system's connection closes.
 pub struct Surface {
     /// The device that draws into it, whose identity its images carry.
     gpu: crate::gpu::GpuId,
@@ -726,10 +727,11 @@ pub struct SurfaceFrame {
     queue: Queue,
     /// The surface's count of the images that the GPU has not finished.
     unfinished: Arc<AtomicUsize>,
+    /// Kept while its image is. Declared before the flag, so that it goes first: whoever finds the
+    /// flag cleared finds the surface free.
+    _surface: Arc<WindowSurface>,
     /// Tells the surface that the frame is gone, when it is presented or dropped.
     _outstanding: Outstanding,
-    /// Kept while its image is.
-    _surface: Arc<WindowSurface>,
 }
 
 /// The surface's flag that a [`SurfaceFrame`] exists, cleared when the frame is presented or
