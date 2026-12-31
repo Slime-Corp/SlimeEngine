@@ -27,6 +27,8 @@ pub(super) struct Adapter {
     pub(super) queue_family: u32,
     /// What times its work, where it can.
     pub(super) clock: Option<Clock>,
+    /// Whether shaders sample textures of compressed blocks, the BC formats.
+    pub(super) samples_blocks: bool,
 }
 
 /// How the card's timestamps count.
@@ -77,6 +79,7 @@ impl Adapter {
             allocations: first.limits.max_memory_allocation_count,
             queue_family: 0,
             clock: None,
+            samples_blocks: false,
         };
         if first.api_version < vk::API_VERSION_1_3 {
             // What follows is asked in the words of 1.3.
@@ -126,6 +129,9 @@ impl Adapter {
             period: first.limits.timestamp_period,
             bits,
         });
+        // SAFETY: as above.
+        let features = unsafe { instance.get_physical_device_features(raw) };
+        adapter.samples_blocks = features.texture_compression_bc == vk::TRUE;
         adapter.lacks = lacking(instance, raw);
         adapter
     }
@@ -136,10 +142,12 @@ impl Adapter {
 fn lacking(instance: &ash::Instance, raw: vk::PhysicalDevice) -> Option<&'static str> {
     // SAFETY: here and below, `raw` is one of the living instance's.
     let extensions = unsafe { instance.enumerate_device_extension_properties(raw) };
+    let Ok(extensions) = extensions else {
+        return Some("a driver that lists its extensions");
+    };
     let has = |wanted: &CStr| {
         extensions
             .iter()
-            .flatten()
             .any(|extension| extension.extension_name_as_c_str() == Ok(wanted))
     };
     // The features of 1.3 that the engine uses are those that every driver of 1.3 has.
@@ -346,6 +354,7 @@ mod tests {
             allocations: 4096,
             queue_family: 0,
             clock: None,
+            samples_blocks: true,
         }
     }
 

@@ -24,6 +24,7 @@ mod render_target;
 mod sampler;
 mod shader;
 mod shader_interface;
+mod staged;
 mod storage_buffer;
 mod surface;
 mod texture;

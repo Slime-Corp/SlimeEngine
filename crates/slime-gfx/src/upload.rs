@@ -6,12 +6,14 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 use crate::index_buffer::IndexBuffer;
 use crate::render_target::TextureFormat;
+use crate::staged::{Staged, StagedCopy, StagingBuffer};
 use crate::storage_buffer::write_range;
-use crate::texture::{Band, Texture};
+use crate::texture::Texture;
 use crate::vertex_buffer::VertexBuffer;
 
 /// How long a budget lasts when no frame renews it: a frame at 60 frames a second, so that copies
@@ -140,7 +142,8 @@ struct State {
     renewed: Instant,
     /// When [`Uploader::frame`] was last called, if it was.
     framed: Option<Instant>,
-    /// Staging buffers whose copies are done, mapped for the next uploads.
+    /// Staging buffers of wgpu's whose copies are done, mapped for the next uploads. The engine's own
+    /// backend needs none: its memory serves again by itself.
     free: Vec<wgpu::Buffer>,
     /// Their bytes.
     free_bytes: u64,
@@ -151,92 +154,11 @@ struct State {
 struct Part {
     /// The rank of its upload.
     rank: UploadRank,
-    buffer: wgpu::Buffer,
-    copies: Vec<StagedCopy>,
+    staged: Staged,
     /// The bytes that the copies bring.
     bytes: u64,
     /// The callback of the upload whose last part this is.
     done: Option<Done>,
-}
-
-/// A staging buffer, mapped and written, and the copies from it.
-pub(crate) struct Staged {
-    pub(crate) buffer: wgpu::Buffer,
-    pub(crate) copies: Vec<StagedCopy>,
-}
-
-/// A copy from a staging buffer, once the bytes it brings are written there.
-pub(crate) enum StagedCopy {
-    /// A band of rows of a level of a texture.
-    Band {
-        texture: wgpu::Texture,
-        band: Band,
-        /// The width that the copy spans, in texels: the level's, rounded up to whole blocks.
-        width: u32,
-        /// The side of a block, in texels: 4 for a block-compressed format, otherwise 1.
-        block: u32,
-    },
-    /// A range of a buffer.
-    Range {
-        to: wgpu::Buffer,
-        /// Where the bytes are in the staging buffer.
-        from: u64,
-        /// Where they go in `to`.
-        offset: u64,
-        size: u64,
-    },
-}
-
-impl StagedCopy {
-    /// Records the copy from `buffer`, the staging buffer that holds what it brings.
-    pub(crate) fn record(&self, encoder: &mut wgpu::CommandEncoder, buffer: &wgpu::Buffer) {
-        match self {
-            Self::Band {
-                texture,
-                band,
-                width,
-                block,
-            } => encoder.copy_buffer_to_texture(
-                wgpu::TexelCopyBufferInfo {
-                    buffer,
-                    layout: wgpu::TexelCopyBufferLayout {
-                        offset: band.offset,
-                        bytes_per_row: Some(band.pitch),
-                        rows_per_image: Some(band.rows),
-                    },
-                },
-                wgpu::TexelCopyTextureInfo {
-                    texture,
-                    mip_level: band.level as u32,
-                    origin: wgpu::Origin3d {
-                        x: 0,
-                        y: band.first_row * block,
-                        z: band.layer,
-                    },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                wgpu::Extent3d {
-                    width: *width,
-                    height: band.rows * block,
-                    depth_or_array_layers: 1,
-                },
-            ),
-            Self::Range {
-                to,
-                from,
-                offset,
-                size,
-            } => encoder.copy_buffer_to_buffer(buffer, *from, to, *offset, *size),
-        }
-    }
-
-    /// The bytes that the copy brings.
-    fn bytes(&self) -> u64 {
-        match self {
-            Self::Band { band, .. } => u64::from(band.pitch) * u64::from(band.rows),
-            Self::Range { size, .. } => *size,
-        }
-    }
 }
 
 impl Uploader {
@@ -335,17 +257,8 @@ impl Uploader {
             shared.budget,
             |size| shared.staging(label, size),
         )?;
-        let parts = staged
-            .into_iter()
-            .map(|Staged { buffer, copies }| Part {
-                rank: rank.clone(),
-                bytes: copies.iter().map(StagedCopy::bytes).sum(),
-                buffer,
-                copies,
-                done: None,
-            })
-            .collect();
-        shared.give(parts, Box::new(done));
+        shared.gpu.zero_texture(label, &texture)?;
+        shared.give(rank, staged, Box::new(done));
         Ok(texture)
     }
 
@@ -384,14 +297,14 @@ impl Uploader {
             let (kind, name, to, size) = match target {
                 UploadTarget::Vertices(buffer) => {
                     shared.gpu.id.owns(buffer.gpu, "a vertex buffer");
-                    ("vertex", &buffer.label, buffer.buffer.wgpu(), buffer.size)
+                    ("vertex", &buffer.label, &buffer.buffer, buffer.size)
                 }
                 UploadTarget::Indices(buffer) => {
                     shared.gpu.id.owns(buffer.gpu, "an index buffer");
                     (
                         "index",
                         &buffer.label,
-                        buffer.buffer.wgpu(),
+                        &buffer.buffer,
                         u64::from(buffer.count()) * 4,
                     )
                 }
@@ -410,43 +323,28 @@ impl Uploader {
                 sizes[buffer] = from + length;
             }
         }
-        let buffers = sizes
+        let mut staged = sizes
             .iter()
             .filter(|&&size| size > 0)
-            .map(|&size| shared.staging(label, size))
-            .collect::<Result<Vec<wgpu::Buffer>, GfxError>>()?;
-        let mut copies: Vec<Vec<StagedCopy>> = buffers.iter().map(|_| Vec::new()).collect();
+            .map(|&size| {
+                Ok(Staged {
+                    buffer: shared.staging(label, size)?,
+                    copies: Vec::new(),
+                })
+            })
+            .collect::<Result<Vec<Staged>, GfxError>>()?;
         for (buffer, from, to, offset, piece) in pieces {
-            let length = piece.len() as u64;
-            // As `Gpu::stage_texture` says of a buffer given mapped.
-            let Ok(mut mapped) = buffers[buffer].get_mapped_range_mut(from..from + length) else {
-                assert!(
-                    shared.gpu.check().is_err() || !shared.gpu.still_valid(),
-                    "the upload of `{label}` cannot be mapped, on a device that is not lost"
-                );
-                return Err(shared.gpu.lost(&format!("mapping the upload of `{label}`")));
-            };
-            mapped.copy_from_slice(piece);
-            drop(mapped);
-            copies[buffer].push(StagedCopy::Range {
+            let Staged { buffer, copies } = &mut staged[buffer];
+            let row = (piece.len(), piece.len());
+            shared.gpu.write_staging(label, buffer, from, row, piece)?;
+            copies.push(StagedCopy::Range {
                 to: to.clone(),
                 from,
                 offset,
-                size: length,
+                size: piece.len() as u64,
             });
         }
-        let parts = buffers
-            .into_iter()
-            .zip(copies)
-            .map(|(buffer, copies)| Part {
-                rank: rank.clone(),
-                bytes: copies.iter().map(StagedCopy::bytes).sum(),
-                buffer,
-                copies,
-                done: None,
-            })
-            .collect();
-        shared.give(parts, Box::new(done));
+        shared.give(rank, staged, Box::new(done));
         Ok(())
     }
 }
@@ -465,29 +363,32 @@ impl Shared {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A staging buffer of at least `size` bytes, mapped: one given back by an earlier upload, of
-    /// the same power of two, or a new one.
-    fn staging(&self, label: &str, size: u64) -> Result<wgpu::Buffer, GfxError> {
+    /// A staging buffer of at least `size` bytes: one of wgpu's given back by an earlier upload, of the
+    /// same power of two, or a new one.
+    fn staging(&self, label: &str, size: u64) -> Result<StagingBuffer, GfxError> {
+        if let Backed::Own(_) = self.gpu.way {
+            return self.gpu.create_staging(label, size);
+        }
         let size = size.next_power_of_two().max(SMALLEST_STAGING);
         {
             let mut state = self.lock();
             if let Some(index) = state.free.iter().position(|buffer| buffer.size() == size) {
                 state.free_bytes -= size;
-                return Ok(state.free.swap_remove(index));
+                return Ok(Backed::Wgpu(state.free.swap_remove(index)));
             }
         }
-        self.gpu.create(label, || {
-            self.gpu.device().create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
-                mapped_at_creation: true,
-            })
-        })
+        self.gpu.create_staging(label, size)
     }
 
-    /// Queues `parts`, an upload's, whose last calls `done`; an upload of no part calls it now.
-    fn give(&self, mut parts: Vec<Part>, done: Done) {
+    /// Queues `staged`, an upload's of `rank`, whose last calls `done`; an upload of nothing calls it now.
+    fn give(&self, rank: &UploadRank, staged: Vec<Staged>, done: Done) {
+        let parts = staged.into_iter().map(|staged| Part {
+            rank: rank.clone(),
+            bytes: staged.copies.iter().map(StagedCopy::bytes).sum(),
+            staged,
+            done: None,
+        });
+        let mut parts: Vec<Part> = parts.collect();
         let Some(last) = parts.last_mut() else {
             done(Ok(()));
             return;
@@ -565,27 +466,18 @@ impl Shared {
         if parts.is_empty() {
             return;
         }
-        if self.gpu.check().is_ok() {
-            let mut encoder =
-                self.gpu
-                    .device()
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("uploads"),
-                    });
-            for part in &parts {
-                part.buffer.unmap();
-                for copy in &part.copies {
-                    copy.record(&mut encoder, &part.buffer);
-                }
+        let (staged, done): (Vec<_>, Vec<_>) = (parts.into_iter())
+            .map(|part| (part.staged, part.done))
+            .unzip();
+        // A device lost before or while the copies are submitted drops them, which each upload is told.
+        if let Ok(buffers) = self.gpu.run_copies("uploads", staged) {
+            for buffer in buffers {
+                self.recycle(buffer);
             }
-            self.gpu.queue().submit([encoder.finish()], &[]);
+            self.gpu.submit_waiting_copies();
         }
-        for part in parts {
-            self.recycle(part.buffer);
-            if let Some(done) = part.done {
-                // A device lost before or while the copies were submitted drops them.
-                done(self.gpu.check());
-            }
+        for done in done.into_iter().flatten() {
+            done(self.gpu.check());
         }
     }
 

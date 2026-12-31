@@ -314,17 +314,18 @@ impl<H: Handles> Submissions<H> {
     }
 
     /// Notes that the device is lost, and gives what it no longer uses once `wait`, a wait for all its
-    /// work, has returned, as a loss makes it do. What a recording still open names is given by the
-    /// next [`collect`](Self::collect).
+    /// work, says that this is over, as a loss makes it be. Where it could not wait, only what ended before
+    /// is given, and the next [`collect`](Self::collect) asks for another try. What a recording still open
+    /// names is given by a later one too.
     ///
     /// No other thread is in the driver's queue meanwhile, which the wait asks, nor on its way to give
     /// it what is destroyed here.
-    pub(crate) fn lose(&self, wait: impl FnOnce()) -> Released<H> {
+    pub(crate) fn lose(&self, wait: impl FnOnce() -> bool) -> Released<H> {
         let _queue = self.queue();
         self.order().lose();
-        wait();
+        let over = wait();
         let mut order = self.order();
-        order.idle = true;
+        order.idle |= over;
         order.release()
     }
 

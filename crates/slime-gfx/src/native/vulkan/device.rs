@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 use std::ffi::CString;
+use std::mem::ManuallyDrop;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::Duration;
 
 use ash::{ext, vk};
 
@@ -45,10 +47,14 @@ pub(crate) struct Device {
     pub(super) recorders: Mutex<Recorders>,
     pub(super) descriptors: Mutex<Descriptors>,
     pub(crate) clock: Option<Clock>,
+    /// Whether shaders sample textures of compressed blocks, the BC formats.
+    pub(crate) samples_blocks: bool,
+    /// What fills those with zeros, once there is one: destroyed with the device.
+    pub(super) zeros: OnceLock<(vk::Buffer, Allocation<Block>)>,
     /// Shared with the [`Gpu`](crate::Gpu), which tells it.
     loss: Arc<OnceLock<Loss>>,
-    /// Last: it outlives the device.
-    pub(super) instance: Instance,
+    /// Dropped last, by the device's own drop, unless its work cannot be waited for: both then stay.
+    pub(super) instance: ManuallyDrop<Instance>,
 }
 
 /// What a [`Gpu`](crate::Gpu) says of the device that it opens.
@@ -78,7 +84,14 @@ impl Device {
     /// Why none opens, as [`Gpu::new`](crate::Gpu::new) says.
     pub(crate) fn open(loss: Arc<OnceLock<Loss>>) -> Result<Opened, GfxError> {
         let validation = std::env::var(VALIDATION_ENV_VAR).is_ok_and(|value| value == "1");
-        let instance = Instance::open(validation)?;
+        Self::open_by(Instance::open(validation)?, loss)
+    }
+
+    /// As [`open`](Self::open), by an instance opened before.
+    pub(super) fn open_by(
+        instance: Instance,
+        loss: Arc<OnceLock<Loss>>,
+    ) -> Result<Opened, GfxError> {
         let adapter = Adapter::choose(&instance)?;
         let (name, software) = (adapter.name.clone(), adapter.is_software());
         tracing::info!(%name, kind = ?adapter.kind, "GPU adapter, by the engine's own Vulkan");
@@ -104,7 +117,9 @@ impl Device {
             .queue_family_index(adapter.queue_family)
             .queue_priorities(&[1.0])];
         let extensions = [ext::robustness2::NAME.as_ptr()];
-        let core = vk::PhysicalDeviceFeatures::default().robust_buffer_access(true);
+        let core = vk::PhysicalDeviceFeatures::default()
+            .robust_buffer_access(true)
+            .texture_compression_bc(adapter.samples_blocks);
         let mut robustness = vk::PhysicalDeviceRobustness2FeaturesEXT::default()
             .robust_buffer_access2(true)
             .robust_image_access2(true);
@@ -159,8 +174,10 @@ impl Device {
             recorders: Mutex::new(Recorders::new(adapter.queue_family)),
             descriptors: Mutex::default(),
             clock: adapter.clock,
+            samples_blocks: adapter.samples_blocks,
+            zeros: OnceLock::new(),
             loss,
-            instance,
+            instance: ManuallyDrop::new(instance),
         })
     }
 
@@ -265,7 +282,7 @@ impl Device {
     /// # Errors
     ///
     /// As [`send`](Self::send).
-    pub(super) fn send_writes(&self) -> Result<Number, Lost> {
+    pub(crate) fn send_writes(&self) -> Result<Number, Lost> {
         let recording = self.submissions.record();
         let recorder = self.recorder()?;
         self.send(recording, recorder, false)
@@ -302,21 +319,25 @@ impl Device {
     fn reached(&self) -> u64 {
         // SAFETY: the semaphore is the device's, made with a timeline.
         unsafe { self.raw.get_semaphore_counter_value(self.fence) }.unwrap_or_else(|error| {
-            self.lose(
-                LossKind::Driver,
-                format!("reading the fence failed: {error}"),
-            );
+            self.lost_by("reading the fence", error);
             0
         })
     }
 
-    /// Waits for all the device's work, under the lock of its queue or once nobody else holds it.
+    /// Waits for all the device's work, under the lock of its queue or once nobody else holds it, and says
+    /// whether it is over. It may not be: a device that the engine gave up may still work, and lack the
+    /// memory to wait.
     #[expect(unsafe_code, reason = "a call of Vulkan's")]
-    fn wait_for_all(&self) {
-        // SAFETY: no other thread is in the queue. A lost device returns at once, with an error that says
-        // no more; its work is then over. One given up may also lack the memory to wait, and still work:
-        // N6 of docs/plan/n.md, which injects the driver's errors, is to say what is then done.
-        let _ = unsafe { self.raw.device_wait_idle() };
+    fn wait_for_all(&self) -> bool {
+        // SAFETY: no other thread is in the queue.
+        match unsafe { self.raw.device_wait_idle() } {
+            // The work of a device that the driver lost is over too.
+            Ok(()) | Err(vk::Result::ERROR_DEVICE_LOST) => true,
+            Err(error) => {
+                tracing::debug!(%error, "waiting for a GPU device given up failed");
+                false
+            }
+        }
     }
 
     /// Waits until the submission `number`, which was sent, has ended.
@@ -333,10 +354,7 @@ impl Device {
         // SAFETY: the semaphore is the device's, and its number was submitted: it comes, or the device
         // is lost, which ends the wait.
         if let Err(error) = unsafe { self.raw.wait_semaphores(&info, u64::MAX) } {
-            self.lose(
-                LossKind::Driver,
-                format!("waiting for the GPU failed: {error}"),
-            );
+            self.lost_by("waiting for the GPU", error);
         }
         self.collect();
         self.submissions.has_ended(number).map(|_| ())
@@ -382,7 +400,7 @@ impl Device {
 
     /// Destroys `object`, which no work uses any more.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    fn destroy_object(&self, object: Object) {
+    pub(super) fn destroy_object(&self, object: Object) {
         match object {
             Object::Buffer(buffer, memory) => {
                 // SAFETY: the object is the device's, no work under way names it, as `Submissions` says, and
@@ -442,13 +460,31 @@ pub(super) fn c_string(label: &str) -> CString {
     CString::new(&label[..end]).expect("it has no zero")
 }
 
+/// How many times a device that closes tries to wait for its work, each after twice the time of the one
+/// before, from a millisecond: half a second in all.
+const LAST_WAITS: u32 = 10;
+
 impl Drop for Device {
     /// Every object and every recording holds the device: none is left.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
     fn drop(&mut self) {
-        self.wait_for_all();
+        let is_over = |wait: u32| {
+            if wait > 0 {
+                std::thread::sleep(Duration::from_millis(1 << (wait - 1)));
+            }
+            self.wait_for_all()
+        };
+        if !(0..LAST_WAITS).any(is_over) {
+            // The GPU may still use all that is here, and nothing says when it ends: it stays until the
+            // program does.
+            tracing::error!("a GPU device whose work cannot be waited for is left open");
+            return;
+        }
         let released = self.submissions.close();
         self.destroy(released);
+        if let Some((zeros, memory)) = self.zeros.take() {
+            self.destroy_object(Object::Buffer(zeros, memory));
+        }
         lock(&self.recorders).destroy(self);
         lock(&self.descriptors).destroy(self);
         let blocks = lock(&self.memory).take_empty();
@@ -460,5 +496,7 @@ impl Drop for Device {
             self.raw.destroy_semaphore(self.fence, None);
             self.raw.destroy_device(None);
         }
+        // SAFETY: dropped once, here, and used no more.
+        unsafe { ManuallyDrop::drop(&mut self.instance) };
     }
 }

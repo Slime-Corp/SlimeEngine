@@ -34,7 +34,7 @@ impl Queries {
     }
 
     /// How long each of the passes `first` to `first + count` took, in work that has ended. `None` if the
-    /// driver does not say, which only a lost device does.
+    /// driver does not say, for lack of memory for example, or as it loses the device.
     #[expect(unsafe_code, reason = "a call of Vulkan's")]
     pub(crate) fn read(&self, first: u32, count: u32) -> Option<Vec<Duration>> {
         let device = &self.held.device;
@@ -42,15 +42,24 @@ impl Queries {
         let mut ticks = vec![[0_u64; 2]; count as usize];
         // SAFETY: the queries are within the pool, which lives; each pair of numbers has room for the two
         // timestamps of 64 bits asked.
-        unsafe {
+        let read = unsafe {
             device.raw.get_query_pool_results(
                 self.raw,
                 2 * first,
                 ticks.as_flattened_mut(),
                 vk::QueryResultFlags::TYPE_64,
             )
+        };
+        match read {
+            Ok(()) => {}
+            // Not an error: times that the driver does not have cost nothing else.
+            Err(vk::Result::NOT_READY) => return None,
+            Err(error) => {
+                // Nor does memory that lacks: the next ones come.
+                let _ = device.refused("reading the time of a pass", error);
+                return None;
+            }
         }
-        .ok()?;
         Some(
             ticks
                 .into_iter()

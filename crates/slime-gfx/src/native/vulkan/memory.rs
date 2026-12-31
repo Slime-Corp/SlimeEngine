@@ -1,24 +1,24 @@
-//! The memory of buffers and images: which kind each needs, asked of the driver and given back.
+//! Buffers, and the memory of buffers and images: which kind each needs, asked of the driver and given
+//! back.
 
 use std::sync::Arc;
 
 use ash::vk;
 
-use super::device::{DEPTH_FORMAT, Device, lock};
-use super::pipeline::format;
-use super::{Buffer, Held, Image, Object, Target};
+use super::device::{Device, lock};
+use super::{Buffer, Held, Object};
 use crate::buffer::BufferKind;
 use crate::native::Failure;
 use crate::native::memory::{Allocation, Kind, Refused, Request};
 use crate::native::staging::Place;
 use crate::native::submissions::Lost;
 use crate::native::writes::{Blank, Copied};
-use crate::render_target::TextureFormat;
+use crate::staged::StagedCopy;
 
 /// A block of memory that the driver gave.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Block {
-    memory: vk::DeviceMemory,
+    pub(super) memory: vk::DeviceMemory,
     /// Where the processor sees it, if it does: from its start to its end, for as long as it lives.
     mapped: Option<Mapped>,
 }
@@ -112,12 +112,12 @@ impl MemoryTypes {
 }
 
 /// What an object asks of memory, once the driver told it.
-struct Wanted {
-    needs: vk::MemoryRequirements,
-    kind: Kind,
-    purpose: Purpose,
+pub(super) struct Wanted {
+    pub(super) needs: vk::MemoryRequirements,
+    pub(super) kind: Kind,
+    pub(super) purpose: Purpose,
     /// The image that has the memory for itself, which the driver may then lay out better.
-    alone: Option<vk::Image>,
+    pub(super) alone: Option<vk::Image>,
 }
 
 impl Device {
@@ -164,7 +164,7 @@ impl Device {
     }
 
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    fn make_buffer(
+    pub(super) fn make_buffer(
         &self,
         label: &str,
         size: u64,
@@ -209,107 +209,9 @@ impl Device {
         bound.map(|memory| (buffer, memory))
     }
 
-    /// Makes an image of `width` × `height` pixels, of `color` or of depths, that passes draw into, that
-    /// shaders read, and whose colors can be copied. It is all zeros until something draws into it.
-    ///
-    /// # Errors
-    ///
-    /// [`Failure`]: nothing is made.
-    #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    pub(crate) fn create_target(
-        self: &Arc<Self>,
-        label: &str,
-        (width, height): (u32, u32),
-        color: Option<TextureFormat>,
-    ) -> Result<Target, Failure> {
-        let depth = color.is_none();
-        let format = color.map_or(DEPTH_FORMAT, format);
-        let drawn = if depth {
-            vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
-        } else {
-            vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC
-        };
-        let info = vk::ImageCreateInfo::default()
-            .image_type(vk::ImageType::TYPE_2D)
-            .format(format)
-            .extent(vk::Extent3D {
-                width,
-                height,
-                depth: 1,
-            })
-            .mip_levels(1)
-            .array_layers(1)
-            .samples(vk::SampleCountFlags::TYPE_1)
-            .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(drawn | vk::ImageUsageFlags::SAMPLED);
-        // SAFETY: the caller checked the size against the device's limits, and every device can use the
-        // formats of the engine's targets so, or was refused as it opened.
-        let raw = unsafe { self.raw.create_image(&info, None) }
-            .map_err(|error| self.refused("creating an image", error))?;
-        self.name(raw, label);
-        let wanted = Wanted {
-            // SAFETY: the image was just made.
-            needs: unsafe { self.raw.get_image_memory_requirements(raw) },
-            kind: Kind::Target,
-            purpose: Purpose::Gpu,
-            alone: Some(raw),
-        };
-        let size = wanted.needs.size;
-        let made = self.allocate(&wanted).and_then(|memory| {
-            match self.view(raw, format, depth, &memory) {
-                Ok(view) => Ok((view, memory)),
-                Err(error) => {
-                    self.free(memory);
-                    Err(self.refused("giving an image its memory and its view", error))
-                }
-            }
-        });
-        let (view, memory) = made.inspect_err(|_| {
-            // SAFETY: nothing used it.
-            unsafe { self.raw.destroy_image(raw, None) };
-        })?;
-        self.name(view, label);
-        let image = Image {
-            raw,
-            view,
-            depth,
-            integers: color.is_some_and(TextureFormat::is_integer),
-            width,
-            height,
-        };
-        self.submissions.follow(image);
-        Ok(Target {
-            image,
-            _held: Held::new(self, Object::Image(image, memory), size, Some(image)),
-        })
-    }
-
-    /// Gives the image `raw` its `memory`, then makes the view by which it is drawn and read.
-    #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    fn view(
-        &self,
-        raw: vk::Image,
-        format: vk::Format,
-        depth: bool,
-        memory: &Allocation<Block>,
-    ) -> Result<vk::ImageView, vk::Result> {
-        // SAFETY: the memory is as the image asks, is its alone, and is given once.
-        unsafe {
-            self.raw
-                .bind_image_memory(raw, memory.memory.memory, memory.offset)
-        }?;
-        let info = vk::ImageViewCreateInfo::default()
-            .image(raw)
-            .view_type(vk::ImageViewType::TYPE_2D)
-            .format(format)
-            .subresource_range(whole(depth));
-        // SAFETY: the image has its memory, and one view of its own format.
-        unsafe { self.raw.create_image_view(&info, None) }
-    }
-
     /// Finds the memory of an object. When it lacks, the writes that wait are submitted, the GPU waited
     /// for, and all that nothing uses given back, before one more try.
-    fn allocate(&self, wanted: &Wanted) -> Result<Allocation<Block>, Failure> {
+    pub(super) fn allocate(&self, wanted: &Wanted) -> Result<Allocation<Block>, Failure> {
         let needs = wanted.needs;
         let Some(memory_type) = self
             .memory_types
@@ -325,18 +227,28 @@ impl Device {
             memory_type,
         };
         let attempt = || {
-            lock(&self.memory)
-                .allocate(request, |size| self.create_block(size, memory_type, wanted))
+            let allocated = lock(&self.memory).allocate(request, |size| {
+                // Told here: `Memory` asks again for less, whatever the error is.
+                self.create_block(size, memory_type, wanted)
+                    .map_err(|error| self.refused("asking for memory", error))
+            });
+            allocated.map_err(|refused| match refused {
+                Refused::TooLarge | Refused::TooMany => Failure::OutOfMemory,
+                Refused::Driver(failure) => failure,
+            })
         };
         self.collect();
-        if let Ok(memory) = attempt() {
-            return Ok(memory);
+        match attempt() {
+            Err(Failure::OutOfMemory) => {}
+            made => return made,
         }
         self.make_room()?;
-        attempt().map_err(|refused| match refused {
-            Refused::TooLarge | Refused::TooMany => Failure::OutOfMemory,
-            Refused::Driver(error) => self.refused("asking for memory", error),
-        })
+        attempt()
+    }
+
+    /// The bytes that the objects take, those dropped included until they are destroyed.
+    pub(crate) fn memory_in_use(&self) -> u64 {
+        lock(&self.memory).in_use()
     }
 
     /// Gives back to the driver all the memory that nothing needs.
@@ -396,6 +308,19 @@ impl Device {
                 Err(error)
             }
         }
+    }
+
+    /// Fills with zeros the first `size` bytes of `memory`, that of a buffer just made, which the processor
+    /// sees.
+    #[expect(unsafe_code, reason = "a write into the memory shared with the GPU")]
+    pub(super) fn write_zeros(&self, memory: &Allocation<Block>, size: u64) {
+        let block = memory.memory.mapped;
+        let seen = Seen {
+            block: block.expect("such memory is seen by the processor"),
+            offset: memory.offset,
+        };
+        // SAFETY: the memory is that of a buffer of as many bytes at least, which nothing uses yet.
+        unsafe { seen.fill(&[], size) };
     }
 
     /// Gives back the memory of an object that was destroyed.
@@ -470,18 +395,17 @@ impl Device {
     /// # Errors
     ///
     /// [`Failure`]: nothing is written.
-    #[expect(unsafe_code, reason = "a write into the memory shared with the GPU")]
     pub(crate) fn fill(self: &Arc<Self>, buffer: &Buffer, contents: &[u8]) -> Result<(), Failure> {
         if contents.len() <= LONG {
             return self.write(buffer, 0, contents);
         }
-        let usage = vk::BufferUsageFlags::TRANSFER_SRC;
-        let written = self.create_buffer_for("writes", buffer.size, usage, Purpose::Written)?;
-        let seen = written.seen.expect("such memory is seen by the processor");
-        // SAFETY: the buffer, just made and as large, lives, and nothing uses it yet.
-        unsafe { seen.fill(contents, buffer.size) };
+        let mut staging = self.create_staging("writes", buffer.size)?;
+        staging.put(0, contents);
+        // What is past the contents, up to a multiple of 4 bytes.
+        let end = contents.len() as u64;
+        staging.put(end, &[0; 4][..(buffer.size - end) as usize]);
         let copy = Copied::Range {
-            from: written.raw,
+            from: staging.0.raw,
             start: 0,
             to: buffer.raw,
             offset: 0,
@@ -491,27 +415,94 @@ impl Device {
             .submissions
             .write(buffer.size, Vec::new(), vec![copy])?;
         // Kept by the write that waits.
-        drop(written);
+        drop(staging);
+        self.follow_up(next);
+        Ok(())
+    }
+
+    /// Makes a buffer of `size` bytes, not 0, that the processor writes once, for the GPU to copy. It holds
+    /// anything: what is not written is not to be copied.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`]: nothing is made.
+    pub(crate) fn create_staging(
+        self: &Arc<Self>,
+        label: &str,
+        size: u64,
+    ) -> Result<Staging, Failure> {
+        let usage = vk::BufferUsageFlags::TRANSFER_SRC;
+        self.create_buffer_for(label, size, usage, Purpose::Written)
+            .map(Staging)
+    }
+
+    /// Runs `copies`, each within what `staging` holds, with the next submission. It holds what they name
+    /// until the GPU has run them.
+    ///
+    /// # Errors
+    ///
+    /// [`Lost`] if the device is lost: nothing is copied.
+    pub(crate) fn copy(&self, staging: Staging, copies: &[StagedCopy]) -> Result<(), Lost> {
+        let size = copies.iter().map(StagedCopy::bytes).sum();
+        let from = staging.0.raw;
+        let copies = copies.iter().map(|copy| match copy {
+            StagedCopy::Band { texture, band, .. } => Copied::Band {
+                from,
+                band: *band,
+                to: texture.own().image,
+            },
+            StagedCopy::Range {
+                to,
+                from: start,
+                offset,
+                size,
+            } => Copied::Range {
+                from,
+                start: *start,
+                to: to.own().raw,
+                offset: *offset,
+                size: *size,
+            },
+        });
+        let next = self.submissions.write(size, Vec::new(), copies.collect())?;
+        // Kept by the write that waits, from here on.
+        drop(staging);
         self.follow_up(next);
         Ok(())
     }
 }
 
+/// A buffer that the processor writes, which the GPU does not use as long as this lives: a copy from it
+/// [takes it](Device::copy).
+#[derive(Debug)]
+pub(crate) struct Staging(Buffer);
+
+impl Staging {
+    /// Writes `contents` from byte `offset`.
+    ///
+    /// # Panics
+    ///
+    /// If they go past its end.
+    #[expect(unsafe_code, reason = "a write into the memory shared with the GPU")]
+    pub(crate) fn put(&mut self, offset: u64, contents: &[u8]) {
+        let size = contents.len() as u64;
+        let within = offset
+            .checked_add(size)
+            .is_some_and(|end| end <= self.0.size);
+        assert!(within, "{size} bytes from {offset} in {}", self.0.size);
+        let seen = self.0.seen.expect("such memory is seen by the processor");
+        let seen = Seen {
+            offset: seen.offset + offset,
+            ..seen
+        };
+        // SAFETY: the bytes are within the buffer, which lives, seen just above; the GPU knows nothing of
+        // it yet, and nobody else writes there, since it is borrowed alone.
+        unsafe { seen.fill(contents, size) };
+    }
+}
+
 /// The bytes that take long enough to copy for the other threads to feel it: a tenth of a millisecond.
 const LONG: usize = 1 << 20;
-
-/// All of an image: one level, one layer.
-pub(super) fn whole(depth: bool) -> vk::ImageSubresourceRange {
-    let aspect = if depth {
-        vk::ImageAspectFlags::DEPTH
-    } else {
-        vk::ImageAspectFlags::COLOR
-    };
-    vk::ImageSubresourceRange::default()
-        .aspect_mask(aspect)
-        .level_count(1)
-        .layer_count(1)
-}
 
 /// Where the processor sees the memory of a buffer.
 #[derive(Clone, Copy, Debug)]

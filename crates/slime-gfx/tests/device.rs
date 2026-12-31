@@ -7,13 +7,17 @@ use std::process::Command;
 
 use slime_gfx::GfxError;
 
+#[path = "common/ways.rs"]
+mod ways;
+
+use ways::{Way, on_both};
+
 #[test]
 fn opens_a_device_and_runs_work_without_a_window() {
-    let gpu = slime_gfx::Gpu::new()
-        .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
-    eprintln!("adapter: {}", gpu.adapter_name());
-    assert!(!gpu.adapter_name().is_empty());
-    gpu.wait_idle().expect("the GPU finishes its work");
+    on_both(|Way { gpu, .. }| {
+        assert!(!gpu.adapter_name().is_empty());
+        gpu.wait_idle().expect("the GPU finishes its work");
+    });
 }
 
 #[test]
@@ -72,9 +76,9 @@ fn no_graphics_api_means_no_adapter() {
 
 #[test]
 fn the_largest_texture_and_buffer_are_the_adapter_s_at_least_the_floor_s() {
-    let gpu = slime_gfx::Gpu::new()
-        .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
-    assert!(gpu.max_texture_dimension() >= 8192);
-    assert!(gpu.max_buffer_size() >= 256 << 20);
-    assert!(gpu.max_storage_buffer_size() >= 128 << 20);
+    on_both(|Way { gpu, .. }| {
+        assert!(gpu.max_texture_dimension() >= 8192);
+        assert!(gpu.max_buffer_size() >= 256 << 20);
+        assert!(gpu.max_storage_buffer_size() >= 128 << 20);
+    });
 }

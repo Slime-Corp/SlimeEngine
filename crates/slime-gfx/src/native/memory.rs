@@ -36,7 +36,6 @@ impl Limits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Buffer,
-    #[cfg_attr(not(test), expect(dead_code, reason = "textures come with N6"))]
     Texture,
     /// An image that passes draw into, always alone: drivers compress it best so, and Direct3D 12 asks
     /// for blocks of their own kind.
@@ -83,6 +82,8 @@ pub(crate) struct Memory<M> {
     pools: Vec<Pool<M>>,
     /// The blocks held.
     blocks: usize,
+    /// The bytes of the objects that they hold.
+    in_use: u64,
 }
 
 /// The blocks of one kind of objects, in one kind of memory.
@@ -121,7 +122,13 @@ impl<M: Copy> Memory<M> {
             limits,
             pools: Vec::new(),
             blocks: 0,
+            in_use: 0,
         }
+    }
+
+    /// The bytes that objects take, without what the blocks have free.
+    pub(crate) fn in_use(&self) -> u64 {
+        self.in_use
     }
 
     /// Finds memory for an object, in a block that `create` makes, of so many bytes, when none has room.
@@ -152,6 +159,7 @@ impl<M: Copy> Memory<M> {
                 if let Some(block) = block
                     && let Some(offset) = block.holes.take(size, alignment)
                 {
+                    self.in_use += size;
                     return Ok(Allocation {
                         memory: block.memory,
                         offset,
@@ -186,6 +194,7 @@ impl<M: Copy> Memory<M> {
             .take(size, alignment)
             .expect("a new block holds the object that it is made for, at its start");
         self.blocks += 1;
+        self.in_use += size;
         let block = Block {
             memory,
             size: block_size,
@@ -217,6 +226,7 @@ impl<M: Copy> Memory<M> {
     /// hold one more than its limit. One empty block is kept in each pool, so that an object made
     /// again and again does not ask the driver each time.
     pub(crate) fn free(&mut self, allocation: Allocation<M>) -> Option<M> {
+        self.in_use -= allocation.size;
         let pool = &mut self.pools[allocation.pool];
         let block = pool.blocks[allocation.block]
             .as_mut()

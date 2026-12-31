@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ash::vk;
 
 use super::device::{Device, lock};
-use super::{Buffer, Held, KEPT_BY_THE_DRIVER, Object, Target};
+use super::{Buffer, Held, Image, KEPT_BY_THE_DRIVER, Object, Target, Texture};
 use crate::bind_group::{BindGroupLayoutEntry, BindingType, ShaderStages};
 use crate::native::Failure;
 
@@ -54,6 +54,7 @@ pub(crate) enum Resource {
     Buffer(Arc<Buffer>, u64),
     /// An image that passes draw into, read by shaders.
     Target(Arc<Target>),
+    Texture(Arc<Texture>),
 }
 
 /// The pools of the groups, a new one made when none has room.
@@ -172,6 +173,13 @@ impl Device {
             Buffer([vk::DescriptorBufferInfo; 1]),
             Image([vk::DescriptorImageInfo; 1]),
         }
+        let read = |image: &Image| {
+            Info::Image([vk::DescriptorImageInfo {
+                sampler: vk::Sampler::null(),
+                image_view: image.view,
+                image_layout: vk::ImageLayout::READ_ONLY_OPTIMAL,
+            }])
+        };
         let infos: Vec<_> = (resources.iter())
             .map(|(_, resource)| match resource {
                 Resource::Buffer(buffer, size) => Info::Buffer([vk::DescriptorBufferInfo {
@@ -179,11 +187,8 @@ impl Device {
                     offset: 0,
                     range: *size,
                 }]),
-                Resource::Target(target) => Info::Image([vk::DescriptorImageInfo {
-                    sampler: vk::Sampler::null(),
-                    image_view: target.image.view,
-                    image_layout: vk::ImageLayout::READ_ONLY_OPTIMAL,
-                }]),
+                Resource::Target(target) => read(&target.image),
+                Resource::Texture(texture) => read(&texture.image),
             })
             .collect();
         let writes: Vec<_> = (resources.iter().zip(&infos))

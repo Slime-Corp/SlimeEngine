@@ -13,7 +13,11 @@ use slime_gfx::{
     TextureFormat, UploadRank, UploadTarget, Uploader, VertexAttribute, VertexBuffer, VertexFormat,
     VertexLayout,
 };
-use slime_shader_compiler::package;
+
+#[path = "common/ways.rs"]
+mod ways;
+
+use ways::{Way, on_both};
 
 /// White triangles from positions in clip space.
 const SHADER: &str = "
@@ -31,10 +35,6 @@ fn fs_main() -> @location(0) vec4<f32> {
 /// How long a test waits for an upload, before it says it never ended.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-fn gpu() -> Gpu {
-    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
-}
-
 /// The bytes of `values`, little-endian.
 fn bytes<T: Copy>(values: &[T], to_bytes: impl Fn(T) -> [u8; 4]) -> Vec<u8> {
     values.iter().flat_map(|&value| to_bytes(value)).collect()
@@ -42,8 +42,12 @@ fn bytes<T: Copy>(values: &[T], to_bytes: impl Fn(T) -> [u8; 4]) -> Vec<u8> {
 
 #[test]
 fn ranges_of_buffers_that_an_uploader_brings_draw_once_their_upload_is_done() {
-    let gpu = gpu();
-    let uploader = Uploader::new(&gpu, 64 << 10);
+    on_both(brings_ranges);
+}
+
+fn brings_ranges(way: &Way) {
+    let gpu = &way.gpu;
+    let uploader = Uploader::new(gpu, 64 << 10);
     // A triangle over the bottom left quarter, written after a first one left at zero, its indices
     // after three others: the ranges of buffers that meshes sharing them would take.
     let vertices = gpu
@@ -71,9 +75,7 @@ fn ranges_of_buffers_that_an_uploader_brings_draw_once_their_upload_is_done() {
     let target = gpu
         .create_render_target("uploads", 8, 8, TextureFormat::Rgba8UnormSrgb)
         .expect("the GPU has memory for it");
-    let shader = gpu
-        .create_shader_module("uploads", &package(SHADER).expect("it compiles"))
-        .expect("the shader compiles");
+    let shader = way.shader("uploads", SHADER);
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
             label: "uploads",
@@ -116,8 +118,11 @@ fn ranges_of_buffers_that_an_uploader_brings_draw_once_their_upload_is_done() {
 
 #[test]
 fn dropping_the_uploader_submits_the_copies_that_wait_whatever_the_budget() {
-    let gpu = gpu();
-    let uploader = Uploader::new(&gpu, 64 << 10);
+    on_both(submits_as_it_is_dropped);
+}
+
+fn submits_as_it_is_dropped(Way { gpu, .. }: &Way) {
+    let uploader = Uploader::new(gpu, 64 << 10);
     // Once a frame is drawn, a megabyte at 64 KiB a budget takes sixteen budgets, a quarter of a
     // second without other frames; the drop submits it at once.
     uploader.frame();
@@ -143,8 +148,11 @@ fn dropping_the_uploader_submits_the_copies_that_wait_whatever_the_budget() {
 
 #[test]
 fn an_upload_is_told_of_a_device_lost_before_its_copies() {
-    let gpu = gpu();
-    let uploader = Uploader::new(&gpu, 64 << 10);
+    on_both(tells_of_a_loss);
+}
+
+fn tells_of_a_loss(Way { gpu, .. }: &Way) {
+    let uploader = Uploader::new(gpu, 64 << 10);
     uploader.frame();
     let vertices = gpu
         .create_zeroed_vertex_buffer("vertices", 1 << 20)
@@ -194,9 +202,12 @@ fn upload(uploader: &Uploader, vertices: &VertexBuffer, bytes: &[u8]) {
 
 #[test]
 fn copies_wait_for_no_budget_before_the_first_frame() {
-    let gpu = gpu();
-    let uploader = Uploader::new(&gpu, 64 << 10);
-    let (vertices, bytes) = four_megabytes(&gpu);
+    on_both(waits_for_no_budget_before_a_frame);
+}
+
+fn waits_for_no_budget_before_a_frame(Way { gpu, .. }: &Way) {
+    let uploader = Uploader::new(gpu, 64 << 10);
+    let (vertices, bytes) = four_megabytes(gpu);
     let started = Instant::now();
     upload(&uploader, &vertices, &bytes);
     let took = started.elapsed();
@@ -205,9 +216,12 @@ fn copies_wait_for_no_budget_before_the_first_frame() {
 
 #[test]
 fn copies_wait_for_no_budget_a_tenth_of_a_second_after_the_last_frame() {
-    let gpu = gpu();
-    let uploader = Uploader::new(&gpu, 64 << 10);
-    let (vertices, bytes) = four_megabytes(&gpu);
+    on_both(waits_for_no_budget_long_after_a_frame);
+}
+
+fn waits_for_no_budget_long_after_a_frame(Way { gpu, .. }: &Way) {
+    let uploader = Uploader::new(gpu, 64 << 10);
+    let (vertices, bytes) = four_megabytes(gpu);
     uploader.frame();
     let framed = Instant::now();
     upload(&uploader, &vertices, &bytes);
@@ -223,9 +237,8 @@ fn copies_wait_for_no_budget_a_tenth_of_a_second_after_the_last_frame() {
 /// The names of six uploads of a budget each, in the order in which they end: each named for its
 /// rank, but for the first, which takes the budget, and the one raised to the lowest rank while it
 /// waits.
-fn order_of_ranked_uploads() -> Vec<&'static str> {
-    let gpu = gpu();
-    let uploader = Uploader::new(&gpu, 64 << 10);
+fn order_of_ranked_uploads(gpu: &Gpu) -> Vec<&'static str> {
+    let uploader = Uploader::new(gpu, 64 << 10);
     let vertices = gpu
         .create_zeroed_vertex_buffer("vertices", 6 * (64 << 10))
         .expect("the GPU has memory for it");
@@ -266,13 +279,15 @@ fn order_of_ranked_uploads() -> Vec<&'static str> {
 
 #[test]
 fn the_copies_of_the_lowest_rank_go_first_and_a_rank_changes_while_they_wait() {
-    // On a loaded machine, a budget may be renewed before every rank is given: one try in order
-    // shows it, which a thread that ignored the ranks never would.
-    let ranked = ["filler", "raised", "first", "third", "fifth", "eighth"];
-    let mut last = Vec::new();
-    let in_order = (0..5).any(|_| {
-        last = order_of_ranked_uploads();
-        last == ranked
+    on_both(|way| {
+        // On a loaded machine, a budget may be renewed before every rank is given: one try in order
+        // shows it, which a thread that ignored the ranks never would.
+        let ranked = ["filler", "raised", "first", "third", "fifth", "eighth"];
+        let mut last = Vec::new();
+        let in_order = (0..5).any(|_| {
+            last = order_of_ranked_uploads(&way.gpu);
+            last == ranked
+        });
+        assert!(in_order, "{last:?}");
     });
-    assert!(in_order, "{last:?}");
 }
