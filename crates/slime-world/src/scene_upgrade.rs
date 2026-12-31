@@ -99,7 +99,7 @@ pub(crate) fn version(layout: Option<&Value>) -> Result<u64, Problem> {
 /// which layout 1 held at the root under the paths of their entities from it, put in the records of
 /// their placements, under the paths from these; and the types' versions, if `fields` holds them,
 /// in each table that holds components, where they are not needed too, as nothing here knows which
-/// types a value holds, or in the root's record if none does.
+/// types a value holds, or in one record if none does.
 ///
 /// # Errors
 ///
@@ -111,7 +111,10 @@ pub(crate) fn upgraded(fields: Fields) -> Result<Fields, Problem> {
     for (key, value) in fields {
         match key.as_str() {
             LAYOUT => {}
-            TOP_VERSIONS => versions = Some(value),
+            // An empty table says nothing.
+            TOP_VERSIONS => {
+                versions = Some(value).filter(|value| *value != Value::Struct(Vec::new()));
+            }
             CHANGED | ADDED | REMOVED => sections.push((key, value)),
             PARTS => return Err(later(PARTS)),
             _ => root.push((key, value)),
@@ -169,15 +172,33 @@ pub(crate) fn upgraded(fields: Fields) -> Result<Fields, Problem> {
                 _ => {}
             }
         }
-        // No component needs them: the root's record keeps them, so that a file refused for one of
-        // them is not one that reads once converted.
-        let refused =
-            |(key, value): &(String, Value)| key == ROOT && !matches!(value, Value::Struct(_));
-        if !said && !root.iter().any(refused) {
-            section_of(&mut root, ROOT).push((VERSIONS.to_owned(), versions));
+        if !said {
+            keep_versions(&mut root, versions);
         }
     }
     Ok(root)
+}
+
+/// Holds `versions`, which no component of the file `root` needs, in the record of its first entity:
+/// a file refused for one of them is not to read once converted. The root's record holds them where
+/// the file has no entity: a part of a level may not have one.
+fn keep_versions(root: &mut Fields, versions: Value) {
+    let entities = root.iter_mut().find(|(key, _)| key == ENTITIES);
+    if let Some((_, Value::Struct(entities))) = entities
+        && let Some((_, record)) = entities.first_mut()
+    {
+        // A record that is no table is refused as it is.
+        if let Value::Struct(record) = record {
+            let at = record.iter().position(|(key, _)| key == REMOVED);
+            record.insert(at.unwrap_or(record.len()), (VERSIONS.to_owned(), versions));
+        }
+        return;
+    }
+    let refused =
+        |(key, value): &(String, Value)| key == ROOT && !matches!(value, Value::Struct(_));
+    if !root.iter().any(refused) {
+        section_of(root, ROOT).push((VERSIONS.to_owned(), versions));
+    }
 }
 
 /// Refuses `record`, the root's or an entity's, if it holds what layout 1 does not have: read as

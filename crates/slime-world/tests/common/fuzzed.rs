@@ -116,12 +116,13 @@ pub fn saves() -> Vec<Vec<u8>> {
 }
 
 /// A save, loaded into the start of a run. What the world holds then is saved, and that save loaded
-/// again, into the same world.
+/// again, into the same world; one refused changes nothing.
 pub fn save(bytes: &[u8]) -> bool {
     let text = String::from_utf8_lossy(bytes);
     let _ = World::about(&text);
     let mut world = start();
     if world.load(&text, &mut library(), &mut |_, _| {}).is_err() {
+        assert_eq!(world.first_difference(&start()), None, "a save refused");
         return false;
     }
     let saved = world
@@ -214,41 +215,72 @@ fn placed_and_written_back([level, part]: [String; 2]) -> bool {
     true
 }
 
-/// A yard in the layout before.
+/// Yards in the layout before: one of each section that it holds at its top, and one whose versions no
+/// component needs.
 pub fn earlier_scenes() -> Vec<Vec<u8>> {
     let yard = format!(
         "# The yard.\n\"$versions\" = {{ \"test::Aim\" = 1 }}\n[assets]\n\
-         lamp = {{ id = \"{LAMP}\" }}\n\n[entities]\n# The gate.\ngate = {{ prefab = \"lamp\" }}\n\n\
+         lamp = {{ id = \"{LAMP}\" }}\n\n[root.components]\nName = \"yard\"\n\n\
+         [entities]\n# The gate.\ngate = {{ prefab = \"lamp\" }}\nporch = {{ prefab = \"lamp\" }}\n\n\
+         [entities.sign]\nparent = \"gate/post\"\n\n\
          [entities.sign.components]\n\"test::Aim\" = {{ at = \"gate/light\" }} # there\n\n\
          [changed.\"gate/light\".\"test::Aim\"]\nat = \"sign\"\n\n\
+         [removed]\nentities = [\"porch/light\"]\n\n\
          [removed.components]\n\"gate/post\" = [\"Name\"]\n"
     );
-    vec![yard.into_bytes()]
+    let bare =
+        "\"$versions\" = { Name = 1 }\n[entities.sign]\n[entities.post]\nparent = \"sign\"\n";
+    vec![yard.into_bytes(), bare.into()]
 }
 
-/// A scene file of the layout before, converted into one that says the same.
+/// A scene file of the layout before, converted into one that says the same, as a level of its own
+/// and as a part of one.
 pub fn earlier_scene(bytes: &[u8]) -> bool {
     let text = String::from_utf8_lossy(bytes);
-    let Ok(Some(new)) = slime_world::upgrade_scene("yard", &text) else {
-        return false;
-    };
     let types = start();
-    let mut scenes = library();
-    let mut world_of = |text: &str| {
-        scenes.insert_file(YARD, "yard", text);
-        let scene = scenes.resolve(types.registry(), YARD);
-        scene.ok().map(|scene| {
-            let mut world = start();
-            world.spawn_scene("placed", &scene).expect("spawned");
-            world
-        })
+    let spawned = |mut scenes: SceneLibrary| {
+        let scene = scenes.resolve(types.registry(), YARD).ok()?;
+        let mut world = start();
+        world.spawn_scene("placed", &scene).expect("spawned");
+        Some(world)
     };
-    match (world_of(&text), world_of(&new)) {
-        (Some(old), Some(new)) => assert_eq!(old.first_difference(&new), None),
-        (None, None) => return false,
+    let alone = |text: &str| {
+        let mut scenes = library();
+        scenes.insert_file(YARD, "yard", text);
+        spawned(scenes)
+    };
+    let within = |text: &str| {
+        let level = format!(
+            "layout = 2\n[assets]\nnorth = {{ id = \"{PART}\" }}\n\n[parts.north]\nscene = \"north\"\n"
+        );
+        let mut scenes = library();
+        scenes.insert_file(YARD, "yard", level);
+        scenes.insert_file(PART, "north", text);
+        spawned(scenes)
+    };
+    let new = match slime_world::upgrade_scene("yard", &text) {
+        Ok(Some(new)) => new,
+        // Of the layout now.
+        Ok(None) => return false,
+        Err(error) => {
+            assert!(alone(&text).is_none(), "read, but not converted: {error}");
+            return false;
+        }
+    };
+    let the_same = |old: &Option<World>, converted: Option<World>| match (old, converted) {
+        (Some(old), Some(converted)) => assert_eq!(old.first_difference(&converted), None),
+        (None, None) => {}
         (old, _) => panic!("one is refused, the old: {}\n{text}\n{new}", old.is_none()),
+    };
+    let old = alone(&text);
+    the_same(&old, alone(&new));
+    // A file that holds versions and no entity keeps them in its root, which a part may not have: it
+    // is refused then, where it added nothing to its level.
+    let nothing_but_its_root = start().len() + 1;
+    if old.as_ref().map(World::len) != Some(nothing_but_its_root) {
+        the_same(&within(&text), within(&new));
     }
-    true
+    old.is_some()
 }
 
 pub fn cooked_scene_files() -> Vec<Vec<u8>> {
@@ -324,7 +356,7 @@ pub fn cooked_scene(bytes: &[u8]) -> bool {
     };
     let written = scene.to_bytes();
     let again = CookedScene::from_bytes(&written).expect("a scene written is read");
-    assert!(again.to_bytes() == written, "written again, it is another");
+    assert_eq!(format!("{again:?}"), format!("{scene:?}"), "once written");
     scene.world_transforms();
     let mut world = start();
     if let Ok(scene) = ResolvedScene::from_cooked(YARD, &scene, world.registry()) {
@@ -397,7 +429,8 @@ pub fn command(bytes: &[u8]) -> bool {
     assert_eq!(again.write(&world).as_ref().ok(), Some(&written));
     if let Ok(inverse) = world.apply(&command) {
         world.apply(&inverse).expect("undone");
-        assert_eq!(world.first_difference(&start()), None, "{written}");
     }
+    // Refused, it changed nothing either.
+    assert_eq!(world.first_difference(&start()), None, "{written}");
     true
 }
