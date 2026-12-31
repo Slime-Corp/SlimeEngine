@@ -956,7 +956,7 @@ if runs vulkan; then
     step "What the engine draws without a compositor, by its own Vulkan on lavapipe (docs/rules/engine/gpu-backends.md)"
     "${by_vulkan[@]}" cargo test --locked -p slime-gfx -p slime-render -p slime-world-render -p slime-presentation
 
-    step "A thousand losses of the device in a row, which leave no memory, thread nor file (docs/rules/engine/gpu-windows.md)"
+    step "A thousand losses of the device in a row, which leave nothing behind (docs/rules/engine/gpu-windows.md)"
     # Alone in its process, whose memory, threads and files it counts.
     "${by_vulkan[@]}" cargo test --locked -p slime-gfx --lib -- --ignored --exact --nocapture \
         native::vulkan::tests::windows::a_thousand_losses_leave_nothing 2>&1 | tee target/losses.log

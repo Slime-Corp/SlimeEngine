@@ -426,7 +426,8 @@ impl Loan {
             .wait_semaphores(&waits)
             .swapchains(&chains)
             .image_indices(&indices);
-        // SAFETY: this thread is alone in the queue, and the one that owns the window; the image was lent, and
+        // SAFETY: this thread is alone in the queue, and in the window's images: the window asks for no other
+        // image and changes nothing of them until this frame is gone (`SurfaceFrame`). The image was lent, and
         // every submission that used it left it ready to be shown, then signals one of the semaphores, for
         // each of which nothing else waits.
         let shown = unsafe { device.swapchains().queue_present(device.queue, &info) };

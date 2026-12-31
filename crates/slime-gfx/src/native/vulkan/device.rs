@@ -32,8 +32,9 @@ pub(super) const DEPTH_FORMAT: vk::Format = vk::Format::D32_SFLOAT;
 ///
 /// Its locks are held together in four ways alone. Each for an instant: the chunks' under those of
 /// [`Submissions`], as a write is filled; and those of [`Submissions`], but the queue's, under the recorders'
-/// or under those of a window's semaphores or of its count of images, to see which have ended. And under the
-/// queue's, those of the windows' images, then of `loans`, then the others of [`Submissions`].
+/// or a window's semaphores', to see which have ended. Under the queue's, those of the windows' images, then of
+/// `loans`, then the others of [`Submissions`]. And under that of a window's count of images, which nothing
+/// takes under another, all those of a [`collect`](Self::collect), the queue's among them.
 pub(crate) struct Device {
     pub(super) raw: ash::Device,
     /// Names objects and groups of commands, where the loader can.

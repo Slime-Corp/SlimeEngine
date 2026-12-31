@@ -121,6 +121,7 @@ fn a_window_shows_frame_after_frame() {
     assert_eq!(calls("vkQueuePresentKHR"), 40, "each is shown");
     assert_no_loan(&gpu);
     assert!(surface.has_room());
+    loans.sort_unstable();
     loans.dedup();
     assert_eq!(loans.len(), 10, "each loan has a name of its own");
     // The frame may end after what lent it.
