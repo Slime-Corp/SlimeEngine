@@ -54,8 +54,8 @@ judges it. What a game may ask of it is on [a page of its own](physics-in-games.
 - **A blow is given back at the speed foreseen for the whole contact,** never corner by corner, which would turn a crate that lands almost flat.
 - **A body turns by steps that keep its energy,** touched or not, and its momentum when nothing touches it (`Turning`, `src/step.rs`). Refused: one spin for the whole step, which threw long beams away. Checked by `tests/long.rs`.
 - **What is round is held from rolling and from spinning on the spot,** by at most a hundredth of what presses it, a radius away, unless its surface says otherwise (`Surface::rolling`).
-  Refused: speeds that wear off everywhere, as in Jolt, which slow what flies as well, and never hold a ball on a slope.
-- **What is round and still apart is met from where it goes,** not from where the step begins: a ball rolls over the slabs of a floor without a jump, and strikes another aside
+  Refused: speeds that wear off everywhere, as in Jolt, which slow what flies too, and hold no ball on a slope.
+- **What is round and still apart is met from where it goes,** not from where the step begins: a ball rolls over the slabs of a floor without a jump, and strikes another
   where the two touch. Checked by `tests/round.rs`.
 - **Two boxes that overlap by less than 2 mm along two directions do not touch:** a crate slides over the next slab of its floor, [nearly always](../../debt.md#physics).
 
