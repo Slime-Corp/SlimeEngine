@@ -10,3 +10,6 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Its tests compute the tables of sRGB's curve again; the crate itself depends on nothing (docs/rules/engine/colour.md).
+[dev-dependencies]
+slime-math.workspace = true

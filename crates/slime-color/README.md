@@ -11,6 +11,7 @@ The color type of the engine's API, and the sRGB transfer function
   `slime-world`.
 - `srgb8_to_linear` and `linear_to_srgb8`: the sRGB transfer function between bytes and linear
   values, which `LinearColor::from_srgb8`, the mipmaps of `slime-gfx` and the cooker's mipmaps use.
+  Tables of constants, so that they give the same bits on every system.
 
 It lives below every crate that holds a color, so that one that has no GPU, such as the world,
 holds colors without the GPU layer.
@@ -30,7 +31,8 @@ The rustdoc holds the contracts: which values each component takes, and how byte
 
 ## Dependencies
 
-None. `slime-reflect` describes `LinearColor` to reflection
+None. Its tests alone use [`slime-math`](../slime-math/README.md), with which they compute the tables of
+sRGB's curve again. `slime-reflect` describes `LinearColor` to reflection
 (`docs/adr/0241-every-document-of-uwui-in-kdl-read-by-its-own-reader.md`). uwui has a colour of its
 own, `uwui::color::Color`, to which the engine converts where one crosses
 (`docs/adr/0296-slime-color-stays-in-the-engine-uwui-its-own-colour-slime-input-leaves-with-uwui.md`).
