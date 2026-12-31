@@ -6,6 +6,7 @@ use crate::body::{Body, BodyId, Refused, Surface};
 use crate::bounds::Bounds;
 use crate::contact::{Contact, WALL};
 use crate::hash::Hash;
+use crate::shape::Shape;
 
 /// All that the next steps of a world depend on: what a copy holds, whole. What a step can work out again is not here, but in
 /// [`Scratch`](crate::step::Scratch), of which no step reads what another left.
@@ -29,7 +30,7 @@ pub(crate) struct State {
     pub matters: Vec<Matter>,
     /// What each body cannot leave without its neighbours being looked for again. Empty for a body just given; one put elsewhere is found out of its own.
     pub ranges: Vec<Bounds>,
-    /// The boxes near each other, in the order of [`Contact::pair`].
+    /// The shapes near each other, in the order of [`Contact::pair`].
     pub contacts: Vec<Contact>,
     /// The hash of the walls of the last step.
     pub walls: u64,
@@ -66,7 +67,7 @@ pub(crate) struct Velocity {
 /// What a body is, which no step changes.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Matter {
-    pub half_size: Vec3,
+    pub shape: Shape,
     pub mass: f32,
     pub inverse_mass: f32,
     /// How hard it is to turn around each of its own axes, in kg·m².
@@ -75,20 +76,19 @@ pub(crate) struct Matter {
 }
 
 impl Matter {
-    fn new(half_size: Vec3, mass: f32, surface: Surface) -> Self {
-        let squares = half_size * half_size;
-        let sums = Vec3::new(
-            squares.y + squares.z,
-            squares.z + squares.x,
-            squares.x + squares.y,
-        );
+    fn new(shape: Shape, mass: f32, surface: Surface) -> Self {
         Self {
-            half_size,
+            shape,
             mass,
             inverse_mass: 1.0 / mass,
-            inertia: sums * (mass / 3.0),
+            inertia: shape.inertia(mass),
             surface,
         }
+    }
+
+    /// How much it turns, in rad/s, for 1 N·m·s around the axis that it turns around the most easily.
+    pub fn turns_most(&self) -> f32 {
+        1.0 / self.inertia.min_element()
     }
 
     /// Whether it is as hard to turn around any axis: its spin then never changes by itself.
@@ -149,7 +149,7 @@ impl State {
         Body {
             position: pose.position,
             rotation: pose.rotation,
-            half_size: matter.half_size,
+            shape: matter.shape,
             mass: matter.mass,
             linear_velocity: velocity.linear,
             angular_velocity: velocity.angular,
@@ -183,7 +183,7 @@ impl State {
             angular: body.angular_velocity,
         });
         self.matters
-            .push(Matter::new(body.half_size, body.mass, body.surface));
+            .push(Matter::new(body.shape, body.mass, body.surface));
         self.ranges.push(Bounds::EMPTY);
         Ok(self.id(rank))
     }
@@ -201,7 +201,7 @@ impl State {
             angular: body.angular_velocity,
         };
         let lighter = body.mass / self.matters[rank].mass;
-        self.matters[rank] = Matter::new(body.half_size, body.mass, body.surface);
+        self.matters[rank] = Matter::new(body.shape, body.mass, body.surface);
         if lighter < 1.0 {
             // What pushed a body of ten tonnes would throw one of a kilogram away. In proportion: a tank that empties stays where it is.
             let slot = self.slot_of[rank];
@@ -308,10 +308,9 @@ impl State {
         }
         for matter in matters {
             // The rest of a body's matter is worked out from these.
-            hash.vector(matter.half_size);
+            hash.shape(&matter.shape);
             hash.number(matter.mass);
-            hash.number(matter.surface.friction);
-            hash.number(matter.surface.restitution);
+            hash.surface(&matter.surface);
         }
         for Bounds { min, max } in ranges {
             hash.place(*min);

@@ -5,7 +5,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::{G, STEP, at, floor, nothing, run, weightless, world};
+use common::{G, STEP, at, boxed, floor, half_size, nothing, run, weightless, world};
 use slime_math::{DVec3, Quat, Vec3};
 use slime_physics::{Body, Settings, Surface, Wall, Walls, World};
 
@@ -13,6 +13,7 @@ fn surface(friction: f32, restitution: f32) -> Surface {
     Surface {
         friction,
         restitution,
+        ..Surface::default()
     }
 }
 
@@ -179,7 +180,7 @@ fn kept(bodies: &[Body]) -> (DVec3, DVec3, f64) {
     let (mut momentum, mut angular, mut energy) = (DVec3::ZERO, DVec3::ZERO, 0.0);
     for body in bodies {
         let mass = f64::from(body.mass);
-        let half = body.half_size.as_dvec3();
+        let half = half_size(body).as_dvec3();
         let inertia = DVec3::new(
             half.y * half.y + half.z * half.z,
             half.z * half.z + half.x * half.x,
@@ -254,9 +255,9 @@ fn a_blow_aside_keeps_momentum_and_gives_no_energy() {
 }
 
 /// A plank that spins mostly around the axis of its half-size `along`, alone.
-fn spinning(half_size: Vec3, spin: Vec3) -> Body {
+fn spinning(half: Vec3, spin: Vec3) -> Body {
     Body {
-        half_size,
+        shape: boxed(half),
         mass: 12.0,
         angular_velocity: spin,
         ..Body::default()
@@ -288,7 +289,7 @@ fn a_plank_that_tumbles_keeps_its_momentum_and_its_energy() {
     let plank = spinning(Vec3::new(0.6, 0.05, 0.25), Vec3::new(0.01, 0.0, 5.0));
     let mut wide = plank;
     wide.angular_velocity = Vec3::new(0.02, 0.0, 6.0);
-    wide.half_size = Vec3::new(0.3, 0.5, 0.05);
+    wide.shape = boxed(Vec3::new(0.3, 0.5, 0.05));
     for body in [plank, wide] {
         let mut world = weightless();
         let id = world.add(body).unwrap();
@@ -362,7 +363,7 @@ fn what_falls_far_away_changes_nothing_here() {
         let floor = Wall {
             position: DVec3::new(0.0, -0.5, 0.0),
             rotation: Quat::IDENTITY,
-            half_size: Vec3::new(500.0, 0.5, 500.0),
+            shape: boxed(Vec3::new(500.0, 0.5, 500.0)),
             surface: Surface::default(),
         };
         let walls = Walls::new([floor]).unwrap();

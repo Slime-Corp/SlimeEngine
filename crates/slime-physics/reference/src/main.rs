@@ -16,7 +16,7 @@ use scenes::Scene;
 use slime_math::DVec3;
 use slime_physics::{Settings, Snapshot, Walls, World};
 
-/// How many steps go first, untimed: the heaps fall and rest.
+/// How many steps go before those that are timed as settled: the heaps fall and rest, but for the balls, which roll on.
 const SETTLING: usize = 90;
 const TIMED: usize = 600;
 const COPIES: usize = 200;

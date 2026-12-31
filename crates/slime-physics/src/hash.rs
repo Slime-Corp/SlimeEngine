@@ -2,6 +2,9 @@
 
 use slime_math::{DVec3, Quat, Vec3};
 
+use crate::body::Surface;
+use crate::shape::Shape;
+
 /// The hash of the numbers written to it, in their order. It tells two states apart; it hides nothing from whoever would forge one.
 pub(crate) struct Hash(u64);
 
@@ -35,6 +38,23 @@ impl Hash {
     pub fn rotation(&mut self, rotation: Quat) {
         for number in rotation.to_array() {
             self.number(number);
+        }
+    }
+
+    /// Of a core and of what is around it, which no two shapes share.
+    pub fn shape(&mut self, shape: &Shape) {
+        self.vector(shape.core());
+        self.number(shape.radius());
+    }
+
+    pub fn surface(&mut self, surface: &Surface) {
+        let Surface {
+            friction,
+            restitution,
+            rolling,
+        } = surface;
+        for number in [friction, restitution, rolling] {
+            self.number(*number);
         }
     }
 

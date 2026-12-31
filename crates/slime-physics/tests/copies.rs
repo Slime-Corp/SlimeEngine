@@ -5,9 +5,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{at, floor, ground, heap, run, world};
+use common::{at, boxed, floor, ground, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, BodyId, Settings, Snapshot, Surface, Walls, World};
+use slime_physics::{Body, BodyId, Settings, Shape, Snapshot, Surface, Walls, World};
 
 /// The hash of the world after each of these steps.
 fn hashes(world: &mut World, walls: &Walls, steps: usize) -> Vec<u64> {
@@ -18,10 +18,10 @@ fn hashes(world: &mut World, walls: &Walls, steps: usize) -> Vec<u64> {
     (0..steps).map(step).collect()
 }
 
-/// A heap in the middle of its fall, and its bodies' names.
+/// A heap of every shape in the middle of its fall, and its bodies' names.
 fn falling() -> (World, Vec<BodyId>) {
     let mut world = world();
-    let ids = heap(30)
+    let ids = mixed(30)
         .into_iter()
         .map(|body| world.add(body).unwrap())
         .collect();
@@ -135,21 +135,33 @@ fn the_hash_sees_the_last_bit_of_every_part_of_a_body() {
         world.hash()
     };
     let more = |number: f32| f32::from_bits(number.to_bits() + 1);
-    let mut changed = [body; 9];
+    let mut changed = [body; 14];
     changed[0].position.z += 1.0 / f64::from(1 << 19);
     changed[1].rotation = Quat::from_rotation_y(1e-3);
-    changed[2].half_size.y = more(0.5);
+    changed[2].shape = boxed(Vec3::new(0.5, more(0.5), 0.5));
     changed[3].mass = more(100.0);
     changed[4].linear_velocity.x = f64::MIN_POSITIVE;
     changed[5].angular_velocity = Vec3::new(0.0, 0.0, f32::MIN_POSITIVE);
     changed[6].surface.friction = more(0.6);
     changed[7].surface.restitution = f32::MIN_POSITIVE;
     changed[8].linear_velocity.x = -0.0;
+    changed[9].surface.rolling = more(0.01);
+    let (half_length, radius) = (0.5, 0.5);
+    changed[10].shape = Shape::Ball { radius };
+    changed[11].shape = Shape::Ball { radius: more(0.5) };
+    changed[12].shape = Shape::Capsule {
+        half_length,
+        radius,
+    };
+    changed[13].shape = Shape::Capsule {
+        half_length,
+        radius: more(0.5),
+    };
     let mut hashes: Vec<_> = changed.into_iter().map(hash).collect();
     hashes.push(hash(body));
     hashes.sort_unstable();
     hashes.dedup();
-    assert_eq!(hashes.len(), 10);
+    assert_eq!(hashes.len(), 15);
 }
 
 #[test]

@@ -1,6 +1,8 @@
 //! Boxes along the axes of the world, and the tree that finds those that overlap one.
 
-use slime_math::{DVec3, Mat3, Vec3};
+use slime_math::DVec3;
+
+use crate::collide::Turned;
 
 /// How many boxes a leaf holds at most.
 const LEAF: usize = 4;
@@ -19,9 +21,10 @@ impl Bounds {
         max: DVec3::splat(f64::NEG_INFINITY),
     };
 
-    /// Around a turned box.
-    pub fn of_box(position: DVec3, axes: &Mat3, half_size: Vec3) -> Self {
-        let half = (axes.abs() * half_size).as_dvec3();
+    /// Around a turned shape, whose centre is there.
+    pub fn around(position: DVec3, shape: &Turned) -> Self {
+        let core = (shape.axes.abs() * shape.half_size).as_dvec3();
+        let half = core + DVec3::splat(f64::from(shape.radius));
         Self {
             min: position - half,
             max: position + half,
