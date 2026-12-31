@@ -27,7 +27,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 | N2 | `slime-gfx`'s own checks, and one lock for submissions, on wgpu | **done** on 2026-12-31: [the rule](../rules/engine/gpu-resources.md#what-fails-and-how), and the list, in `crates/slime-gfx/tests/misuses.rs` |
 | N3 | shaders compiled ahead | **done** on 2026-12-31: [the rules](../rules/engine/shaders.md), with the sets and the registers that N5 and N11 bind by |
 | N4 | states, numbers, lifetimes, writes and memory, without a driver | **done** on 2026-12-31: [the rules](../rules/engine/gpu-order.md), and the code that N5 calls, `crates/slime-gfx/src/native` |
-| N5 | Vulkan: a first pass of the scene, with the least of uploads, reading back and timers that it asks | its image is wgpu's; its time on the owner's card, and the true cost of the step, are told to the owner |
+| N5 | Vulkan: a first pass of the scene, with the least of uploads, reading back and timers that it asks | **done** on 2026-12-31, but for the time on the owner's card, [which waits for a PC that does not overheat](../debt.md): the sun's shadows, four cascades by the renderer's own shader, are wgpu's bit for bit, on lavapipe and on the owner's RX 9070 XT. [The rules](../rules/engine/gpu-backends.md#vulkan-beside-wgpu) |
 | N6 | Vulkan: copies, uploads, zeros, reading back, timers | `slime-gfx`'s tests of these pass on both ways; an error injected at each call ends in a loss told |
 | N7 | Vulkan: all that is drawn without a window | every test and image passes on both ways, without a message of the validation layers, but those that draw uwui, which N9 brings, and those of wgpu's door |
 | N8 | Vulkan: windows, their pace, the loss and the restore | the windowed tests that draw no uwui pass; 1,000 losses in a row leak nothing |
@@ -40,13 +40,13 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 | N15 | wgpu gone | no wgpu, bridge, door, FXC nor `dxcompiler.dll` in a game; [mesh shaders asked for at the start](../rules/engine/tiers.md#not-built-yet) on Windows too; the rules' pages say what holds; the reference builds apart |
 
 - **The figures,** wgpu beside, on one commit and one day, the machine quiet: median and 99th percentile of the processor's and the GPU's time, on the benches and on `open-world` by night; video memory; the start, with the driver's cache empty and full. None worse than the noise. The images: [the tolerances of their page](../rules/engine/image-tests.md).
-- **While the owner's PC overheats** (it shut down so on 2026-12-30), the sessions build there on two cores at most, once they have read the processor's temperature, and take no figure of N5 nor N10: a chip that slows itself judges nothing.
+- **While the owner's PC overheats** (it shut down so on 2026-12-30), the sessions build there on two cores at most, once they have read the processor's temperature, and take no figure: a chip that slows itself judges nothing.
 - **Names in captures** (RenderDoc) come with each object, from N5. **What the GPU did when it was lost,** by `VK_EXT_device_fault` and Direct3D 12's DRED, comes with N8 and N13, behind a switch.
-- **From N4 to N5.** `native` leaves its `#[cfg(test)]` with its first caller, and its `Submissions` takes the place of the lock of `queue.rs`. What it leaves to the backend: the retry when memory lacks, the barrier before the processor reads a copy, the image of a
-  window, which comes back under a name already followed, Direct3D 12's ranges of descriptors and its state of a resolved image.
+- **From N5 to N6.** The two ways are in place: each object is a `Backed`, and `Gpu::new_with_own_backend` opens the engine's own, whose tests are `crates/slime-gfx/src/native/vulkan/tests.rs`. `gpu::both_ways` gives a test the two devices: a test of N6 moves to it. What panics there yet is found by the calls of `Backed::wgpu`.
+  N6 brings textures, their zeros and their copies (`Copied::Band`, `Blank::Texture`), the uploader, the memory counted, and errors injected at each call; [`queue.rs`](../../crates/slime-gfx/src/queue.rs) and its lock go with wgpu. Left to later steps: the image of a window, which comes back under a name already followed, Direct3D 12's ranges of descriptors and its state of a resolved image.
 - **The narrowest memory of known cards,** in Khronos's base (vulkan.gpuinfo.org, 2,941 reports on Windows and 3,005 on Linux, read on 2026-12-31): 4,096 blocks at once; a block of 1 GiB at most, and of 0.92 in one report; up to 64 KiB between a buffer and an image; offsets of buffers in multiples of 256.
-- **The faults of drivers that wgpu avoids** are read in its source at N5 and N11: each one that concerns us is copied with its origin and its test. A known one: NVIDIA fills the wrong bytes when a fill of over 4,096 starts off a multiple of 16.
-- **CI:** the engine's own way has jobs of its own; those of today are near their 20 minutes.
+- **The faults of drivers that wgpu avoids** were read in its source at N5 for Vulkan, and [copied](../rules/engine/gpu-backends.md#vulkan-beside-wgpu); left for N6 and N8: RADV's count of the memory in use, which wgpu ignores, and what concerns windows. At N11, those of Direct3D 12.
+- **CI:** the engine's own way gets jobs of its own once whole suites run on both, at N6 or N7: those of today are near their 20 minutes. At N5 its tests take two seconds, in `headless`.
 
 ## Beside M7.4, the place of `games/open-world`
 

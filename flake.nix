@@ -107,6 +107,10 @@
           # every machine and in CI, which has no GPU.
           SLIME_LAVAPIPE_ICD = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
 
+          # Khronos's validation layers, which check each call of Vulkan's: beside the system's own,
+          # where the loader finds them once SLIME_GPU_VALIDATION=1 asks slime-gfx for them.
+          VK_ADD_LAYER_PATH = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
+
           # Mesa's EGL and glvnd's loader of it, which wgpu's GL backend opens at run time:
           # `scripts/check.sh gles` draws uwui's canvas with Mesa's GL on the CPU (llvmpipe), and
           # KWin and Mutter draw with it in `.#compositors`. Outside NixOS, as on CI's runners, the

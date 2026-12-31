@@ -20,6 +20,7 @@ wgpu = []
 gles = ["wgpu/gles"]
 
 [dependencies]
+ash.workspace = true
 pollster.workspace = true
 # `alloc`: the traits are implemented for `Arc`, which keeps the window to create its surface again.
 raw-window-handle = { workspace = true, features = ["alloc"] }

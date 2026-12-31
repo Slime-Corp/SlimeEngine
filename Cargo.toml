@@ -15,6 +15,9 @@ publish = false
 # Third-party dependencies, one version for the whole workspace. Each one is listed with its
 # reason in docs/dependencies.md (ADR-0006).
 [workspace.dependencies]
+# The engine's own Vulkan, in slime-gfx (docs/rules/engine/gpu-backends.md): the functions of Vulkan as
+# they are, from the system's loader, opened at run time (`loaded`). Already built for wgpu, at its version.
+ash = { version = "0.38.0", default-features = false, features = ["loaded"] }
 # The asset pipeline's cooker only: computes the tangents of a mesh that has none with MikkTSpace,
 # as glTF asks and as normal textures are baked against (ADR-0069).
 bevy_mikktspace = "1.0.0"

@@ -118,7 +118,7 @@ impl Gpu {
         // Clamped to the edge, so that a lookup beyond a shadow map does not wrap around to its
         // other side.
         let sampler = self.create(label, || {
-            self.device.create_sampler(&wgpu::SamplerDescriptor {
+            self.device().create_sampler(&wgpu::SamplerDescriptor {
                 label: Some(label),
                 address_mode_u: wgpu::AddressMode::ClampToEdge,
                 address_mode_v: wgpu::AddressMode::ClampToEdge,
@@ -148,7 +148,7 @@ impl Gpu {
         descriptor: &SamplerDescriptor,
     ) -> Result<Sampler, GfxError> {
         let sampler = self.create(label, || {
-            self.device.create_sampler(&wgpu::SamplerDescriptor {
+            self.device().create_sampler(&wgpu::SamplerDescriptor {
                 label: Some(label),
                 address_mode_u: descriptor.address_u.to_wgpu(),
                 address_mode_v: descriptor.address_v.to_wgpu(),

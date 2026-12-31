@@ -1,5 +1,6 @@
 //! Buffers of uniform data: values that a whole draw reads, such as a camera's matrices.
 
+use crate::buffer::{Buffer, BufferKind};
 use crate::error::GfxError;
 use crate::gpu::Gpu;
 
@@ -13,7 +14,7 @@ use crate::gpu::Gpu;
 pub struct UniformBuffer {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) buffer: wgpu::Buffer,
+    pub(crate) buffer: Buffer,
     pub(crate) label: String,
     /// The length of the contents given at creation, in bytes, which every write has.
     size: usize,
@@ -54,13 +55,7 @@ impl Gpu {
             contents.len()
         );
         self.check_buffer_size("uniform buffer", label, contents.len() as u64);
-        let buffer = self.create(label, || {
-            self.create_buffer_with(
-                label,
-                contents,
-                wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            )
-        })?;
+        let buffer = self.create_buffer_with(label, contents, BufferKind::Uniforms)?;
         Ok(UniformBuffer {
             gpu: self.id,
             buffer,
@@ -88,6 +83,6 @@ impl Gpu {
             buffer.size,
             contents.len()
         );
-        self.queue.write_buffer(&buffer.buffer, 0, contents);
+        self.write_buffer(&buffer.buffer, 0, contents);
     }
 }

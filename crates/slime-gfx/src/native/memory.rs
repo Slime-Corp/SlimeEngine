@@ -36,6 +36,7 @@ impl Limits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Buffer,
+    #[cfg_attr(not(test), expect(dead_code, reason = "textures come with N6"))]
     Texture,
     /// An image that passes draw into, always alone: drivers compress it best so, and Direct3D 12 asks
     /// for blocks of their own kind.

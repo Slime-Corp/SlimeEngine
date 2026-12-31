@@ -227,7 +227,7 @@ impl Gpu {
             levels,
             LARGEST_STAGING,
             |size| {
-                Ok(self.device.create_buffer(&wgpu::BufferDescriptor {
+                Ok(self.device().create_buffer(&wgpu::BufferDescriptor {
                     label: Some(label),
                     size,
                     usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
@@ -236,7 +236,7 @@ impl Gpu {
             },
         )?;
         let mut encoder = self
-            .device
+            .device()
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
         for staged in &staged {
             staged.buffer.unmap();
@@ -244,7 +244,7 @@ impl Gpu {
                 copy.record(&mut encoder, &staged.buffer);
             }
         }
-        self.queue.submit([encoder.finish()], &[]);
+        self.queue().submit([encoder.finish()], &[]);
         // Memory that runs out while the levels are uploaded loses the device.
         self.check()?;
         Ok(texture)
@@ -316,7 +316,7 @@ impl Gpu {
             .collect();
         let (bands, sizes) = bands(&level_rows, layers, largest);
         let (texture, buffers) = self.create(label, || {
-            let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = self.device().create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,
@@ -405,7 +405,7 @@ impl Gpu {
     /// desktop GPU of Linux and Windows has it, and lavapipe and WARP too;
     /// `crates/slime-gfx/tests/blocks.rs` checks it on the drivers the tests run on.
     pub fn can_sample_bc(&self) -> bool {
-        self.device
+        self.device()
             .features()
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
     }

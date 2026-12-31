@@ -6,11 +6,9 @@ What the engine's [own backends](gpu-backends.md) decide by themselves, before a
 
 A *barrier* tells the GPU to end some work before other work starts; a *fence*, how far it has come. A *descriptor* tells a shader where a resource is. A *block* is memory that the driver gives at once, which objects share.
 
-## Not built yet
+The engine's own Vulkan holds to it for [what it draws](../../plan/n.md#the-steps); programs still draw by wgpu, which has its own ways. The decisions are tested without a driver, by `crates/slime-gfx/src/native/tests.rs`.
 
-wgpu does all this until the backends draw. The code is written, but for the descriptors, the filling with zeros and what follows a lack of memory, and tested by `crates/slime-gfx/src/native/tests.rs`; it is compiled for its tests alone until [N5](../../plan/n.md#the-steps) calls it.
-
-### Order and lifetimes
+## Order and lifetimes
 
 - **The one lock of submissions,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back), covers besides the state of each image resolved and the submission's number taken: states must be resolved in the order of the submissions.
   A second lock, taken for a few instants under it or alone, guards the states, the writes and the drops: who writes or drops does not wait for a window's image to be shown, but to submit what waited too long (below).
@@ -24,15 +22,23 @@ wgpu does all this until the backends draw. The code is written, but for the des
 - **A wait reads the fence, then asks whether the device is lost:** the fence of a removed Direct3D 12 device reads as the highest number, so that all would seem finished.
 - **A submission that the driver refuses, for any reason, loses the device,** even if the driver says that it works: its number would never come. Nothing dropped is given back until the loss is declared. What a lost device held is given back to destroy under the lock of submissions, once a wait for all its work has returned: no other thread is then sending it.
 
-### Memory and bindings
+## Memory and bindings
 
 - **The engine's own allocator,** pure arithmetic shared by the two backends: blocks from 1 to 64 MiB, each doubling what its pool holds; alone, an image that passes draw into, and what exceeds half of the largest block; limits given as values, so that CI also runs with the narrowest that known cards have. Refused: gpu-allocator, since
   [bindings alone](independence.md#the-boundary) come from outside.
 - **A buffer and an image never share a block:** some cards ask up to 64 KiB between the two, and Direct3D 12 forbids it on others.
 - **When memory lacks,** the writes that wait are submitted, the GPU waited for, what is over, the memory that no write uses and the empty blocks given back, then the creation tried once more.
-- **Memory reads as zeros until written,** reused memory and an image whose data is still on its way included.
-- **Vulkan's classic descriptor sets; in Direct3D 12, one heap, a range for each group,** freed by the submission's number. One sampler for each distinct description: a heap holds 2,048. A heap that is full makes the creation fail with an error, as memory does. `VK_EXT_descriptor_heap`, of 2026, is weighed again at Stage 9a.
+- **Memory reads as zeros until written,** reused memory included.
+- **Vulkan's classic descriptor sets,** from pools of 64, one more made when none has room. A group keeps what it holds alive, and a pipeline its layouts.
+- **A group set in a pass is bound at the next draw,** and again after a pipeline whose layouts let it go, so that it stays set as in wgpu.
+- **Contents of more than 1 MiB given to a new buffer** are copied outside of the locks, which other threads would wait for.
 - **One queue.** A number is a type of its own, to which Stage 9c adds the queue's name.
+
+## Not built yet
+
+- **An image whose data is still on its way reads as zeros,** with textures, at N6; one sampler for each distinct description, at N7.
+- **`VK_EXT_descriptor_heap`,** of 2026, is weighed again at Stage 9a, in place of the sets.
+- **In Direct3D 12, one heap, a range for each group,** freed by the submission's number: a heap holds 2,048 samplers. One that is full makes the creation fail with an error, as memory does.
 
 ## See also
 

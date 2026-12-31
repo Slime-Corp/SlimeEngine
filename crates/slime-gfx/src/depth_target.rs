@@ -1,8 +1,12 @@
 //! Depth targets: textures holding the depth of what was drawn, for depth testing and for later
 //! passes to sample.
 
+use std::sync::Arc;
+
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::native::own;
 use crate::pass_use::ImageId;
 use crate::render_target::MULTISAMPLE_COUNT;
 
@@ -36,7 +40,7 @@ pub struct DepthTarget {
     pub(crate) gpu: crate::gpu::GpuId,
     /// Its identity, by which a pass declares that it uses it.
     pub(crate) id: ImageId,
-    pub(crate) view: wgpu::TextureView,
+    pub(crate) view: Backed<wgpu::TextureView, Arc<own::Target>>,
     pub(crate) label: String,
     width: u32,
     height: u32,
@@ -125,24 +129,36 @@ impl Gpu {
         usage: wgpu::TextureUsages,
     ) -> Result<DepthTarget, GfxError> {
         self.check_image_size("depth target", label, width, height);
-        let texture = self.create(label, || {
-            self.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH_FORMAT,
-                usage,
-                view_formats: &[],
-            })
-        })?;
-        // The view keeps the texture alive.
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = match &self.way {
+            Backed::Wgpu(wgpu) => {
+                let texture = self.create(label, || {
+                    wgpu.device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some(label),
+                        size: wgpu::Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: DEPTH_FORMAT,
+                        usage,
+                        view_formats: &[],
+                    })
+                })?;
+                // The view keeps the texture alive.
+                Backed::Wgpu(texture.create_view(&wgpu::TextureViewDescriptor::default()))
+            }
+            Backed::Own(device) => {
+                assert!(
+                    sample_count == 1,
+                    "the engine's own backend draws no target of several samples yet: docs/plan/n.md"
+                );
+                let make = || device.create_target(label, (width, height), None);
+                Backed::Own(Arc::new(self.make(label, make)?))
+            }
+        };
         Ok(DepthTarget {
             gpu: self.id,
             id: ImageId::new(),

@@ -3,10 +3,12 @@
 
 use std::sync::Arc;
 
+use crate::backed::Backed;
 use crate::bind_group::BindGroupLayout;
 use crate::depth_target::DEPTH_FORMAT;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::native::own;
 use crate::pipeline_facts::PipelineFacts;
 use crate::render_target::{MULTISAMPLE_COUNT, TextureFormat};
 use crate::shader::ShaderModule;
@@ -225,7 +227,7 @@ pub struct FragmentState<'a> {
 pub struct RenderPipeline {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
-    pub(crate) pipeline: wgpu::RenderPipeline,
+    pub(crate) pipeline: Backed<wgpu::RenderPipeline, Arc<own::Pipeline>>,
     /// What it asks of the passes that draw with it.
     pub(crate) facts: Arc<PipelineFacts>,
 }
@@ -268,15 +270,25 @@ impl Gpu {
         };
         let facts = PipelineFacts::new(descriptor, &self.limits).map_err(refused)?;
         shader_interface::fits(descriptor, &self.limits).map_err(refused)?;
-        let (pipeline, error) = self.catch_errors(|| self.make_render_pipeline(descriptor))?;
-        match error {
-            None => Ok(RenderPipeline {
-                gpu: self.id,
-                pipeline,
-                facts: Arc::new(facts),
-            }),
-            Some(error) => Err(refused(error.to_string().trim_end().to_owned())),
-        }
+        let pipeline = match &self.way {
+            Backed::Wgpu(_) => {
+                let (pipeline, error) =
+                    self.catch_errors(|| self.make_render_pipeline(descriptor))?;
+                if let Some(error) = error {
+                    return Err(refused(error.to_string().trim_end().to_owned()));
+                }
+                Backed::Wgpu(pipeline)
+            }
+            Backed::Own(device) => {
+                let make = || device.create_pipeline(descriptor);
+                Backed::Own(Arc::new(self.make(descriptor.label, make)?))
+            }
+        };
+        Ok(RenderPipeline {
+            gpu: self.id,
+            pipeline,
+            facts: Arc::new(facts),
+        })
     }
 
     /// Makes wgpu's pipeline of `descriptor`, whose errors [`Gpu::catch_errors`] catches.
@@ -322,21 +334,21 @@ impl Gpu {
         let bind_group_layouts: Vec<Option<&wgpu::BindGroupLayout>> = descriptor
             .bind_group_layouts
             .iter()
-            .map(|layout| Some(&layout.layout))
+            .map(|layout| Some(layout.layout.wgpu()))
             .collect();
         let layout = self
-            .device
+            .device()
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(descriptor.label),
                 bind_group_layouts: &bind_group_layouts,
                 immediate_size: 0,
             });
-        self.device
+        self.device()
             .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(descriptor.label),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
-                    module: &descriptor.shader.module,
+                    module: descriptor.shader.module.wgpu(),
                     entry_point: Some(descriptor.vertex_entry_point),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &vertex_buffers,
@@ -366,7 +378,7 @@ impl Gpu {
                     ..wgpu::MultisampleState::default()
                 },
                 fragment: descriptor.fragment.map(|fragment| wgpu::FragmentState {
-                    module: &descriptor.shader.module,
+                    module: descriptor.shader.module.wgpu(),
                     entry_point: Some(fragment.entry_point),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     targets: &color_targets,

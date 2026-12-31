@@ -37,6 +37,12 @@ them back, and draws into a window:
   waiting for the GPU (`Gpu::read_render_target_later`, `Readback`), as picking does
   (`docs/adr/0130-picking.md`).
 
+- It draws a first pass of the scene, the sun's shadows, by the engine's own Vulkan beside wgpu, for its
+  tests and measures (`Gpu::new_with_own_backend`,
+  [the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)): buffers, groups, passes over one
+  image and one depth, timers and reading back. Neither textures, samplers, blending, several samples, uploads
+  nor windows yet.
+
 Not there yet: array textures.
 
 ## Role
@@ -211,6 +217,7 @@ how it behaves on each graphics API.
 
 ## Dependencies
 
+- `ash`: Vulkan's functions, for the engine's own backend, in `src/native/vulkan`.
 - `wgpu`: access to the GPU through Vulkan and Direct3D 12, and the WGSL shader compiler.
 - `slime-shader`: a shader compiled ahead, with what its entry points ask for, against which a
   pipeline is checked. The tests compile theirs with `slime-shader-compiler`.
