@@ -80,7 +80,7 @@ jobs:
   # (docs/adr/0123-the-linux-checks-in-two-jobs.md, docs/adr/0155-the-editors-design.md,
   # docs/adr/0228-ci-split-again-each-job-within-20-minutes.md): `lint`, the checks that read the
   # code without running it, `headless`, the build, the tests and the runs that need neither a
-  # compositor nor the sample game's zone, `windowed`, the examples and the windowed lifecycle test
+  # compositor nor the sample game's zone, `windowed`, the examples and the tests of a window
   # run in headless Yuna compositors, `game`, everything that reads the zone, `gles`, the engine's
   # drawing of uwui on wgpu's GL backend, which nothing else builds
   # (docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md), and `vulkan`, the

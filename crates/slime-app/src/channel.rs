@@ -2707,8 +2707,9 @@ mod tests {
             .iter()
             .map(|request| client.send(request).expect("sent"))
             .collect();
-        // Read by the listener's thread meanwhile.
-        std::thread::sleep(Duration::from_millis(300));
+        // The listener's thread reads a connection in order, and answers this itself: it read the
+        // requests before it.
+        client.unsubscribe(&["play/time"]).expect("answered");
         bench.take(simulation, &mut ());
         sent
     }

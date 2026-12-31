@@ -33,6 +33,9 @@
 
 #[cfg(target_os = "linux")]
 mod common;
+#[cfg(target_os = "linux")]
+#[path = "common/compositor.rs"]
+mod compositor;
 
 fn main() {
     #[cfg(target_os = "linux")]
@@ -57,6 +60,8 @@ mod linux {
     use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget, TextureFormat};
     use slime_platform::{Event, KeyCode, PlatformError, WindowConfig};
     use slime_world::World;
+
+    use crate::compositor::{KillOnDrop, window_of, yuna_msg};
 
     const SCENARIO_ENV: &str = "SLIME_APP_TEST_SCENARIO";
     const SCENARIOS: [&str; 20] = [
@@ -643,10 +648,8 @@ mod linux {
             .stderr(Stdio::piped())
             .spawn()
             .expect("child test process runs");
-        let pid = child.id().to_string();
-        let child = KillOnDrop(Some(child));
-        let opened = yuna_msg(&["wait-window", "--pid", &pid, "--timeout", "30"]);
-        (child, opened)
+        let pid = child.id();
+        (KillOnDrop(Some(child)), window_of(pid))
     }
 
     /// Runs the `typed` scenario's child, typing its keys into its window as a person would, the
@@ -672,40 +675,6 @@ mod linux {
             .read_line(&mut answer)
             .expect("the input's server answers");
         assert_eq!(answer.trim(), "done");
-    }
-
-    /// The child, ended if the test panics before it waits for it.
-    struct KillOnDrop(Option<std::process::Child>);
-
-    impl Drop for KillOnDrop {
-        fn drop(&mut self) {
-            if let Some(child) = &mut self.0 {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-        }
-    }
-
-    /// Runs `yuna msg` with `arguments`, its socket found beside the environment's
-    /// `WAYLAND_DISPLAY`: what it printed, or why it failed.
-    fn yuna_msg(arguments: &[&str]) -> Result<String, String> {
-        let output = Command::new("yuna")
-            .arg("msg")
-            .args(arguments)
-            .env_remove("YUNA_SOCKET")
-            .output()
-            .map_err(|error| format!("`yuna msg` does not run, Yuna not on the PATH? {error}"))?;
-        let printed = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-        if output.status.success() {
-            Ok(printed)
-        } else {
-            Err(format!(
-                "`yuna msg {}` ended with {}: {printed} {}",
-                arguments.join(" "),
-                output.status,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ))
-        }
     }
 
     /// The id of Yuna's first output, from its first line, `output <id> <name>: ...`.
