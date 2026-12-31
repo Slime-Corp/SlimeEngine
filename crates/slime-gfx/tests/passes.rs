@@ -8,10 +8,10 @@
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, CullMode, DepthBias,
-    DepthCompare, DepthPassDescriptor, DepthState, Filter, FloatImage, FragmentState, Gpu,
-    RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, SamplerDescriptor,
-    ShaderStages, TextureFormat,
+    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, ColorTarget, CullMode,
+    DepthBias, DepthCompare, DepthPassDescriptor, DepthState, Filter, FloatImage, FragmentState,
+    Gpu, PassUse, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    SamplerDescriptor, ShaderStages, TextureFormat,
 };
 
 /// The fullscreen triangle: its corners (-1, -1), (3, -1) and (-1, 3) wind counter-clockwise and
@@ -106,13 +106,11 @@ fn a_fullscreen_triangle_without_a_vertex_buffer_covers_every_pixel() {
         &[],
         TextureFormat::Rgba16Float,
     );
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::rgba(-1.0, -1.0, -1.0, -1.0)),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(
+        &target,
+        LinearColor::rgba(-1.0, -1.0, -1.0, -1.0),
+    )];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.draw(0..3);
@@ -156,14 +154,8 @@ fn a_second_pass_samples_the_target_a_first_pass_drew_into() {
         &[],
         TextureFormat::Rgba16Float,
     );
-    let pass = |target| RenderPassDescriptor {
-        target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
-    gpu.render(&pass(&first), |pass| {
+    let cleared = |target| [ColorTarget::cleared(target, LinearColor::BLACK)];
+    gpu.render(&RenderPassDescriptor::new(&cleared(&first)), |pass| {
         pass.set_pipeline(&draw_first);
         pass.draw(0..3);
     });
@@ -240,11 +232,14 @@ fn a_second_pass_samples_the_target_a_first_pass_drew_into() {
         &[&layout],
         TextureFormat::Rgba16Float,
     );
-    gpu.render(&pass(&second), |pass| {
-        pass.set_pipeline(&mirror);
-        pass.set_bind_group(0, &group, &[]);
-        pass.draw(0..3);
-    });
+    gpu.render(
+        &RenderPassDescriptor::new(&cleared(&second)).with_uses(&[PassUse::SampledTarget(&first)]),
+        |pass| {
+            pass.set_pipeline(&mirror);
+            pass.set_bind_group(0, &group, &[]);
+            pass.draw(0..3);
+        },
+    );
     let image = gpu
         .read_float_render_target(&second)
         .expect("the image is read back");
@@ -273,11 +268,14 @@ fn a_second_pass_samples_the_target_a_first_pass_drew_into() {
         &[&layout],
         TextureFormat::Rgba8UnormSrgb,
     );
-    gpu.render(&pass(&display), |pass| {
-        pass.set_pipeline(&copy);
-        pass.set_bind_group(0, &group, &[]);
-        pass.draw(0..3);
-    });
+    gpu.render(
+        &RenderPassDescriptor::new(&cleared(&display)).with_uses(&[PassUse::SampledTarget(&first)]),
+        |pass| {
+            pass.set_pipeline(&copy);
+            pass.set_bind_group(0, &group, &[]);
+            pass.draw(0..3);
+        },
+    );
     let image = gpu
         .read_render_target(&display)
         .expect("the image is read back");
@@ -321,16 +319,10 @@ fn a_depth_only_pass_is_read_through_a_comparison_sampler() {
     let shadow_map = gpu
         .create_depth_target("shadow map", 2 * size, 2 * size)
         .expect("the GPU has memory for it");
-    gpu.render_depth(
-        &DepthPassDescriptor {
-            depth: &shadow_map,
-            timer: None,
-        },
-        |pass| {
-            pass.set_pipeline(&occluder);
-            pass.draw(0..3);
-        },
-    );
+    gpu.render_depth(&DepthPassDescriptor::new(&shadow_map), |pass| {
+        pass.set_pipeline(&occluder);
+        pass.draw(0..3);
+    });
 
     let layout = gpu
         .create_bind_group_layout(
@@ -421,13 +413,9 @@ fn a_depth_only_pass_is_read_through_a_comparison_sampler() {
     let lit = gpu
         .create_render_target("lit", size, size, TextureFormat::Rgba16Float)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &lit,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&lit, LinearColor::BLACK)];
+    let uses = [PassUse::SampledDepth(&shadow_map)];
+    let pass = RenderPassDescriptor::new(&targets).with_uses(&uses);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&lookup);
         pass.set_bind_group(0, &group, &[]);
@@ -485,20 +473,14 @@ fn one_pass_draws_into_two_parts_of_a_depth_target_that_a_later_pass_samples() {
     let atlas = gpu
         .create_depth_target("atlas", 8, 4)
         .expect("the GPU has memory for it");
-    gpu.render_depth(
-        &DepthPassDescriptor {
-            depth: &atlas,
-            timer: None,
-        },
-        |pass| {
-            pass.set_viewport(4, 0, 4, 4);
-            pass.set_pipeline(&right);
-            pass.draw(0..3);
-            pass.set_viewport(0, 0, 4, 4);
-            pass.set_pipeline(&left);
-            pass.draw(0..3);
-        },
-    );
+    gpu.render_depth(&DepthPassDescriptor::new(&atlas), |pass| {
+        pass.set_viewport(4, 0, 4, 4);
+        pass.set_pipeline(&right);
+        pass.draw(0..3);
+        pass.set_viewport(0, 0, 4, 4);
+        pass.set_pipeline(&left);
+        pass.draw(0..3);
+    });
     let layout = gpu
         .create_bind_group_layout(
             "atlas",
@@ -534,13 +516,9 @@ fn one_pass_draws_into_two_parts_of_a_depth_target_that_a_later_pass_samples() {
     let read = gpu
         .create_render_target("read", 8, 4, TextureFormat::Rgba16Float)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &read,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&read, LinearColor::BLACK)];
+    let uses = [PassUse::SampledDepth(&atlas)];
+    let pass = RenderPassDescriptor::new(&targets).with_uses(&uses);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&reader);
         pass.set_bind_group(0, &group, &[]);
@@ -606,16 +584,10 @@ fn a_fragment_stage_without_a_render_target_discards_in_a_depth_only_pass() {
     let depth = gpu
         .create_depth_target("depth", size, size)
         .expect("the GPU has memory for it");
-    gpu.render_depth(
-        &DepthPassDescriptor {
-            depth: &depth,
-            timer: None,
-        },
-        |pass| {
-            pass.set_pipeline(&cut_out);
-            pass.draw(0..3);
-        },
-    );
+    gpu.render_depth(&DepthPassDescriptor::new(&depth), |pass| {
+        pass.set_pipeline(&cut_out);
+        pass.draw(0..3);
+    });
 
     // Each pixel shows the depth stored under it: the cleared 0 where the fragment was
     // discarded, 0.75 elsewhere.
@@ -654,13 +626,9 @@ fn a_fragment_stage_without_a_render_target_discards_in_a_depth_only_pass() {
     let shown = gpu
         .create_render_target("shown", size, size, TextureFormat::Rgba16Float)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &shown,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&shown, LinearColor::BLACK)];
+    let uses = [PassUse::SampledDepth(&depth)];
+    let pass = RenderPassDescriptor::new(&targets).with_uses(&uses);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&show);
         pass.set_bind_group(0, &group, &[]);
@@ -727,16 +695,10 @@ fn a_depth_bias_moves_the_depth_by_the_expected_amount() {
                 .create_depth_target(label, size, size)
                 .expect("the GPU has memory for it");
             let pipeline = depth_pipeline(&gpu, label, shader, depth(bias));
-            gpu.render_depth(
-                &DepthPassDescriptor {
-                    depth: &target,
-                    timer: None,
-                },
-                |pass| {
-                    pass.set_pipeline(&pipeline);
-                    pass.draw(0..3);
-                },
-            );
+            gpu.render_depth(&DepthPassDescriptor::new(&target), |pass| {
+                pass.set_pipeline(&pipeline);
+                pass.draw(0..3);
+            });
             target
         })
         .collect();
@@ -790,13 +752,9 @@ fn a_depth_bias_moves_the_depth_by_the_expected_amount() {
     let measured = gpu
         .create_render_target("measured", size, size, TextureFormat::Rgba16Float)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &measured,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let uses: Vec<_> = targets.iter().map(PassUse::SampledDepth).collect();
+    let measured_alone = [ColorTarget::cleared(&measured, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&measured_alone).with_uses(&uses);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&measure);
         pass.set_bind_group(0, &group, &[]);
@@ -859,13 +817,9 @@ fn a_pass_cannot_sample_the_target_it_draws_into() {
             }],
         )
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &hdr,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&hdr, LinearColor::BLACK)];
+    let uses = [PassUse::SampledTarget(&hdr)];
+    let pass = RenderPassDescriptor::new(&targets).with_uses(&uses);
     gpu.render(&pass, |pass| pass.set_bind_group(0, &group, &[]));
 }
 
@@ -892,13 +846,8 @@ fn a_depth_only_pipeline_does_not_draw_in_a_pass_with_a_render_target() {
     let depth = gpu
         .create_depth_target("depth", 8, 8)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::BLACK),
-        depth: Some(&depth),
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets).with_depth(&depth);
     gpu.render(&pass, |pass| pass.set_pipeline(&pipeline));
 }
 
@@ -919,13 +868,9 @@ fn a_pipeline_with_a_fragment_stage_does_not_draw_in_a_depth_only_pass() {
     let depth = gpu
         .create_depth_target("depth", 8, 8)
         .expect("the GPU has memory for it");
-    gpu.render_depth(
-        &DepthPassDescriptor {
-            depth: &depth,
-            timer: None,
-        },
-        |pass| pass.set_pipeline(&pipeline),
-    );
+    gpu.render_depth(&DepthPassDescriptor::new(&depth), |pass| {
+        pass.set_pipeline(&pipeline)
+    });
 }
 
 /// A bind group holding `depth`, at a depth-texture binding.
@@ -952,6 +897,92 @@ fn depth_group(gpu: &Gpu, depth: &slime_gfx::DepthTarget) -> slime_gfx::BindGrou
 }
 
 #[test]
+#[should_panic(
+    expected = "the pass `color` binds the group `target`, which holds `sampled`, but does not \
+                declare that it uses `sampled`"
+)]
+fn a_pass_that_binds_a_render_target_it_does_not_declare_panics() {
+    let gpu = gpu();
+    let target = |label| {
+        gpu.create_render_target(label, 8, 8, TextureFormat::Rgba16Float)
+            .expect("the GPU has memory for it")
+    };
+    let (color, sampled) = (target("color"), target("sampled"));
+    let layout = gpu
+        .create_bind_group_layout(
+            "target",
+            &[BindGroupLayoutEntry {
+                binding: 0,
+                visible_to: ShaderStages::Fragment,
+                ty: BindingType::Texture,
+            }],
+        )
+        .expect("the GPU has memory for it");
+    let group = gpu
+        .create_bind_group(
+            "target",
+            &layout,
+            &[BindGroupEntry {
+                binding: 0,
+                resource: BindingResource::RenderTarget(&sampled),
+            }],
+        )
+        .expect("the GPU has memory for it");
+    let targets = [ColorTarget::cleared(&color, LinearColor::BLACK)];
+    gpu.render(&RenderPassDescriptor::new(&targets), |pass| {
+        pass.set_bind_group(0, &group, &[]);
+    });
+}
+
+/// As many images as a pass uses: declared but for one, that one is found. A clone of a target is
+/// that target.
+#[test]
+fn a_depth_pass_that_leaves_one_of_the_images_it_binds_undeclared_panics() {
+    let gpu = gpu();
+    let depths: Vec<_> = (0..5)
+        .map(|index| {
+            gpu.create_depth_target(&format!("depth {index}"), 8, 8)
+                .expect("the GPU has memory for it")
+        })
+        .collect();
+    let (drawn, sampled) = depths.split_first().expect("five of them");
+    let groups: Vec<_> = sampled
+        .iter()
+        .map(|depth| depth_group(&gpu, depth))
+        .collect();
+    let clones = sampled.to_vec();
+    let uses: Vec<_> = clones.iter().map(PassUse::SampledDepth).collect();
+    let bind_all = |uses: &[PassUse<'_>]| {
+        gpu.render_depth(&DepthPassDescriptor::new(drawn).with_uses(uses), |pass| {
+            for group in &groups {
+                pass.set_bind_group(0, group, &[]);
+            }
+        });
+    };
+    bind_all(&uses);
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bind_all(&uses[..3])))
+        .expect_err("the last is left out");
+    let message = panic.downcast_ref::<String>().expect("a message");
+    assert!(
+        message.contains("does not declare that it uses `depth 4`"),
+        "{message}"
+    );
+}
+
+#[test]
+#[should_panic(expected = "a render pass draws into one render target, not 2")]
+fn a_pass_draws_into_one_render_target() {
+    let gpu = gpu();
+    let target = |label| {
+        gpu.create_render_target(label, 8, 8, TextureFormat::Rgba16Float)
+            .expect("the GPU has memory for it")
+    };
+    let (first, second) = (target("first"), target("second"));
+    let targets = [ColorTarget::kept(&first), ColorTarget::kept(&second)];
+    gpu.render(&RenderPassDescriptor::new(&targets), |_pass| {});
+}
+
+#[test]
 #[should_panic(expected = "conflicting usages")]
 fn a_depth_only_pass_cannot_sample_the_depth_target_it_draws_into() {
     let gpu = gpu();
@@ -960,10 +991,7 @@ fn a_depth_only_pass_cannot_sample_the_depth_target_it_draws_into() {
         .expect("the GPU has memory for it");
     let group = depth_group(&gpu, &depth);
     gpu.render_depth(
-        &DepthPassDescriptor {
-            depth: &depth,
-            timer: None,
-        },
+        &DepthPassDescriptor::new(&depth).with_uses(&[PassUse::SampledDepth(&depth)]),
         |pass| pass.set_bind_group(0, &group, &[]),
     );
 }
@@ -979,13 +1007,11 @@ fn a_pass_cannot_sample_the_depth_target_it_tests_against() {
         .create_depth_target("depth", 8, 8)
         .expect("the GPU has memory for it");
     let group = depth_group(&gpu, &depth);
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(LinearColor::BLACK),
-        depth: Some(&depth),
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+    let uses = [PassUse::SampledDepth(&depth)];
+    let pass = RenderPassDescriptor::new(&targets)
+        .with_depth(&depth)
+        .with_uses(&uses);
     gpu.render(&pass, |pass| pass.set_bind_group(0, &group, &[]));
 }
 
@@ -1107,26 +1133,24 @@ fn the_passes_of_one_submission_run_in_the_order_they_were_recorded() {
         &[&layout],
         TextureFormat::Rgba16Float,
     );
-    let pass = |target| RenderPassDescriptor {
-        target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let cleared = |target| [ColorTarget::cleared(target, LinearColor::BLACK)];
     // Three passes in one submission: the second reads what the first drew, before the third draws
     // over it.
     gpu.submit("three passes", |commands| {
-        commands.render(&pass(&first), |pass| {
+        commands.render(&RenderPassDescriptor::new(&cleared(&first)), |pass| {
             pass.set_pipeline(&positions);
             pass.draw(0..3);
         });
-        commands.render(&pass(&second), |pass| {
-            pass.set_pipeline(&mirror);
-            pass.set_bind_group(0, &group, &[]);
-            pass.draw(0..3);
-        });
-        commands.render(&pass(&first), |pass| {
+        commands.render(
+            &RenderPassDescriptor::new(&cleared(&second))
+                .with_uses(&[PassUse::SampledTarget(&first)]),
+            |pass| {
+                pass.set_pipeline(&mirror);
+                pass.set_bind_group(0, &group, &[]);
+                pass.draw(0..3);
+            },
+        );
+        commands.render(&RenderPassDescriptor::new(&cleared(&first)), |pass| {
             pass.set_pipeline(&seven);
             pass.draw(0..3);
         });

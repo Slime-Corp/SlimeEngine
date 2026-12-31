@@ -8,10 +8,10 @@
 use slime_color::LinearColor;
 use slime_gfx::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
-    Blend, CullMode, DepthBias, DepthCompare, DepthState, DepthTarget, FragmentState, GfxError,
-    Gpu, Image, RenderPass, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    RenderTarget, ShaderStages, TextureFormat, UniformBuffer, VertexAttribute, VertexBuffer,
-    VertexFormat, VertexLayout,
+    Blend, ColorTarget, CullMode, DepthBias, DepthCompare, DepthState, DepthTarget, FragmentState,
+    GfxError, Gpu, Image, RenderPass, RenderPassDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, RenderTarget, ShaderStages, TextureFormat, UniformBuffer,
+    VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
 };
 
 /// Vertices with a position in clip space and a color; a uniform offset moves them all.
@@ -143,13 +143,9 @@ impl Scene {
     /// Clears the target to black, binds the offset, lets `draw` draw, with the depth target when
     /// `with_depth`, then reads the image back.
     fn render(&self, with_depth: bool, draw: impl FnOnce(&mut RenderPass<'_>)) -> Image {
-        let pass = RenderPassDescriptor {
-            target: &self.target,
-            clear: Some(LinearColor::BLACK),
-            depth: with_depth.then_some(&self.depth),
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&self.target, LinearColor::BLACK)];
+        let mut pass = RenderPassDescriptor::new(&targets);
+        pass.depth = with_depth.then_some(&self.depth);
         self.gpu.render(&pass, |pass| {
             pass.set_bind_group(0, &self.group, &[]);
             draw(pass);
@@ -255,13 +251,8 @@ fn a_pass_without_a_clear_keeps_what_was_drawn_before() {
     scene
         .gpu
         .write_uniform_buffer(&scene.offset, &offset_bytes(1.0, 1.0));
-    let pass = RenderPassDescriptor {
-        target: &scene.target,
-        clear: None,
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::kept(&scene.target)];
+    let pass = RenderPassDescriptor::new(&targets);
     scene.gpu.render(&pass, |pass| {
         pass.set_bind_group(0, &scene.group, &[]);
         draw(pass);
@@ -290,13 +281,8 @@ fn a_pass_without_a_clear_keeps_the_depth_drawn_before() {
         pass.set_vertex_buffer(0, &near);
         pass.draw(0..3);
     });
-    let pass = RenderPassDescriptor {
-        target: &scene.target,
-        clear: None,
-        depth: Some(&scene.depth),
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::kept(&scene.target)];
+    let pass = RenderPassDescriptor::new(&targets).with_depth(&scene.depth);
     scene.gpu.render(&pass, |pass| {
         pass.set_bind_group(0, &scene.group, &[]);
         pass.set_pipeline(&tested);
@@ -407,13 +393,8 @@ fn a_depth_target_of_another_size_is_rejected() {
         .gpu
         .create_depth_target("small depth", 4, 4)
         .expect("the GPU has memory for it");
-    let pass = RenderPassDescriptor {
-        target: &scene.target,
-        clear: Some(LinearColor::BLACK),
-        depth: Some(&small),
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&scene.target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets).with_depth(&small);
     scene.gpu.render(&pass, |_pass| {});
 }
 
@@ -599,13 +580,8 @@ fn a_dynamic_offset_selects_the_values_of_each_draw() {
     );
     let triangle = scene.vertices(&QUARTER);
 
-    let pass = RenderPassDescriptor {
-        target: &scene.target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&scene.target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets);
     scene.gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_vertex_buffer(0, &triangle);
@@ -744,13 +720,8 @@ fn an_instanced_draw_reads_each_instance_s_values_and_a_mesh_from_its_base_verte
         .expect("the GPU has memory for it");
     gpu.write_index_buffer(&indices, 3, &[0, 1, 2]);
 
-    let pass = RenderPassDescriptor {
-        target: &scene.target,
-        clear: Some(LinearColor::BLACK),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&scene.target, LinearColor::BLACK)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| {
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);

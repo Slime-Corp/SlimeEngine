@@ -10,6 +10,7 @@ mod gpu;
 mod image;
 mod index_buffer;
 mod pass;
+mod pass_use;
 mod pipeline;
 mod readback;
 mod render_target;
@@ -35,7 +36,8 @@ pub use float16::f32_to_f16;
 pub use gpu::{Gpu, GpuId, LossKind, MEMORY_BUDGET_ENV_VAR};
 pub use image::{FloatImage, Image};
 pub use index_buffer::IndexBuffer;
-pub use pass::{Commands, DepthPassDescriptor, RenderPass, RenderPassDescriptor};
+pub use pass::{ColorTarget, Commands, DepthPassDescriptor, RenderPass, RenderPassDescriptor};
+pub use pass_use::PassUse;
 pub use pipeline::{
     Blend, CullMode, DepthBias, DepthCompare, DepthState, FragmentState, RenderPipeline,
     RenderPipelineDescriptor, VertexAttribute, VertexFormat, VertexLayout,

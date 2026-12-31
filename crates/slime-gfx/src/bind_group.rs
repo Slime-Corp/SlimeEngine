@@ -1,10 +1,12 @@
 //! Bind groups: the resources that a pipeline's shaders read, in the layout they declare.
 
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use crate::depth_target::DepthTarget;
 use crate::error::GfxError;
 use crate::gpu::Gpu;
+use crate::pass_use::HeldImages;
 use crate::render_target::RenderTarget;
 use crate::sampler::{ComparisonSampler, Sampler};
 use crate::storage_buffer::StorageBuffer;
@@ -132,13 +134,13 @@ pub enum BindingResource<'a> {
     /// A render target that an earlier pass drew into: one created by
     /// [`Gpu::create_render_target`], for a [`BindingType::Texture`] binding, or by
     /// [`Gpu::create_multisampled_render_target`], for a [`BindingType::MultisampledTexture`] one.
-    /// A pass that binds it cannot draw into it, and the image of a window cannot be bound. The
-    /// group keeps this target: a target created again (at a new size) needs a new group.
+    /// A pass that binds it cannot draw into it, and declares it
+    /// ([`PassUse`](crate::PassUse)); the image of a window cannot be bound. The group keeps this target: a target created again (at a new size) needs a new group.
     RenderTarget(&'a RenderTarget),
     /// A depth target created by [`Gpu::create_depth_target`], for a [`BindingType::DepthTexture`]
     /// binding, or by [`Gpu::create_multisampled_depth_target`], for a
-    /// [`BindingType::MultisampledDepthTexture`] one. A pass that binds it cannot draw into it. The
-    /// group keeps this depth target, as above.
+    /// [`BindingType::MultisampledDepthTexture`] one. A pass that binds it cannot draw into it, and
+    /// declares it ([`PassUse`](crate::PassUse)). The group keeps this depth target, as above.
     DepthTarget(&'a DepthTarget),
     /// A comparison sampler, for a [`BindingType::ComparisonSampler`] binding.
     ComparisonSampler(&'a ComparisonSampler),
@@ -162,6 +164,9 @@ pub struct BindGroup {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     pub(crate) group: wgpu::BindGroup,
+    /// The render and depth targets it holds, which each pass that binds it declares; none for a group
+    /// that holds none, as a material's.
+    pub(crate) images: Option<Arc<HeldImages>>,
 }
 
 impl Gpu {
@@ -299,6 +304,14 @@ impl Gpu {
             };
             self.id.owns(owner, what);
         }
+        let images: Vec<_> = entries
+            .iter()
+            .filter_map(|entry| match entry.resource {
+                BindingResource::RenderTarget(target) => Some((target.id, target.label.clone())),
+                BindingResource::DepthTarget(depth) => Some((depth.id, depth.label.clone())),
+                _ => None,
+            })
+            .collect();
         let entries: Vec<wgpu::BindGroupEntry<'_>> = entries
             .iter()
             .map(|entry| wgpu::BindGroupEntry {
@@ -347,6 +360,12 @@ impl Gpu {
         Ok(BindGroup {
             gpu: self.id,
             group,
+            images: (!images.is_empty()).then(|| {
+                Arc::new(HeldImages {
+                    group: label.to_owned(),
+                    images,
+                })
+            }),
         })
     }
 }

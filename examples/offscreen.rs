@@ -17,7 +17,7 @@ mod triangle;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use slime_gfx::{Gpu, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, Gpu, RenderPassDescriptor, TextureFormat};
 
 use triangle::{BACKGROUND, Triangle};
 
@@ -50,13 +50,8 @@ fn render_to_file(output: &std::path::Path) -> Result<(), Box<dyn std::error::Er
     let target =
         gpu.create_render_target("offscreen", SIZE, SIZE, TextureFormat::Rgba8UnormSrgb)?;
     let triangle = Triangle::new(&gpu, target.format())?;
-    let pass = RenderPassDescriptor {
-        target: &target,
-        clear: Some(BACKGROUND),
-        depth: None,
-        timer: None,
-        resolve: None,
-    };
+    let targets = [ColorTarget::cleared(&target, BACKGROUND)];
+    let pass = RenderPassDescriptor::new(&targets);
     gpu.render(&pass, |pass| triangle.draw(pass));
     let image = gpu.read_render_target(&target)?;
     png_file::write(output, &image)

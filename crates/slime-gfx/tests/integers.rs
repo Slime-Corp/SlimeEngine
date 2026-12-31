@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use slime_color::LinearColor;
 use slime_gfx::{
-    CullMode, FragmentState, GfxError, Gpu, Readback, RenderPassDescriptor,
+    ColorTarget, CullMode, FragmentState, GfxError, Gpu, Readback, RenderPassDescriptor,
     RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
 
@@ -55,13 +55,7 @@ fn numbered(gpu: &Gpu) -> RenderTarget {
         })
         .expect("the pipeline is valid");
     gpu.render(
-        &RenderPassDescriptor {
-            target: &target,
-            clear: Some(LinearColor::BLACK),
-            depth: None,
-            timer: None,
-            resolve: None,
-        },
+        &RenderPassDescriptor::new(&[ColorTarget::cleared(&target, LinearColor::BLACK)]),
         |pass| {
             pass.set_pipeline(&pipeline);
             pass.draw(0..3);
@@ -80,13 +74,7 @@ fn read_after_frames(gpu: &Gpu, readback: &Readback) -> Result<Vec<u8>, GfxError
             return read;
         }
         gpu.render(
-            &RenderPassDescriptor {
-                target: &other,
-                clear: Some(LinearColor::BLACK),
-                depth: None,
-                timer: None,
-                resolve: None,
-            },
+            &RenderPassDescriptor::new(&[ColorTarget::cleared(&other, LinearColor::BLACK)]),
             |_| {},
         );
         std::thread::sleep(Duration::from_millis(1));

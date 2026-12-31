@@ -39,9 +39,10 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   is one that the driver of Direct3D 12 refuses; on Vulkan, wgpu takes a driver's refusal for a lost device.
   ([ADR-0017](../../adr/0017-gpu-resource-types.md))
 - **A misuse is a bug, and panics,** as the rustdoc says under `# Panics`. An invalid argument panics before anything is
-  made. A pipeline that does not fit its pass, a resource of another kind than its binding, a target read by the pass
-  that draws into it: wgpu finds these, and `slime-gfx` adds no check of its own. In a pass, the panic comes at the end
-  of its submission, and names the pass, not the faulty call.
+  made, and [an image that a pass uses without declaring it](#drawing-and-reading-back) as its group is bound. A pipeline
+  that does not fit its pass, a resource of another kind than its binding, a target declared as read by the pass that draws
+  into it: wgpu finds these, and `slime-gfx` adds no check of its own. In a pass, wgpu's panic comes at the end of its
+  submission, and names the pass, not the faulty call.
   ([ADR-0033](../../adr/0033-gpu-layer-for-multi-pass-rendering.md), [ADR-0041](../../adr/0041-render-graph.md),
   [ADR-0044](../../adr/0044-running-out-of-gpu-memory.md))
 
@@ -84,6 +85,12 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   outlives its closure, so that wgpu's lifetimes stay inside. [The render graph](render-graph.md) says how many passes
   share a submission. ([ADR-0017](../../adr/0017-gpu-resource-types.md),
   [ADR-0041](../../adr/0041-render-graph.md))
+- **A pass declares all that it uses.** What it draws into, then, in any number, every other target that the groups it
+  binds hold, read by its shaders or not, drawn before or not: [the engine's own backends](gpu-backends.md) will place their
+  barriers from that list alone. A group that holds a target left out panics as it is bound, in every build. Textures and
+  buffers are not listed: no pass writes them. A pass has one color target, in a list, since a pipeline writes one. Checked
+  by `crates/slime-gfx/tests/passes.rs`; what the renderer declares, by `crates/slime-render/tests/shadows.rs`, and the
+  interface, by the tests of `crates/slime-app/src/drawing.rs`.
 - **`Gpu::read_render_target_later` reads a target back without holding up a frame.** Its `Readback` never waits for the
   GPU, nor [polls](gpu-loss.md) it: the texels come a frame or more later, and only if more work is submitted meanwhile,
   which is when wgpu sees the copy done. On a lost device, it gives the loss. The other methods that read back wait.

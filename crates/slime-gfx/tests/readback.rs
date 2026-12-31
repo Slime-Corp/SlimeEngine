@@ -5,7 +5,7 @@
 //! machine offers, like `device.rs`.
 
 use slime_color::LinearColor;
-use slime_gfx::{Gpu, RenderPassDescriptor, TextureFormat};
+use slime_gfx::{ColorTarget, Gpu, RenderPassDescriptor, TextureFormat};
 
 /// A color whose sRGB encoding is known: 0.5 linear is 187.5 of 255, so 187 or 188.
 const CLEAR: LinearColor = LinearColor::rgb(1.0, 0.5, 0.0);
@@ -19,13 +19,8 @@ fn readback_unpads_rows_and_orders_channels_for_every_size() {
             let target = gpu
                 .create_render_target("readback", width, height, format)
                 .expect("the GPU has memory for it");
-            let pass = RenderPassDescriptor {
-                target: &target,
-                clear: Some(CLEAR),
-                depth: None,
-                timer: None,
-                resolve: None,
-            };
+            let targets = [ColorTarget::cleared(&target, CLEAR)];
+            let pass = RenderPassDescriptor::new(&targets);
             gpu.render(&pass, |_pass| {});
             let image = gpu
                 .read_render_target(&target)
@@ -62,13 +57,8 @@ fn a_float_target_keeps_values_beyond_0_and_1_for_every_size() {
         let target = gpu
             .create_render_target("hdr", width, height, TextureFormat::Rgba16Float)
             .expect("the GPU has memory for it");
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: Some(clear),
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::cleared(&target, clear)];
+        let pass = RenderPassDescriptor::new(&targets);
         gpu.render(&pass, |_pass| {});
         let image = gpu
             .read_float_render_target(&target)

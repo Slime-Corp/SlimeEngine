@@ -15,8 +15,7 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 
 - **`slime-gfx` keeps its public shape:** a type for each object, groups of bindings, closures for passes. Each system compiles one backend, behind one private interface, which a console's would fill from outside.
   Refused: a layer drawn now around one table of all resources, which would guess what Stage 9a needs.
-- **A pass gives the list of what it uses,** each a resource and an access: today the images that it draws into and samples, in any number. The renderer's groups hold images that the graph does
-  not declare, such as a shadow atlas that no pass drew. An image used and not declared panics.
+- **The barriers come from what each pass declares,** which [holds since wgpu draws](gpu-resources.md#drawing-and-reading-back): a use is one entry of `PassUse`, a resource and an access. A new access, as a buffer that the GPU writes, is a new entry.
 - **What this lets in at Stage 9a without a new boundary:** compute, indirect draws, mesh shaders, several images drawn at once. **What it does not:** tables of all materials, memory that images share, and
   passes recorded on several threads each change a type, there.
 - **`slime-gfx` checks by itself each misuse that would reach the driver,** in every build, since its API is safe over `unsafe` code. Each has a test.

@@ -54,7 +54,7 @@ mod linux {
         SimulationContext, StepContext,
     };
     use slime_color::LinearColor;
-    use slime_gfx::{RenderPassDescriptor, RenderTarget, TextureFormat};
+    use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget, TextureFormat};
     use slime_platform::{Event, KeyCode, PlatformError, WindowConfig};
     use slime_world::World;
 
@@ -249,13 +249,8 @@ mod linux {
                         let target = gpu
                             .create_render_target("submitted", 4, 4, TextureFormat::Rgba8Unorm)
                             .expect("the GPU has memory for it");
-                        let pass = RenderPassDescriptor {
-                            target: &target,
-                            clear: Some(LinearColor::BLACK),
-                            depth: None,
-                            timer: None,
-                            resolve: None,
-                        };
+                        let targets = [ColorTarget::cleared(&target, LinearColor::BLACK)];
+                        let pass = RenderPassDescriptor::new(&targets);
                         // Submissions back to back, as the uploads of a load come, and a wait now
                         // and then, so that they do not pile up.
                         for count in 0.. {
@@ -319,13 +314,8 @@ mod linux {
             // the default `render`.
             if self.scenario != "draws-nothing" {
                 let grey = LinearColor::rgb(0.2, 0.2, 0.2);
-                let pass = RenderPassDescriptor {
-                    target,
-                    clear: Some(grey),
-                    depth: None,
-                    timer: None,
-                    resolve: None,
-                };
+                let targets = [ColorTarget::cleared(target, grey)];
+                let pass = RenderPassDescriptor::new(&targets);
                 let gpu = ctx.gpu().expect("windowed run");
                 let lost_here = match self.scenario {
                     "device-lost" | "device-restored" | "lost-in-gpu-restored" => {
@@ -357,7 +347,9 @@ mod linux {
                     // image to a device it does not know is lost: a clone of the device taken
                     // out of the door, which the engine's tests alone do, destroyed outside it.
                     let device = gpu
-                        .with_wgpu("lost behind the engine's back", |loan| loan.device.clone())
+                        .with_wgpu("lost behind the engine's back", &[], &[], |loan| {
+                            loan.device.clone()
+                        })
                         .expect("the device is not lost yet");
                     device.destroy();
                 }

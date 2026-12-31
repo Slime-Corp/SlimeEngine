@@ -240,7 +240,9 @@ impl Gpu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CullMode, FragmentState, RenderPassDescriptor, RenderPipelineDescriptor};
+    use crate::{
+        ColorTarget, CullMode, FragmentState, RenderPassDescriptor, RenderPipelineDescriptor,
+    };
 
     #[test]
     fn rows_read_in_bands_come_back_in_order() {
@@ -279,13 +281,8 @@ mod tests {
                 multisampled: false,
             })
             .expect("the pipeline is valid");
-        let pass = RenderPassDescriptor {
-            target: &target,
-            clear: None,
-            depth: None,
-            timer: None,
-            resolve: None,
-        };
+        let targets = [ColorTarget::kept(&target)];
+        let pass = RenderPassDescriptor::new(&targets);
         gpu.render(&pass, |pass| {
             pass.set_pipeline(&pipeline);
             pass.draw(0..3);
