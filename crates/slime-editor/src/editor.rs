@@ -1,6 +1,8 @@
 //! The editor's core: a level changed through commands, grouped into steps, undone and done again,
 //! and journaled (`docs/adr/0134-the-editors-core.md`).
 
+mod recovering;
+
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -8,17 +10,19 @@ use slime_assets::AssetId;
 use slime_files::HeldFile;
 use slime_world::{
     Command, CommandTextError, Entity, PersistentId, Renaming, SceneLibrary, SetAside, World,
-    WorldError, upgrade_scene,
+    WorldError,
 };
 
 use crate::arrange;
 use crate::error::EditError;
 use crate::history::{Held, History, HistoryStep, Step};
-use crate::journal::{self, Entry, Journal, JournalFile};
-use crate::level::{self, Level, LevelFile};
+use crate::journal::{self, Entry, Journal};
+use crate::level::{self, Level};
 use crate::proposal::Trial;
 use crate::saving::{self, Guard};
 use crate::signature::Signature;
+
+pub use recovering::JournalCut;
 
 /// The editor's core, without its interface: a level, a scene file opened into a world, changed
 /// through [`Command`]s grouped into steps, each done whole or not at all, undone and done again,
@@ -48,6 +52,8 @@ pub struct Editor {
     journaled: Vec<PersistentId>,
     /// How many entries of a journal [`Editor::recover`] played.
     recovered: usize,
+    /// Where the journal that it played was cut, if it was.
+    cut: Option<JournalCut>,
     /// Whether a journal is played again, whose steps may rest on moves refused since.
     replays: bool,
     /// Where the level stands against its file.
@@ -129,7 +135,7 @@ impl Editor {
     /// The version of the journal's format that this editor writes, and the last that it reads
     /// ([`Editor::keep_journal`]): a journal of a later version is refused
     /// ([`EditError::LaterJournal`]).
-    pub const JOURNAL_VERSION: u64 = 3;
+    pub const JOURNAL_VERSION: u64 = 4;
 
     /// Opens the level of the scene file `file` into `world`, its scene spawned under `key`, as the
     /// game that plays it spawns it, so that the identities that the editor gives are the game's.
@@ -245,6 +251,7 @@ impl Editor {
             journal: None,
             journaled: Vec::new(),
             recovered: 0,
+            cut: None,
             replays: false,
             written: Written::default(),
             gesture: None,
@@ -385,12 +392,14 @@ impl Editor {
     }
 
     /// Keeps a journal of the editor's steps in `file`, a file that this program holds
-    /// ([`HeldFile`]), which starts anew: what [`Editor::recover`] plays again, to recover an editor
-    /// that crashed, or a session of tests or of an agent. It starts from the level as it is, before
-    /// any step, as the editor opened it or last wrote it; each entry is handed to the system as it
-    /// is made, so that a crash of the editor loses none.
+    /// ([`HeldFile`]), which starts anew: what [`Editor::resume`] goes on with, for an editor
+    /// that crashed, and [`Editor::recover`] plays again, for a session of tests or of an agent. It
+    /// starts from the level as it is, before any step, as the editor opened it or last wrote it;
+    /// each entry is handed to the system as it is made, so that a crash of the editor loses none,
+    /// then forced to the disk by a thread of the journal's own, which the editor does not wait for:
+    /// a crash of the system may lose what was done in the last instant, some milliseconds.
     ///
-    /// A journal is text: its first line names its format's version, `# journal 3`
+    /// A journal is text: its first line names its format's version, `# journal 4`
     /// ([`Editor::JOURNAL_VERSION`]); then entries, each a line that names it, then a document of
     /// the engine's notation, empty for some. The engine's writer writes no comment, so that each
     /// line that starts with `#` starts an entry. The version is a whole number from 1, alone on
@@ -409,18 +418,25 @@ impl Editor {
     ///   each with its signature;
     /// - `# select`: a `selection` made apart from a step ([`Editor::select`]);
     /// - `# written`: the level written back to its files ([`Editor::write`]), the paths of them
-    ///   all in `files`, and the fingerprint of each text in `fingerprints`, in the same order.
+    ///   all in `files`, and the fingerprint of each text in `fingerprints`, in the same order; the
+    ///   `selection` then, and in `left_out` how many things of the level the files could not hold,
+    ///   where the editor knows it;
+    /// - `# end`, on the same line as the start of a fingerprint: what was written at once, since the
+    ///   last such line or the journal's start, is whole. A step ends so, after its commands. What a
+    ///   crash of the system cut, or left empty, lacks it or does not agree with it, and so does an
+    ///   entry changed by hand: the journal is read up to there.
     ///
     /// A signature ([`Signature`]) is who made the step, undid it or did it again, and when: `at`,
     /// in milliseconds since 1970-01-01, UTC, unless it is not known; for an agent, `session`, the
     /// number of its session in the run of the editor that wrote the entry, `agent` and
     /// `agent_version`, `client` and `client_version`, as they name themselves, and `executable`,
     /// where the system names it; then `author`, `"person"`, `"agent"` or `"unknown"`. The author
-    /// is last, so that a signature that a crash cut, a number shortened, holds none: it is then
-    /// read as unknown whole. Version 1 had no signature: its entries, read, are of unknown
+    /// is last, so that a signature that a crash cut, a number shortened, held none before version 4,
+    /// and was read as unknown whole. Version 1 had no signature: its entries, read, are of unknown
     /// authors, and stay so in the journal that recovers it; a step that holds any key of a
     /// signature is refused there, as that version wrote none. Versions 1 and 2 are of levels of
-    /// one file: the `# level` entry held its `text`, and `# written` nothing.
+    /// one file: the `# level` entry held its `text`, and `# written` nothing. Version 3 and those
+    /// before had no `# end`, and `# written` no selection.
     ///
     /// # Errors
     ///
@@ -433,7 +449,11 @@ impl Editor {
                 "a journal starts from the level before any step, which it may undo".to_owned(),
             ));
         }
-        self.journal = Some(Journal::open(file, &journal::start(world, &self.level)?)?);
+        self.journal = Some(Journal::open(
+            file,
+            &journal::start(world, &self.level)?,
+            false,
+        )?);
         self.journaled = Vec::new();
         Ok(())
     }
@@ -1136,7 +1156,7 @@ impl Editor {
             text = journal::select(world, before)?;
         }
         text.push_str(&entries()?);
-        kept.add(&text)?;
+        kept.add(text)?;
         self.journaled.clone_from(&self.selection);
         Ok(())
     }
@@ -1235,244 +1255,20 @@ impl Editor {
         let journal = self.journal.as_ref();
         let ready = || journal.map_or(Ok(()), Journal::sync);
         let saved = self.level.write(world, &mut self.scenes, ready, guard)?;
-        self.mark_written(world)?;
+        self.mark_written(world, saved.left_out.len())?;
         Ok(saved)
     }
 
-    /// Takes the level as written, its files as the level says them, and journals it.
-    fn mark_written(&mut self, world: &World) -> Result<(), EditError> {
+    /// Takes the level as written, its files as the level says them, `left_out` things of it not in
+    /// them, and journals it.
+    fn mark_written(&mut self, world: &World, left_out: usize) -> Result<(), EditError> {
         self.written.written();
         let selection = self.selection.clone();
         let mark = match &self.journal {
-            Some(_) => journal::written(world, &self.level)?,
+            Some(_) => journal::written(world, &self.level, Some(left_out), &selection)?,
             None => String::new(),
         };
         self.journal(world, &selection, || Ok(mark))
-    }
-
-    /// An editor of the level of the scene file `file`, spawned under `key`, recovered from
-    /// `journal`, a journal that an editor kept of that file ([`Editor::keep_journal`]): the level
-    /// opened into `world` from the text that the journal's first entry holds, then each step made,
-    /// undone and done again, each selection and each writing of the level played again in their
-    /// order, without writing the file. What an editor that crashed had done since it started its
-    /// journal comes back so, with its history, and a session of tests or of an agent is played
-    /// again. With `keep`, a file that this program holds, the editor goes on with the journal
-    /// there once every entry is played: `journal` is written there whole first, unless the file
-    /// holds it already, as the journal's own file does, ended by a line's end if a crash cut it.
-    ///
-    /// A level's file that holds, byte for byte, what writing the level played again gives is the
-    /// level written, whose journal lost its `# written` entry: an editor that crashed between the
-    /// two left it so. The level is taken as written, and the entry is added to the journal that
-    /// the editor goes on with, written whole with it.
-    ///
-    /// Each step keeps the signature that its entry gives, of an unknown author in a journal of
-    /// version 1. A level of an earlier layout as the journal starts, converted since by
-    /// `slime-cook upgrade`, is converted the same way before its steps are played; one that the
-    /// earlier editor wrote after the journal's start reads as changed apart from the editor.
-    ///
-    /// The journal that the editor goes on with is of this editor's version: one of
-    /// version 1 is written there whole under its new version's line, its entries as they were, or
-    /// left as it was when that cannot be done. One whose level's file is no longer there is taken as
-    /// that of `file`, moved or renamed since, whose texts are compared all the same, and names it
-    /// from then on.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::LaterJournal`] if `journal` is of a later version than this editor reads;
-    /// [`EditError::Journal`] if `journal` is not a journal, does not start with the level's entry,
-    /// or is the journal of another key or of another file, which is there; [`EditError::JournalFile`] if `keep`
-    /// cannot be written, every entry played;
-    /// [`EditError::Changed`] if the level's file is neither the text that the journal last wrote,
-    /// or opened if it wrote none, nor what writing the level played again gives: the file changed
-    /// apart from the editor; [`EditError::EarlierLayout`] if it is of an earlier layout;
-    /// [`EditError::Replay`] for an entry that cannot be played, a step
-    /// that the world refuses, an undo or a redo of a step that the history does not hold; and the
-    /// errors of [`Editor::open`]. The world holds what was played then, and a program that
-    /// recovers starts again from a new world; `keep` is not written to then, nor when it cannot
-    /// be written whole.
-    ///
-    /// # Panics
-    ///
-    /// As [`Editor::apply`].
-    pub fn recover(
-        world: &mut World,
-        mut scenes: SceneLibrary,
-        file: &Path,
-        key: &str,
-        journal: &str,
-        keep: Option<HeldFile>,
-    ) -> Result<Self, EditError> {
-        Self::finish_saving(file)?;
-        let mut entries = journal::entries(world, journal)?.into_iter();
-        let Some((
-            _,
-            Entry::Level {
-                key: kept,
-                file: kept_file,
-                files,
-            },
-        )) = entries.next()
-        else {
-            return Err(EditError::Journal(
-                "it does not start with the level's entry, `# level`".to_owned(),
-            ));
-        };
-        if kept != key {
-            return Err(EditError::Journal(format!(
-                "it is the journal of the level `{kept}`, not `{key}`"
-            )));
-        }
-        let whole = level::whole(file);
-        if !journal::may_be_of(&kept_file, &whole) {
-            return Err(EditError::Journal(format!(
-                "it is the journal of {kept_file}, not of {}",
-                whole.display()
-            )));
-        }
-        let on_disk = level::read(file)?;
-        level::of_this_layout(file, &on_disk)?;
-        let directory = file.parent().unwrap_or(Path::new(""));
-        let mut opened = Vec::with_capacity(files.len());
-        // Where each file is now, by the path that the journal gives it.
-        let mut places = Vec::with_capacity(files.len());
-        for JournalFile {
-            scene,
-            path: kept_at,
-            text,
-        } in files
-        {
-            // The level was converted since the journal started: what the journal says of it is
-            // converted the same way, and its steps, which name entities, are played on it.
-            let text = upgrade_scene(key, &text)
-                .map_err(EditError::Scene)?
-                .unwrap_or(text);
-            let (scene, path) = match scene {
-                Some(scene) if !opened.is_empty() => {
-                    let there = level::within(level::directory_of(file), &kept_at);
-                    let there = there.then(|| directory.join(&kept_at));
-                    // Moved in since, as the editor asks, it is found there.
-                    let there = there.or_else(|| level::found_within(file, scene));
-                    let there = there.ok_or_else(|| {
-                        EditError::Journal(format!(
-                            "it holds a file of the level at {kept_at}, out of the level's directory, \
-                             where the editor writes nothing: move that file, with its metadata \
-                             file, into the directory"
-                        ))
-                    })?;
-                    (scene, there)
-                }
-                _ => (
-                    level::id_of(level::directory_of(file), file)?,
-                    file.to_owned(),
-                ),
-            };
-            places.push((kept_at, path.clone()));
-            opened.push(LevelFile::new(scene, path, text));
-        }
-        if opened.is_empty() {
-            return Err(EditError::Journal(
-                "it holds no file of the level, `# file`".to_owned(),
-            ));
-        }
-        let level = Level::open_as(world, &mut scenes, key, opened)?;
-        let mut editor = Self::of(level, scenes);
-        let entries: Vec<_> = entries.collect();
-        // The last writing whose files the disk still holds: their own texts are taken there,
-        // whatever this version of the engine would write.
-        let last = entries.iter().rposition(|(_, entry)| {
-            matches!(entry, Entry::Written(files) if !files.is_empty() && as_marked(file, &places, files))
-        });
-        for (index, (line, entry)) in entries.into_iter().enumerate() {
-            let read_there = match (&entry, last) {
-                (Entry::Written(_), Some(last)) if index < last => {
-                    // Written over since: nothing asks what the files held.
-                    editor.written.written();
-                    editor.recovered += 1;
-                    continue;
-                }
-                (Entry::Written(_), Some(last)) => index == last,
-                _ => false,
-            };
-            editor
-                .play(world, entry, read_there)
-                .map_err(|error| EditError::Replay {
-                    line,
-                    error: Box::new(error),
-                })?;
-            editor.recovered += 1;
-        }
-        editor.history.recovered();
-        let mark_lost = editor.level.meet_the_disk(world)?;
-        if mark_lost {
-            editor.written.written();
-            tracing::info!(
-                level = %file.display(),
-                "the level's file holds what its journal's steps give: written before a crash lost \
-                 the journal's `# written` entry"
-            );
-        }
-        if let Some(keep) = keep {
-            // Written whole: the journal, ended by a line's end that a crash of the system may
-            // have cut, then the mark lost, so that what follows starts on a line of its own.
-            let mut kept = journal::of_this_version(world, journal, editor.level.id, &whole)?;
-            if !kept.is_empty() && !kept.ends_with('\n') {
-                kept.push('\n');
-            }
-            let mark_cut = journal::without_a_mark_cut(world, &kept)?;
-            if let Some(whole) = mark_cut {
-                kept.truncate(whole);
-            }
-            if mark_lost || mark_cut.is_some() {
-                kept.push_str(&journal::written(world, &editor.level)?);
-            }
-            editor.journal = Some(Journal::open(keep, &kept)?);
-            editor.journaled.clone_from(&editor.selection);
-        }
-        Ok(editor)
-    }
-
-    /// Plays `entry` of a journal again, as [`Editor::recover`] says; with `read_there`, a writing
-    /// of the level after which its files hold what it wrote, whose texts are taken there.
-    fn play(
-        &mut self,
-        world: &mut World,
-        entry: Entry<'_>,
-        read_there: bool,
-    ) -> Result<(), EditError> {
-        let held = |done: bool, what: &str| {
-            done.then_some(()).ok_or_else(|| {
-                EditError::Journal(format!("it {what} a step that the history does not hold"))
-            })
-        };
-        match entry {
-            Entry::Level { .. } => Err(EditError::Journal(
-                "a journal holds one entry of the level, its first".to_owned(),
-            )),
-            Entry::Do {
-                label,
-                by,
-                selection,
-                commands,
-            } => {
-                self.replays = true;
-                let made = self.apply_text(world, by, &label, &commands, selection);
-                self.replays = false;
-                made
-            }
-            Entry::Undo(by) => held(self.undo(world, by)?, "undoes"),
-            Entry::Redo(by) => held(self.redo(world, by)?, "does again"),
-            Entry::Select(selection) => {
-                self.select(selection);
-                Ok(())
-            }
-            Entry::Written(_) => {
-                self.level.take_as_written(world)?;
-                if read_there {
-                    self.level.read_again()?;
-                }
-                self.mark_written(world)
-            }
-        }
     }
 }
 
@@ -1497,21 +1293,6 @@ fn refused_part(index: usize, part: &str, reason: String) -> EditError {
             reason,
         }),
     }
-}
-
-/// Whether the files of a mark `# written`, their paths from the directory of the level `level`,
-/// hold still what it says: each where `places` says that its path leads now, else in that
-/// directory, out of which none is read.
-fn as_marked(level: &Path, places: &[(String, PathBuf)], files: &[(String, String)]) -> bool {
-    let directory = level::directory_of(level);
-    files.iter().all(|(path, fingerprint)| {
-        let place = places.iter().find(|(kept_at, _)| kept_at == path);
-        let place = place.map(|(_, place)| place.clone());
-        let place = place.or_else(|| level::within(directory, path).then(|| directory.join(path)));
-        place
-            .and_then(|place| slime_files::read(&place, level::MAX_FILE).ok())
-            .is_some_and(|bytes| slime_cook::ids::fingerprint(&bytes) == *fingerprint)
-    })
 }
 
 /// The next command of a step, or why it cannot be had.

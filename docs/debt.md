@@ -215,6 +215,9 @@ names again first, since one of them may have settled it. Once answered, it goes
   The sun's shadows alone were drawn so on a graphics card: textures, samplers, blending, several samples and windows never were, and no device was lost there.
   Nor does it show a window's semaphore used again too soon: it finishes each image before it shows it, so that it is never behind.
   Followed at [N10](plan/n.md#the-steps), which judges on cards.
+- **Memory may leak at each loss of the device, on the engine's own Vulkan.** On 2026-12-31, `a_thousand_losses_leave_nothing` failed once in CI, on a change that touches nothing of the drawing:
+  the last 800 losses added 4.3 MiB, for a limit of 4. Two other runs of that day, one of them of `main`, added 2.4 MiB. It climbs from one count to the next, about 3 to 5 KiB for each loss, where memory that settles would
+  stop. Whether the engine, uwui's renderer or lavapipe keeps it is not known: ten thousand losses, then a profile of the heap, would say. The limit stays.
 - **The shaders compiled ahead for Direct3D 12 were never drawn with** ([their rules](rules/engine/shaders.md)): DXC alone judged the DXIL.
   Followed at [N11](plan/n.md#the-steps).
 - **On wgpu, nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional. The engine's own Vulkan asks for it as the device opens.
@@ -577,10 +580,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   What a run changed of it before it was deleted is no longer told apart from what its scene gave it, and a later save does not hold it.
   The editor never saves its world; a game that deletes and restores such an entity through the world's commands loses that difference.
   Followed at [M7.6](plan/m7.6.md), part 5.
-- **The editor's journal is handed to the system at each step, not forced to the disk** ([ADR-0134](adr/0134-the-editors-core.md)).
-  A crash of the editor loses no step; a crash of the system may lose the last ones.
-  `Journal::add` flushes each entry and syncs none (`crates/slime-editor/src/journal.rs`).
-  It misses [ADR-0215](adr/0215-the-engine-measured-against-the-market.md)'s rule that no work is lost after a crash; followed at [M6c.Q4](plan/m6c.q4.md) ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
 - **The editor does not follow the prefabs that change on disk while it edits** ([ADR-0134](adr/0134-the-editors-core.md)).
   Its library holds the cooked scenes as it opened them.
   M6c.6a3 follows them.
@@ -764,8 +763,8 @@ names again first, since one of them may have settled it. Once answered, it goes
   The benchmarks' allocator does not run under Miri ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)); nor do `slime-app`'s three calls that read Windows' clocks, of which Miri gives the performance counter and its frequency, not the unbiased interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)): CI runs `slime-tasks` and `slime-math` there, not `slime-app`.
   The benchmarks that load in the background report their longest frame, judged against no figure.
   The hierarchy's search is over the editor's interface's budget; M6c.Q3.
-  A crash leaves no report; M6c.Q4 ([ADR-0176](adr/0176-fuzzing-and-crash-reports.md)).
-  `slime-app`'s diagnostics log a panic through a hook (`crates/slime-app/src/diagnostics.rs`), and ADR-0176 plans the report as that hook's alone: it would miss crashes that are not panics, and nothing counts the hours of use without a crash that [ADR-0215](adr/0215-the-engine-measured-against-the-market.md) asks; M6c.Q4 takes both ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
+  A crash leaves no report; [M6c.Q4c](plan/m6c.q4c.md) ([ADR-0176](adr/0176-fuzzing-and-crash-reports.md)).
+  `slime-app`'s diagnostics log a panic through a hook (`crates/slime-app/src/diagnostics.rs`), and ADR-0176 plans the report as that hook's alone: it would miss crashes that are not panics, and nothing counts the hours of use without a crash that [ADR-0215](adr/0215-the-engine-measured-against-the-market.md) asks; M6c.Q4c takes both ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
   Packages are neither signed nor built reproducibly, until Stage 11 ([ADR-0177](adr/0177-audits-and-releases.md)).
 - **The message on a processor without AVX2 is in the programs that link `slime-app`, and tried by hand** ([the rule](rules/engine/tiers.md#the-processor)).
   `slime-cook` and `slime-mcp`, tools of whoever builds the engine, which takes such a processor already, hold no check: the system ends them on their first such instruction.
@@ -842,17 +841,19 @@ names again first, since one of them may have settled it. Once answered, it goes
   `deny.toml` ignores three advisories of unmaintained crates that the adapter on Linux brings through zbus 5, zvariant, zbus_names and zvariant_derive, which zbus 6 holds: they go once AccessKit's adapter moves to zbus 6.
   Followed as the engine moves onto uwui's platform layer. What AccessKit's adapters and uwui's meaning lack on every host is in [uwui's debt](https://github.com/Slime-Corp/uwui/blob/main/docs/debt.md).
   Followed at the editor's port onto uwui's host ([uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#then-slimeengines-editor-and-yuna)).
-- **An editor's journal grows across recoveries** ([ADR-0135](adr/0135-the-editors-program.md)).
-  Each recovery goes on with the journal that it recovered; only a start with nothing unwritten begins it anew.
-  The history of steps outlives a stop only when something is unwritten.
-  A tool reads the journal by pages, but opening a level still reads its journal whole on the editor's thread, twice when it recovers it (`Session::open`, `Editor::recover`), and the search of a level's journal reads each journal of its asset ID whole (`journal_in`) ([ADR-0265](adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md)).
-  Followed at [M6c.Q4](plan/m6c.q4.md), which reshapes the journal's recovery.
+- **What is lost when the machine crashes is not tried by cutting its power** ([rule](rules/engine/editor-journal.md#what-it-holds)).
+  The tests cut the journal at every byte, leave zeros in it, and check that each entry is asked to be forced to the disk, which the system and the drive are trusted to do.
+  Whoever has a virtual machine whose disk can drop what was not forced tries it.
+- **A save that takes a level back to what an earlier save held may be taken for one that a crash undid** ([rule](rules/engine/editor-recovery.md)).
+  A step saved, undone, then saved again, and a crash in the milliseconds between that save's files and the journal's mark of it: the level is right, but its history starts anew,
+  and the person is told that steps are lacking, which a journal beside it keeps. Whoever changes `read` (`session/opening.rs`) compares the files with the level played.
+- **A journal of version 3 or before whose last mark of a save is cut is taken for a level saved** ([rule](rules/engine/editor-recovery.md)).
+  Were the save's files undone by the same crash, the level would open from them without the steps, which `<journal>.version-3` keeps and the log alone tells. This version's journals have no such case.
+  It asks for a journal of an earlier editor and that crash together. Whoever changes `read` (`session/opening.rs`) compares the files with what the journal last knew of them.
+- **An editor's journal keeps all that was never saved, and does not shrink while the editor runs** ([rule](rules/engine/editor-recovery.md)).
+  A level edited for months, stopped each time without a save, has a journal that grows with that work, and takes longer to open. Followed if one is met.
 - **A selection made just before a crash is lost** ([ADR-0134](adr/0134-the-editors-core.md)).
   The journal writes a selection made apart from a step with the entry that follows it.
-- **A journal whose last entry a crash of the system tore is not recovered** ([ADR-0135](adr/0135-the-editors-program.md)).
-  The program stops; `--discard` sets the journal aside with every step that it holds, those before the tear included, which only a journal mended by hand plays again.
-  It misses [ADR-0215](adr/0215-the-engine-measured-against-the-market.md)'s rule that no work is lost after a crash.
-  [M6c.Q4](plan/m6c.q4.md) keeps a journal that a torn write does not stop, and a test in CI kills the editor at random ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
 - **A lookup reads Cargo's build directory, whose layout Cargo keeps internal** ([R1](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#r1--rust-1100), [ADR-0304](adr/0304-rust-1100-in-a-milestone-of-its-own-after-s1-new-crate-versions-three-days-old.md)).
   ADR-0304 asks that a test or script find its programs through Cargo; Windows CI does (`scripts/test-directories.sh`), this one does not.
   Play's `profile` in `slime-editor` reads a test program's profile from `<profile>/build/<package>/<hash>/out/`: Cargo tells no program its own profile; a test fails if the layout moves.
@@ -1096,7 +1097,7 @@ What the audit of 2026-12-29 found and did not correct; what it corrected is in 
   Followed at [M6c.7](plan/m6c.7.md) for `footprints`, by whoever changes the others.
 - **Sentences of more than a hundred words** remain in the documentation of public items: 41 on the day of the audit. Whoever changes one cuts it.
 - **Some promises are held by no test**, as mutants made by hand showed; the code keeps them today.
-  That the editor's journal is on the disk before its level is saved (`journal.rs`, `sync_data`); that the scenes a watched game cannot play leave it as it was, in *Hunna Wood* alone (`take_assets`, `games/hunnawood/src/simulation.rs`);
+  That the scenes a watched game cannot play leave it as it was, in *Hunna Wood* alone (`take_assets`, `games/hunnawood/src/simulation.rs`);
   the ID of the default material, on which references rest (`crates/slime-cook/src/ids.rs`); that a link to nothing is not written over (`aside.rs` of `slime-files`, `upgrade.rs` of `slime-cook`).
-  The first is followed at [M6c.Q4](plan/m6c.q4.md), the second leaves with that game at [M7.4](plan/m7.4.md), the others by whoever changes these files.
+  The first leaves with that game at [M7.4](plan/m7.4.md), the others by whoever changes these files.
 - **No tool finds a line that could be dropped without a test failing.** `cargo-mutants` changes operators and bodies, never drops a lone statement: the calls that force a file to the disk were found by hand. The render crates, `slime-tasks`, `slime-mcp` and `slime-channel` were not tried so. Followed at the next stage's audit.

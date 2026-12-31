@@ -27,7 +27,7 @@ mod speeds;
 mod viewport;
 mod window;
 
-pub use editor::{Editor, Saved};
+pub use editor::{Editor, JournalCut, Saved};
 pub use error::EditError;
 pub use hierarchy::{Hierarchy, SEARCH_PAUSE};
 pub use history::{HISTORY_BUDGET, HistoryStep};

@@ -58,7 +58,7 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 
 ## Not built yet
 
-- **A crash leaves a report on the user's machine,** at [M6c.Q4](../../plan/m6c.q4.md). The
+- **A crash leaves a report on the user's machine,** at [M6c.Q4c](../../plan/m6c.q4c.md). The
   editor and the games write a text file in the user's state directory: the panic's message and backtrace, the program's
   version, the system and the machine, the GPU and its driver, the last lines of the log; the user's home directory is
   written `~`. The next start says where the report is. No dependency is added for it. Until then, a panic is only logged.

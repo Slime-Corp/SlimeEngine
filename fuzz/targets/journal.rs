@@ -5,4 +5,11 @@
 #[allow(dead_code)]
 mod fuzzed;
 
-slime_fuzz::target!(fuzzed::journals, fuzzed::journal);
+slime_fuzz::target!(fuzzed::journals, read);
+
+/// Reads `bytes` as they are, then with their seals made again: a change within a sealed entry is
+/// else read as a cut, and goes no further.
+fn read(bytes: &[u8]) {
+    fuzzed::journal(bytes);
+    fuzzed::journal_resealed(bytes);
+}

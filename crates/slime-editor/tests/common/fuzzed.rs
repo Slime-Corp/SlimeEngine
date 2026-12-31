@@ -4,8 +4,11 @@
 
 #[path = "../../../slime-assets/tests/common/folder.rs"]
 mod folder;
+#[path = "seals.rs"]
+mod seals;
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -104,8 +107,9 @@ thread_local! {
     static KEPT: RefCell<Vec<Yard>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Gives `read` a yard of `files` as [`Yard::new`] makes it, whose level it may change.
-fn in_a_yard(files: Files, read: impl FnOnce(&Yard) -> bool) -> bool {
+/// Gives `read` a yard of `files` as [`Yard::new`] makes it, whose level it may change: what it gives,
+/// and whether the level's directory is still as it was made.
+fn in_a_yard(files: Files, read: impl FnOnce(&Yard) -> bool) -> (bool, bool) {
     let kept = KEPT.with_borrow_mut(|kept| {
         let at = kept.iter().position(|yard| yard.files == files)?;
         Some(kept.swap_remove(at))
@@ -113,38 +117,54 @@ fn in_a_yard(files: Files, read: impl FnOnce(&Yard) -> bool) -> bool {
     let yard = kept.unwrap_or_else(|| Yard::new(files));
     let accepted = read(&yard);
     yard.left_the_rest();
-    if yard.as_made() {
+    let as_made = yard.as_made();
+    if as_made {
         KEPT.with_borrow_mut(|kept| kept.push(yard));
     }
-    accepted
+    (accepted, as_made)
 }
 
-/// The journal of steps of every kind, undone, done again, and written; then ones of the versions
-/// before, of a level of one file.
-pub fn journals() -> Vec<Vec<u8>> {
-    let yard = Yard::new(OF_TWO);
-    let (mut world, mut editor) = yard.open();
+/// The journals of steps of every kind, undone and done again. Two, for all of a journal is played for
+/// each of its bytes changed, within a time that one of all the steps nearly took on Windows in CI.
+pub fn sealed_journals() -> Vec<Vec<u8>> {
     let person = Signature::person;
+    let steps = Yard::new(OF_TWO);
+    let (mut world, mut editor) = steps.open();
     for command in [
         "SetProperty = { entity = \"yard/well\", component = \"Name\", path = \"0\", value = \"a\" }\n",
         "Create = { entity = \"yard/bench\", parent = \"yard\", components = { Name = \"bench\" } }\n",
         "Reparent = { entity = \"yard/bench\", parent = \"yard/gate\" }\n",
-        "Delete = { entity = \"yard/gate\" }\n",
     ] {
         editor
             .apply_text(&mut world, person(), "A step", &[command], None)
             .expect("made");
     }
-    let part: Command = editor.new_part(&world, "east").expect("a part");
+    editor.select(vec!["yard/well".parse().expect("an identity")]);
+    assert!(editor.undo(&mut world, person()).expect("undone"));
+
+    let part = Yard::new(OF_TWO);
+    let (mut world, mut editor) = part.open();
+    let command = "Delete = { entity = \"yard/gate\" }\n";
     editor
-        .apply(&mut world, person(), "A part", vec![part], None)
+        .apply_text(&mut world, person(), "A step", &[command], None)
+        .expect("made");
+    let command: Command = editor.new_part(&world, "east").expect("a part");
+    editor
+        .apply(&mut world, person(), "A part", vec![command], None)
         .expect("made");
     assert!(editor.undo(&mut world, person()).expect("undone"));
     assert!(editor.undo(&mut world, person()).expect("undone"));
     assert!(editor.redo(&mut world, person()).expect("done again"));
-    editor.select(vec!["yard/well".parse().expect("an identity")]);
-    assert!(editor.undo(&mut world, person()).expect("undone"));
-    let now = fs::read(yard.at("journal")).expect("the journal");
+
+    [steps, part]
+        .map(|yard| fs::read(yard.at("journal")).expect("the journal"))
+        .into()
+}
+
+/// The journals of this version, then ones of the versions before, the first two of a level of one
+/// file.
+pub fn journals() -> Vec<Vec<u8>> {
+    let mut all = sealed_journals();
     // Of a level's file that is no longer there, which a journal may be of.
     let level =
         format!("# level\nkey = \"yard\"\nfile = \"/nowhere/yard.scene\"\ntext = {ALONE:?}\n");
@@ -156,30 +176,75 @@ pub fn journals() -> Vec<Vec<u8>> {
          # undo\nat = 1798761601000\nauthor = \"person\"\n\
          # select\nselection = [\"yard/well\"]\n"
     );
-    vec![now, first.into_bytes(), second.into_bytes()]
+    let third = |journal: &Vec<u8>| third(str::from_utf8(journal).expect("text")).into_bytes();
+    let thirds: Vec<_> = all.iter().map(third).collect();
+    all.extend([first.into_bytes(), second.into_bytes()]);
+    all.extend(thirds);
+    all
 }
 
-/// A journal, played again on the level that it is of, then the texts that saving it would write.
+/// `journal` as version 3 wrote it: no seal, and nothing in a mark but the files.
+fn third(journal: &str) -> String {
+    let lines = journal.split_inclusive('\n');
+    let lines = lines.filter(|line| !line.starts_with("# end ") && !line.starts_with("left_out"));
+    lines
+        .collect::<String>()
+        .replace("# journal 4\n", "# journal 3\n")
+}
+
+/// A journal whose seals are made again, without which nothing changed in it is read
+/// ([`journal`]).
+pub fn journal_resealed(bytes: &[u8]) -> bool {
+    let sealed = str::from_utf8(bytes).map(seals::resealed);
+    journal(sealed.as_ref().map_or(bytes, String::as_bytes))
+}
+
+/// What a journal gives back: the texts that saving it would write, and the line where it was cut.
+type Recovered = (Option<Vec<(AssetId, String)>>, Option<usize>);
+
+thread_local! {
+    /// What each journal that was whole before a cut gives, as many copies are cut at the same place.
+    static WHOLE: RefCell<HashMap<Vec<u8>, Recovered>> = RefCell::new(HashMap::new());
+}
+
+/// A journal, played again on the level that it is of, then the texts that saving it would write. One
+/// that gives an editor back was read up to where a crash cut it: what is before the cut, alone, gives
+/// the same level, and is not cut.
 pub fn journal(bytes: &[u8]) -> bool {
     // Its first line names its version, unless it is of the first.
-    let now = format!("# journal {}\n", Editor::JOURNAL_VERSION);
-    let files = if bytes.starts_with(now.as_bytes()) {
-        OF_TWO
-    } else {
-        OF_ONE
+    let of_two = [&b"# journal 3\n"[..], b"# journal 4\n"];
+    let files = match of_two.iter().any(|version| bytes.starts_with(version)) {
+        true => OF_TWO,
+        false => OF_ONE,
     };
-    in_a_yard(files, |yard| {
-        let mut world = World::new();
-        let (scenes, level) = (SceneLibrary::new(), yard.at("yard.scene"));
-        let text = String::from_utf8_lossy(bytes);
-        let editor = Editor::recover(&mut world, scenes, &level, "yard", &text, None);
-        let recovered = editor.is_ok();
-        if let Ok(editor) = editor {
-            let _ = editor.texts(&mut world);
+    let (accepted, as_made) = in_a_yard(files, |yard| {
+        let recover = |bytes: &[u8]| {
+            let mut world = World::new();
+            let (scenes, level) = (SceneLibrary::new(), yard.at("yard.scene"));
+            let editor = Editor::recover(&mut world, scenes, &level, "yard", bytes);
+            editor.map(|editor| -> Recovered {
+                let texts = editor.texts(&mut world).ok();
+                (texts, editor.cut().map(|cut| cut.line))
+            })
+        };
+        let recovered = recover(bytes);
+        if let Ok((texts, Some(line))) = &recovered {
+            let before = bytes.split_inclusive(|&byte| byte == b'\n').take(line - 1);
+            let before = before.collect::<Vec<_>>().concat();
+            WHOLE.with_borrow_mut(|whole| {
+                let read = || recover(&before).expect("whole before its cut");
+                // The fuzzer runs for long, on journals ever new.
+                if whole.len() > 1000 {
+                    whole.clear();
+                }
+                let before = whole.entry(before.clone()).or_insert_with(read);
+                assert_eq!(before, &(texts.clone(), None), "cut at line {line}");
+            });
         }
-        assert!(yard.untouched(), "playing a journal changed the level");
-        recovered
-    })
+        recovered.is_ok()
+    });
+    assert!(as_made, "playing a journal changed the level");
+    accepted
 }
 
 /// The record of a save cut before it wrote its first file, and of one that withdraws a file.
@@ -198,7 +263,7 @@ pub fn save_records() -> Vec<Vec<u8>> {
 
 /// The record of a save, which is ended, or given up where it cannot be.
 pub fn save_record(bytes: &[u8]) -> bool {
-    in_a_yard(OF_TWO, |yard| {
+    let (ended, _) = in_a_yard(OF_TWO, |yard| {
         let level = yard.at("yard.scene");
         let record = slime_cook::scan::saving_path(&level);
         fs::write(&record, bytes).expect("written");
@@ -211,5 +276,6 @@ pub fn save_record(bytes: &[u8]) -> bool {
         // same yard.
         let _ = fs::remove_file(&record);
         ended.is_ok()
-    })
+    });
+    ended
 }

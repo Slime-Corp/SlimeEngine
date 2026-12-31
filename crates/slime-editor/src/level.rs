@@ -285,10 +285,21 @@ impl Level {
     }
 
     /// Takes the level as written from `world`, without writing it: what playing a journal again
-    /// does where the editor wrote it.
-    pub(crate) fn take_as_written(&mut self, world: &mut World) -> Result<(), EditError> {
-        self.files = files_of(self.drafts(world)?);
-        Ok(())
+    /// does where the editor wrote it. Gives how many things of the level its files cannot hold.
+    pub(crate) fn take_as_written(&mut self, world: &mut World) -> Result<usize, EditError> {
+        let drafts = self.drafts(world)?;
+        let left_out = drafts.left_out.len();
+        self.files = files_of(drafts);
+        Ok(left_out)
+    }
+
+    /// The path of each file of the level, as [`Level::path_of`] gives it, and the fingerprint of its
+    /// text.
+    pub(crate) fn fingerprints(&self) -> impl Iterator<Item = (String, String)> {
+        self.files.iter().map(|file| {
+            let fingerprint = slime_cook::ids::fingerprint(file.text.as_bytes());
+            (self.path_of(&file.file), fingerprint)
+        })
     }
 
     /// Takes the text that each file holds on the disk as the one that the editor wrote there last.
@@ -514,19 +525,20 @@ impl Level {
 
     /// Compares the files of the disk with the level played again from a journal, which `world`
     /// holds: as the editor left them, or as writing the level now would, where a crash came
-    /// between the two and the journal's mark, which it takes then. Gives whether it did.
+    /// between the two and the journal's mark, which it takes then. Gives, if it did, how many things
+    /// of the level the files could not hold.
     ///
     /// # Errors
     ///
     /// [`EditError::Changed`] for a file that holds neither, and that the steps changed since the
     /// level was written.
-    pub(crate) fn meet_the_disk(&mut self, world: &mut World) -> Result<bool, EditError> {
+    pub(crate) fn meet_the_disk(&mut self, world: &mut World) -> Result<Option<usize>, EditError> {
         let mut as_left = true;
         for file in &self.files {
             as_left &= text_of(&file.file)?.as_ref() == Some(&file.text);
         }
         if as_left {
-            return Ok(false);
+            return Ok(None);
         }
         let own = || EditError::Changed(self.file.clone());
         // What cannot be written was not.
@@ -551,11 +563,12 @@ impl Level {
                     "a file of the level changed apart from the editor, which shows it as its journal \
                      holds it: write the level, and open it again"
                 );
-                Ok(false)
+                Ok(None)
             }
             (Some(_), None) => {
+                let left_out = drafts.left_out.len();
                 self.files = files_of(drafts);
-                Ok(true)
+                Ok(Some(left_out))
             }
             (Some(file), Some(_)) => Err(EditError::Changed(file)),
         }

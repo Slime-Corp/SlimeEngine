@@ -3,9 +3,13 @@
 //! what is selected copied and pasted (`docs/adr/0162-creating-copying-and-arranging.md`); the texts
 //! of what the steps applied, which Play sends the game (`docs/adr/0165-editing-while-playing.md`).
 
+#[path = "common/seals.rs"]
+mod seals;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use seals::resealed;
 use slime_assets::AssetId;
 use slime_channel::{Agent, Author, Named};
 use slime_editor::{EditError, Editor, HistoryStep, Signature};
@@ -110,7 +114,13 @@ impl Yard {
     fn recover(&self, journal: &str) -> Result<(World, Editor), EditError> {
         let mut world = Self::world();
         let file = self.file();
-        let editor = Editor::recover(&mut world, Self::scenes(), &file, "yard", journal, None)?;
+        let editor = Editor::recover(
+            &mut world,
+            Self::scenes(),
+            &file,
+            "yard",
+            journal.as_bytes(),
+        )?;
         Ok((world, editor))
     }
 
@@ -118,8 +128,7 @@ impl Yard {
     fn keep_on(&self, journal: &Path) -> Result<(World, Editor), EditError> {
         let held = slime_files::HeldFile::hold(journal.to_owned()).expect("held");
         let mut world = Self::world();
-        let (file, text) = (self.file(), read(journal));
-        let editor = Editor::recover(&mut world, Self::scenes(), &file, "yard", &text, Some(held))?;
+        let editor = Editor::resume(&mut world, Self::scenes(), &self.file(), "yard", held)?;
         Ok((world, editor))
     }
 }
@@ -473,7 +482,7 @@ fn a_journal_that_moves_an_entity_out_of_a_placement_is_played_again() {
             .apply_text(&mut world, by, label, &[command], None)
             .expect("made");
     }
-    let before = read(&journal).replace("yard/sign", "yard/gate/light");
+    let before = resealed(&read(&journal).replace("yard/sign", "yard/gate/light"));
     let (mut world, mut editor) = yard.recover(&before).expect("played again");
     assert_eq!(editor.done().count(), 2);
     let light = world.find(&id("yard/gate/light")).expect("there");
@@ -616,7 +625,7 @@ Signature::person(),
     );
     let expected = level(&mut world, &editor);
     let text = read(&journal);
-    assert!(text.starts_with("# journal 3\n# level\n"), "{text}");
+    assert!(text.starts_with("# journal 4\n# level\n"), "{text}");
 
     // The editor crashed: the file holds what it last wrote, the journal what it did since.
     let (mut again, mut recovered) = yard.recover(&text).expect("recovered");
@@ -656,7 +665,7 @@ Signature::person(),
     fs::write(yard.file(), YARD_FILE).expect("the file changed by hand");
     assert!(matches!(yard.recover(&text), Err(EditError::Changed(_))));
     fs::write(yard.file(), &written).expect("written back");
-    let wrong = format!("{text}# undo\n# undo\n# undo\n");
+    let wrong = resealed(&format!("{text}# undo\n# undo\n# undo\n"));
     assert!(
         matches!(
             yard.recover(&wrong),
@@ -688,8 +697,8 @@ fn a_journal_names_its_version_first_and_one_without_it_reads_as_version_1() {
     let journal = two_steps_written_after_the_first(&yard, "journal");
     let (version, entries) = journal.split_once('\n').expect("its first line");
     assert_eq!(version, format!("# journal {}", Editor::JOURNAL_VERSION));
-    assert_eq!(Editor::JOURNAL_VERSION, 3);
-    let crlf = format!("{version}\r\n{entries}");
+    assert_eq!(Editor::JOURNAL_VERSION, 4);
+    let crlf = resealed(&format!("{version}\r\n{entries}"));
     // As versions 1 and 2 wrote them: the level's text in its entry, no fingerprint, and, in
     // version 1, no signature.
     let before = |text: &str| -> String {
@@ -700,6 +709,9 @@ fn a_journal_names_its_version_first_and_one_without_it_reads_as_version_1() {
                 "files = ",
                 "fingerprints = ",
                 "# file",
+                "selection = ",
+                "left_out = ",
+                "# end ",
             ]
             .iter()
             .any(|start| line.starts_with(start))
@@ -723,9 +735,9 @@ fn a_journal_names_its_version_first_and_one_without_it_reads_as_version_1() {
 
     // A later version is refused whatever its line holds after it, and nothing more is read.
     for (later, expected) in [
-        ("# journal 4\n", 4),
-        ("# journal 4 more\n", 4),
-        ("# journal 5\nnot a journal\n", 5),
+        ("# journal 5\n", 5),
+        ("# journal 5 more\n", 5),
+        ("# journal 6\nnot a journal\n", 6),
     ] {
         let refused = yard.recover(&format!("{later}{entries}"));
         assert!(
@@ -735,11 +747,11 @@ fn a_journal_names_its_version_first_and_one_without_it_reads_as_version_1() {
         );
     }
     let message = yard
-        .recover(&format!("# journal 4\n{entries}"))
+        .recover(&format!("# journal 5\n{entries}"))
         .err()
         .expect("refused")
         .to_string();
-    assert!(message.contains("version 4, later than 3"), "{message}");
+    assert!(message.contains("version 5, later than 4"), "{message}");
 
     // A version written wrongly, or a version's line past the first, is no journal.
     for wrong in [
@@ -757,8 +769,8 @@ fn a_journal_names_its_version_first_and_one_without_it_reads_as_version_1() {
             refused.as_ref().err()
         );
     }
-    let twice = format!("{journal}# journal 1\n");
-    let line = twice.lines().count();
+    let twice = resealed(&format!("{journal}# journal 1\n"));
+    let line = twice.lines().count() - 1;
     let refused = yard.recover(&twice);
     assert!(
         matches!(&refused, Err(EditError::Journal(why)) if why.starts_with(&format!("line {line}:"))),
@@ -779,6 +791,9 @@ const VERSION_1: &str = include_str!("reference/journals/version-1.journal");
 /// by the agent, done again by the person and undone by someone not known.
 const VERSION_2: &str = include_str!("reference/journals/version-2.journal");
 
+/// The same in a journal of version 3, the level's text in an entry of its own.
+const VERSION_3: &str = include_str!("reference/journals/version-3.journal");
+
 /// `journal`, one of the reference journals, of the level of `yard`.
 fn of_yard(journal: &str, yard: &Yard) -> String {
     // The whole path as the engine's notation writes a text.
@@ -791,15 +806,33 @@ fn of_yard(journal: &str, yard: &Yard) -> String {
     journal.replace("{yard}", &quoted)
 }
 
-/// `journal`, of version 1 or 2 and of the yard, as the editor writes it in version 3: its level's
-/// text in an entry of its own, its steps as they were.
-fn of_version_3(journal: &str) -> String {
-    let entries = journal
-        .strip_prefix("# journal 1\n")
-        .or_else(|| journal.strip_prefix("# journal 2\n"))
-        .unwrap_or(journal);
-    let entries = entries.replacen("\ntext = ", "\n# file\nscene = \"00000000-0000-0000-0000-000000000001\"\npath = \"yard.scene\"\ntext = ", 1);
-    format!("# journal 3\n{entries}")
+/// `journal`, of an earlier version and of the yard, as the editor writes it in this one: its level's
+/// text in an entry of its own, its steps as they were, each sealed.
+fn of_version_4(journal: &str) -> String {
+    let (version, entries) = match journal.split_once('\n') {
+        Some((version, entries)) if version.starts_with("# journal ") => (version, entries),
+        _ => ("", journal),
+    };
+    let mut entries = entries.to_owned();
+    if version != "# journal 3" {
+        entries = entries.replacen("\ntext = ", "\n# file\nscene = \"00000000-0000-0000-0000-000000000001\"\npath = \"yard.scene\"\ntext = ", 1);
+    }
+    // A seal after the level's files, then after each entry, a step's commands with it.
+    let start = entries.find("# do\n").expect("a step");
+    let steps = &entries[start..];
+    let mut sealed = format!("# journal 4\n{}", &entries[..start]);
+    for (at, _) in steps.match_indices("# ") {
+        let first_of_line = at == 0 || steps.as_bytes()[at - 1] == b'\n';
+        if first_of_line && !steps[at..].starts_with("# command") {
+            let end = steps[at + 1..]
+                .match_indices("\n# ")
+                .find(|(next, _)| !steps[at + 1 + next + 1..].starts_with("# command"))
+                .map_or(steps.len(), |(next, _)| at + next + 2);
+            sealed.push_str("# end \n");
+            sealed.push_str(&steps[at..end]);
+        }
+    }
+    resealed(&sealed)
 }
 
 /// The agent that names itself `name`, in the session numbered `session`.
@@ -839,7 +872,7 @@ fn signatures(editor: &Editor) -> Vec<(String, Signature, Option<Signature>)> {
 /// The journal of version 1 is read, each step of an unknown author, and goes on as version 3, its
 /// steps as they were; what is done then is signed, and recovered with it.
 #[test]
-fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version_3() {
+fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version_4() {
     for (name, before, done, undone) in [
         (
             "unnamed",
@@ -870,7 +903,7 @@ fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version
             assert_eq!(moved, was_undone.then_some(Signature::UNKNOWN), "{label}");
         }
         assert_eq!(recovered.unwritten(), done.len());
-        assert_eq!(read(&journal), of_version_3(&before));
+        assert_eq!(read(&journal), of_version_4(&before));
 
         // Signed from now on, and recovered again, the unknown still unknown.
         let by = signed(Author::Agent(agent("claude-code", 7)), 1_798_761_600_000);
@@ -893,7 +926,7 @@ fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version
 }
 
 #[test]
-fn a_journal_of_version_2_is_recovered_with_its_authors_and_goes_on_as_version_3() {
+fn a_journal_of_version_2_is_recovered_with_its_authors_and_goes_on_as_version_4() {
     let yard = Yard::new("version-2");
     let before = of_yard(VERSION_2, &yard);
     let journal = yard.directory.join("journal");
@@ -917,7 +950,7 @@ fn a_journal_of_version_2_is_recovered_with_its_authors_and_goes_on_as_version_3
             )
         ]
     );
-    assert_eq!(read(&journal), of_version_3(&before));
+    assert_eq!(read(&journal), of_version_4(&before));
 }
 
 /// Who made, undid and did again each step comes back from the journal, whatever an agent calls
@@ -1003,13 +1036,14 @@ fn written_by_the_editor(yard: &Yard, journal: &Path) -> String {
     read(journal)
 }
 
-/// A journal cut short anywhere in its last entry is refused, its file as it was, or recovered with
-/// no author that it does not say: none is shortened, nor taken for another.
+/// A crash of the system cuts a journal anywhere after its start: it opens all the same, with every
+/// whole step, signed as it was, and none that lacks a part; what is left out is kept, and said.
 #[test]
-fn a_journal_cut_short_is_refused_as_it_was_or_recovered_without_a_wrong_author() {
+fn a_journal_cut_anywhere_opens_with_every_whole_step_and_keeps_the_rest_aside() {
     for (name, whole) in [
         ("1", Some(VERSION_1)),
         ("2", Some(VERSION_2)),
+        ("3", Some(VERSION_3)),
         ("written", None),
     ] {
         let yard = Yard::new(&format!("cut-{name}"));
@@ -1018,39 +1052,229 @@ fn a_journal_cut_short_is_refused_as_it_was_or_recovered_without_a_wrong_author(
             Some(whole) => of_yard(whole, &yard),
             None => written_by_the_editor(&yard, &journal),
         };
-        let (_, complete) = yard.recover(&whole).expect("whole");
-        let said: Vec<Signature> = signatures(&complete)
-            .into_iter()
-            .flat_map(|(_, made, moved)| [Some(made), moved])
-            .flatten()
-            .chain([
-                Signature::UNKNOWN,
-                signed(Author::Agent(agent("claude-code", 3)), 1_798_761_602_000),
-                signed(Author::Person, 1_798_761_603_000),
-            ])
+        let sealed = name == "written";
+        // Where each step, undo or redo ends, whole.
+        let ends: Vec<usize> = if sealed {
+            let seals = whole.match_indices("# end ");
+            seals
+                .map(|(at, _)| at + whole[at..].find('\n').expect("a line"))
+                .collect()
+        } else {
+            let entries = whole.match_indices("\n# ").map(|(at, _)| at + 1);
+            let next = entries.filter(|&at| !whole[at..].starts_with("# command"));
+            next.skip_while(|&at| {
+                whole[at..].starts_with("# level") || whole[at..].starts_with("# file")
+            })
+            .chain([whole.len()])
+            .collect()
+        };
+        // What the editor holds after each of them.
+        let expected: Vec<_> = ends
+            .iter()
+            .map(|&end| {
+                let (_, editor) = yard.recover(&whole[..end]).expect("whole");
+                assert_eq!(editor.cut(), None, "{name}: whole up to {end}");
+                signatures(&editor)
+            })
             .collect();
-        // From the first step on: before it, the level's entry holds the level's own text.
-        let first = whole.find("# do\n").expect("a step");
-        let (mut refused, mut recovered) = (0, 0);
-        for at in first..whole.len() {
+        let first = ends[0];
+        for at in first..=whole.len() {
             let cut = &whole[..at];
-            fs::write(&journal, cut).expect("cut");
-            match yard.keep_on(&journal) {
-                Err(_) => {
-                    refused += 1;
-                    assert_eq!(read(&journal), cut, "refused, and kept");
+            // From its text at each byte; from its file, which goes on, around the ends and at some
+            // others: forcing files to the disk takes long.
+            let from_file = at % 97 == 0 || ends.iter().any(|&end| at.abs_diff(end) < 2);
+            let (_, editor) = if from_file {
+                fs::write(&journal, cut).expect("cut");
+                yard.keep_on(&journal).expect("opened")
+            } else {
+                yard.recover(cut).expect("read")
+            };
+            let passed = ends.iter().rposition(|&end| end <= at).expect("the start");
+            let steps = signatures(&editor);
+            // An undo or a redo without a seal counts once its line is there, as long as what it
+            // says so far reads: by someone unknown, unless it says by whom.
+            let moved = &expected[(passed + 1).min(expected.len() - 1)];
+            let line = whole[ends[passed]..].lines().next().unwrap_or_default();
+            let begun = !sealed && line != "# do" && at >= ends[passed] + line.len();
+            if begun && editor.cut().is_none() && at > ends[passed] {
+                assert_eq!(steps.len(), moved.len(), "{name}, {at}");
+                for (step, whole) in steps.iter().zip(moved) {
+                    let by = [&whole.2, &Some(Signature::UNKNOWN)];
+                    assert_eq!((&step.0, &step.1), (&whole.0, &whole.1), "{name}, {at}");
+                    assert!(by.contains(&&step.2), "{name}, {at}: {step:?}");
                 }
-                Ok((_, editor)) => {
-                    recovered += 1;
-                    for (label, made, moved) in signatures(&editor) {
-                        for by in [Some(made), moved].into_iter().flatten() {
-                            assert!(said.contains(&by), "cut at {at}: {label:?} by {by:?}");
-                        }
-                    }
+            } else {
+                assert_eq!(steps, expected[passed], "{name}, {at}");
+                // Its last line's end apart, nothing after it.
+                let left = at > ends[passed] + usize::from(sealed);
+                assert_eq!(editor.cut().is_some(), left, "{name}, {at}");
+                let kept = editor.cut().and_then(|cut| cut.kept.clone());
+                assert_eq!(kept.is_some(), left && from_file, "{name}, {at}");
+                if let Some(kept) = kept {
+                    assert_eq!(read(&kept), cut, "kept as it was");
+                    fs::remove_file(kept).expect("removed");
                 }
             }
+            // The journal that goes on is whole, and gives the same.
+            drop(editor);
+            if !from_file {
+                continue;
+            }
+            let (_, again) = yard.recover(&read(&journal)).expect("opened again");
+            assert_eq!(
+                (again.cut(), signatures(&again)),
+                (None, steps),
+                "{name}, {at}"
+            );
         }
-        assert!(refused > 0 && recovered > 0, "{refused}, {recovered}");
+    }
+}
+
+/// The system may lengthen a file before it writes what it holds, which reads as zeros: at its end,
+/// or before entries that it wrote.
+#[test]
+fn a_journal_left_with_zeros_by_a_crash_opens_with_every_step_before_them() {
+    let yard = Yard::new("zeros");
+    let journal = yard.directory.join("journal");
+    let whole = written_by_the_editor(&yard, &journal).into_bytes();
+    let text = String::from_utf8(whole.clone()).expect("text");
+    let second = text.rfind("# do\n").expect("the second step");
+    let last = text.rfind("# undo\n").expect("the last entry");
+    for (from, to, done, line) in [
+        (last, whole.len(), 2, text[..last].lines().count() + 1),
+        (second + 20, last, 1, text[..second].lines().count() + 1),
+    ] {
+        let mut zeros = whole.clone();
+        zeros[from..to].fill(0);
+        fs::write(&journal, &zeros).expect("written");
+        let (_, editor) = yard.keep_on(&journal).expect("opened");
+        assert_eq!(editor.done().len(), done);
+        let cut = editor.cut().expect("cut").clone();
+        assert_eq!(cut.line, line);
+        assert_eq!(fs::read(cut.kept.expect("kept")).expect("read"), zeros);
+        assert!(!read(&journal).contains('\0'));
+    }
+}
+
+/// Before entries were sealed, a journal cut between two lines of a command told it by the command
+/// alone, which does not read.
+#[test]
+fn a_journal_of_version_3_cut_between_two_lines_of_a_command_opens_without_its_step() {
+    let yard = Yard::new("lines");
+    let journal = yard.directory.join("journal");
+    let step = "# do\nlabel = \"Light\"\nauthor = \"person\"\n# command\n[Create]\nentity = \"yard/torch\"\n";
+    let before = of_yard(VERSION_3, &yard);
+    fs::write(&journal, format!("{before}{step}")).expect("written");
+    let (_, editor) = yard.keep_on(&journal).expect("opened");
+    assert_eq!(labels(editor.done()), ["Name the well a"]);
+    assert_eq!(
+        editor.cut().map(|cut| cut.line),
+        Some(before.lines().count() + 1)
+    );
+    assert_eq!(read(&journal), of_version_4(&before));
+}
+
+/// What a journal of version 3, whose entries say no end, is taken to hold as a crash leaves its last
+/// lines; as it was, it is always kept.
+#[test]
+fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
+    let command = |name: &str| {
+        format!(
+            "# command\n[SetProperty]\nentity = \"yard/well\"\ncomponent = \"Name\"\npath = \"0\"\nvalue = \"{name}\"\n"
+        )
+    };
+    let two = format!(
+        "# do\nlabel = \"Two\"\nauthor = \"person\"\n{}",
+        command("b")
+    );
+    let refused = "# do\nlabel = \"Light\"\nauthor = \"person\"\n# command\n[Create]\nentity = \"yard/torch\"\nparent = \"yard/nothing\"\n";
+    let gone = refused.replace("[Create]", "[Place]").replace(
+        "yard/nothing\"\n",
+        "yard\"\nrank = 0\nprefab = \"00000000-0000-0000-0000-000000000077\"\n",
+    );
+    for (index, (end, steps, cut, why)) in [
+        (two.clone(), Some(2), false, "version-3"),
+        // The line that names its second command, cut: the step lacks it.
+        (format!("{two}# c"), Some(1), true, "cut"),
+        (format!("{two}# comman"), Some(1), true, "cut"),
+        (format!("{two}# c\0\0"), Some(1), true, "cut"),
+        // The first byte of a line alone, which names nothing yet.
+        (format!("{two}#\0\0"), Some(2), true, "cut"),
+        // Zeros after a whole step.
+        (format!("{two}{}", "\0".repeat(300)), Some(2), true, "cut"),
+        // Zeros from the end of its last line on.
+        (format!("{}\0\0", two.trim_end()), Some(1), true, "cut"),
+        // An undo whose line has no end: it is left out, and the step stays.
+        (format!("{two}# undo\0\0"), Some(2), true, "cut"),
+        // Its lines ended by another program's own way.
+        (two.replace('\n', "\r\n"), Some(2), false, "version-3"),
+        // Whole, and refused by the world: no crash explains it.
+        (refused.to_owned(), None, false, ""),
+        (gone, None, false, ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let yard = Yard::new(&format!("end-{index}"));
+        let journal = yard.directory.join("journal");
+        let whole = format!("{}{end}", of_yard(VERSION_3, &yard));
+        fs::write(&journal, &whole).expect("written");
+        let opened = yard.keep_on(&journal);
+        let Some(steps) = steps else {
+            let error = opened.map(drop).expect_err("refused");
+            assert!(matches!(error, EditError::Replay { .. }), "{error}");
+            assert_eq!(read(&journal), whole);
+            continue;
+        };
+        let (_, editor) = opened.expect("opened");
+        assert_eq!(editor.done().len(), steps, "{end:?}");
+        assert_eq!(editor.cut().is_some(), cut, "{end:?}");
+        let kept = yard.directory.join(format!("journal.{why}"));
+        assert_eq!(read(&kept), whole, "kept as it was");
+    }
+}
+
+/// A save whose mark a crash cut, anywhere, is a save all the same, which the level's file says:
+/// nothing is told of it.
+#[test]
+fn a_mark_of_a_save_cut_anywhere_is_no_damage() {
+    let yard = Yard::new("mark-cut");
+    let journal = yard.directory.join("journal");
+    let (mut world, mut editor) = yard.open();
+    let held = slime_files::HeldFile::hold(journal.clone()).expect("held");
+    editor.keep_journal(&world, held).expect("kept");
+    let name = vec![name_the_well("a")];
+    editor
+        .apply(&mut world, Signature::person(), "Name", name, None)
+        .expect("made");
+    let before = read(&journal).len();
+    editor.write(&mut world).expect("written");
+    drop(editor);
+    let whole = read(&journal);
+    for at in before + 3..whole.len() {
+        let (_, editor) = yard.recover(&whole[..at]).expect("read");
+        assert_eq!((editor.cut(), editor.unwritten()), (None, 0), "{at}");
+    }
+}
+
+/// So is one of version 3, whose mark zeros follow.
+#[test]
+fn a_mark_of_a_save_of_version_3_cut_before_zeros_is_no_damage() {
+    let yard = Yard::new("mark-cut-3");
+    let (mut world, mut editor) = yard.open();
+    let name = vec![name_the_well("a")];
+    editor
+        .apply(&mut world, Signature::person(), "Name", name, None)
+        .expect("made");
+    editor.write(&mut world).expect("written");
+    drop(editor);
+    let journal = yard.directory.join("journal");
+    let steps = of_yard(VERSION_3, &yard);
+    for mark in ["# written", "# written\n", "# written\0\0"] {
+        fs::write(&journal, format!("{steps}{mark}")).expect("written");
+        let (_, editor) = yard.keep_on(&journal).expect(mark);
+        assert_eq!((editor.cut(), editor.unwritten()), (None, 0), "{mark:?}");
+        assert_eq!(labels(editor.done()), ["Name the well a"], "{mark:?}");
     }
 }
 
@@ -1069,14 +1293,7 @@ fn a_journal_of_version_1_that_cannot_be_written_again_stays_as_it_was() {
     // No file beside the journal can be made.
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o555)).expect("set");
     let mut world = Yard::world();
-    let refused = Editor::recover(
-        &mut world,
-        Yard::scenes(),
-        &yard.file(),
-        "yard",
-        &before,
-        Some(held),
-    );
+    let refused = Editor::resume(&mut world, Yard::scenes(), &yard.file(), "yard", held);
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o755)).expect("given back");
     assert!(
         matches!(&refused, Err(EditError::JournalFile { path, .. }) if *path == journal),
@@ -1096,11 +1313,11 @@ fn a_journal_of_version_1_that_cannot_be_written_again_stays_as_it_was() {
     );
     // Once it can be, it is.
     yard.keep_on(&journal).expect("recovered");
-    assert!(read(&journal).starts_with("# journal 3\n# level\n"));
+    assert!(read(&journal).starts_with("# journal 4\n# level\n"));
 }
 
 /// A step of version 1 that holds part of a signature, written there by hand, is refused: the
-/// journal of version 3 that would recover it would hold it as true, or not be read again.
+/// journal of this version that would recover it would hold it as true, or not be read again.
 #[test]
 fn a_journal_of_version_1_that_is_signed_is_refused_as_it_was() {
     let yard = Yard::new("by hand");
@@ -1174,15 +1391,8 @@ fn a_level_written_whose_journal_lost_its_mark_is_recovered_as_written() {
     fs::write(&journal, unmarked).expect("the mark lost");
     let mut world = Yard::world();
     let held = slime_files::HeldFile::hold(journal.clone()).expect("held");
-    let mut recovered = Editor::recover(
-        &mut world,
-        Yard::scenes(),
-        &yard.file(),
-        "yard",
-        unmarked,
-        Some(held),
-    )
-    .expect("recovered");
+    let mut recovered =
+        Editor::resume(&mut world, Yard::scenes(), &yard.file(), "yard", held).expect("recovered");
     assert_eq!(read(&journal), marked);
     // It writes on as the one that crashed would: the file is what it last wrote.
     recovered
@@ -1197,15 +1407,8 @@ fn a_level_written_whose_journal_lost_its_mark_is_recovered_as_written() {
     fs::write(&journal, cut).expect("cut");
     let mut world = Yard::world();
     let held = slime_files::HeldFile::hold(journal.clone()).expect("held");
-    let mut recovered = Editor::recover(
-        &mut world,
-        Yard::scenes(),
-        &yard.file(),
-        "yard",
-        cut,
-        Some(held),
-    )
-    .expect("recovered");
+    let mut recovered =
+        Editor::resume(&mut world, Yard::scenes(), &yard.file(), "yard", held).expect("recovered");
     assert_eq!(read(&journal), whole);
     rename_the_well(&mut world, &mut recovered, "c");
     drop(recovered);
@@ -1486,7 +1689,7 @@ fn what_is_copied_is_pasted_as_one_step_under_new_identities_each_time() {
     let copied = editor
         .copy(&world, &[id("yard/gate"), id("yard/sign")])
         .expect("copied");
-    assert!(copied.starts_with("# journal 3\n# do\n"), "{copied}");
+    assert!(copied.starts_with("# journal 4\n# do\n"), "{copied}");
     assert!(copied.contains("# command\n"), "{copied}");
     // A copy without its version's line is of version 1, as a journal is; a later one is refused.
     let unnamed = copied.split_once('\n').expect("its first line").1;
@@ -1504,7 +1707,7 @@ fn what_is_copied_is_pasted_as_one_step_under_new_identities_each_time() {
             &mut world,
             Signature::person(),
             "Paste",
-            &format!("# journal 4\n{unnamed}")
+            &format!("# journal 5\n{unnamed}")
         ),
         Err(EditError::Paste(_))
     ));

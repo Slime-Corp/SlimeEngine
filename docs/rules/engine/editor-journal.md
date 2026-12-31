@@ -1,12 +1,10 @@
 # The editor's journal
 
-Concerns: `crates/slime-editor/src/journal.rs`, `crates/slime-editor/src/journal`
+Concerns: `crates/slime-editor/src/journal.rs`, `crates/slime-editor/src/journal/forced.rs`,
+`crates/slime-editor/src/session/journals.rs`
 
-**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
-
-The file where the editor writes each step as it is made, so that a crash loses none: what it holds, when it is played
-again, where it lies, and how a tool reads it. A *step* is one change of a level, as [the core](editor-core.md) makes
-it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
+The file where the editor writes each step as it is made, so that a crash loses none: what it holds, and where it lies. How an editor comes back from it is [apart](editor-recovery.md). A *step* is one change of a level, as [the core](editor-core.md) makes
+it. `slime_editor::Editor::keep_journal` describes each entry.
 
 ## What it holds
 
@@ -20,10 +18,15 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 - **A save does not cut it:** it keeps the level's first text, so that a step made before the save can still be undone
   after a crash. ([ADR-0134](../../adr/0134-the-editors-core.md))
 - **Each entry is handed to the system as it is made:** a crash of the editor loses none, but a selection made just
-  before it. It is forced to the disk only [as the level is saved](editor-core.md#saving): a crash of the machine may
-  lose the last ones. ([ADR-0134](../../adr/0134-the-editors-core.md),
-  [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
-- **Nothing is done that it would not hold.** When it cannot be written once a step is made, as on a full disk, the
+  before it. CI kills the editor at moments drawn at random, and compares it with one that was not:
+  `crates/slime-editor/src/session/killed.rs`.
+- **Then it is forced to the disk at once, by a thread of the journal's own:** a crash of the
+  machine loses the last milliseconds alone. The editor waits for the disk only as a level opens, [is
+  saved](editor-core.md#saving) or is left, and as it quits. Refused: forcing each step on the editor's thread, which misses frames whenever the disk is busy
+  ([measured](../../measurements.md#m6cq4b-the-journal-forced-to-the-disk)); and forcing now and then, which loses work for nothing gained.
+- **What is written at once is sealed** by a line `# end`, which holds the start of its fingerprint: a crash of the machine may leave
+  a part of it, or zeros in its place. A step without its last command would else read as another step.
+- **Nothing is done that it would not hold.** When it cannot be written, or forced to the disk, once a step is made, the
   step stands and the program stops. ([ADR-0135](../../adr/0135-the-editors-program.md))
 - **Its first line names the version of its format,** and a change of its entries raises it
   (`Editor::JOURNAL_VERSION`). An earlier version is read, then written again in this one,
@@ -42,7 +45,7 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
 - **An author is never guessed.** It is the person, an agent, or unknown. The steps of a journal of version 1, which
   named no author, stay unknown: agents could have made them.
   ([ADR-0340](../../adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md))
-- **The author ends its signature.** One that a crash cut has no author, and is read as unknown whole: a number cut
+- **The author ends its signature.** One that a crash cut in a journal of version 3 or before, not sealed, has no author, and is read as unknown whole: a number cut
   short never dates a step, nor names another agent's session.
   ([ADR-0340](../../adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md))
 - **The time is a number,** the milliseconds since 1970-01-01, UTC, by a clock that may be set back: the order of
@@ -53,33 +56,12 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
   ([ADR-0340](../../adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md),
   [ADR-0386](../../adr/0386-agents-list-and-run-the-declared-actions-by-a-family-of-their-own.md))
 
-## Recovering
-
-- **The editor recovers by itself, as it opens a level** whose journal holds a step made, undone or done again since
-  the last save: a crash leaves that, and so does a stop without saving. Otherwise, the journal starts anew from the
-  level's files, and the earlier history is gone. ([ADR-0135](../../adr/0135-the-editors-program.md))
-- **It goes on with the same journal once every entry is played.** A recovery that fails leaves it as it was.
-  ([ADR-0135](../../adr/0135-the-editors-program.md))
-- **A move that an earlier editor allowed is played again,** though refused now: the steps after it rest on it.
-  The save tells what it leaves out.
-- **A save that a crash kept out of the journal counts,** when the files hold what playing the journal gives. The
-  journal's mark of a save holds the fingerprint of each file. ([S1b](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/stage-6d.md#s1b--the-editors-journal),
-  [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
-- **What cannot be played keeps the level from opening,** the journal as it is, with a message that names
-  `--discard`: a file that the steps changed and that another program changed too, an entry refused or torn by a
-  crash of the machine, a journal that is not text.
-  ([ADR-0135](../../adr/0135-the-editors-program.md),
-  [ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
-- **`--discard` opens the level from its files,** whatever the journal holds, and sets the journal aside, as
-  `<journal>.discarded`, or `.discarded.2` and on, never over one set aside before.
-  ([ADR-0135](../../adr/0135-the-editors-program.md))
-
 ## Where it lies
 
 - **In the user's data directory,** never beside the level: `slime-editor/<the level's asset ID>.journal`. A copy of a
   level keeps its asset ID, so the journal also names the level's file by its whole path, no link nor `..`:
   the copy has a journal of its own, `<asset ID>.2.journal` and on, found whichever others are gone. Of several, one that
-  holds steps never saved is taken first; the person learns of others.
+  holds steps never saved is taken first; the person learns of others. One that this editor cannot read is taken when the level has none, and refused, rather than passed by.
 - **`--journal` names another file,** refused when it is that of another level's file, which is there, or of another key.
 - **The journal of a level moved or renamed** names a file that is gone. The person is told of what it holds unsaved,
   and brings it back with `--journal`. Refused: taking it unasked, since it may be a deleted copy's.
@@ -87,50 +69,9 @@ it. The rustdoc of `slime_editor::Editor::keep_journal` describes each entry.
   level, each with a journal of its own, both open it; the second to save [is refused](editor-core.md#saving).
   ([ADR-0135](../../adr/0135-the-editors-program.md))
 
-## Read by tools
-
-A tool reads it by [pages](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-protocol.md), with `editing/journal`. A page gives a *cursor*, which says
-where the next one starts.
-
-- **A page changes nothing,** so it does not go through the one handler of the editor's requests, which would publish
-  the history to the window and ask for a frame. Another read that changes nothing and is bounded by its request's
-  time joins this exception on the owner's decision alone, as the wait below did.
-  ([ADR-0267](../../adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md),
-  [ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md))
-- **It is read on the editor's thread, never the whole file at once,** up to the bytes asked, or its share of the
-  frame's start. It gives one character at least: a reader always moves on.
-  ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
-- **It ends at what the editor wrote in whole entries:** never a torn entry, nor what another program added.
-  ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
-- **Each journal draws a number as it is made,** which its cursors hold. When another level is opened, they are
-  `STALE`, and the tool starts again.
-  ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
-- **Of a file that another program cut,** a cursor is `STALE`, but the start is `REFUSED`: else a tool would start
-  again for ever.
-  ([ADR-0267](../../adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md))
-- **Bytes that are not UTF-8 are replaced,** and the page says so (`lossy`): refused, they would stop every reading
-  there.
-  ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
-- **A tool that follows the steps asks to wait.** A page that reaches the end gives `end`, a cursor there; asked from
-  it with `wait`, the next is answered [once an entry is written](engine-channel.md#when-it-answers). Until then, the
-  file is not read.
-  ([ADR-0269](../../adr/0269-uwuis-mcp-library-reaches-a-program-through-its-host-faults-as-tool-errors-changes-followed-by-requests-that-wait-m6d9a2-cut-in-three.md),
-  [ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md))
-- **What waits only reads** (`Editing::wait`), as it is asked again in each frame that runs. A request that changes
-  the level is asked once (`Editing::edit`).
-  ([ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md))
-
-## Not built yet
-
-At [M6c.Q4](../../plan/m6c.q4.md):
-
-- **The journal is forced to the disk between saves too,** and one cut in the middle of an entry opens with every
-  whole step. CI kills the editor at random as it edits, and finds no work lost.
-  ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md),
-  [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
-
 ## See also
 
+- [The editor recovered](editor-recovery.md)
 - [The files read and written](files-read.md): files written safely, held, set aside
 - [Agents in the editor](editor-agents.md): how the history shows who made a step
-- [`slime-mcp`'s tools](engine-tools.md): `editor_journal`
+- [The journal read by tools](editor-journal-read.md)

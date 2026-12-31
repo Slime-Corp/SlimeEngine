@@ -15,6 +15,16 @@ fn a_damaged_journal_is_refused_or_played_never_a_panic() {
     try_reader("journal", &fuzzed::journals(), fuzzed::journal);
 }
 
+/// What is changed in a sealed entry is read only once it is sealed again.
+#[test]
+fn a_damaged_journal_sealed_again_is_refused_or_played_never_a_panic() {
+    try_reader(
+        "journal",
+        &fuzzed::sealed_journals(),
+        fuzzed::journal_resealed,
+    );
+}
+
 #[test]
 fn a_damaged_record_of_a_save_is_refused_or_followed_within_the_level() {
     try_reader("save_record", &fuzzed::save_records(), fuzzed::save_record);
