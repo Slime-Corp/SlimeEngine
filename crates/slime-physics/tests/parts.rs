@@ -327,6 +327,7 @@ fn a_heap_of_furniture_comes_to_rest() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(5.0, 40.0, 5.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let bottom = Wall {
         position: DVec3::Y * -5.0,
@@ -664,6 +665,7 @@ fn an_axle_and_its_wheels_roll_over_a_floor_in_several_pieces() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(half, 0.5, 50.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let whole = Walls::new([slab(0, 500.0)]).unwrap();
     let pieces = Walls::new((-2..12).map(|rank| slab(rank, 1.0))).unwrap();
@@ -697,6 +699,7 @@ fn how_thick_the_slabs_of_a_floor_are_hardly_matters() {
                 rotation: Quat::IDENTITY,
                 shape: boxed(Vec3::new(1.0, half, 50.0)),
                 surface: Surface::default(),
+                ..Wall::default()
             }
         };
         Walls::new((-2..12).map(slab)).unwrap()
@@ -854,6 +857,42 @@ fn a_body_added_at_the_edge_of_the_world_does_not_leap() {
 }
 
 #[test]
+fn a_body_moved_or_turned_is_where_it_was_put() {
+    // Far from their origin, the parts would show the least turn: that of a rounding, when the rotation is given back as it was read.
+    let mut random = Random(15);
+    let mut vector = || Vec3::from_array([(); 3].map(|()| random.within(1.0) as f32));
+    for far in [0.0, 1.0, 900.0] {
+        for _ in 0..500 {
+            let body = Body {
+                position: vector().as_dvec3() * 1e3,
+                rotation: Quat::from_scaled_axis(vector() * 3.0),
+                ..Body::default()
+            };
+            let parts = [0.5, 1.0].map(|share| Part {
+                position: Vec3::new(share, 0.3, -share) * far,
+                ..Part::default()
+            });
+            let mut world = World::new(Settings::default()).unwrap();
+            let id = world.add(body, &parts).unwrap();
+            for turned in [false, true, false] {
+                let was = world.body(id).unwrap();
+                let mut asked = was;
+                if turned {
+                    asked.rotation = Quat::from_scaled_axis(vector() * 3.0);
+                } else {
+                    asked.position += vector().as_dvec3();
+                }
+                assert!(world.set(id, asked).unwrap());
+                let now = world.body(id).unwrap();
+                let off = now.position.distance(asked.position);
+                assert!(off < 3e-6, "{off} m aside, {far} m from its origin");
+                assert!(turned || now.rotation == was.rotation);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_body_set_as_it_is_goes_on_as_it_was() {
     let mut worlds = [false, true].map(|_| {
         let mut world = world(60);
@@ -992,6 +1031,7 @@ fn a_heap_far_from_the_origin_does_the_same_to_the_last_bit() {
             rotation: Quat::IDENTITY,
             shape: boxed(Vec3::new(20.0, 1.0, 20.0)),
             surface: Surface::default(),
+            ..Wall::default()
         };
         (world, Walls::new([wall]).unwrap())
     });

@@ -6,6 +6,7 @@ use std::time::Duration;
 use slime_math::Vec3;
 
 use crate::body::{Body, BodyId, Part, PartId, Refused, checked_pull};
+use crate::sight::Sight;
 use crate::state::State;
 use crate::step::Scratch;
 use crate::walls::Walls;
@@ -131,7 +132,8 @@ impl World {
         body.map(|body| self.state.add_part(body, part)).transpose()
     }
 
-    /// Changes a part: its place in its body, its shape, its mass, its surface. The body goes on as [`add_part`](Self::add_part) says. Says whether it is still there.
+    /// Changes a part: its place in its body, its shape, its mass, its surface, its layers. The body goes on as [`add_part`](Self::add_part) says; it does
+    /// not move by a bit if the part only changes its surface or its layers. Says whether it is still there.
     ///
     /// Each point of the body goes on as fast, its new centre of mass too, whatever momentum this makes: a part moved to and fro without end in a body that
     /// spins makes it go ever faster.
@@ -140,10 +142,10 @@ impl World {
     ///
     /// What is wrong with what it would be, by the bounds that [`Part`] gives: it stays as it was.
     pub fn set_part(&mut self, id: PartId, part: Part) -> Result<bool, Refused> {
-        let part = part.checked()?;
+        let checked = part.checked()?;
         let rank = self.state.find_part(id);
         if let Some(rank) = rank {
-            self.state.set_part(rank, part);
+            self.state.set_part(rank, checked, &part);
         }
         Ok(rank.is_some())
     }
@@ -180,6 +182,20 @@ impl World {
         self.scratch.step(&mut self.state, walls, threads);
     }
 
+    /// The bodies as they are now, to ask what a [`Ray`](crate::Ray) meets. What the world does afterwards changes nothing of it.
+    #[must_use]
+    pub fn look(&self) -> Sight {
+        let mut sight = Sight::default();
+        self.look_into(&mut sight);
+        sight
+    }
+
+    /// Makes `sight` what [`look`](Self::look) gives, in the memory that it has. It goes through every body: a game looks once after each step, then asks
+    /// all that it has to.
+    pub fn look_into(&self, sight: &mut Sight) {
+        sight.look(&self.state);
+    }
+
     /// The world as it is now.
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
@@ -201,7 +217,8 @@ impl World {
         self.state.copy(&snapshot.state);
     }
 
-    /// One number for all that the next steps depend on, given the same walls: that of two runs differs as soon as a bit of theirs does.
+    /// One number for all that the next steps and [the answers](Sight) depend on, given the same walls: that of two runs differs as soon as
+    /// a bit of theirs does. The layers are in it, though no step reads them.
     #[must_use]
     pub fn hash(&self) -> u64 {
         self.state.hash()

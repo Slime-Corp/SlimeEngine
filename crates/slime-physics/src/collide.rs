@@ -206,6 +206,11 @@ impl Turned {
         }
     }
 
+    /// How far from its centre it goes at most.
+    pub fn farthest(&self) -> f64 {
+        self.half_size.as_dvec3().length() + f64::from(self.radius)
+    }
+
     pub fn is_ball(&self) -> bool {
         self.half_size == Vec3::ZERO
     }

@@ -214,7 +214,8 @@ macro_rules! vector {
             /// The vector of length one in the same direction, and the length, of any finite vector; one of zeros has neither, and
             /// is given back with 0.
             #[inline]
-            pub(crate) fn direction_and_length(self) -> (Self, T) {
+            #[must_use]
+            pub fn direction_and_length(self) -> (Self, T) {
                 let squared = self.length_squared();
                 if holds_its_digits(squared) {
                     let length = squared.sqrt();

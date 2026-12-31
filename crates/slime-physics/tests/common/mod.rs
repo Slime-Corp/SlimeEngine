@@ -163,6 +163,7 @@ pub fn floor(rotation: Quat, surface: Surface) -> Walls {
         rotation,
         shape: boxed(Vec3::new(50.0, 0.5, 50.0)),
         surface,
+        ..Wall::default()
     };
     Walls::new([wall]).unwrap()
 }

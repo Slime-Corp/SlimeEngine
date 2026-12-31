@@ -4,16 +4,16 @@
 //! the change is meant, the test prints the hashes to keep.
 //!
 //! Each world has two: that of its whole state, then that of where its bodies are and how they move, worked out here. The first alone changes
-//! when a state holds something more, and the second then says that the bodies still do the same.
+//! when a state holds something more, and the second then says that the bodies still do the same. What rays meet has a hash of its own.
 #![allow(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 mod common;
 
 use common::{
-    Body, World, at, boxed, change_parts, furniture, heap, loaded_table, mixed, run, world,
+    Body, Random, World, at, boxed, change_parts, furniture, heap, loaded_table, mixed, run, world,
 };
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Settings, Surface, Wall, Walls};
+use slime_physics::{Filter, Ray, Settings, Struck, Surface, Wall, Walls};
 
 /// A floor, and a slope that throws what falls on it aside.
 fn slope() -> Walls {
@@ -22,6 +22,7 @@ fn slope() -> Walls {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(50.0, 0.5, 50.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let slope = Wall {
         position: DVec3::new(0.3, 0.2, -0.2),
@@ -32,6 +33,7 @@ fn slope() -> Walls {
             restitution: 0.5,
             ..Surface::default()
         },
+        ..Wall::default()
     };
     Walls::new([level, slope]).unwrap()
 }
@@ -107,9 +109,18 @@ fn worlds() -> [(&'static str, World); 6] {
     ]
 }
 
-/// The hash of where the bodies of a world are and of how they move (FNV-1a, by whole numbers of 64 bits).
+/// A hash with one more number in it (FNV-1a, by whole numbers of 64 bits).
+fn with(hash: u64, bits: u64) -> u64 {
+    let hash = (hash ^ bits).wrapping_mul(0x0000_0100_0000_01b3);
+    hash ^ hash >> 32
+}
+
+/// The hash of nothing.
+const START: u64 = 0xcbf2_9ce4_8422_2325;
+
+/// The hash of where the bodies of a world are and of how they move.
 fn motion(world: &World) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut hash = START;
     for (_, body) in world.bodies() {
         let places = [body.position, body.linear_velocity].map(|place| place.to_array());
         let turns = [
@@ -119,20 +130,19 @@ fn motion(world: &World) -> u64 {
         let places = places.into_iter().flatten().map(f64::to_bits);
         let turns = turns.into_iter().flatten();
         for bits in places.chain(turns.map(|number| u64::from(number.to_bits()))) {
-            hash = (hash ^ bits).wrapping_mul(0x0000_0100_0000_01b3);
-            hash ^= hash >> 32;
+            hash = with(hash, bits);
         }
     }
     hash
 }
 
 const GOLDEN: [(&str, u64, u64); 6] = [
-    ("falling", 0xdb60_605f_33d3_7c1c, 0x73a6_3bdd_7e16_1a74),
-    ("piled", 0xb452_e0a2_96a3_15fb, 0x3cd6_c36d_8bf0_6037),
-    ("alone", 0x5ee9_63b1_6c97_727b, 0xc97e_a248_4887_3ee9),
-    ("mixed", 0x1ffb_531f_250f_ec51, 0xa622_a56e_88b9_daad),
-    ("furnished", 0x495f_9226_4f08_f493, 0x5e7f_26e2_afb4_4983),
-    ("loaded", 0x1922_ab03_dfde_2937, 0x9a15_70e4_bee6_51cc),
+    ("falling", 0x0053_55c8_4632_c804, 0x73a6_3bdd_7e16_1a74),
+    ("piled", 0xced0_b9c2_49fd_5107, 0x3cd6_c36d_8bf0_6037),
+    ("alone", 0x8c09_d634_bb00_4f1d, 0xc97e_a248_4887_3ee9),
+    ("mixed", 0xbf44_bc70_9721_b2bc, 0xa622_a56e_88b9_daad),
+    ("furnished", 0xbdae_52c7_96f9_4d2f, 0x5e7f_26e2_afb4_4983),
+    ("loaded", 0x2595_c721_0ee7_fa20, 0x9a15_70e4_bee6_51cc),
 ];
 
 #[test]
@@ -141,4 +151,50 @@ fn worlds_run_to_the_bits_kept_here() {
     let lines =
         found.map(|(name, hash, motion)| format!("    (\"{name}\", {hash:#x}, {motion:#x}),\n"));
     assert_eq!(found, GOLDEN, "the hashes are now:\n{}", lines.concat());
+}
+
+/// The hash of all that some rays meet in a heap of every shape that fell on a slope, and how many things that is.
+const RAYS: (u64, usize) = (0x225f_756f_a92c_aaaa, 6224);
+
+#[test]
+fn rays_give_the_bits_kept_here() {
+    let walls = slope();
+    let mut world = world();
+    for body in mixed(60) {
+        world.add(body).unwrap();
+    }
+    run(&mut world, &walls, 120);
+    let sight = world.look();
+    let mut random = Random(11);
+    let mut place = |most: f64| {
+        DVec3::new(
+            random.within(most),
+            random.within(most),
+            random.within(most),
+        )
+    };
+    let (mut hash, mut count) = (START, 0);
+    for _ in 0..4000 {
+        let (from, to) = (place(8.0) + DVec3::Y * 6.0, place(2.0) + DVec3::Y);
+        let ray = Ray {
+            from,
+            way: (to - from) * 1.5,
+        };
+        for hit in sight.all(&walls, &ray, &Filter::default()).unwrap() {
+            let bodies = world.bodies();
+            let rank = match hit.what {
+                Struck::Part { body, .. } => bodies.take_while(|(id, _)| *id != body).count(),
+                Struck::Wall(rank) => 1000 + rank,
+            };
+            hash = with(with(hash, rank as u64), hit.distance.to_bits());
+            for number in hit.position.to_array() {
+                hash = with(hash, number.to_bits());
+            }
+            for number in hit.normal.unwrap_or(Vec3::ZERO).to_array() {
+                hash = with(hash, u64::from(number.to_bits()));
+            }
+            count += 1;
+        }
+    }
+    assert_eq!((hash, count), RAYS, "the hash is now {hash:#x}, of {count}");
 }

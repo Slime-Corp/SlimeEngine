@@ -22,7 +22,7 @@ const SURFACE: Surface = Surface {
 };
 
 /// A number between −0.5 and 0.5, always the same for the same three, the kind below 4.
-fn random(draw: u64, kind: u64, rank: usize) -> f64 {
+pub fn random(draw: u64, kind: u64, rank: usize) -> f64 {
     // SplitMix64.
     let z = (((draw << 32) + rank as u64) * 4 + kind).wrapping_mul(0x9e37_79b9_7f4a_7c15);
     let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -50,6 +50,7 @@ fn wall(position: DVec3, half_size: Vec3) -> Wall {
         rotation: Quat::IDENTITY,
         shape: boxed(half_size),
         surface: SURFACE,
+        ..Wall::default()
     }
 }
 

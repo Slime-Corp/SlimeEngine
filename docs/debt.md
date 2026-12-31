@@ -921,6 +921,11 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **Bodies of several shapes take up to 65 % more than in Jolt:** 38 % settled, on one thread and on eight, with a third of 2,000 bodies stools of five boxes, whose worst steps take 1.9 times physics' budget on eight threads, 3 times it as their heaps are
   made ([measured](measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d)). Jolt keeps the contacts of two bodies that did not move beside each other; here each is worked out again at each step. Followed at step 4.
 - **Balls and capsules cost 2 to 6 % more since bodies may hold several shapes,** and a copy of the world 3 µs more; bodies of one box, nothing. Followed at step 4.
+- **To look at a world goes through every body,** on one thread, whatever moved: [some 0.1 ms for 2,000](measurements.md#m75a4-rays-beside-jolt-ryzen-7-7800x3d) (`World::look`), of which most is to put them in order again. Followed at step 4, with bodies at rest that cost nothing.
+- **A ray may pass between two walls laid side by side.** Their places are on a grid of 2 µm, and a turned slab's sides are where an `f32` puts them, up to a tenth of a millimetre aside for one of a kilometre: a gap as thin may be left where they meet. Followed by grounds, whose triangles share their edges.
+- **A ray that begins in the seam of two boxes goes along it and meets neither:** more than 10 µm under their top and less from their sides. A crate at rest on tiles sinks by some 40 µm, so that a ray down from a corner of it that stands over a seam meets nothing.
+  Begin it above. Followed by grounds, as above.
+- **Thousands of kilometres from the origin, a ray that goes on from less than 10 µm of an edge may meet the same box again,** where its place is rounded, by up to 2 µm: 11 of 283,000 made for it at 10,000 km, 538 of 273,000 at 10 million; none at 10 km.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 
