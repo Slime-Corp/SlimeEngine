@@ -128,6 +128,7 @@ program compares the files of textures and the IDs that each makes, byte for byt
 folders that it is given. From the repository's root:
 
 ```sh
+cargo run --locked -p slime-cook -- cook examples/assets target/cooked/examples
 cargo build --locked --manifest-path crates/slime-cook/reference/Cargo.toml --target-dir target/slime-cook-reference
 nix shell --inputs-from . nixpkgs#ktx-tools -c target/slime-cook-reference/debug/slime-cook-reference target/cooked/examples
 ```

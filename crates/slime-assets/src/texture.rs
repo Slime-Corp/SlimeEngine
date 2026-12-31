@@ -507,6 +507,14 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "level 1, of 2x2 texels, holds 15 bytes instead of 16")]
+    fn a_texture_that_would_not_be_read_back_is_not_written() {
+        let mut wrong = texture(TextureEncoding::Rgba8, 4, 4);
+        wrong.levels[1].pop();
+        let _ = wrong.to_ktx2();
+    }
+
+    #[test]
     fn a_texture_longer_than_the_gpu_takes_is_refused() {
         assert!(texture(TextureEncoding::Rgba8, MAX_SIDE, 1).check().is_ok());
         let error = texture(TextureEncoding::Rgba8, MAX_SIDE * 2, 1)

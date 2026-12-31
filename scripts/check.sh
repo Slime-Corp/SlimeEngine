@@ -176,10 +176,10 @@ if runs lint; then
     python3 crates/slime-math/tools/tables.py --check
 
     step "Clippy, for the bench of slime-math beside glam, a workspace apart"
-    cargo clippy --locked --manifest-path crates/slime-math/reference/Cargo.toml --workspace --all-targets -- -D warnings
+    cargo clippy --locked --manifest-path crates/slime-math/reference/Cargo.toml --target-dir target/slime-math-reference --workspace --all-targets -- -D warnings
 
     step "Clippy, for what compares the engine's small parts with the libraries replaced, a workspace apart"
-    cargo clippy --locked --manifest-path crates/slime-cook/reference/Cargo.toml --workspace --all-targets -- -D warnings
+    cargo clippy --locked --manifest-path crates/slime-cook/reference/Cargo.toml --target-dir target/slime-cook-reference --workspace --all-targets -- -D warnings
 
     step "Rustdoc"
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked

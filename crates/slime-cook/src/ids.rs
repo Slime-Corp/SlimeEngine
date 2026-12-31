@@ -242,6 +242,8 @@ mod tests {
         assert!(data != normal && data != image && normal != image);
         assert_eq!(texture_id(image, TextureRole::Data), data);
         let default = default_material_id(FILE);
+        // Fixed, as every derived ID: scenes already cooked name it.
+        assert_eq!(default.to_string(), "3cb26b07-d39f-8b77-8d16-e1fa9b47db9c");
         let named = sub_asset_ids(FILE, SubAssetKind::Material, &[Some("default"), None]);
         assert!(named.iter().all(|material| material.id != default));
     }

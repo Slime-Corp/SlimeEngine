@@ -47,18 +47,24 @@ fn judge_textures(folder: &Path, given: Vec<OsString>) -> Result<(usize, usize),
     }
     let written = files.len();
     for path in given.into_iter().map(PathBuf::from) {
+        let before = files.len();
         if path.is_dir() {
-            for entry in fs::read_dir(path)? {
-                files.push(entry?.path());
+            for entry in fs::read_dir(&path)? {
+                let file = entry?.path();
+                if file
+                    .extension()
+                    .is_some_and(|extension| extension == "ktx2")
+                {
+                    files.push(file);
+                }
             }
-        } else {
-            files.push(path);
+        } else if path.is_file() {
+            files.push(path.clone());
+        }
+        if files.len() == before {
+            return Err(format!("{} holds no KTX2 file", path.display()).into());
         }
     }
-    files.retain(|path| {
-        path.extension()
-            .is_some_and(|extension| extension == "ktx2")
-    });
     std::thread::scope(|scope| {
         let validators: Vec<_> = files
             .chunks(files.len().div_ceil(VALIDATORS))
@@ -82,7 +88,8 @@ fn validate(file: &Path) -> Result<(), String> {
         return Ok(());
     }
     let report = String::from_utf8_lossy(&output.stdout);
-    Err(format!("{} is refused:\n{report}", file.display()))
+    let error = String::from_utf8_lossy(&output.stderr);
+    Err(format!("{} is refused:\n{report}{error}", file.display()))
 }
 
 /// Textures of every encoding, of sizes that leave levels off the multiples of a block, with every count of levels that each may have.
@@ -214,6 +221,8 @@ fn compare_ids() -> usize {
         }
         same(default_material_id(file), file, 2, 2, &[]);
         assert_eq!(texture_id(file, TextureRole::Color), file);
+        same(texture_id(file, TextureRole::Data), file, 5, 2, &[]);
+        same(texture_id(file, TextureRole::Normal), file, 5, 3, &[]);
     }
     compared
 }
