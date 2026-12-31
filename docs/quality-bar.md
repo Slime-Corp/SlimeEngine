@@ -94,7 +94,7 @@ Realistic changes and failures, each with what it must leave true and how that i
 - Images compared with reference images in CI (ADR-0030, ADR-0054).
 - HDR output and a wide colour gamut, at Stage 9a.
 - Variable refresh rates: ADR-0021's pacing unchanged with adaptive sync on the owner's display, at 60 frames a second, which divides its refresh; stated supported or not at a rate that does not, with the editor's rate of M6c.Q2f (ADR-0191).
-- Bad input never crashes: readers tested with damaged files at each push (ADR-0102), fuzzed from M6c.Q4 (ADR-0176).
+- Bad input never crashes: readers tested with damaged files at each push (ADR-0102), [fuzzed twice a week](rules/engine/fuzzing.md) (ADR-0176).
 - A crash leaves a report on the user's machine, from M6c.Q4 (ADR-0176); testers send theirs by hand. From 0.14, a user may send crash reports and hours of use, anonymous, seeing what leaves and able to stop it: the editor asks at its first start and after a crash, nothing ticked in advance, no as easy as yes (ADR-0215).
 - Each stage ends with an audit, each release with its checklist (ADR-0177).
 - *Blind tests by people*: captures of the engine's and Unreal's on the same scenes, or of the engine's and the games', compared without knowing which is which, at the end of each stage that touches rendering; the owner and relatives first, the community after 0.14 (ADR-0215).
