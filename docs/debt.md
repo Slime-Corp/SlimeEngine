@@ -888,10 +888,12 @@ names again first, since one of them may have settled it. Once answered, it goes
 What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No game uses it yet; [M7.5a](plan/m7.5a.md)'s steps follow each.
 
 - **A fast body passes through a thin wall.** What touches is looked for once a step, where the step begins: a contact foreseen stops what comes straight at a wall,
-  and nothing holds a body that spins or slips past its edge; near a rim, the 2 mm by which two boxes may pass each other add to it. At 83 m/s, balls stay in a room whose walls are 2 cm thick (`tests/round.rs`); of 200 capsules of 5 cm by 30, 2 leave one whose walls are 10 cm: struck by one end,
-  the other swings through within the step. Followed at step 2.
-- **A contact foreseen may stop a body that would have passed beside.** A ball or a capsule that goes around a corner within one step is stopped by it (`foreseen`, `src/round.rs`). Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
-  that comes fast to a step of more than 2 mm is stopped by it before it is there. Followed at step 2.
+  and nothing holds a body that spins or slips past its edge, or that another wall turned aside within the same step; near a rim, the 2 mm by which two boxes may pass each other add to it. In a closed room, for 2 s, bounced from wall to wall from 83 m/s:
+  no ball leaves through 10 cm, of 80,000; through 2 cm, 6 of 40,000 do whose radius is 2 cm, and none whose radius is 10 cm. Of 3,000 capsules, struck by one end while the other swings through, 1 leaves through 10 cm that is 40 cm long, of a radius of 5, and 8 that are 24 cm long, of a radius of 2. Followed at step 2.
+- **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
+  that comes fast to a step of more than 2 mm is stopped by it before it is there. What is round passes. Followed at step 2.
+- **Very slender rods touch where they are not.** Two capsules that cross at less than 0.02 rad (`ALONG`, `src/round.rs`) touch at both ends of what they share, however far aside those are: a rod of 10 m by 2 cm, 2.5 m off its balance, stays up on nothing.
+  Between two rods of 2 km by 2 mm, the direction is lost in the roundings. No game asks for either yet.
 - **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
   both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
 - **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
