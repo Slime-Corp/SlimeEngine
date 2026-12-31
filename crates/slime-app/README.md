@@ -426,18 +426,17 @@ the index of the `frame` span; the image itself keeps the name the graphics API 
 ## How the bridge draws
 
 uwui draws with the graphics interface of each system itself, on a device of that interface that its
-host lends, where the engine's device is wgpu's. So, until the engine draws with Vulkan and Direct3D
-12 itself (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`), the bridge
+host lends. Where the engine draws by its own Vulkan, `slime-gfx` lends it that device
+(`slime_gfx::InterfacePainter`), and the bridge has nothing to add. Elsewhere, until the engine leaves
+wgpu (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`), the bridge
 draws uwui with wgpu, from what `uwui-render` opens to it alone, its module `parts`: the shader, the
 bytes that the shader reads, the draws that they take, and the atlas of the glyphs. The bridge adds
 what is wgpu's:
 
-- `src/drawing.rs`, `InterfaceRenderer`: each call opens `slime-gfx`'s guarded door (`Gpu::with_wgpu`),
+- `src/drawing.rs`, `InterfaceRenderer`: each call then opens `slime-gfx`'s guarded door (`Gpu::with_wgpu`),
   the only code outside the engine's tests that does, records into an encoder of its own, which the door
   submits, and has the device checked once after;
-- `src/drawing/canvas.rs`: a canvas drawn in one pass, its items in the *store*, a storage buffer where
-  the device lets both stages of a pipeline read one, else a texture of `Rgba32Uint`, as on WebGL2 and
-  OpenGL ES (`docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`);
+- `src/drawing/canvas.rs`: a canvas drawn in one pass, its items in the *store*, a storage buffer;
 - `src/drawing/lists.rs`: a display list, through that canvas, its atlas's pages textures of wgpu's,
   written through its queue;
 - `src/drawing/gpu.rs`: the error scopes in which they check what they create. Memory that runs out, a
@@ -451,13 +450,7 @@ leave the loss for the door to tell.
 `tests/canvas_wgpu.rs` and `tests/drawing_wgpu.rs` hold them to the tests that `uwui-render` runs on
 each graphics interface, the same files, and to the same images of reference, on a bare device that
 `tests/common/bare_wgpu.rs` opens, beside what is wgpu's alone: a shader refused, a device lost without a
-word, items read from a texture. `UWUI_RENDER_LIMITS=webgl2` opens that device at WebGL2's limits, which
-give no storage buffer, and `scripts/check.sh` runs them both ways on lavapipe. `scripts/check.sh gles`
-runs them on Mesa's OpenGL ES 3.0 on the processor, with the feature `gles`, off by default and turned on
-by nothing else, and compares the images of both backends
-(`docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md`): two tests say there
-that they are skipped, the pass's time, which OpenGL ES does not give, and an sRGB target, which it cannot
-draw into.
+word. `tests/interface_by_both.rs` sets the two ways side by side: the same pictures.
 
 ## Dependencies
 

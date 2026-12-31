@@ -118,6 +118,8 @@ scripts/canvas-cost.sh [--gpu] [--runs <count>]           # measure what the ren
 UWUI_DESCRIBE=write cargo test -p slime-channel --lib described  # write the families' descriptions again, and the kept copy of a version raised (ADR-0308)
 cargo test --release -p slime-app --features development --test channel -- --ignored frames_with_agents --nocapture  # measure a run's frames with agents at the channel's bounds (ADR-0250)
 cargo test --release -p slime-editor --lib proposals_timed -- --ignored --nocapture  # measure what an agent's proposal costs the editor's thread (ADR-0377)
+cargo test --release -p slime-editor --test files what_a_journal_costs -- --ignored --nocapture  # measure what the editor's journal costs a step, and what a long one costs as its level opens; TMPDIR=<directory> says which disk
+SLIME_KILL_SEED=<number> cargo test -p slime-editor --lib killed  # kill the editor at other random moments than CI's; a failure prints its seed
 cargo test --release -p slime-editor --lib journal_pages_timed -- --ignored --nocapture  # measure a page of the editor's journal on the editor's thread, on Linux (ADR-0265)
 cargo test --release -p slime-mcp --test answer -- <cooked examples>  # time the engine's answer through its MCP server, and a step or a press to a waiting tool's answer, the editor's window in a headless Yuna with lavapipe (ADR-0269, ADR-0310, ADR-0316)
 cargo test --release -p slime-mcp --test answer -- --at-once  # time what the MCP server and the channel add, on a program that answers at once; SLIME_MCP_SERVER=<another build> times that server instead (ADR-0274)
@@ -446,6 +448,26 @@ What no test keeps is checked by hand on GitHub's `windows-2025`, by the milesto
    run it, each a few minutes at most: the machine keeps its state, and one build serves them all.
 5. Delete the branches. What must hold from then on becomes a test of CI's Windows jobs.
 
+### Fuzzing
+
+The fuzz targets give [the readers of files](docs/rules/engine/fuzzing.md) inputs that a program makes from valid files, guided by the code that each
+reaches. They need a nightly Rust, in a shell of its own:
+
+```sh
+nix develop .#fuzz -c scripts/fuzz.sh 300 save    # one target, for five minutes
+nix develop .#fuzz -c scripts/fuzz.sh             # every target, a minute each
+```
+
+A target uses one processor, and up to 1 GiB. It goes on from what its last run found, in `fuzz/target/corpus/`. When a reader breaks, the run stops and names the
+input, in `fuzz/artifacts/<target>/`; in CI, the job's artifact holds it, for thirty days. Then:
+
+1. Make it small: `nix develop .#fuzz -c cargo fuzz tmin <target> <input>`.
+2. Keep it as `fuzz/seeds/<target>/<what-it-is>`: the crate's `tests/damaged.rs` now fails, on the stable toolchain.
+3. Mend the reader, never the check, and look for the same fault in the others.
+
+A new reader takes a function and its valid files in its crate's `tests/common/fuzzed.rs`, a line in its `tests/damaged.rs`, and a target in `fuzz/targets/` and
+`fuzz/Cargo.toml`.
+
 ### Measuring
 
 The engine's benchmarks are a program of the workspace, `slime-benches`; its
@@ -557,17 +579,18 @@ nix develop -c scripts/check.sh          # everything, before a merge
 **`--fast`** checks the format, runs clippy for Linux, the unit tests of the packages that the change not committed yet touches, the checks of who may depend on whom, and those of the documents:
 within two minutes once the workspace is built. It ends by naming what it left out: a change is ready to merge only once the whole script passed.
 
-Without an argument, [`scripts/check.sh`](scripts/check.sh) runs seven parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
+Without an argument, [`scripts/check.sh`](scripts/check.sh) runs eight parts, one after the other. Each can run alone, `scripts/check.sh lint`, and CI gives each a job of its own. The
 script's comments say what each step checks, and why.
 
 | Part | What it runs |
 |---|---|
 | `lint` | what reads the code without running it: formatting; clippy for Linux and for Windows; rustdoc; `cargo deny`; who may depend on whom; the commit of uwui; the documents. It needs the network |
 | `headless` | the build, the tests, and every run that needs neither a compositor nor the sample game's zone: the sample cooked twice to the same bytes, the game built for shipping |
-| `windowed` | the examples, agents' sessions, the windowed lifecycle test and that of the development channel in a window, in headless Yuna compositors; what draws no interface of uwui's, by [the engine's own Vulkan](docs/rules/engine/gpu-windows.md) too |
+| `windowed` | the examples, agents' sessions, the windowed lifecycle test and that of the development channel in a window, in headless Yuna compositors |
+| `windowed-vulkan` | the same runs, drawn by [the engine's own Vulkan](docs/rules/engine/gpu-windows.md) |
 | `game` | all that reads the sample game's zone, fetched and cooked first: its tests, its editor, the benchmarks' counters, its runs in Yuna |
-| `gles` | the engine's drawing of uwui on wgpu's OpenGL ES backend |
-| `vulkan` | the tests that draw without a compositor nor uwui, by [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu); `headless` runs them by wgpu; a thousand losses of the device |
+| `game-vulkan` | the games drawn by the engine's own Vulkan in Yuna, their images beside wgpu's |
+| `vulkan` | the tests that draw without a compositor, by [the engine's own Vulkan](docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu); `headless` runs them by wgpu; a thousand losses of the device |
 | `miri` | the `unsafe` code of `slime-tasks` and `slime-math` under Miri, Rust's interpreter that finds undefined behaviour. The part enters a shell of its own, `nix develop .#miri`, which holds the nightly Rust that Miri needs |
 
 `scripts/check.sh docs` runs the documents' checks alone: [what they check](docs/rules/engine/documentation.md#what-is-checked). [Commands](#commands) lists the commands to run one by one.
@@ -575,7 +598,7 @@ script's comments say what each step checks, and why.
 ### What CI runs
 
 - **[`ci.yml`](.github/workflows/ci.yml)** runs on every push to `main`, on every pull request, and every Monday at 06:17 UTC on `main`, for a project at rest to learn of new advisories and of
-  changes to CI's machines. Its comments say what each job runs: the seven parts on Linux; on Windows, the tests in three jobs, and `windows-release`, whose artifact `slime-examples-windows`
+  changes to CI's machines. Its comments say what each job runs: the eight parts on Linux; on Windows, the tests in three jobs, and `windows-release`, whose artifact `slime-examples-windows`
   is to run by hand.
 - **[`docs.yml`](.github/workflows/docs.yml)** runs `scripts/check.sh docs` alone, in a minute or so, for a change of Markdown files outside `crates/`. The crates' READMEs are their rustdoc, whose
   code runs as tests: a change of them runs CI whole.
@@ -583,6 +606,7 @@ script's comments say what each step checks, and why.
   that touches what they check: [compositors](docs/rules/engine/compositors.md).
 - **[`uwui-main.yml`](.github/workflows/uwui-main.yml)** builds the engine with uwui's `main` every Thursday at 06:23 UTC, and tells in its summary how many commits of uwui's the engine is behind.
   It blocks nothing, and is to fail once uwui's API moves on: [how the engine follows uwui](docs/rules/engine/following.md).
+- **[`fuzz.yml`](.github/workflows/fuzz.yml)** runs [the fuzz targets](#fuzzing), five or eight minutes each, every Tuesday and Friday at 03:41 UTC, and by hand. It blocks nothing.
 - **`all checks`**, the last job of a pull request, is the one that GitHub requires before a merge. One that failed by chance is run again: `gh run rerun <id> --failed`.
 - **A merge refused "without `workflow` scope"**: the pull request and `main` both changed a file of `.github/workflows/`. Merge `main` into the branch, push it, and wait for its checks.
 - **A failed image test** publishes what it drew, as an artifact named `image-test-failures-…`.

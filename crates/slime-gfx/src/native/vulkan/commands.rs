@@ -13,7 +13,7 @@ use super::window::Loan;
 use super::{Buffer, Image, Vulkan};
 use crate::bound::MOST_GROUPS;
 use crate::native::states::{Access, Use};
-use crate::native::submissions::{Lost, Number, Recording};
+use crate::native::submissions::{Alone, Lost, Number, Recording};
 use crate::native::writes::Command;
 use crate::render_target::TextureFormat;
 
@@ -28,9 +28,8 @@ pub(super) struct Recorder {
 }
 
 /// The recorders, each used again once its submission has ended.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct Recorders {
-    queue_family: u32,
     /// Those of the submissions sent, about in their order.
     sent: VecDeque<(Number, Recorder)>,
     free: Vec<Recorder>,
@@ -40,14 +39,6 @@ pub(super) struct Recorders {
 const KEPT: usize = 8;
 
 impl Recorders {
-    pub(super) fn new(queue_family: u32) -> Self {
-        Self {
-            queue_family,
-            sent: VecDeque::new(),
-            free: Vec::new(),
-        }
-    }
-
     /// Takes back a recorder whose submission is `sent`, or was not: nothing then waits for it.
     pub(super) fn sent(&mut self, recorder: Recorder, sent: Option<Number>) {
         match sent {
@@ -108,7 +99,7 @@ impl Device {
     /// [`Lost`] if the device is, or if none can be made, which gives it up: nothing can be submitted.
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
     pub(super) fn recorder(&self) -> Result<Recorder, Lost> {
-        let (used, over, queue_family) = {
+        let (used, over) = {
             let mut recorders = lock(&self.recorders);
             // Under the lock: a submission that fails loses the device, then gives its recorder back, though
             // the GPU may still run it.
@@ -123,14 +114,14 @@ impl Device {
             }
             let used = recorders.free.pop();
             let kept = recorders.free.len().min(KEPT);
-            (used, recorders.free.split_off(kept), recorders.queue_family)
+            (used, recorders.free.split_off(kept))
         };
         for recorder in over {
             // SAFETY: its submission ended, and it was taken out: nobody else has it.
             unsafe { self.raw.destroy_command_pool(recorder.pool, None) };
         }
         let Some(recorder) = used else {
-            return self.create_recorder(queue_family);
+            return self.create_recorder();
         };
         // SAFETY: as above.
         let reset = unsafe {
@@ -146,10 +137,10 @@ impl Device {
     }
 
     #[expect(unsafe_code, reason = "calls of Vulkan's")]
-    fn create_recorder(&self, queue_family: u32) -> Result<Recorder, Lost> {
+    fn create_recorder(&self) -> Result<Recorder, Lost> {
         let failed = |error| self.lost_by("making room for commands", error);
         let info = vk::CommandPoolCreateInfo::default()
-            .queue_family_index(queue_family)
+            .queue_family_index(self.queue_family)
             .flags(vk::CommandPoolCreateFlags::TRANSIENT);
         // SAFETY: the family is that of the device's queue.
         let pool = unsafe { self.raw.create_command_pool(&info, None) }.map_err(failed)?;
@@ -198,7 +189,7 @@ impl Device {
         let attachment = |image: Image, clear: Option<vk::ClearValue>| {
             vk::RenderingAttachmentInfo::default()
                 .image_view(image.view)
-                .image_layout(vk::ImageLayout::ATTACHMENT_OPTIMAL)
+                .image_layout(image.layout(Access::Drawn))
                 .load_op(if clear.is_some() {
                     vk::AttachmentLoadOp::CLEAR
                 } else {
@@ -232,7 +223,7 @@ impl Device {
                         Some(resolve) => color
                             .resolve_mode(vk::ResolveModeFlags::AVERAGE)
                             .resolve_image_view(resolve.view)
-                            .resolve_image_layout(vk::ImageLayout::ATTACHMENT_OPTIMAL),
+                            .resolve_image_layout(resolve.layout(Access::Drawn)),
                     }
                 },
             )
@@ -419,8 +410,22 @@ impl<'a> Commands<'a> {
     /// # Panics
     ///
     /// If a window took one of these images back meanwhile: nothing is submitted.
+    pub(crate) fn finish(self) -> Result<Number, Lost> {
+        self.ready()?.send()
+    }
+
+    /// Ends them, and waits to be alone in the queue: what follows can only send them. Until then nothing of
+    /// them was submitted, nor will be if this fails.
+    ///
+    /// # Errors
+    ///
+    /// As [`finish`](Self::finish).
+    ///
+    /// # Panics
+    ///
+    /// As [`finish`](Self::finish).
     #[expect(unsafe_code, reason = "a call of Vulkan's")]
-    pub(crate) fn finish(mut self) -> Result<Number, Lost> {
+    pub(super) fn ready(mut self) -> Result<Ready<'a>, Lost> {
         let (device, recorder) = (self.device, self.recorder);
         // At each submission: nothing says which is the last of a frame.
         let shown: Vec<_> = self.loans.iter().map(|loan| loan.image.shown()).collect();
@@ -433,8 +438,37 @@ impl<'a> Commands<'a> {
         for loan in &self.loans {
             loan.expect_held(&alone);
         }
-        let recording = self.recording.take().expect("submitted once, here");
-        device.send(alone, recording, recorder, Some(&self.loans))
+        Ok(Ready {
+            alone,
+            commands: self,
+        })
+    }
+}
+
+/// The commands of a submission, all recorded, by the thread that is alone in the queue.
+#[derive(Debug)]
+pub(super) struct Ready<'a> {
+    // First: the queue is free again before the recorder is given back.
+    alone: Alone<'a>,
+    commands: Commands<'a>,
+}
+
+impl Ready<'_> {
+    /// Submits them.
+    ///
+    /// # Errors
+    ///
+    /// [`Lost`] if the device is, or is by this.
+    pub(super) fn send(self) -> Result<Number, Lost> {
+        let Self {
+            alone,
+            mut commands,
+        } = self;
+        let recording = commands.recording.take().expect("submitted once, here");
+        let Commands {
+            device, recorder, ..
+        } = commands;
+        device.send(alone, recording, recorder, Some(&commands.loans))
     }
 }
 

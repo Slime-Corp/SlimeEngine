@@ -1,6 +1,7 @@
 //! Which of the journals of a directory is a level's.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use slime_world::World;
@@ -12,7 +13,7 @@ pub(crate) enum Whose {
     /// The level's of that whole path, as its first entry says.
     Level {
         level: String,
-        /// Whether it holds steps that the level's files do not ([`journal::unwritten`]).
+        /// Whether it holds steps that the level's files do not ([`journal::unwritten_at_its_end`]).
         unwritten: bool,
     },
     /// Of a level that this editor cannot tell: a journal of a later version, or a file that the
@@ -32,22 +33,28 @@ pub(crate) struct Found {
     pub(crate) others: Vec<(String, PathBuf)>,
 }
 
-/// Whose the journal `file` is, `world` holding the program's types. It is read up to a byte that is
-/// not UTF-8, which a crash of the system may leave past the first entry: the journal is still found,
-/// and opening it refuses it.
+/// Whose the journal `file` is, `world` holding the program's types. Its start and its end alone are
+/// read, however long it is: whether what is between them reads is looked at as it is opened.
 pub(super) fn whose(world: &World, file: &Path) -> Whose {
-    let Ok(bytes) = fs::read(file) else {
-        return Whose::Unreadable;
-    };
-    let text = journal::readable(&bytes);
-    match journal::level_of(world, text) {
+    ends_of(world, file).unwrap_or(Whose::Unreadable)
+}
+
+/// What the start and the end of the journal `file` say of it.
+fn ends_of(world: &World, file: &Path) -> io::Result<Whose> {
+    let mut file = fs::File::open(file)?;
+    let start = journal::first_entry(&mut file)?;
+    let start = journal::readable(&start);
+    Ok(match journal::level_of(world, start) {
         Ok(Some((_, level))) => Whose::Level {
             level,
-            unwritten: journal::unwritten(text),
+            unwritten: journal::unwritten_at_its_end(
+                &mut file,
+                start.starts_with(&journal::version_line()),
+            )?,
         },
         Ok(None) => Whose::Unknown,
         Err(_) => Whose::Unreadable,
-    }
+    })
 }
 
 /// What the person who opened the level `whole` is told of `journal`, another, which holds what the

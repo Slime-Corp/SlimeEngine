@@ -2,10 +2,11 @@
 //! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`): a display list, or a
 //! canvas, drawn over one of the engine's targets, with the engine's images.
 //!
-//! `uwui-render`'s renderers draw on a device of Vulkan's, of Direct3D 12's or of Metal's, where the
-//! engine's is wgpu's. Until the engine draws with its own Vulkan and Direct3D 12
-//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`, ADR-0406), it draws
-//! uwui here, from the parts that `uwui-render` opens to it (`uwui_render::parts`): the canvas
+//! `uwui-render`'s renderers draw on a device of Vulkan's, of Direct3D 12's or of Metal's. Where the
+//! engine draws by its own backend, `slime-gfx` lends its device to one of them ([`InterfacePainter`]).
+//! Where wgpu draws, which it does until the engine leaves it
+//! (`docs/adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md`, ADR-0406), uwui is drawn
+//! here, from the parts that `uwui-render` opens to it (`uwui_render::parts`): the canvas
 //! (`drawing/canvas.rs`), and the display lists through it (`drawing/lists.rs`), both on what the
 //! door lends (`drawing/gpu.rs`).
 
@@ -15,11 +16,16 @@ mod lists;
 
 use std::collections::HashMap;
 
-use slime_gfx::{GfxError, Gpu, GpuId, PassUse, RenderTarget, Texture, TextureFormat, WgpuLoan};
+use slime_gfx::{
+    EngineObjects, GfxError, Gpu, GpuBackend, GpuId, InterfacePainter, RenderTarget, TextureFormat,
+    WgpuLoan, wgpu,
+};
 use uwui::display::{DisplayList, ImageKey, Primitive};
 use uwui::text::Fonts;
 use uwui_render::UiStats;
 use uwui_render::canvas::{Canvas, CanvasStats};
+
+pub use slime_gfx::InterfaceImage;
 
 use gpu::DrawContext;
 use lists::UiRenderer;
@@ -34,9 +40,9 @@ const LABEL: &str = "interface";
 /// ([`InterfaceRenderer::draw`]), or a canvas that a program fills itself
 /// ([`InterfaceRenderer::draw_canvas`]), over a target of one format, with the engine's images,
 /// textures and targets that views drew ([`InterfaceImage`]), and keeps the atlas of the glyphs of
-/// its texts. It draws with wgpu, whose device it is lent through `slime-gfx`'s guarded door
-/// ([`Gpu::with_wgpu`]): each draw records into an encoder of its own, which the door submits, and
-/// pays the door's check of the device.
+/// its texts. Each draw is a submission of its own: by uwui's own renderer where the engine's own backend
+/// draws ([`InterfacePainter`]), and otherwise by wgpu, whose device it is lent through `slime-gfx`'s
+/// guarded door ([`Gpu::with_wgpu`]).
 ///
 /// Colors mix as the target holds them: as their sRGB values into one of 8 bits a channel, linearly
 /// into one of floats. A canvas or a list that draws a window clears the target first; another lies
@@ -47,37 +53,22 @@ const LABEL: &str = "interface";
 /// It holds GPU objects of the device it was made with: after a lost device, it is dropped before
 /// the device is replaced, and one made with the new device draws again, rasterizing its glyphs
 /// again. It is to be used with the same [`Fonts`] each time.
-pub struct InterfaceRenderer {
+pub struct InterfaceRenderer(Way);
+
+/// What draws, as the engine's device does.
+enum Way {
+    Own(InterfacePainter),
+    Wgpu(Box<ByWgpu>),
+}
+
+/// What draws uwui with wgpu.
+struct ByWgpu {
     renderer: UiRenderer,
     /// The device that made its wgpu objects, which carry no identity of their own: each draw checks
     /// that it draws with that device, where wgpu, each of whose instances numbers its objects from
     /// zero, would act on another device's objects of the same numbers
     /// (`docs/adr/0157-dialogs-the-cursor-held-and-the-gpus-identity.md`).
     made_with: GpuId,
-}
-
-/// An image of the engine that an interface draws: a texture, or a render target that a view drew,
-/// as an editor's viewport shows. Its colors are not multiplied by their alpha, and are filtered
-/// before they are: a transparent texel should hold its neighbours' colors, or the edge between them
-/// darkens. It names the engine's handles, each checked to be of the device that draws.
-#[derive(Clone, Copy, Debug)]
-pub enum InterfaceImage<'a> {
-    /// A texture: of one channel, `R8Unorm`, how much of each texel a shape covers, drawn in a
-    /// color; of colors, drawn as it is.
-    Texture(&'a Texture),
-    /// A render target, of one sample per pixel, that an earlier pass drew into. It cannot be the
-    /// target drawn into.
-    Target(&'a RenderTarget),
-}
-
-impl<'a> InterfaceImage<'a> {
-    /// What the pass that draws it declares: nothing for a texture, into which nothing draws.
-    fn declared(self) -> Option<PassUse<'a>> {
-        match self {
-            Self::Texture(_) => None,
-            Self::Target(target) => Some(PassUse::SampledTarget(target)),
-        }
-    }
 }
 
 impl InterfaceRenderer {
@@ -90,14 +81,21 @@ impl InterfaceRenderer {
     /// [`GfxError::OutOfMemory`] if the GPU cannot hold its objects, [`GfxError::Shader`] or
     /// [`GfxError::Pipeline`] if the driver refuses the canvas's shader or pipeline, and
     /// [`GfxError::DeviceLost`] once the device is lost.
+    ///
+    /// # Panics
+    ///
+    /// Where the engine's own backend draws, if uwui draws into no target of `format`.
     pub fn new(gpu: &Gpu, format: TextureFormat) -> Result<Self, GfxError> {
+        if gpu.backend() == GpuBackend::Own {
+            return Ok(Self(Way::Own(InterfacePainter::new(gpu, format)?)));
+        }
         let renderer = gpu.with_wgpu(LABEL, &[], &[], |loan| {
             UiRenderer::new(loan.device, loan.queue, WgpuLoan::texture_format(format))
         })??;
-        Ok(Self {
+        Ok(Self(Way::Wgpu(Box::new(ByWgpu {
             renderer,
             made_with: gpu.id(),
-        })
+        }))))
     }
 
     /// Draws `list` over what `target` holds, its texts with `fonts`, the fonts that laid them
@@ -114,8 +112,9 @@ impl InterfaceRenderer {
     ///
     /// If `target` does not have this renderer's format, or holds several
     /// samples per pixel; if `fonts` are not those that it drew with before, and number fewer
-    /// faces. If this renderer, `target` or an image belongs to another `Gpu` than `gpu` and its
-    /// clones.
+    /// faces. If an image is `target` itself, a window's, a cube, or a target of several samples per
+    /// pixel or of integers. If this renderer, `target` or an image belongs to another `Gpu` than `gpu`
+    /// and its clones.
     #[track_caller]
     pub fn draw<'i>(
         &mut self,
@@ -125,40 +124,23 @@ impl InterfaceRenderer {
         mut images: impl FnMut(ImageKey) -> Option<InterfaceImage<'i>>,
         target: &RenderTarget,
     ) -> Result<UiStats, GfxError> {
-        gpu.id().owns(self.made_with, "an interface renderer");
         // The list's images, each asked for once, before the pass, which declares them.
-        let mut given = HashMap::new();
+        let mut asked = HashMap::new();
         for item in list.items() {
             if let Primitive::Image(image) = &item.primitive {
-                given
+                asked
                     .entry(image.image)
                     .or_insert_with(|| images(image.image));
             }
         }
-        let uses: Vec<_> = given
-            .values()
-            .filter_map(|image| image.and_then(InterfaceImage::declared))
-            .collect();
-        gpu.with_wgpu(LABEL, &[target], &uses, |loan| {
-            let texture = loan.objects.target(target);
-            let objects = &loan.objects;
-            let view = |image| match image {
-                InterfaceImage::Texture(texture) => objects.texture_view(texture),
-                InterfaceImage::Target(target) => objects.target_view(target),
-            };
-            let mut context = DrawContext {
-                device: loan.device,
-                queue: loan.queue,
-                encoder: loan.encoder,
-            };
-            self.renderer.draw(
-                &mut context,
-                fonts,
-                list,
-                |key| given.get(&key).copied().flatten().map(view),
-                texture,
-            )
-        })?
+        let given = asked
+            .into_iter()
+            .filter_map(|(key, image)| Some((key, image?)));
+        let given = given.collect();
+        match &mut self.0 {
+            Way::Own(painter) => painter.draw(gpu, fonts, list, &given, target),
+            Way::Wgpu(bridge) => bridge.draw(gpu, (fonts, list), &given, target),
+        }
     }
 
     /// Draws `canvas` over what `target` holds, `images` the images that its quads name by their
@@ -173,8 +155,8 @@ impl InterfaceRenderer {
     ///
     /// If `target` does not have this renderer's format, or holds
     /// several samples per pixel; if an item drawn reads an image that is not below
-    /// `images.len()`. If this renderer, `target` or an image belongs to another `Gpu` than `gpu`
-    /// and its clones.
+    /// `images.len()`, or if [`draw`](Self::draw) refuses one of them. If this renderer, `target` or an
+    /// image belongs to another `Gpu` than `gpu` and its clones.
     #[track_caller]
     pub fn draw_canvas(
         &mut self,
@@ -183,21 +165,68 @@ impl InterfaceRenderer {
         images: &[InterfaceImage<'_>],
         target: &RenderTarget,
     ) -> Result<CanvasStats, GfxError> {
+        match &mut self.0 {
+            Way::Own(painter) => painter.draw_canvas(gpu, canvas, images, target),
+            Way::Wgpu(bridge) => bridge.draw_canvas(gpu, canvas, images, target),
+        }
+    }
+}
+
+/// The view of `image`, which the door lends.
+fn view<'a>(objects: &EngineObjects<'_>, image: InterfaceImage<'a>) -> &'a wgpu::TextureView {
+    match image {
+        InterfaceImage::Texture(texture) => objects.texture_view(texture),
+        InterfaceImage::Target(target) => objects.target_view(target),
+    }
+}
+
+impl ByWgpu {
+    /// [`InterfaceRenderer::draw`], once the images of the list were asked for.
+    #[track_caller]
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        (fonts, list): (&Fonts, &DisplayList),
+        images: &HashMap<ImageKey, InterfaceImage<'_>>,
+        target: &RenderTarget,
+    ) -> Result<UiStats, GfxError> {
         gpu.id().owns(self.made_with, "an interface renderer");
-        let uses: Vec<_> = images
-            .iter()
-            .filter_map(|&image| image.declared())
-            .collect();
+        let uses = images.values().filter_map(|image| image.declared());
+        let uses: Vec<_> = uses.collect();
         gpu.with_wgpu(LABEL, &[target], &uses, |loan| {
             let texture = loan.objects.target(target);
             let objects = &loan.objects;
-            let views: Vec<_> = images
-                .iter()
-                .map(|&image| match image {
-                    InterfaceImage::Texture(texture) => objects.texture_view(texture),
-                    InterfaceImage::Target(target) => objects.target_view(target),
-                })
-                .collect();
+            let mut context = DrawContext {
+                device: loan.device,
+                queue: loan.queue,
+                encoder: loan.encoder,
+            };
+            self.renderer.draw(
+                &mut context,
+                fonts,
+                list,
+                |key| images.get(&key).map(|&image| view(objects, image)),
+                texture,
+            )
+        })?
+    }
+
+    /// [`InterfaceRenderer::draw_canvas`].
+    #[track_caller]
+    fn draw_canvas(
+        &mut self,
+        gpu: &Gpu,
+        canvas: &Canvas,
+        images: &[InterfaceImage<'_>],
+        target: &RenderTarget,
+    ) -> Result<CanvasStats, GfxError> {
+        gpu.id().owns(self.made_with, "an interface renderer");
+        let uses = images.iter().filter_map(|image| image.declared());
+        let uses: Vec<_> = uses.collect();
+        gpu.with_wgpu(LABEL, &[target], &uses, |loan| {
+            let texture = loan.objects.target(target);
+            let views = images.iter().map(|&image| view(&loan.objects, image));
+            let views: Vec<_> = views.collect();
             let mut context = DrawContext {
                 device: loan.device,
                 queue: loan.queue,
@@ -356,7 +385,7 @@ mod tests {
     /// whose scopes would panic on it, never sees.
     #[test]
     fn a_broken_shader_of_the_canvas_stays_out_of_the_door() {
-        let gpu = gpu();
+        let gpu = Gpu::new_by(GpuBackend::Wgpu).expect("a GPU adapter must be available");
         let refused = gpu
             .with_wgpu("checked", &[], &[], |loan| {
                 let mut canvas =

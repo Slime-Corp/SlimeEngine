@@ -180,8 +180,10 @@ pub(crate) struct Options {
 /// one program at a time holds it ([`slime_files::HeldFile`]), and a journal of another level's file
 /// is refused. When the journal holds steps that the level's file does not, which a crash or a quit
 /// without writing leaves, the editor recovers them as it opens the level
-/// ([`Editor::recover`](crate::Editor::recover)), with its history, and goes on with the same
-/// journal; `--discard` starts from the file instead, the journal set aside beside it, as
+/// ([`Editor::resume`](crate::Editor::resume)), with its history, and goes on with the same
+/// journal. One that a crash of the system cut gives every whole step; it is kept as it was beside,
+/// as `<journal>.cut`, or `.cut.2` and on ([`slime_files::copy_aside`]), and the editor says so.
+/// `--discard` starts from the file instead, the journal set aside beside it, as
 /// `<journal>.discarded`, or `.discarded.2` and on ([`slime_files::set_aside`]). A journal that
 /// cannot be read or played again stops the start, kept as it was, with a message that names
 /// `--discard`, and one that cannot be written stops the program. `--discard` also gives up a save of

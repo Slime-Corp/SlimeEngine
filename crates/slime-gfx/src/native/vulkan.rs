@@ -14,6 +14,8 @@ mod device;
 mod fault;
 mod images;
 mod instance;
+#[cfg(feature = "uwui")]
+mod interface;
 mod memory;
 mod pipeline;
 mod readback;
@@ -36,6 +38,8 @@ use crate::render_target::{MULTISAMPLE_COUNT, TextureFormat};
 pub(crate) use commands::{Color, Commands, Drawn, Pass};
 pub(crate) use descriptors::{Group, GroupLayout, Resource};
 pub(crate) use device::{Device, Opened, Opening};
+#[cfg(feature = "uwui")]
+pub(crate) use interface::{Painter, Picture, target_format};
 pub(crate) use memory::Staging;
 pub(crate) use pipeline::{Pipeline, Shader};
 pub(crate) use readback::Reading;
@@ -117,6 +121,8 @@ pub(crate) enum Object {
     Group(descriptors::Place),
     Pipeline(vk::Pipeline, vk::PipelineLayout),
     Queries(vk::QueryPool),
+    #[cfg(feature = "uwui")]
+    Interface(interface::Renderer),
 }
 
 /// The memory that the driver keeps for an object that has none of its own, by a rough guess, in bytes.

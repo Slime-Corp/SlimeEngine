@@ -10,14 +10,20 @@ has come. A *descriptor* tells a shader where a resource is. *WARP* and *lavapip
 ## Vulkan, beside wgpu
 
 - **Two ways live side by side,** until Vulkan takes wgpu's place on Linux at N10: a `Gpu` is wgpu's or the engine's own for as long as it lives, and so is each object that it creates, a `Backed`. The checks of misuse are shared, before either. The environment variable `SLIME_GPU_BACKEND`, at `own`, has `Gpu::new`
-  open the engine's own, and what it does not do yet, uwui, panics. [Its windows and its losses](gpu-windows.md) have a page. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
-- **Each suite runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`, and in `windowed` by both, with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does, and says why. On lavapipe the whole renderer draws the examples' yard alike to the bit: `examples/tests/world.rs`.
+  open the engine's own, where [the door](gpu-layer.md) alone panics. [Its windows and its losses](gpu-windows.md) have a page. Refused: a choice when the crate is compiled, which could not set the two images side by side; a second crate, with the public API written twice.
+- **Each suite that draws runs by both:** by wgpu in `scripts/check.sh headless`, by the engine's own in `vulkan`, but for the examples' images written to a file and the benchmarks; what needs a window in `windowed` and `windowed-vulkan`; with the same references and tolerances. A test names its way, by `Gpu::new_by`, only to compare the two or for what one alone does. On lavapipe all is alike to the bit: the examples' yard (`examples/tests/world.rs`), uwui (`crates/slime-app/tests/interface_by_both.rs`), each game's window (`crates/slime-mcp/tests/by_both.rs`).
 - **All that the engine needs of a card is asked as the device opens,** or `GfxError::Lacks` names what is missing: Vulkan 1.3, `VK_EXT_robustness2` with `robustBufferAccess2` and `robustImageAccess2`, always on, and 32-bit depths read through a filter, as shadows are.
 - **`SLIME_GPU_VALIDATION=1` turns on Khronos's validation layers,** with synchronization and `syncval_shader_accesses_heuristic`, without which some missing barriers go unseen. At their first message the program panics, and the test fails; `scripts/check.sh` sets it for all. `a_barrier_left_out_is_seen` makes such a fault on purpose.
 - **Each call that may fail, once the instance is open, is made to fail in turn,** on the test's own thread, by `crates/slime-gfx/src/native/vulkan/tests/failures.rs`: once for lack of memory, once with the device lost, then for lack of memory from that call on. An error is told, or the work is right; nothing hangs, leaks or is destroyed in use. Programs carry nothing of it: the tests take the
   place of the driver's functions as Vulkan finds them, by name. A call that they do not know ends them with its name: it is added to their list. On lavapipe alone, since a graphics card might hang.
 - **A driver's fault that wgpu avoids is copied with its origin,** beside the code that avoids it, with a test where one can show it: `crates/slime-gfx/src/native/vulkan/adapter.rs` holds those of the limits.
 - **Every object and each group of commands has its name in captures.**
+
+## uwui, on the engine's Vulkan
+
+- **uwui draws with its own renderer, on the device that the engine lends:** `slime_gfx::InterfacePainter`, which [the bridge](engine-host.md#drawing) takes where the engine's own backend draws. wgpu's half leaves with wgpu.
+- **The engine keeps what uwui asks of a host,** in the rustdoc of `uwui_render::vulkan`, since one missed is undefined behaviour, each with a test in `crates/slime-gfx/src/native/vulkan/tests/interface.rs` or held by the types: its draws are submitted in the order recorded, each by the call that records it; a frame never submitted is told to it, after a panic too;
+  its renderer is destroyed only once the GPU has finished its frames. uwui numbers its frames as it records, the engine as it submits: the painter counts by itself.
 
 ## Not built yet
 
@@ -30,7 +36,6 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **The barriers come from what each pass declares,** which [holds already](gpu-resources.md#drawing-and-reading-back). A new access, as a buffer that the GPU writes, is a new entry of `PassUse`.
 - **What this lets in at Stage 9a without a new boundary:** compute, indirect draws, mesh shaders, several images drawn at once. **What it does not:** tables of all materials, memory that images share, and
   passes recorded on several threads each change a type, there.
-- **`slime-gfx` checks by itself each misuse that would reach the driver,** which [holds already](gpu-resources.md#what-fails-and-how).
 
 ### Vulkan, Direct3D 12, shaders
 
@@ -41,16 +46,9 @@ Framed on 2026-12-30, [on trials](../../plan/n.md#what-the-framing-tried).
 - **Shaders are compiled ahead,** which [holds since wgpu draws](shaders.md): that page gives the registers and the sets that their code fixes. Their package does not depend on WGSL: another language may come at Stage 9b.
 - **On Windows, Vulkan is no longer offered (owner, 2026-12-31)** to compare drivers: one backend for each system is one to test.
 
-### Order, lifetimes, memory
-
-[On a page of their own](gpu-order.md): one lock orders the submissions, a dropped object waits for what may use it, and the engine shares the memory itself.
-
 ### uwui
 
-- **uwui draws with its own Vulkan and Direct3D 12 renderers,** on the device that the engine lends. wgpu's bridge, `crates/slime-app/src/drawing`, leaves with wgpu, never rewritten.
-- **The engine keeps what uwui asks of a host,** in the rustdoc of `uwui-render`'s modules `vulkan` and `d3d12`, each point with a test, since one missed is undefined behaviour: its draws are submitted in the order in which they were recorded; a
-  frame never submitted is told to it, after a panic too; its renderer is dropped only once the GPU has finished its frames; after a draw in Direct3D 12, the engine binds its heap and its tables again. uwui numbers its frames as it
-  records, the engine as it submits: it has a count of its own.
+- **By Direct3D 12 as by Vulkan,** with what `uwui_render::d3d12` asks besides: after a draw, the engine binds its heap and its tables again.
 
 ### What judges them
 

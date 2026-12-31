@@ -14,6 +14,8 @@ mod float16;
 mod gpu;
 mod image;
 mod index_buffer;
+#[cfg(feature = "uwui")]
+mod interface;
 mod native;
 mod pass;
 mod pass_use;
@@ -48,6 +50,8 @@ pub use float16::f32_to_f16;
 pub use gpu::{Gpu, GpuId, LossKind, MEMORY_BUDGET_ENV_VAR};
 pub use image::{FloatImage, Image};
 pub use index_buffer::IndexBuffer;
+#[cfg(feature = "uwui")]
+pub use interface::{InterfaceImage, InterfacePainter};
 pub use pass::{ColorTarget, Commands, DepthPassDescriptor, RenderPass, RenderPassDescriptor};
 pub use pass_use::PassUse;
 pub use pipeline::{
@@ -106,6 +110,8 @@ mod threads {
         send_and_sync::<Image>();
         send_and_sync::<FloatImage>();
         send_and_sync::<GfxError>();
+        #[cfg(feature = "uwui")]
+        send_and_sync::<InterfacePainter>();
         // A timer reads its times back through a cell: it moves between threads, but one thread
         // uses it at a time.
         send::<GpuTimer>();

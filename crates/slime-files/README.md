@@ -20,7 +20,8 @@ directories
 - `HeldFile`: a file that one program at a time holds, a game's save or an editor's journal,
   through the lock of a file beside it; `HoldError` says why one cannot be held.
 - `remove`: a file removed, its directory synced where the system allows it.
-- `set_aside`: a file that does not read, moved under a name of its own, never written over.
+- `set_aside`: a file that does not read, moved under a name of its own, never written over;
+  `copy_aside`: a copy of one that is about to be written over, kept so.
 - `data_directory` and `state_directory`: the user's directories, as Windows and the XDG base
   directories give them.
 

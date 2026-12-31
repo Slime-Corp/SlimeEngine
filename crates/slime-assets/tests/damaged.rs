@@ -6,44 +6,22 @@
 
 #[path = "common/damage.rs"]
 mod damage;
+#[path = "common/fuzzed.rs"]
+mod fuzzed;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use damage::damage;
+use damage::try_reader;
+use fuzzed::a_texture as texture;
 use slime_assets::{
-    AssetId, AssetKind, CookedAssets, CookedError, CookedMaterial, CookedMesh, CookedScene,
-    CookedTexture, Extra, LightKind, LoadError, MANIFEST_FILE, Manifest, ManifestEntry,
-    MaterialTexture, SceneLight, SceneNode, TextureEncoding, TextureFilter, TextureSampler,
-    TextureWrap,
+    AssetId, AssetKind, CookedAssets, CookedError, CookedTexture, LoadError, MANIFEST_FILE,
+    Manifest, ManifestEntry, TextureEncoding,
 };
-
-/// A texture of `encoding`, `width` × `height`, every level down to one texel filled with its
-/// index.
-fn texture(encoding: TextureEncoding, width: u32, height: u32) -> CookedTexture {
-    let count = (u32::BITS - width.max(height).leading_zeros()) as usize;
-    let levels = (0..count)
-        .map(|index| {
-            let (w, h) = ((width >> index).max(1), (height >> index).max(1));
-            vec![index as u8 + 1; encoding.level_size(w, h)]
-        })
-        .collect();
-    CookedTexture {
-        width,
-        height,
-        encoding,
-        levels,
-    }
-}
 
 #[test]
 fn a_damaged_texture_is_refused_or_read_never_a_panic() {
-    for file in [
-        texture(TextureEncoding::Rgba8Srgb, 5, 3).to_ktx2(),
-        texture(TextureEncoding::Bc7, 8, 4).to_ktx2(),
-    ] {
-        damage(&file, CookedTexture::from_ktx2);
-    }
+    try_reader("texture", &fuzzed::textures(), fuzzed::texture);
 }
 
 /// A KTX2 file of a texture of 4 × 4 texels that announces `levels` levels, each of the same `size`
@@ -83,77 +61,10 @@ fn a_texture_that_announces_more_levels_than_its_file_holds_is_refused_before_th
 }
 
 #[test]
-fn a_damaged_mesh_material_scene_or_manifest_is_refused_or_read_never_a_panic() {
-    let mesh = CookedMesh {
-        name: "square".to_owned(),
-        material: AssetId::from_u128(2),
-        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-        normals: vec![[0.0, 0.0, 1.0]; 3],
-        uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
-        tangents: vec![[1.0, 0.0, 0.0, 1.0]; 3],
-        indices: vec![0, 1, 2],
-        bounds: [[0.0; 3], [1.0, 1.0, 0.0]],
-    };
-    damage(&mesh.to_bytes(), CookedMesh::from_bytes);
-
-    let sampler = TextureSampler {
-        mag_filter: TextureFilter::Linear,
-        min_filter: TextureFilter::Nearest,
-        wrap_u: TextureWrap::Repeat,
-        wrap_v: TextureWrap::ClampToEdge,
-    };
-    let material = CookedMaterial {
-        name: "bark".to_owned(),
-        base_color_texture: Some(MaterialTexture {
-            texture: AssetId::from_u128(3),
-            sampler,
-        }),
-        alpha_cutoff: Some(0.5),
-        ..CookedMaterial::default()
-    };
-    damage(&material.to_bytes(), CookedMaterial::from_bytes);
-
-    let node = |name: &str, parent| SceneNode {
-        name: name.to_owned(),
-        parent,
-        transform: std::array::from_fn(|index| f32::from(u8::from(index % 5 == 0))),
-        meshes: vec![AssetId::from_u128(1)],
-        light: Some(SceneLight {
-            kind: LightKind::Spot {
-                inner_cone_angle: 0.2,
-                outer_cone_angle: 0.4,
-            },
-            color: [1.0, 0.5, 0.25],
-            intensity: 100.0,
-            range: Some(5.0),
-        }),
-        extras: vec![
-            ("door".to_owned(), Extra::Bool(true)),
-            ("height".to_owned(), Extra::Number(2.5)),
-            ("key".to_owned(), Extra::Text("brass".to_owned())),
-        ],
-        components: vec![1, 2, 3],
-    };
-    let scene = CookedScene {
-        name: "ruin".to_owned(),
-        nodes: vec![node("walls", None), node("door", Some(0))],
-    };
-    damage(&scene.to_bytes(), CookedScene::from_bytes);
-
-    let mut manifest = Manifest::new();
-    for (id, kind) in [(1, AssetKind::MESH), (2, AssetKind::named("a_game::sound"))] {
-        manifest.insert(
-            AssetId::from_u128(id),
-            ManifestEntry {
-                kind,
-                file: format!("{id}.mesh"),
-                size: 160,
-                needs: vec![AssetId::from_u128(id + 1)],
-                source: "ruin.gltf".to_owned(),
-            },
-        );
-    }
-    damage(&manifest.to_bytes(), Manifest::from_bytes);
+fn a_damaged_mesh_material_or_manifest_is_refused_or_read_never_a_panic() {
+    try_reader("mesh", &fuzzed::meshes(), fuzzed::mesh);
+    try_reader("material", &fuzzed::materials(), fuzzed::material);
+    try_reader("manifest", &fuzzed::manifests(), fuzzed::manifest);
 }
 
 /// A new, empty directory named `name`.

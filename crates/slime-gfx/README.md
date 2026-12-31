@@ -39,7 +39,7 @@ them back, and draws into a window:
 
 - It does all this by the engine's own Vulkan too, when the environment variable `SLIME_GPU_BACKEND` is `own`
   ([the rules](../../docs/rules/engine/gpu-backends.md#vulkan-beside-wgpu)), into
-  [windows](../../docs/rules/engine/gpu-windows.md) and after a loss as well: all but the door, by which uwui draws.
+  [windows](../../docs/rules/engine/gpu-windows.md) and after a loss as well: all but the door to wgpu.
 
 Not there yet: array textures.
 
@@ -192,8 +192,8 @@ fn main() -> Result<(), GfxError> {
 - `Gpu::with_wgpu(label, targets, uses, |loan| …)`, behind the `wgpu` feature, is the guarded door
   (ADR-0244):
   on a device not lost, it runs the closure on the calling thread, inside error scopes of memory,
-  validation and internal errors, and lends it a `WgpuLoan`: the wgpu device, its queue, the
-  adapter's downlevel capabilities, an encoder, and `EngineObjects`, the wgpu objects behind the
+  validation and internal errors, and lends it a `WgpuLoan`: the wgpu device, its queue,
+  an encoder, and `EngineObjects`, the wgpu objects behind the
   engine's targets and textures, each checked to be of the device, and the targets among those that
   the call declares, to draw into or to sample. It then submits the encoder
   under the engine's lock, marks drawn the targets lent to be drawn into, and asks whether the
@@ -241,9 +241,11 @@ slime-gfx --features wgpu`. `slime-app`'s windowed lifecycle test takes a clone 
 the door, to make it invalid without telling the engine, as wgpu does before it reports a driver
 reset.
 
-A second feature, `gles`, builds wgpu's GL backend, for `slime-app`'s tests of the interface's canvas
-at WebGL2's limits alone: `scripts/check.sh gles` turns it on, and nothing else
-(`docs/adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md`).
+## The `uwui` feature
+
+`InterfacePainter` draws uwui's interfaces by uwui's own Vulkan renderer, on the device of the engine's
+own backend ([the rules](../../docs/rules/engine/gpu-backends.md#uwui-on-the-engines-vulkan)). It is for
+`slime-app`'s bridge, which turns the feature on: what draws no interface does not build uwui.
 
 ## Must not
 

@@ -93,7 +93,7 @@ the level inside [the editor's program](editor-program.md).
   If it holds neither, another program wrote it: the opening stops, names it, and changes nothing.
   ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))
 - **`--discard`, given as the editor starts, gives that save up,** with
-  [the steps not saved](editor-journal.md#recovering): the files take back what they held, but the one that another
+  [the steps not saved](editor-recovery.md): the files take back what they held, but the one that another
   program wrote. An entity that moved between them may be in both, or in none: the editor says so, and keeps the
   record as `zone.scene.writing.discarded`.
   ([ADR-0383](../../adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md))

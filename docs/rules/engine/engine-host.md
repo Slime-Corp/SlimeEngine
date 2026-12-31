@@ -70,7 +70,7 @@ window of `slime-platform`. What uwui asks of any host is in [the host's API](ht
 ## Drawing
 
 - **Every interface is drawn through one bridge,** `slime_app::InterfaceRenderer`: a game's, the dev overlay's, the editor's, the
-  benchmarks' too. No program opens [the door to wgpu](gpu-layer.md) itself.
+  benchmarks' too. It draws by uwui's own renderer [on the engine's Vulkan](gpu-backends.md#uwui-on-the-engines-vulkan), or by wgpu through [the door](gpu-layer.md), which no program opens itself.
   ([ADR-0244](../../adr/0244-the-engine-lends-its-device-through-a-guarded-door.md))
 - **`slime-app` itself draws the person's roots,** what [asks about an agent](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/agent-rights.md) and names those attached:
   over the image once the captures have read it, so that no agent sees them, and in every build, `development` or not.

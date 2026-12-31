@@ -535,7 +535,7 @@ mod tests {
         builder.environment(&gpu, sky(3.0), None).expect("made");
         assert_eq!(held(&builder), [1.0, 3.0]);
         builder.release();
-        assert_eq!(held(&builder), []);
+        assert!(held(&builder).is_empty());
     }
 
     /// A light of an entity that an editor hid is left out as `Hidden` leaves it out

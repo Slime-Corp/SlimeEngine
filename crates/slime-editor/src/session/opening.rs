@@ -11,9 +11,10 @@ use slime_files::HeldFile;
 use slime_world::{PersistentId, SceneLibrary, World};
 
 use super::journals::{journal_in, left, whose};
-use crate::editor::Editor;
+use crate::editor::{Editor, JournalCut};
 use crate::error::EditError;
 use crate::eyes::Eyes;
+use crate::journal::{BroughtBack, Whole};
 use crate::program::{Options, Program};
 use crate::shared::Shared;
 use crate::{journal, level};
@@ -268,10 +269,29 @@ impl Opener {
         shared.borrow_mut().level.assets = Some(assets.clone());
         let scenes = SceneLibrary::of(assets);
         let kept = self.kept(world, &journal, &whole, discard)?;
-        let editor = match kept.filter(|text| journal::unwritten(text)) {
-            Some(text) => self.recover(world, scenes, level, (&journal, &text), held)?,
-            None => {
+        let read = match &kept {
+            Some(bytes) => read(world, (&journal, &whole), bytes)?,
+            None => Read::Anew(Vec::new()),
+        };
+        let editor = match read {
+            Read::GoOn(read) => {
+                let kept = (kept.as_deref().unwrap_or_default(), read);
+                let editor = self.recover(world, scenes, level, kept, held)?;
+                if let Some(JournalCut {
+                    line,
+                    kept: Some(kept),
+                }) = editor.cut()
+                {
+                    warn(shared, cut(*line, kept));
+                }
+                editor
+            }
+            Read::Anew(asides) => {
                 let mut editor = Editor::open(world, scenes, level, self.program.key)?;
+                // Once the level is open, so that one that does not open leaves no copy at each start.
+                for aside in asides {
+                    aside.keep(shared, &journal)?;
+                }
                 editor.keep_journal(world, held)?;
                 editor
             }
@@ -284,20 +304,19 @@ impl Opener {
         Ok((editor, journal))
     }
 
-    /// The text of the journal `journal` of the level whose whole path is `whole`, set aside first
+    /// What the journal `journal` of the level whose whole path is `whole` holds, set aside first
     /// with `discard`; none when there is none.
     ///
     /// # Errors
     ///
-    /// For a journal that cannot be read or set aside, one of a later version, of another level, or
-    /// that is not text.
+    /// For a journal that cannot be read or set aside, one of a later version, or of another level.
     fn kept(
         &self,
         world: &World,
         journal: &Path,
         whole: &Path,
         discard: bool,
-    ) -> Result<Option<String>, AppError> {
+    ) -> Result<Option<Vec<u8>>, AppError> {
         let shown = journal.display();
         if discard && fs::symlink_metadata(journal).is_ok() {
             let aside = slime_files::set_aside(journal, "discarded")
@@ -341,29 +360,23 @@ impl Opener {
             }
             Ok(_) => {}
         }
-        let text = String::from_utf8(bytes).map_err(|_| {
-            format!(
-                "the journal {shown} is not text, which a crash may leave; {}",
-                discard_it(journal)
-            )
-        })?;
-        Ok(Some(text))
+        Ok(Some(bytes))
     }
 
-    /// The editor of the level `level`, recovered into `world` from its journal, `held`, whose file
-    /// and whose text are given, which holds steps that the level's file does not.
+    /// The editor of the level `level`, recovered into `world` from its journal, `held`, which holds
+    /// `bytes`, of which `read` was read, steps that the level's file does not hold among them.
     fn recover(
         &self,
         world: &mut World,
         scenes: SceneLibrary,
         level: &Path,
-        (journal, text): (&Path, &str),
+        (bytes, read): (&[u8], Whole<'_>),
         held: HeldFile,
     ) -> Result<Editor, AppError> {
+        let journal = &held.path().to_owned();
         let shown = journal.display();
-        let editor = Editor::recover(world, scenes, level, self.program.key, text, Some(held))
-            // A journal of another level is refused above: a journal that cannot be read here is
-            // one that a crash tore.
+        let editor = Editor::go_on(world, scenes, level, self.program.key, held, (bytes, read))
+            // A journal of another level, or one that cannot be read, is refused above.
             .map_err(|error| match error {
                 EditError::Replay { .. } | EditError::Changed(_) | EditError::Journal(_) => {
                     format!(
@@ -391,6 +404,133 @@ impl Opener {
         );
         Ok(editor)
     }
+}
+
+/// What is made of a journal, as its level opens.
+enum Read<'t> {
+    /// It holds steps that the level's files do not, with which the editor goes on.
+    GoOn(Whole<'t>),
+    /// It starts anew from the level's files, once this is kept of it.
+    Anew(Vec<Aside>),
+}
+
+/// What the person is told of a file kept, given where it is.
+type Told = Box<dyn Fn(&Path) -> String>;
+
+/// What is kept of a journal, beside it, before it starts anew.
+struct Aside {
+    /// What its name says, after the journal's.
+    why: String,
+    bytes: Vec<u8>,
+    /// What the person is told, with the file that keeps it; nothing where it is only a precaution.
+    told: Option<Told>,
+}
+
+impl Aside {
+    fn keep(self, shared: &Shared, journal: &Path) -> Result<(), AppError> {
+        let kept = slime_files::copy_aside(journal, &self.why, &self.bytes)
+            .map_err(|error| format!("{} cannot be kept aside: {error}", journal.display()))?;
+        match self.told {
+            Some(told) => warn(shared, told(&kept)),
+            None => tracing::info!(kept = %kept.display(), "the journal is kept as it was"),
+        }
+        Ok(())
+    }
+}
+
+/// What is made of the journal `journal`, which holds `bytes`, of the level `level`. When all its steps
+/// were saved, it starts anew; so it does, its steps kept, when the files hold what they did before
+/// its last save: it does not play on them, and nothing says whether that was wanted.
+///
+/// # Errors
+///
+/// For a journal that cannot be read and may hold steps never saved.
+fn read<'t>(
+    world: &World,
+    (journal, level): (&Path, &Path),
+    bytes: &'t [u8],
+) -> Result<Read<'t>, AppError> {
+    let mut asides = Vec::new();
+    let damaged = |line| Aside {
+        why: "cut".to_owned(),
+        bytes: bytes.to_owned(),
+        told: Some(Box::new(move |kept| cut(line, kept))),
+    };
+    let read = match journal::whole(world, bytes) {
+        Ok(read) => read,
+        Err(error) => {
+            let text = journal::readable(bytes);
+            if text.len() < bytes.len() || journal::unwritten(text) {
+                return Err(format!(
+                    "the journal {} cannot be read: {error}; {}",
+                    journal.display(),
+                    discard_it(journal)
+                )
+                .into());
+            }
+            return Ok(Read::Anew(vec![damaged(1)]));
+        }
+    };
+    let directory = level::directory_of(level);
+    let brought_back = journal::brought_back(&read, |path| {
+        let file = level::within(directory, path).then(|| directory.join(path))?;
+        let bytes = slime_files::read(&file, level::MAX_FILE).ok()?;
+        Some(slime_cook::ids::fingerprint(&bytes))
+    });
+    // Of files that hold what several saves left, the one that the steps changed may be as it was left:
+    // they are played, or refused.
+    if read.unwritten() && !matches!(brought_back, Some(BroughtBack::Steps(_))) {
+        return Ok(Read::GoOn(read));
+    }
+    if let Some(line) = read.cut {
+        asides.push(damaged(line));
+    } else if read.version < Editor::JOURNAL_VERSION && read.entries.len() > 1 {
+        asides.push(Aside {
+            why: format!("version-{}", read.version),
+            bytes: bytes.to_owned(),
+            told: None,
+        });
+    }
+    if let Some(brought_back) = brought_back {
+        let (bytes, how) = match brought_back {
+            BroughtBack::Steps(journal) => (
+                journal.into_bytes(),
+                "open the level with it, by --journal, to bring them back",
+            ),
+            BroughtBack::Apart => (
+                bytes.to_owned(),
+                "the files no longer fit together for it to be played",
+            ),
+        };
+        asides.push(Aside {
+            why: "unsaved".to_owned(),
+            bytes,
+            told: Some(Box::new(move |kept| {
+                format!(
+                    "This level's files hold what they did before the editor last saved them, as a \
+                     crash of the system or another program may bring back. {} keeps the steps that \
+                     they lack: {how}",
+                    kept.display()
+                )
+            })),
+        });
+    }
+    Ok(Read::Anew(asides))
+}
+
+/// Tells the person `text`, until they close it, and the log, for who runs the editor without a window.
+fn warn(shared: &Shared, text: String) {
+    tracing::warn!("{text}");
+    shared.tell(true, text);
+}
+
+/// What the person is told of a journal that could not be read from its line `line` on, kept as `kept`.
+fn cut(line: usize, kept: &Path) -> String {
+    format!(
+        "This level's journal is damaged, as a crash of the system may leave it: every step before \
+         its line {line} is kept, and what follows could not be read. {} keeps the journal as it was",
+        kept.display()
+    )
 }
 
 /// What the user is told to do about the journal `journal` to open its level without it.

@@ -7734,3 +7734,68 @@ What it says:
 - **A car's four rays fit in its sub-step's budget:** 13 µs alone and 7 among thirty others on a Ryzen 7 5800X, some 7.8 and 4.2 here, by the 1.66 between the two that [M7.5a2](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d) takes. They are 12 and 22 % of it. At 960 times a second, 0.9 ms of each second. To look at the world is apart, once a step.
 - **A step costs at most 2 % more than it did,** and 5 % less on eight threads where every body changes place at each step.
 - Not measured: another processor, rays asked from several threads at once.
+
+## N9, CI's jobs with uwui on the engine's own Vulkan
+
+CI's jobs on 2026-12-31, on N9's pull request (`16e4e0b9`), beside `main` just before (`5d1bc526`):
+
+| Job | `main` | Pull request |
+|---|---|---|
+| `check (headless)` | 21 min 11 s | 23 min 14 s |
+| `check (windowed)` | 14 min 9 s | 15 min 36 s |
+| `check (windowed-vulkan)` | none | 13 min 2 s |
+| `check (game)` | 14 min 1 s | 13 min 26 s |
+| `check (game-vulkan)` | none | 15 min 6 s |
+| `check (vulkan)` | 9 min 1 s | 12 min 8 s |
+| `check (lint)` | 8 min 58 s | 9 min 16 s |
+| `check (gles)` | 4 min 55 s | none |
+| `check (miri)` | 2 min 27 s | 2 min 33 s |
+| `windows-release` | 10 min 59 s | 19 min 13 s |
+| `windows (tests)` | 25 min 33 s | 23 min 1 s |
+| `windows (game)` | 6 min 53 s | 8 min 10 s |
+| `windows (render)` | 5 min 42 s | 6 min 17 s |
+
+Two pass the limit of 20, as they did on `main`. Of the 23 minutes of `check (headless)`, six and a half build the workspace, eight and a half are its tests, of which those of `slime-physics` take some three and a half, and those of `slime-gfx` half a minute.
+The renderer's own time by each backend waits for a cool machine (`docs/debt.md`).
+
+## M6c.Q4b, the journal forced to the disk
+
+On a Ryzen 7 7800X3D, 2026-12-31, a release build, btrfs on two NVMe disks, the machine busy with other work (a load of 20 on its 16 threads): the worst figures are partly that work's.
+`cargo test --release -p slime-editor --test files what_a_journal_costs -- --ignored --nocapture`, `TMPDIR` on each disk, before (`b37a1062`) and after. A step renames an entity of a small level; 2,000 of each.
+
+| A step, on the editor's thread | Usual, before | Usual, after | 99th percentile, before | 99th percentile, after |
+|---|---|---|---|---|
+| First disk, one each millisecond | 20 µs | 21 µs | 44 µs | 123 µs |
+| First disk, one each 8 ms | 60 µs | 76 µs | 215 µs | 736 µs |
+| Second disk, one each millisecond | 37 µs | 34 µs | 130 µs | 238 µs |
+| Second disk, one each 8 ms | 49 µs | 65 µs | 149 µs | 186 µs |
+
+An entry alone, written by a throwaway script that forces it on the thread that writes it, or on another:
+
+| | Usual | 99th percentile | Worst |
+|---|---|---|---|
+| Not forced, first disk | 0.011 ms | 0.021 ms | |
+| Forced on the same thread, first disk | 0.60 ms | 2.9 ms, 47 with one each millisecond | 226 ms |
+| Forced on the same thread, second disk | 2.7 to 2.9 ms | 6 to 7.5 ms | |
+| Forced by another: what the writer waits, first disk | 0.014 ms | 0.038 ms | 1.1 ms |
+| Forced by another: until it is on the disk, first disk | 0.60 ms | 4.7 ms | 9.0 ms |
+| Forced by another: until it is on the disk, second disk | 2.7 ms | 5.8 ms | 14 ms |
+
+A level opened from its journal, on the first disk: many steps, saved or not, then one that is not.
+
+| Steps | Saved | Journal, after | Opened, before | Opened, after | Opened again, before | Opened again, after |
+|---|---|---|---|---|---|---|
+| 1,000 | no | 174 KiB | 7.7 ms | 9.1 ms | 7.5 ms | 8.9 ms |
+| 1,000 | yes | 175 KiB | 8.3 ms | 8.7 ms | 8.7 ms | 8.5 ms |
+| 10,000 | no | 1.7 MiB | 91 ms | 98 ms | 85 ms | 88 ms |
+| 10,000 | yes | 1.7 MiB | 79 ms | 15 ms | 87 ms | 0.9 ms |
+| 100,000 | no | 17 MiB | 1.02 s | 0.94 s | 1.02 s | 1.10 s |
+| 100,000 | yes | 17 MiB | 0.95 s | 0.21 s | 1.10 s | 0.009 s |
+
+What it says:
+
+- **To force each entry costs the editor's thread at most some 16 µs more at the usual step,** under half a percent of a frame at 240 Hz; on that thread itself, it would miss frames whenever the disk is busy.
+- **An entry is on the disk within 6 ms, 99 times in 100:** what a crash of the machine may cost.
+- **The seals make the journal 15 % longer.**
+- **256 KiB of entries kept before a save** are some 1,500 steps of this kind, played again in some 13 ms.
+- Not measured: a quiet machine, a hard disk, Windows.

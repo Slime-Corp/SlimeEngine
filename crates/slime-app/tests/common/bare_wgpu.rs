@@ -1,5 +1,5 @@
 //! A bare wgpu device for the tests of the interfaces' drawing (`src/drawing`): not the engine's,
-//! whose limits are its own, but one of WebGL2's limits too, or of wgpu's GL backend. wgpu's requests
+//! whose limits are its own. wgpu's requests
 //! are answered at once, and read with a waker that does nothing. It handles the loss, as the door
 //! does (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`): once the device is
 //! lost, the errors that wgpu raises for the objects made after the loss, which are invalid, are
@@ -24,22 +24,11 @@ pub struct Bare {
     lost: Arc<AtomicBool>,
     /// The errors that wgpu raised once the device was lost.
     errors_after_loss: Arc<AtomicUsize>,
-    /// Whether a texture can be viewed in another format: an sRGB one without its encoding.
-    view_formats: bool,
     lavapipe: bool,
 }
 
-/// The limits that a test's device is opened with.
-#[derive(Clone, Copy, Debug)]
-pub enum Limits {
-    /// Every limit that the adapter offers: the canvas reads its items from a storage buffer.
-    Adapter,
-    /// WebGL2's, which give no storage buffer: the canvas reads its items from a texture.
-    WebGl2,
-}
-
 /// The platform's graphics API: Direct3D 12 on Windows, Metal on macOS, Vulkan elsewhere.
-pub fn platform() -> wgpu::Backends {
+fn platform() -> wgpu::Backends {
     if cfg!(windows) {
         wgpu::Backends::DX12
     } else if cfg!(target_os = "macos") {
@@ -52,23 +41,10 @@ pub fn platform() -> wgpu::Backends {
 impl Bare {
     /// Opens the most capable adapter of the platform's graphics API ([`platform`]), or of
     /// `WGPU_BACKEND`, with timestamps where it has them,
-    /// and every limit it offers, or WebGL2's if `UWUI_RENDER_LIMITS` is `webgl2`
-    /// ([`Limits::WebGl2`]). Direct3D 12 compiles shaders with wgpu's default compiler, where the
-    /// engine looks for DXC beside its program.
+    /// and every limit it offers. Direct3D 12 compiles shaders with wgpu's default compiler, where
+    /// the engine looks for DXC beside its program.
     pub fn new() -> Self {
-        let limits = match std::env::var("UWUI_RENDER_LIMITS").as_deref() {
-            Ok("webgl2") => Limits::WebGl2,
-            Ok("") | Err(_) => Limits::Adapter,
-            Ok(other) => panic!("UWUI_RENDER_LIMITS is `webgl2` or unset, not `{other}`"),
-        };
-        Self::on(wgpu::Backends::from_env().unwrap_or(platform()), limits)
-    }
-
-    /// Opens the most capable adapter of `backends`, with `limits`, as [`Bare::new`] does. wgpu's
-    /// GL backend is taken on Mesa's GL on the CPU alone, in OpenGL ES 3.0, whose shaders are
-    /// WebGL2's: wgpu takes desktop GL wherever it is offered, and a GPU's driver draws its own
-    /// images (`scripts/check.sh gles` asks Mesa for them).
-    pub fn on(backends: wgpu::Backends, limits: Limits) -> Self {
+        let backends = wgpu::Backends::from_env().unwrap_or(platform());
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = backends;
         let instance = wgpu::Instance::new(descriptor);
@@ -78,26 +54,11 @@ impl Bare {
         }))
         .expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
         let info = adapter.get_info();
-        if info.backend == wgpu::Backend::Gl {
-            assert!(
-                info.device_type == wgpu::DeviceType::Cpu
-                    && info.driver_info.starts_with("OpenGL ES 3.0"),
-                "the tests on GL take Mesa's GL on the CPU in OpenGL ES 3.0, not {info:?}"
-            );
-        }
-        let view_formats = adapter
-            .get_downlevel_capabilities()
-            .flags
-            .contains(wgpu::DownlevelFlags::VIEW_FORMATS);
-        // Mesa's GL on the processor bears the same name, and rounds otherwise.
         let lavapipe = info.backend == wgpu::Backend::Vulkan && info.name.starts_with("llvmpipe");
         let (device, queue) = now(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("the interfaces' tests"),
             required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
-            required_limits: match limits {
-                Limits::Adapter => adapter.limits(),
-                Limits::WebGl2 => wgpu::Limits::downlevel_webgl2_defaults(),
-            },
+            required_limits: adapter.limits(),
             ..Default::default()
         }))
         .expect("the adapter opens a device");
@@ -119,20 +80,14 @@ impl Bare {
             queue,
             lost,
             errors_after_loss,
-            view_formats,
             lavapipe,
         }
     }
 
     /// A format of 8 bits a channel into which the canvas writes colors encoded as sRGB: sRGB's,
-    /// drawn into without its encoding, where the device views a texture in another format;
-    /// `Rgba8Unorm`, which holds the same bytes, where it does not, as OpenGL ES.
+    /// drawn into without its encoding.
     pub fn encoded(&self) -> wgpu::TextureFormat {
-        if self.view_formats {
-            wgpu::TextureFormat::Rgba8UnormSrgb
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
-        }
+        wgpu::TextureFormat::Rgba8UnormSrgb
     }
 
     /// A renderer of canvases into targets of `format`.
@@ -145,9 +100,10 @@ impl Bare {
         self.lavapipe
     }
 
-    /// Whether the device views an sRGB target without its encoding.
+    /// Whether the device views an sRGB target without its encoding: always, on the graphics
+    /// interfaces that the engine takes.
     pub fn views_without_srgb(&self) -> bool {
-        self.view_formats
+        true
     }
 
     /// Whether the device times passes.

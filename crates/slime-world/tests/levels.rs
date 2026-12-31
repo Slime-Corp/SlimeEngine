@@ -1375,6 +1375,32 @@ entities = ["porch/light"]
 "#;
 
 #[test]
+fn versions_that_no_component_needs_are_kept_in_the_first_entity_once_converted() {
+    let versions = "\"$versions\" = { \"test::Door\" = 2 }\n";
+    for (old, new) in [
+        // An empty table says nothing, and a part of a level may have no root.
+        ("\"$versions\" = {}\n".to_owned(), "layout = 2\n"),
+        (
+            format!("{versions}[entities.sign]\n"),
+            "layout = 2\n\n[entities.sign]\nversions = { \"test::Door\" = 2 }\n",
+        ),
+        // The first is no entity: it is refused, until its author mends it.
+        (
+            format!("{versions}[entities]\npost = 3\nsign = {{}}\n"),
+            "layout = 2\n\n[entities]\npost = 3\n\n\
+             [entities.sign]\nversions = { \"test::Door\" = 2 }\n",
+        ),
+        (
+            versions.to_owned(),
+            "layout = 2\n\n[root]\nversions = { \"test::Door\" = 2 }\n",
+        ),
+    ] {
+        let converted = slime_world::upgrade_scene("zone", &old).expect("a scene file");
+        assert_eq!(converted.as_deref(), Some(new), "{old}");
+    }
+}
+
+#[test]
 fn a_scene_file_of_layout_1_is_read_and_converted_with_its_comments() {
     let new = upgrade_scene("zone", LAYOUT_1)
         .expect("converted")

@@ -1155,10 +1155,10 @@ fn a_program_at_rest_keeps_few_chunks_and_none_when_memory_lacks() {
         assert!(staging.place(NARROW.chunk).is_some());
     }
     staging.submitted(Number(1));
-    assert_eq!(staging.finished(Number(0)), []);
+    assert!(staging.finished(Number(0)).is_empty());
     let kept = (4 * NARROW.waiting / NARROW.chunk) as usize;
     assert_eq!(staging.finished(Number(1)).len(), 100 - kept);
-    assert_eq!(staging.finished(Number(1)), []);
+    assert!(staging.finished(Number(1)).is_empty());
     assert_eq!(staging.take_all_free().len(), kept);
 }
 

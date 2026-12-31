@@ -114,13 +114,6 @@
           # where the loader finds them once SLIME_GPU_VALIDATION=1 asks slime-gfx for them.
           VK_ADD_LAYER_PATH = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
 
-          # Mesa's EGL and glvnd's loader of it, which wgpu's GL backend opens at run time:
-          # `scripts/check.sh gles` draws uwui's canvas with Mesa's GL on the CPU (llvmpipe), and
-          # KWin and Mutter draw with it in `.#compositors`. Outside NixOS, as on CI's runners, the
-          # loader finds no driver of nixpkgs' own; each script names it to its programs.
-          SLIME_MESA_EGL = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
-          SLIME_GLVND = "${pkgs.libglvnd}/lib";
-
           # mold links what is built for Linux, in this shell only, so that a contributor without
           # Nix still builds with rustc's own linker (ADR-0221). A `RUSTFLAGS` of one's own replaces
           # it.
@@ -151,6 +144,9 @@
             pkgs.libei
           ];
           LD_LIBRARY_PATH = "${shell.LD_LIBRARY_PATH}:${pkgs.lib.makeLibraryPath [ pkgs.libei ]}";
+          # Mesa's driver of EGL, with which KWin and Mutter draw on the CPU. Outside NixOS, as on
+          # CI's runners, the loader finds no driver of nixpkgs' own: the script names it to them.
+          SLIME_MESA_EGL = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
           # Tells scripts/compositors.sh that it runs in this shell.
           SLIME_COMPOSITORS = "1";
         });
@@ -168,6 +164,17 @@
           ];
           # Tells scripts/check.sh that it runs in this shell.
           SLIME_MIRI = "1";
+        };
+
+        # What scripts/fuzz.sh runs the fuzz targets in (fuzz/): `cargo fuzz`, and the nightly Rust that
+        # its sanitizer needs, the same as Miri's. Nothing else is built with it.
+        fuzz = pkgs.mkShell {
+          packages = [
+            pkgs.rust-bin.nightly."2026-12-27".minimal
+            pkgs.cargo-fuzz
+          ];
+          # Tells scripts/fuzz.sh that it runs in this shell.
+          SLIME_FUZZ = "1";
         };
       };
     };

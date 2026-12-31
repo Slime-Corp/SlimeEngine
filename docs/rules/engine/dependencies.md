@@ -13,8 +13,9 @@ concerns `rust-toolchain.toml`, the root `Cargo.toml`, `.cargo/config.toml`, `de
 - **[`rust-toolchain.toml`](../../../rust-toolchain.toml) alone says which Rust is used:** one exact stable version, with its
   components. The Nix shell and rustup both read it, so that everyone and CI see the same warnings. CI tests no older
   compiler. ([ADR-0003](../../adr/0003-toolchain-edition-and-msrv.md))
-- **One exception, Miri,** which Rust's nightly versions alone have: `flake.nix` pins one by its date, in a shell of its own, for
-  [`scripts/check.sh miri`](lints.md#unsafe) alone. Nothing that ships, and no other check, is built with it.
+- **Two exceptions, Miri and the fuzz targets,** which Rust's nightly versions alone run: `flake.nix` pins one by its date, for a shell of
+  each, for [`scripts/check.sh miri`](lints.md#unsafe) and [`scripts/fuzz.sh`](fuzzing.md) alone. Nothing that ships, and no
+  other check, is built with it.
 - **`rust-version`, the oldest Rust supported, equals that version,** and every crate uses edition 2024. The policy is to be looked
   at again when the engine is published or its API promised stable.
   ([ADR-0003](../../adr/0003-toolchain-edition-and-msrv.md))

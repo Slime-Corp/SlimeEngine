@@ -1,6 +1,6 @@
 # Checks and CI
 
-Concerns: `scripts/check.sh`, `.github/workflows`
+Concerns: `scripts/check.sh`, `scripts/fuzz.sh`, `.github/workflows`
 
 Where each automated check runs, and what a change of the checks must respect. They are in `scripts/check.sh` and in the workflows
 of `.github/workflows/`, which GitHub's machines run: CI, for continuous integration.
@@ -17,17 +17,17 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   - `lint`: what reads the code and the documents without running anything;
   - `headless`: the build, the tests, and the runs that need neither a compositor nor the *zone*, the level of the
     sample game, *Hunna Wood*;
-  - `windowed`: what needs a compositor, [a headless one](compositors.md), what draws no uwui [by both backends](gpu-windows.md#what-checks-it);
+  - `windowed`: what needs a compositor, [a headless one](compositors.md);
+  - `windowed-vulkan`: the same runs, [by the engine's own Vulkan](gpu-windows.md#what-checks-it), until wgpu leaves Linux;
   - `game`: everything that reads that zone, in a compositor or not;
-  - `gles`: wgpu's OpenGL, which [nothing else builds](gpu-layer.md);
-  - `vulkan`: the tests that draw without a compositor nor uwui, which `headless` runs by wgpu, [by the engine's own Vulkan](gpu-backends.md#vulkan-beside-wgpu);
+  - `game-vulkan`: the games [by the engine's own Vulkan](gpu-windows.md#what-checks-it), beside wgpu, as long as `windowed-vulkan`;
+  - `vulkan`: the tests that draw without a compositor, which `headless` runs by wgpu, [by the engine's own Vulkan](gpu-backends.md#vulkan-beside-wgpu);
   - `miri`: [`unsafe` code under Miri](lints.md#unsafe), which needs a nightly Rust. A shell of its own holds that Rust, and nothing else is built with it.
 
   What checks uwui alone is in its own repository.
 
   ([ADR-0123](../../adr/0123-the-linux-checks-in-two-jobs.md),
-  [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md),
-  [ADR-0247](../../adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md))
+  [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
 - **The checks draw without a GPU,** on drivers that draw on the processor: on Linux, Mesa's lavapipe, which the script names to
   Vulkan's loader, whatever GPU the machine has; on CI's Windows machines, Microsoft's WARP.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md))
@@ -57,7 +57,8 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
 - **GitHub merges nothing into `main` whose `all checks` did not pass** (owner). That last job of CI runs whatever the others did, and fails if one failed, was cancelled,
   or is not in the list that it waits for. So `main` moves by pull requests alone, and a test that fails by chance is run again before the merge. A branch need not hold the last
   `main`: that would run everything again after each merge.
-- **One workflow blocks nothing,** `uwui-main.yml`: once a week, it builds the engine with [uwui's `main`](following.md#a-change-of-both-sides).
+- **Two workflows block nothing:** `uwui-main.yml`, which builds the engine with [uwui's `main`](following.md#a-change-of-both-sides) once a week, and `fuzz.yml`, which
+  [fuzzes the readers of files](fuzzing.md) twice a week: what it finds is no fault of the change just pushed.
 - **On a pull request, CI's job `changes` says what runs,** never a filter of the workflow: GitHub would wait without end for a required check that a filter kept from
   starting. CI calls the series of [compositors](compositors.md) too, where a change touches what it watches.
 - **A change of Markdown files outside `crates/` alone runs the `Docs` workflow instead of the jobs that build,** which is `scripts/check.sh docs`: [the
@@ -72,8 +73,8 @@ of `.github/workflows/`, which GitHub's machines run: CI, for continuous integra
   [ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
 - **When a job nears its limit,** the same choice comes back: split the jobs again, or keep the compiled dependencies in a cache, which
   was refused each time. ([ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md))
-- **Every job builds from nothing.** Two things alone are kept from one run to the next: the sample game's zone, fetched and cooked,
-  and the build of Yuna, the compositor of the checks.
+- **Every job builds from nothing.** Three things alone are kept from one run to the next: the sample game's zone, fetched and cooked,
+  the build of Yuna, the compositor of the checks, and the inputs that the fuzz targets found.
   ([ADR-0228](../../adr/0228-ci-split-again-each-job-within-20-minutes.md),
   [ADR-0327](../../adr/0327-yunas-build-kept-in-cis-cache-an-exception-to-adr-0228.md))
 - **The cooked zone is kept under a key that holds what makes its bytes,** and nothing else: the machine's system and
