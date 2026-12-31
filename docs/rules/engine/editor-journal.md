@@ -122,7 +122,7 @@ where the next one starts.
 
 ## Not built yet
 
-At [M6c.Q4](../../plan/m6c.q4.md):
+At [M6c.Q4b](../../plan/m6c.q4b.md):
 
 - **The journal is forced to the disk between saves too,** and one cut in the middle of an entry opens with every
   whole step. CI kills the editor at random as it edits, and finds no work lost.
