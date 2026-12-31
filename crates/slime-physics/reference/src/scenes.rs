@@ -16,7 +16,8 @@ pub const NAMES: [&str; 9] = [
 const SURFACE: Surface = Surface {
     friction: 0.6,
     restitution: 0.0,
-    rolling: 0.01,
+    // Jolt holds nothing from rolling: its bodies are slowed everywhere, or, as here, not at all.
+    rolling: 0.0,
 };
 
 /// A number between −0.5 and 0.5, always the same for the same three, the kind below 4.
