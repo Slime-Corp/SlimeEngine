@@ -203,7 +203,10 @@ fn an_interface_is_drawn_frame_after_frame() {
         let images = [InterfaceImage::Target(&view)];
         let stats = ui.draw_with(&gpu, &mut painter, &images, &into);
         let time = stats.expect("drawn").canvas.gpu_time;
-        assert!(time.is_some(), "a frame before has ended, and lavapipe times");
+        assert!(
+            time.is_some(),
+            "a frame before has ended, and lavapipe times"
+        );
         gpu.wait_idle().expect("the GPU finishes");
     }
     for asked in [
