@@ -3,7 +3,7 @@
 use std::ffi::c_int;
 
 use slime_math::DVec3;
-use slime_physics::{Part, Settings, Shape};
+use slime_physics::{Part, Ray, Settings, Shape};
 
 use crate::scenes::Scene;
 
@@ -33,6 +33,45 @@ struct RawPart {
     restitution: f32,
 }
 
+#[repr(C)]
+struct RawRay {
+    from: [f64; 3],
+    way: [f64; 3],
+}
+
+/// What a ray of Jolt's met.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Found {
+    /// How far along its way; past 1 if it met nothing.
+    pub share: f64,
+    pub normal: [f32; 3],
+    /// The rank of the wall, or that of the body after them.
+    pub id: u32,
+}
+
+/// What is asked of many rays.
+#[derive(Clone, Copy, Debug)]
+#[repr(i32)]
+pub enum Question {
+    Nearest = 0,
+    Any = 1,
+    All = 2,
+}
+
+/// Rays as the C layer takes them.
+pub struct Rays(Vec<RawRay>);
+
+impl Rays {
+    pub fn new(rays: &[Ray]) -> Self {
+        let raw = rays.iter().map(|ray| RawRay {
+            from: ray.from.to_array(),
+            way: ray.way.to_array(),
+        });
+        Self(raw.collect())
+    }
+}
+
 unsafe extern "C" {
     fn jolt_new(bodies: u32, threads: u32, pull: *const f32) -> *mut RawWorld;
     fn jolt_free(world: *mut RawWorld);
@@ -48,6 +87,13 @@ unsafe extern "C" {
     fn jolt_position(world: *const RawWorld, id: u32, position: *mut f64);
     fn jolt_save(world: *mut RawWorld, to: *mut u8, room: u64) -> u64;
     fn jolt_restore(world: *mut RawWorld, from: *const u8, size: u64) -> c_int;
+    fn jolt_rays(
+        world: *const RawWorld,
+        rays: *const RawRay,
+        count: u32,
+        question: c_int,
+        hits: *mut Found,
+    ) -> u64;
 }
 
 /// A part as the C layer takes it.
@@ -157,6 +203,22 @@ impl Jolt {
         // SAFETY: the world is alive, and the copy holds the `size` bytes that `jolt_save` wrote.
         let done = unsafe { jolt_restore(self.raw, self.copy.as_ptr(), self.size as u64) };
         assert_eq!(done, 1, "Jolt refused its own copy");
+    }
+
+    /// How many things the rays meet in all; the first of each is written in `found`, as long as them, unless it is only asked whether there is one.
+    pub fn cast(&self, rays: &Rays, question: Question, found: &mut [Found]) -> u64 {
+        assert_eq!(rays.0.len(), found.len());
+        let count = rays.0.len() as u32;
+        // SAFETY: the world is alive and only read; there are `count` rays, only read, and room for as many answers.
+        unsafe {
+            jolt_rays(
+                self.raw,
+                rays.0.as_ptr(),
+                count,
+                question as c_int,
+                found.as_mut_ptr(),
+            )
+        }
     }
 
     pub fn positions(&self) -> Vec<DVec3> {
