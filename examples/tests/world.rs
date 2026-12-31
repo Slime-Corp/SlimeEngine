@@ -554,8 +554,7 @@ fn the_engine_s_own_vulkan_draws_the_yard_as_wgpu_does() {
 
 #[test]
 fn after_a_lost_device_the_cache_made_again_draws_the_same_world() {
-    // By wgpu: the engine's own backend puts no device back yet (`docs/plan/n.md`, N8).
-    let gpu = Gpu::new_by(GpuBackend::Wgpu).expect("a GPU adapter must be available");
+    let gpu = Gpu::new().expect("a GPU adapter must be available");
     let (bounds, _) = loaded(&gpu);
     let mut world = world();
     let (camera, distance) = camera(&bounds, 0.6, 0.45);

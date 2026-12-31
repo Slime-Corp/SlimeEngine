@@ -11,6 +11,8 @@
 //! tool that started it with a token, and asks Yuna what a person does to a window: minimize it,
 //! give it the focus, close it.
 //!
+//! Names of scenarios, as arguments, run those alone.
+//!
 //! `scripts/check.sh windowed` runs it in a headless Yuna, with lavapipe: it is not in the default
 //! run of `cargo test` (`test = false` in Cargo.toml). Linux only, and compiled out elsewhere, as
 //! `windowed_lifecycle.rs`.
@@ -277,7 +279,15 @@ mod linux {
                 .expect("a known scenario");
             return child(scenario);
         }
+        let asked: Vec<String> = std::env::args().skip(1).collect();
+        for name in &asked {
+            let known = SCENARIOS.iter().any(|(scenario, _)| scenario == name);
+            assert!(known, "no scenario is named {name}");
+        }
         for (scenario, check) in SCENARIOS {
+            if !asked.is_empty() && !asked.iter().any(|name| name == scenario) {
+                continue;
+            }
             check(Game::start(scenario));
             println!("scenario {scenario} ... ok");
         }
