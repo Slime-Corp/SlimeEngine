@@ -159,7 +159,7 @@ impl<'a> RenderPassDescriptor<'a> {
             gpu.owns(depth.gpu, "a depth target");
         }
         for used in self.uses {
-            used.owned_by(gpu);
+            used.check(gpu);
         }
         if let Some(timer) = self.timer {
             gpu.owns(timer.gpu, "a timer");
@@ -268,7 +268,7 @@ impl<'a> DepthPassDescriptor<'a> {
     fn check(&self, gpu: GpuId) {
         gpu.owns(self.depth.gpu, "a depth target");
         for used in self.uses {
-            used.owned_by(gpu);
+            used.check(gpu);
         }
         if let Some(timer) = self.timer {
             gpu.owns(timer.gpu, "a timer");
@@ -427,8 +427,8 @@ impl RenderPass<'_> {
     ///
     /// # Panics
     ///
-    /// If something that the draw needs is not set: a pipeline; at each `@group` number that it
-    /// reads, a group of its layout there, or of one of the same bindings; a vertex buffer, for a
+    /// If something that the draw needs is not set: a pipeline; at each `@group` number where it
+    /// has a layout with bindings, a group of its layout there, or of one of the same bindings; a vertex buffer, for a
     /// pipeline with a vertex layout. If `vertices` ends before it starts, or beyond the vertices
     /// that the buffer holds whole.
     #[track_caller]
@@ -605,8 +605,8 @@ impl Commands {
     /// or another number of samples per pixel than that one; if its `resolve` target has another
     /// size or format than the target, is multisampled, or is given for a target of one sample. If
     /// `descriptor` declares as used the render target, the depth target or the `resolve` target,
-    /// since a pass cannot sample what it draws into. If one of these is the image of a window that
-    /// has taken it back ([`SurfaceFrame::present`](crate::SurfaceFrame::present)). If `record`
+    /// since a pass cannot sample what it draws into, or the image of a window, which no shader
+    /// reads. If one of those it draws into is the image of a window that has taken it back ([`SurfaceFrame::present`](crate::SurfaceFrame::present)). If `record`
     /// makes a call that a pass refuses, as the methods of [`RenderPass`] say. These are bugs in the
     /// caller.
     ///

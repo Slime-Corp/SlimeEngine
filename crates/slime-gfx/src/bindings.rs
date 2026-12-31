@@ -66,6 +66,11 @@ impl LayoutFacts {
         facts
     }
 
+    /// Whether it has no binding.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// The entry of the binding number `binding`, if there is one.
     pub(crate) fn entry(&self, binding: u32) -> Option<&BindGroupLayoutEntry> {
         let index = self

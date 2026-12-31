@@ -860,6 +860,50 @@ mod tests {
         );
     }
 
+    #[test]
+    fn each_kind_of_buffer_is_as_large_as_the_device_allows_and_no_larger() {
+        let gpu = Gpu {
+            limits: Arc::new(wgpu::Limits {
+                max_buffer_size: 16,
+                ..wgpu::Limits::default()
+            }),
+            ..Gpu::new().expect("a GPU adapter must be available")
+        };
+        type Make = fn(&Gpu, usize) -> Result<(), GfxError>;
+        let kinds: [(&str, Make); 5] = [
+            ("vertex", |gpu, size| {
+                gpu.create_vertex_buffer("made", &vec![0; size]).map(|_| ())
+            }),
+            ("vertex", |gpu, size| {
+                gpu.create_zeroed_vertex_buffer("made", size as u64)
+                    .map(|_| ())
+            }),
+            ("index", |gpu, size| {
+                gpu.create_index_buffer("made", &vec![0; size / 4])
+                    .map(|_| ())
+            }),
+            ("index", |gpu, size| {
+                gpu.create_zeroed_index_buffer("made", size as u32 / 4)
+                    .map(|_| ())
+            }),
+            ("uniform", |gpu, size| {
+                gpu.create_uniform_buffer("made", &vec![0; size])
+                    .map(|_| ())
+            }),
+        ];
+        for (kind, make) in kinds {
+            make(&gpu, 16).expect("as large as the device allows");
+            let larger = std::panic::AssertUnwindSafe(|| make(&gpu, 20));
+            let panic = std::panic::catch_unwind(larger).expect_err("larger");
+            assert_eq!(
+                panic.downcast_ref::<String>(),
+                Some(&format!(
+                    "{kind} buffer `made` holds 20 bytes, where the device allows 16"
+                ))
+            );
+        }
+    }
+
     /// Prints the limits of the device, which CI's log shows for the drivers it runs on.
     #[test]
     fn the_device_opens_above_the_floor_and_prints_its_limits() {

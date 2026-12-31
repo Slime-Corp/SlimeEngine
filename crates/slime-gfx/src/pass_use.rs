@@ -36,11 +36,23 @@ impl PassUse<'_> {
         }
     }
 
-    /// Checks that the image belongs to the device `gpu`, as [`GpuId::owns`] says.
+    /// Checks that the image belongs to the device `gpu`, as [`GpuId::owns`] says, and that shaders
+    /// can read it.
+    ///
+    /// # Panics
+    ///
+    /// If not: the image of a window is only drawn into.
     #[track_caller]
-    pub(crate) fn owned_by(&self, gpu: GpuId) {
+    pub(crate) fn check(&self, gpu: GpuId) {
         match self {
-            Self::SampledTarget(target) => gpu.owns(target.gpu, "a render target"),
+            Self::SampledTarget(target) => {
+                gpu.owns(target.gpu, "a render target");
+                assert!(
+                    target.sampled(),
+                    "`{}`, the image of a window, is declared as sampled, but no shader reads it",
+                    target.label()
+                );
+            }
             Self::SampledDepth(depth) => gpu.owns(depth.gpu, "a depth target"),
         }
     }

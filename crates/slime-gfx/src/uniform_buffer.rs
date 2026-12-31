@@ -42,6 +42,7 @@ impl Gpu {
     /// require, or if it is larger than the device allows (256 MiB at least: the engine's floor). A
     /// binding of the whole buffer is limited to 64 KiB at the floor; a buffer holding
     /// the values of many draws, bound one range at a time, can be larger.
+    #[track_caller]
     pub fn create_uniform_buffer(
         &self,
         label: &str,

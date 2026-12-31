@@ -89,6 +89,14 @@ impl PipelineFacts {
         if color.is_none() && descriptor.depth.is_none() {
             return Err("it has no render target and no depth test: it draws nothing".to_owned());
         }
+        if let Some(depth) = descriptor.depth
+            && !depth.bias.slope_scale.is_finite()
+        {
+            return Err(format!(
+                "its depth bias has a slope scale of {}, which is not finite",
+                depth.bias.slope_scale
+            ));
+        }
         if let Some(format) = color {
             check_target(descriptor, format)?;
         }

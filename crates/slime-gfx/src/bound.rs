@@ -125,6 +125,10 @@ impl Bound {
             panic!("the pass `{pass}` draws without a pipeline set");
         };
         for (index, (layout, group)) in pipeline.layouts.iter().zip(&self.groups).enumerate() {
+            // Nothing is read there: a layout without bindings only keeps the number of those after.
+            if layout.is_empty() {
+                continue;
+            }
             let Some(group) = group else {
                 panic!(
                     "the pass `{pass}` draws with the pipeline `{}` without the group that it \

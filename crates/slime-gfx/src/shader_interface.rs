@@ -97,6 +97,55 @@ impl fmt::Display for ValueType {
     }
 }
 
+/// Everything that WGSL may ask for: wgpu refuses what the device lacks.
+const CAPABILITIES: naga::valid::Capabilities = naga::valid::Capabilities::all();
+
+/// Parses `wgsl`.
+///
+/// # Errors
+///
+/// The message of naga, the compiler.
+fn parse(wgsl: &str) -> Result<naga::Module, String> {
+    let mut options = naga::front::wgsl::Options::new();
+    options.capabilities = CAPABILITIES;
+    naga::front::wgsl::Frontend::new_with_options(options)
+        .parse(wgsl)
+        .map_err(|error| error.emit_to_string(wgsl))
+}
+
+/// Checks that `wgsl` asks for nothing that the engine never gives a shader, on a device whose
+/// limits are `limits`. WGSL that does not compile passes: wgpu's compiler says why.
+///
+/// # Errors
+///
+/// What it asks for.
+pub(crate) fn asks_for_what_is_given(wgsl: &str, limits: &wgpu::Limits) -> Result<(), String> {
+    let Ok(module) = parse(wgsl) else {
+        return Ok(());
+    };
+    for (_, variable) in module.global_variables.iter() {
+        if let Some(at) = variable.binding
+            && at.group >= limits.max_bind_groups
+        {
+            return Err(format!(
+                "`{}` is at @group({}), where the device numbers them below {}",
+                variable.name.as_deref().unwrap_or_default(),
+                at.group,
+                limits.max_bind_groups
+            ));
+        }
+    }
+    for (_, constant) in module.overrides.iter() {
+        if constant.init.is_none() {
+            return Err(format!(
+                "the override `{}` has no value, and the engine gives it none",
+                constant.name.as_deref().unwrap_or_default()
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl ShaderInterface {
     /// Reads the interface of `wgsl`, which wgpu has compiled: only what reads it again could
     /// refuse it, a fault of the engine's.
@@ -105,14 +154,9 @@ impl ShaderInterface {
     ///
     /// The message of naga, the compiler, if it does.
     pub(crate) fn read(wgsl: &str) -> Result<Self, String> {
-        let capabilities = naga::valid::Capabilities::all();
-        let mut options = naga::front::wgsl::Options::new();
-        options.capabilities = capabilities;
-        let module = naga::front::wgsl::Frontend::new_with_options(options)
-            .parse(wgsl)
-            .map_err(|error| error.emit_to_string(wgsl))?;
+        let module = parse(wgsl)?;
         // wgpu has checked the module: what is wanted is which entry point reads what.
-        let info = naga::valid::Validator::new(naga::valid::ValidationFlags::empty(), capabilities)
+        let info = naga::valid::Validator::new(naga::valid::ValidationFlags::empty(), CAPABILITIES)
             .validate(&module)
             .map_err(|error| error.emit_to_string(wgsl))?;
         let entry_points = module

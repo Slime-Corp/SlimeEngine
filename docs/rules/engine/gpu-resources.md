@@ -44,8 +44,7 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   engine's own backends](gpu-backends.md) have no wgpu to find it. Whatever is added to the API brings its own checks: a
   message that begins with `wgpu error` means that one is missing.
   `crates/slime-gfx/tests/misuses.rs` lists what is refused, each with its test.
-- **A draw checks without allocating.** What a pass has set is compared once, at the first draw that follows; the next
-  draws compare their ranges alone.
+- **A draw checks without allocating:** what a pass has set is compared at the first draw that follows, not at each.
 
 ## What shaders read
 
@@ -86,9 +85,9 @@ How the engine makes objects on the GPU, hands them to shaders, draws and reads 
   outlives its closure, so that wgpu's lifetimes stay inside. [The render graph](render-graph.md) says how many passes
   share a submission. ([ADR-0017](../../adr/0017-gpu-resource-types.md),
   [ADR-0041](../../adr/0041-render-graph.md))
-- **One thread at a time submits work, shows a window's image or configures the window's surface,** under one lock, which
-  `crates/slime-gfx/src/queue.rs` alone takes: Vulkan forbids two threads on one queue. A window's image is refused there
-  once its window took it back.
+- **One thread at a time submits work, shows a window's image, or configures or drops the window's surface,** under one
+  lock, in `crates/slime-gfx/src/queue.rs`: Vulkan forbids two threads on one queue, and any on it while a swap chain goes.
+  A window's image is refused there once its window took it back.
 - **A pass declares all that it uses.** What it draws into, then, in any number, every other target that the groups it
   binds hold, read by its shaders or not, drawn before or not: [the engine's own backends](gpu-backends.md) will place their
   barriers from that list alone. A group that holds a target left out panics as it is bound, in every build. Textures and

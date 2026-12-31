@@ -265,6 +265,7 @@ impl Gpu {
     /// If `width` or `height` is zero or larger than the device allows (8192 at least: the engine's
     /// floor, [`Gpu::new`]), or if `format` is block-compressed
     /// ([`TextureFormat::is_block_compressed`]) or `R8Unorm`, which only textures take.
+    #[track_caller]
     pub fn create_render_target(
         &self,
         label: &str,
@@ -308,6 +309,7 @@ impl Gpu {
     ///
     /// As [`Gpu::create_render_target`], and if `format` holds integers
     /// ([`TextureFormat::is_integer`]).
+    #[track_caller]
     pub fn create_multisampled_render_target(
         &self,
         label: &str,
@@ -333,6 +335,7 @@ impl Gpu {
     /// Creates the texture of a render target and its view. Every target of one image can be sampled,
     /// whether its caller will or not: measured on one GPU, that costs no time
     /// (`docs/adr/0033-gpu-layer-for-multi-pass-rendering.md`).
+    #[track_caller]
     fn create_target(
         &self,
         label: &str,

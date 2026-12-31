@@ -48,7 +48,7 @@ run of `slime-app` decides what follows. A headless run opens no GPU. Programs o
 - **The engine never polls the device:** wgpu's `Device::poll` panics on a lost one. What waits for the GPU submits empty
   work, and sleeps in between. ([ADR-0103](../../adr/0103-a-lost-device-is-recovered-wherever-the-loss-is-found.md))
 - **After the loss, wgpu's errors are logged at the `debug` level and ignored:** they only repeat that the device is gone.
-  Before it, [a wrong use of wgpu panics](gpu-layer.md).
+  Before it, [a wrong use panics](gpu-resources.md#what-fails-and-how).
   ([ADR-0022](../../adr/0022-losing-the-gpu-device.md))
 - **An error that the loss causes does not stop the run by itself:** the run handles the loss, as one that it found. This
   holds, once the device is lost, for an error that is `GfxError::DeviceLost` or has it among its causes, passed to

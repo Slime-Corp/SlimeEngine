@@ -14,21 +14,21 @@
 //! | | an empty viewport, or beyond the targets; a vertex buffer beside slot 0 | [`calls_of_a_pass`] |
 //! | a pass | no color target, or two; a depth target of another size or number of samples; a resolution from one sample, into several, of another size or format | [`passes`], `passes.rs`, `drawing.rs`, `multisampling.rs` |
 //! | | its own targets declared as sampled | [`passes`], `passes.rs` |
-//! | | a window's image that the window took back | `src/queue.rs` |
+//! | | a window's image that the window took back, or declared as sampled | `src/queue.rs` |
 //! | a copy | a target of several samples read back, or read as another format | `multisampling.rs`, `errors.rs` |
 //! | | a window's image read back once the window took it back, or where the window's system does not let it be copied (an error) | `src/queue.rs`, `src/bind_group.rs` |
 //! | | a write that is empty, out of line or beyond its buffer | `src/storage_buffer.rs`, `errors.rs` |
-//! | a buffer | empty, not a multiple of 4 bytes, larger than the device's | [`sizes`], `errors.rs` |
-//! | an image | a side of zero, or longer than the device's; a format that it does not take; levels that are too many or of another size | [`sizes`], [`formats`], `errors.rs`, `levels.rs`, `blocks.rs`, `integers.rs` |
+//! | a buffer | empty, not a multiple of 4 bytes, larger than the device's | [`sizes`], `errors.rs`, `src/gpu.rs` |
+//! | an image | a side of zero, or longer than the device's; a format that it does not take; levels that are too many or of another size | [`sizes`], [`formats`], `errors.rs`, `levels.rs`, `blocks.rs`, `src/texture.rs` |
 //! | a layout | a binding twice, or numbered beyond the device's; a buffer of no size; too many bindings | [`layouts`], `src/bindings.rs` |
 //! | a bind group | a binding missing, twice or unknown; a resource of another kind; a buffer or a range too small, too large or beyond its buffer; a window's image | [`groups`], `src/bindings.rs`, `src/bind_group.rs` |
-//! | a pipeline | nothing to draw into; a format that is no target's, integers blended or multisampled; a vertex layout out of line, beyond its vertex, twice at a location; too many groups or bindings | [`pipelines`], `src/pipeline_facts.rs` |
+//! | a pipeline | nothing to draw into; a format that is no target's, integers blended or multisampled; a depth bias that is not finite; a vertex layout out of line, beyond its vertex, twice at a location; too many groups or bindings | [`pipelines`], `src/pipeline_facts.rs` |
 //! | | an entry point that is not there; a resource that no layout holds, shows or holds alike, or holds too small; an input not given, or given as another type; an output that the target does not take; a depth written without a depth test; too many values from one shader to the next | [`pipelines`], `errors.rs`, `src/shader_interface.rs` |
-//! | a shader | WGSL that does not compile, with the compiler's words | `errors.rs` |
+//! | a shader | WGSL that does not compile, with the compiler's words; a group beyond the device's; an `override` without a value | `errors.rs`, [`shaders`] |
 //! | a timer | no pass, or more than its queries hold | [`timers`] |
 //!
 //! What wgpu refuses besides, the crate's types leave no way to ask for: a buffer used as another
-//! kind, a pass inside another, a copy between buffers, a group left open, several render targets,
+//! kind, a pass inside another, a copy between buffers, a group left open, a pipeline of several targets,
 //! more groups and vertex buffers than a device takes together, more attributes than locations, a
 //! filter on a texture that takes none, and what belongs to a feature of the GPU that the engine
 //! does not turn on. What is recorded through the door, [`Gpu::with_wgpu`], stays wgpu's to check.
@@ -309,6 +309,49 @@ fn draws() {
     });
 }
 
+/// An empty layout keeps the number of the groups after it: nothing is bound there.
+#[test]
+fn a_group_of_an_empty_layout_need_not_be_bound() {
+    let drawing = Drawing::new();
+    let gpu = &drawing.gpu;
+    let (empty, color) = (
+        layout(gpu, "empty", &[]),
+        layout(gpu, "color", &[uniform(2, false)]),
+    );
+    let shader = gpu
+        .create_shader_module(
+            "second group alone",
+            &SHADER.replace("moved.xy", "color.xy"),
+        )
+        .expect("the shader compiles");
+    let pipeline = gpu
+        .create_render_pipeline(&RenderPipelineDescriptor {
+            label: "second group alone",
+            shader: &shader,
+            vertex_entry_point: "vs_main",
+            vertex_layout: Some(POSITIONS),
+            fragment: Some(FragmentState {
+                entry_point: "fs_main",
+                target_format: Some(TextureFormat::Rgba8Unorm),
+                blend: None,
+            }),
+            bind_group_layouts: &[&empty, &color],
+            depth: None,
+            cull: CullMode::None,
+            multisampled: false,
+        })
+        .expect("the pipeline is valid");
+    let vertices = gpu
+        .create_vertex_buffer("vertices", &[0; 24])
+        .expect("the GPU has memory for it");
+    drawing.pass(|pass| {
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(1, &drawing.color, &[]);
+        pass.set_vertex_buffer(0, &vertices);
+        pass.draw(0..3);
+    });
+}
+
 /// wgpu lets a group of another layout in when the bindings are the same, as a pipeline built again
 /// after a shader changed needs.
 #[test]
@@ -573,20 +616,6 @@ fn timers() {
     }
 }
 
-/// A level's size is counted without wrapping: a cube of this size takes 4 GiB and more, whose
-/// bytes, counted in 32 bits, would come back to few.
-#[test]
-fn the_bytes_of_a_large_cube_are_counted_whole() {
-    let gpu = gpu();
-    // 13 378 × 13 378 pixels of 4 bytes, six times: 2^32 bytes and a little more.
-    let side = 13_378;
-    assert!(gpu.max_texture_dimension() >= side, "larger than the floor");
-    refuses("needs 4295301216 bytes, but 333920 were given", || {
-        let wrapped = vec![0; 333_920];
-        let _ = gpu.create_cube_texture("cube", side, TextureFormat::Rgba8Unorm, &[&wrapped]);
-    });
-}
-
 #[test]
 fn formats() {
     let gpu = gpu();
@@ -602,6 +631,25 @@ fn formats() {
             let _ = gpu.create_render_target("coverage", 8, 8, TextureFormat::R8Unorm);
         },
     );
+    let integers = TextureFormat::Rg32Uint;
+    for refused in [
+        &(|| {
+            gpu.create_texture("numbers", 1, 1, integers, &[0; 8])
+                .map(|_| ())
+        }) as &dyn Fn() -> Result<(), GfxError>,
+        &|| {
+            gpu.create_texture_with_levels("numbers", 1, 1, integers, &[&[0; 8]])
+                .map(|_| ())
+        },
+        &|| {
+            gpu.create_multisampled_render_target("numbers", 1, 1, integers)
+                .map(|_| ())
+        },
+    ] {
+        refuses("`numbers`: Rg32Uint holds integers, which", || {
+            let _ = refused();
+        });
+    }
 }
 
 #[test]
@@ -840,6 +888,32 @@ fn a_resource_fits_the_bindings_of_its_kind_alone() {
     }
 }
 
+#[test]
+fn shaders() {
+    let gpu = gpu();
+    for (wgsl, words) in [
+        (
+            "@group(100) @binding(0) var<uniform> far: vec4<f32>;",
+            "`far` is at @group(100), where the device numbers them below",
+        ),
+        (
+            "override count: u32;",
+            "the override `count` has no value, and the engine gives it none",
+        ),
+    ] {
+        let error = gpu
+            .create_shader_module("asks", wgsl)
+            .expect_err("never given");
+        let GfxError::Shader { label, message } = error else {
+            panic!("another error: {error:?}");
+        };
+        assert_eq!(label, "asks");
+        assert!(message.contains(words), "{message}\nshould hold: {words}");
+    }
+    gpu.create_shader_module("given", "override count: u32 = 4;")
+        .expect("it has its value");
+}
+
 /// The shader of the pipelines that are refused, whose entry points each ask for something.
 const PIPELINES: &str = "
 struct Passed {
@@ -1019,6 +1093,17 @@ fn pipelines() {
             fragment.entry_point = "fs_number";
             fragment.target_format = Some(TextureFormat::Rg32Uint);
             descriptor.multisampled = true;
+        },
+    );
+
+    check(
+        "its depth bias has a slope scale of NaN, which is not finite",
+        &|descriptor, _| {
+            let bias = DepthBias {
+                constant: 0,
+                slope_scale: f32::NAN,
+            };
+            descriptor.depth = Some(DepthState { bias, ..DEPTH });
         },
     );
 

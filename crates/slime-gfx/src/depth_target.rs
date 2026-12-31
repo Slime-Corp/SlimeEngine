@@ -70,6 +70,7 @@ impl Gpu {
     ///
     /// If `width` or `height` is zero or larger than the device allows (8192 at
     /// least: the engine's floor, [`Gpu::new`]).
+    #[track_caller]
     pub fn create_depth_target(
         &self,
         label: &str,
@@ -97,6 +98,7 @@ impl Gpu {
     /// # Panics
     ///
     /// As [`Gpu::create_depth_target`].
+    #[track_caller]
     pub fn create_multisampled_depth_target(
         &self,
         label: &str,
@@ -113,6 +115,7 @@ impl Gpu {
     }
 
     /// Creates the texture of a depth target and its view.
+    #[track_caller]
     fn create_depth(
         &self,
         label: &str,

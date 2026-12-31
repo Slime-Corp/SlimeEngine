@@ -43,6 +43,7 @@ impl Gpu {
     /// If `indices` is empty (wgpu cannot bind an empty buffer), holds more than `u32::MAX`
     /// indices, or is larger than the device allows ([`Gpu::max_buffer_size`], 256 MiB at
     /// least, the engine's floor: 4 bytes per index).
+    #[track_caller]
     pub fn create_index_buffer(
         &self,
         label: &str,
@@ -76,6 +77,7 @@ impl Gpu {
     /// # Panics
     ///
     /// If `count` is zero, or the buffer larger than the device allows ([`Gpu::max_buffer_size`]).
+    #[track_caller]
     pub fn create_zeroed_index_buffer(
         &self,
         label: &str,

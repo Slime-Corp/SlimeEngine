@@ -74,7 +74,7 @@ fn choose_present_mode(requested: PresentMode, offered: &[wgpu::PresentMode]) ->
 pub struct Surface {
     /// The device that draws into it, whose identity its images carry.
     gpu: crate::gpu::GpuId,
-    surface: wgpu::Surface<'static>,
+    surface: WindowSurface,
     instance: wgpu::Instance,
     /// Kept to create the surface again if it is lost.
     window: Arc<dyn WindowHandles>,
@@ -258,7 +258,7 @@ impl Surface {
         };
         let mut surface = Surface {
             gpu: gpu.id,
-            surface,
+            surface: WindowSurface::new(surface, &gpu.queue),
             instance,
             window,
             device: gpu.device.clone(),
@@ -332,8 +332,9 @@ impl Surface {
     /// Once the window was resized, it keeps up only when it has finished every image: the surface is
     /// configured again before the next, which waits for that.
     ///
-    /// It never blocks. While the answer is no, each call submits an empty piece of work, by which
-    /// wgpu learns what the GPU has finished. Once the device is lost, the answer is yes: the frame
+    /// It does not wait for the GPU. While the answer is no, each call submits an empty piece of
+    /// work, by which wgpu learns what the GPU has finished: that waits, as every submission, for
+    /// what another thread submits. Once the device is lost, the answer is yes: the frame
     /// then finds the loss.
     pub fn has_room(&self) -> bool {
         self.finished_down_to(if self.stale { 0 } else { MOST_UNFINISHED - 1 })
@@ -444,7 +445,7 @@ impl Surface {
             tracing::debug!("frame not drawn: the GPU device is lost");
             return None;
         }
-        let mut current = self.surface.get_current_texture();
+        let mut current = self.surface.get().get_current_texture();
         if matches!(current, wgpu::CurrentSurfaceTexture::Outdated) {
             // The window changed since the surface was configured, typically a resize that has
             // not been reported yet: configure again and retry once.
@@ -452,7 +453,7 @@ impl Surface {
             if !self.configure() {
                 return None;
             }
-            current = self.surface.get_current_texture();
+            current = self.surface.get().get_current_texture();
         }
         let texture = match current {
             wgpu::CurrentSurfaceTexture::Success(texture) => texture,
@@ -489,7 +490,7 @@ impl Surface {
         self.frame_outstanding.store(true, Ordering::Relaxed);
         self.image = Some((texture.texture.clone(), Arc::clone(&target.state)));
         Some(SurfaceFrame {
-            texture,
+            texture: Some(texture),
             target,
             queue: self.queue.clone(),
             unfinished: Arc::clone(&self.unfinished),
@@ -527,7 +528,7 @@ impl Surface {
         // submissions, and those of the frames, outside of this call.
         let ((), error) = self.queue.alone(|| {
             within_error_scopes(&self.device, || {
-                self.surface.configure(&self.device, &self.config);
+                self.surface.get().configure(&self.device, &self.config);
             })
         });
         if self.device_loss.get().is_some() {
@@ -572,16 +573,23 @@ impl Surface {
     /// # Errors
     ///
     /// [`GfxError::SurfaceLost`] when the graphics API cannot create it: it stays given up.
+    ///
+    /// # Panics
+    ///
+    /// If the surface was given up while a [`SurfaceFrame`] of it still exists.
     pub fn make_again(&mut self) -> Result<(), GfxError> {
         if self.lost.is_none() {
             return Ok(());
         }
+        assert!(
+            !self.frame_outstanding.load(Ordering::Relaxed),
+            "the window's image is still held: present each SurfaceFrame before making the surface \
+             again"
+        );
         match self.instance.create_surface(Arc::clone(&self.window)) {
             Ok(surface) => {
                 tracing::warn!("the window's surface, given up, was made again");
-                self.release_image();
-                self.surface = surface;
-                self.stale = true;
+                self.replace(surface);
                 self.losses_in_a_row = 0;
                 self.lost = None;
                 Ok(())
@@ -620,12 +628,17 @@ impl Surface {
         match self.instance.create_surface(Arc::clone(&self.window)) {
             Ok(surface) => {
                 tracing::warn!("the window's surface was lost; it was created again");
-                self.release_image();
-                self.surface = surface;
-                self.stale = true;
+                self.replace(surface);
             }
             Err(error) => self.give_up(format!("it cannot be created again: {error}")),
         }
+    }
+
+    /// Draws into the window through `surface` from now on, to be configured first.
+    fn replace(&mut self, surface: wgpu::Surface<'static>) {
+        self.release_image();
+        self.surface = WindowSurface::new(surface, &self.queue);
+        self.stale = true;
     }
 
     fn give_up(&mut self, message: String) {
@@ -637,6 +650,34 @@ impl Surface {
 impl Drop for Surface {
     fn drop(&mut self) {
         self.release_image();
+    }
+}
+
+/// wgpu's surface of a window, dropped while no other thread submits: its swap chain goes with it,
+/// for which Vulkan waits for the device, whose queue nobody may use meanwhile.
+struct WindowSurface {
+    /// There until it is dropped.
+    surface: Option<wgpu::Surface<'static>>,
+    queue: Queue,
+}
+
+impl WindowSurface {
+    fn new(surface: wgpu::Surface<'static>, queue: &Queue) -> Self {
+        Self {
+            surface: Some(surface),
+            queue: queue.clone(),
+        }
+    }
+
+    fn get(&self) -> &wgpu::Surface<'static> {
+        self.surface.as_ref().expect("there until it is dropped")
+    }
+}
+
+impl Drop for WindowSurface {
+    fn drop(&mut self) {
+        let surface = self.surface.take();
+        self.queue.alone(|| drop(surface));
     }
 }
 
@@ -664,7 +705,8 @@ impl fmt::Debug for Surface {
 /// restored, so that a panic that drops a frame ends as a panic does, not as an abort.
 #[derive(Debug)]
 pub struct SurfaceFrame {
-    texture: wgpu::SurfaceTexture,
+    /// There until it is presented, or dropped.
+    texture: Option<wgpu::SurfaceTexture>,
     target: RenderTarget,
     queue: Queue,
     /// The surface's count of the images that the GPU has not finished.
@@ -685,9 +727,17 @@ impl Drop for Outstanding {
     }
 }
 
+impl Drop for SurfaceFrame {
+    fn drop(&mut self) {
+        if let Some(texture) = self.texture.take() {
+            self.queue.discard(texture, &self.target.state);
+        }
+    }
+}
+
 impl SurfaceFrame {
-    /// The target to draw into. It is valid until the frame is presented, clones of it too: a pass
-    /// or a readback that uses one later panics. It cannot be sampled ([`Gpu::create_bind_group`]
+    /// The target to draw into. It is valid until the frame is presented or dropped, clones of it
+    /// too: a pass or a readback that uses one later panics. It cannot be sampled ([`Gpu::create_bind_group`]
     /// panics on it). It can be read back before it is presented ([`Gpu::read_render_target`]) where
     /// the window lets the GPU copy its images, as Vulkan and Direct3D 12 usually do: a capture of
     /// what a game shows reads it (`docs/adr/0122-the-development-channel.md`).
@@ -703,10 +753,16 @@ impl SurfaceFrame {
     /// thread at a time reaches the device's queue. Once the GPU device is lost, nothing is shown:
     /// wgpu 30 refuses to present the image, silently, and keeps it acquired until the [`Surface`]
     /// releases it, when it is configured again, dropped or restored at the latest.
-    pub fn present(self) {
-        self.queue.present(self.texture, &self.target.state);
+    ///
+    /// # Panics
+    ///
+    /// If its [`Surface`] was dropped before.
+    #[track_caller]
+    pub fn present(mut self) {
+        let texture = self.texture.take().expect("there until it is presented");
+        self.queue.present(texture, &self.target.state);
         // Counted until the GPU has finished all that was submitted so far, this image's work last.
-        let counted = Unfinished::count(self.unfinished);
+        let counted = Unfinished::count(Arc::clone(&self.unfinished));
         self.queue.on_submitted_work_done(move || drop(counted));
     }
 }

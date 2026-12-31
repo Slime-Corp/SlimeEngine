@@ -35,7 +35,9 @@ impl Gpu {
     /// # Panics
     ///
     /// If `contents` is empty (wgpu cannot bind an empty buffer), or larger than the device allows
-    /// ([`Gpu::max_buffer_size`], 256 MiB at least: the engine's floor).
+    /// ([`Gpu::max_buffer_size`], 256 MiB at least: the engine's floor). Its length need not be a
+    /// multiple of 4 bytes: a draw reads no vertex that it does not hold whole.
+    #[track_caller]
     pub fn create_vertex_buffer(
         &self,
         label: &str,
@@ -68,6 +70,7 @@ impl Gpu {
     ///
     /// If `size` is zero or not a multiple of 4 bytes, which GPU copies require, or larger than
     /// the device allows ([`Gpu::max_buffer_size`]).
+    #[track_caller]
     pub fn create_zeroed_vertex_buffer(
         &self,
         label: &str,

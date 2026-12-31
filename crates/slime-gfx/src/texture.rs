@@ -82,6 +82,7 @@ impl Gpu {
     /// targets take ([`TextureFormat::is_integer`]); if `width` or `height` is
     /// zero or larger than the device allows ([`Gpu::max_texture_dimension`], 8192 at least:
     /// the engine's floor); or if `pixels` does not hold `width * height * 4` bytes.
+    #[track_caller]
     pub fn create_texture(
         &self,
         label: &str,
@@ -157,6 +158,7 @@ impl Gpu {
     /// ([`Gpu::max_texture_dimension`]), or, for a block-compressed format, not a multiple of 4; if
     /// `format` holds integers, which only render targets take; if `levels` is empty or has more
     /// levels than down to one pixel; or if a level does not hold exactly its bytes.
+    #[track_caller]
     pub fn create_texture_with_levels(
         &self,
         label: &str,
@@ -196,6 +198,7 @@ impl Gpu {
     /// # Panics
     ///
     /// As [`Gpu::create_texture_with_levels`], for a level holding six faces.
+    #[track_caller]
     pub fn create_cube_texture(
         &self,
         label: &str,
@@ -208,6 +211,7 @@ impl Gpu {
 
     /// Creates a texture of `layers` images (1, or 6 for a cube) from the levels the caller
     /// gives, each level holding every image, and submits their copies at once.
+    #[track_caller]
     fn create_texture_from_levels(
         &self,
         label: &str,
@@ -259,6 +263,7 @@ impl Gpu {
     /// # Panics
     ///
     /// As [`Gpu::create_texture_with_levels`].
+    #[track_caller]
     pub(crate) fn stage_texture(
         &self,
         label: &str,
@@ -690,5 +695,18 @@ mod tests {
         assert_eq!((halved.width, halved.height), (2, 1));
         // (0 * 2 + 50 * 2 + 100) / 5 = 40 and (100 + 150 * 2 + 250 * 2) / 5 = 180.
         assert_eq!(&*halved.pixels, &[40, 40, 40, 255, 180, 180, 180, 255]);
+    }
+    /// A cube of this side takes 4 GiB and a little more, which counted in 32 bits would come back
+    /// to few bytes. The size is refused before anything is made, whatever the device's limits.
+    #[test]
+    #[should_panic(expected = "needs 4295301216 bytes, but 333920 were given")]
+    fn the_bytes_of_a_large_cube_are_counted_whole() {
+        let mut gpu = Gpu::new().expect("a GPU adapter must be available");
+        gpu.limits = std::sync::Arc::new(wgpu::Limits {
+            max_texture_dimension_2d: 16_384,
+            ..wgpu::Limits::default()
+        });
+        let wrapped = vec![0; 333_920];
+        let _ = gpu.create_cube_texture("cube", 13_378, TextureFormat::Rgba8Unorm, &[&wrapped]);
     }
 }

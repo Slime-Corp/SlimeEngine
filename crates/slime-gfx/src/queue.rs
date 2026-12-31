@@ -54,8 +54,14 @@ impl Queue {
 
     /// Hands `texture`, a window's image whose state is `image`, to the window. It can wait for the
     /// display, and every submission of the other threads with it.
+    ///
+    /// # Panics
+    ///
+    /// If the window has taken it back ([`TargetState::expect_held`]).
+    #[track_caller]
     pub(crate) fn present(&self, texture: wgpu::SurfaceTexture, image: &TargetState) {
         self.alone(|| {
+            image.expect_held();
             if !image.was_submitted() {
                 // wgpu clears an image that nothing drew into when it is presented, and keeps that
                 // work, with everything earlier frames used, until a submission lets it see what
@@ -65,6 +71,15 @@ impl Queue {
             }
             image.released.store(true, Ordering::Relaxed);
             self.queue.present(texture);
+        });
+    }
+
+    /// Drops `texture`, a window's image whose state is `image`, which was not shown: no submission
+    /// takes it from then on.
+    pub(crate) fn discard(&self, texture: wgpu::SurfaceTexture, image: &TargetState) {
+        self.alone(|| {
+            image.released.store(true, Ordering::Relaxed);
+            drop(texture);
         });
     }
 
@@ -213,6 +228,24 @@ mod tests {
     fn an_image_that_its_window_took_back_is_not_read_back() {
         let gpu = gpu();
         let _ = gpu.read_render_target(&taken_back(&gpu));
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "`window, frame 1`, the image of a window, is declared as sampled, but no shader"
+    )]
+    fn a_pass_does_not_sample_the_image_of_a_window() {
+        let gpu = gpu();
+        let target = gpu
+            .create_render_target("color", 4, 4, crate::TextureFormat::Rgba8Unorm)
+            .expect("the GPU has memory for it");
+        let targets = [ColorTarget::kept(&target)];
+        let image = window_image(&gpu);
+        let uses = [crate::PassUse::SampledTarget(&image)];
+        gpu.render(
+            &RenderPassDescriptor::new(&targets).with_uses(&uses),
+            |_pass| {},
+        );
     }
 
     /// The window can take it back on another thread, once the pass is recorded.

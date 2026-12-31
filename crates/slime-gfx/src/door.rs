@@ -170,7 +170,7 @@ impl Gpu {
             self.id.owns(target.gpu, "a render target");
         }
         for used in uses {
-            used.owned_by(self.id);
+            used.check(self.id);
         }
         let memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let ((lent, valid), error) = within_error_scopes(&self.device, || {

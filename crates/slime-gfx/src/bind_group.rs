@@ -186,6 +186,7 @@ impl Gpu {
     /// If two entries have the same binding number, or a uniform or storage binding a size of zero;
     /// if a binding number, or how many bindings of a kind a shader stage reads, is beyond what the
     /// device allows, the engine's floor at least ([`Gpu::new`]): these are bugs in the caller.
+    #[track_caller]
     pub fn create_bind_group_layout(
         &self,
         label: &str,

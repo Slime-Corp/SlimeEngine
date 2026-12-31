@@ -110,9 +110,9 @@ pub struct DepthState {
 ///
 /// Negative values push surfaces away, towards 0, the farthest depth. A shadow map is drawn with
 /// one, so that a surface does not shadow itself where its depth and the stored one differ only by
-/// rounding (shadow acne). The offset is not clamped, and `slope_scale` must be finite: wgpu passes
-/// it to the driver unchecked, and a NaN or an infinity gives undefined depths. The default, zero,
-/// is no bias.
+/// rounding (shadow acne). The offset is not clamped, and `slope_scale` must be finite: a NaN
+/// or an infinity would give undefined depths, and the pipeline is refused. The default, zero, is no
+/// bias.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DepthBias {
     /// The constant part, in units of r.
