@@ -82,10 +82,6 @@ quote = "1.0.47"
 raw-window-handle = "0.6.2"
 syn = "3.0.8"
 thiserror = "2.0.21"
-# Parses TOML documents, sources and saves (ADR-0080): only its parser, `toml_parser`, `winnow` and
-# `toml_datetime`, without its writer, since the engine writes its documents itself, and without
-# `serde`.
-toml_edit = { version = "0.25.17", default-features = false, features = ["parse"] }
 # The `attributes` feature (`#[instrument]`) is left out: it pulls in a proc-macro stack.
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

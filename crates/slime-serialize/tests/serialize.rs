@@ -610,7 +610,7 @@ fn many_warnings_cost_time_in_proportion_with_the_document_and_are_capped() {
 #[test]
 fn a_document_of_more_values_than_a_reader_reads_is_refused_before_it_is_read() {
     let registry = registry();
-    // 16 MiB of empty arrays, more than 5 million, which the parser took gigabytes to read.
+    // 16 MiB of empty arrays, more than 5 million, which would take gigabytes to read.
     let text = format!("a = [{}]", vec!["[]"; (MAX_SIZE - 6) / 3].join(","));
     assert!(text.len() <= MAX_SIZE);
     let started = std::time::Instant::now();
@@ -785,24 +785,10 @@ fn documents_that_are_not_ones_give_errors_and_never_panic() {
     for depth in [MAX_DEPTH + 4, 200, 10_000] {
         let error = read(&registry, "test::Tint", &nested(depth), Mode::Strict).expect_err("deep");
         assert!(
-            matches!(
-                error.problem(),
-                ReadProblem::TooDeep { .. } | ReadProblem::Syntax(_)
-            ),
+            matches!(error.problem(), ReadProblem::TooDeep { limit: MAX_DEPTH }),
             "{depth}: {error}"
         );
     }
-    let error = read(
-        &registry,
-        "test::Tint",
-        &nested(MAX_DEPTH + 4),
-        Mode::Strict,
-    )
-    .unwrap_err();
-    assert!(matches!(
-        error.problem(),
-        ReadProblem::TooDeep { limit: MAX_DEPTH }
-    ));
     let large = " ".repeat(MAX_SIZE + 1);
     let error = read(&registry, "test::Tint", &large, Mode::Strict).expect_err("too large");
     assert!(matches!(error.problem(), ReadProblem::TooLarge { .. }));

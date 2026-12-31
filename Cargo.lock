@@ -3290,7 +3290,6 @@ dependencies = [
  "slime-math",
  "slime-reflect",
  "thiserror 2.0.24",
- "toml_edit",
 ]
 
 [[package]]

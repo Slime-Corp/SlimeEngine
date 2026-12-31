@@ -183,6 +183,9 @@ if runs lint; then
     step "Clippy, for what compares the engine's small parts with the libraries replaced, a workspace apart"
     cargo clippy --locked --manifest-path crates/slime-cook/reference/Cargo.toml --target-dir target/slime-cook-reference --workspace --all-targets -- -D warnings
 
+    step "Clippy, for what compares the engine's reader of TOML with the library replaced, a workspace apart"
+    cargo clippy --locked --manifest-path crates/slime-serialize/reference/Cargo.toml --target-dir target/slime-serialize-reference --workspace --all-targets -- -D warnings
+
     step "Rustdoc"
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
