@@ -50,6 +50,12 @@
             pkgs.lychee
             # Links the programs built for Linux, faster than rustc's own lld (ADR-0221).
             pkgs.mold
+            # What scripts/shaders.sh compiles the engine's shaders with: DXC, Microsoft's compiler for
+            # Direct3D 12, and spirv-val, Khronos's validator of what naga writes for Vulkan. Their versions
+            # are those of the lockfile: a `nix flake update` that changes DXC's asks for
+            # `scripts/shaders.sh` in the same commit (docs/rules/engine/shaders.md).
+            pkgs.directx-shader-compiler
+            pkgs.spirv-tools
             # Times a program's start, from its process's launch to its exit after its first image
             # (ADR-0189).
             pkgs.hyperfine
