@@ -1,0 +1,41 @@
+# journal 3
+# level
+key = "yard"
+file = "{yard}"
+# file
+scene = "00000000-0000-0000-0000-000000000001"
+path = "yard.scene"
+text = "# The yard: two lamps, a well, and a sign that points at it.\n\n[assets]\nlamp = { id = \"00000000-0000-0000-0000-000000000002\", path = \"lamp.scene\" }\n\n[entities]\n# By the gate.\ngate = { prefab = \"lamp\" }\nporch = { prefab = \"lamp\" } # to light the door\nwell = { components = { Name = \"well\" } }\nsign = { components = { Name = \"sign\", \"test::Aim\" = { at = \"well\" } } }\n\n# The gate's lamp, a step east.\n[changed.gate.Transform]\ntranslation = { x = 4.0 }\n"
+# do
+label = "Name the well a"
+at = 1798761600000
+session = 3
+agent = "claude-code"
+agent_version = "2.1"
+client = "slime-mcp"
+client_version = "0.6.0"
+executable = "/usr/bin/claude"
+author = "agent"
+# command
+SetProperty = { entity = "yard/well", component = "Name", path = "0", value = "a" }
+# do
+label = "Name the well b"
+at = 1798761601000
+author = "person"
+# command
+SetProperty = { entity = "yard/well", component = "Name", path = "0", value = "b" }
+# undo
+at = 1798761602000
+session = 3
+agent = "claude-code"
+agent_version = "2.1"
+client = "slime-mcp"
+client_version = "0.6.0"
+executable = "/usr/bin/claude"
+author = "agent"
+# redo
+at = 1798761603000
+author = "person"
+# undo
+at = 1798761604000
+author = "unknown"

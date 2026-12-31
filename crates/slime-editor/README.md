@@ -50,13 +50,15 @@ editor's other panels come with Stage 6c's next milestones.
   the files written, those that wait and those left as another program changed them
   (`docs/adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md`).
 - `Editor::keep_journal` keeps a journal of the steps, as text, written as they are made, from the
-  level as it is before any step; `Editor::recover` opens the level from the journal and plays it
-  again: what recovers an editor that crashed, with its history and its selection, and what
-  replays a session of tests or of an agent. `Editor::keep_journal`'s documentation describes a
+  level as it is before any step, and forces each entry to the disk without making the editor wait;
+  `Editor::recover` opens the level from the journal and plays it again, with its history and its
+  selection, what replays a session of tests or of an agent; `Editor::resume` goes on with the
+  journal too, what recovers an editor that crashed. A journal that a crash of the system cut gives
+  every whole step, and `Editor::cut` says where it was cut and what keeps the rest. `Editor::keep_journal`'s documentation describes a
   journal's entries; its first line names its format's version (`Editor::JOURNAL_VERSION`), and
   a later version is refused, and left as it is (`EditError::LaterJournal`). One of version 1,
-  which named no author, is recovered of unknown authors; versions 1 and 2, which held the level in
-  one text, are written again as version 3, a text for each file, before the editor goes on with them
+  which named no author, is recovered of unknown authors; one of an earlier version is written again as version 4, each entry sealed, before the editor
+  goes on with it
   (`docs/adr/0340-the-authors-of-an-editors-steps-kept-a-number-for-the-time-agents-alone-named-in-the-panel-the-log-without-values.md`).
   A level written
   whose journal's `# written` entry a crash lost is recovered as written. A tool reads the

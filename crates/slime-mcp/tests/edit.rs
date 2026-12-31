@@ -432,7 +432,7 @@ fn main() {
         "read whole by pages"
     );
     assert!(pages > 1, "{pages} pages");
-    assert!(read.starts_with("# journal 3\n# level\n"), "{read:?}");
+    assert!(read.starts_with("# journal 4\n# level\n"), "{read:?}");
     for entry in [
         "# level\n",
         "# do\n",

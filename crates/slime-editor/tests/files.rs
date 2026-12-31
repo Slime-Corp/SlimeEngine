@@ -2,9 +2,13 @@
 //! (`docs/adr/0362-levels-of-several-files.md`,
 //! `docs/adr/0383-a-level-of-several-files-saved-whole-through-a-record-beside-it.md`).
 
+#[path = "common/seals.rs"]
+mod seals;
+
 use std::fs;
 use std::path::PathBuf;
 
+use seals::resealed;
 use slime_assets::AssetId;
 use slime_editor::{EditError, Editor, Signature};
 use slime_files::HeldFile;
@@ -125,10 +129,9 @@ impl Yard {
     /// An editor recovered from the journal, which goes on with it.
     fn recover(&self) -> Result<(World, Editor), EditError> {
         let mut world = World::new();
-        let journal = self.read("journal");
         let held = HeldFile::hold(self.at("journal")).expect("held");
         let (scenes, file) = (SceneLibrary::new(), self.at("yard.scene"));
-        let editor = Editor::recover(&mut world, scenes, &file, "yard", &journal, Some(held))?;
+        let editor = Editor::resume(&mut world, scenes, &file, "yard", held)?;
         Ok((world, editor))
     }
 
@@ -848,7 +851,13 @@ fn a_save_whose_mark_the_journal_lost_is_known_by_its_files() {
     fs::write(yard.at("journal"), &marked[..marked.len() - 20]).expect("cut");
     let mut world = World::new();
     let (file, text) = (yard.at("yard.scene"), yard.read("journal"));
-    let recovered = Editor::recover(&mut world, SceneLibrary::new(), &file, "yard", &text, None);
+    let recovered = Editor::recover(
+        &mut world,
+        SceneLibrary::new(),
+        &file,
+        "yard",
+        text.as_bytes(),
+    );
     assert_eq!(recovered.expect("recovered").unwritten(), 0);
 }
 
@@ -895,6 +904,91 @@ fn a_mark_cut_by_a_crash_is_written_again_whole() {
     assert_eq!((editor.unwritten(), editor.done().count()), (1, 2));
 }
 
+/// Renames the yard's well `count` times, by names long enough for some of them to be more than what a
+/// journal keeps of what was saved.
+fn many_steps(world: &mut World, editor: &mut Editor, count: usize) {
+    for step in 0..count {
+        let name = format!("{step}{}", "o".repeat(10_000));
+        rename(world, editor, "yard/pond", &name);
+    }
+}
+
+/// Days of work on a level never quit without something left to save: what was saved leaves the
+/// journal, which holds what was not, and what was selected.
+#[test]
+fn a_journal_does_not_grow_by_what_was_saved_from_one_recovery_to_the_next() {
+    let yard = Yard::new("grows");
+    let (mut world, mut editor) = yard.journaled();
+    let mut lengths = Vec::new();
+    for day in 0..4 {
+        many_steps(&mut world, &mut editor, 40);
+        editor.select(vec![id("yard/lamp")]);
+        editor.write(&mut world).expect("written");
+        rename(&mut world, &mut editor, "yard/gate", &format!("gate {day}"));
+        editor.select(vec![id("yard/gate")]);
+        rename(&mut world, &mut editor, "yard/lamp", &format!("lamp {day}"));
+        let expected = texts(&mut world, &editor);
+        drop(editor);
+        (world, editor) = yard.recover().expect("recovered");
+        lengths.push(yard.read("journal").len());
+        assert_eq!(texts(&mut world, &editor), expected);
+        assert_eq!((editor.unwritten(), editor.done().len()), (2, 2));
+        assert_eq!(editor.cut(), None);
+        // Undone one by one, each selects what was selected before it, the first since the save too.
+        undo(&mut world, &mut editor);
+        assert_eq!(editor.selection(), [id("yard/gate")]);
+        undo(&mut world, &mut editor);
+        assert_eq!(editor.selection(), [id("yard/lamp")]);
+        assert_eq!(editor.unwritten(), 0);
+        redo(&mut world, &mut editor);
+        redo(&mut world, &mut editor);
+        assert_eq!(texts(&mut world, &editor), expected);
+    }
+    let (least, most) = (lengths.iter().min(), lengths.iter().max());
+    let (least, most) = (*least.expect("some"), *most.expect("some"));
+    assert!(most < 32 << 10 && most - least < 1024, "{lengths:?}");
+}
+
+/// What a journal may not start anew from: a save that a step made before was undone since; one that
+/// the files do not hold any more; and little work, whose steps can still be undone after a crash.
+#[test]
+fn a_journal_stays_whole_where_its_last_save_is_not_enough() {
+    for (name, steps) in [("undone", 40), ("little", 3), ("unmarked", 40)] {
+        let yard = Yard::new(&format!("whole-{name}"));
+        let (mut world, mut editor) = yard.journaled();
+        many_steps(&mut world, &mut editor, steps);
+        editor.write(&mut world).expect("written");
+        match name {
+            "undone" => {
+                undo(&mut world, &mut editor);
+                undo(&mut world, &mut editor);
+                redo(&mut world, &mut editor);
+            }
+            // The next save is made, and its mark lost.
+            "unmarked" => {
+                rename(&mut world, &mut editor, "yard/gate", "old gate");
+                let journal = yard.read("journal");
+                editor.write(&mut world).expect("written");
+                drop(editor);
+                fs::write(yard.at("journal"), journal).expect("the mark lost");
+                let held = HeldFile::hold(yard.at("other")).expect("held");
+                (world, editor) = yard.open();
+                editor.keep_journal(&world, held).expect("kept");
+            }
+            _ => rename(&mut world, &mut editor, "yard/gate", "old gate"),
+        }
+        let expected = texts(&mut world, &editor);
+        drop(editor);
+        let before = yard.read("journal");
+        let (mut world, mut editor) = yard.recover().expect("recovered");
+        assert!(yard.read("journal").starts_with(&before), "{name}");
+        assert_eq!(texts(&mut world, &editor), expected, "{name}");
+        assert!(editor.done().len() >= steps - 1, "{name}");
+        undo(&mut world, &mut editor);
+        undo(&mut world, &mut editor);
+    }
+}
+
 #[test]
 fn a_recovery_takes_the_text_that_the_last_mark_says_whoever_would_write_it_otherwise() {
     let yard = Yard::new("fingerprint");
@@ -911,7 +1005,7 @@ fn a_recovery_takes_the_text_that_the_last_mark_says_whoever_would_write_it_othe
         &slime_cook::ids::fingerprint(written.as_bytes()),
         &slime_cook::ids::fingerprint(earlier.as_bytes()),
     );
-    fs::write(yard.at("journal"), journal).expect("written");
+    fs::write(yard.at("journal"), resealed(&journal)).expect("written");
     let (mut world, mut editor) = yard.recover().expect("recovered");
     editor.write(&mut world).expect("written");
     assert_eq!(
@@ -1087,6 +1181,59 @@ fn what_a_level_of_many_files_costs() {
     }
 }
 
+/// What the journal costs a step, on the editor's thread, and what a long one costs as the editor
+/// comes back: `docs/measurements.md` keeps the figures. The system's temporary directory says which disk.
+#[test]
+#[ignore = "a measure by hand, at rest, in a release build"]
+fn what_a_journal_costs() {
+    use std::time::{Duration, Instant};
+
+    let yard = Yard::new("journal-cost");
+    let (mut world, mut editor) = yard.journaled();
+    for gap in [1, 8] {
+        let mut took: Vec<Duration> = (0..2_000)
+            .map(|index| {
+                std::thread::sleep(Duration::from_millis(gap));
+                let started = Instant::now();
+                rename(&mut world, &mut editor, "yard/pond", &format!("{index}"));
+                started.elapsed()
+            })
+            .collect();
+        took.sort();
+        println!(
+            "a step each {gap} ms: usual {:?}, 99th percentile {:?}, worst {:?}",
+            took[1_000], took[1_980], took[1_999]
+        );
+    }
+    drop(editor);
+    for steps in [1_000, 10_000, 100_000] {
+        for saved in [false, true] {
+            let yard = Yard::new(&format!("journal-cost-{steps}-{saved}"));
+            let (mut world, mut editor) = yard.journaled();
+            for index in 0..steps {
+                rename(&mut world, &mut editor, "yard/pond", &format!("{index}"));
+            }
+            if saved {
+                editor.write(&mut world).expect("written");
+            }
+            rename(&mut world, &mut editor, "yard/pond", "the last");
+            drop(editor);
+            let size = || fs::metadata(yard.at("journal")).expect("there").len() / 1024;
+            let before = size();
+            let took = || {
+                let started = Instant::now();
+                drop(yard.recover().expect("recovered"));
+                started.elapsed()
+            };
+            let (first, second) = (took(), took());
+            println!(
+                "{steps} steps, saved {saved}: {before} KiB opened in {first:?}, then {} KiB in {second:?}",
+                size()
+            );
+        }
+    }
+}
+
 /// A folder made by someone else holds a level, and the record of a save that reaches out of it.
 #[test]
 fn a_record_that_reaches_out_of_the_level_s_directory_is_refused_and_touches_nothing() {
@@ -1214,7 +1361,7 @@ fn a_journal_that_holds_a_file_out_of_the_level_s_directory_is_refused() {
     for path in ["../south.scene", "/south.scene"] {
         let reaching = journal.replace("\"south.scene\"", &format!("{path:?}"));
         assert_ne!(reaching, journal);
-        fs::write(yard.at("journal"), reaching).expect("written");
+        fs::write(yard.at("journal"), resealed(&reaching)).expect("written");
         let error = yard.recover().map(drop).expect_err("refused");
         assert!(
             matches!(&error, EditError::Journal(why) if why.contains(path)),
@@ -1287,7 +1434,7 @@ fn a_journal_finds_a_part_moved_into_the_directory_since() {
     // The path as an earlier editor kept it, in the level's own text and as the file's.
     let journal = was.replace("south.scene", "../elsewhere/south.scene");
     assert_ne!(journal, was);
-    fs::write(yard.at("journal"), journal).expect("written");
+    fs::write(yard.at("journal"), resealed(&journal)).expect("written");
     let own = yard.read("yard.scene");
     let own = own.replace("south.scene", "../elsewhere/south.scene");
     fs::write(yard.at("yard.scene"), own).expect("written");
@@ -1311,7 +1458,7 @@ fn a_journal_s_mark_of_a_file_out_of_the_level_s_directory_is_not_read() {
     let apart = |fingerprint: &str| {
         let mark =
             format!("# written\nfiles = [\"../{name}\"]\nfingerprints = [\"{fingerprint}\"]\n");
-        fs::write(yard.at("journal"), format!("{journal}{mark}")).expect("written");
+        fs::write(yard.at("journal"), resealed(&format!("{journal}{mark}"))).expect("written");
         let (mut world, mut editor) = yard.recover().expect("recovered");
         editor.write(&mut world).expect("saved").apart
     };
@@ -1439,7 +1586,7 @@ fn a_journal_s_mark_finds_a_part_moved_into_the_directory_since() {
             &slime_cook::ids::fingerprint(now.as_bytes()),
         );
     }
-    fs::write(yard.at("journal"), journal).expect("written");
+    fs::write(yard.at("journal"), resealed(&journal)).expect("written");
     let (mut world, mut editor) = yard.recover().expect("recovered");
     editor.write(&mut world).expect("saved");
     assert!(yard.read("south.scene").contains("deeper pond"));

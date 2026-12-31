@@ -4063,7 +4063,7 @@ mod tests {
         assert!(
             yard.board
                 .as_deref()
-                .is_some_and(|text| text.starts_with("# journal 3\n# do")),
+                .is_some_and(|text| text.starts_with("# journal 4\n# do")),
             "the copy on the system's clipboard"
         );
     }

@@ -3,7 +3,9 @@
 //! `docs/adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md`).
 //! [`Editor::keep_journal`](crate::Editor::keep_journal) says what each entry holds.
 
+mod forced;
 mod page;
+mod whole;
 
 use std::cell::{OnceCell, RefCell};
 use std::fs::{self, File, OpenOptions};
@@ -23,6 +25,12 @@ use crate::editor::Editor;
 use crate::error::EditError;
 use crate::level::Level;
 use crate::signature::Signature;
+use forced::Forcer;
+pub(crate) use whole::{
+    LastSave, Whole, first_entry, last_save, sealed, start_of_line, unwritten,
+    unwritten_at_its_end, whole,
+};
+use whole::{after_the_start, sealed_each};
 
 /// The list that a journal's cursors name, which has no filter.
 const LISTING: Listing<'static> = Listing {
@@ -35,6 +43,8 @@ static NUMBERS: AtomicU64 = AtomicU64::new(1);
 
 /// A journal being written, to a file that this editor holds, so that no other writes it.
 pub(crate) struct Journal {
+    /// What forces it to the disk, dropped first: the file is let go once all of it is there.
+    forcer: Forcer,
     file: File,
     held: HeldFile,
     /// Its number in the process, which its cursors hold: one made anew, by
@@ -62,32 +72,60 @@ pub(crate) struct JournalPage {
 impl Journal {
     /// The journal `text` going on in the file `held`, a new journal's first entry or a journal
     /// recovered: `text` is written there first, whole or not at all, unless the file holds it
-    /// already, so that a crash meanwhile leaves no part of an entry. Later entries are appended,
+    /// already, `there`, so that a crash meanwhile leaves no part of an entry. Later entries are appended,
     /// so that a file cut apart from the editor stays shorter than what the journal wrote, rather
     /// than holding zeros up to where the journal writes next.
-    pub(crate) fn open(held: HeldFile, text: &str) -> Result<Self, EditError> {
+    pub(crate) fn open(held: HeldFile, text: &str, there: bool) -> Result<Self, EditError> {
         let path = held.path();
         let failed = |error| EditError::JournalFile {
             path: path.to_owned(),
             error,
         };
-        if fs::read(path).ok().as_deref() != Some(text.as_bytes()) {
+        if !there {
             crate::level::write_whole(path, text.as_bytes()).map_err(failed)?;
         }
         let file = OpenOptions::new().append(true).open(path).map_err(failed)?;
+        let journal = Self::over(file, held, text.len() as u64)?;
+        // The run that a crash of the editor ended may not have forced its last entries.
+        if there {
+            journal.forcer.handed();
+        }
+        Ok(journal)
+    }
+
+    /// The journal that goes on in `file`, the file `held` opened, which holds `written` bytes.
+    fn over(file: File, held: HeldFile, written: u64) -> Result<Self, EditError> {
+        let forcer = file
+            .try_clone()
+            .and_then(|file| Forcer::new(move || file.sync_data()))
+            .map_err(|error| EditError::JournalFile {
+                path: held.path().to_owned(),
+                error,
+            })?;
         Ok(Self {
+            forcer,
             file,
             held,
             number: NUMBERS.fetch_add(1, Ordering::Relaxed),
-            written: text.len() as u64,
+            written,
             torn: false,
         })
     }
 
-    /// Adds `text`, entries whole, and hands it to the system at once: what a crash of the editor
-    /// does not lose, which a crash of the system may. Once a write failed, what it left of its
-    /// entry is cut, and the journal adds nothing more.
-    pub(crate) fn add(&mut self, text: &str) -> Result<(), EditError> {
+    /// The journal going on in a pipe, and what reads it.
+    #[cfg(all(test, unix))]
+    pub(crate) fn into_a_pipe(self) -> (Self, io::PipeReader) {
+        let (reader, writer) = io::pipe().expect("a pipe");
+        let file = File::from(std::os::fd::OwnedFd::from(writer));
+        let journal = Self::over(file, self.held, self.written).expect("a journal");
+        (journal, reader)
+    }
+
+    /// Adds `text`, entries whole, sealed ([`sealed`]), and hands it to the system at once: what a
+    /// crash of the editor does not lose. It is forced to the disk right after, without waiting for
+    /// it, so that a crash of the system loses what was done in the last instant alone. Once a write
+    /// failed, what it left of its entry is cut, and the journal adds nothing more.
+    pub(crate) fn add(&mut self, text: String) -> Result<(), EditError> {
         let path = self.held.path();
         if self.torn {
             return Err(EditError::Journal(format!(
@@ -95,6 +133,7 @@ impl Journal {
                 path.display()
             )));
         }
+        let text = sealed(text);
         if let Err(error) = self
             .file
             .write_all(text.as_bytes())
@@ -113,10 +152,19 @@ impl Journal {
             )));
         }
         self.written += text.len() as u64;
+        self.forcer.handed();
         Ok(())
     }
 
-    /// Forces what the journal holds to the disk: before a save of several files, so that a crash
+    /// Why what it wrote may be lost, once the disk refused it: the editor stops, as for a write that
+    /// failed.
+    pub(crate) fn lost(&self) -> Option<String> {
+        let why = self.forcer.failed()?;
+        let path = self.held.path().display();
+        Some(format!("{path} cannot be forced to the disk: {why}"))
+    }
+
+    /// Waits until all that the journal holds is on the disk: before a save, so that a crash
     /// of the system does not leave files that hold steps which the journal lost. Refused once a
     /// write failed: the files would hold the step that the journal lacks.
     pub(crate) fn sync(&self) -> Result<(), EditError> {
@@ -125,7 +173,7 @@ impl Journal {
                 "it lacks a step that could not be written there",
             ))
         } else {
-            self.file.sync_data()
+            self.forcer.wait()
         };
         synced.map_err(|error| EditError::JournalFile {
             path: self.held.path().to_owned(),
@@ -291,7 +339,7 @@ fn start_with(
     for file in files {
         start.push_str(&file_entry(world, file)?);
     }
-    Ok(start)
+    Ok(sealed(start))
 }
 
 /// The entry of a file of the level, which holds its whole text: refused where that text, its quotes
@@ -318,38 +366,31 @@ fn texts<'t>(
     Ok(format!("# {name}\n{}", composer.finish().map_err(journal)?))
 }
 
-/// The bytes of `journal`, of this version, before its last entry, when that is a mark `# written`
-/// that a crash of the system cut, which [`entries`] reads as a level written: what follows it would
-/// be read as part of it, or refuse the journal.
-pub(crate) fn without_a_mark_cut(world: &World, journal: &str) -> Result<Option<usize>, EditError> {
-    let Some((at, _)) = journal.match_indices("\n# ").last() else {
-        return Ok(None);
-    };
-    if !journal[at + 1..].starts_with("# written") {
-        return Ok(None);
-    }
-    // This version writes the files of each mark: one that names none is a cut one, or came from a
-    // journal of an earlier version, and is written again as this one does.
-    let mark = format!("{}{}", version_line(), &journal[at + 1..]);
-    let read = entries(world, &mark)?.pop();
-    let cut = matches!(read, Some((_, Entry::Written(files))) if files.is_empty());
-    Ok(cut.then_some(at + 1))
-}
-
 /// The entry of the level written back to its files, as they are now: the path of each and the
-/// fingerprint of its text, by which the level played again takes the files' own texts.
-pub(crate) fn written(world: &World, level: &Level) -> Result<String, EditError> {
+/// fingerprint of its text, by which the level played again takes the files' own texts; what is
+/// selected; and how many things of the level they could not hold, `left_out`, when it is known.
+/// None left out, a journal may start anew from there ([`last_save`]).
+pub(crate) fn written(
+    world: &World,
+    level: &Level,
+    left_out: Option<usize>,
+    selection: &[PersistentId],
+) -> Result<String, EditError> {
     let list = |texts: Vec<String>| Value::List(texts.into_iter().map(Value::Text).collect());
-    let files = level.files.iter();
-    let paths = files.clone().map(|file| level.path_of(&file.file));
-    let fingerprints = files.map(|file| slime_cook::ids::fingerprint(file.text.as_bytes()));
+    let (paths, fingerprints) = level.fingerprints().unzip();
     let mut composer = Composer::new(world.registry());
     for (key, texts) in [
-        ("files", paths.collect()),
-        ("fingerprints", fingerprints.collect()),
+        ("files", list(paths)),
+        ("fingerprints", list(fingerprints)),
+        ("selection", identities(selection)),
     ] {
         composer
-            .put(&[key], "Vec<String>", &list(texts))
+            .put(&[key], "Vec<String>", &texts)
+            .map_err(journal)?;
+    }
+    if let Some(left_out) = left_out {
+        composer
+            .put(&["left_out"], "u64", &Value::UInt(left_out as u64))
             .map_err(journal)?;
     }
     Ok(format!(
@@ -502,20 +543,6 @@ fn identities(ids: &[PersistentId]) -> Value {
     Value::List(ids.iter().map(|id| Value::Text(id.to_string())).collect())
 }
 
-/// Whether `journal` holds a step made, undone or done again after the level was last written, or
-/// opened if it never was: what a crash, or a stop without writing, leaves.
-pub(crate) fn unwritten(journal: &str) -> bool {
-    let mut unwritten = false;
-    for line in journal.lines() {
-        match line.trim_end() {
-            "# do" | "# undo" | "# redo" => unwritten = true,
-            "# written" | "# level" => unwritten = false,
-            _ => {}
-        }
-    }
-    unwritten
-}
-
 /// The key and the file of the level that `journal` is the journal of, as its first entry says;
 /// `None` if it does not start with the level's entry, readable, whatever follows, or if its
 /// version's line is written wrongly.
@@ -565,10 +592,10 @@ pub(crate) fn may_be_of(kept: &str, whole: &Path) -> bool {
 }
 
 /// `journal`, whose entries this editor read, as a journal of this editor's version and of the level
-/// `whole`: as it is if it is one; that of a file moved since, under its name now;
-/// one of version 1 or 2, of the level whose asset ID is `scene`, under the version's line,
-/// its level's text in an entry of its own, the entries after it as they were: those of version 1
-/// of unknown authors, as nothing in them says otherwise.
+/// `whole`: as it is if it is one, its last line ended; that of a file moved since, under its name now;
+/// one of an earlier version, of the level whose asset ID is `scene`, under the version's line,
+/// each text of the level in an entry of its own, the entries after it as they were, each sealed:
+/// those of version 1 of unknown authors, as nothing in them says otherwise.
 ///
 /// # Errors
 ///
@@ -580,9 +607,8 @@ pub(crate) fn of_this_version(
     whole: &Path,
 ) -> Result<String, EditError> {
     let start = start_of(journal)?;
-    let rest = &journal[start.at..];
-    let end = end_of_first(rest);
-    let mut entries = entries(world, &journal[..start.at + end])?.into_iter();
+    let end = after_the_start(journal);
+    let first = entries(world, &journal[..end])?.into_iter().next();
     let Some((
         _,
         Entry::Level {
@@ -590,24 +616,34 @@ pub(crate) fn of_this_version(
             file,
             mut files,
         },
-    )) = entries.next()
+    )) = first
     else {
         return Err(EditError::Journal(
             "it does not start with the level's entry, `# level`".to_owned(),
         ));
     };
     let whole = whole.display().to_string();
-    if start.version == Editor::JOURNAL_VERSION {
-        if file == whole {
-            return Ok(journal.to_owned());
-        }
+    let now = start.version == Editor::JOURNAL_VERSION;
+    let mut text = if now && file == whole {
+        journal.to_owned()
     } else {
         for file in &mut files {
-            file.scene = Some(scene);
+            file.scene.get_or_insert(scene);
         }
+        // The entries after it name the files by their paths then, which those of the first give.
+        let rest = &journal[end..];
+        let start = start_with(world, &key, &whole, &files)?;
+        start
+            + &if now {
+                rest.to_owned()
+            } else {
+                sealed_each(rest)
+            }
+    };
+    if !text.ends_with('\n') {
+        text.push('\n');
     }
-    // The entries after it name the files by their paths then, which those of the first give.
-    Ok(start_with(world, &key, &whole, &files)? + &rest[end..])
+    Ok(text)
 }
 
 /// Where the first entry of `entries` ends: at the line that names the next one.
@@ -617,7 +653,7 @@ fn end_of_first(entries: &str) -> usize {
 }
 
 /// Where the entries of `journal` start: past its first line when that line names the journal's
-/// version, `# journal 3`; at its start when it names none, as a journal of version 1 may, written
+/// version, `# journal 4`; at its start when it names none, as a journal of version 1 may, written
 /// before journals named their version
 /// (`docs/adr/0297-one-crate-of-safe-files-and-the-editors-journal-versioned-built-by-s1.md`).
 ///
@@ -677,6 +713,7 @@ pub(crate) struct JournalFile {
 }
 
 /// An entry of a journal read.
+#[derive(Clone)]
 pub(crate) enum Entry<'t> {
     /// The level, by its key, its own file, and all its files, its own first.
     Level {
@@ -698,9 +735,20 @@ pub(crate) enum Entry<'t> {
     Redo(Signature),
     /// A selection made apart from a step.
     Select(Vec<PersistentId>),
-    /// The level written back to its files: the path of each, as [`JournalFile::path`], and the
-    /// fingerprint of its text; none in a journal of version 1 or 2, which did not say them.
-    Written(Vec<(String, String)>),
+    /// The level written back to its files.
+    Written(Mark),
+}
+
+/// What an entry of the level written says.
+#[derive(Clone, Default)]
+pub(crate) struct Mark {
+    /// The path of each file, as [`JournalFile::path`], and the fingerprint of its text; none in a
+    /// journal of version 1 or 2, which did not say them.
+    pub(crate) files: Vec<(String, String)>,
+    /// What was selected, which version 4 says.
+    pub(crate) selection: Vec<PersistentId>,
+    /// How many things of the level the files could not hold, where version 4 says it.
+    pub(crate) left_out: Option<u64>,
 }
 
 /// The entries of `text`, a journal, each with the number of the line that names it, after the
@@ -811,6 +859,8 @@ pub(crate) fn entries<'t>(
                 });
                 continue;
             }
+            // What ends what was written at once, which [`whole`] looks at.
+            seal if version > 3 && seal.split(' ').next() == Some("end") => continue,
             "undo" | "redo" if version == 1 && !body.trim().is_empty() => {
                 return Err(wrong(
                     line,
@@ -826,27 +876,9 @@ pub(crate) fn entries<'t>(
             "undo" => Entry::Undo(signature()?),
             "redo" => Entry::Redo(signature()?),
             "written" => {
-                let texts = |key: &str| -> Result<Vec<String>, EditError> {
-                    let Some(Value::List(texts)) = read("Vec<String>", key)? else {
-                        return Ok(Vec::new());
-                    };
-                    let texts = texts.into_iter().map(|text| match text {
-                        Value::Text(text) => Ok(text),
-                        _ => Err(wrong(line, &format!("`{key}` is a list of texts"))),
-                    });
-                    texts.collect()
-                };
-                let said = texts("files").and_then(|files| Ok((files, texts("fingerprints")?)));
-                Entry::Written(match said {
-                    Ok((files, prints)) if files.len() == prints.len() => {
-                        files.into_iter().zip(prints).collect()
-                    }
-                    // A last mark that a crash of the system cut says all the same that the level
-                    // was written.
-                    _ if end == text.len() => Vec::new(),
-                    Ok(_) => return Err(wrong(line, "a file written has one fingerprint")),
-                    Err(error) => return Err(error),
-                })
+                let selection = if version > 3 { selection()? } else { None };
+                let mark = mark(version, value, selection, end == text.len());
+                Entry::Written(mark.map_err(|why| wrong(line, &why))?)
             }
             "level" => {
                 let file =
@@ -887,6 +919,49 @@ pub(crate) fn entries<'t>(
     Ok(entries)
 }
 
+/// What a mark `# written` of a journal of the version `version` says, whose values `value` reads,
+/// and which selects `selection`; `last` when the journal ends there.
+fn mark(
+    version: u64,
+    value: impl Fn(&str, &str) -> Result<Option<Value>, String>,
+    selection: Option<Vec<PersistentId>>,
+    last: bool,
+) -> Result<Mark, String> {
+    let texts = |key: &str| -> Result<Vec<String>, String> {
+        let Some(Value::List(texts)) = value("Vec<String>", key)? else {
+            return Ok(Vec::new());
+        };
+        let texts = texts.into_iter().map(|text| match text {
+            Value::Text(text) => Ok(text),
+            _ => Err(format!("`{key}` is a list of texts")),
+        });
+        texts.collect()
+    };
+    let said = texts("files").and_then(|files| Ok((files, texts("fingerprints")?)));
+    let files = match said {
+        Ok((files, prints)) if files.len() == prints.len() => {
+            files.into_iter().zip(prints).collect()
+        }
+        // A last mark that a crash of the system cut says all the same that the level was written:
+        // version 3 could not tell it otherwise.
+        _ if version == 3 && last => Vec::new(),
+        Ok(_) => return Err("a file written has one fingerprint".to_owned()),
+        Err(error) => return Err(error),
+    };
+    let left_out = match version > 3 {
+        true => value("u64", "left_out")?,
+        false => None,
+    };
+    Ok(Mark {
+        files,
+        selection: selection.unwrap_or_default(),
+        left_out: match left_out {
+            Some(Value::UInt(left_out)) => Some(left_out),
+            _ => None,
+        },
+    })
+}
+
 /// The name of the file `path`.
 fn name_of(path: &str) -> String {
     let name = Path::new(path).file_name();
@@ -914,23 +989,20 @@ mod tests {
         fs::write(&path, "# level\n").expect("its first entry");
         let held = HeldFile::hold(path.clone()).expect("held");
         let refusing = File::open(&path).expect("the journal, to read");
-        let mut journal = Journal {
-            file: refusing,
-            held,
-            number: 1,
-            written: 8,
-            torn: false,
-        };
-        let (page, end) = (Page::new(1, usize::MAX), LISTING.cursor(1, 1, &[8]));
+        let mut journal = Journal::over(refusing, held, 8).expect("a journal");
+        let (page, end) = (
+            Page::new(1, usize::MAX),
+            LISTING.cursor(1, journal.number, &[8]),
+        );
         assert_eq!(journal.at_end(&end, 1), Ok(true));
-        assert!(journal.add("# do\n").is_err());
+        assert!(journal.add("# do\n".to_owned()).is_err());
         assert!(journal.torn);
         // The disk takes writes again: still nothing more, after what may be part of an entry.
         journal.file = OpenOptions::new()
             .append(true)
             .open(&path)
             .expect("the journal");
-        assert!(journal.add("# undo\n").is_err(), "nothing more");
+        assert!(journal.add("# undo\n".to_owned()).is_err(), "nothing more");
         // A save would put in the level's files a step that the journal lacks.
         let error = journal.sync().expect_err("no save rests on it");
         assert!(matches!(error, EditError::JournalFile { .. }), "{error}");
@@ -945,22 +1017,24 @@ mod tests {
         fs::remove_dir_all(&directory).expect("removed");
     }
 
+    /// The run that crashed may have left its last entries in the system's memory alone: a save waits
+    /// for them too.
     #[test]
-    fn a_journal_holds_steps_unwritten_after_its_last_writing_or_its_start() {
-        for (journal, unwritten_steps) in [
-            ("", false),
-            ("# level\n", false),
-            ("# level\n# do\n# command\n", true),
-            ("# level\n# do\n# written\n", false),
-            ("# level\n# do\n# written\n# undo\n", true),
-            ("# level\n# do\n# written\n# redo\n", true),
-            (
-                "# level\n# do\n# written\n# select\nselection = []\n",
-                false,
-            ),
-            ("# level\r\n# do\r\n", true),
-        ] {
-            assert_eq!(unwritten(journal), unwritten_steps, "{journal:?}");
+    fn a_journal_that_goes_on_is_forced_to_the_disk_with_what_it_held() {
+        let directory =
+            std::env::temp_dir().join(format!("slime-editor-goes-on-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).expect("a directory");
+        let path = directory.join("journal");
+        for (there, handed) in [(false, 0), (true, 1)] {
+            let held = HeldFile::hold(path.clone()).expect("held");
+            let mut journal = Journal::open(held, "# level\n", there).expect("open");
+            assert_eq!(journal.forcer.count(), handed);
+            journal.add("# do\n".to_owned()).expect("added");
+            assert_eq!(journal.forcer.count(), handed + 1);
+            journal.sync().expect("on the disk");
+            assert_eq!(journal.lost(), None);
         }
+        fs::remove_dir_all(&directory).expect("removed");
     }
 }
