@@ -1216,6 +1216,11 @@ mod tests {
             let Some(stdout) = run_out_of_memory_in_a_child(
                 "gpu::tests::a_creation_beyond_the_memory_fails_and_the_device_goes_on",
             ) else {
+                assert_eq!(
+                    GpuBackend::asked(),
+                    GpuBackend::Wgpu,
+                    "the engine's own backend heeds its budget on every driver"
+                );
                 eprintln!("skipped: no memory budget makes the memory of this driver run out");
                 return;
             };
