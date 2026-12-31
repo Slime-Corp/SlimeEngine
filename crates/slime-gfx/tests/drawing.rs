@@ -495,7 +495,7 @@ fn a_blended_pipeline_lays_its_color_over_the_target_s_by_its_alpha() {
         pass.set_vertex_buffer(0, &blue);
         pass.draw(0..3);
     });
-    // Half of the blue's alpha, and the other half of the opaque red's.
+    // All of the blue's alpha, which is one half, and half of the opaque red's.
     let opaque = image.pixels.chunks(4).all(|pixel| pixel[3] == 255);
     assert!(opaque, "it stays opaque");
     let mixed = pixel(&image, CENTER);

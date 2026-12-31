@@ -511,6 +511,29 @@ fn memory_that_lacks_for_good_is_told() {
     for_each_call(Fault::Since);
 }
 
+/// Nobody hears of the error of a small write: without memory for its bytes, even at its own size, the
+/// device is given up, which every later call says.
+#[test]
+fn a_small_write_that_no_memory_carries_gives_the_device_up() {
+    if !on_the_processor() {
+        return;
+    }
+    inject(None);
+    let gpu = open().expect("nothing fails");
+    let buffer = gpu.create_storage_buffer("written", 16);
+    let buffer = buffer.expect("nothing fails");
+    gpu.check().expect("nothing has failed");
+    inject(Some(Fault::Since(0)));
+    gpu.write_storage_buffer(&buffer, 0, &[1; 16]);
+    inject(None);
+    let state = gpu.check();
+    let kind = LossKind::OutOfMemory;
+    assert!(
+        matches!(&state, Err(GfxError::DeviceLost { kind: told, .. }) if *told == kind),
+        "{state:?}"
+    );
+}
+
 /// The writes of a large object are submitted as it is made: refused, they lose the device, and nothing is
 /// given to who asked for it.
 #[test]
