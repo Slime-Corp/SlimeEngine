@@ -1567,6 +1567,61 @@ mod tests {
         );
         let editor = session.editor().expect("a level open");
         assert_eq!((editor.unwritten(), editor.cut()), (2, None));
+        drop(session);
+
+        // A step made since the save, whole or cut by the same crash, changes nothing of that.
+        let step = crate::journal::sealed(format!(
+            "# do\nlabel = \"Fourth\"\nauthor = \"person\"\n# command\n{}",
+            rename("fourth")
+        ));
+        for (more, labels) in [
+            (step.as_str(), &["First", "Second", "Third", "Fourth"][..]),
+            (&step[..60], &["First", "Second", "Third"]),
+        ] {
+            fs::remove_file(&kept).expect("removed");
+            fs::write(&level, &first).expect("brought back");
+            let journal = [&journal, more.as_bytes()].concat();
+            fs::write(yard.journal(), &journal).expect("given back");
+            let (mut host, mut session) = yard.start(&[]).expect("opened");
+            assert_eq!(done(&mut host, &mut session).0, [""; 0]);
+            assert_eq!(told(&session), 1);
+            drop(session);
+            fs::copy(&kept, yard.journal()).expect("given back");
+            let (mut host, mut session) = yard.start(&[]).expect("opened with it");
+            assert_eq!(done(&mut host, &mut session).0, labels);
+        }
+        let cut = fs::read(yard.directory.join("yard.journal.cut")).expect("kept too");
+        assert!(cut.starts_with(&journal) && cut.len() == journal.len() + 60);
+    }
+
+    /// A level's file that is not where the journal says was moved, renamed or removed: no step is
+    /// lacking, and nothing is kept nor told.
+    #[test]
+    fn a_level_renamed_since_its_last_save_is_no_loss() {
+        let yard = Yard::new("renamed-saved");
+        let (mut host, mut session) = yard.start(&[]).expect("started");
+        let torch = "[Create]\nentity = \"yard/torch-0rdx\"\nparent = \"yard\"\n";
+        step(&mut host, &mut session, "Light", torch);
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        drop(session);
+        for end in ["scene", "scene.meta"] {
+            let of = |name: &str| yard.directory.join(format!("{name}.{end}"));
+            fs::rename(of("yard"), of("renamed")).expect("renamed");
+        }
+        let renamed = yard.directory.join("renamed.scene");
+        let level = renamed.to_str().expect("text");
+        let (_, session) = yard.start(&["--level", level]).expect("opened");
+        assert_eq!(
+            session
+                .shared
+                .borrow()
+                .notices
+                .iter()
+                .filter(|told| told.failure)
+                .count(),
+            0
+        );
+        assert!(!yard.directory.join("yard.journal.unsaved").exists());
     }
 
     #[test]

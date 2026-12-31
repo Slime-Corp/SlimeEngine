@@ -1188,6 +1188,10 @@ fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
         command("b")
     );
     let refused = "# do\nlabel = \"Light\"\nauthor = \"person\"\n# command\n[Create]\nentity = \"yard/torch\"\nparent = \"yard/nothing\"\n";
+    let gone = refused.replace("[Create]", "[Place]").replace(
+        "yard/nothing\"\n",
+        "yard\"\nrank = 0\nprefab = \"00000000-0000-0000-0000-000000000077\"\n",
+    );
     for (index, (end, steps, cut, why)) in [
         (two.clone(), Some(2), false, "version-3"),
         // The line that names its second command, cut: the step lacks it.
@@ -1197,6 +1201,7 @@ fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
         (format!("{two}{}", "\0".repeat(300)), Some(2), true, "cut"),
         // Whole, and refused by the world: no crash explains it.
         (refused.to_owned(), None, false, ""),
+        (gone, None, false, ""),
     ]
     .into_iter()
     .enumerate()

@@ -1,6 +1,8 @@
 //! What a journal holds whole: up to where a crash of the system cut it, whose last writes may be
 //! missing, in part or filled with zeros.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::io::{self, Read as _, Seek, SeekFrom};
 
 use slime_world::{PersistentId, World};
@@ -306,10 +308,10 @@ pub(crate) fn last_save<'e>(journal: &'e Whole<'_>) -> Option<LastSave<'e>> {
     })
 }
 
-/// What is to be kept of `journal`, all of whose steps were saved, when the level's files, whose
-/// fingerprints `now` gives by their paths, hold what they did before its last save, or are gone, as
-/// after a crash of the system that brought an earlier one back, or a program that put it back.
-/// Nothing when the files hold that save, or what the journal knows nothing of.
+/// What is to be kept of `journal` when one of the level's files, whose fingerprints `now` gives by their
+/// paths, holds what it did before the last save, as after a crash of the system that brought it back,
+/// or a program that did. Nothing when the files hold that save, or what the journal knows
+/// nothing of: another program changed, moved or removed them since.
 pub(crate) fn brought_back(
     journal: &Whole<'_>,
     now: impl Fn(&str) -> Option<String>,
@@ -329,13 +331,19 @@ pub(crate) fn brought_back(
         }
     }
     let (_, last) = known.pop()?;
+    let read = RefCell::new(HashMap::new());
+    let now = |path: &str| {
+        let mut read = read.borrow_mut();
+        let print = read.entry(path.to_owned()).or_insert_with(|| now(path));
+        print.clone()
+    };
     let differs = |(path, print): &&(String, String)| now(path).as_ref() != Some(print);
     let held = |path: &str, print: &str| {
         let mut files = known.iter().flat_map(|(_, files)| files);
         files.any(|(then, held)| then == path && held == print)
     };
     let mut differ = last.iter().filter(differs);
-    if !differ.any(|(path, _)| now(path).is_none_or(|print| held(path, &print))) {
+    if !differ.any(|(path, _)| now(path).is_some_and(|print| held(path, &print))) {
         return None;
     }
     // As a whole, they are what one save before left: the journal without the saves since is one

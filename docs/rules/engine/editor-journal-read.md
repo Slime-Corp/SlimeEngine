@@ -13,8 +13,8 @@ where the next one starts.
   ([ADR-0267](../../adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md),
   [ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md))
 - **It is read on the editor's thread, never the whole file at once,** up to the bytes asked, or its share of the
-  frame's start. Its floor is 4 KiB,
-  and it stops at a line's end where it can: a reader always moves on.
+  frame's start; whatever the time, its first 4 KiB, or the bytes asked if fewer. It stops at a line's end where it can, and gives one character
+  at least: a reader always moves on.
   ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
 - **It ends at what the editor wrote in whole entries:** never a torn entry, nor what another program added. An entry may be there before it is on
   the disk. Once one could not be written, every page is refused.
@@ -39,5 +39,5 @@ where the next one starts.
 
 ## See also
 
-- [The editor's journal](editor-journal.md): what it holds, and when it is played again
+- [The editor's journal](editor-journal.md): what it holds; and [the editor recovered](editor-recovery.md) from it
 - [`slime-mcp`'s tools](engine-tools.md): `editor_journal`

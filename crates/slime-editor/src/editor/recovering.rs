@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use slime_files::HeldFile;
-use slime_world::{SceneLibrary, World, upgrade_scene};
+use slime_world::{CommandTextError, SceneLibrary, World, upgrade_scene};
 
 use super::Editor;
 use crate::error::EditError;
@@ -223,16 +223,13 @@ impl Editor {
                 _ => false,
             };
             // Before entries were sealed, one cut between two lines of its last command told it by
-            // that command alone, which does not read, or makes a step that none was ever: the world
-            // refuses a whole one for what is around it, a prefab gone.
+            // that command alone.
             let may_be_cut = journal.version < Self::JOURNAL_VERSION
                 && index + 1 == count
                 && matches!(entry, Entry::Do { .. });
             match editor.play(world, entry, read_there) {
                 Ok(()) => editor.recovered += 1,
-                Err(EditError::Text { .. } | EditError::Empty | EditError::OutOfLevel { .. })
-                    if may_be_cut =>
-                {
+                Err(error) if may_be_cut && is_of_a_cut(&error) => {
                     end = journal::start_of_line(journal.text, line);
                     cut = Some(line);
                 }
@@ -428,6 +425,17 @@ fn files_of(
         _ => Err(EditError::Journal(
             "it holds no file of the level, `# file`".to_owned(),
         )),
+    }
+}
+
+/// Whether `error`, of a last step that no seal ends, is one that a command cut between two lines gives:
+/// it does not read, or makes a step that none was ever. What is around a whole one, as a prefab gone,
+/// gives the others.
+fn is_of_a_cut(error: &EditError) -> bool {
+    match error {
+        EditError::Text { error, .. } => !matches!(**error, CommandTextError::Prefab(_)),
+        EditError::Empty | EditError::OutOfLevel { .. } => true,
+        _ => false,
     }
 }
 
