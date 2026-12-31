@@ -97,11 +97,11 @@ repository's root:
 ```sh
 cargo build --release --locked --manifest-path crates/slime-serialize/reference/Cargo.toml --target-dir target/slime-serialize-reference
 target/slime-serialize-reference/release/slime-serialize-reference compare .
-nix shell --inputs-from . nixpkgs#toml-test -c crates/slime-serialize/reference/suite.sh target/slime-serialize-reference/release/slime-serialize-reference
+crates/slime-serialize/reference/suite.sh target/slime-serialize-reference/release/slime-serialize-reference
 ```
 
-`suite.sh` names one by one the 23 valid documents of the suite that hold a date or a time, and are refused for it; the other 191 are read to the right values, and the 467 that
-are not TOML refused (`toml-test` 2.2.0, 2026-12-31).
+`scripts/check.sh` runs the suite, in its part `headless`. `suite.sh` names one by one the 23 valid documents that hold a date or a time, and are refused for it; the other
+191 are read to the right values, and the 467 that are not TOML refused (`toml-test` 2.2.0, 2026-12-31).
 
 ## Must not
 

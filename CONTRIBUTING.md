@@ -35,6 +35,7 @@ nix develop
 The shell it opens contains the pinned toolchain and the project's tools: `cargo-deny` (checks
 dependency licenses and security advisories), `lychee` (checks links in the documentation),
 `hyperfine` (times the programs' starts), `heaptrack` (records a program's heap over its run),
+`toml-test` (the suite of TOML's own project, for the engine's reader),
 mold (links what is built for Linux, which the shell sets through
 `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS`, [ADR-0221](docs/adr/0221-compiling-within-its-budgets.md)),
 and Yuna (a Wayland
