@@ -471,13 +471,14 @@ fn a_cooked_file_deleted_emptied_or_cut_short_is_cooked_again() {
     }
 }
 
-/// The kinds of the engine cook into the files that they always did: each named by what made it, on
-/// every platform, so that cooked data is reused from one version of the cooker to the next. A name
-/// that changes cooks every asset of its kind again: change `tests/fixtures/cooked.txt` with the
-/// version of its importer, on purpose. The names of the files that a glTF file gives follow the
+/// The kinds of the engine cook into the files that they always did, byte for byte on every system:
+/// each named by what made it, so that cooked data is reused from one version of the cooker to the
+/// next, and followed in the list by the hash of what it holds. A name that changes cooks every asset
+/// of its kind again; bytes that change under the same name would not be cooked again: change
+/// `tests/fixtures/cooked.txt` with the version of the importer, on purpose. The names of the files that a glTF file gives follow the
 /// version of the images' importer too.
 #[test]
-fn the_engine_s_kinds_keep_the_names_and_sizes_of_their_files() {
+fn the_engine_s_kinds_keep_the_names_and_bytes_of_their_files() {
     let root = directory("names").join("sources");
     fs::create_dir_all(&root).expect("the directory can be created");
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/assets");
@@ -503,7 +504,11 @@ fn the_engine_s_kinds_keep_the_names_and_sizes_of_their_files() {
     let listed: String = assets
         .manifest()
         .iter()
-        .map(|(id, entry)| format!("{id} {} {} {}\n", entry.file, entry.size, entry.kind))
+        .map(|(id, entry)| {
+            let bytes = fs::read(output.join(&entry.file)).expect("read");
+            let hash = blake3::hash(&bytes).to_hex();
+            format!("{id} {} {} {hash} {}\n", entry.file, entry.size, entry.kind)
+        })
         .collect();
     let expected = fs::read_to_string(fixtures.join("cooked.txt")).expect("read");
     assert_eq!(listed, expected.replace("\r\n", "\n"), "cooked:\n{listed}");

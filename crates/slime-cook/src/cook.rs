@@ -220,7 +220,7 @@ impl Cooker {
     /// read: a cook of *Hunna Wood*'s zone that changes nothing reads its 248 MB, in a fraction of a
     /// second in a release build (`docs/measurements.md`, "M7.1, an asset kind in one place").
     /// Damage that leaves a file readable, texels changed, is not found. The same sources cooked into
-    /// two empty directories give the same bytes, on one platform.
+    /// two empty directories give the same bytes, on every system.
     ///
     /// Files are written under a temporary name of each write's own, forced to the disk, then
     /// renamed, so that a cook stopped half-way, or a power cut, leaves no damaged file under a cooked
