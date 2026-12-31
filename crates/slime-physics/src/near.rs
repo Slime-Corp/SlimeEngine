@@ -7,7 +7,7 @@
 use slime_math::{DVec3, Mat3, Quat, Vec3};
 use slime_tasks::Team;
 
-use crate::body::Surface;
+use crate::body::{Part, Surface};
 use crate::bounds::{Bounds, Tree};
 use crate::collide::Turned;
 use crate::contact::{Contact, WALL};
@@ -64,25 +64,35 @@ impl Default for Placed {
     }
 }
 
+/// Where a part is in a body turned along these axes, whose centre of mass is there from its origin: from this centre to its own, along the body's axes then
+/// along the world's, and its shape as it is turned.
+pub(crate) fn put(part: &Part, centre: Vec3, axes: &Mat3) -> (Vec3, Vec3, Turned) {
+    let from_centre = part.position - centre;
+    // What is right at its body's centre, and turned as it is, is most of what there is: it needs neither product nor turn.
+    let arm = if from_centre == Vec3::ZERO {
+        NOWHERE
+    } else {
+        *axes * from_centre
+    };
+    let turned = if part.rotation == Quat::IDENTITY {
+        *axes
+    } else {
+        *axes * Mat3::from_quat(part.rotation)
+    };
+    (from_centre, arm, Turned::new(&part.shape, turned))
+}
+
 impl Placed {
     /// This part, whose body, turned along these axes, spins so for so many seconds.
     pub fn new(piece: &Piece, state: &State, axes: &[Mat3], seconds: f32) -> Self {
-        let (part, body) = (&piece.part, state.bodies.rank(piece.body));
-        let (axes, spin) = (axes[body], state.velocities[body].angular);
-        let from_centre = part.position - state.matters[body].centre;
-        // What is right at its body's centre, and turned as it is, is most of what there is: it needs neither product nor turn.
-        let (arm, way) = if from_centre == Vec3::ZERO {
-            (NOWHERE, NOWHERE)
+        let body = state.bodies.rank(piece.body);
+        let spin = state.velocities[body].angular;
+        let (from_centre, arm, shape) = put(&piece.part, state.matters[body].centre, &axes[body]);
+        let way = if from_centre == Vec3::ZERO {
+            NOWHERE
         } else {
-            let arm = axes * from_centre;
-            (arm, Quat::from_scaled_axis(spin * seconds) * arm - arm)
+            Quat::from_scaled_axis(spin * seconds) * arm - arm
         };
-        let shape = if part.rotation == Quat::IDENTITY {
-            axes
-        } else {
-            axes * Mat3::from_quat(part.rotation)
-        };
-        let shape = Turned::new(&part.shape, shape);
         // Half a turn or more brings a corner to the other side at the farthest. What is around the core turns with it, and is as large on every side.
         let farthest = from_centre.length() + shape.half_size.length();
         Self {

@@ -295,6 +295,7 @@ fn round_things_roll_and_slide_over_a_floor_in_several_pieces() {
             rotation: Quat::IDENTITY,
             shape: boxed(Vec3::new(half, 0.5, 50.0)),
             surface: Surface::default(),
+            ..Wall::default()
         };
         let whole = Walls::new([slab(0, 500.0)]).unwrap();
         let pieces = Walls::new((-2..12).map(|rank| slab(rank, 0.5 * wide as f32))).unwrap();
@@ -599,6 +600,7 @@ fn round_things_bear_and_are_borne() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(0.1, 0.5, 0.5)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let level = Wall {
         position: DVec3::Y * -1.0,
@@ -648,6 +650,7 @@ fn a_rod_that_hangs_over_a_rim_stays() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(0.5, 0.5, 1.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let walls = Walls::new([table]).unwrap();
     // Its middle is on the table, by a little on one side, or it is longer than the table is wide.
@@ -684,6 +687,7 @@ fn no_ball_goes_through_a_thin_wall() {
             rotation: Quat::IDENTITY,
             shape: boxed(Vec3::splat(3.2) - axis.as_vec3() * 3.19),
             surface: bouncy,
+            ..Wall::default()
         })
     });
     let walls = Walls::new(walls).unwrap();
@@ -726,6 +730,7 @@ fn a_ball_on_a_much_larger_one_is_held_by_its_own_radius() {
         rotation: Quat::IDENTITY,
         shape: Shape::Ball { radius: 500.0 },
         surface: Surface::default(),
+        ..Wall::default()
     };
     let mut world = world();
     let id = world
@@ -750,6 +755,7 @@ fn a_rod_that_spins_does_not_enter_the_wall_beside_it() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(0.5, 5.0, 5.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let walls = Walls::new([wall]).unwrap();
     for spin in [5.0, 10.0, 20.0] {

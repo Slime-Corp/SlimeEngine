@@ -103,6 +103,7 @@ fn a_pile_far_from_the_origin_does_the_same_to_the_last_bit() {
             rotation: Quat::IDENTITY,
             shape: boxed(Vec3::new(20.0, 1.0, 20.0)),
             surface: Surface::default(),
+            ..Wall::default()
         };
         (world, Walls::new([wall]).unwrap(), origin)
     });
@@ -134,6 +135,7 @@ fn a_heap_comes_to_rest_on_the_ground() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(5.0, 40.0, 5.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let bottom = Wall {
         position: DVec3::Y * -5.0,
@@ -354,6 +356,7 @@ fn a_wall_added_elsewhere_moves_no_pile() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::new(5.0, 0.5, 5.0)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     let elsewhere = Wall {
         position: DVec3::Y * 100.0,
@@ -385,6 +388,7 @@ fn a_still_body_meets_what_is_put_on_it() {
         rotation: Quat::IDENTITY,
         shape: boxed(Vec3::splat(0.5)),
         surface: Surface::default(),
+        ..Wall::default()
     };
     run(&mut world, &Walls::new([wall]).unwrap(), SECOND);
     assert!(world.body(id).unwrap().position.y > 0.009);

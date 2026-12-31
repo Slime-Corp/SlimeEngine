@@ -6,6 +6,9 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -185,6 +188,56 @@ int jolt_restore(World *w, const uint8_t *from, uint64_t size) {
     reader.at = from;
     reader.end = from + size;
     return w->system.RestoreState(reader);
+}
+
+struct GivenRay {
+    double from[3], way[3];
+};
+struct FoundHit {
+    // Of the ray's way; past 1 for nothing.
+    double share;
+    float normal[3];
+    uint32_t id;
+};
+
+static FoundHit found(const World *w, const RRayCast &ray, const RayCastResult &hit) {
+    // As slime-physics, which gives the direction of the surface with each answer.
+    const Body *body = w->system.GetBodyLockInterfaceNoLock().TryGetBody(hit.mBodyID);
+    Vec3 normal = body->GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction));
+    return {hit.mFraction, {normal.GetX(), normal.GetY(), normal.GetZ()}, hit.mBodyID.GetIndex()};
+}
+
+// Casts these rays, one after the other: the nearest thing that each meets, or whether there is one, or all in their order. Gives how many were
+// met in all, and writes in `hits` the first of each ray unless it only asks whether there is one.
+uint64_t jolt_rays(const World *w, const GivenRay *rays, uint32_t count, int question, FoundHit *hits) {
+    const NarrowPhaseQuery &query = w->system.GetNarrowPhaseQueryNoLock();
+    uint64_t met = 0;
+    AllHitCollisionCollector<CastRayCollector> all;
+    for (uint32_t i = 0; i < count; ++i) {
+        const GivenRay &r = rays[i];
+        RRayCast ray(RVec3(Real(r.from[0]), Real(r.from[1]), Real(r.from[2])), Vec3(float(r.way[0]), float(r.way[1]), float(r.way[2])));
+        hits[i].share = 2;
+        if (question == 0) {
+            RayCastResult hit;
+            if (query.CastRay(ray, hit)) { hits[i] = found(w, ray, hit); ++met; }
+        } else if (question == 1) {
+            AnyHitCollisionCollector<CastRayCollector> any;
+            query.CastRay(ray, RayCastSettings(), any);
+            met += any.HadHit();
+        } else {
+            all.Reset();
+            query.CastRay(ray, RayCastSettings(), all);
+            all.Sort();
+            bool first = true;
+            for (const RayCastResult &hit : all.mHits) {
+                FoundHit one = found(w, ray, hit);
+                if (first) hits[i] = one;
+                first = false;
+                ++met;
+            }
+        }
+    }
+    return met;
 }
 
 }

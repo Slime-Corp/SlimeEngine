@@ -227,6 +227,13 @@ impl State {
     /// Puts the body of this rank where `body` says, and gives it its speeds. It is what [`Body::checked`] gave for `given`.
     pub fn set(&mut self, rank: usize, body: &Body, given: &Body) {
         let now = self.body(rank);
+        // Brought back to a length of one once more, the rotation that it has would turn by a rounding, and the centre be placed by another than is kept.
+        let rotation = if given.rotation == now.rotation {
+            now.rotation
+        } else {
+            body.rotation
+        };
+        let body = &Body { rotation, ..*body };
         // One given back where it was read stays there to the last bit, with what is left of its last move.
         if given.position != now.position || given.rotation != now.rotation {
             let position = placed_centre(body, &self.matters[rank]);
@@ -254,9 +261,16 @@ impl State {
         Ok(self.part_id(rank))
     }
 
-    /// Makes the part of this rank the one that [`Part::checked`] gave.
-    pub fn set_part(&mut self, rank: usize, part: Part) {
-        self.pieces[rank].part = part;
+    /// Makes the part of this rank the one that [`Part::checked`] gave for `given`.
+    pub fn set_part(&mut self, rank: usize, part: Part, given: &Part) {
+        let now = self.pieces[rank].part.rotation;
+        // One given back as it was read stays as it is to the last bit, as a body does.
+        let rotation = if given.rotation == now {
+            now
+        } else {
+            part.rotation
+        };
+        self.pieces[rank].part = Part { rotation, ..part };
         self.weigh_again(self.bodies.rank(self.pieces[rank].body));
     }
 
@@ -413,12 +427,15 @@ impl State {
                 shape,
                 mass,
                 surface,
+                layers,
             } = part;
             hash.vector(*position);
             hash.rotation(*rotation);
             hash.shape(shape);
             hash.number(*mass);
             hash.surface(surface);
+            // No step reads them, but a game does, by its questions: two worlds that answer otherwise are not the same.
+            hash.word(u64::from(layers.0));
             hash.word(u64::from(*body) << 32 | u64::from(*next));
         }
         for Bounds { min, max } in ranges {

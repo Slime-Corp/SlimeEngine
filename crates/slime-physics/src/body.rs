@@ -5,6 +5,7 @@ use std::fmt;
 
 use slime_math::{DVec3, Quat, Vec3, Vec4};
 
+use crate::layers::Layers;
 use crate::shape::Shape;
 
 /// How many grains a metre holds: positions are whole numbers of them.
@@ -127,6 +128,8 @@ pub struct Part {
     pub mass: f32,
     /// How it holds and bounces.
     pub surface: Surface,
+    /// Which questions see it. No step reads them.
+    pub layers: Layers,
 }
 
 impl Default for Part {
@@ -140,6 +143,7 @@ impl Default for Part {
             },
             mass: 100.0,
             surface: Surface::default(),
+            layers: Layers::USUAL,
         }
     }
 }
@@ -155,6 +159,23 @@ pub struct Wall {
     pub shape: Shape,
     /// How it holds and bounces.
     pub surface: Surface,
+    /// Which questions see it. No step reads them.
+    pub layers: Layers,
+}
+
+impl Default for Wall {
+    /// A block of a metre, its centre at the origin.
+    fn default() -> Self {
+        Self {
+            position: DVec3::ZERO,
+            rotation: Quat::IDENTITY,
+            shape: Shape::Box {
+                half_size: Vec3::splat(0.5),
+            },
+            surface: Surface::default(),
+            layers: Layers::USUAL,
+        }
+    }
 }
 
 /// Which body of a [`World`](crate::World). It names no other for as long as that world runs on; one given after a copy was taken
@@ -178,6 +199,8 @@ pub struct PartId {
 pub enum Refused {
     /// A position that is not a number, or too far: from the origin, or for a part, from its body's.
     Position,
+    /// A way that goes nowhere, too far, or that is not a number.
+    Way,
     /// A rotation of no length, or too long, or that is not a number.
     Rotation,
     /// A side, a length or a radius too short, too long, or that is not a number.
@@ -202,6 +225,7 @@ impl fmt::Display for Refused {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Position => "the position is not a number, or is too far",
+            Self::Way => "the way goes nowhere, is not a number, or is too long",
             Self::Rotation => "the rotation has no length, or is not a number",
             Self::Size => "half a side, half a length or a radius is not between 1 mm and 1 km",
             Self::Mass => "the mass is not between a milligram and a million tonnes",
@@ -233,11 +257,27 @@ fn checked_rotation(rotation: Quat) -> Result<Quat, Refused> {
     Ok(Quat::from_array(unit.to_array()))
 }
 
+/// Refuses a place that is not a number, or too far.
+pub(crate) fn checked_place(place: DVec3) -> Result<(), Refused> {
+    if within(place, FARTHEST) {
+        Ok(())
+    } else {
+        Err(Refused::Position)
+    }
+}
+
+/// The direction and the length of a way that goes somewhere.
+pub(crate) fn checked_way(way: DVec3) -> Result<(DVec3, f64), Refused> {
+    if within(way, FARTHEST) && way != DVec3::ZERO {
+        Ok(way.direction_and_length())
+    } else {
+        Err(Refused::Way)
+    }
+}
+
 /// The pose of what is well made: its position on the grid, its rotation of length one.
 pub(crate) fn checked_pose(position: DVec3, rotation: Quat) -> Result<(DVec3, Quat), Refused> {
-    if !within(position, FARTHEST) {
-        return Err(Refused::Position);
-    }
+    checked_place(position)?;
     Ok((on_grid(position), checked_rotation(rotation)?))
 }
 

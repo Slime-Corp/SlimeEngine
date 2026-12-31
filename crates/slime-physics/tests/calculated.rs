@@ -365,6 +365,7 @@ fn what_falls_far_away_changes_nothing_here() {
             rotation: Quat::IDENTITY,
             shape: boxed(Vec3::new(500.0, 0.5, 500.0)),
             surface: Surface::default(),
+            ..Wall::default()
         };
         let walls = Walls::new([floor]).unwrap();
         run(&mut world, &walls, 120);

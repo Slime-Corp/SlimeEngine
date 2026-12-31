@@ -7690,3 +7690,47 @@ then the new, and both cooks at once, on two cores each.
 
 The cooked files are the same, byte for byte. A cooked zone holds no TOML, so that its load gains nothing, and the cook reads so little of it that its images hide the gain: what reads faster is a scene
 file, a metadata file or a save. The Steam Deck was not measured.
+
+## M7.5a4, rays beside Jolt, Ryzen 7 7800X3D
+
+Commit `90f66a89`, on 2026-12-31, by `slime-physics-reference rays`, on one thread, with the tools and versions of [M7.5a2](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d). The machine was quiet: other programs took a tenth of a core at most. The world is the
+large one, 18,000 walls and 2,000 boxes in heaps, after 90 steps. Nanoseconds a ray: the median of 31 times 10,000 rays, then the median of five runs, in turns with Jolt's.
+
+- *A wheel's:* from half a metre above the ground, a metre down. *Level:* 100 m, a metre and a half high, as a guard looks. *Down:* from 100 m above, to the ground and past it. Drawn at random over the 110 m by 110 m where the heaps stand.
+- *Double* is Jolt with places in double precision, as `slime-physics` has them; *usual* is Jolt as it is built by default.
+
+| Rays | Asked | `slime-physics` | Jolt, double | Jolt, usual |
+|---|---|---|---|---|
+| A wheel's | the nearest | 337 | 356 | 350 |
+| | whether there is any | 160 | 253 | 215 |
+| | all | 369 | 419 | 364 |
+| Level | the nearest | 555 | 588 | 580 |
+| | whether there is any | 273 | 356 | 348 |
+| | all, 4.9 a ray | 1,259 | 1,408 | 1,369 |
+| Down | the nearest | 300 | 357 | 351 |
+| | whether there is any | 140 | 218 | 211 |
+| | all | 327 | 367 | 365 |
+
+| What | Usual | Worst |
+|---|---|---|
+| A car's four rays, the nearest of each | 0.94 µs | 0.95 µs |
+| To look at the 2,000 bodies (`World::look`) | 102 µs | 107 µs |
+
+The worst is here the slowest of the 31 times, each the mean of 960 sub-steps for the car.
+
+The tree of boxes was written anew for the rays, and the steps use it too. The same steps before (`dad20449`) and after, in turns on the same quiet machine, others at 0.4 of a core at most, five rounds, microseconds, usual / worst as M7.5a2 tells them. The heaps are settled, but in the third row, where they fall and land:
+
+| Scene | 1 thread, before | 1 thread, after | 8 threads, before | 8 threads, after |
+|---|---|---|---|---|
+| Boxes | 1,620 / 1,925 | 1,638 / 1,929 | 420 / 538 | 427 / 537 |
+| A third of balls | 1,812 / 2,696 | 1,769 / 2,600 | 576 / 708 | 576 / 715 |
+| All in the air, then down | 591 / 3,706 | 603 / 3,434 | 244 / 981 | 231 / 914 |
+| One pit | 2,239 / 2,765 | 2,258 / 2,754 | 597 / 907 | 609 / 868 |
+
+What it says:
+
+- **The same rays meet the same things:** of the 30,000, none meets something in one library alone, and the nearest is at the same distance within 0.02 mm, 0.22 beside the usual Jolt.
+- **A ray costs 5 to 37 % less than in Jolt with the same precision,** and 4 to 34 % less than in the usual one, but for all that a wheel's ray meets, 1 % more.
+- **A car's four rays fit in its sub-step's budget:** 13 µs alone and 7 among thirty others on a Ryzen 7 5800X, some 7.8 and 4.2 here, by the 1.66 between the two that [M7.5a2](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d) takes. They are 12 and 22 % of it. At 960 times a second, 0.9 ms of each second. To look at the world is apart, once a step.
+- **A step costs at most 2 % more than it did,** and 5 % less on eight threads where every body changes place at each step.
+- Not measured: another processor, rays asked from several threads at once.
