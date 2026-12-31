@@ -3,7 +3,7 @@
 // it is not marked (ADR-0282).
 #![warn(clippy::exhaustive_enums)]
 
-use std::sync::LazyLock;
+mod srgb;
 
 /// A color with linear components: values proportional to the light they stand for, which light
 /// adds and multiplies as they are, not sRGB-encoded as the values of a color picker or of a web
@@ -70,44 +70,22 @@ impl LinearColor {
     }
 }
 
-/// The linear value of each sRGB-encoded byte.
-static SRGB_TO_LINEAR: LazyLock<[f32; 256]> =
-    LazyLock::new(|| std::array::from_fn(|byte| srgb_to_linear(byte as f32 / 255.0)));
-
-/// The linear value of an sRGB-encoded value from 0 to 1, not rounded, decoded with the sRGB
-/// transfer function (IEC 61966-2-1): a straight segment up to 0.04045, then
-/// `((c + 0.055) / 1.055)^2.4`; the inverse of [`linear_to_srgb`].
-fn srgb_to_linear(encoded: f32) -> f32 {
-    if encoded <= 0.04045 {
-        encoded / 12.92
-    } else {
-        ((encoded + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// The linear value, from 0 to 1, of an sRGB-encoded byte, decoded with the sRGB transfer function
-/// (IEC 61966-2-1): a straight segment up to 0.04045, then `((c + 0.055) / 1.055)^2.4`. A table
-/// computed once holds the 256 values.
+/// (IEC 61966-2-1): a straight segment up to 0.04045, then `((c + 0.055) / 1.055)^2.4`. The same
+/// bits on every system: a table of constants holds the 256 values.
 #[must_use]
 pub fn srgb8_to_linear(encoded: u8) -> f32 {
-    SRGB_TO_LINEAR[usize::from(encoded)]
+    srgb::LINEAR[usize::from(encoded)]
 }
 
 /// The sRGB encoding of a linear value, as a byte: the inverse of [`srgb8_to_linear`], rounded to
-/// the nearest byte, a value below 0 or above 1 clamped to it.
+/// the nearest byte, a value below 0 or above 1 clamped to it, and 0 for what is not a number. A
+/// straight segment up to 0.0031308, then `1.055 c^(1/2.4) − 0.055`. The same byte on every system:
+/// a table of constants says where each begins.
 #[must_use]
 pub fn linear_to_srgb8(linear: f32) -> u8 {
-    (linear_to_srgb(linear).clamp(0.0, 1.0) * 255.0).round() as u8
-}
-
-/// The sRGB encoding of a linear value from 0 to 1, not rounded: a straight segment up to
-/// 0.0031308, then `1.055 c^(1/2.4) − 0.055`.
-fn linear_to_srgb(linear: f32) -> f32 {
-    if linear <= 0.003_130_8 {
-        linear * 12.92
-    } else {
-        1.055 * linear.powf(1.0 / 2.4) - 0.055
-    }
+    // At most the table's 255 values.
+    srgb::FIRST.partition_point(|&first| first <= linear) as u8
 }
 
 #[cfg(test)]
@@ -136,5 +114,6 @@ mod tests {
         }
         assert_eq!(linear_to_srgb8(-1.0), 0);
         assert_eq!(linear_to_srgb8(2.0), 255);
+        assert_eq!(linear_to_srgb8(f32::NAN), 0);
     }
 }
