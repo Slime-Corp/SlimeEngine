@@ -31,8 +31,8 @@ const NO_FARTHER: f64 = -1.0;
 ///
 /// A shape is met once, where the ray enters it. To touch its surface is to meet it. A ray that begins inside a shape, more than 10 µm deep, meets it at once:
 /// the distance is 0 and there is no [`normal`](Hit::normal). One that begins on the surface, or less deep, meets it at once if it goes in, and does not if it
-/// goes out or along it, nor if it leaves a box without having been that deep in it, through an edge: a ray may go on from where another met something. Where
-/// several faces of a box meet, it is told the one that it heads into the most.
+/// goes out or along it, nor if it leaves a box without having been that deep in it, through an edge: a ray may go on from where another met something. Of
+/// several faces of a box by which it goes in so deep, it is told the one that it heads into the most.
 ///
 /// The answers and their order depend on where the bodies and the walls are, and not on the order in which they were added nor on what the world did before.
 /// The nearest comes first. Of several as near, as where two blocks meet, the first is told by their places, their rotations, their sizes, their surfaces

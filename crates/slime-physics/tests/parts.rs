@@ -857,6 +857,42 @@ fn a_body_added_at_the_edge_of_the_world_does_not_leap() {
 }
 
 #[test]
+fn a_body_moved_or_turned_is_where_it_was_put() {
+    // Far from their origin, the parts would show the least turn: that of a rounding, when the rotation is given back as it was read.
+    let mut random = Random(15);
+    let mut vector = || Vec3::from_array([(); 3].map(|()| random.within(1.0) as f32));
+    for far in [0.0, 1.0, 900.0] {
+        for _ in 0..500 {
+            let body = Body {
+                position: vector().as_dvec3() * 1e3,
+                rotation: Quat::from_scaled_axis(vector() * 3.0),
+                ..Body::default()
+            };
+            let parts = [0.5, 1.0].map(|share| Part {
+                position: Vec3::new(share, 0.3, -share) * far,
+                ..Part::default()
+            });
+            let mut world = World::new(Settings::default()).unwrap();
+            let id = world.add(body, &parts).unwrap();
+            for turned in [false, true, false] {
+                let was = world.body(id).unwrap();
+                let mut asked = was;
+                if turned {
+                    asked.rotation = Quat::from_scaled_axis(vector() * 3.0);
+                } else {
+                    asked.position += vector().as_dvec3();
+                }
+                assert!(world.set(id, asked).unwrap());
+                let now = world.body(id).unwrap();
+                let off = now.position.distance(asked.position);
+                assert!(off < 3e-6, "{off} m aside, {far} m from its origin");
+                assert!(turned || now.rotation == was.rotation);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_body_set_as_it_is_goes_on_as_it_was() {
     let mut worlds = [false, true].map(|_| {
         let mut world = world(60);

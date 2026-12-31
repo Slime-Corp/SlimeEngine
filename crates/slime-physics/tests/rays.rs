@@ -552,6 +552,12 @@ fn what_a_ray_begins_on_and_in() {
             DVec3::new(1.0, -1e-5, 0.0),
             9e-6,
         ),
+        // Along both, it leaves by the top long before the far end.
+        (
+            DVec3::new(0.499_999, 0.499_995, 0.0),
+            DVec3::new(-1e-4, 5e-4, 1.0),
+            2e-6,
+        ),
     ] {
         let hit = nearest(&walls, &ray(from, way));
         let told = hit.map(|hit| (hit.distance, hit.normal));

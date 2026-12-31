@@ -227,6 +227,13 @@ impl State {
     /// Puts the body of this rank where `body` says, and gives it its speeds. It is what [`Body::checked`] gave for `given`.
     pub fn set(&mut self, rank: usize, body: &Body, given: &Body) {
         let now = self.body(rank);
+        // Brought back to a length of one once more, the rotation that it has would turn by a rounding, and the centre be placed by another than is kept.
+        let rotation = if given.rotation == now.rotation {
+            now.rotation
+        } else {
+            body.rotation
+        };
+        let body = &Body { rotation, ..*body };
         // One given back where it was read stays there to the last bit, with what is left of its last move.
         if given.position != now.position || given.rotation != now.rotation {
             let position = placed_centre(body, &self.matters[rank]);
@@ -236,10 +243,7 @@ impl State {
                 pose.rest = Vec3::ZERO;
             }
         }
-        if given.rotation != now.rotation {
-            // Brought back to a length of one once more, it would turn by a rounding.
-            self.poses[rank].rotation = body.rotation;
-        }
+        self.poses[rank].rotation = body.rotation;
         self.velocities[rank] = Velocity {
             linear: body.linear_velocity,
             angular: body.angular_velocity,
