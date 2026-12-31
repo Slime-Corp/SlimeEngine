@@ -14,7 +14,7 @@ M7.4a is done since 2026-12-30: [the first test game](rules/engine/test-game-ope
 [one corner near to a photograph](plan/m7.4.md), was modelled that day, outside the repository, and accepted by the owner; the rest of the place follows in the same Blender file, all of it before the engine takes any (owner, 2026-12-31). **The other milestones no longer wait for it: the owner starts each one, or starts it again, when they want to (owner, 2026-12-31).** M7.5a3 and O3 are begun, and stopped until then. What the place itself needs of the engine, as
 [the surface's layers](plan/m7.5d1.md), is put to the owner once the place is modelled.
 
-[N](plan/n.md), the engine's own GPU backends in wgpu's place, goes on beside it. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1 is done since 2026-12-31: [a pass declares all that it uses](rules/engine/gpu-resources.md#drawing-and-reading-back). N2, `slime-gfx`'s own checks and one lock for submissions, is taken on the branch `n2-own-checks`.
+[N](plan/n.md), the engine's own GPU backends in wgpu's place, goes on beside it. Its fifteen steps have the owner's go since 2026-12-31, one after another. N1 is done since 2026-12-31: [a pass declares all that it uses](rules/engine/gpu-resources.md#drawing-and-reading-back). N2 is done that day too: [`slime-gfx` finds each misuse by itself](rules/engine/gpu-resources.md#what-fails-and-how), and one lock covers the submissions. N3, the shaders compiled ahead, is taken on the branch `n3-shaders-compiled-ahead`.
 
 K1 is done since 2026-12-30: [the engine shows a world](rules/engine/presentation.md), and a game says where it is seen from.
 
