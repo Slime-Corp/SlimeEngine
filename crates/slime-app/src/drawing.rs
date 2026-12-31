@@ -81,6 +81,10 @@ impl InterfaceRenderer {
     /// [`GfxError::OutOfMemory`] if the GPU cannot hold its objects, [`GfxError::Shader`] or
     /// [`GfxError::Pipeline`] if the driver refuses the canvas's shader or pipeline, and
     /// [`GfxError::DeviceLost`] once the device is lost.
+    ///
+    /// # Panics
+    ///
+    /// Where the engine's own backend draws, if uwui draws into no target of `format`.
     pub fn new(gpu: &Gpu, format: TextureFormat) -> Result<Self, GfxError> {
         if gpu.backend() == GpuBackend::Own {
             return Ok(Self(Way::Own(InterfacePainter::new(gpu, format)?)));
@@ -108,8 +112,9 @@ impl InterfaceRenderer {
     ///
     /// If `target` does not have this renderer's format, or holds several
     /// samples per pixel; if `fonts` are not those that it drew with before, and number fewer
-    /// faces. If this renderer, `target` or an image belongs to another `Gpu` than `gpu` and its
-    /// clones.
+    /// faces. If an image is `target` itself, a window's, a cube, or a target of several samples per
+    /// pixel or of integers. If this renderer, `target` or an image belongs to another `Gpu` than `gpu`
+    /// and its clones.
     #[track_caller]
     pub fn draw<'i>(
         &mut self,
@@ -150,8 +155,8 @@ impl InterfaceRenderer {
     ///
     /// If `target` does not have this renderer's format, or holds
     /// several samples per pixel; if an item drawn reads an image that is not below
-    /// `images.len()`. If this renderer, `target` or an image belongs to another `Gpu` than `gpu`
-    /// and its clones.
+    /// `images.len()`, or if [`draw`](Self::draw) refuses one of them. If this renderer, `target` or an
+    /// image belongs to another `Gpu` than `gpu` and its clones.
     #[track_caller]
     pub fn draw_canvas(
         &mut self,

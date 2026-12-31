@@ -55,7 +55,7 @@ impl Image {
 }
 
 /// The barrier of an image.
-fn of_image(barrier: &Barrier<Image>) -> vk::ImageMemoryBarrier2<'static> {
+pub(super) fn of_image(barrier: &Barrier<Image>) -> vk::ImageMemoryBarrier2<'static> {
     // An image never used waits for nothing: what had its memory before is destroyed, so that the GPU had
     // finished with it. One just lent by a window waits for the window, whatever it held.
     let image = barrier.image;

@@ -1,6 +1,8 @@
 //! An interface drawn by uwui's own renderer, on the device of the engine's own backend, and through the
 //! bridge to wgpu: the same pictures, in every format of target, of every kind of item of a display list and
-//! of a canvas, of texts in every writing system of uwui's tests.
+//! of a canvas, of texts in every writing system of uwui's tests. On Linux alone, where the engine's own
+//! backend draws.
+#![cfg(not(windows))]
 
 #[expect(dead_code, reason = "this file makes its lists itself")]
 #[path = "uwui-fb76b552/common/texts.rs"]

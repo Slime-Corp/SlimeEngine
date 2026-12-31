@@ -219,6 +219,58 @@ fn an_interface_is_drawn_frame_after_frame() {
     assert!(calls("vkCreateFramebuffer") > 0, "{:?}", made());
 }
 
+/// The layouts by the names that uwui asks for, which the layers take for others, and what a barrier throws
+/// away, which lavapipe keeps: seen in what the driver is asked.
+#[test]
+fn the_barriers_name_the_layouts_that_uwui_asks_for() {
+    use crate::native::states::{Access, Barrier};
+    let gpu = own();
+    let into = target(&gpu, "into", SIZE, FORMAT);
+    let layouts = |before, after, keeps| {
+        let barrier = Barrier {
+            image: into.image.own().image,
+            before,
+            after,
+            keeps,
+        };
+        let asked = super::super::barriers::of_image(&barrier);
+        (asked.old_layout, asked.new_layout)
+    };
+    let (drawn, read) = (
+        vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+    );
+    let nothing = vk::ImageLayout::UNDEFINED;
+    let (a_draw, a_reading) = (Access::Drawn, Access::Read);
+    assert_eq!(layouts(None, a_draw, false), (nothing, drawn));
+    assert_eq!(layouts(Some(a_draw), a_reading, true), (drawn, read));
+    assert_eq!(layouts(Some(a_reading), a_draw, true), (read, drawn));
+    assert_eq!(layouts(Some(a_reading), a_draw, false), (nothing, drawn));
+}
+
+/// An interface keeps what its target held where it draws nothing.
+#[test]
+fn an_interface_lies_over_what_its_target_holds() {
+    let gpu = open();
+    let ui = Ui::new(Color::WHITE);
+    let mut small = DisplayList::new();
+    let ground = BoxPrimitive {
+        rect: Rect::new(0.0, 0.0, 48.0, 32.0),
+        radii: [0.0; 4],
+        fill: Color::linear(0.0, 0.0, 1.0),
+        border_width: 0.0,
+        border: Color::BLACK,
+    };
+    small.push(ground, None);
+    let into = target(&gpu, "into", SIZE, FORMAT);
+    clear(&gpu, &into, LinearColor::rgb(1.0, 0.0, 0.0));
+    let drawn = painter(&gpu).draw(&gpu, &ui.fonts, &small, &HashMap::new(), &into);
+    drawn.expect("drawn");
+    let texels = texels(&gpu, &into);
+    assert_eq!(at(&texels, 0, 0), BLUE);
+    assert_eq!(at(&texels, 90, 9), [255, 0, 0, 255]);
+}
+
 /// Every format of target that uwui draws into, through its own view: without the encoding of an sRGB one,
 /// whose texels are then the same.
 #[test]
@@ -355,9 +407,16 @@ fn a_frame_that_is_never_sent_is_abandoned() {
     let ui = Ui::new(Color::WHITE);
     let whole = |painter: &mut Painter| {
         let into = target(&gpu, "into", SIZE, format);
-        let drawn = painter.draw(&ui.fonts, &ui.list, &HashMap::new(), into.image.own());
-        assert_eq!(drawn.expect("drawn").rasterized, 0, "they are in the atlas");
-        texels(&gpu, &into)
+        let mut again = || {
+            let drawn = painter.draw(&ui.fonts, &ui.list, &HashMap::new(), into.image.own());
+            assert_eq!(drawn.expect("drawn").rasterized, 0, "they are in the atlas");
+            texels(&gpu, &into)
+        };
+        let drawn = again();
+        // Told now that the first of these has ended, thus every frame before it: uwui would read what the
+        // one never sent measured, had it not been abandoned.
+        assert!(again() == drawn, "the second differs");
+        drawn
     };
     let drawn = target_format(format).expect("a window's");
     let new = || Painter::new(device(&gpu), drawn).expect("the GPU has memory for it");
@@ -509,6 +568,25 @@ fn an_interface_on_a_lost_device_says_so() {
     assert!(matches!(made, Err(GfxError::DeviceLost { .. })), "{made:?}");
 }
 
+/// An error that a call which is right never gives: the device is given up, as by the engine's own calls.
+#[test]
+fn a_refusal_of_the_driver_loses_the_device() {
+    let gpu = open();
+    let into = target(&gpu, "into", SIZE, FORMAT);
+    let ui = Ui::new(Color::WHITE);
+    let mut painter = painter(&gpu);
+    inject(Some(Fault::Each(
+        "vkCreateBuffer",
+        vk::Result::ERROR_UNKNOWN,
+    )));
+    let drawn = ui.draw(&gpu, &mut painter, &into);
+    inject(None);
+    let Err(GfxError::DeviceLost { message, .. }) = &drawn else {
+        panic!("{drawn:?}");
+    };
+    assert!(message.contains("drawing an interface failed"), "{message}");
+}
+
 /// Lost at work, with a renderer whose draws the GPU has not finished: this is destroyed once the work is
 /// over, or stays with the device if nothing says when that is.
 #[test]
@@ -612,8 +690,8 @@ fn misuses_of_a_painter_are_refused() {
     );
 
     let (gpu, mut surface) = super::windows::open();
-    let made = InterfacePainter::new(&gpu, surface.format());
-    let mut painter = made.expect("the GPU has memory for it");
+    let painter = InterfacePainter::new(&gpu, surface.format());
+    let mut painter = painter.expect("the GPU has memory for it");
     let frame = acquire(&mut surface);
     let window = frame.target().clone();
     let into = target(&gpu, "into", SIZE, surface.format());
@@ -626,9 +704,11 @@ fn misuses_of_a_painter_are_refused() {
         "{message}"
     );
     frame.present();
+    inject(None);
     let message = refusal(|| {
         let _ = ui.draw(&gpu, &mut painter, &window);
     });
+    assert!(made().is_empty(), "the driver was asked {:?}", made());
     assert!(
         message.contains("was used after the window took it back"),
         "{message}"
