@@ -18,7 +18,7 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 
 ## The steps
 
-Fifteen, an estimate of 13 to 18 milestones. The true cost comes at N5, not after two milestones as [the proof](../rules/engine/independence.md#the-proof) asks: the first four prepare, and draw nothing new. The program works after each step, on wgpu until N10 on Linux, until N14 on Windows.
+Fifteen, an estimate of 13 to 18 milestones. The true cost was told at N5, not after two milestones as [the proof](../rules/engine/independence.md#the-proof) asks: the first four prepare, and draw nothing new. Each of the five took a session an hour to an hour and a half, and N5 added 6,300 lines; the owner had the steps go on (2026-12-31). The program works after each step, on wgpu until N10 on Linux, until N14 on Windows.
 Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are wgpu and the engine's own.
 
 | Step | What it brings | Done when |
