@@ -13,6 +13,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use slime_app::Waker;
 use slime_assets::AssetId;
 use slime_channel::page::{Listing, Page};
 use slime_channel::{Agent, Author, Fault, Named};
@@ -27,8 +28,8 @@ use crate::level::Level;
 use crate::signature::Signature;
 use forced::Forcer;
 pub(crate) use whole::{
-    LastSave, Whole, first_entry, last_save, sealed, start_of_line, unwritten,
-    unwritten_at_its_end, whole,
+    BroughtBack, LastSave, Whole, brought_back, first_entry, last_save, sealed, start_of_line,
+    unwritten, unwritten_at_its_end, whole,
 };
 use whole::{after_the_start, sealed_each};
 
@@ -162,6 +163,11 @@ impl Journal {
         let why = self.forcer.failed()?;
         let path = self.held.path().display();
         Some(format!("{path} cannot be forced to the disk: {why}"))
+    }
+
+    /// Wakes `waker`'s run once [`Journal::lost`] says why.
+    pub(crate) fn wakes(&self, waker: Waker) {
+        self.forcer.wakes(waker);
     }
 
     /// Waits until all that the journal holds is on the disk: before a save, so that a crash

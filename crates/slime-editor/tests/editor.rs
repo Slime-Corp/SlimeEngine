@@ -872,7 +872,7 @@ fn signatures(editor: &Editor) -> Vec<(String, Signature, Option<Signature>)> {
 /// The journal of version 1 is read, each step of an unknown author, and goes on as version 3, its
 /// steps as they were; what is done then is signed, and recovered with it.
 #[test]
-fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version_3() {
+fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version_4() {
     for (name, before, done, undone) in [
         (
             "unnamed",
@@ -926,7 +926,7 @@ fn a_journal_of_version_1_is_recovered_of_unknown_authors_and_goes_on_as_version
 }
 
 #[test]
-fn a_journal_of_version_2_is_recovered_with_its_authors_and_goes_on_as_version_3() {
+fn a_journal_of_version_2_is_recovered_with_its_authors_and_goes_on_as_version_4() {
     let yard = Yard::new("version-2");
     let before = of_yard(VERSION_2, &yard);
     let journal = yard.directory.join("journal");
@@ -1174,6 +1174,75 @@ fn a_journal_of_version_3_cut_between_two_lines_of_a_command_opens_without_its_s
     assert_eq!(read(&journal), of_version_4(&before));
 }
 
+/// What a journal of version 3, whose entries say no end, is taken to hold as a crash leaves its last
+/// lines; as it was, it is always kept.
+#[test]
+fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
+    let command = |name: &str| {
+        format!(
+            "# command\n[SetProperty]\nentity = \"yard/well\"\ncomponent = \"Name\"\npath = \"0\"\nvalue = \"{name}\"\n"
+        )
+    };
+    let two = format!(
+        "# do\nlabel = \"Two\"\nauthor = \"person\"\n{}",
+        command("b")
+    );
+    let refused = "# do\nlabel = \"Light\"\nauthor = \"person\"\n# command\n[Create]\nentity = \"yard/torch\"\nparent = \"yard/nothing\"\n";
+    for (index, (end, steps, cut, why)) in [
+        (two.clone(), Some(2), false, "version-3"),
+        // The line that names its second command, cut: the step lacks it.
+        (format!("{two}# c"), Some(1), true, "cut"),
+        (format!("{two}# comman"), Some(1), true, "cut"),
+        // Zeros after a whole step.
+        (format!("{two}{}", "\0".repeat(300)), Some(2), true, "cut"),
+        // Whole, and refused by the world: no crash explains it.
+        (refused.to_owned(), None, false, ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let yard = Yard::new(&format!("end-{index}"));
+        let journal = yard.directory.join("journal");
+        let whole = format!("{}{end}", of_yard(VERSION_3, &yard));
+        fs::write(&journal, &whole).expect("written");
+        let opened = yard.keep_on(&journal);
+        let Some(steps) = steps else {
+            let error = opened.map(drop).expect_err("refused");
+            assert!(matches!(error, EditError::Replay { .. }), "{error}");
+            assert_eq!(read(&journal), whole);
+            continue;
+        };
+        let (_, editor) = opened.expect("opened");
+        assert_eq!(editor.done().len(), steps, "{end:?}");
+        assert_eq!(editor.cut().is_some(), cut, "{end:?}");
+        let kept = yard.directory.join(format!("journal.{why}"));
+        assert_eq!(read(&kept), whole, "kept as it was");
+    }
+}
+
+/// A save whose mark a crash cut, anywhere, is a save all the same, which the level's file says:
+/// nothing is told of it.
+#[test]
+fn a_mark_of_a_save_cut_anywhere_is_no_damage() {
+    let yard = Yard::new("mark-cut");
+    let journal = yard.directory.join("journal");
+    let (mut world, mut editor) = yard.open();
+    let held = slime_files::HeldFile::hold(journal.clone()).expect("held");
+    editor.keep_journal(&world, held).expect("kept");
+    let name = vec![name_the_well("a")];
+    editor
+        .apply(&mut world, Signature::person(), "Name", name, None)
+        .expect("made");
+    let before = read(&journal).len();
+    editor.write(&mut world).expect("written");
+    drop(editor);
+    let whole = read(&journal);
+    for at in before + 3..whole.len() {
+        let (_, editor) = yard.recover(&whole[..at]).expect("read");
+        assert_eq!((editor.cut(), editor.unwritten()), (None, 0), "{at}");
+    }
+}
+
 /// A journal of version 1 that cannot be written again, as on a full disk, stays byte for byte.
 #[cfg(unix)]
 #[test]
@@ -1213,7 +1282,7 @@ fn a_journal_of_version_1_that_cannot_be_written_again_stays_as_it_was() {
 }
 
 /// A step of version 1 that holds part of a signature, written there by hand, is refused: the
-/// journal of version 3 that would recover it would hold it as true, or not be read again.
+/// journal of this version that would recover it would hold it as true, or not be read again.
 #[test]
 fn a_journal_of_version_1_that_is_signed_is_refused_as_it_was() {
     let yard = Yard::new("by hand");

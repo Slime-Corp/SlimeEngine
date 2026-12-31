@@ -68,7 +68,7 @@ own](editor-state.md). How a change is made and undone is on [the core's page](e
 - **The program opens its level at once.** If the cooked data is missing and the program names its sources, it cooks them first. No
   start page and no manager of projects come before Stage 11. The first run gives one hint: the palette finds every operation.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))
-- **Quitting asks nothing, and loses nothing:** [the journal](editor-journal.md) brings back the steps not written at the next
+- **Quitting asks nothing, and loses nothing:** [the journal](editor-recovery.md) brings back the steps not written at the next
   start. The window's title and the status bar say how many there are, all along. Another level opens the same way, in the place
   of the one open.
   ([ADR-0155](../../adr/0155-the-editors-design.md), [ADR-0156](../../adr/0156-the-editors-window-and-its-operations.md))

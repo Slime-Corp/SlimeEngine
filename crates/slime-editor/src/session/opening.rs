@@ -14,7 +14,7 @@ use super::journals::{journal_in, left, whose};
 use crate::editor::{Editor, JournalCut};
 use crate::error::EditError;
 use crate::eyes::Eyes;
-use crate::journal::Whole;
+use crate::journal::{BroughtBack, Whole};
 use crate::program::{Options, Program};
 use crate::shared::Shared;
 use crate::{journal, level};
@@ -271,7 +271,7 @@ impl Opener {
         let kept = self.kept(world, &journal, &whole, discard)?;
         let kept = match &kept {
             Some(bytes) => self
-                .read(shared, world, &journal, bytes)?
+                .read(shared, world, (&journal, &whole), bytes)?
                 .map(|read| (&**bytes, read)),
             None => None,
         };
@@ -283,7 +283,7 @@ impl Opener {
                     kept: Some(kept),
                 }) = editor.cut()
                 {
-                    shared.tell(true, cut(*line, kept));
+                    warn(shared, cut(*line, kept));
                 }
                 editor
             }
@@ -361,8 +361,9 @@ impl Opener {
     }
 
     /// What the journal `journal`, which holds `bytes`, holds whole, when it holds steps that the
-    /// level's files do not. When it holds none, the journal starts anew: what of it could not be
-    /// read is kept beside it first, and the person told.
+    /// files of the level `level` do not. When it holds none, the journal starts anew: what of it could
+    /// not be read is kept beside it first, and so are its steps when the files hold what they did
+    /// before its last save, and the person told.
     ///
     /// # Errors
     ///
@@ -371,13 +372,18 @@ impl Opener {
         &self,
         shared: &Shared,
         world: &World,
-        journal: &Path,
+        (journal, level): (&Path, &Path),
         bytes: &'t [u8],
     ) -> Result<Option<Whole<'t>>, AppError> {
         let shown = journal.display();
         let line = match journal::whole(world, bytes) {
             Ok(read) if read.unwritten() => return Ok(Some(read)),
-            Ok(read) => read.cut,
+            Ok(read) => {
+                if read.cut.is_none() {
+                    keep_what_was_brought_back(shared, &read, (journal, level), bytes)?;
+                }
+                read.cut
+            }
             Err(error) => {
                 let text = journal::readable(bytes);
                 if text.len() < bytes.len() || journal::unwritten(text) {
@@ -393,7 +399,7 @@ impl Opener {
         if let Some(line) = line {
             let kept = slime_files::copy_aside(journal, "cut", bytes)
                 .map_err(|error| format!("{shown} cannot be kept aside: {error}"))?;
-            shared.tell(true, cut(line, &kept));
+            warn(shared, cut(line, &kept));
         }
         Ok(None)
     }
@@ -441,12 +447,57 @@ impl Opener {
     }
 }
 
+/// Keeps the steps of the journal `journal`, which holds `bytes` and `read` of them, all of them saved,
+/// and tells the person, when the files of the level `level` hold what they did before.
+fn keep_what_was_brought_back(
+    shared: &Shared,
+    read: &Whole<'_>,
+    (journal, level): (&Path, &Path),
+    bytes: &[u8],
+) -> Result<(), AppError> {
+    let directory = level::directory_of(level);
+    let now = |path: &str| {
+        let file = level::within(directory, path).then(|| directory.join(path))?;
+        let bytes = slime_files::read(&file, level::MAX_FILE).ok()?;
+        Some(slime_cook::ids::fingerprint(&bytes))
+    };
+    let Some(brought_back) = journal::brought_back(read, now) else {
+        return Ok(());
+    };
+    let (bytes, how) = match &brought_back {
+        BroughtBack::Steps(journal) => (
+            journal.as_bytes(),
+            "open the level with it, by --journal, to bring them back",
+        ),
+        BroughtBack::Apart => (
+            bytes,
+            "the files no longer fit together for it to be played",
+        ),
+    };
+    let kept = slime_files::copy_aside(journal, "unsaved", bytes)
+        .map_err(|error| format!("{} cannot be kept aside: {error}", journal.display()))?;
+    warn(
+        shared,
+        format!(
+            "This level's files hold what they did before the editor last saved them, as a crash of \
+             the system or another program may bring back. {} keeps the steps that they lack: {how}",
+            kept.display()
+        ),
+    );
+    Ok(())
+}
+
+/// Tells the person `text`, until they close it, and the log, for who runs the editor without a window.
+fn warn(shared: &Shared, text: String) {
+    tracing::warn!("{text}");
+    shared.tell(true, text);
+}
+
 /// What the person is told of a journal that could not be read from its line `line` on, kept as `kept`.
 fn cut(line: usize, kept: &Path) -> String {
     format!(
-        "The end of this level's journal is damaged, as a crash of the system may leave it: every \
-         step before its line {line} is kept, and what was done after, just before the crash, could \
-         not be read. {} keeps the journal as it was",
+        "This level's journal is damaged, as a crash of the system may leave it: every step before \
+         its line {line} is kept, and what follows could not be read. {} keeps the journal as it was",
         kept.display()
     )
 }

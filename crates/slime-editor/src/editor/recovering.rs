@@ -42,8 +42,8 @@ impl Editor {
     ///
     /// A journal cut, as a crash of the system may leave it, is played up to its last entry that is
     /// whole, a step with all its commands, and [`Editor::cut`] says where. One of version 3 or
-    /// before, which does not say where an entry ends, is so too, but for a step whose last commands
-    /// are missing whole, which reads as one that never had them.
+    /// before, which does not say where an entry ends, is so too, but for a last step that lost whole
+    /// lines of its end: it may read as one that never had them.
     ///
     /// A level's file that holds, byte for byte, what writing the level played again gives is the
     /// level written, whose journal lost its `# written` entry: an editor that crashed between the
@@ -88,7 +88,8 @@ impl Editor {
     /// Once every entry is played, the journal is written whole, or left as it was, where what it is
     /// to hold differs: of this editor's version; ended where it was cut, a copy of what it was
     /// kept beside it first, as `<journal>.cut`, or `.cut.2` and on ([`slime_files::copy_aside`]),
-    /// which [`Editor::cut`] names; with the `# written` entry that a crash lost. One whose level's
+    /// which [`Editor::cut`] names; with the `# written` entry that a crash lost. One of an earlier
+    /// version is kept beside it too, as `<journal>.version-3`. One whose level's
     /// file is no longer there is taken as that of `file`, moved or renamed since, whose texts are
     /// compared all the same, and names it from then on.
     ///
@@ -131,6 +132,7 @@ impl Editor {
         (bytes, journal): (&[u8], Whole<'_>),
     ) -> Result<Self, EditError> {
         Self::finish_saving(file)?;
+        let version = journal.version;
         let played = match Self::since_the_last_save(world, scenes, file, key, &journal) {
             Ok(played) => played,
             Err(scenes) => Self::replay(world, *scenes, file, key, journal)?,
@@ -146,12 +148,22 @@ impl Editor {
             let mark = journal::written(world, level, unmarked, &editor.selection)?;
             text.push_str(&journal::sealed(mark));
         }
-        if let Some(cut) = &mut editor.cut {
-            let kept = slime_files::copy_aside(held.path(), "cut", bytes);
-            cut.kept = Some(kept.map_err(|error| EditError::JournalFile {
+        let keep = |why: &str| {
+            let kept = slime_files::copy_aside(held.path(), why, bytes);
+            kept.map_err(|error| EditError::JournalFile {
                 path: held.path().to_owned(),
                 error,
-            })?);
+            })
+        };
+        if let Some(cut) = &mut editor.cut {
+            cut.kept = Some(keep("cut")?);
+        } else if version < Self::JOURNAL_VERSION {
+            // What its last step may lack cannot be told: it is not written over.
+            let kept = keep(&format!("version-{version}"))?;
+            tracing::info!(
+                kept = %kept.display(),
+                "the journal, of an earlier version, is kept as it was"
+            );
         }
         let there = text.as_bytes() == bytes;
         editor.journal = Some(Journal::open(held, &text, there)?);
@@ -211,13 +223,16 @@ impl Editor {
                 _ => false,
             };
             // Before entries were sealed, one cut between two lines of its last command told it by
-            // that command alone, which does not read, or is refused.
+            // that command alone, which does not read, or makes a step that none was ever: the world
+            // refuses a whole one for what is around it, a prefab gone.
             let may_be_cut = journal.version < Self::JOURNAL_VERSION
                 && index + 1 == count
                 && matches!(entry, Entry::Do { .. });
             match editor.play(world, entry, read_there) {
                 Ok(()) => editor.recovered += 1,
-                Err(_) if may_be_cut => {
+                Err(EditError::Text { .. } | EditError::Empty | EditError::OutOfLevel { .. })
+                    if may_be_cut =>
+                {
                     end = journal::start_of_line(journal.text, line);
                     cut = Some(line);
                 }

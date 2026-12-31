@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use slime_app::{AppError, Editing, GameCommand, Simulation, SimulationContext};
+use slime_app::{AppError, Editing, GameCommand, Simulation, SimulationContext, Waker};
 use slime_channel::{Author, Reply};
 use slime_reflect::Reflect;
 use slime_world::{Command, SceneLibrary, World};
@@ -92,6 +92,8 @@ pub(crate) struct Session {
     broken: Option<String>,
     /// What the core shares with the window.
     shared: Shared,
+    /// The run's, once it started, which each journal wakes when the disk refuses it.
+    waker: Option<Waker>,
     /// Whether an operation asked the program to quit, which the next update does.
     quit: bool,
     /// Whether the program has a window, which runs the window's operations.
@@ -142,6 +144,7 @@ impl Session {
             journal: PathBuf::new(),
             broken: None,
             shared,
+            waker: None,
             quit: false,
             windowed: false,
             dropper: Dropper::default(),
@@ -187,6 +190,10 @@ impl Session {
         if self.play.has_game() {
             return Err("a game plays the level open: Stop it first".into());
         }
+        // The journal left is on the disk, or the level stays open.
+        if let Some(journal) = self.editor.as_ref().and_then(Editor::kept_journal) {
+            journal.sync()?;
+        }
         let (fresh, editor, journal) = self.opener.open_other(&self.shared, level, &whole)?;
         *world = fresh;
         self.editor = Some(editor);
@@ -207,6 +214,9 @@ impl Session {
         shared.recent.opened(whole);
         if let Some(editor) = &mut self.editor {
             shared.level.list_prefabs(editor, world);
+            if let Some((journal, waker)) = editor.kept_journal().zip(self.waker.clone()) {
+                journal.wakes(waker);
+            }
         }
     }
 
@@ -584,6 +594,7 @@ impl Simulation for Session {
         world: &mut World,
     ) -> Result<(), AppError> {
         self.play.wakes(ctx.waker());
+        self.waker = Some(ctx.waker());
         self.opener.register(world);
         let first_run = self.shared.borrow_mut().recent.start();
         let (editor, journal) = self.opener.open_first(&self.shared, world)?;
@@ -608,6 +619,16 @@ impl Simulation for Session {
             self.follow_the_look(world);
         }
         self.stop_if_asked(ctx);
+    }
+
+    /// Waits until the journal is on the disk: a step that it lost is told, as the run ends in error.
+    fn stop(&mut self, ctx: &mut SimulationContext<'_>, _: &mut World) {
+        let journal = self.editor.as_ref().and_then(Editor::kept_journal);
+        if let Some(Err(error)) = journal.map(Journal::sync) {
+            ctx.exit_with_error(format!(
+                "the editor's last steps may be lost, as its journal cannot be written: {error}"
+            ));
+        }
     }
 
     /// Follows what Play told, then answers what the window asked, since the last frame.
@@ -1465,9 +1486,87 @@ mod tests {
         );
         let now = fs::read(yard.directory.join("yard.scene")).expect("the yard");
         assert_eq!(now, level);
+        // Another level would take its place, and the journal with it.
+        session
+            .open_other(host.world_mut(), &yard.directory.join("other.scene"))
+            .expect_err("refused");
         host.update(&mut session);
         let why = host.take_error().expect("stopped").to_string();
         assert!(why.contains("cannot be forced to the disk"), "{why}");
+    }
+
+    /// A step whose entry the disk refuses as the program quits, before any update sees it.
+    #[cfg(unix)]
+    #[test]
+    fn a_journal_that_cannot_be_forced_as_the_editor_quits_is_told() {
+        let yard = Yard::new("unforced-quit");
+        let (mut host, mut session) = yard.start(&[]).expect("started");
+        let editor = session.editor.as_mut().expect("a level open");
+        let _reader = editor.journal_into_a_pipe();
+        let torch = "[Create]\nentity = \"yard/torch-0rdx\"\nparent = \"yard\"\n";
+        step(&mut host, &mut session, "Light", torch);
+        host.stop(&mut session);
+        let why = host.take_error().expect("told").to_string();
+        assert!(why.contains("last steps may be lost"), "{why}");
+    }
+
+    /// A crash of the system may bring back the file that a save replaced, once the journal says that
+    /// it was saved: the steps are kept, told, and brought back.
+    #[test]
+    fn a_level_brought_back_as_it_was_before_its_last_save_keeps_the_steps_of_the_journal() {
+        let yard = Yard::new("brought-back");
+        let level = yard.directory.join("yard.scene");
+        let rename = |name: &str| {
+            format!(
+                "[SetProperty]\nentity = \"yard/well\"\ncomponent = \"Name\"\npath = \"0\"\n\
+                 value = \"{name}\"\n"
+            )
+        };
+        let (mut host, mut session) = yard.start(&[]).expect("started");
+        step(&mut host, &mut session, "First", &rename("first"));
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        let first = fs::read(&level).expect("the level");
+        step(&mut host, &mut session, "Second", &rename("second"));
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        step(&mut host, &mut session, "Third", &rename("third"));
+        edit(&mut host, &mut session, &Edit::Write).expect("written");
+        drop(session);
+        let journal = fs::read(yard.journal()).expect("the journal");
+        let kept = yard.directory.join("yard.journal.unsaved");
+        let told = |session: &Session| {
+            let shared = session.shared.borrow();
+            let notices = shared.notices.iter().filter(|notice| notice.failure);
+            notices
+                .filter(|notice| notice.text.contains("before the editor last saved"))
+                .count()
+        };
+
+        // As the editor left it, or as another program changed it since, nothing is kept.
+        for text in [None, Some("layout = 2\n\n[entities.fountain]\n")] {
+            let last = fs::read(&level).expect("the level");
+            if let Some(text) = text {
+                fs::write(&level, text).expect("changed");
+            }
+            let (_, session) = yard.start(&[]).expect("opened");
+            assert_eq!((told(&session), kept.exists()), (0, false), "{text:?}");
+            drop(session);
+            fs::write(&level, last).expect("put back");
+            fs::write(yard.journal(), &journal).expect("put back");
+        }
+
+        fs::write(&level, &first).expect("brought back");
+        let (mut host, mut session) = yard.start(&[]).expect("opened");
+        assert_eq!(done(&mut host, &mut session).0, [""; 0]);
+        assert_eq!(told(&session), 1);
+        drop(session);
+        fs::copy(&kept, yard.journal()).expect("given back");
+        let (mut host, mut session) = yard.start(&[]).expect("opened with it");
+        assert_eq!(
+            done(&mut host, &mut session).0,
+            ["First", "Second", "Third"]
+        );
+        let editor = session.editor().expect("a level open");
+        assert_eq!((editor.unwritten(), editor.cut()), (2, None));
     }
 
     #[test]

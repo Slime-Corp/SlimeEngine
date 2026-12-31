@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use slime_app::Host;
 use slime_assets::AssetId;
 use slime_channel::Author;
+use slime_world::PersistentId;
 
 use super::Session;
 use super::tests::Yard;
@@ -111,11 +112,13 @@ struct Edited {
     session: Session,
 }
 
-/// What an editor holds: its level's texts, how many steps are not saved, and the history.
+/// What an editor holds: its level's texts, how many steps are not saved, what is selected, and the
+/// history.
 #[derive(PartialEq)]
 struct Held {
     texts: Vec<(AssetId, String)>,
     unwritten: usize,
+    selection: Vec<PersistentId>,
     done: Vec<String>,
     undone: Vec<String>,
 }
@@ -134,6 +137,7 @@ impl Edited {
         Held {
             texts,
             unwritten: editor.unwritten(),
+            selection: editor.selection().to_vec(),
             done: editor.done().map(labels).collect(),
             undone: editor.undone().map(labels).collect(),
         }
@@ -234,9 +238,10 @@ fn an_editor_killed_at_any_moment_loses_nothing_that_it_said_was_done() {
         let mut opened = open(&yard).unwrap_or_else(|why| kept(&yard, &what, &why));
         let now = opened.held();
         let same = |expected: &Held| {
-            // With nothing to save, the history starts anew; what was saved long before may leave it.
+            // With nothing to save, the selection and the history start anew; what was saved long before may leave it.
             now.texts == expected.texts
                 && now.unwritten == expected.unwritten
+                && (now.selection == expected.selection || now.unwritten == 0)
                 && expected.done.ends_with(&now.done)
                 && now.done.len() >= now.unwritten.min(expected.done.len())
                 && (now.undone == expected.undone || now.undone.is_empty() && now.unwritten == 0)

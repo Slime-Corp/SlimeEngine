@@ -6,6 +6,8 @@ use std::io;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{Builder, JoinHandle};
 
+use slime_app::Waker;
+
 /// How far a journal is on the disk.
 #[derive(Default)]
 struct State {
@@ -16,6 +18,8 @@ struct State {
     /// Why the system refused to force one: what it held may be lost, though a later call says that
     /// all is well, so that nothing is forced after it.
     failed: Option<(io::ErrorKind, String)>,
+    /// The run to wake once one failed, which may rest then.
+    waker: Option<Waker>,
     /// Whether the thread is to end, once all is forced.
     closing: bool,
 }
@@ -59,6 +63,9 @@ impl Shared {
             }
             self.changed.notify_all();
             if state.failed.is_some() {
+                if let Some(waker) = &state.waker {
+                    waker.wake();
+                }
                 return;
             }
         }
@@ -107,6 +114,11 @@ impl Forcer {
             Some((kind, why)) => Err(io::Error::new(*kind, why.clone())),
             None => Ok(()),
         }
+    }
+
+    /// Wakes `waker`'s run once a write cannot be forced.
+    pub(super) fn wakes(&self, waker: Waker) {
+        self.shared.state().waker = Some(waker);
     }
 
     /// How many writes were handed to it.

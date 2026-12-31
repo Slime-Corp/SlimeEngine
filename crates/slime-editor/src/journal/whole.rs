@@ -92,7 +92,8 @@ pub(crate) struct Whole<'t> {
     pub(crate) text: &'t str,
     /// The entries of that text, each with the number of the line that names it.
     pub(crate) entries: Vec<(usize, Entry<'t>)>,
-    /// Whether what follows is a mark `# written` that was cut: the level was written.
+    /// Whether what follows is a mark `# written` that was cut, in a journal of an earlier version:
+    /// the level was written.
     pub(crate) mark_cut: bool,
     /// The line from which it cannot be read, when what follows may be more than a mark.
     pub(crate) cut: Option<usize>,
@@ -108,7 +109,7 @@ impl Whole<'_> {
 /// What the journal `bytes` holds whole. This version seals what it writes at once, so that no step
 /// is taken for whole which lacks a command. One of an earlier version is cut before its last entry
 /// when that cannot be read and does not end as a journal does, or is a step without a command: a
-/// step whose last commands are missing whole reads as one that never had them.
+/// step that lost whole lines of its end may read as one that never had them.
 ///
 /// # Errors
 ///
@@ -121,13 +122,14 @@ pub(crate) fn whole<'t>(world: &World, bytes: &'t [u8]) -> Result<Whole<'t>, Edi
         end,
         entries,
         mark_cut,
+        cut,
     } = if version == Editor::JOURNAL_VERSION {
         sealed_of(world, bytes)?
     } else {
         unsealed_of(world, bytes, version)?
     };
     let text = &text[..end];
-    let cut = (end < bytes.len() && !mark_cut).then(|| text.matches('\n').count() + 1);
+    let cut = cut.then(|| text.matches('\n').count() + 1);
     Ok(Whole {
         version,
         text,
@@ -142,6 +144,20 @@ struct UpTo<'t> {
     end: usize,
     entries: Vec<(usize, Entry<'t>)>,
     mark_cut: bool,
+    /// Whether what follows may be more than a mark.
+    cut: bool,
+}
+
+impl<'t> UpTo<'t> {
+    /// All of a journal's text, `end` bytes.
+    fn all(end: usize, entries: Vec<(usize, Entry<'t>)>) -> Self {
+        Self {
+            end,
+            entries,
+            mark_cut: false,
+            cut: false,
+        }
+    }
 }
 
 /// What `bytes`, a journal of this version, holds up to its first broken seal.
@@ -168,44 +184,48 @@ fn sealed_of<'t>(world: &World, bytes: &'t [u8]) -> Result<UpTo<'t>, EditError> 
     if text.len() < end {
         return Err(EditError::Journal("it is not text".to_owned()));
     }
-    // Written after a selection, if it changed, and alone otherwise.
+    // A mark is written after a selection, if that changed, and before its own seal. One that was cut
+    // says no step: whether the level's files were written is seen on them.
     let rest = String::from_utf8_lossy(&bytes[end..]);
     let mut left = named(&rest)
         .map(|(_, kind)| kind.trim_end_matches('\0'))
         .skip_while(|kind| *kind == "select");
     let mark = left.next().unwrap_or_default();
-    let mark_cut = !mark.is_empty() && "written".starts_with(mark) && left.next().is_none();
+    let is_mark = !mark.is_empty() && "written".starts_with(mark);
+    let is_mark = is_mark && left.all(|kind| "end".starts_with(kind) || kind.starts_with("end "));
     Ok(UpTo {
-        end,
-        entries: entries(world, text)?,
-        mark_cut,
+        cut: end < bytes.len() && !is_mark,
+        ..UpTo::all(end, entries(world, text)?)
     })
 }
 
 /// What `bytes`, a journal of the version `version`, before entries were sealed, holds whole.
 fn unsealed_of<'t>(world: &World, bytes: &'t [u8], version: u64) -> Result<UpTo<'t>, EditError> {
     let text = readable(bytes);
-    // The first byte of the line that names an entry says nothing else of it.
-    if let Some(before) = text.strip_suffix("\n#") {
-        let end = before.len() + 1;
+    // Zeros after an entry say nothing of it, nor does the first byte of the line that names another.
+    let zeros = bytes.iter().rev().take_while(|&&byte| byte == 0).count();
+    let before = match (zeros, text.strip_suffix("\n#")) {
+        (1.., _) => Some(bytes.len() - zeros),
+        (_, Some(before)) => Some(before.len() + 1),
+        _ => None,
+    };
+    if let Some(end) = before {
         let before = unsealed_of(world, &bytes[..end], version)?;
         return Ok(UpTo {
-            mark_cut: false,
+            cut: !before.mark_cut,
             ..before
         });
     }
     let read = entries(world, text);
-    let last = named_from_the_end(text).find(|(_, kind)| !matches!(*kind, "command" | "file"));
+    // A line cut as it named a command is of that command's step.
+    let last = named_from_the_end(text)
+        .find(|(_, kind)| *kind != "file" && (kind.is_empty() || !"command".starts_with(kind)));
     let Some((last, kind)) = last.filter(|(_, kind)| *kind != "level") else {
         // Its start alone, which is written whole.
         if text.len() < bytes.len() {
             return Err(EditError::Journal("it is not text".to_owned()));
         }
-        return read.map(|entries| UpTo {
-            end: text.len(),
-            entries,
-            mark_cut: false,
-        });
+        return read.map(|entries| UpTo::all(text.len(), entries));
     };
     let entry = &text[last..];
     let foreign = text.len() < bytes.len() || entry.contains('\0');
@@ -224,17 +244,14 @@ fn unsealed_of<'t>(world: &World, bytes: &'t [u8], version: u64) -> Result<UpTo<
         _ => damaged,
     };
     if !cut {
-        return read.map(|entries| UpTo {
-            end: text.len(),
-            entries,
-            mark_cut: false,
-        });
+        return read.map(|entries| UpTo::all(text.len(), entries));
     }
     match entries(world, &text[..last]) {
         Ok(entries) => Ok(UpTo {
             end: last,
             entries,
             mark_cut: mark,
+            cut: !mark,
         }),
         // Something before it is wrong too, which no crash explains.
         Err(error) => Err(read.err().unwrap_or(error)),
@@ -287,6 +304,82 @@ pub(crate) fn last_save<'e>(journal: &'e Whole<'_>) -> Option<LastSave<'e>> {
         selection: &mark.selection,
         since: after_the_seal(journal.text, mark_at),
     })
+}
+
+/// What is to be kept of `journal`, all of whose steps were saved, when the level's files, whose
+/// fingerprints `now` gives by their paths, hold what they did before its last save, or are gone, as
+/// after a crash of the system that brought an earlier one back, or a program that put it back.
+/// Nothing when the files hold that save, or what the journal knows nothing of.
+pub(crate) fn brought_back(
+    journal: &Whole<'_>,
+    now: impl Fn(&str) -> Option<String>,
+) -> Option<BroughtBack> {
+    // The line of each entry after which the files are known, and what they held then.
+    let mut known: Vec<(usize, Vec<(String, String)>)> = Vec::new();
+    for (line, entry) in &journal.entries {
+        match entry {
+            Entry::Level { files, .. } => {
+                let print = |text: &str| slime_cook::ids::fingerprint(text.as_bytes());
+                let files = files.iter();
+                let files = files.map(|file| (file.path.clone(), print(&file.text)));
+                known.push((*line, files.collect()));
+            }
+            Entry::Written(mark) => known.push((*line, mark.files.clone())),
+            _ => {}
+        }
+    }
+    let (_, last) = known.pop()?;
+    let differs = |(path, print): &&(String, String)| now(path).as_ref() != Some(print);
+    let held = |path: &str, print: &str| {
+        let mut files = known.iter().flat_map(|(_, files)| files);
+        files.any(|(then, held)| then == path && held == print)
+    };
+    let mut differ = last.iter().filter(differs);
+    if !differ.any(|(path, _)| now(path).is_none_or(|print| held(path, &print))) {
+        return None;
+    }
+    // As a whole, they are what one save before left: the journal without the saves since is one
+    // whose steps are to be recovered.
+    let since = known.iter().rev().find(|(_, files)| {
+        !files.is_empty()
+            && !files.iter().any(|file| differs(&file))
+            && last
+                .iter()
+                .all(|(path, _)| files.iter().any(|(then, _)| then == path) || now(path).is_none())
+    });
+    Some(match since {
+        Some((line, _)) => BroughtBack::Steps(without_saves_after(journal, *line)),
+        None => BroughtBack::Apart,
+    })
+}
+
+/// What [`brought_back`] gives.
+#[derive(Debug, PartialEq)]
+pub(crate) enum BroughtBack {
+    /// A journal that brings the steps since back.
+    Steps(String),
+    /// The files hold what several saves left: no journal plays on them.
+    Apart,
+}
+
+/// `journal` without its marks of a save after its line `after`.
+fn without_saves_after(journal: &Whole<'_>, after: usize) -> String {
+    let sealed = journal.version == Editor::JOURNAL_VERSION;
+    let (start, entries) = journal.text.split_at(after_the_start(journal.text));
+    let first = start.matches('\n').count() + 1;
+    let (mut rest, mut left_out) = (String::new(), false);
+    for (index, line) in entries.split_inclusive('\n').enumerate() {
+        if line.starts_with("# ") {
+            let kind = kind(line);
+            left_out =
+                sealed && kind.starts_with("end ") || kind == "written" && first + index > after;
+        }
+        if !left_out {
+            rest.push_str(line);
+        }
+    }
+    let rest = if sealed { sealed_each(&rest) } else { rest };
+    format!("{start}{rest}")
 }
 
 /// The byte where the line `line` of `text` starts, counted from 1.

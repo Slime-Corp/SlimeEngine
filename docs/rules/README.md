@@ -22,7 +22,7 @@ These pages were written from the [ADRs](../adr/README.md), the records of past 
 a milestone that touches one checks its page first, ADRs in hand, then takes away the page's note and its name here.
 
 - Written, not reread by another agent: [engine/characters](engine/characters.md), [engine/dependencies](engine/dependencies.md),
-  [engine/editor-agents](engine/editor-agents.md), [engine/editor-core](engine/editor-core.md), [engine/editor-journal](engine/editor-journal.md), [engine/editor-journal-read](engine/editor-journal-read.md),
+  [engine/editor-agents](engine/editor-agents.md), [engine/editor-core](engine/editor-core.md),
   [engine/editor-look](engine/editor-look.md), [engine/editor-play](engine/editor-play.md), [engine/licence](engine/licence.md),
   [engine/light-ahead](engine/light-ahead.md), [engine/lints](engine/lints.md), [engine/market](engine/market.md),
   [engine/measures](engine/measures.md), [engine/quality-bar](engine/quality-bar.md),

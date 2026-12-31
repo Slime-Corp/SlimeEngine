@@ -1,8 +1,6 @@
 # The editor's journal, read by tools
 
-Concerns: `crates/slime-editor/src/journal/page.rs`
-
-**Not checked yet: where the two differ, [the ADRs rule](../README.md#pages-not-checked-yet).**
+Concerns: `crates/slime-editor/src/journal/page.rs`, `crates/slime-editor/src/journal.rs`, `crates/slime-editor/src/session/editing.rs`
 
 How a tool reads [the journal](editor-journal.md) of the editor that runs, and follows it.
 
@@ -15,9 +13,11 @@ where the next one starts.
   ([ADR-0267](../../adr/0267-a-page-of-the-journal-apart-from-the-one-handler-a-cut-journals-start-refused-a-floor-of-4-kib.md),
   [ADR-0310](../../adr/0310-the-journals-wait-answered-once-the-simulation-ran-through-a-read-of-its-own-its-tool-gives-end.md))
 - **It is read on the editor's thread, never the whole file at once,** up to the bytes asked, or its share of the
-  frame's start. It gives one character at least: a reader always moves on.
+  frame's start. Its floor is 4 KiB,
+  and it stops at a line's end where it can: a reader always moves on.
   ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
-- **It ends at what the editor wrote in whole entries:** never a torn entry, nor what another program added.
+- **It ends at what the editor wrote in whole entries:** never a torn entry, nor what another program added. An entry may be there before it is on
+  the disk. Once one could not be written, every page is refused.
   ([ADR-0265](../../adr/0265-the-editors-journal-read-by-pages-its-number-drawn-by-the-journal-pages-of-whole-entries-on-the-editors-thread.md))
 - **Each journal draws a number as it is made,** which its cursors hold. When another level is opened, they are
   `STALE`, and the tool starts again.
