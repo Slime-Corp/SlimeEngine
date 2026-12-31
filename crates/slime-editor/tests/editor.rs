@@ -1197,10 +1197,19 @@ fn the_end_of_a_journal_of_version_3_is_read_as_far_as_it_says() {
         // The line that names its second command, cut: the step lacks it.
         (format!("{two}# c"), Some(1), true, "cut"),
         (format!("{two}# comman"), Some(1), true, "cut"),
+        (format!("{two}# c\0\0"), Some(1), true, "cut"),
+        // The first byte of a line alone, which names nothing yet.
+        (format!("{two}#\0\0"), Some(2), true, "cut"),
         // Zeros after a whole step.
         (format!("{two}{}", "\0".repeat(300)), Some(2), true, "cut"),
         // Zeros from the end of its last line on.
         (format!("{}\0\0", two.trim_end()), Some(1), true, "cut"),
+        // An undo whose line has no end: it is left out, and the step stays.
+        (format!("{two}# undo\0\0"), Some(2), true, "cut"),
+        // A save's mark: the level's files say the save.
+        (format!("{two}# written\0\0"), Some(2), false, "version-3"),
+        // Its lines ended by another program's own way.
+        (two.replace('\n', "\r\n"), Some(2), false, "version-3"),
         // Whole, and refused by the world: no crash explains it.
         (refused.to_owned(), None, false, ""),
         (gone, None, false, ""),

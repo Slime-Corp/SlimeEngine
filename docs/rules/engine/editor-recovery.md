@@ -14,7 +14,7 @@ How an editor that crashed, or stopped without saving, comes back from [its jour
   journal as it was is kept beside, `<journal>.cut`, or `.cut.2` and on, and the person is told.
   In one of version 3 or before, a last step that lost whole lines of its end may read as whole: such a journal is always kept too, `<journal>.version-3` where it was not cut.
 - **A save that a crash of the machine undid is seen.** When the level's files, together, hold what they did before the last save, which the journal says was made, the level opens from them, the steps are kept in
-  a journal beside it, `<journal>.unsaved`, with which `--journal` brings them back, those made since the save included, and the person is told. Refused: playing them unasked, since a program that puts a level back, as Git does, leaves the same.
+  a journal beside it, `<journal>.unsaved`, with which `--journal` brings them back, those made since the save included, and the person is told. When some files alone do, with every step saved, the level opens from the files as they are and the whole journal is kept as `.unsaved`. Refused: playing them unasked, since a program that puts a level back, as Git does, leaves the same.
 - **It does not grow by what was saved.** Once more than 256 KiB of entries, some thousand steps, come before the level's last save, a recovery starts the
   journal anew from the level's files as that save left them: the steps made before can then no longer be undone. Refused: at every
   recovery, which would take that from who crashes just after a save. It stays whole while its last save is not enough to give the level back: a step made before

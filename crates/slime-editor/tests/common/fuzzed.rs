@@ -124,8 +124,8 @@ fn in_a_yard(files: Files, read: impl FnOnce(&Yard) -> bool) -> (bool, bool) {
     (accepted, as_made)
 }
 
-/// The journals of steps of every kind, undone, done again, and written. Two, for each is damaged at
-/// every byte, and all of a copy is played: one as long as both takes more than twice their time.
+/// The journals of steps of every kind, undone and done again. Two, for all of a journal is played for
+/// each of its bytes changed, within a time that one of all the steps nearly took on Windows in CI.
 pub fn sealed_journals() -> Vec<Vec<u8>> {
     let person = Signature::person;
     let steps = Yard::new(OF_TWO);

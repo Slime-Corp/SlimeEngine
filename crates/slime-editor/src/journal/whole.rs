@@ -208,7 +208,7 @@ fn unsealed_of<'t>(world: &World, bytes: &'t [u8], version: u64) -> Result<UpTo<
     // line that names another.
     let zeros = bytes.iter().rev().take_while(|&&byte| byte == 0).count();
     let written = &bytes[..bytes.len() - zeros];
-    let before = match text.strip_suffix("\n#") {
+    let before = match text.trim_end_matches('\0').strip_suffix("\n#") {
         Some(before) => Some(before.len() + 1),
         None => (zeros > 0 && written.ends_with(b"\n")).then_some(written.len()),
     };
@@ -220,8 +220,9 @@ fn unsealed_of<'t>(world: &World, bytes: &'t [u8], version: u64) -> Result<UpTo<
         });
     }
     let read = entries(world, text);
-    // A line cut as it named a command is of that command's step.
+    // A line cut as it named a command is of that command's step, whether zeros follow it or not.
     let last = named_from_the_end(text)
+        .map(|(at, kind)| (at, kind.split('\0').next().unwrap_or_default()))
         .find(|(_, kind)| *kind != "file" && (kind.is_empty() || !"command".starts_with(kind)));
     let Some((last, kind)) = last.filter(|(_, kind)| *kind != "level") else {
         // Its start alone, which is written whole.
@@ -241,7 +242,10 @@ fn unsealed_of<'t>(world: &World, bytes: &'t [u8], version: u64) -> Result<UpTo<
                 || version == 3
                     && matches!(read.last(), Some((_, Entry::Written(mark))) if mark.files.is_empty())
         }
-        (Ok(_), "do") => damaged || !entry.contains("\n# command\n"),
+        (Ok(read), "do") => {
+            damaged
+                || matches!(read.last(), Some((_, Entry::Do { commands, .. })) if commands.is_empty())
+        }
         // Whole once its line is, its signature unknown if that was cut.
         (Ok(_), "undo" | "redo") => foreign,
         _ => damaged,
