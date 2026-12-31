@@ -888,12 +888,12 @@ names again first, since one of them may have settled it. Once answered, it goes
 What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No game uses it yet; [M7.5a](plan/m7.5a.md)'s steps follow each.
 
 - **A fast body passes through a thin wall.** What touches is looked for once a step, where the step begins: a contact foreseen stops what comes straight at a wall,
-  and nothing holds a body that spins or slips past its edge, or that another wall turned aside within the same step; near a rim, the 2 mm by which two boxes may pass each other add to it. In a closed room, for 2 s, bounced from wall to wall from 83 m/s:
-  no ball leaves through 10 cm, of 80,000; through 2 cm, 6 of 40,000 do whose radius is 2 cm, and none whose radius is 10 cm. Of 3,000 capsules, struck by one end while the other swings through, 1 leaves through 10 cm that is 40 cm long, of a radius of 5, and 8 that are 24 cm long, of a radius of 2. Followed at step 2.
+  and nothing holds a body that spins or slips past its edge, or that another wall turned aside within the same step; near a rim, the 2 mm by which two boxes may pass each other add to it. Each alone in a closed room, for 2 s, bounced from wall to wall from 83 m/s:
+  no ball leaves through 10 cm, of 80,000; through 2 cm, 8 of 40,000 do whose radius is 2 cm, and none whose radius is 10 cm. Of 3,000 capsules, struck by one end while the other swings through, 8 leave through 10 cm that are 24 cm long, of a radius of 2, and none that is 40 cm long, of a radius of 5. With 250 balls to a room, 30 of 10,000 leave through 2 cm. Followed at step 2.
 - **A contact foreseen may stop a body that would have passed beside.** Two boxes that go by each other corner to corner, in one step, are held apart by the plane between them; a crate
   that comes fast to a step of more than 2 mm is stopped by it before it is there. What is round passes. Followed at step 2.
 - **Very slender rods touch where they are not.** Two capsules that cross at less than 0.02 rad (`ALONG`, `src/round.rs`) touch at both ends of what they share, however far aside those are: a rod of 10 m by 2 cm, 2.5 m off its balance, stays up on nothing.
-  Between two rods of 2 km by 2 mm, the direction is lost in the roundings. No game asks for either yet.
+  Below 0.01 rad, two that cross are pushed out a little too far: by 1.5 cm for 20, 2 m long. Between two rods of 2 km by 2 mm, the direction is lost in the roundings. No game asks for either yet.
 - **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
   both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
 - **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
@@ -916,6 +916,8 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **Eight threads give 3.9 times one, where Jolt has 4.4,** and one great heap 3.7 for 4.5 ([measured](measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d)): the solver, cut in over a hundred
   stages, gains least. `World::step` takes every thread, two a core, on which the worst steps are longer than on one a core.
   On a loaded machine, a thread that the system takes away holds the others: steps of 7 to 20 ms were seen, longer than Jolt's. Followed at step 4.
+- **2,000 bodies in motion, a third of them balls, are over physics' budget at worst,** by 8 % on eight threads once settled and by 48 % as their heaps are made ([measured](measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d)); a pit
+  of every shape takes 15 % more than Jolt's on one thread. Followed at step 4.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 
