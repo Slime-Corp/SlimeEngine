@@ -97,7 +97,7 @@ pub enum GfxError {
     Pipeline {
         /// The label given to the pipeline.
         label: String,
-        /// wgpu's message.
+        /// Why, in this crate's words, or those of Direct3D 12's shader compiler or driver.
         message: String,
     },
     /// The window's surface was given up: after a loss, it could not be created again, or it was
