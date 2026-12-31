@@ -7627,4 +7627,4 @@ stands out. The loads were run in turn, the old then the new; each cook ran on f
 
 What the cooked files hold is the same, byte for byte, under other names for those that a glTF file gives. The examples cooked before the milestone were the same files on Windows,
 one of GitHub's machines, as on Linux. sRGB's curve by the system's `powf` and by `slime-math` gave the same byte for each of the 1,065,353,217 `f32` from 0 to 1, on both systems, and
-so did the arc cosine of every `f32` from −1 to 1. The Steam Deck was not measured.
+the arc cosine the same `f32` for every one from −1 to 1. The Steam Deck was not measured.

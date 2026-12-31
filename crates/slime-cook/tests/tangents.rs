@@ -9,8 +9,10 @@ use slime_cook::tangents::{Surface, corner_tangents};
 /// code gives: run it before this hash is changed.
 #[test]
 fn drawn_meshes_keep_the_bits_of_their_tangents() {
+    // The first mesh whose corners are welded otherwise once the grid that finds them has half its slices.
+    const NEEDS_EVERY_SLICE: u64 = 9_940;
     let mut hasher = blake3::Hasher::new();
-    for seed in 0..5_000 {
+    for seed in (0..5_000).chain([NEEDS_EVERY_SLICE]) {
         for tangent in corner_tangents(Mesh::drawn(seed).surface()) {
             match tangent {
                 // What is not a number has bits that differ between processors.
@@ -26,7 +28,7 @@ fn drawn_meshes_keep_the_bits_of_their_tangents() {
     }
     assert_eq!(
         hasher.finalize().to_hex().as_str(),
-        "be1f3437d35d65dfcfde5901ff8b09506eba39d26bda096341bc657757dbe8bf"
+        "5e1286f61a9cbb68b46ac2bebb8595f340253d2e7edc78be6ecd2548718867b5"
     );
 }
 
