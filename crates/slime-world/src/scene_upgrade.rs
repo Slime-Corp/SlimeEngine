@@ -99,7 +99,7 @@ pub(crate) fn version(layout: Option<&Value>) -> Result<u64, Problem> {
 /// which layout 1 held at the root under the paths of their entities from it, put in the records of
 /// their placements, under the paths from these; and the types' versions, if `fields` holds them,
 /// in each table that holds components, where they are not needed too, as nothing here knows which
-/// types a value holds.
+/// types a value holds, or in the root's record if none does.
 ///
 /// # Errors
 ///
@@ -155,18 +155,26 @@ pub(crate) fn upgraded(fields: Fields) -> Result<Fields, Problem> {
         )));
     }
     if let Some(versions) = versions {
+        let mut said = false;
         for (key, value) in &mut root {
             match (key.as_str(), value) {
-                (ROOT, Value::Struct(record)) => say_versions(record, &versions),
+                (ROOT, Value::Struct(record)) => said |= say_versions(record, &versions),
                 (ENTITIES, Value::Struct(entities)) => {
                     for (_, record) in entities {
                         if let Value::Struct(record) = record {
-                            say_versions(record, &versions);
+                            said |= say_versions(record, &versions);
                         }
                     }
                 }
                 _ => {}
             }
+        }
+        // No component needs them: the root's record keeps them, so that a file refused for one of
+        // them is not one that reads once converted.
+        let refused =
+            |(key, value): &(String, Value)| key == ROOT && !matches!(value, Value::Struct(_));
+        if !said && !root.iter().any(refused) {
+            section_of(&mut root, ROOT).push((VERSIONS.to_owned(), versions));
         }
     }
     Ok(root)
@@ -201,14 +209,15 @@ fn layout_value() -> Value {
     Value::Int(i64::try_from(LAYOUT_VERSION).expect("a small number"))
 }
 
-/// Holds `versions` in `record`, before its components, if it holds any.
-fn say_versions(record: &mut Fields, versions: &Value) {
+/// Holds `versions` in `record`, before its components, if it holds any; whether it does.
+fn say_versions(record: &mut Fields, versions: &Value) -> bool {
     let at = record
         .iter()
         .position(|(key, _)| [COMPONENTS, CHANGED, ADDED].contains(&key.as_str()));
     if let Some(at) = at {
         record.insert(at, (VERSIONS.to_owned(), versions.clone()));
     }
+    at.is_some()
 }
 
 /// The records of a scene file's entities, found by their IDs.
