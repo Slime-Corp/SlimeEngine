@@ -12,6 +12,7 @@ use slime_gfx::{
     PassUse, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, RenderTarget,
     ShaderStages, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 /// The width and height of the targets, in pixels.
 const WIDTH: u32 = 8;
@@ -65,7 +66,7 @@ fn gpu() -> Gpu {
 /// The pipeline of `SHADER`, multisampled or not, with or without a depth test.
 fn pipeline(gpu: &Gpu, multisampled: bool, depth: Option<DepthState>) -> RenderPipeline {
     let shader = gpu
-        .create_shader_module("rectangles", SHADER)
+        .create_shader_module("rectangles", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: "rectangles",
@@ -307,7 +308,8 @@ fn a_later_pass_reads_each_sample_of_a_multisampled_target() {
     let shader = gpu
         .create_shader_module(
             "samples",
-            "@group(0) @binding(0) var samples: texture_multisampled_2d<f32>;
+            &package(
+                "@group(0) @binding(0) var samples: texture_multisampled_2d<f32>;
 
              @vertex
              fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -325,6 +327,8 @@ fn a_later_pass_reads_each_sample_of_a_multisampled_target() {
                      textureLoad(samples, texel, 3).r,
                  );
              }",
+            )
+            .expect("it compiles"),
         )
         .expect("the shader compiles");
     let reader = gpu
@@ -412,7 +416,8 @@ fn a_later_pass_reads_each_sample_of_a_multisampled_depth_target() {
     let shader = gpu
         .create_shader_module(
             "depth samples",
-            "@group(0) @binding(0) var depth: texture_depth_multisampled_2d;
+            &package(
+                "@group(0) @binding(0) var depth: texture_depth_multisampled_2d;
 
              @vertex
              fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -430,6 +435,8 @@ fn a_later_pass_reads_each_sample_of_a_multisampled_depth_target() {
                      textureLoad(depth, texel, 3),
                  );
              }",
+            )
+            .expect("it compiles"),
         )
         .expect("the shader compiles");
     let reader = gpu

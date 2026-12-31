@@ -22,6 +22,7 @@ use slime_render::{
     Camera, DirectionalLight, Environment, ImagePart, Instance, Light, Material, MaterialData,
     Mesh, MeshData, Projection, Renderer, Scene, Sky, SpotLight, View, ViewDraw, Viewport,
 };
+use slime_shader_compiler::package;
 
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 const MIB: u64 = 1 << 20;
@@ -590,7 +591,7 @@ fn a_view_s_image_is_sampled_by_another_pipeline() {
         )
         .expect("the GPU has memory for it");
     let shader = gpu
-        .create_shader_module("panel", PANEL)
+        .create_shader_module("panel", &package(PANEL).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {

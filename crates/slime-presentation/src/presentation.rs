@@ -7,10 +7,11 @@ use slime_app::{AppError, Context, PickAnswer, Presentation, Reflected, ShownVie
 use slime_assets::{CookedAssets, ManifestWatch};
 use slime_gfx::RenderTarget;
 use slime_platform::Event;
-use slime_render::{ShaderSources, ShaderWatch, ViewSettings};
+use slime_render::ViewSettings;
 use slime_world::World;
 
 use crate::loading::Loading;
+use crate::shaders::ShaderFiles;
 use crate::show::Show;
 use crate::stage::Stage;
 
@@ -19,7 +20,8 @@ use crate::stage::Stage;
 pub struct WorldOptions {
     /// Whether the world is drawn again as its cooked data and the renderer's shader files change
     /// (`docs/rules/engine/hot-reload.md`). The game's rules follow the scenes that change
-    /// themselves.
+    /// themselves. A build without the feature `development` holds no compiler: its shaders stay as
+    /// they are.
     pub watch: bool,
     /// The number of frames after which the run stops, counted once the world is drawn whole
     /// ([`Stage::whole`]), those while it loads again after a lost device left out, for the checks
@@ -52,7 +54,7 @@ pub struct WorldPresentation<S> {
     /// The frames drawn while the world loads; `None` once they are logged.
     loading: Option<Loading>,
     /// With [`WorldOptions::watch`], what tells when the cooked data and the shader files change.
-    watch: Option<(ManifestWatch, ShaderWatch)>,
+    watch: Option<(ManifestWatch, ShaderFiles)>,
 }
 
 impl<S: Show> WorldPresentation<S> {
@@ -60,12 +62,9 @@ impl<S: Show> WorldPresentation<S> {
     pub fn new(assets: CookedAssets, options: WorldOptions, show: S) -> Self {
         let now = Instant::now();
         Self {
-            watch: options.watch.then(|| {
-                (
-                    ManifestWatch::new(&assets, now),
-                    ShaderWatch::new(ShaderSources::DIRECTORY, now),
-                )
-            }),
+            watch: options
+                .watch
+                .then(|| (ManifestWatch::new(&assets, now), ShaderFiles::new(now))),
             stage: Stage::new(assets, options.how_to_cook.clone()),
             show,
             options,
@@ -96,24 +95,7 @@ impl<S: Show> WorldPresentation<S> {
             return;
         };
         let now = Instant::now();
-        match shaders.poll(now) {
-            Ok(Some(sources)) => match self.stage.set_shaders(&sources) {
-                Ok(()) => tracing::info!(
-                    time = ?now.elapsed(),
-                    "the shaders changed: the frames are drawn with them"
-                ),
-                Err(error) => tracing::warn!(
-                    "the shaders cannot be used: {}; the frames are drawn as before",
-                    slime_app::error_chain(&error)
-                ),
-            },
-            Ok(None) => {}
-            Err(error) => tracing::warn!(
-                "the shaders cannot be read from {}: {error}; the frames are drawn with those they \
-                 have",
-                ShaderSources::DIRECTORY
-            ),
-        }
+        shaders.follow(&mut self.stage, now);
         if !self.stage.whole() || !self.stage.settled() {
             return;
         }

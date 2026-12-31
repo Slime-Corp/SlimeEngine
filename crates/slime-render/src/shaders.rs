@@ -1,33 +1,87 @@
-//! The renderer's shaders: WGSL sources embedded in the program when it is compiled, which a game
-//! can replace while it runs (ADR-0077).
+//! The renderer's shaders: packages compiled ahead and embedded in the program, which a game can
+//! replace while it runs from the WGSL of their files (ADR-0077).
 
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// The WGSL sources of the renderer's shaders, which [`Renderer::set_shaders`] compiles:
-/// those embedded in the program by default ([`ShaderSources::embedded`]), or read from their
-/// files ([`ShaderSources::read`]), as a game that hot-reloads does ([`ShaderWatch`]).
-///
-/// [`Renderer::set_shaders`]: crate::Renderer::set_shaders
+use slime_gfx::{GfxError, ShaderPackage, compiled_shader};
+
+/// Something for each file of the renderer's shaders: its source ([`ShaderSources`]) or its compiled
+/// package ([`Shaders`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShaderSources {
+pub struct ShaderSet<T> {
     /// `shader.wgsl`: the physically based kind of material's passes, shadow and scene, and the sky
     /// pass.
-    pub scene: String,
+    pub scene: T,
     /// `tone_mapping.wgsl`: the tone-mapping pass.
-    pub tone_mapping: String,
+    pub tone_mapping: T,
     /// `bloom.wgsl`: the bloom's passes, down and up.
-    pub bloom: String,
+    pub bloom: T,
     /// `resolve.wgsl`: the resolve passes, of the scene's light and of its depth (ADR-0159).
-    pub resolve: String,
+    pub resolve: T,
     /// `unlit.wgsl`: the scene pass's unlit materials (ADR-0129).
-    pub unlit: String,
+    pub unlit: T,
     /// `lines.wgsl`: the lines that a client draws into a view (ADR-0129).
-    pub lines: String,
+    pub lines: T,
     /// `outline.wgsl`: the outline that a client draws around instances (ADR-0159).
-    pub outline: String,
+    pub outline: T,
+}
+
+/// The WGSL sources of the renderer's shaders: those of the program ([`ShaderSources::embedded`]),
+/// or read from their files ([`ShaderSources::read`]), as a game that hot-reloads does
+/// ([`ShaderWatch`]).
+pub type ShaderSources = ShaderSet<String>;
+
+/// The renderer's shaders compiled, which [`Renderer::set_shaders`] draws with: those embedded in
+/// the program by default ([`Shaders::embedded`]).
+///
+/// [`Renderer::set_shaders`]: crate::Renderer::set_shaders
+pub type Shaders = ShaderSet<ShaderPackage>;
+
+impl<T> ShaderSet<T> {
+    /// What `make` gives for each of these, with its file's name, or its first error.
+    fn try_map<U, E>(
+        &self,
+        mut make: impl FnMut(&'static str, &T) -> Result<U, E>,
+    ) -> Result<ShaderSet<U>, E> {
+        Ok(ShaderSet {
+            scene: make("shader.wgsl", &self.scene)?,
+            tone_mapping: make("tone_mapping.wgsl", &self.tone_mapping)?,
+            bloom: make("bloom.wgsl", &self.bloom)?,
+            resolve: make("resolve.wgsl", &self.resolve)?,
+            unlit: make("unlit.wgsl", &self.unlit)?,
+            lines: make("lines.wgsl", &self.lines)?,
+            outline: make("outline.wgsl", &self.outline)?,
+        })
+    }
+}
+
+impl Shaders {
+    /// The shaders embedded in the program, which [`Renderer::new`] uses: compiled ahead, by
+    /// `scripts/shaders.sh`, for the system that it is built for.
+    ///
+    /// # Panics
+    ///
+    /// If a package that the program was built with is damaged, which the crate's tests would find.
+    ///
+    /// [`Renderer::new`]: crate::Renderer::new
+    pub fn embedded() -> Self {
+        let read = |bytes| {
+            ShaderPackage::read(bytes).expect("a package of the repository, which the tests read")
+        };
+        Self {
+            scene: read(compiled_shader!("shader")),
+            tone_mapping: read(compiled_shader!("tone_mapping")),
+            bloom: read(compiled_shader!("bloom")),
+            resolve: read(compiled_shader!("resolve")),
+            unlit: read(compiled_shader!("unlit")),
+            lines: read(compiled_shader!("lines")),
+            outline: read(compiled_shader!("outline")),
+        }
+    }
 }
 
 impl ShaderSources {
@@ -36,19 +90,11 @@ impl ShaderSources {
     /// does not find it.
     pub const DIRECTORY: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
 
-    /// The sources embedded in the program when it was compiled, which [`Renderer::new`] uses.
-    ///
-    /// [`Renderer::new`]: crate::Renderer::new
+    /// The sources of the shaders embedded in the program ([`Shaders::embedded`]).
     pub fn embedded() -> Self {
-        Self {
-            scene: include_str!("shader.wgsl").to_owned(),
-            tone_mapping: include_str!("tone_mapping.wgsl").to_owned(),
-            bloom: include_str!("bloom.wgsl").to_owned(),
-            resolve: include_str!("resolve.wgsl").to_owned(),
-            unlit: include_str!("unlit.wgsl").to_owned(),
-            lines: include_str!("lines.wgsl").to_owned(),
-            outline: include_str!("outline.wgsl").to_owned(),
-        }
+        let Ok(sources) = Shaders::embedded()
+            .try_map(|_, package| Ok::<_, std::convert::Infallible>(package.wgsl.clone()));
+        sources
     }
 
     /// The sources in the files of `directory`, named as in [`ShaderSources::DIRECTORY`].
@@ -57,22 +103,45 @@ impl ShaderSources {
     ///
     /// The operating system's error if a file cannot be read, or is not UTF-8, with the file's path.
     pub fn read(directory: &Path) -> io::Result<Self> {
-        let read = |name: &str| {
+        ShaderSet::NAMES.try_map(|name, ()| {
             let path = directory.join(name);
             fs::read_to_string(&path).map_err(|error| {
                 io::Error::new(error.kind(), format!("{}: {error}", path.display()))
             })
-        };
-        Ok(Self {
-            scene: read("shader.wgsl")?,
-            tone_mapping: read("tone_mapping.wgsl")?,
-            bloom: read("bloom.wgsl")?,
-            resolve: read("resolve.wgsl")?,
-            unlit: read("unlit.wgsl")?,
-            lines: read("lines.wgsl")?,
-            outline: read("outline.wgsl")?,
         })
     }
+
+    /// These sources compiled by `compile`, `slime_shader_compiler::package`, which the renderer does
+    /// not hold itself, so that a game built for shipping has no compiler.
+    ///
+    /// # Errors
+    ///
+    /// [`GfxError::Shader`] for the first that does not compile, labelled with its file's name,
+    /// with the message of `compile`, which gives the line and column of the error.
+    pub fn compiled<E: fmt::Display>(
+        &self,
+        compile: impl Fn(&str) -> Result<ShaderPackage, E>,
+    ) -> Result<Shaders, GfxError> {
+        self.try_map(|name, source| {
+            compile(source).map_err(|error| GfxError::Shader {
+                label: name.to_owned(),
+                message: error.to_string(),
+            })
+        })
+    }
+}
+
+impl ShaderSet<()> {
+    /// The files alone, for what is made from their names.
+    const NAMES: Self = Self {
+        scene: (),
+        tone_mapping: (),
+        bloom: (),
+        resolve: (),
+        unlit: (),
+        lines: (),
+        outline: (),
+    };
 }
 
 /// Tells a game that hot-reloads when the renderer's shader files change (ADR-0077): it reads them
@@ -147,9 +216,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_files_hold_the_embedded_sources() {
+    fn the_files_hold_the_sources_of_the_embedded_shaders() {
         let read = ShaderSources::read(Path::new(ShaderSources::DIRECTORY)).expect("read");
-        assert!(read == ShaderSources::embedded());
+        assert!(
+            read == ShaderSources::embedded(),
+            "a shader changed since it was compiled: run scripts/shaders.sh in `nix develop`"
+        );
     }
 
     #[test]
@@ -159,17 +231,9 @@ mod tests {
         fs::create_dir_all(&directory).expect("created");
         let embedded = ShaderSources::embedded();
         let write = |sources: &ShaderSources| {
-            for (name, text) in [
-                ("shader.wgsl", &sources.scene),
-                ("tone_mapping.wgsl", &sources.tone_mapping),
-                ("bloom.wgsl", &sources.bloom),
-                ("resolve.wgsl", &sources.resolve),
-                ("unlit.wgsl", &sources.unlit),
-                ("lines.wgsl", &sources.lines),
-                ("outline.wgsl", &sources.outline),
-            ] {
-                fs::write(directory.join(name), text).expect("written");
-            }
+            sources
+                .try_map(|name, text| fs::write(directory.join(name), text))
+                .expect("written");
         };
         write(&embedded);
         let start = Instant::now();

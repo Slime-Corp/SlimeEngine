@@ -10,7 +10,7 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
 - **`slime-gfx` alone depends on wgpu.** Its public API uses types of its own: every other crate and every game draws with
   those, and wgpu's leave the crate by the door below alone. ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md),
   [ADR-0406](../../adr/0406-wgpu-out-of-uwui-the-engine-keeps-the-half-that-draws-uwui-with-it.md))
-- **It needs no windowing system.** It depends on no engine crate but `slime-color`, and a window reaches it through the
+- **It needs no windowing system.** It depends on no engine crate but `slime-color` and `slime-shader`, and a window reaches it through the
   traits of `raw-window-handle`, so that the engine draws into an image without a window.
   ([ADR-0016](../../adr/0016-gpu-layer-with-wgpu.md), [ADR-0084](../../adr/0084-what-the-world-draws.md))
 - **wgpu is built for Vulkan, Direct3D 12 and Metal,** the last on Apple's systems alone. WebGPU stays out, and so does
@@ -88,11 +88,8 @@ what compiles its shaders on Windows. The crate is `slime-gfx`. uwui's own progr
   its items there.
   ([ADR-0353](../../adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md))
 
-- **Shaders are compiled ahead (owner, 2026-12-29),** with these backends: from WGSL, naga makes SPIR-V for Vulkan, and DXC the signed code that Direct3D 12
-  reads. The cooker does it for a game's shaders; the engine's own are kept compiled in the repository, where a test compiles them again (owner, 2026-12-31). A shipped game holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
-  a driver without shader model 6 gives an error at the start. The editor and a development build keep both compilers, to reload a shader. Tried on
-  2026-12-29: the renderer's seven shaders, compiled so on Linux. Refused: compiling as a game starts, which keeps two libraries in each game. A mod cannot bring a shader
-  that the engine's tools have not compiled.
+- **These backends draw from [the shaders compiled ahead](shaders.md) (owner, 2026-12-29).** A shipped game then holds no compiler: `dxcompiler.dll` leaves it, FXC is no longer a way out, and
+  a driver without shader model 6 gives an error at the start. Refused: compiling as a game starts, which keeps two libraries in each game.
 - **`ash` and `windows` name the systems' functions** for these backends, until uwui's own names take their place
   ([what the engine takes from uwui](independence.md#the-boundary)).
 

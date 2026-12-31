@@ -24,6 +24,8 @@ pollster.workspace = true
 # `alloc`: the traits are implemented for `Arc`, which keeps the window to create its surface again.
 raw-window-handle = { workspace = true, features = ["alloc"] }
 slime-color.workspace = true
+# The packages of compiled shaders, which it makes modules of.
+slime-shader.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
@@ -31,6 +33,8 @@ wgpu.workspace = true
 [dev-dependencies]
 # Encodes and decodes the BC blocks of the tests of compressed textures (`tests/blocks.rs`).
 block_compression.workspace = true
+# Compiles the shaders that the tests write in their own code.
+slime-shader-compiler.workspace = true
 
 # The door's tests, which need the feature: `cargo test --workspace` turns it on through
 # `slime-app`, and `cargo test -p slime-gfx --features wgpu` alone.

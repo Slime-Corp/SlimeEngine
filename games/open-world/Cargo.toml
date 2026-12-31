@@ -33,4 +33,4 @@ slime-world.workspace = true
 # The channel through which tools and agents drive the game, and the development panels; a build for
 # shipping leaves them out, with `--no-default-features`.
 default = ["development"]
-development = ["slime-app/development", "dep:slime-devui"]
+development = ["slime-app/development", "slime-presentation/development", "dep:slime-devui"]

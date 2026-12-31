@@ -8,6 +8,7 @@ use slime_gfx::{
     ColorTarget, CullMode, FragmentState, GfxError, Gpu, Image, LossKind, RenderPassDescriptor,
     RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 /// A triangle over the left half of the target and its middle, in orange.
 const SHADER: &str = "
@@ -38,7 +39,7 @@ fn target(gpu: &Gpu) -> RenderTarget {
 /// The triangle drawn by `gpu` into `target`, read back: every object created with `gpu`.
 fn draw(gpu: &Gpu, target: &RenderTarget) -> Image {
     let shader = gpu
-        .create_shader_module("triangle", SHADER)
+        .create_shader_module("triangle", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {

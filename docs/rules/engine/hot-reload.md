@@ -61,9 +61,9 @@ The crates concerned are `slime-cook`, `slime-assets`, `slime-render` and `slime
 
 ## The renderer's shaders
 
-- **They are WGSL files embedded in the program,** beside the renderer's Rust code. With `--watch`, *Hunna Wood* and the
+- **They are WGSL files, [compiled ahead](shaders.md) and embedded in the program,** beside the renderer's Rust code. With `--watch`, *Hunna Wood* and the
   examples `scene` and `world` read them from `crates/slime-render/src` while they run. Where that directory is not, as beside a shipped
-  game, the program says so once and draws with the embedded ones.
+  game, the program says so once and draws with the embedded ones. A game built without its feature `development` holds no compiler, and does not look.
   ([ADR-0077](../../adr/0077-hot-reload-of-shaders.md))
 - **All the pipelines are made again, or none:** a shader that does not compile, or does not fit its data, keeps the old
   ones. The error of one that does not compile names its file, line and column.

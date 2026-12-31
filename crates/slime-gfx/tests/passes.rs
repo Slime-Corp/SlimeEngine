@@ -13,6 +13,7 @@ use slime_gfx::{
     Gpu, PassUse, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
     SamplerDescriptor, ShaderStages, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 /// The fullscreen triangle: its corners (-1, -1), (3, -1) and (-1, 3) wind counter-clockwise and
 /// cover the whole target, built from the vertex index without a vertex buffer.
@@ -41,7 +42,10 @@ fn fullscreen_pipeline(
     target_format: TextureFormat,
 ) -> RenderPipeline {
     let module = gpu
-        .create_shader_module(label, &format!("{FULLSCREEN}{shader}"))
+        .create_shader_module(
+            label,
+            &package(&format!("{FULLSCREEN}{shader}")).expect("it compiles"),
+        )
         .expect("the shader compiles");
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label,
@@ -64,7 +68,10 @@ fn fullscreen_pipeline(
 /// A depth-only pipeline, whose vertex shader `vs_main` in `shader` builds its own vertices.
 fn depth_pipeline(gpu: &Gpu, label: &str, shader: &str, depth: DepthState) -> RenderPipeline {
     let module = gpu
-        .create_shader_module(label, &format!("{FULLSCREEN}{shader}"))
+        .create_shader_module(
+            label,
+            &package(&format!("{FULLSCREEN}{shader}")).expect("it compiles"),
+        )
         .expect("the shader compiles");
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label,
@@ -544,7 +551,7 @@ fn a_fragment_stage_without_a_render_target_discards_in_a_depth_only_pass() {
     let module = gpu
         .create_shader_module(
             "cut out",
-            &format!(
+            &package(&format!(
                 "{FULLSCREEN}
                  @vertex
                  fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {{
@@ -557,7 +564,8 @@ fn a_fragment_stage_without_a_render_target_discards_in_a_depth_only_pass() {
                          discard;
                      }}
                  }}"
-            ),
+            ))
+            .expect("it compiles"),
         )
         .expect("the shader compiles");
     let cut_out = gpu

@@ -10,6 +10,7 @@ use slime_gfx::{
     ColorTarget, CullMode, FragmentState, GfxError, Gpu, Readback, RenderPassDescriptor,
     RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 /// A triangle over the target, each pixel writing its column and its row plus 1000.
 const SHADER: &str = "
@@ -35,7 +36,7 @@ fn numbered(gpu: &Gpu) -> RenderTarget {
         .create_render_target("numbers", 4, 2, TextureFormat::Rg32Uint)
         .expect("the GPU has memory for it");
     let shader = gpu
-        .create_shader_module("numbers", SHADER)
+        .create_shader_module("numbers", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {

@@ -61,6 +61,7 @@ use slime_gfx::{
     RenderPipelineDescriptor, TextureFormat, VertexAttribute, VertexFormat, VertexLayout,
 };
 
+// The engine compiles its shaders ahead, and embeds them with `compiled_shader!`.
 const SHADER: &str = "
 @vertex
 fn vs_main(@location(0) position: vec2<f32>) -> @builtin(position) vec4<f32> {
@@ -76,7 +77,8 @@ fn fs_main() -> @location(0) vec4<f32> {
 fn main() -> Result<(), GfxError> {
     let gpu = Gpu::new()?;
     let target = gpu.create_render_target("image", 64, 64, TextureFormat::Rgba8UnormSrgb)?;
-    let shader = gpu.create_shader_module("white", SHADER)?;
+    let package = slime_shader_compiler::package(SHADER).expect("the shader compiles");
+    let shader = gpu.create_shader_module("white", &package)?;
     let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: "white triangles",
         shader: &shader,
@@ -210,6 +212,8 @@ how it behaves on each graphics API.
 ## Dependencies
 
 - `wgpu`: access to the GPU through Vulkan and Direct3D 12, and the WGSL shader compiler.
+- `slime-shader`: a shader compiled ahead, with what its entry points ask for, against which a
+  pipeline is checked. The tests compile theirs with `slime-shader-compiler`.
 - `pollster`: waits for wgpu's requests, which are futures.
 - `slime-color`: `LinearColor`, the color a render pass clears its target to, and the sRGB transfer
   function of the mipmaps it computes.

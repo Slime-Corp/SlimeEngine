@@ -43,4 +43,4 @@ tracing.workspace = true
 # The development channel, through which tools and agents drive the game (ADR-0122), and the dev
 # overlay (ADR-0152); a build for shipping leaves them out, with `--no-default-features`.
 default = ["development"]
-development = ["slime-app/development", "dep:slime-devui"]
+development = ["slime-app/development", "slime-presentation/development", "dep:slime-devui"]
