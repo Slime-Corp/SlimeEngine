@@ -23,6 +23,8 @@ slime-cook.workspace = true
 slime-gfx.workspace = true
 slime-math.workspace = true
 slime-render.workspace = true
+# `render.shaders` compiles shaders as a program that hot-reloads does.
+slime-shader-compiler.workspace = true
 # The dev overlay's world panel on the engine's interface (ADR-0152).
 slime-devui.workspace = true
 # The editor's hierarchy (ADR-0167), and its window without a window of the system (ADR-0186).

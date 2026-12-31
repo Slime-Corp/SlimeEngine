@@ -78,7 +78,7 @@ impl PipelineFacts {
     /// # Errors
     ///
     /// Why the device, whose limits are `limits`, makes no such pipeline, whatever its shaders:
-    /// [`ShaderInterface::fits`](crate::shader_interface::ShaderInterface::fits) checks these.
+    /// [`shader_interface::fits`](crate::shader_interface::fits) checks these.
     pub(crate) fn new(
         descriptor: &RenderPipelineDescriptor<'_>,
         limits: &wgpu::Limits,
@@ -242,7 +242,10 @@ mod tests {
         let shader = gpu
             .create_shader_module(
                 "groups",
-                "@vertex fn vs_main() -> @builtin(position) vec4<f32> { return vec4<f32>(); }",
+                &slime_shader_compiler::package(
+                    "@vertex fn vs_main() -> @builtin(position) vec4<f32> { return vec4<f32>(); }",
+                )
+                .expect("it compiles"),
             )
             .expect("the shader compiles");
         let layout = gpu

@@ -40,7 +40,7 @@ use crate::light::{LIGHT_VALUES_SIZE, Light, MAX_LIGHTS, NO_TILE, SpotLight};
 use crate::material::{Material, MaterialData, MaterialParts, PHYSICALLY_BASED, UNLIT, UnlitData};
 use crate::mesh::{Mesh, MeshData, MeshPages, Page, VERTEX_LAYOUT};
 use crate::pick::{Pick, PickState, Picked, lock};
-use crate::shaders::ShaderSources;
+use crate::shaders::Shaders;
 use crate::shadow::{
     CASCADE_ATLAS_SIZE, CASCADES, CascadeView, SHADOW_BIAS, SPOT_ATLAS_SIZE, ShadowTile, SpotView,
     cascade_slice, cascade_tile, spot_tiles,
@@ -847,7 +847,7 @@ pub struct Renderer {
     format: TextureFormat,
     /// The kinds of materials it draws (ADR-0111): the physically based one and the unlit one.
     kinds: Vec<Kind>,
-    /// Its pipelines, made from its shaders' sources ([`Renderer::set_shaders`]).
+    /// Its pipelines, made from its shaders ([`Renderer::set_shaders`]).
     pipelines: Pipelines,
     /// The layouts of the groups that its pipelines read.
     layouts: Layouts,
@@ -1107,7 +1107,7 @@ impl Renderer {
     /// # Errors
     ///
     /// [`RenderError::Gfx`] if the graphics driver rejects one of the renderer's shaders or
-    /// pipelines, made from the embedded sources ([`ShaderSources::embedded`]); with
+    /// pipelines, made from the embedded shaders ([`Shaders::embedded`]); with
     /// [`GfxError::OutOfMemory`] if the GPU's memory cannot hold the shadow map or the renderer's
     /// other objects; or with [`GfxError::DeviceLost`] if the device is lost.
     ///
@@ -1326,8 +1326,8 @@ impl Renderer {
             outline: outline_layout,
             lines: lines_layout,
         };
-        let sources = ShaderSources::embedded();
-        let pipelines = Pipelines::new(gpu, &sources, &layouts, &kinds, format)?;
+        let shaders = Shaders::embedded();
+        let pipelines = Pipelines::new(gpu, &shaders, &layouts, &kinds, format)?;
         let no_environment = Environment::black(gpu)?;
         let brdf_table = brdf_table(gpu)?;
         let environment_sampler = gpu.create_sampler(
@@ -1447,25 +1447,25 @@ impl Renderer {
         })
     }
 
-    /// Makes the renderer's pipelines again from `sources`, all of them or none: when a shader
-    /// does not compile or a pipeline is refused, the renderer keeps the pipelines it had, and
-    /// draws on with them (ADR-0077). A game that hot-reloads gives it the sources of the shaders'
-    /// files when they change ([`ShaderWatch`](crate::ShaderWatch)).
+    /// Makes the renderer's pipelines again from `shaders`, all of them or none: when a pipeline is
+    /// refused, the renderer keeps those that it had, and draws on with them (ADR-0077). A game that
+    /// hot-reloads gives it the shaders of the files when they change
+    /// ([`ShaderWatch`](crate::ShaderWatch)), once compiled
+    /// ([`ShaderSources::compiled`](crate::ShaderSources::compiled)).
     ///
-    /// It compiles the shaders and makes the pipelines on the calling thread, which waits for the
+    /// wgpu compiles the shaders and makes the pipelines on the calling thread, which waits for the
     /// driver: the frame that calls it is late by that long, which the benchmark `render.shaders`
     /// measures. A debug build takes longer, in wgpu's own work, and Direct3D 12 compiles the shaders
     /// again with DXC for each pipeline.
     ///
     /// # Errors
     ///
-    /// [`RenderError::Gfx`] with [`GfxError::Shader`] if a shader does not compile, whose message
-    /// names the shader's file and gives the line and column of the error; with
+    /// [`RenderError::Gfx`] with [`GfxError::Shader`] if wgpu refuses a shader; with
     /// [`GfxError::Pipeline`] if a pipeline is refused, as when a shader reads more values than the
     /// renderer gives it at a uniform binding, or, on Direct3D 12, when the shader compiler
     /// rejects one; with [`GfxError::DeviceLost`] once the device is lost.
-    pub fn set_shaders(&mut self, gpu: &Gpu, sources: &ShaderSources) -> Result<(), RenderError> {
-        self.pipelines = Pipelines::new(gpu, sources, &self.layouts, &self.kinds, self.format)?;
+    pub fn set_shaders(&mut self, gpu: &Gpu, shaders: &Shaders) -> Result<(), RenderError> {
+        self.pipelines = Pipelines::new(gpu, shaders, &self.layouts, &self.kinds, self.format)?;
         Ok(())
     }
 
@@ -3584,13 +3584,13 @@ struct ShadowPipelines {
 }
 
 impl Pipelines {
-    /// The pipelines that `sources` make, reading groups of `layouts`, those of the materials of
+    /// The pipelines that `shaders` make, reading groups of `layouts`, those of the materials of
     /// each of `kinds` through the layout beside it, the tone-mapping pass's drawing into targets
     /// of `format`. Each shader module is named after its file, so that an error says which file
     /// its line and column are in.
     fn new(
         gpu: &Gpu,
-        sources: &ShaderSources,
+        shaders: &Shaders,
         layouts: &Layouts,
         kinds: &[Kind],
         format: TextureFormat,
@@ -3599,20 +3599,20 @@ impl Pipelines {
         // before any pipeline is made.
         let mut modules = vec![(
             "shader.wgsl",
-            gpu.create_shader_module("shader.wgsl", &sources.scene)?,
+            gpu.create_shader_module("shader.wgsl", &shaders.scene)?,
         )];
         for kind in kinds {
-            let (file, source) = kind.kind.shader(sources);
+            let (file, package) = kind.kind.shader(shaders);
             if !modules.iter().any(|&(made, _)| made == file) {
-                modules.push((file, gpu.create_shader_module(file, source)?));
+                modules.push((file, gpu.create_shader_module(file, package)?));
             }
         }
-        let bloom_shader = gpu.create_shader_module("bloom.wgsl", &sources.bloom)?;
-        let resolve_shader = gpu.create_shader_module("resolve.wgsl", &sources.resolve)?;
+        let bloom_shader = gpu.create_shader_module("bloom.wgsl", &shaders.bloom)?;
+        let resolve_shader = gpu.create_shader_module("resolve.wgsl", &shaders.resolve)?;
         let tone_mapping_shader =
-            gpu.create_shader_module("tone_mapping.wgsl", &sources.tone_mapping)?;
-        let lines_shader = gpu.create_shader_module("lines.wgsl", &sources.lines)?;
-        let outline_shader = gpu.create_shader_module("outline.wgsl", &sources.outline)?;
+            gpu.create_shader_module("tone_mapping.wgsl", &shaders.tone_mapping)?;
+        let lines_shader = gpu.create_shader_module("lines.wgsl", &shaders.lines)?;
+        let outline_shader = gpu.create_shader_module("outline.wgsl", &shaders.outline)?;
         let module = |file: &str| {
             &modules
                 .iter()
@@ -3623,7 +3623,7 @@ impl Pipelines {
         let unlit = &kinds[UNLIT];
         let kinds = kinds
             .iter()
-            .map(|kind| KindPipelines::new(gpu, module(kind.kind.shader(sources).0), layouts, kind))
+            .map(|kind| KindPipelines::new(gpu, module(kind.kind.shader(shaders).0), layouts, kind))
             .collect::<Result<_, _>>()?;
         // Where the depth target still holds the farthest depth, which the sky's triangle has.
         let sky = |label: &str, multisampled: bool| {
@@ -3692,7 +3692,7 @@ impl Pipelines {
         let over_image = |label: &str, cull: CullMode, blended: bool| {
             gpu.create_render_pipeline(&RenderPipelineDescriptor {
                 label,
-                shader: module(unlit.kind.shader(sources).0),
+                shader: module(unlit.kind.shader(shaders).0),
                 vertex_entry_point: "vs_main",
                 vertex_layout: Some(VERTEX_LAYOUT),
                 fragment: Some(FragmentState {
@@ -4373,6 +4373,7 @@ mod tests {
     use slime_math::{EulerRot, Quat, Vec4};
 
     use super::*;
+    use crate::shaders::ShaderSources;
 
     /// The pipelines of the kinds are numbered apart: a pass sorts its draws by kind, then by
     /// pipeline, and sets a pipeline only when the number changes; the blended ones last.

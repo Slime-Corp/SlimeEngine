@@ -6,7 +6,7 @@ Vulkan, then Direct3D 12, in wgpu's place. [The rules](../rules/engine/gpu-backe
 - **Why now.** The owner brought this work forward on 2026-12-30: Stage 9a is built on it, and so is what the place of `games/open-world` gains then. The place itself [does not wait for it](../rules/engine/test-game-open-world.md).
 - **Not here.** Every feature of Stage 9a: compute, indirect draws, drawing by mesh shaders, tables of materials, rays. HDR output, several windows, several queues. Metal.
 - **What it will not do by itself:** make the place fast. [Its time goes to its pixels and lamps](../debt.md#the-first-test-games-street).
-- **Crates.** `slime-gfx`; `slime-render`'s graph; `slime-app`'s `drawing`; a tool that compiles shaders.
+- **Crates.** `slime-gfx`; `slime-render`'s graph; `slime-app`'s `drawing`; `slime-shader-compiler`.
 
 ## Decided by the owner on 2026-12-31
 
@@ -25,7 +25,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 |---|---|---|
 | N1 | a pass declares all that it uses, on wgpu | **done** on 2026-12-31: [the rule](../rules/engine/gpu-resources.md#drawing-and-reading-back) |
 | N2 | `slime-gfx`'s own checks, and one lock for submissions, on wgpu | **done** on 2026-12-31: [the rule](../rules/engine/gpu-resources.md#what-fails-and-how), and the list, in `crates/slime-gfx/tests/misuses.rs` |
-| N3 | shaders compiled ahead | every shader of the engine has its SPIR-V, checked by Khronos's validator, and its DXIL, kept as files in the repository, so that building the engine asks for no DXC; a test compiles again, with one version of DXC, and finds the same; a reload still works; wgpu draws from the package's WGSL |
+| N3 | shaders compiled ahead | **done** on 2026-12-31: [the rules](../rules/engine/shaders.md), with the sets and the registers that N5 and N11 bind by |
 | N4 | states, numbers, lifetimes, writes and memory, without a driver | random sequences on several threads break no rule; the narrowest limits of known cards are among them |
 | N5 | Vulkan: a first pass of the scene, with the least of uploads, reading back and timers that it asks | its image is wgpu's; its time on the owner's card, and the true cost of the step, are told to the owner |
 | N6 | Vulkan: copies, uploads, zeros, reading back, timers | `slime-gfx`'s tests of these pass on both ways; an error injected at each call ends in a loss told |
@@ -49,7 +49,7 @@ Each closes with `scripts/check.sh`, and with its images alike. *Both ways* are 
 
 - **Does not wait,** and is kept as it is afterwards: compressed textures; levels of detail made ahead, chosen by the processor; lists of the lamps that light each part of the image, made by the processor; shadows kept while nothing moves; [the surface's layers](m7.5d1.md); a cheaper `prepare`, the part of `slime-render` that sorts and gathers what a frame draws.
 - **Waits for N15,** then Stage 9a: what is drawn chosen by the GPU, virtual geometry by mesh shaders, tables of materials, rays, learned upscaling.
-- **Not at the same time:** N1 and N3 touch `slime-render`'s graph and shaders, so whoever changes either is told first. [M7.6](m7.6.md)'s parts 2, 7 and 8 touch the same code.
+- **Not at the same time:** [M7.6](m7.6.md)'s parts 2, 7 and 8 touch the code of the backends.
 
 ## What the framing tried
 

@@ -51,6 +51,9 @@ pub use readback::Readback;
 pub use render_target::{MULTISAMPLE_COUNT, RenderTarget, TextureFormat};
 pub use sampler::{AddressMode, ComparisonSampler, Filter, Sampler, SamplerDescriptor};
 pub use shader::ShaderModule;
+/// A shader compiled ahead, which [`Gpu::create_shader_module`] takes, and the bytes of one kept beside
+/// its source.
+pub use slime_shader::{ShaderPackage, compiled_shader};
 pub use storage_buffer::StorageBuffer;
 pub use surface::{PresentMode, Surface, SurfaceFrame};
 pub use texture::Texture;

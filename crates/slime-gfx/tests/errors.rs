@@ -6,6 +6,7 @@ use slime_gfx::{
     RenderPipelineDescriptor, ShaderStages, TextureFormat, VertexAttribute, VertexFormat,
     VertexLayout,
 };
+use slime_shader_compiler::package;
 
 const SHADER: &str = "
 @vertex
@@ -49,9 +50,12 @@ fn gpu() -> Gpu {
 }
 
 #[test]
-fn a_wgsl_error_is_returned_with_its_position() {
+fn a_shader_that_wgpu_refuses_is_an_error_with_its_position() {
+    // What the engine's compiler would have refused before.
+    let mut broken = package(SHADER).expect("it compiles");
+    broken.wgsl = "@fragment fn main( -> {}".to_owned();
     let error = gpu()
-        .create_shader_module("broken shader", "@fragment fn main( -> {}")
+        .create_shader_module("broken shader", &broken)
         .expect_err("invalid WGSL must be rejected");
     let GfxError::Shader { label, message } = &error else {
         panic!("expected a shader error, got {error:?}");
@@ -67,7 +71,7 @@ fn a_wgsl_error_is_returned_with_its_position() {
 fn a_pipeline_error_names_the_pipeline() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("white", SHADER)
+        .create_shader_module("white", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let error = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -100,7 +104,10 @@ fn a_pipeline_error_names_the_pipeline() {
 fn a_pipeline_whose_shader_bindings_are_not_in_its_layouts_is_rejected() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("offset", SHADER_WITH_UNIFORM)
+        .create_shader_module(
+            "offset",
+            &package(SHADER_WITH_UNIFORM).expect("it compiles"),
+        )
         .expect("the shader compiles");
     let error = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
@@ -196,7 +203,7 @@ fn pipeline_error(gpu: &Gpu, descriptor: &RenderPipelineDescriptor<'_>) -> Strin
 fn pipelines_without_what_their_shaders_or_passes_need_are_rejected() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("white", SHADER)
+        .create_shader_module("white", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     let fragment = Some(FragmentState {
         entry_point: "fs_main",
@@ -305,7 +312,10 @@ fn bindings_declared_as_another_kind_than_their_layout_are_rejected() {
     ];
     for (label, fragment, entries) in cases {
         let shader = gpu
-            .create_shader_module(label, &format!("{fullscreen}{fragment}"))
+            .create_shader_module(
+                label,
+                &package(&format!("{fullscreen}{fragment}")).expect("it compiles"),
+            )
             .expect("the shader compiles");
         let layout = gpu
             .create_bind_group_layout(label, &entries)

@@ -10,6 +10,7 @@ use crate::gpu::Gpu;
 use crate::pipeline_facts::PipelineFacts;
 use crate::render_target::{MULTISAMPLE_COUNT, TextureFormat};
 use crate::shader::ShaderModule;
+use crate::shader_interface;
 
 /// The type of one vertex attribute in a vertex buffer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -266,11 +267,7 @@ impl Gpu {
             message,
         };
         let facts = PipelineFacts::new(descriptor, &self.limits).map_err(refused)?;
-        descriptor
-            .shader
-            .interface
-            .fits(descriptor, &self.limits)
-            .map_err(refused)?;
+        shader_interface::fits(descriptor, &self.limits).map_err(refused)?;
         let (pipeline, error) = self.catch_errors(|| self.make_render_pipeline(descriptor))?;
         match error {
             None => Ok(RenderPipeline {

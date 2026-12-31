@@ -423,6 +423,9 @@ if runs headless; then
     step "Build"
     cargo build --workspace --all-targets --locked
 
+    step "The shaders compiled ahead are what their sources make, and Khronos's validator takes them (docs/rules/engine/shaders.md)"
+    scripts/shaders.sh --check
+
     step "Tests (GPU tests on lavapipe, the Vulkan driver that renders on the CPU, as in CI)"
     # The channel for agents listens in the user's runtime folder (ADR-0321): the tests' programs
     # listen in the script's own, which CI's runners may lack, and which keeps their sockets apart
@@ -766,13 +769,13 @@ if runs game; then
 fi
 
 if runs headless; then
-    step "The game built for shipping holds neither the development channel, the MCP server, the dev overlay nor uwui's answers to agents (ADR-0122, ADR-0152, ADR-0259)"
+    step "The game built for shipping holds neither the development channel, the MCP server, the dev overlay, the compiler of shaders nor uwui's answers to agents (ADR-0122, ADR-0152, ADR-0259, docs/rules/engine/shaders.md)"
     # Each detector runs first on the game built with its default features, where it must find what
     # it looks for: a crate or a feature renamed, an output of cargo changed or a string moved would
     # otherwise leave a check that always passes. Each tree is read into a variable first, so that a
     # failure of cargo stops the check rather than passing it. The MCP server is a program that no
     # game links, so it has no such control.
-    shipped_crates=(slime-channel slime-devui slime-look uwui-agent uwui-agent-channel)
+    shipped_crates=(slime-channel slime-devui slime-look slime-shader-compiler uwui-agent uwui-agent-channel)
     # uwui's features are read in its inverted tree, the one that shows a feature that another
     # feature turns on, as `slime-app`'s `development` turns on `agents`. The editor's look and its
     # fonts, `slime-look`, are the overlay's; the interface itself is slime-app's, in every build, and so is
@@ -829,6 +832,17 @@ if runs headless; then
             exit 1
         fi
     done
+    # The other game, whose own interface draws in the editor's look: the compiler alone.
+    crates=$(cargo tree --locked -p open-world -e normal --target all --prefix none)
+    grep -q '^slime-shader-compiler ' <<< "$crates" || {
+        echo "open-world built for development holds no slime-shader-compiler: the check would pass on any build"
+        exit 1
+    }
+    crates=$(cargo tree --locked -p open-world --no-default-features -e normal --target all --prefix none)
+    if grep '^slime-shader-compiler ' <<< "$crates"; then
+        echo "open-world built for shipping holds the compiler of shaders"
+        exit 1
+    fi
 
     step "The game holds no adapter for screen readers nor uwui-accesskit, which games leave out until Stage 7 (ADR-0146, ADR-0261)"
     # The game with slime-app's `accessibility` feature turned on holds both crates, or the search

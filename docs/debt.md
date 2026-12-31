@@ -214,10 +214,11 @@ names again first, since one of them may have settled it. Once answered, it goes
   `slime_assets::ManifestWatch` and `slime_render::ShaderWatch` each read their files every half second and tell a failure once, with the same dozen lines.
   No crate that both reach suits a type for both yet.
   Followed at [M6c.7](plan/m6c.7.md).
-- **Each shader's WGSL is read twice,** by wgpu, then by `slime-gfx`, which checks by itself that a pipeline gives its shaders what they ask for: wgpu does not lend what it read.
-  How long the second reading takes, and the checks of a pass and of a draw, was not measured: the owner's PC overheated.
-  The second reading lets in every capability of WGSL, since wgpu refused before what the device lacks: once shaders are compiled ahead, that compiler must refuse it.
-  Followed at [N3](plan/n.md#the-steps), whose shaders compiled ahead carry what they ask for, and at N5 for the times.
+- **What `slime-gfx`'s checks of a pipeline, a pass and a draw cost** was not measured: the owner's PC overheated.
+  Followed at [N5](plan/n.md#the-steps).
+- **No GPU has run the shaders compiled ahead** ([their rules](rules/engine/shaders.md)): wgpu draws from their WGSL, and Khronos's validator and DXC alone judged the SPIR-V and the DXIL.
+  Whether the two draw the same images, and whether the registers of the DXIL suit Direct3D 12, is seen when each is drawn with.
+  Followed at [N5](plan/n.md#the-steps) for Vulkan, and at N11 for Direct3D 12.
 - **Nothing checks that the card filters depth,** as shadows ask: a sampler that blends 32-bit depths, compared or not, which Vulkan leaves optional and wgpu does not look at.
   Followed at N5, which asks for it as the device opens.
 - **On X11, losing the connection to the X server ends the process** with exit status 1, inside the X11 library (Xlib).

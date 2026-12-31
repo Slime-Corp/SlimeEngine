@@ -104,6 +104,7 @@ cargo run -p slime-benches -- --counters [<name>...]      # check the benchmarks
 cargo run -p slime-benches -- --write-counters [<name>...]  # write the counters that a change changed on purpose into benches/counters.txt
 scripts/measure.sh "<title>" >> docs/measurements.md      # time the build, run the benchmarks (ADR-0104)
 scripts/compile-times.sh [--runs <count>] [--cold-runs <count>] [--shipping-runs <count>]  # time the steps of compiling that the budgets name, on a copy of the working tree (ADR-0221)
+scripts/shaders.sh [--check]                              # compile the engine's shaders again, after a change of one; --check compares them (docs/rules/engine/shaders.md)
 scripts/fetch-dxc.sh <directory>...                       # on Windows, put DXC beside the programs in each directory (ADR-0066)
 scripts/test-directories.sh <cargo test arguments>       # build the tests, print the directories of the programs built, as Windows CI does for DXC
 scripts/frame-pacing.py <trace.json>                      # the frames' pacing and the inputs to present in a trace written with SLIME_TRACE (ADR-0187, ADR-0189)
@@ -336,6 +337,8 @@ running game shortly after ([ADR-0076](docs/adr/0076-hot-reload-of-cooked-data.m
 same option reads the renderer's shaders, in `crates/slime-render/src`, when they change: a shader
 that compiles draws the next frame, and one that does not leaves the frames as they were, the log
 naming its file, line and column ([ADR-0077](docs/adr/0077-hot-reload-of-shaders.md)).
+Once a shader is as you want it, `scripts/shaders.sh`, in the Nix shell, writes its compiled files, which
+the commit takes with it: a program embeds those ([the rules](docs/rules/engine/shaders.md)).
 In two terminals:
 
 ```sh

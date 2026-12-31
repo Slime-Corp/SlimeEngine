@@ -7,7 +7,7 @@ The engine's presentation of a world: what every game does to show its world, do
 
 - `WorldPresentation` is a `slime_app::Presentation`, which a program gives to `slime_app::run`. It opens the views, loads
   what the world draws, holds game time until the world is drawn whole, goes on after a lost GPU device, draws again the
-  cooked data and the shaders that change on disk, rests while the game is paused unless what it shows still moves, and answers tools: views, settings,
+  cooked data that change on disk, and the shaders with its feature `development`, rests while the game is paused unless what it shows still moves, and answers tools: views, settings,
   reports, picking.
 - `Show` is what a game adds: `picture` says where the world is seen from, and is all that a game must write. It may add its
   sky, its interface, what it changes in a frame, what it draws besides the world.

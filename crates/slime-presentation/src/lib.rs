@@ -2,6 +2,7 @@
 
 mod loading;
 mod presentation;
+mod shaders;
 mod show;
 mod stage;
 #[cfg(test)]

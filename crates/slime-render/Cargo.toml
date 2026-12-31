@@ -22,3 +22,7 @@ slime-reflect.workspace = true
 slime-tasks.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+# Compiles the shaders that the tests change or write in their own code.
+slime-shader-compiler.workspace = true

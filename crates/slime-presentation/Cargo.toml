@@ -18,9 +18,16 @@ slime-gfx.workspace = true
 # The window's events, which the game receives.
 slime-platform.workspace = true
 slime-render.workspace = true
+# Compiles the shaders that change while a program runs.
+slime-shader-compiler = { workspace = true, optional = true }
 slime-world.workspace = true
 slime-world-render.workspace = true
 tracing.workspace = true
+
+[features]
+# What a build for shipping leaves out: the compiler of shaders, without which `WorldOptions::watch`
+# follows the cooked data alone.
+development = ["dep:slime-shader-compiler"]
 
 # The tests draw the examples' sample, cooked.
 [dev-dependencies]

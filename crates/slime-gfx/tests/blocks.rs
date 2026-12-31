@@ -12,6 +12,7 @@ use slime_gfx::{
     FragmentState, Gpu, Image, RenderPassDescriptor, RenderPipelineDescriptor, ShaderStages,
     Texture, TextureFormat,
 };
+use slime_shader_compiler::package;
 
 fn gpu() -> Gpu {
     Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
@@ -112,7 +113,7 @@ fn load(
          }}"
     );
     let module = gpu
-        .create_shader_module("blocks", &shader)
+        .create_shader_module("blocks", &package(&shader).expect("it compiles"))
         .expect("the shader compiles");
     let layout = gpu
         .create_bind_group_layout(

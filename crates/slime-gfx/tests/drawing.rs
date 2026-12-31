@@ -13,6 +13,7 @@ use slime_gfx::{
     RenderPipelineDescriptor, RenderTarget, ShaderStages, TextureFormat, UniformBuffer,
     VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
 };
+use slime_shader_compiler::package;
 
 /// Vertices with a position in clip space and a color; a uniform offset moves them all.
 const SHADER: &str = "
@@ -436,7 +437,7 @@ fn try_pipeline_for(
     cull: CullMode,
 ) -> Result<RenderPipeline, GfxError> {
     let shader = gpu
-        .create_shader_module("drawing", SHADER)
+        .create_shader_module("drawing", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: "drawing",
@@ -461,7 +462,7 @@ fn a_blended_pipeline_lays_its_color_over_the_target_s_by_its_alpha() {
     let opaque = scene.pipeline(None, CullMode::None);
     let module = scene
         .gpu
-        .create_shader_module("drawing", SHADER)
+        .create_shader_module("drawing", &package(SHADER).expect("it compiles"))
         .expect("the shader compiles");
     // Blue of alpha one half over red, straight: half of each. Mixed in linear values, then
     // encoded: 0.5 is sRGB's 188.
@@ -679,7 +680,10 @@ fn an_instanced_draw_reads_each_instance_s_values_and_a_mesh_from_its_base_verte
         )
         .expect("the GPU has memory for it");
     let shader = gpu
-        .create_shader_module("instanced", INSTANCED_SHADER)
+        .create_shader_module(
+            "instanced",
+            &package(INSTANCED_SHADER).expect("it compiles"),
+        )
         .expect("the shader compiles");
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {

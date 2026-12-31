@@ -1,14 +1,14 @@
 //! Kinds of materials: the ways of lighting a surface that a renderer knows by registration
 //! (`docs/adr/0111-the-frame-contract.md`).
 
-use slime_gfx::{BindGroupLayoutEntry, BindingType, ShaderStages};
+use slime_gfx::{BindGroupLayoutEntry, BindingType, ShaderPackage, ShaderStages};
 use slime_reflect::{Reflect, Registry, Value};
 
 use crate::material::{
     AlphaMode, MATERIAL_TEXTURE_SLOTS, MATERIAL_VALUES_SIZE, MaterialInner, MaterialValues,
     UNLIT_VALUES_SIZE, UnlitValues,
 };
-use crate::shaders::ShaderSources;
+use crate::shaders::Shaders;
 
 /// A way of lighting a surface, a *kind* of material: it gives the renderer the shader of its
 /// passes, the bindings of its materials' group, whether it draws in the shadow passes, and the
@@ -23,12 +23,12 @@ pub(crate) trait MaterialKind: Send + Sync + std::fmt::Debug {
     /// Its name, which [`Material::kind`](crate::Material::kind) gives.
     fn name(&self) -> &'static str;
 
-    /// The file among `sources` that holds its passes, and its source: the entry points `vs_main`
-    /// and `fs_main` draw it in the scene pass, `vs_pick` and `fs_pick` in a picking, writing the
-    /// instance's number (ADR-0130), and, for a kind that casts shadows, `vs_shadow` and
-    /// `fs_shadow` in the shadow passes; they read the renderer's groups 0, 2 and 3, as
+    /// The name of the file of `shaders` that holds its passes, and its package: the entry points
+    /// `vs_main` and `fs_main` draw it in the scene pass, `vs_pick` and `fs_pick` in a picking,
+    /// writing the instance's number (ADR-0130), and, for a kind that casts shadows, `vs_shadow`
+    /// and `fs_shadow` in the shadow passes; they read the renderer's groups 0, 2 and 3, as
     /// `shader.wgsl` declares them, and the material's group at 1.
-    fn shader<'s>(&self, sources: &'s ShaderSources) -> (&'static str, &'s str);
+    fn shader<'s>(&self, shaders: &'s Shaders) -> (&'static str, &'s ShaderPackage);
 
     /// The bindings of its materials' group.
     fn bindings(&self) -> Vec<BindGroupLayoutEntry>;
@@ -59,8 +59,8 @@ impl MaterialKind for PhysicallyBased {
         "physically based"
     }
 
-    fn shader<'s>(&self, sources: &'s ShaderSources) -> (&'static str, &'s str) {
-        ("shader.wgsl", &sources.scene)
+    fn shader<'s>(&self, shaders: &'s Shaders) -> (&'static str, &'s ShaderPackage) {
+        ("shader.wgsl", &shaders.scene)
     }
 
     fn bindings(&self) -> Vec<BindGroupLayoutEntry> {
@@ -123,8 +123,8 @@ impl MaterialKind for Unlit {
         "unlit"
     }
 
-    fn shader<'s>(&self, sources: &'s ShaderSources) -> (&'static str, &'s str) {
-        ("unlit.wgsl", &sources.unlit)
+    fn shader<'s>(&self, shaders: &'s Shaders) -> (&'static str, &'s ShaderPackage) {
+        ("unlit.wgsl", &shaders.unlit)
     }
 
     fn bindings(&self) -> Vec<BindGroupLayoutEntry> {

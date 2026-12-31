@@ -38,7 +38,7 @@ pub use renderer::{
     AntiAliasing, DebugMode, Instance, RESIZE_DELAY, RenderStats, Renderer, Scene, View, ViewDraw,
     ViewSettings, Viewport,
 };
-pub use shaders::{ShaderSources, ShaderWatch};
+pub use shaders::{ShaderSet, ShaderSources, ShaderWatch, Shaders};
 
 /// Which types may cross threads (`docs/rules/engine/threads.md`): checked when the tests are
 /// compiled.

@@ -20,14 +20,15 @@ repository](https://github.com/Slime-Corp/uwui), at [one exact commit](rules/eng
   `slime-app` draws with on the engine's device), `uwui-accesskit` (screen readers), `uwui-agent`, `uwui-agent-channel` and `uwui-mcp` (agents),
   `uwui-kdl` (documents) and `uwui-types` (colour, and the input and the times that a host gives). The engine is a host of uwui's; uwui's own
   host for the desktop, and the layer below it, it does not build.
-- **Drawing:** `slime-gfx`, the only engine crate that uses wgpu; `slime-render`, the renderer, on its types; `slime-world-render`, the
+- **Drawing:** `slime-shader`, a [shader compiled ahead](rules/engine/shaders.md) and its file; `slime-gfx`, the only engine crate that uses wgpu; `slime-render`, the renderer, on its types; `slime-world-render`, the
   bridge that builds each frame from a world.
 - **The window:** `slime-platform`, the only engine crate that uses winit.
 - **Running a game:** `slime-sim` hosts the *simulation*, a game's rules stepped at a fixed rate on the world, without a screen;
   `slime-app` drives it with a *presentation*, what the player sees. It owns the main loop, draws uwui's interfaces on the engine's
   device, and serves tools through `slime-channel`. `slime-presentation` is the presentation that the engine gives: it shows a world from the
   camera that a game says ([its rules](rules/engine/presentation.md)).
-- **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-editor` edits levels; `slime-devui` is the
+- **Tools, which no game links:** `slime-cook` turns source assets into cooked data; `slime-shader-compiler` compiles shaders, and is in a game's
+  development build to reload them; `slime-editor` edits levels; `slime-devui` is the
   overlay of a running program, and `slime-look` the look that both draw in; `slime-mcp` lets an AI agent drive one.
 - **Clients:** `games/`, `examples/`, `benches/`, through the public API only.
 

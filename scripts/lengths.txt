@@ -70,4 +70,3 @@
 1155 examples/interface.rs
 120 examples/interface.rs build
 107 examples/scene.rs build_overlay
-107 examples/scene.rs extract

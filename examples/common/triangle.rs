@@ -5,7 +5,8 @@
 use slime_color::LinearColor;
 use slime_gfx::{
     CullMode, FragmentState, GfxError, Gpu, RenderPass, RenderPipeline, RenderPipelineDescriptor,
-    TextureFormat, VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
+    ShaderPackage, TextureFormat, VertexAttribute, VertexBuffer, VertexFormat, VertexLayout,
+    compiled_shader,
 };
 
 /// The color behind the triangle.
@@ -25,9 +26,11 @@ pub struct Triangle {
 }
 
 impl Triangle {
-    /// Compiles the shader and uploads the vertices, for targets of `format`.
+    /// Makes the shader's module and uploads the vertices, for targets of `format`.
     pub fn new(gpu: &Gpu, format: TextureFormat) -> Result<Self, GfxError> {
-        let shader = gpu.create_shader_module("triangle", include_str!("triangle.wgsl"))?;
+        let shader = ShaderPackage::read(compiled_shader!("triangle"))
+            .expect("a package of the repository, which the test `offscreen` reads");
+        let shader = gpu.create_shader_module("triangle", &shader)?;
         let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
             label: "triangle",
             shader: &shader,

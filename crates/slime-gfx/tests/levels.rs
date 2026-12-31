@@ -10,6 +10,7 @@ use slime_gfx::{
     Filter, FloatImage, FragmentState, Gpu, RenderPassDescriptor, RenderPipelineDescriptor,
     SamplerDescriptor, ShaderStages, Texture, TextureFormat, f32_to_f16,
 };
+use slime_shader_compiler::package;
 
 fn gpu() -> Gpu {
     Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
@@ -57,7 +58,7 @@ fn sample(
         count = lookups.len()
     );
     let module = gpu
-        .create_shader_module("levels", &shader)
+        .create_shader_module("levels", &package(&shader).expect("it compiles"))
         .expect("the shader compiles");
     let entry = |binding, ty| BindGroupLayoutEntry {
         binding,

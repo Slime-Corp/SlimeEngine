@@ -23,8 +23,8 @@
 //! | a layout | a binding twice, or numbered beyond the device's; a buffer of no size; too many bindings | [`layouts`], `src/bindings.rs` |
 //! | a bind group | a binding missing, twice or unknown; a resource of another kind; a buffer or a range too small, too large or beyond its buffer; a window's image | [`groups`], `src/bindings.rs`, `src/bind_group.rs` |
 //! | a pipeline | nothing to draw into; a format that is no target's, integers blended or multisampled; a depth bias that is not finite; a vertex layout out of line, beyond its vertex, twice at a location; too many groups or bindings | [`pipelines`], `src/pipeline_facts.rs` |
-//! | | an entry point that is not there; a resource that no layout holds, shows or holds alike, or holds too small; an input not given, or given as another type; an output that the target does not take; a depth written without a depth test; too many values from one shader to the next | [`pipelines`], `errors.rs`, `src/shader_interface.rs` |
-//! | a shader | WGSL that does not compile, with the compiler's words; a group beyond the device's; an `override` without a value, read or not | `errors.rs`, [`shaders`] |
+//! | | an entry point that is not there; a resource that no layout holds, shows or holds alike, or holds too small; an input not given, or given as another type; a value left before one that is read; an output that the target does not take; a depth written without a depth test; too many values from one shader to the next | [`pipelines`], `errors.rs`, `src/shader_interface.rs` |
+//! | a shader | WGSL that does not compile, with the compiler's words; an optional feature of GPUs; a group beyond the engine's; an `override` without a value, read or not; an entry point of no stage of the engine's, or that reads a resource that no binding holds | `errors.rs`, `reading.rs` of `slime-shader-compiler`, which refuses it before |
 //! | a window | an image acquired, or the surface made again, while a frame is held | `window_frames.rs` of `slime-app` |
 //! | a timer | no pass, or more than its queries hold | [`timers`] |
 //!
@@ -46,6 +46,7 @@ use slime_gfx::{
     RenderPipeline, RenderPipelineDescriptor, RenderTarget, SamplerDescriptor, ShaderStages,
     TextureFormat, UniformBuffer, VertexAttribute, VertexFormat, VertexLayout,
 };
+use slime_shader_compiler::package;
 
 fn gpu() -> Gpu {
     Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
@@ -169,7 +170,7 @@ impl Drawing {
             .expect("the GPU has memory for it")
         };
         let shader = gpu
-            .create_shader_module("drawing", SHADER)
+            .create_shader_module("drawing", &package(SHADER).expect("it compiles"))
             .expect("the shader compiles");
         let pipeline = gpu
             .create_render_pipeline(&RenderPipelineDescriptor {
@@ -322,7 +323,7 @@ fn a_group_of_an_empty_layout_need_not_be_bound() {
     let shader = gpu
         .create_shader_module(
             "second group alone",
-            &SHADER.replace("moved.xy", "color.xy"),
+            &package(&SHADER.replace("moved.xy", "color.xy")).expect("it compiles"),
         )
         .expect("the shader compiles");
     let pipeline = gpu
@@ -889,32 +890,6 @@ fn a_resource_fits_the_bindings_of_its_kind_alone() {
     }
 }
 
-#[test]
-fn shaders() {
-    let gpu = gpu();
-    for (wgsl, words) in [
-        (
-            "@group(100) @binding(0) var<uniform> far: vec4<f32>;",
-            "`far` is at @group(100), where the device numbers them below",
-        ),
-        (
-            "override count: u32;",
-            "the override `count` has no value, and the engine gives it none",
-        ),
-    ] {
-        let error = gpu
-            .create_shader_module("asks", wgsl)
-            .expect_err("never given");
-        let GfxError::Shader { label, message } = error else {
-            panic!("another error: {error:?}");
-        };
-        assert_eq!(label, "asks");
-        assert!(message.contains(words), "{message}\nshould hold: {words}");
-    }
-    gpu.create_shader_module("given", "override count: u32 = 4;")
-        .expect("it has its value");
-}
-
 /// The shader of the pipelines that are refused, whose entry points each ask for something.
 const PIPELINES: &str = "
 struct Passed {
@@ -965,6 +940,51 @@ fn fs_takes_flat(@location(0) @interpolate(flat) uv: vec2<f32>) -> @location(0) 
 }
 
 @fragment
+fn fs_takes_first(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, 0.0, 1.0);
+}
+
+@fragment
+fn fs_takes_first_and_position(
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, position.xy);
+}
+
+@fragment
+fn fs_takes_first_and_side(
+    @location(0) uv: vec2<f32>,
+    @builtin(front_facing) front: bool,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, f32(front), 1.0);
+}
+
+@fragment
+fn fs_takes_all_and_side(
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) id: u32,
+    @builtin(front_facing) front: bool,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, f32(id), f32(front));
+}
+
+@fragment
+fn fs_takes_all_position_and_side(
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) id: u32,
+    @builtin(front_facing) front: bool,
+) -> @location(0) vec4<f32> {
+    return vec4<f32>(uv, f32(id), f32(front)) + position;
+}
+
+@fragment
+fn fs_takes_last(@location(1) @interpolate(flat) id: u32) -> @location(0) vec4<f32> {
+    return vec4<f32>(f32(id));
+}
+
+@fragment
 fn fs_gray() -> @location(0) f32 {
     return 0.5;
 }
@@ -981,8 +1001,6 @@ fn fs_depth() -> @builtin(frag_depth) f32 {
 
 @group(0) @binding(0) var<uniform> values: array<vec4<f32>, 2>;
 @group(0) @binding(1) var<storage, read> many: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read_write> written: array<u32>;
-@group(0) @binding(3) var numbers: texture_2d<u32>;
 
 @fragment
 fn fs_uniform() -> @location(0) vec4<f32> {
@@ -994,16 +1012,6 @@ fn fs_storage() -> @location(0) vec4<f32> {
     return many[1];
 }
 
-@fragment
-fn fs_writes() -> @location(0) vec4<f32> {
-    written[0] = 1u;
-    return vec4<f32>(1.0);
-}
-
-@fragment
-fn fs_reads_numbers() -> @location(0) vec4<f32> {
-    return vec4<f32>(textureLoad(numbers, vec2<u32>(0u), 0));
-}
 ";
 
 /// The message with which the pipeline that `change` makes of a valid one is refused.
@@ -1014,7 +1022,7 @@ fn refused_pipeline(
     change: impl FnOnce(&mut RenderPipelineDescriptor<'_>, &mut FragmentState<'_>),
 ) -> String {
     let shader = gpu
-        .create_shader_module("pipelines", PIPELINES)
+        .create_shader_module("pipelines", &package(PIPELINES).expect("it compiles"))
         .expect("the shader compiles");
     let mut descriptor = RenderPipelineDescriptor {
         label: "refused",
@@ -1166,6 +1174,26 @@ fn pipelines() {
         &|_, fragment| fragment.entry_point = "fs_takes_flat",
     );
     check(
+        "its fragment shader `fs_takes_last` reads @location(1) but not @location(0), which its \
+         vertex shader `vs_passes` gives before it: it may leave only the last ones",
+        &|_, fragment| fragment.entry_point = "fs_takes_last",
+    );
+    check(
+        "its fragment shader `fs_takes_first_and_position` reads @builtin(position) but not \
+         @location(1), which its vertex shader `vs_passes` gives before it",
+        &|_, fragment| fragment.entry_point = "fs_takes_first_and_position",
+    );
+    check(
+        "its fragment shader `fs_takes_first_and_side` reads a value that the GPU gives but not \
+         @location(1), which its vertex shader `vs_passes` gives before it",
+        &|_, fragment| fragment.entry_point = "fs_takes_first_and_side",
+    );
+    check(
+        "its fragment shader `fs_takes_all_and_side` reads a value that the GPU gives but not \
+         @builtin(position), which its vertex shader `vs_passes` gives before it",
+        &|_, fragment| fragment.entry_point = "fs_takes_all_and_side",
+    );
+    check(
         "its fragment shader `fs_gray` writes a f32 into the render target, where Rgba8Unorm takes \
          a vec4<f32>",
         &|_, fragment| fragment.entry_point = "fs_gray",
@@ -1202,7 +1230,6 @@ fn pipelines_whose_layouts_do_not_hold_what_the_shaders_read() {
                     },
                 ),
                 entry(1, BindingType::StorageBuffer { size: storage }),
-                entry(3, BindingType::Texture),
             ],
         )
     };
@@ -1236,23 +1263,15 @@ fn pipelines_whose_layouts_do_not_hold_what_the_shaders_read() {
         "reads 16 bytes of `many`, at @group(0) @binding(1), a binding where the layout `held` \
          holds 8",
     );
-    // No binding of the engine's is written by a shader, nor holds integers.
-    for (entry_point, name) in [("fs_writes", "written"), ("fs_reads_numbers", "numbers")] {
-        check(
-            &[&holding(fragment, 32, 16)],
-            entry_point,
-            &format!("declares `{name}`, at @group(0)"),
-        );
-    }
 }
 
-/// What the checks must let through: a fragment shader that reads fewer numbers than it is given,
-/// one that writes depth beside its color, one that writes none, a vertex that is the same for all.
+/// What the checks must let through: a fragment shader that reads all that it is given, or the first
+/// values alone, one that writes depth beside its color, one that writes none, a vertex that is the same for all.
 #[test]
 fn pipelines_that_fit_are_made() {
     let gpu = gpu();
     let shader = gpu
-        .create_shader_module("pipelines", PIPELINES)
+        .create_shader_module("pipelines", &package(PIPELINES).expect("it compiles"))
         .expect("the shader compiles");
     let make = |entry_point, target_format, depth, stride| {
         gpu.create_render_pipeline(&RenderPipelineDescriptor {
@@ -1277,6 +1296,8 @@ fn pipelines_that_fit_are_made() {
     };
     let color = Some(TextureFormat::Rgba8Unorm);
     make("fs_takes", color, None, 8);
+    make("fs_takes_first", color, None, 8);
+    make("fs_takes_all_position_and_side", color, None, 8);
     make("fs_number", Some(TextureFormat::Rg32Uint), None, 8);
     make("fs_depth", None, Some(DEPTH), 8);
     let same_for_all = make("fs_white", color, None, 0);

@@ -58,13 +58,14 @@ use slime_app::{AppConfig, AppError, Context, Presentation, uwui};
 use slime_assets::{AssetId, CookedAssets, ManifestWatch};
 use slime_color::LinearColor;
 use slime_devui::{Corner, Overlay, PanelId, PanelSpec, render_figures};
-use slime_gfx::{ColorTarget, RenderPassDescriptor, RenderTarget};
+use slime_gfx::{ColorTarget, Gpu, RenderPassDescriptor, RenderTarget};
 use slime_math::DVec3;
 use slime_platform::{
     ButtonState, Event, KeyCode, KeyEvent, MouseButton, ScrollDelta, WindowConfig,
 };
 use slime_render::{
-    Camera, Material, MaterialValues, RenderStats, Renderer, SceneLoad, ShaderSources, ShaderWatch,
+    Camera, Material, MaterialValues, RenderError, RenderStats, Renderer, SceneLoad, ShaderSources,
+    ShaderWatch,
 };
 use slime_world::World;
 use uwui::action::{Action, ActionKind, FieldValue, Intent};
@@ -436,27 +437,7 @@ impl Presentation for SceneExample {
             return;
         };
         if let Some(shader_watch) = &mut self.shader_watch {
-            match shader_watch.poll(Instant::now()) {
-                Ok(Some(sources)) => {
-                    let started = Instant::now();
-                    match scene.set_shaders(gpu, &sources) {
-                        Ok(()) => tracing::info!(
-                            time = ?started.elapsed(),
-                            "the shaders changed: the frames are drawn with them"
-                        ),
-                        Err(error) => tracing::warn!(
-                            "the shaders cannot be used: {}; the frames are drawn as before",
-                            slime_app::error_chain(&error)
-                        ),
-                    }
-                }
-                Ok(None) => {}
-                Err(error) => tracing::warn!(
-                    "the shaders cannot be read from {}: {error}; the example draws with those it \
-                     has",
-                    ShaderSources::DIRECTORY
-                ),
-            }
+            follow_shaders(shader_watch, scene, gpu);
         }
         // Once a reload has ended, so that none is dropped half-way, which waits for its tasks.
         if let Some(watch) = &mut self.watch
@@ -577,6 +558,35 @@ impl Presentation for SceneExample {
         if self.frame_limit.is_some_and(|limit| limit > 0) && self.drawn == 0 {
             ctx.exit_with_error("no frame drew the scene");
         }
+    }
+}
+
+/// Has `scene` draw with the renderer's shaders of the files that `watch` follows, if they changed.
+fn follow_shaders(watch: &mut ShaderWatch, scene: &mut SampleScene, gpu: &Gpu) {
+    match watch.poll(Instant::now()) {
+        Ok(Some(sources)) => {
+            let started = Instant::now();
+            let made = sources
+                .compiled(slime_shader_compiler::package)
+                .map_err(RenderError::from)
+                .and_then(|shaders| scene.set_shaders(gpu, &shaders));
+            match made {
+                Ok(()) => tracing::info!(
+                    time = ?started.elapsed(),
+                    "the shaders changed: the frames are drawn with them"
+                ),
+                Err(error) => tracing::warn!(
+                    "the shaders cannot be used: {}; the frames are drawn as before",
+                    slime_app::error_chain(&error)
+                ),
+            }
+        }
+        Ok(None) => {}
+        Err(error) => tracing::warn!(
+            "the shaders cannot be read from {}: {error}; the example draws with those it \
+             has",
+            ShaderSources::DIRECTORY
+        ),
     }
 }
 

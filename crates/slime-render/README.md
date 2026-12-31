@@ -136,10 +136,11 @@ fn main() -> Result<(), RenderError> {
   for the tools that change them. A new size takes its targets once it has held still for
   `RESIZE_DELAY`, which `View::resize_due` says to a program that draws the view only when
   something changes ([ADR-0158](../../docs/adr/0158-the-viewport.md)).
-- `Renderer::set_shaders(gpu, &ShaderSources)` makes the renderer's pipelines again from new WGSL
-  sources, all or none, so that a game sees a shader change while it runs; `ShaderSources` holds
-  the embedded sources or those of the shaders' files, and `ShaderWatch` tells a game when the
-  files change (ADR-0077).
+- `Renderer::set_shaders(gpu, &Shaders)` makes the renderer's pipelines again from other shaders,
+  all or none, so that a game sees a shader change while it runs. `Shaders` holds the compiled
+  ones; `ShaderSources`, their WGSL, the program's or that of the files, which
+  `ShaderSources::compiled` compiles with the compiler that a development build gives it; and
+  `ShaderWatch` tells a game when the files change ([hot reload](../../docs/rules/engine/hot-reload.md)).
 - `Environment::new(gpu, &Sky)` computes, on the CPU, the `Environment` that lights a scene and
   shows behind it, which any renderer draws with: a procedural sky of a zenith, a horizon, a ground
   and an optional sun. It is slow: create one per sky, not per frame.
@@ -264,7 +265,8 @@ errors.
 
 ## Dependencies
 
-- `slime-gfx`: the GPU objects and the render passes.
+- `slime-gfx`: the GPU objects, the render passes and the shaders compiled ahead. The tests alone
+  depend on `slime-shader-compiler`.
 - `slime-color`: `LinearColor`, the colors of materials, lights and skies.
 - `slime-tasks`: the engine's task pool, which runs the loads and computes the sky's environment.
 - `slime-reflect`: describes the parameters of each kind of material to an editor (ADR-0111), and

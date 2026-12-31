@@ -3019,6 +3019,7 @@ dependencies = [
  "slime-platform",
  "slime-reflect",
  "slime-serialize",
+ "slime-shader-compiler",
  "slime-sim",
  "slime-world",
  "thiserror 2.0.24",
@@ -3055,6 +3056,7 @@ dependencies = [
  "slime-look",
  "slime-math",
  "slime-render",
+ "slime-shader-compiler",
  "slime-world",
  "slime-world-render",
  "uwui",
@@ -3164,6 +3166,7 @@ dependencies = [
  "slime-presentation",
  "slime-reflect",
  "slime-render",
+ "slime-shader-compiler",
  "slime-world",
  "slime-world-render",
  "tracing",
@@ -3182,6 +3185,8 @@ dependencies = [
  "pollster 1.0.3",
  "raw-window-handle",
  "slime-color",
+ "slime-shader",
+ "slime-shader-compiler",
  "thiserror 2.0.24",
  "tracing",
  "wgpu",
@@ -3252,6 +3257,7 @@ dependencies = [
  "slime-math",
  "slime-platform",
  "slime-render",
+ "slime-shader-compiler",
  "slime-world",
  "slime-world-render",
  "tracing",
@@ -3284,6 +3290,7 @@ dependencies = [
  "slime-gfx",
  "slime-math",
  "slime-reflect",
+ "slime-shader-compiler",
  "slime-tasks",
  "thiserror 2.0.24",
  "tracing",
@@ -3297,6 +3304,23 @@ dependencies = [
  "slime-reflect",
  "thiserror 2.0.24",
  "toml_edit",
+]
+
+[[package]]
+name = "slime-shader"
+version = "0.6.0"
+dependencies = [
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "slime-shader-compiler"
+version = "0.6.0"
+dependencies = [
+ "blake3",
+ "naga",
+ "slime-shader",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

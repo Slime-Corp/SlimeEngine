@@ -982,7 +982,11 @@ mod tests {
         for result in [
             gpu.read_render_target(&target).map(|_| ()),
             gpu.wait_idle(),
-            gpu.create_shader_module("lost shader", "").map(|_| ()),
+            gpu.create_shader_module(
+                "lost shader",
+                &slime_shader_compiler::package("").expect("it compiles"),
+            )
+            .map(|_| ()),
             // wgpu cannot map a buffer created on a lost device to fill it: nothing is created.
             gpu.create_vertex_buffer("lost vertices", &[0; 6])
                 .map(|_| ()),

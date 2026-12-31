@@ -47,6 +47,9 @@ nu-ansi-term = "0.50.3"
 # an unsound function of `rustix::fs` that the engine does not call.
 rustix = { version = "1.1.6", default-features = false, features = ["std", "time"] }
 windows-sys = { version = "0.61.2", features = ["Win32_System_Performance", "Win32_System_WindowsProgramming"] }
+# The compiler of shaders, a tool that no shipped game holds: reads WGSL, checks it, and writes SPIR-V and
+# HLSL (docs/rules/engine/gpu-layer.md). Already built for wgpu, at its version.
+naga = { version = "30.0.1", default-features = false, features = ["wgsl-in", "spv-out", "hlsl-out"] }
 # Reads PNG files: the source images of the asset pipeline's cooker; the examples and tests write
 # and read them too (reference images, the offscreen example).
 png = "0.18.1"
@@ -144,6 +147,8 @@ slime-platform = { path = "crates/slime-platform" }
 slime-presentation = { path = "crates/slime-presentation" }
 slime-reflect = { path = "crates/slime-reflect" }
 slime-reflect-derive = { path = "crates/slime-reflect-derive" }
+slime-shader = { path = "crates/slime-shader" }
+slime-shader-compiler = { path = "crates/slime-shader-compiler" }
 slime-serialize = { path = "crates/slime-serialize" }
 slime-sim = { path = "crates/slime-sim" }
 slime-tasks = { path = "crates/slime-tasks" }
