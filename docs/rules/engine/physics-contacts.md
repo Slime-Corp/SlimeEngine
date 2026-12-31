@@ -12,8 +12,9 @@ The library itself, its bits and its threads are on [the page of physics](physic
 - **The game places a body by an origin that it chooses, and the library moves it by its centre of mass,** worked out from the parts. `linear_velocity` is that of the centre.
   When the parts change, the origin stays where it is and each point goes on as fast: what is left of a body does not leap.
 - **A part is what the search looks for, not its body.** The parts of one body never touch each other.
-- **The parts of two bodies that touch by the same two flat faces, level within a millimetre and of the same surface, are one contact,** of four points at most, as in Jolt; each keeps its
-  share of what holds for the next step. Refused: a contact each, with which a pile of crates cut in eight crept by 1 to 3 cm in 10 s, and one that slid went 4 to 8 cm too far.
+- **The parts of two bodies that touch by the same two flat faces, level within a millimetre and of the same surface, are one contact,** of four points, as in Jolt; each keeps its
+  share of what holds for the next step. A point that bears and is not among the four is added to them, up to eight in two contacts. Refused: to put it in the place of
+  its neighbour, with which a table on five legs, loaded on one side, rocks from one leg to the next and walks 13 cm a second. Refused: a contact each, with which a pile of crates cut in eight crept by 1 to 3 cm in 10 s, and one that slid went 4 to 8 cm too far.
   Two walls are never one. Checked by `tests/parts.rs`.
 - **A body of one part costs and does what it would if there were no others:** its centre is its shape's, to the last bit, and nothing is joined.
 - **An arm of nothing is −0,** which changes no bit of what it is added to, where 0 would turn a −0 into 0.

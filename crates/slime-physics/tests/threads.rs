@@ -15,7 +15,7 @@ use slime_physics::{Settings, Surface, Walls, World};
 
 const THREADS: [usize; 5] = [1, 2, 4, 8, 16];
 
-/// Runs this scene on each of these counts of threads, and compares the worlds after each step.
+/// Runs this scene on each of these counts of threads, some parts changed every ten steps, and compares the worlds after each step.
 fn same_on(threads: &[usize], name: &str, scene: &Scene, steps: usize) {
     let walls = Walls::new(scene.walls.iter().copied()).unwrap();
     let mut worlds: Vec<(usize, World)> = threads
@@ -30,6 +30,9 @@ fn same_on(threads: &[usize], name: &str, scene: &Scene, steps: usize) {
         .collect();
     for step in 0..steps {
         let hashes = worlds.iter_mut().map(|(threads, world)| {
+            if step % 10 == 9 {
+                common::change_parts(world);
+            }
             world.step_on(*threads, &walls);
             (*threads, world.hash())
         });

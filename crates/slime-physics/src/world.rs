@@ -133,6 +133,9 @@ impl World {
 
     /// Changes a part: its place in its body, its shape, its mass, its surface. The body goes on as [`add_part`](Self::add_part) says. Says whether it is still there.
     ///
+    /// Each point of the body goes on as fast, its new centre of mass too, whatever momentum this makes: a part moved to and fro without end in a body that
+    /// spins makes it go ever faster.
+    ///
     /// # Errors
     ///
     /// What is wrong with what it would be, by the bounds that [`Part`] gives: it stays as it was.

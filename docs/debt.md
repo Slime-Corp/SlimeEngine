@@ -893,7 +893,7 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   Below 0.01 rad, two that cross are pushed out a little too far: by 1.5 cm for 20, 2 m long. Between two rods of 2 km by 2 mm, the direction is lost in the roundings. No game asks for either yet.
 - **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
   both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
-- **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::set`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
+- **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::weigh_again`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
   No game asks for it yet.
 - **Parts that are round are not joined** (`src/joined.rs`): each foot of a table on four balls is a contact of its own, held apart. It stands, and slides a little otherwise than one foot would. No game asks for better yet.
 - **A body whose parts are many costs by its parts:** each pair of parts near each other is looked at by itself, and a body cut in a thousand parts that lies on another so cut has a block of contacts that one thread takes.
@@ -902,6 +902,8 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **The tree of the bodies is built whole, on one thread, as soon as one leaves its range** (`src/near.rs`), once a step or nearly so in a world that moves: one sort of 2,000 bodies. Followed at step 1.
 - **A pile rocks as it is made, and what is heavy sinks in what is light.** Set down face on face, the top of ten crates sways by 2.5 to 4 mm in the first half-second and that of twenty by up to 17 mm; both then
   come to rest. A crate sinks by 8 mm in all under another a hundred times heavier, by 8 cm under one a thousand times heavier, and leaps by 30 cm once that one is taken off, higher if it is made light in its place. Followed at step 5.
+- **What is heavy walks on what is light or stands wide,** though nothing pushes it. A body of 213 kg, 200 of which are in a cube of 20 cm between three legs a metre from its middle, goes up to 11 cm in 10 s; with 80 kg, it stays. A table of 14 kg,
+  each of whose four legs is on a slab of its own, goes 1 cm in 10 s under a crate of 80 kg and 33 cm under one of 200; so does a box of 14 kg. The pushes swing from one step to the next, at 240 steps a second too. Followed at step 5.
 - **Small boxes do not pile.** The sway and the sinking are the same for every size: ten cubes of 4 cm fall in some seconds, those of 6 cm stand, at 60 steps a second. Shorter steps help. Followed at step 5.
 - **What gives all back may gain energy:** a cube with a restitution of 1, alone in a closed room, has up to one and a half times its energy after a minute, and less than it had later. No game asks for it yet. Followed at step 5.
 - **A bounce shorter than a sub-step gives nothing back,** under a pull a hundred times the Earth's or more with steps of 10 ms, and a long step gives back less: 5 % less height at 0.1 s, 0.3 % at a sixtieth.
@@ -917,7 +919,7 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   stages, gains least. `World::step` takes every thread, two a core, on which the worst steps are longer than on one a core.
   On a loaded machine, a thread that the system takes away holds the others: steps of 7 to 20 ms were seen, longer than Jolt's. Followed at step 4.
 - **2,000 bodies in motion, a third of them balls, are over physics' budget at worst,** by 8 to 11 % on eight threads once settled and by 48 to 63 % as their heaps are made ([measured](measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d)); a pit
-  of every shape takes 2.4 times the budget at worst on eight threads, and 15 % more than Jolt's on one. Followed at step 4.
+  of every shape takes 2.4 to 2.5 times the budget at worst on eight threads, and 15 to 17 % more than Jolt's on one. Followed at step 4.
 - **Bodies of several shapes take up to 65 % more than in Jolt:** 38 % settled, on one thread and on eight, with a third of 2,000 bodies stools of five boxes, whose worst steps take 1.9 times physics' budget on eight threads, 3 times it as their heaps are
   made ([measured](measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d)). Jolt keeps the contacts of two bodies that did not move beside each other; here each is worked out again at each step. Followed at step 4.
 - **Balls and capsules cost 2 to 6 % more since bodies may hold several shapes,** and a copy of the world 3 µs more; bodies of one box, nothing. Followed at step 4.

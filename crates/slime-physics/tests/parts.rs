@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 
 use common::{
@@ -284,6 +285,45 @@ fn a_plate_on_a_foot_stands_on_its_foot() {
         let sunk = body.position.distance(DVec3::Y * height);
         let leans = (body.rotation * Vec3::Y).cross(Vec3::Y).length();
         assert!(sunk < 1e-3 && leans < 1e-4, "{order:?}: {sunk} m, {leans}");
+    }
+}
+
+#[test]
+fn a_table_loaded_on_one_side_stays_where_it_is() {
+    // On a ring of so many legs, a load near the side between two of them: more than four points may have to bear it.
+    let legs_from = |legs: usize, ring: f32, turn: f32| {
+        let foot = |leg: usize| {
+            let angle = leg as f32 / legs as f32 * TAU;
+            let place = Vec3::new(angle.cos() * ring, 0.25, angle.sin() * ring);
+            Part {
+                rotation: Quat::from_rotation_y(-angle),
+                ..piece(place, Vec3::new(0.05, 0.25, 0.05), 1.0)
+            }
+        };
+        let top = piece(Vec3::Y * 0.55, Vec3::new(0.6, 0.05, 0.6) * ring, 10.0);
+        let out = 0.86 * (PI / legs as f32).cos() * ring;
+        let load = Vec3::new(turn.cos() * out, 0.7, turn.sin() * out);
+        let load = piece(load, Vec3::splat(0.1), 80.0);
+        let feet = (0..legs).map(foot);
+        feet.chain([top, load]).collect::<Vec<_>>()
+    };
+    for legs in 3..=8 {
+        for ring in [1.0, 1.5] {
+            for turn in 0..8 {
+                let parts = legs_from(legs, ring, turn as f32 / 8.0 * TAU);
+                let mut world = world(60);
+                let id = world.add(at(0.0, 0.0, 0.0), &parts).unwrap();
+                run(&mut world, &ground(), 120);
+                let before = world.body(id).unwrap();
+                run(&mut world, &ground(), 300);
+                let after = world.body(id).unwrap();
+                let moved = before.position.distance(after.position);
+                assert!(
+                    moved < 1e-3,
+                    "{moved} m, on {legs} legs {ring} m away, {turn}/8 of a turn"
+                );
+            }
+        }
     }
 }
 
@@ -788,6 +828,40 @@ fn a_body_given_from_another_origin_does_the_same() {
         });
         assert!(one.distance(two) < 1e-3, "{one:?}, {two:?} at {step}");
     }
+}
+
+#[test]
+fn a_body_set_elsewhere_goes_on_as_one_added_there() {
+    let slow = |x: f64| Body {
+        linear_velocity: DVec3::new(0.001, 0.0002, 0.0),
+        ..at(x, 0.0, 0.0)
+    };
+    let crate_alone = [piece(Vec3::ZERO, Vec3::splat(0.5), 10.0)];
+    let mut worlds = [0.0, 3.0].map(|x| {
+        let mut world = weightless();
+        let id = world.add(slow(x), &crate_alone).unwrap();
+        (world, id)
+    });
+    let [(moved, id), (added, other)] = &mut worlds;
+    run(moved, &nothing(), 7);
+    moved.set(*id, slow(3.0)).unwrap();
+    for _ in 0..60 {
+        run(moved, &nothing(), 1);
+        run(added, &nothing(), 1);
+        assert_eq!(moved.body(*id), added.body(*other));
+    }
+}
+
+#[test]
+fn a_body_added_at_the_edge_of_the_world_does_not_leap() {
+    // Its centre of mass would be past the farthest place.
+    let far = piece(Vec3::X * 500.0, Vec3::splat(0.5), 10.0);
+    let mut world = weightless();
+    let id = world.add(at(1e12, 0.0, 0.0), &[far]).unwrap();
+    let before = world.body(id).unwrap().position;
+    assert_eq!(before.x, 1e12 - 500.0);
+    run(&mut world, &nothing(), 1);
+    assert_eq!(world.body(id).unwrap().position, before);
 }
 
 #[test]

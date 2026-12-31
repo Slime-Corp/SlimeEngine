@@ -358,11 +358,11 @@ impl Chosen {
     }
 }
 
-/// The four points that hold the most, if there are more: those where the two touched `before`, if they are still there; or else the `widest`.
+/// The four points that hold the most, if there are more: those where the two touched `before`, if they are still there; or else the widest.
 pub(crate) fn four_of(
     points: &[Point],
     before: impl FnOnce() -> [Option<Vec3>; 4],
-    widest: impl FnOnce() -> [usize; 4],
+    normal: Vec3,
 ) -> Chosen {
     if points.len() <= 4 {
         return Chosen {
@@ -370,24 +370,18 @@ pub(crate) fn four_of(
             count: points.len(),
         };
     }
-    let mut kept = same(points, &before()).unwrap_or_else(widest);
-    // The deepest is never left out: it takes the place of the nearest.
-    let mut deepest = 0;
-    for (rank, point) in points.iter().enumerate() {
-        if point.gap < points[deepest].gap - PREFERENCE {
-            deepest = rank;
+    let mut kept = [0; 4];
+    let still_there = match before() {
+        [Some(one), Some(two), Some(three), Some(four)] => {
+            same(points, &[one, two, three, four], &mut kept)
         }
+        _ => false,
+    };
+    if !still_there {
+        kept = widest(points, normal);
     }
-    let holds_it = |rank: &usize| points[*rank].gap <= points[deepest].gap + PREFERENCE;
-    if !kept.iter().any(holds_it) {
-        let distance = |rank: usize| points[rank].at.distance_squared(points[deepest].at);
-        let mut nearest = 0;
-        for place in 1..4 {
-            if distance(kept[place]) < distance(kept[nearest]) {
-                nearest = place;
-            }
-        }
-        kept[nearest] = deepest;
+    if let Some(deepest) = left_out(points, &kept) {
+        replace_nearest(points, &mut kept, deepest);
     }
     let mut chosen = Chosen::default();
     for (rank, &point) in kept.iter().enumerate() {
@@ -399,12 +393,102 @@ pub(crate) fn four_of(
     chosen
 }
 
-/// The four points nearest to those of before, if there were four and each is still there. Between points that hold as much, as the
+/// How many points hold several boxes at most.
+pub(crate) const HOLD_SEVERAL: usize = 8;
+
+/// The points that hold several boxes, the first of which has these axes: as [`four_of`], and those that turn out to bear and are not among the four,
+/// [`HOLD_SEVERAL`] at most. They go around, from one that turns with the boxes.
+///
+/// One box is held by four of its corners wherever its load is. A table on five legs is not, and were the leg that bears to take the place of its
+/// neighbour, this one would bear in its turn: the table would rock from one to the other, and walk.
+pub(crate) fn holding_several(
+    points: &[Point],
+    before: &[Vec3],
+    normal: Vec3,
+    axes: &Mat3,
+    kept: &mut Vec<usize>,
+) {
+    kept.clear();
+    // Some points are in the middle of a side: the way is along no side, or one of these could be the farthest.
+    let way = *axes * Vec3::new(-1.0, -0.38, -0.62);
+    if points.len() <= 4 {
+        kept.extend(0..points.len());
+    } else {
+        // More than may hold them are those of contacts that were not joined yet.
+        let may_be = (4..=HOLD_SEVERAL).contains(&before.len());
+        kept.resize(before.len(), 0);
+        if !may_be || !same(points, before, kept) {
+            kept.clear();
+            for rank in widest_from(points, normal, farthest(points, |at| at.dot(way))) {
+                if !kept.contains(&rank) {
+                    kept.push(rank);
+                }
+            }
+        }
+        if let Some(deepest) = left_out(points, kept) {
+            if kept.len() < HOLD_SEVERAL {
+                kept.push(deepest);
+            } else {
+                replace_nearest(points, kept, deepest);
+            }
+        }
+    }
+    let Some(&start) = kept.iter().reduce(|best, rank| {
+        if points[*rank].at.dot(way) > points[*best].at.dot(way) {
+            rank
+        } else {
+            best
+        }
+    }) else {
+        return;
+    };
+    let middle = kept.iter().map(|&rank| points[rank].at).sum::<Vec3>() / kept.len() as f32;
+    let ahead = points[start].at - middle;
+    let aside = normal.cross(ahead);
+    // From 0 to 4 around the middle, as an angle would, without a sine.
+    let around = |rank: usize| {
+        let from_middle = points[rank].at - middle;
+        let (x, y) = (from_middle.dot(ahead), from_middle.dot(aside));
+        let length = x.abs() + y.abs();
+        if rank == start || length == 0.0 {
+            0.0
+        } else if y >= 0.0 {
+            1.0 - x / length
+        } else {
+            3.0 + x / length
+        }
+    };
+    kept.sort_by(|&a, &b| around(a).total_cmp(&around(b)).then(a.cmp(&b)));
+}
+
+/// The deepest of the points, if none as deep is kept: it is never left out.
+fn left_out(points: &[Point], kept: &[usize]) -> Option<usize> {
+    let mut deepest = 0;
+    for (rank, point) in points.iter().enumerate() {
+        if point.gap < points[deepest].gap - PREFERENCE {
+            deepest = rank;
+        }
+    }
+    let holds_it = |rank: &usize| points[*rank].gap <= points[deepest].gap + PREFERENCE;
+    (!kept.iter().any(holds_it)).then_some(deepest)
+}
+
+/// Puts this point in the place of the nearest to it of those kept.
+fn replace_nearest(points: &[Point], kept: &mut [usize], by: usize) {
+    let distance = |rank: usize| points[rank].at.distance_squared(points[by].at);
+    let mut nearest = 0;
+    for place in 1..kept.len() {
+        if distance(kept[place]) < distance(kept[nearest]) {
+            nearest = place;
+        }
+    }
+    kept[nearest] = by;
+}
+
+/// Puts in `kept` the points nearest to those of before, and whether each is still there. Between points that hold as much, as the
 /// eight of two crates turned by an eighth, a rounding would otherwise choose others at each step, and the pile would creep.
-fn same(points: &[Point], before: &[Option<Vec3>; 4]) -> Option<[usize; 4]> {
-    let mut kept = [usize::MAX; 4];
-    for place in 0..4 {
-        let was = before[place]?;
+fn same(points: &[Point], before: &[Vec3], kept: &mut [usize]) -> bool {
+    for (place, &was) in before.iter().enumerate() {
         let (mut nearest, mut distance) = (0, f32::INFINITY);
         for (rank, point) in points.iter().enumerate() {
             let its = point.at.distance_squared(was);
@@ -413,11 +497,11 @@ fn same(points: &[Point], before: &[Option<Vec3>; 4]) -> Option<[usize; 4]> {
             }
         }
         if distance > SAME * SAME || kept[..place].contains(&nearest) {
-            return None;
+            return false;
         }
         kept[place] = nearest;
     }
-    Some(kept)
+    true
 }
 
 /// The rank of the point of which `measure` gives the most, the first of those.
@@ -433,19 +517,9 @@ fn farthest(points: &[Point], measure: impl Fn(Vec3) -> f32) -> usize {
 
 /// The widest quarter of the corners of what two boxes share: the farthest one way, the farthest from it, then the farthest from their line on
 /// each side. Which way is first does not matter.
-pub(crate) fn widest(points: &[Point], normal: Vec3) -> [usize; 4] {
+fn widest(points: &[Point], normal: Vec3) -> [usize; 4] {
     let (way, _) = normal.any_orthonormal_pair();
     widest_from(points, normal, farthest(points, |at| at.dot(way)))
-}
-
-/// As [`widest`], for the points of several boxes, the first of which has these axes.
-///
-/// Some are in the middle of a side: the way is along no side, or one of these could be the farthest. It turns with the box, and the four go around: as the
-/// four corners of one box, the points are then pushed in the same order whichever way it faces.
-pub(crate) fn widest_of_several(points: &[Point], normal: Vec3, axes: &Mat3) -> [usize; 4] {
-    let way = *axes * Vec3::new(-1.0, -0.38, -0.62);
-    let [one, two, three, four] = widest_from(points, normal, farthest(points, |at| at.dot(way)));
-    [one, three, two, four]
 }
 
 fn widest_from(points: &[Point], normal: Vec3, one: usize) -> [usize; 4] {
@@ -500,11 +574,7 @@ mod tests {
                 points: Vec::new(),
             };
         }
-        let chosen = four_of(
-            flat.points(),
-            || *before,
-            || widest(flat.points(), flat.normal),
-        );
+        let chosen = four_of(flat.points(), || *before, flat.normal);
         let points = chosen.ranks().iter().map(|&rank| flat.points()[rank]);
         Manifold {
             normal: flat.normal,

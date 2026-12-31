@@ -137,6 +137,12 @@ impl Contact {
         }
     }
 
+    /// Adds this share of what holds `other` from sliding and turning, which holds the same two bodies.
+    pub fn take_share(&mut self, other: &Self, share: f32) {
+        self.hold = self.hold.and(other.hold.share(share));
+        self.usual = self.usual.and(other.usual.share(share));
+    }
+
     /// Leaves this share of what held them.
     pub fn weaken(&mut self, share: f32) {
         for touch in &mut self.touches {

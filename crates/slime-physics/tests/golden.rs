@@ -9,9 +9,9 @@
 
 mod common;
 
-use common::{Body, World, at, boxed, furniture, heap, mixed, run, world};
+use common::{Body, World, at, boxed, change_parts, furniture, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Part, Surface, Wall, Walls};
+use slime_physics::{Surface, Wall, Walls};
 
 /// A floor, and a slope that throws what falls on it aside.
 fn slope() -> Walls {
@@ -77,18 +77,7 @@ fn worlds() -> [(&'static str, World); 5] {
     }
     for _ in 0..4 {
         run(&mut furnished, &walls, 60);
-        let bodies: Vec<_> = furnished.bodies().map(|(id, _)| id).collect();
-        for id in bodies.into_iter().step_by(3) {
-            let (part, first) = furnished.parts(id).next().unwrap();
-            let raised = Part {
-                position: first.position + Vec3::Y * 0.1,
-                ..first
-            };
-            furnished.set_part(part, raised).unwrap();
-            furnished.add_part(id, first).unwrap();
-            let second = furnished.parts(id).nth(1).unwrap().0;
-            furnished.remove_part(second).unwrap();
-        }
+        change_parts(&mut furnished);
     }
     [
         ("falling", falling),
@@ -123,7 +112,7 @@ const GOLDEN: [(&str, u64, u64); 5] = [
     ("piled", 0xb452_e0a2_96a3_15fb, 0x3cd6_c36d_8bf0_6037),
     ("alone", 0x5ee9_63b1_6c97_727b, 0xc97e_a248_4887_3ee9),
     ("mixed", 0x1ffb_531f_250f_ec51, 0xa622_a56e_88b9_daad),
-    ("furnished", 0x2fbd_a1f3_f6cd_94ad, 0x46dc_00bb_e2f3_7d00),
+    ("furnished", 0x495f_9226_4f08_f493, 0x5e7f_26e2_afb4_4983),
 ];
 
 #[test]

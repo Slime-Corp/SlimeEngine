@@ -290,6 +290,22 @@ pub fn cradle() -> Vec<Part> {
     ]
 }
 
+/// Moves a part of one body of three, adds one to it and removes another.
+pub fn change_parts(world: &mut slime_physics::World) {
+    let bodies: Vec<_> = world.bodies().map(|(id, _)| id).collect();
+    for id in bodies.into_iter().step_by(3) {
+        let (part, first) = world.parts(id).next().unwrap();
+        let raised = Part {
+            position: first.position + Vec3::Y * 0.1,
+            ..first
+        };
+        world.set_part(part, raised).unwrap();
+        world.add_part(id, first).unwrap();
+        let second = world.parts(id).nth(1).unwrap().0;
+        world.remove_part(second).unwrap();
+    }
+}
+
 /// The same heap as [`heap`]'s, most of whose bodies are of several shapes: crates cut in eight, cradles, tables, and a crate, a ball and a rod held together
 /// any way.
 pub fn furniture(count: usize) -> Vec<(slime_physics::Body, Vec<Part>)> {

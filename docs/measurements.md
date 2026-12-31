@@ -7593,6 +7593,8 @@ was quiet: at most half a core for the others in each run that was kept, except 
 
 `slime-physics` above, Jolt below. Other programs took (a) 0.9 to 1.0 core, (b) 0.6.
 
+Since then, feet that four points do not hold are held by up to eight. It was not timed again on a quiet machine: with a third of stools, a run on one thread takes 4 % more instructions (`perf stat`), and with one shape a body, 0.3 % more (Callgrind).
+
 The same boxes, balls and shapes before this milestone (`61c03721`) and after it, in turns on the same quiet machine, by a program that times only `slime-physics`; the change of the usual step:
 
 | Scene | 1 thread, settled | 1 thread, made | 8 threads, settled | 8 threads, made | A copy |

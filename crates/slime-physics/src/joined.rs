@@ -2,15 +2,16 @@
 //!
 //! A crate cut in eight lies on the ground by four boxes. Were each held apart, by what presses it alone, a pile of such crates would never be still, and
 //! one that slides would go farther than the crate whole. So those that are level are solved as one contact, of up to four points among all of theirs, as
-//! Jolt does ("manifold reduction"). Each keeps its share of what held them all, from which they are joined again at the next step.
+//! Jolt does ("manifold reduction"), or as two where four points do not hold them. Each keeps its share of what held them all, from which they are joined
+//! again at the next step.
 
 use slime_math::Vec3;
 
 use crate::body::Surface;
-use crate::collide::{Flat, Point, Turned, four_of, widest_of_several};
-use crate::contact::{Contact, Link, Touch};
+use crate::collide::{Flat, HOLD_SEVERAL, Point, Turned, holding_several};
+use crate::contact::{Contact, Hold, Link, Touch};
 use crate::near::{Other, Placed};
-use crate::step::{Met, again, pushed};
+use crate::step::{Met, SAME_POINT};
 
 /// How far from each other, in metres, two faces of a body may be and be level.
 const LEVEL: f32 = 0.001;
@@ -84,9 +85,16 @@ pub(crate) struct Several {
     alongside: Vec<Alongside>,
     /// Those of each, from the centre of its own part.
     points: Vec<Point>,
-    /// Those of the ones being joined, from the centre of the first's part, and the contact of each.
+    /// The contacts being joined, and how many points each is given to keep.
+    members: Vec<(u32, usize)>,
+    /// Their points, from the centre of the first's part, and the rank of each one's own among the members.
     together: Vec<Point>,
-    owners: Vec<u32>,
+    owners: Vec<usize>,
+    /// Where they touched at the last step, from there too, and what pushed at each.
+    before: Vec<Vec3>,
+    pushes: Vec<f32>,
+    /// The ranks of the points that hold them.
+    kept: Vec<usize>,
 }
 
 /// A block of contacts, and what is met at each.
@@ -97,12 +105,13 @@ pub(crate) struct Block<'a> {
     pub placed: &'a [Placed],
 }
 
-/// Several contacts solved as one, that of the first. All are of one block, and known by their ranks in it.
-#[derive(Clone, Debug)]
+/// Several contacts solved as one, or as two. All are of one block, and known by their ranks in it.
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Patch {
-    first: u32,
-    /// By point of the first's, the contact that has it, or [`NONE`].
-    of: [u32; 4],
+    /// Those in whose places it is solved, the first's then another's, or [`NONE`].
+    solved: [u32; 2],
+    /// By point of each, the contact that keeps it, or [`NONE`].
+    keepers: [[u32; 4]; 2],
 }
 
 impl Several {
@@ -141,7 +150,7 @@ impl Several {
         });
     }
 
-    /// Writes in the block what is met at each, those that are one joined: the first of them has what they all have, and the others are not there.
+    /// Writes in the block what is met at each, those that are one joined: the first of them, or two, have what they all have, and the others are not there.
     /// Adds the contacts that are there to `links`, in no order, and those joined to `patches`. None is left here.
     pub fn join(
         &mut self,
@@ -163,10 +172,11 @@ impl Several {
                 }
             }
             self.alongside[first].first = first as u32;
-            let patch = if joined {
+            if joined {
                 let patch = self.gather(first, block);
-                patches.push(patch.clone());
-                patch.first
+                let solved = patch.solved.into_iter().filter(|&rank| rank != NONE);
+                links.extend(solved.map(|rank| (rank, self.link)));
+                patches.push(patch);
             } else {
                 let its = &self.alongside[first];
                 let (begin, end) = its.points;
@@ -179,9 +189,8 @@ impl Several {
                     its.arms,
                     its.surface,
                 ));
-                its.contact
-            };
-            links.push((patch, self.link));
+                links.push((its.contact, self.link));
+            }
         }
         self.alongside.clear();
         self.points.clear();
@@ -189,33 +198,28 @@ impl Several {
 
     /// Joins the contacts that are one with that of this rank.
     fn gather(&mut self, rank: usize, block: &mut Block) -> Patch {
-        let first = &self.alongside[rank];
-        let axes = block.placed[first.part as usize].shape.axes;
-        let to_first = axes.transpose();
+        let first = self.alongside[rank].clone();
+        self.members.clear();
         self.together.clear();
         self.owners.clear();
+        self.before.clear();
+        self.pushes.clear();
         // All that they have, from the centre of the first's part.
-        let its = &block.contacts[first.contact as usize];
-        let mut whole = Contact::new(its.part, its.other);
+        let (mut hold, mut usual) = (Hold::default(), Hold::default());
         for member in &self.alongside[rank..] {
             if member.first != rank as u32 {
                 continue;
             }
             let from_first = member.arms[0] - first.arms[0];
-            let own_axes = block.placed[member.part as usize].shape.axes;
+            let axes = block.placed[member.part as usize].shape.axes;
             let contact = &mut block.contacts[member.contact as usize];
-            for (place, touch) in contact.touches.iter().enumerate() {
-                // Each keeps its place, unless two that were not joined before had the same.
-                let free = |place: &usize| !whole.touches[*place].touched;
-                let place = Some(place).filter(free).or_else(|| (0..4).find(free));
-                if let Some(place) = place.filter(|_| touch.touched) {
-                    let at = to_first * (own_axes * touch.at + from_first);
-                    whole.touches[place] = Touch::new(at, touch.push);
-                }
+            for touch in contact.touches.iter().filter(|touch| touch.touched) {
+                self.before.push(axes * touch.at + from_first);
+                self.pushes.push(touch.push);
             }
-            whole.hold = whole.hold.and(contact.hold);
-            whole.usual = whole.usual.and(contact.usual);
-            // The first has it all until they are solved.
+            hold = hold.and(contact.hold);
+            usual = usual.and(contact.usual);
+            // Those that they are solved as have it all until they are.
             *contact = Contact::new(contact.part, contact.other);
             let (begin, end) = member.points;
             for &Point { at, gap } in &self.points[begin as usize..end as usize] {
@@ -223,36 +227,88 @@ impl Several {
                     at: at + from_first,
                     gap,
                 });
-                self.owners.push(member.contact);
+                self.owners.push(self.members.len());
             }
+            self.members.push((member.contact, 0));
         }
-        let before = || {
-            let place = |touch: Touch| touch.touched.then(|| axes * touch.at);
-            whole.touches.map(place)
+        let axes = &block.placed[first.part as usize].shape.axes;
+        holding_several(
+            &self.together,
+            &self.before,
+            first.normal,
+            axes,
+            &mut self.kept,
+        );
+        let points = self.pushed();
+        let all: f32 = points.iter().flatten().map(|(_, push)| push).sum();
+        // If they are two, each has one point of two, so that both hold everywhere.
+        let count = if self.kept.len() > 4 { 2 } else { 1 };
+        let mut patch = Patch {
+            solved: [NONE; 2],
+            keepers: [[NONE; 4]; 2],
         };
-        let points = &self.together;
-        let chosen = four_of(points, before, || {
-            widest_of_several(points, first.normal, &axes)
-        });
-        let again = again(&whole.touches, points, &chosen, &axes);
-        block.contacts[first.contact as usize] = whole;
-        block.met[first.contact as usize] = Some(Met {
-            normal: first.normal,
-            points: pushed(points, &again),
-            offset: first.offset,
-            arms: first.arms,
-            surface: first.surface,
-            radius: 0.0,
-        });
-        Patch {
-            first: first.contact,
-            of: again.map(|point| point.map_or(NONE, |(rank, _)| self.owners[rank])),
+        for solved in 0..count {
+            let mut its = [None; 4];
+            for (place, rank) in (solved..self.kept.len()).step_by(count).enumerate() {
+                its[place] = points[rank];
+                // A contact keeps four at most: another has room for what is more.
+                let own = self.owners[self.kept[rank]];
+                let has_room = |&member: &usize| self.members[member].1 < 4;
+                let keeper = Some(own)
+                    .filter(has_room)
+                    .or_else(|| (0..self.members.len()).find(has_room))
+                    .expect("two contacts at least, for eight points at most");
+                self.members[keeper].1 += 1;
+                patch.keepers[solved][place] = self.members[keeper].0;
+            }
+            let pushes: f32 = its.iter().flatten().map(|(_, push)| push).sum();
+            let share = if all > 0.0 {
+                pushes / all
+            } else {
+                f32::from(u8::from(solved == 0))
+            };
+            let contact = self.members[solved].0;
+            patch.solved[solved] = contact;
+            block.contacts[contact as usize].hold = hold.share(share);
+            block.contacts[contact as usize].usual = usual.share(share);
+            block.met[contact as usize] = Some(Met {
+                normal: first.normal,
+                points: its,
+                offset: first.offset,
+                arms: first.arms,
+                surface: first.surface,
+                radius: 0.0,
+            });
         }
+        patch
+    }
+
+    /// The points kept, each with the push that it begins with: that of the nearest point of the last step, given once.
+    fn pushed(&mut self) -> [Option<(Point, f32)>; HOLD_SEVERAL] {
+        let mut points = [None; HOLD_SEVERAL];
+        for (point, &kept) in points.iter_mut().zip(&self.kept) {
+            let kept = self.together[kept];
+            let mut nearest = SAME_POINT * SAME_POINT;
+            let mut found = None;
+            for (rank, at) in self.before.iter().enumerate() {
+                let distance = at.distance_squared(kept.at);
+                if distance < nearest {
+                    nearest = distance;
+                    found = Some(rank);
+                }
+            }
+            let push = found.map_or(0.0, |rank| {
+                self.before.swap_remove(rank);
+                self.pushes.swap_remove(rank)
+            });
+            *point = Some((kept, push));
+        }
+        points
     }
 }
 
 impl Patch {
-    /// Gives each of its contacts its share of what held them all, which the first has: the points that it owns, and as much of the hold as these pushed.
+    /// Gives each of its contacts its share of what held them all: the points that it keeps, and as much of the hold as these pushed.
     pub fn share(
         &self,
         contacts: &mut [Contact],
@@ -260,43 +316,36 @@ impl Patch {
         placed: &[Placed],
         part_of: impl Fn(&Contact) -> usize,
     ) {
-        let first = self.first as usize;
-        let whole = contacts[first];
-        let met = met[first].as_ref().expect("the first is there");
-        let all: f32 = whole.touches.iter().map(|touch| touch.push).sum();
-        for place in 0..=4 {
-            let owner = if place == 0 {
-                self.first
-            } else {
-                self.of[place - 1]
-            };
-            if place > 0
-                && (owner == NONE || owner == self.first || self.of[..place - 1].contains(&owner))
-            {
+        let solved = self.solved.map(|rank| {
+            let contact = contacts.get_mut(rank as usize)?;
+            Some(std::mem::replace(
+                contact,
+                Contact::new(contact.part, contact.other),
+            ))
+        });
+        for ((whole, &rank), keepers) in solved.iter().zip(&self.solved).zip(&self.keepers) {
+            let Some(whole) = whole else {
                 continue;
+            };
+            let met = met[rank as usize].as_ref().expect("it was solved");
+            let all: f32 = whole.touches.iter().map(|touch| touch.push).sum();
+            if all == 0.0 {
+                // Nothing pressed them: what usually holds is not lost.
+                contacts[rank as usize].take_share(whole, 1.0);
             }
-            let contact = &mut contacts[owner as usize];
-            let here = &placed[part_of(contact)];
-            let (to_part, from_first) = (here.shape.axes.transpose(), met.arms[0] - here.arm);
-            *contact = Contact::new(contact.part, contact.other);
-            let mut its = 0.0;
-            for (place, touch) in whole.touches.iter().enumerate() {
-                if self.of[place] == owner
-                    && let Some((point, _)) = met.points[place]
-                {
-                    its += touch.push;
-                    contact.touches[place] =
-                        Touch::new(to_part * (point.at + from_first), touch.push);
+            for ((&keeper, point), touch) in keepers.iter().zip(&met.points).zip(&whole.touches) {
+                let Some((point, _)) = point else {
+                    continue;
+                };
+                let contact = &mut contacts[keeper as usize];
+                let here = &placed[part_of(contact)];
+                let at = here.shape.axes.transpose() * (point.at + (met.arms[0] - here.arm));
+                let free = contact.touches.iter_mut().find(|touch| !touch.touched);
+                *free.expect("a contact keeps four at most") = Touch::new(at, touch.push);
+                if all > 0.0 {
+                    contact.take_share(whole, touch.push / all);
                 }
             }
-            let share = if all > 0.0 {
-                its / all
-            } else {
-                // Nothing pressed them: what usually holds is not lost.
-                f32::from(u8::from(owner == self.first))
-            };
-            contact.hold = whole.hold.share(share);
-            contact.usual = whole.usual.share(share);
         }
     }
 }
@@ -336,5 +385,44 @@ mod tests {
         assert!(!one.joins(&of(Vec3::new(0.1, 1.0, 0.0), 0.5, 0.6)));
         assert!(!one.joins(&of(Vec3::Y, 0.502, 0.6)));
         assert!(!one.joins(&of(Vec3::Y, 0.5, 0.5)));
+    }
+    #[test]
+    fn each_keeps_as_much_of_the_hold_as_its_points_pushed() {
+        let hold = Hold {
+            friction: Vec3::X * 8.0,
+            twist: 4.0,
+        };
+        let mut contacts = [0, 1, 2].map(|part| Contact::new(part, 3));
+        // Two points in the first's place, the second of which is of the last.
+        contacts[0].touches[0] = Touch::new(Vec3::X, 3.0);
+        contacts[0].touches[1] = Touch::new(Vec3::Z, 1.0);
+        (contacts[0].hold, contacts[0].usual) = (hold, hold);
+        let point = |at: Vec3, push: f32| Some((Point { at, gap: 0.0 }, push));
+        let met = Met {
+            normal: Vec3::Y,
+            points: [point(Vec3::X, 0.0), point(Vec3::Z, 0.0), None, None],
+            offset: Vec3::ZERO,
+            arms: [Vec3::ZERO; 2],
+            surface: Surface::default(),
+            radius: 0.0,
+        };
+        let patch = Patch {
+            solved: [0, NONE],
+            keepers: [[0, 2, NONE, NONE], [NONE; 4]],
+        };
+        let placed: [Placed; 3] = std::array::from_fn(|_| Placed::default());
+        patch.share(
+            &mut contacts,
+            &[Some(met), None, None],
+            &placed,
+            |contact| contact.part as usize,
+        );
+        for (rank, share, push) in [(0, 0.75, 3.0), (2, 0.25, 1.0)] {
+            assert_eq!(contacts[rank].hold, hold.share(share));
+            assert_eq!(contacts[rank].usual, hold.share(share));
+            assert_eq!(contacts[rank].touches[0].push, push);
+            assert!(!contacts[rank].touches[1].touched);
+        }
+        assert_eq!(contacts[1], Contact::new(1, 3));
     }
 }

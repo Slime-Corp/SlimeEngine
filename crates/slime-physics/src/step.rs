@@ -11,7 +11,7 @@ use slime_math::{DQuat, DVec3, Mat3, Quat, Quaternion, Real, Vec3, Vector3};
 use slime_tasks::{Priority, Team};
 
 use crate::body::{Surface, bounded_spin, bounded_velocity};
-use crate::collide::{Chosen, Flat, Point, boxes, four_of, widest};
+use crate::collide::{Chosen, Flat, Point, boxes, four_of};
 use crate::colours::{Colours, NO_CONTACT};
 use crate::contact::{Contact, Kind, Link, Touch};
 use crate::joined::{Block, Patch, Several};
@@ -26,7 +26,7 @@ use crate::walls::Walls;
 use crate::wide::LANES;
 
 /// How far, in metres, a point where two boxes touch may be from where they touched at the last step and be the same one.
-const SAME_POINT: f32 = 0.02;
+pub(crate) const SAME_POINT: f32 = 0.02;
 
 /// In how many parts a body makes its turn of a step, at most, and how far its axis wanders in each, in radians. One that wanders less than
 /// `TURN_WHOLE` makes it at once; the others, in two parts at least.
@@ -566,7 +566,7 @@ impl Met {
             let place = |touch: Touch| touch.touched.then(|| *axes * touch.at);
             contact.touches.map(place)
         };
-        let chosen = four_of(points, before, || widest(points, normal));
+        let chosen = four_of(points, before, normal);
         let again = again(&contact.touches, points, &chosen, axes);
         Self {
             normal,
@@ -639,7 +639,7 @@ fn reach(state: &State, here: &Placed, other: &Other) -> f32 {
 type Again = [Option<(usize, f32)>; 4];
 
 /// Those points of `all`, each with its push.
-pub(crate) fn pushed(all: &[Point], again: &Again) -> [Option<(Point, f32)>; 4] {
+fn pushed(all: &[Point], again: &Again) -> [Option<(Point, f32)>; 4] {
     let mut points = [None; 4];
     for (point, again) in points.iter_mut().zip(again) {
         if let Some((rank, push)) = *again {
@@ -653,7 +653,7 @@ pub(crate) fn pushed(all: &[Point], again: &Again) -> [Option<(Point, f32)>; 4] 
 ///
 /// Each also takes the place of the one that it was. The points are pushed one after the other, and a pile shakes when their order
 /// changes from one step to the next.
-pub(crate) fn again(touches: &[Touch; 4], all: &[Point], chosen: &Chosen, axes: &Mat3) -> Again {
+fn again(touches: &[Touch; 4], all: &[Point], chosen: &Chosen, axes: &Mat3) -> Again {
     let mut points = [None; 4];
     // Those that were not there, which take what places are left.
     let (mut others, mut new) = ([0; 4], 0);
