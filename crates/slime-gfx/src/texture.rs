@@ -406,16 +406,16 @@ impl Gpu {
         Ok((Backed::Wgpu(texture), Backed::Wgpu(view)))
     }
 
-    /// Makes `texture`, just made, all zeros until its copies run, for one whose copies do not go with the
+    /// Makes `texture`, just made for `label`, all zeros until its copies run, for one whose copies do not go with the
     /// next submission. wgpu does so by itself.
     ///
     /// # Errors
     ///
     /// As [`Gpu::create`] says.
-    pub(crate) fn zero_texture(&self, texture: &Texture) -> Result<(), GfxError> {
+    pub(crate) fn zero_texture(&self, label: &str, texture: &Texture) -> Result<(), GfxError> {
         match &self.way {
             Backed::Wgpu(_) => Ok(()),
-            Backed::Own(device) => self.make("zeros", || device.zero_texture(texture.view.own())),
+            Backed::Own(device) => self.make(label, || device.zero_texture(texture.view.own())),
         }
     }
 }

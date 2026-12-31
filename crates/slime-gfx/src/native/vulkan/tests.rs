@@ -1067,11 +1067,15 @@ fn a_barrier_left_out_is_seen() {
         }
     }
     commands.finish().expect("the driver takes it all the same");
-    let panic = catch_unwind(AssertUnwindSafe(|| device.collect()));
-    let panic = panic.expect_err("the layers see it");
-    let message = panic.downcast_ref::<String>().expect("a message");
-    assert!(
-        message.contains("SYNC-HAZARD-WRITE-AFTER-WRITE"),
-        "{message}"
-    );
+    // Told each time: a thread that goes on after a panic does not keep it from the test.
+    for _ in 0..2 {
+        let panic = catch_unwind(AssertUnwindSafe(|| device.collect()));
+        let panic = panic.expect_err("the layers see it");
+        let message = panic.downcast_ref::<String>().expect("a message");
+        assert!(
+            message.contains("SYNC-HAZARD-WRITE-AFTER-WRITE"),
+            "{message}"
+        );
+    }
+    device.instance.forget_faults();
 }

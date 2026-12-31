@@ -257,7 +257,7 @@ impl Uploader {
             shared.budget,
             |size| shared.staging(label, size),
         )?;
-        shared.gpu.zero_texture(&texture)?;
+        shared.gpu.zero_texture(label, &texture)?;
         shared.give(rank, staged, Box::new(done));
         Ok(texture)
     }

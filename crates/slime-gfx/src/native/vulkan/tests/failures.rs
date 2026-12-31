@@ -338,7 +338,7 @@ fn work(gpu: &Gpu) -> Result<Vec<u8>, GfxError> {
         LARGEST_STAGING,
         |size| gpu.create_staging("blocks", size),
     )?;
-    gpu.zero_texture(&blocks)?;
+    gpu.zero_texture("blocks", &blocks)?;
     let held = [
         BindingResource::Texture(&colors),
         BindingResource::Texture(&blocks),
@@ -414,7 +414,8 @@ fn check(fault: Fault) {
             };
             assert!(without.contains(&name), "the error of {name} is not told");
         }
-        (Err(GfxError::OutOfMemory { .. }), Ok(())) => {}
+        (Err(GfxError::OutOfMemory { .. }), Ok(()))
+            if !matches!(fault, Fault::Once(_, vk::Result::ERROR_DEVICE_LOST)) => {}
         // Both lacked it: what was asked for, then a call that the device cannot do without.
         (
             Err(GfxError::OutOfMemory { .. }),
@@ -502,6 +503,71 @@ fn memory_that_lacks_for_good_is_told() {
         return;
     }
     for_each_call(Fault::Since);
+}
+
+/// The writes of a large object are submitted as it is made: refused, they lose the device, and nothing is
+/// given to who asked for it.
+#[test]
+fn an_object_whose_writes_are_refused_is_not_given() {
+    if !on_the_processor() {
+        return;
+    }
+    let texels = vec![7; 2048 * 2048 * 4];
+    let format = TextureFormat::Rgba8Unorm;
+    let size = (2048, 2048, 1);
+    let texture = |gpu: &Gpu| {
+        gpu.create_texture_with_levels("large", 2048, 2048, format, &[&texels])
+            .map(drop)
+    };
+    let zeros = |gpu: &Gpu| {
+        let staging = |size| gpu.create_staging("large", size);
+        let made = gpu.stage_texture("large", size, format, &[&texels], LARGEST_STAGING, staging);
+        gpu.zero_texture("large", &made?.0)
+    };
+    let buffer = |gpu: &Gpu| gpu.create_vertex_buffer("large", &texels).map(drop);
+    let refused = |make: &dyn Fn(&Gpu) -> Result<(), GfxError>| {
+        inject(None);
+        let gpu = open().expect("nothing fails");
+        inject(Some(Fault::Next("vkQueueSubmit2")));
+        let made = make(&gpu);
+        inject(None);
+        assert!(matches!(made, Err(GfxError::DeviceLost { .. })), "{made:?}");
+    };
+    refused(&texture);
+    refused(&zeros);
+    refused(&buffer);
+}
+
+/// A texture of an uploader's is zeros until its copies run. Those of blocks come from a buffer, the second
+/// that the first such texture makes: without memory for it, the error names the texture.
+#[test]
+fn an_uploaders_texture_whose_zeros_lack_memory_is_named() {
+    if !on_the_processor() {
+        return;
+    }
+    let make = |fault| {
+        inject(None);
+        let gpu = open().expect("nothing fails");
+        let uploader = crate::Uploader::new(&gpu, 64 << 10);
+        inject(fault);
+        let rank = crate::UploadRank::default();
+        let format = TextureFormat::Bc7RgbaUnorm;
+        let texture = uploader.texture("rock", &rank, (4, 4), format, &[&[0; 16]], |_| {});
+        let calls = made();
+        inject(None);
+        (texture.map(drop), calls)
+    };
+    let (texture, calls) = make(None);
+    texture.expect("nothing fails");
+    let mut buffers = (calls.iter().enumerate()).filter(|(_, name)| **name == "vkCreateBuffer");
+    let (zeros, _) = buffers.nth(1).expect("a buffer of zeros");
+    let lacks = vk::Result::ERROR_OUT_OF_DEVICE_MEMORY;
+    let (texture, _) = make(Some(Fault::Once(zeros, lacks)));
+    let error = texture.expect_err("the zeros lack memory");
+    assert!(
+        matches!(&error, GfxError::OutOfMemory { label } if label == "rock"),
+        "{error}"
+    );
 }
 
 /// Keeps the GPU at work for a while.

@@ -514,7 +514,8 @@ impl Gpu {
         still_valid(self.device())
     }
 
-    /// Runs `make`, by which the engine's own backend makes `label`, unless the device is lost.
+    /// Runs `make`, by which the engine's own backend makes `label`, unless the device is lost, before or
+    /// by this: writes that are many are submitted at once, which may lose it.
     ///
     /// # Errors
     ///
@@ -525,14 +526,16 @@ impl Gpu {
         make: impl FnOnce() -> Result<T, Failure>,
     ) -> Result<T, GfxError> {
         self.check()?;
-        make().map_err(|failure| match failure {
+        let made = make().map_err(|failure| match failure {
             Failure::OutOfMemory => GfxError::OutOfMemory {
                 label: label.to_owned(),
             },
             Failure::Lost => self
                 .check()
                 .expect_err("the own backend records a loss before it tells it"),
-        })
+        })?;
+        self.check()?;
+        Ok(made)
     }
 
     /// Gives the device up on a `failure` of the engine's own backend, met by `what`, that no caller hears

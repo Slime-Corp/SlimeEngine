@@ -184,7 +184,7 @@ fn a_texture_whose_copies_are_on_their_way_is_zeros() {
         let (texture, staged) = gpu
             .stage_texture("late", size, kind, &levels, 64 << 10, staging)
             .expect("the GPU has memory for it");
-        gpu.zero_texture(&texture)
+        gpu.zero_texture("late", &texture)
             .expect("the GPU has memory for it");
         for level in 0..9 {
             let read = reader.read(&gpu, &texture, level, format);
@@ -220,7 +220,7 @@ fn blocks_are_zeroed_whatever_the_memory_held() {
         .expect("the GPU has memory for it");
     drop((staging, staged));
     gpu.wait_idle().expect("the GPU finishes");
-    gpu.zero_texture(&texture)
+    gpu.zero_texture("late", &texture)
         .expect("the GPU has memory for it");
     let read = Reader::new(&gpu, 1).read(&gpu, &texture, 0, TextureFormat::Rgba8Unorm);
     assert_eq!(read, [0; 8 * 8 * 4]);

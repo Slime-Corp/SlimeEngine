@@ -17,8 +17,8 @@ const LAYER: &CStr = c"VK_LAYER_KHRONOS_validation";
 /// unseen, takes each resource that a shader names as read by it.
 const LAYER_SETTINGS: [&CStr; 2] = [c"validate_sync", c"syncval_shader_accesses_heuristic"];
 
-/// What the layers found wrong, until somebody [takes](Self::take) it: the call that is wrong returns as
-/// usual, and nothing may unwind through the driver.
+/// What the layers found wrong: the call that is wrong returns as usual, and nothing may unwind through the
+/// driver.
 #[derive(Debug, Default)]
 pub(super) struct Faults(Mutex<Vec<String>>);
 
@@ -28,9 +28,10 @@ impl Faults {
         faults.push(message);
     }
 
-    /// Takes what was found since the last call.
-    pub(super) fn take(&self) -> Vec<String> {
-        std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    /// All that was found.
+    fn all(&self) -> Vec<String> {
+        let faults = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        faults.clone()
     }
 }
 
@@ -153,8 +154,9 @@ impl Instance {
         Ok(instance)
     }
 
-    /// Checks that the layers found nothing wrong since the last call: with them, a program stops at its
-    /// first wrong call, as a test does.
+    /// Checks that the layers found nothing wrong: with them, a program stops at its first wrong call, as a
+    /// test does. What they found stays, for each thread that asks: one that goes on after a panic, as the
+    /// uploader's, does not keep it from the others.
     ///
     /// # Panics
     ///
@@ -165,13 +167,24 @@ impl Instance {
         if let Some(checked) = &self.checked
             && !std::thread::panicking()
         {
-            let faults = checked.faults.take();
+            let faults = checked.faults.all();
             assert!(
                 faults.is_empty(),
                 "Vulkan's validation layers found {} faults:\n{}",
                 faults.len(),
                 faults.join("\n")
             );
+        }
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+impl Instance {
+    /// Forgets the faults that a test made on purpose.
+    pub(super) fn forget_faults(&self) {
+        if let Some(Checked { faults, .. }) = &self.checked {
+            let mut faults = faults.0.lock().unwrap_or_else(PoisonError::into_inner);
+            faults.clear();
         }
     }
 }
