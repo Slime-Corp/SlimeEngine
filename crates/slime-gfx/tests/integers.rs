@@ -10,7 +10,11 @@ use slime_gfx::{
     ColorTarget, CullMode, FragmentState, GfxError, Gpu, Readback, RenderPassDescriptor,
     RenderPipelineDescriptor, RenderTarget, TextureFormat,
 };
-use slime_shader_compiler::package;
+
+#[path = "common/ways.rs"]
+mod ways;
+
+use ways::{Way, on_both};
 
 /// A triangle over the target, each pixel writing its column and its row plus 1000.
 const SHADER: &str = "
@@ -26,18 +30,13 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec2<u32> {
 }
 ";
 
-fn gpu() -> Gpu {
-    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
-}
-
 /// An integer target of 4 × 2 texels, each holding its column and its row plus 1000.
-fn numbered(gpu: &Gpu) -> RenderTarget {
+fn numbered(way: &Way) -> RenderTarget {
+    let gpu = &way.gpu;
     let target = gpu
         .create_render_target("numbers", 4, 2, TextureFormat::Rg32Uint)
         .expect("the GPU has memory for it");
-    let shader = gpu
-        .create_shader_module("numbers", &package(SHADER).expect("it compiles"))
-        .expect("the shader compiles");
+    let shader = way.shader("numbers", SHADER);
     let pipeline = gpu
         .create_render_pipeline(&RenderPipelineDescriptor {
             label: "numbers",
@@ -85,19 +84,27 @@ fn read_after_frames(gpu: &Gpu, readback: &Readback) -> Result<Vec<u8>, GfxError
 
 #[test]
 fn numbers_drawn_into_an_integer_target_come_back_later_without_waiting() {
-    let gpu = gpu();
-    let target = numbered(&gpu);
+    on_both(reads_numbers);
+}
+
+fn reads_numbers(way: &Way) {
+    let gpu = &way.gpu;
+    let target = numbered(way);
     let readback = gpu
         .read_render_target_later(&target)
         .expect("the copy starts");
-    // Nothing submitted since: wgpu has not seen the copy done.
-    assert!(readback.try_read(&gpu).is_none(), "came back at once");
+    if !way.own {
+        // Nothing submitted since: wgpu has not seen the copy done. The engine's own backend looks as it is
+        // asked: the copy may be done by then.
+        assert!(readback.try_read(gpu).is_none(), "came back at once");
+    }
     drop(target);
-    let bytes = read_after_frames(&gpu, &readback).expect("the texels come back");
+    let bytes = read_after_frames(gpu, &readback).expect("the texels come back");
     let numbers: Vec<[u32; 2]> = bytes
         .chunks(8)
         .map(|texel| {
-            let number = |at: usize| u32::from_le_bytes(texel[at..at + 4].try_into().unwrap());
+            let number =
+                |at: usize| u32::from_le_bytes(texel[at..at + 4].try_into().expect("four bytes"));
             [number(0), number(4)]
         })
         .collect();
@@ -115,18 +122,22 @@ fn numbers_drawn_into_an_integer_target_come_back_later_without_waiting() {
         ]
     );
     // Asked again, they are the same.
-    assert_eq!(readback.try_read(&gpu).map(Result::ok), Some(Some(bytes)));
+    assert_eq!(readback.try_read(gpu).map(Result::ok), Some(Some(bytes)));
 }
 
 #[test]
 fn a_readback_on_a_lost_device_gives_the_loss() {
-    let gpu = gpu();
-    let target = numbered(&gpu);
+    on_both(reads_nothing_of_a_lost_device);
+}
+
+fn reads_nothing_of_a_lost_device(way: &Way) {
+    let gpu = &way.gpu;
+    let target = numbered(way);
     let readback = gpu
         .read_render_target_later(&target)
         .expect("the copy starts");
     gpu.lose();
-    let Some(Err(error)) = readback.try_read(&gpu) else {
+    let Some(Err(error)) = readback.try_read(gpu) else {
         panic!("a readback of a lost device gave texels, or nothing");
     };
     assert!(matches!(error, GfxError::DeviceLost { .. }), "{error}");

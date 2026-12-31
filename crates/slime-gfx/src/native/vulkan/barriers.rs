@@ -4,7 +4,6 @@
 use ash::vk;
 
 use super::device::Device;
-use super::memory::whole;
 use super::{Image, Vulkan};
 use crate::native::states::{Access, Barrier};
 use crate::native::writes::{Command, Copied};
@@ -61,7 +60,7 @@ fn of_image(barrier: &Barrier<Image>) -> vk::ImageMemoryBarrier2<'static> {
     let (after, reached, new) = meaning(barrier.after);
     vk::ImageMemoryBarrier2::default()
         .image(barrier.image.raw)
-        .subresource_range(whole(barrier.image.depth))
+        .subresource_range(barrier.image.whole())
         .src_stage_mask(before)
         .src_access_mask(written)
         .dst_stage_mask(after)
@@ -142,9 +141,8 @@ impl Device {
                 // SAFETY: as above; the ranges are within the buffers, which are two.
                 unsafe { self.raw.cmd_copy_buffer(into, *from, *to, &regions) };
             }
-            Command::ZeroImage(..) | Command::Copy(Copied::Band { .. }) => {
-                unreachable!("no texture is made yet: N6 of docs/plan/n.md")
-            }
+            Command::ZeroImage(texture, _) => self.clear_texture(into, texture),
+            Command::Copy(Copied::Band { from, band, to }) => self.copy_band(into, *from, band, to),
         }
     }
 }

@@ -2,11 +2,14 @@
 
 use slime_color::{linear_to_srgb8, srgb8_to_linear};
 use std::borrow::Cow;
+use std::sync::Arc;
 
+use crate::backed::Backed;
 use crate::error::GfxError;
 use crate::gpu::{Gpu, LARGEST_STAGING};
+use crate::native::own;
 use crate::render_target::TextureFormat;
-use crate::upload::{Staged, StagedCopy};
+use crate::staged::{Staged, StagedCopy, StagingBuffer};
 
 /// A texture that shaders sample through a bind group
 /// ([`BindingResource::Texture`](crate::BindingResource::Texture)), with a
@@ -26,7 +29,7 @@ pub struct Texture {
     /// The identity of the device that created it, which each use checks.
     pub(crate) gpu: crate::gpu::GpuId,
     /// The view that shaders sample, which keeps the texture alive.
-    pub(crate) view: wgpu::TextureView,
+    pub(crate) view: View,
     width: u32,
     height: u32,
     format: TextureFormat,
@@ -141,7 +144,7 @@ impl Gpu {
     /// [`Gpu::create_texture`]; a sampler reads no level beyond the last given.
     ///
     /// The levels reach the GPU through buffers of the texture's own, of at most 256 MiB each,
-    /// which the CPU writes, and copies submitted at once: creating a texture costs a submission,
+    /// which the CPU writes, and copies that wgpu submits at once: creating a texture costs a submission,
     /// and does not hold up the submissions of other threads while the texels are written
     /// (ADR-0074). Every texture of this crate is created so.
     ///
@@ -226,33 +229,15 @@ impl Gpu {
             format,
             levels,
             LARGEST_STAGING,
-            |size| {
-                Ok(self.device().create_buffer(&wgpu::BufferDescriptor {
-                    label: Some(label),
-                    size,
-                    usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
-                    mapped_at_creation: true,
-                }))
-            },
+            |size| self.create_staging(label, size),
         )?;
-        let mut encoder = self
-            .device()
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) });
-        for staged in &staged {
-            staged.buffer.unmap();
-            for copy in &staged.copies {
-                copy.record(&mut encoder, &staged.buffer);
-            }
-        }
-        self.queue().submit([encoder.finish()], &[]);
-        // Memory that runs out while the levels are uploaded loses the device.
-        self.check()?;
+        self.run_copies(label, staged)?;
         Ok(texture)
     }
 
     /// Creates a texture of `layers` images from `levels`, as [`Gpu::create_texture_with_levels`]
     /// checks them, and writes the levels into staging buffers of at most `largest` bytes each,
-    /// which `staging(size)` gives mapped: the texture, and each buffer with the copies that bring
+    /// which `staging(size)` gives: the texture, and each buffer with the copies that bring
     /// what it holds into the texture. The texels are written outside any lock of wgpu's, so that
     /// a thread that writes them does not hold up the thread that submits frames (ADR-0074).
     ///
@@ -271,8 +256,72 @@ impl Gpu {
         format: TextureFormat,
         levels: &[&[u8]],
         largest: u64,
-        mut staging: impl FnMut(u64) -> Result<wgpu::Buffer, GfxError>,
+        mut staging: impl FnMut(u64) -> Result<StagingBuffer, GfxError>,
     ) -> Result<(Texture, Vec<Staged>), GfxError> {
+        self.check_levels(label, (width, height, layers), format, levels)?;
+        // The levels reach the texture through buffers that the CPU writes, then copies that the GPU
+        // runs. wgpu's queue's own writes (`write_texture`) would copy them into its staging memory while
+        // holding a lock that every submission takes (ADR-0074).
+        let level_rows = level_rows(format, (width, height), levels.len());
+        let (bands, sizes) = bands(&level_rows, layers, largest);
+        let (copied, view) =
+            self.create_empty_texture(label, (width, height, layers), format, levels.len() as u32)?;
+        let mut staged = sizes
+            .into_iter()
+            .map(|size| {
+                Ok(Staged {
+                    buffer: staging(size)?,
+                    copies: Vec::new(),
+                })
+            })
+            .collect::<Result<Vec<Staged>, GfxError>>()?;
+        // A level of a block-compressed format smaller than a block is copied as the whole block,
+        // which wgpu sizes it to.
+        let block = if format.is_block_compressed() { 4 } else { 1 };
+        for band in bands {
+            let (row, rows) = level_rows[band.level];
+            let row = row as usize;
+            let first = (band.layer * rows + band.first_row) as usize * row;
+            let source = &levels[band.level][first..first + band.rows as usize * row];
+            let Staged { buffer, copies } = &mut staged[band.buffer];
+            let pitch = band.pitch as usize;
+            self.write_staging(label, buffer, band.offset, (row, pitch), source)?;
+            copies.push(StagedCopy::Band {
+                texture: copied.clone(),
+                band,
+                width: (width >> band.level).max(1).next_multiple_of(block),
+                block,
+            });
+        }
+        let texture = Texture {
+            gpu: self.id,
+            view,
+            width,
+            height,
+            format,
+            cube: layers == 6,
+            bytes: levels.iter().map(|level| level.len() as u64).sum(),
+        };
+        Ok((texture, staged))
+    }
+
+    /// Checks the size, the format and the levels of the texture `label`, of `layers` images.
+    ///
+    /// # Errors
+    ///
+    /// [`GfxError::UnsupportedTexture`], as [`Gpu::create_texture_with_levels`] says.
+    ///
+    /// # Panics
+    ///
+    /// As [`Gpu::create_texture_with_levels`].
+    #[track_caller]
+    fn check_levels(
+        &self,
+        label: &str,
+        (width, height, layers): (u32, u32, u32),
+        format: TextureFormat,
+        levels: &[&[u8]],
+    ) -> Result<(), GfxError> {
         self.check_image_size("texture", label, width, height);
         assert!(
             !format.is_integer(),
@@ -293,91 +342,59 @@ impl Gpu {
             );
             supports_bc(self.can_sample_bc(), self.adapter_name(), label)?;
         }
-        let level_size = |index: usize| ((width >> index).max(1), (height >> index).max(1));
-        for (index, bytes) in levels.iter().enumerate() {
-            let (level_width, level_height) = level_size(index);
-            let (row, rows) = format.rows(level_width, level_height);
+        let rows = level_rows(format, (width, height), levels.len());
+        for (index, (bytes, (row, rows))) in levels.iter().zip(rows).enumerate() {
             let expected = u64::from(row) * u64::from(rows) * u64::from(layers);
             assert!(
                 bytes.len() as u64 == expected,
-                "level {index} of texture `{label}` is {level_width}x{level_height}x{layers} and \
-                 needs {expected} bytes, but {} were given",
+                "level {index} of texture `{label}` is {}x{}x{layers} and needs {expected} bytes, but {} \
+                 were given",
+                (width >> index).max(1),
+                (height >> index).max(1),
                 bytes.len()
             );
         }
-        // The levels reach the texture through buffers that the CPU writes while they are mapped,
-        // then copies that the GPU runs. The queue's own writes (`write_texture`) would copy them
-        // into wgpu's staging memory while holding a lock that every submission takes (ADR-0074).
-        let level_rows: Vec<(u32, u32)> = (0..levels.len())
-            .map(|index| {
-                let (level_width, level_height) = level_size(index);
-                format.rows(level_width, level_height)
-            })
-            .collect();
-        let (bands, sizes) = bands(&level_rows, layers, largest);
-        let (texture, buffers) = self.create(label, || {
-            let texture = self.device().create_texture(&wgpu::TextureDescriptor {
+        Ok(())
+    }
+
+    /// Makes a texture of `layers` images, as [`check_levels`](Self::check_levels) checked it, that holds
+    /// nothing yet: what copies write, and what shaders sample.
+    ///
+    /// # Errors
+    ///
+    /// As [`Gpu::create`] says.
+    fn create_empty_texture(
+        &self,
+        label: &str,
+        (width, height, layers): (u32, u32, u32),
+        format: TextureFormat,
+        levels: u32,
+    ) -> Result<(Copied, View), GfxError> {
+        let wgpu = match &self.way {
+            Backed::Wgpu(wgpu) => wgpu,
+            Backed::Own(device) => {
+                let size = (width, height, layers);
+                let make = || device.create_texture(label, size, format, levels);
+                let texture = Arc::new(self.make(label, make)?);
+                return Ok((Backed::Own(Arc::clone(&texture)), Backed::Own(texture)));
+            }
+        };
+        let texture = self.create(label, || {
+            wgpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,
                     height,
                     depth_or_array_layers: layers,
                 },
-                mip_level_count: levels.len() as u32,
+                mip_level_count: levels,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: format.to_wgpu(),
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
-            });
-            let buffers: Result<Vec<wgpu::Buffer>, GfxError> =
-                sizes.iter().map(|&size| staging(size)).collect();
-            (texture, buffers)
-        })?;
-        let buffers = buffers?;
-        for band in &bands {
-            let (row, rows) = level_rows[band.level];
-            let size = u64::from(band.pitch) * u64::from(band.rows);
-            let first = (band.layer * rows + band.first_row) as usize * row as usize;
-            let source = &levels[band.level][first..first + band.rows as usize * row as usize];
-            // A buffer given mapped is mapped unless the device was lost since `create` checked
-            // it, and another thread's submission released its objects; unmapped, a buffer that
-            // is not mapped would be a misuse that panics.
-            let Ok(mut mapped) =
-                buffers[band.buffer].get_mapped_range_mut(band.offset..band.offset + size)
-            else {
-                assert!(
-                    self.check().is_err() || !self.still_valid(),
-                    "the upload of `{label}` cannot be mapped, on a device that is not lost"
-                );
-                return Err(self.lost(&format!("mapping the upload of `{label}`")));
-            };
-            for (index, source_row) in source.chunks_exact(row as usize).enumerate() {
-                let start = index * band.pitch as usize;
-                mapped
-                    .slice(start..start + row as usize)
-                    .copy_from_slice(source_row);
-            }
-        }
-        // A level of a block-compressed format smaller than a block is copied as the whole block,
-        // which wgpu sizes it to.
-        let block = if format.is_block_compressed() { 4 } else { 1 };
-        let mut staged: Vec<Staged> = buffers
-            .into_iter()
-            .map(|buffer| Staged {
-                buffer,
-                copies: Vec::new(),
             })
-            .collect();
-        for band in bands {
-            let (level_width, _) = level_size(band.level);
-            staged[band.buffer].copies.push(StagedCopy::Band {
-                texture: texture.clone(),
-                band,
-                width: level_width.next_multiple_of(block),
-                block,
-            });
-        }
+        })?;
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(if layers == 6 {
                 wgpu::TextureViewDimension::Cube
@@ -386,17 +403,38 @@ impl Gpu {
             }),
             ..wgpu::TextureViewDescriptor::default()
         });
-        let texture = Texture {
-            gpu: self.id,
-            view,
-            width,
-            height,
-            format,
-            cube: layers == 6,
-            bytes: levels.iter().map(|level| level.len() as u64).sum(),
-        };
-        Ok((texture, staged))
+        Ok((Backed::Wgpu(texture), Backed::Wgpu(view)))
     }
+
+    /// Makes `texture`, just made for `label`, all zeros until its copies run, for one whose copies do not go with the
+    /// next submission. wgpu does so by itself.
+    ///
+    /// # Errors
+    ///
+    /// As [`Gpu::create`] says.
+    pub(crate) fn zero_texture(&self, label: &str, texture: &Texture) -> Result<(), GfxError> {
+        match &self.way {
+            Backed::Wgpu(_) => Ok(()),
+            Backed::Own(device) => self.make(label, || device.zero_texture(texture.view.own())),
+        }
+    }
+}
+
+/// What copies write of a texture.
+type Copied = Backed<wgpu::Texture, Arc<own::Texture>>;
+/// What shaders sample of it.
+type View = Backed<wgpu::TextureView, Arc<own::Texture>>;
+
+/// The bytes of a row, and the rows, of each of the first `levels` levels of an image of `width` × `height`
+/// texels: rows of texels, or of blocks for a block-compressed format.
+pub(crate) fn level_rows(
+    format: TextureFormat,
+    (width, height): (u32, u32),
+    levels: usize,
+) -> Vec<(u32, u32)> {
+    (0..levels)
+        .map(|level| format.rows((width >> level).max(1), (height >> level).max(1)))
+        .collect()
 }
 
 impl Gpu {
@@ -405,9 +443,13 @@ impl Gpu {
     /// desktop GPU of Linux and Windows has it, and lavapipe and WARP too;
     /// `crates/slime-gfx/tests/blocks.rs` checks it on the drivers the tests run on.
     pub fn can_sample_bc(&self) -> bool {
-        self.device()
-            .features()
-            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
+        match &self.way {
+            Backed::Wgpu(wgpu) => wgpu
+                .device
+                .features()
+                .contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+            Backed::Own(device) => device.samples_blocks,
+        }
     }
 }
 
@@ -536,7 +578,7 @@ pub(crate) struct Band {
 /// and the rows), through staging buffers of at most `largest` bytes: the copies, and the size of
 /// each buffer. Each row starts at a multiple of 256 bytes, as copies from a buffer ask, and each
 /// copy at a multiple of [`PLACEMENT`]; an image too large for a buffer is cut into bands of rows.
-fn bands(level_rows: &[(u32, u32)], layers: u32, largest: u64) -> (Vec<Band>, Vec<u64>) {
+pub(crate) fn bands(level_rows: &[(u32, u32)], layers: u32, largest: u64) -> (Vec<Band>, Vec<u64>) {
     let mut bands = Vec::new();
     let mut sizes = vec![0u64];
     for (level, &(row, rows)) in level_rows.iter().enumerate() {

@@ -12,11 +12,11 @@ use slime_gfx::{
     FragmentState, Gpu, Image, RenderPassDescriptor, RenderPipelineDescriptor, ShaderStages,
     Texture, TextureFormat,
 };
-use slime_shader_compiler::package;
 
-fn gpu() -> Gpu {
-    Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers")
-}
+#[path = "common/ways.rs"]
+mod ways;
+
+use ways::{Way, on_both};
 
 /// A level of RGBA8 texels: its size and its bytes.
 struct Level {
@@ -93,7 +93,7 @@ fn encode(variant: CompressionVariant, level: &Level) -> (Vec<u8>, Vec<u8>) {
 /// What `textureLoad` reads from `texture` at each texel of its level `level`, of `width` ×
 /// `height` texels, written into a target of `format`.
 fn load(
-    gpu: &Gpu,
+    way: &Way,
     texture: &Texture,
     level: u32,
     (width, height): (u32, u32),
@@ -112,9 +112,8 @@ fn load(
              return textureLoad(source, vec2<i32>(position.xy), {level});
          }}"
     );
-    let module = gpu
-        .create_shader_module("blocks", &package(&shader).expect("it compiles"))
-        .expect("the shader compiles");
+    let gpu = &way.gpu;
+    let module = way.shader("blocks", &shader);
     let layout = gpu
         .create_bind_group_layout(
             "blocks",
@@ -177,17 +176,35 @@ fn levels() -> Vec<Level> {
         .collect()
 }
 
-/// Creates a 16 × 12 texture of `format` from the blocks of [`levels`] in `variant`, reads every
-/// level back into a target of `target_format`, and checks each channel among `channels` against
-/// the CPU's decoding of the blocks, within `tolerance`. Returns the texels read back.
+/// Does on both ways what [`check_way`] does on one, whose texels it returns, wgpu's first.
 fn check(
     format: TextureFormat,
     variant: CompressionVariant,
     target_format: TextureFormat,
     channels: std::ops::Range<usize>,
     tolerance: u8,
+) -> Vec<Vec<Image>> {
+    let ways = std::cell::RefCell::default();
+    on_both(|way| {
+        let channels = channels.clone();
+        let images = check_way(way, format, variant, target_format, channels, tolerance);
+        Vec::push(&mut ways.borrow_mut(), images);
+    });
+    ways.into_inner()
+}
+
+/// Creates a 16 × 12 texture of `format` from the blocks of [`levels`] in `variant`, reads every
+/// level back into a target of `target_format`, and checks each channel among `channels` against
+/// the CPU's decoding of the blocks, within `tolerance`. Returns the texels read back.
+fn check_way(
+    way: &Way,
+    format: TextureFormat,
+    variant: CompressionVariant,
+    target_format: TextureFormat,
+    channels: std::ops::Range<usize>,
+    tolerance: u8,
 ) -> Vec<Image> {
-    let gpu = gpu();
+    let gpu = &way.gpu;
     assert!(
         gpu.can_sample_bc(),
         "{} cannot sample BC textures, which every driver the project tests can",
@@ -206,7 +223,7 @@ fn check(
     let mut images = Vec::new();
     for (index, (level, (_, expected))) in levels.iter().zip(&encoded).enumerate() {
         let image = load(
-            &gpu,
+            way,
             &texture,
             index as u32,
             (level.width, level.height),
@@ -256,14 +273,14 @@ fn bc5_textures_read_back_their_two_channels_with_blue_0_and_alpha_1() {
     // The CPU decoder interpolates between a block's two values with an integer division, which
     // drops up to 6/7 of a step; GPUs interpolate in more precision and round: up to 2 steps
     // apart, as lavapipe and RADV give them.
-    let images = check(
+    let ways = check(
         TextureFormat::Bc5RgUnorm,
         CompressionVariant::BC5,
         TextureFormat::Rgba8Unorm,
         0..2,
         2,
     );
-    for image in &images {
+    for image in ways.iter().flatten() {
         for texel in image.pixels.chunks(4) {
             assert_eq!((texel[2], texel[3]), (0, 255));
         }
@@ -273,6 +290,7 @@ fn bc5_textures_read_back_their_two_channels_with_blue_0_and_alpha_1() {
 #[test]
 #[should_panic(expected = "a whole number of blocks")]
 fn a_compressed_texture_whose_side_is_not_a_multiple_of_four_is_refused() {
-    let gpu = gpu();
+    let gpu =
+        Gpu::new().expect("a GPU adapter must be available; CONTRIBUTING.md lists the drivers");
     let _ = gpu.create_texture_with_levels("odd", 6, 4, TextureFormat::Bc7RgbaUnorm, &[&[0; 32]]);
 }
