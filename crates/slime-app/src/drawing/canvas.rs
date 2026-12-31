@@ -1,7 +1,6 @@
 //! The canvas of `uwui-render` drawn with wgpu, recorded into the encoder that the door lends
 //! (`docs/adr/0244-the-engine-lends-its-device-through-a-guarded-door.md`): its items kept in a
-//! storage buffer, or in a texture where the device cannot read one in both stages of a pipeline.
-//! `uwui-render` gives the shader, the bytes that it reads and the draws (`uwui_render::parts`).
+//! storage buffer. `uwui-render` gives the shader, the bytes that it reads and the draws (`uwui_render::parts`).
 
 use std::borrow::Cow;
 use std::num::NonZeroU64;
@@ -14,49 +13,16 @@ use uwui_render::parts::{Canvases, FRAME_SIZE, READ_BUFFER, SHADER};
 
 use super::gpu::{DrawContext, within_checks, within_memory};
 
-/// What the shader reads the store with from a texture ([`ItemStore::Texture`]), as [`READ_BUFFER`]
-/// from a storage buffer: appended to [`SHADER`], so that the lines of an error are those of that
-/// source.
-const READ_TEXTURE: &str = include_str!("read_texture.wgsl");
-
 /// The label of the canvas's shader, which a shader's error names ([`GfxError::Shader`]'s
 /// `label`).
 const SHADER_LABEL: &str = "canvas.wgsl";
 
-/// The bytes of a word of the store: a texel of its texture.
+/// The bytes of a word of the store, the least that its binding holds.
 const WORD_SIZE: u64 = 16;
 
 /// The bytes that the store's buffer takes at least, 64 items: a canvas that grows little by little
 /// makes it grow seldom.
 const SMALLEST_BUFFER: u64 = 9216;
-
-/// The width of the store's texture, in texels: the largest texture that every WebGL2 device
-/// makes. `read_texture.wgsl`'s `STORE_ROW`.
-const STORE_ROW: u32 = 2048;
-
-/// Where a renderer keeps a canvas's items for its shader to read, chosen when it is made from what
-/// its device allows, not from its backend
-/// (`docs/adr/0243-the-canvas-reads-its-items-by-index-from-a-buffer-or-a-texture.md`). The items'
-/// bytes, the draws and the CPU's work are the same with both: only the binding and the write
-/// differ.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ItemStore {
-    /// A storage buffer, which both stages of a pipeline read: on Vulkan, Direct3D 12 and Metal,
-    /// and on GL where its vertex stage reads one.
-    Buffer,
-    /// A texture of `Rgba32Uint`, 2048 texels wide, a word of four 32-bit values a texel, floats
-    /// as their bits: where a device cannot read a storage buffer in both stages, as WebGL2 and
-    /// OpenGL ES 3.0, or one of OpenGL ES 3.1 that counts them in the fragment stage alone.
-    Texture,
-}
-
-/// The store's GPU object, grown as canvases grow.
-enum Store {
-    /// The buffer, and its size in bytes.
-    Buffer(Option<(wgpu::Buffer, u64)>),
-    /// The texture and its view, and how many rows it may grow to: the device's largest texture.
-    Texture(Option<(wgpu::Texture, wgpu::TextureView)>, u32),
-}
 
 /// What draws canvases into targets of one format: its pipeline, made from [`SHADER`], its layouts,
 /// its store, grown as canvases grow, its sampler, an image for the items that read none, and its
@@ -81,8 +47,9 @@ pub struct CanvasRenderer {
     /// What turns a canvas into what the shader reads, with the most items that the store holds.
     pub canvases: Canvases<wgpu::TextureFormat>,
     frame: wgpu::Buffer,
-    /// The items, then the transforms that they name.
-    store: Store,
+    /// The buffer of the items, then of the transforms that they name, and its size in bytes; made
+    /// at the first canvas that draws an item.
+    store: Option<(wgpu::Buffer, u64)>,
     sampler: wgpu::Sampler,
     blank: wgpu::TextureView,
     /// Behind a lock, so that the canvas's renderer is shared between threads: a timer receives its
@@ -93,13 +60,11 @@ pub struct CanvasRenderer {
 impl CanvasRenderer {
     /// What draws canvases into targets of `format`, with `device`, its embedded shader,
     /// [`SHADER`], compiled; `queue` writes its first values. Its passes are timed where the device
-    /// has wgpu's `TIMESTAMP_QUERY`. It keeps its items in a storage buffer where the device's
-    /// limits allow one and the device accepts it in the vertex stage, a layout tried in an error
-    /// scope of its own; in a texture otherwise ([`ItemStore`]).
+    /// has wgpu's `TIMESTAMP_QUERY`.
     ///
     /// `format` is one that the canvas draws into: `Rgba8Unorm` or `Bgra8Unorm`, into which it
     /// writes colors already encoded as sRGB; their sRGB forms, which it draws into through a view
-    /// without the encoding, which the device must allow (not on OpenGL ES nor WebGL2); or
+    /// without the encoding, which the device must allow; or
     /// `Rgba16Float`, linear.
     ///
     /// # Errors
@@ -112,7 +77,7 @@ impl CanvasRenderer {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
     ) -> Result<Self, GfxError> {
-        let (frame_layout, item_store) = frame_layout(device);
+        let frame_layout = frame_layout(device);
         let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("canvas image"),
             entries: &[
@@ -139,7 +104,7 @@ impl CanvasRenderer {
             bind_group_layouts: &[Some(&frame_layout), Some(&image_layout)],
             immediate_size: 0,
         });
-        let pipeline = pipeline(device, &pipeline_layout, format, item_store, SHADER, false)?;
+        let pipeline = pipeline(device, &pipeline_layout, format, SHADER, false)?;
         let (frame, blank, timer) = within_memory(device, "canvas", || {
             let frame = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("canvas"),
@@ -190,15 +155,6 @@ impl CanvasRenderer {
             min_filter: wgpu::FilterMode::Linear,
             ..wgpu::SamplerDescriptor::default()
         });
-        let (store, most) = match item_store {
-            // The most items that a canvas draws fit a buffer of every device.
-            ItemStore::Buffer => (Store::Buffer(None), u64::MAX),
-            ItemStore::Texture => {
-                let rows = device.limits().max_texture_dimension_2d;
-                let words = u64::from(STORE_ROW) * u64::from(rows);
-                (Store::Texture(None, rows), words * WORD_SIZE)
-            }
-        };
         Ok(Self {
             frame_layout,
             image_layout,
@@ -207,9 +163,10 @@ impl CanvasRenderer {
             replacing: None,
             source: Cow::Borrowed(SHADER),
             format,
-            canvases: Canvases::new(format, encodes(format), most),
+            // The most items that a canvas draws fit a buffer of every device.
+            canvases: Canvases::new(format, encodes(format), u64::MAX),
             frame,
-            store,
+            store: None,
             sampler,
             blank: blank.create_view(&wgpu::TextureViewDescriptor::default()),
             timer: timer.map(Mutex::new),
@@ -228,26 +185,11 @@ impl CanvasRenderer {
     /// column of the error; [`GfxError::Pipeline`] if its pipeline is refused.
     #[cfg(test)]
     pub fn set_shader(&mut self, device: &wgpu::Device, source: &str) -> Result<(), GfxError> {
-        self.pipeline = pipeline(
-            device,
-            &self.pipeline_layout,
-            self.format,
-            self.item_store(),
-            source,
-            false,
-        )?;
+        self.pipeline = pipeline(device, &self.pipeline_layout, self.format, source, false)?;
         self.source = Cow::Owned(source.to_owned());
         // Made again from the new source at the next canvas that draws a window.
         self.replacing = None;
         Ok(())
-    }
-
-    /// Where it keeps a canvas's items, as its device allows.
-    pub fn item_store(&self) -> ItemStore {
-        match self.store {
-            Store::Buffer(_) => ItemStore::Buffer,
-            Store::Texture(..) => ItemStore::Texture,
-        }
     }
 
     /// Records `canvas`, drawn over what `target` holds, into `context`'s encoder, in a pass of its
@@ -351,12 +293,11 @@ impl CanvasRenderer {
                 device,
                 &self.pipeline_layout,
                 self.format,
-                self.item_store(),
                 &self.source,
                 true,
             )?);
         }
-        if !self.store.write(context, &drawn.store)? {
+        let Some(store) = write(&mut self.store, context, &drawn.store)? else {
             return Ok(CanvasStats {
                 left_out,
                 gpu_time,
@@ -374,13 +315,7 @@ impl CanvasRenderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: match &self.store {
-                        Store::Buffer(Some((buffer, _))) => buffer.as_entire_binding(),
-                        Store::Texture(Some((_, view)), _) => {
-                            wgpu::BindingResource::TextureView(view)
-                        }
-                        _ => unreachable!("written above"),
-                    },
+                    resource: store.as_entire_binding(),
                 },
             ],
         });
@@ -455,215 +390,56 @@ impl CanvasRenderer {
     }
 }
 
-impl Store {
-    /// Writes `bytes`, the items and the transforms, into the store, grown to hold them; `false`
-    /// on a lost device, where a store made after the loss is invalid, and nothing is to be drawn.
-    ///
-    /// A store made anew is filled through a buffer's mapping, which a buffer made on a lost
-    /// device refuses without a word, where the queue would refuse to write it with an error that
-    /// no loss excuses; a texture is then copied from that buffer in the encoder. The queue writes
-    /// a store made before.
-    fn write(&mut self, context: &mut DrawContext<'_>, bytes: &[u8]) -> Result<bool, GfxError> {
-        let device = context.device;
-        let length = bytes.len() as u64;
-        match self {
-            Store::Buffer(buffer) => {
-                let size = length.next_power_of_two().max(SMALLEST_BUFFER);
-                if buffer.as_ref().is_none_or(|&(_, held)| held < size) {
-                    let grown = within_memory(device, "canvas items", || {
-                        device.create_buffer(&wgpu::BufferDescriptor {
-                            label: Some("canvas items"),
-                            size,
-                            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                            mapped_at_creation: true,
-                        })
-                    })?;
-                    let Ok(mut mapped) = grown.get_mapped_range_mut(..) else {
-                        return Ok(false);
-                    };
-                    mapped.slice(..bytes.len()).copy_from_slice(bytes);
-                    drop(mapped);
-                    grown.unmap();
-                    *buffer = Some((grown, size));
-                } else {
-                    let (held, _) = buffer.as_ref().expect("checked above");
-                    context.queue.write_buffer(held, 0, bytes);
-                }
-                Ok(true)
-            }
-            Store::Texture(texture, max_rows) => {
-                let used = rows(bytes.len()).map(|part| part.y + part.height).max();
-                let height = used.unwrap_or(1).next_power_of_two().min(*max_rows);
-                if let Some((held, _)) = texture.as_ref()
-                    && held.height() >= height
-                {
-                    for part in rows(bytes.len()) {
-                        context.queue.write_texture(
-                            part.texel_copy(held),
-                            &bytes[part.bytes.clone()],
-                            part.layout(0),
-                            part.extent(),
-                        );
-                    }
-                    return Ok(true);
-                }
-                let (grown, staging) = within_memory(device, "canvas items", || {
-                    let grown = device.create_texture(&wgpu::TextureDescriptor {
-                        label: Some("canvas items"),
-                        size: wgpu::Extent3d {
-                            width: STORE_ROW,
-                            height,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba32Uint,
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                        view_formats: &[],
-                    });
-                    let staging = device.create_buffer(&wgpu::BufferDescriptor {
-                        label: Some("canvas items staging"),
-                        size: length,
-                        usage: wgpu::BufferUsages::COPY_SRC,
-                        mapped_at_creation: true,
-                    });
-                    (grown, staging)
-                })?;
-                // A texture made anew is filled through a buffer's mapping, as a buffer is, which a
-                // device lost refuses without a word, then copied in the encoder.
-                let Ok(mut mapped) = staging.get_mapped_range_mut(..) else {
-                    return Ok(false);
-                };
-                mapped.copy_from_slice(bytes);
-                drop(mapped);
-                staging.unmap();
-                for part in rows(bytes.len()) {
-                    context.encoder.copy_buffer_to_texture(
-                        wgpu::TexelCopyBufferInfo {
-                            buffer: &staging,
-                            layout: part.layout(part.bytes.start as u64),
-                        },
-                        part.texel_copy(&grown),
-                        part.extent(),
-                    );
-                }
-                let view = grown.create_view(&wgpu::TextureViewDescriptor::default());
-                *texture = Some((grown, view));
-                Ok(true)
-            }
-        }
+/// Writes `bytes`, the items and the transforms, into `store`, grown to hold them, and gives its
+/// buffer; `None` on a lost device, where a buffer made after the loss is invalid, and nothing is
+/// to be drawn.
+///
+/// A buffer made anew is filled through its mapping, which one made on a lost device refuses without
+/// a word, where the queue would refuse to write it with an error that no loss excuses. The queue
+/// writes a buffer made before.
+fn write<'s>(
+    store: &'s mut Option<(wgpu::Buffer, u64)>,
+    context: &DrawContext<'_>,
+    bytes: &[u8],
+) -> Result<Option<&'s wgpu::Buffer>, GfxError> {
+    let size = (bytes.len() as u64)
+        .next_power_of_two()
+        .max(SMALLEST_BUFFER);
+    if let Some((held, _)) = store.as_ref().filter(|&&(_, held)| held >= size) {
+        context.queue.write_buffer(held, 0, bytes);
+    } else {
+        let grown = within_memory(context.device, "canvas items", || {
+            context.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("canvas items"),
+                size,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: true,
+            })
+        })?;
+        let Ok(mut mapped) = grown.get_mapped_range_mut(..) else {
+            return Ok(None);
+        };
+        mapped.slice(..bytes.len()).copy_from_slice(bytes);
+        drop(mapped);
+        grown.unmap();
+        *store = Some((grown, size));
     }
+    Ok(store.as_ref().map(|(buffer, _)| buffer))
 }
 
-/// A part of the store's texture that one copy writes: rows of `STORE_ROW` texels, or the start
-/// of one row.
-struct Rows {
-    /// The part's bytes in the store's.
-    bytes: std::ops::Range<usize>,
-    /// Its first row.
-    y: u32,
-    /// Its width and height, in texels.
-    width: u32,
-    height: u32,
-}
-
-/// The parts of the store's texture that `length` bytes fill: their full rows in one copy, then
-/// the last row's start in another, so that no padding is written. Each row of 32 KiB keeps the
-/// alignment that a copy from a buffer asks.
-fn rows(length: usize) -> impl Iterator<Item = Rows> {
-    let row = STORE_ROW as usize * WORD_SIZE as usize;
-    let full = length / row;
-    let rest = (length % row) / WORD_SIZE as usize;
-    [
-        Rows {
-            bytes: 0..full * row,
-            y: 0,
-            width: STORE_ROW,
-            height: full as u32,
-        },
-        Rows {
-            bytes: full * row..length,
-            y: full as u32,
-            width: rest as u32,
-            height: 1,
-        },
-    ]
-    .into_iter()
-    .filter(|part| !part.bytes.is_empty())
-}
-
-impl Rows {
-    fn texel_copy<'t>(&self, texture: &'t wgpu::Texture) -> wgpu::TexelCopyTextureInfo<'t> {
-        wgpu::TexelCopyTextureInfo {
-            texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d {
-                x: 0,
-                y: self.y,
-                z: 0,
-            },
-            aspect: wgpu::TextureAspect::All,
-        }
-    }
-
-    /// The layout of its bytes, from `offset`: a row's length given for several rows alone, whose
-    /// 32 KiB keep the alignment that a copy from a buffer asks; a single row needs none.
-    fn layout(&self, offset: u64) -> wgpu::TexelCopyBufferLayout {
-        wgpu::TexelCopyBufferLayout {
-            offset,
-            bytes_per_row: (self.height > 1).then_some(STORE_ROW * WORD_SIZE as u32),
-            rows_per_image: None,
-        }
-    }
-
-    fn extent(&self) -> wgpu::Extent3d {
-        wgpu::Extent3d {
-            width: self.width,
-            height: self.height,
-            depth_or_array_layers: 1,
-        }
-    }
-}
-
-/// The layout of the frame's values and of the store, and the store it reads: a storage buffer
-/// where the device's limits allow one and the device accepts it in the vertex stage, which a
-/// device of OpenGL ES may refuse, its limits counting the fragment stage's alone; a texture
-/// otherwise. The device has no downlevel flags to ask: the buffer's layout is tried in a scope of
-/// its own, and refused, a texture's is made instead.
-fn frame_layout(device: &wgpu::Device) -> (wgpu::BindGroupLayout, ItemStore) {
-    let layout = |store: wgpu::BindGroupLayoutEntry| {
-        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("canvas"),
-            entries: &[
-                buffer_entry(0, wgpu::BufferBindingType::Uniform, FRAME_SIZE),
-                store,
-            ],
-        })
-    };
-    if device.limits().max_storage_buffers_per_shader_stage >= 1 {
-        let (buffer, refused) = within_checks(device, || {
-            layout(buffer_entry(
+/// The layout of the frame's values and of the store, which both stages read.
+fn frame_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("canvas"),
+        entries: &[
+            buffer_entry(0, wgpu::BufferBindingType::Uniform, FRAME_SIZE),
+            buffer_entry(
                 1,
                 wgpu::BufferBindingType::Storage { read_only: true },
                 WORD_SIZE,
-            ))
-        });
-        if refused.is_none() {
-            return (buffer, ItemStore::Buffer);
-        }
-    }
-    let texture = layout(wgpu::BindGroupLayoutEntry {
-        binding: 1,
-        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Uint,
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    });
-    (texture, ItemStore::Texture)
+            ),
+        ],
+    })
 }
 
 /// A uniform or storage buffer of `size` bytes at least, at `binding`, which both stages read.
@@ -684,7 +460,7 @@ fn buffer_entry(
     }
 }
 
-/// A pipeline of the canvas, from the WGSL `source` and the reader of `store` appended to it, for
+/// A pipeline of the canvas, from the WGSL `source` and the reader of the store appended to it, for
 /// targets of `format`, which it draws into without their sRGB encoding if they have one: its items
 /// lie over the target, or replace what it holds where `replacing`; the shader and the pipeline
 /// checked in scopes of their own.
@@ -692,18 +468,13 @@ fn pipeline(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
-    store: ItemStore,
     source: &str,
     replacing: bool,
 ) -> Result<wgpu::RenderPipeline, GfxError> {
-    let reader = match store {
-        ItemStore::Buffer => READ_BUFFER,
-        ItemStore::Texture => READ_TEXTURE,
-    };
     let (module, error) = within_checks(device, || {
         device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(SHADER_LABEL),
-            source: wgpu::ShaderSource::Wgsl(format!("{source}\n{reader}").into()),
+            source: wgpu::ShaderSource::Wgsl(format!("{source}\n{READ_BUFFER}").into()),
         })
     });
     if let Some(error) = error {
@@ -939,36 +710,4 @@ fn encodes(format: wgpu::TextureFormat) -> bool {
             format,
             wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
         )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The parts of the store's texture that `items` and the transforms fill: (first word, first
-    /// row, width, height) of each.
-    fn parts(items: usize) -> Vec<(usize, u32, u32, u32)> {
-        rows((items * 9 + 2) * WORD_SIZE as usize)
-            .map(|part| {
-                (
-                    part.bytes.start / WORD_SIZE as usize,
-                    part.y,
-                    part.width,
-                    part.height,
-                )
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_store_s_bytes_fill_whole_rows_then_the_start_of_one() {
-        // 9 words an item and 2 of transforms: 227 items within a row's 2048 words.
-        assert_eq!(parts(0), [(0, 0, 2, 1)]);
-        assert_eq!(parts(227), [(0, 0, 2045, 1)]);
-        // A row whole, then the start of the next.
-        assert_eq!(parts(300), [(0, 0, 2048, 1), (2048, 1, 654, 1)]);
-        // Rows whole and nothing more: 910 items and the transforms are 8192 words.
-        assert_eq!(parts(910), [(0, 0, 2048, 4)]);
-        assert_eq!(parts(911), [(0, 0, 2048, 4), (8192, 4, 9, 1)]);
-    }
 }

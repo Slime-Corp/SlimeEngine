@@ -40,6 +40,10 @@ pub(crate) struct Device {
     /// Names objects and groups of commands, where the loader can.
     pub(super) names: Option<ext::debug_utils::Device>,
     pub(super) queue: vk::Queue,
+    pub(super) queue_family: u32,
+    /// The card, which uwui's renderer asks what it can do.
+    #[cfg(feature = "uwui")]
+    pub(super) adapter: vk::PhysicalDevice,
     /// What makes and shows the images of windows, on a device opened for one.
     swapchains: Option<khr::swapchain::Device>,
     /// The images that windows lend now, one for each window at most.
@@ -215,13 +219,16 @@ impl Device {
             faults: tells_faults.then(|| FaultReport::new(&instance.raw, &raw)),
             raw,
             queue,
+            queue_family: adapter.queue_family,
+            #[cfg(feature = "uwui")]
+            adapter: adapter.raw,
             fence,
             submissions: Submissions::new(Sizes::default()),
             memory: Mutex::new(Memory::new(limits)),
             memory_types: MemoryTypes::new(&types, opening.memory_budget),
             largest_buffer: adapter.limits.max_buffer_size,
             chunks: Mutex::default(),
-            recorders: Mutex::new(Recorders::new(adapter.queue_family)),
+            recorders: Mutex::default(),
             descriptors: Mutex::default(),
             samplers: Mutex::default(),
             clock: adapter.clock,
@@ -537,6 +544,8 @@ impl Device {
                 // SAFETY: as above.
                 unsafe { self.raw.destroy_query_pool(queries, None) };
             }
+            #[cfg(feature = "uwui")]
+            Object::Interface(renderer) => renderer.destroy(),
         }
     }
 }

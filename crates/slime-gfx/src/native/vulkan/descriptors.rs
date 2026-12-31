@@ -8,6 +8,7 @@ use super::device::{Device, lock};
 use super::{Buffer, Held, Image, KEPT_BY_THE_DRIVER, Object, Sampler, Target, Texture};
 use crate::bind_group::{BindGroupLayoutEntry, BindingType, ShaderStages};
 use crate::native::Failure;
+use crate::native::states::Access;
 
 /// The groups of a pool.
 const GROUPS: u32 = 64;
@@ -179,7 +180,7 @@ impl Device {
             Info::Image([vk::DescriptorImageInfo {
                 sampler: vk::Sampler::null(),
                 image_view: image.view,
-                image_layout: vk::ImageLayout::READ_ONLY_OPTIMAL,
+                image_layout: image.layout(Access::Read),
             }])
         };
         let infos: Vec<_> = (resources.iter())

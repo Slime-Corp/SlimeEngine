@@ -175,8 +175,9 @@ fn modules_without_a_level_of_their_own_record_info() {
 fn records_of_the_log_crate_reach_the_log() {
     if is_child() {
         slime_app::init_diagnostics();
-        // wgpu logs at `debug` which graphics APIs it could start, whether a GPU opens or not.
-        let _ = slime_gfx::Gpu::new();
+        // wgpu logs at `debug` which graphics APIs it could start, whether a GPU opens or not; the
+        // engine's own backend has no such records.
+        let _ = slime_gfx::Gpu::new_by(slime_gfx::GpuBackend::Wgpu);
         return;
     }
 

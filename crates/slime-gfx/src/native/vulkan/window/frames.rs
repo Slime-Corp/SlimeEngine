@@ -13,7 +13,7 @@ use ash::vk;
 
 use super::super::commands::Commands;
 use super::super::device::{Device, lock};
-use super::super::pipeline::format;
+use super::super::pipeline::{format, seen_as};
 use super::super::{Image, Target};
 use super::{Look, Surface};
 use crate::native::submissions::{Alone, Lost, Number};
@@ -72,9 +72,7 @@ impl Chain {
         before: Option<&Self>,
     ) -> Result<Self, vk::Result> {
         let swapchains = device.swapchains();
-        // Seen without their encoding too: uwui's canvas blends so.
-        let seen = [Some(look.format), look.format.without_srgb()];
-        let seen: Vec<_> = seen.into_iter().flatten().map(format).collect();
+        let seen = seen_as(look.format);
         let mut seen = vk::ImageFormatListCreateInfo::default().view_formats(&seen);
         let info = vk::SwapchainCreateInfoKHR::default()
             .flags(vk::SwapchainCreateFlagsKHR::MUTABLE_FORMAT)

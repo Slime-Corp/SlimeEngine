@@ -6,8 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# read_texture.wgsl is no shader: a part that slime-app puts in uwui's.
-mapfile -t shaders < <(git ls-files --cached --others --exclude-standard '*.wgsl' | grep -v '/read_texture\.wgsl$')
+mapfile -t shaders < <(git ls-files --cached --others --exclude-standard '*.wgsl')
 cargo run --locked -q -p slime-shader-compiler -- "$@" "${shaders[@]}"
 
 # A package whose source is gone.

@@ -6,7 +6,7 @@ use ash::vk;
 
 use super::device::{DEPTH_FORMAT, Device};
 use super::memory::{Block, Purpose, Wanted};
-use super::pipeline::format;
+use super::pipeline::{format, seen_as};
 use super::{Held, Image, Object, Target, Texture, samples};
 use crate::native::Failure;
 use crate::native::memory::{Allocation, Kind};
@@ -168,12 +168,19 @@ impl Device {
     ) -> Result<(Image, Held), Failure> {
         let format = shape.color.map_or(DEPTH_FORMAT, format);
         let cube = shape.layers == FACES;
-        let info = vk::ImageCreateInfo::default()
-            .flags(if cube {
-                vk::ImageCreateFlags::CUBE_COMPATIBLE
-            } else {
-                vk::ImageCreateFlags::empty()
-            })
+        // An image of several samples is resolved into another, which uwui draws over.
+        let drawn = kind == Kind::Target && !shape.multisampled;
+        let seen = shape.color.filter(|_| drawn).map_or(Vec::new(), seen_as);
+        let mut formats = vk::ImageFormatListCreateInfo::default().view_formats(&seen);
+        let mut flags = vk::ImageCreateFlags::empty();
+        if cube {
+            flags |= vk::ImageCreateFlags::CUBE_COMPATIBLE;
+        }
+        if seen.len() > 1 {
+            flags |= vk::ImageCreateFlags::MUTABLE_FORMAT;
+        }
+        let mut info = vk::ImageCreateInfo::default()
+            .flags(flags)
             .image_type(vk::ImageType::TYPE_2D)
             .format(format)
             .extent(vk::Extent3D {
@@ -186,6 +193,10 @@ impl Device {
             .samples(samples(shape.multisampled))
             .tiling(vk::ImageTiling::OPTIMAL)
             .usage(used | vk::ImageUsageFlags::SAMPLED);
+        if seen.len() > 1 {
+            // Told, they let the driver keep the colors compressed.
+            info = info.push_next(&mut formats);
+        }
         // SAFETY: the caller checked the size and the levels against the device's limits, and every device
         // can use the engine's formats so, those of several samples too, or was refused as it opened; those of blocks, where
         // `samples_blocks` says so, which the caller checked too.

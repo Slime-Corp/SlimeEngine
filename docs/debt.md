@@ -717,18 +717,15 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **A few pixels of uwui's drawing come out otherwise on an integrated GPU now and then.**
   On a Ryzen 7 7800X3D's under RADV, in about one image in thirty of hundreds of small shapes, in the engine's drawing through wgpu as in uwui's own, and never on an RX 9070 XT nor on lavapipe: the tests that compare such images to the byte, `slime-app`'s `canvas_wgpu` and `drawing_wgpu`, may fail there. The cause was not looked for.
 - **`render.canvas` and `ui.draw.menu` measure what the interface adds only where the device gives timestamps** ([ADR-0245](adr/0245-the-interfaces-gpu-budget-counts-what-it-adds-to-the-frame.md)).
-  Elsewhere, as on OpenGL ES, they give nothing but its passes' count, where ADR-0245 takes the difference on the wall time of a loop that the GPU bounds.
+  Elsewhere, they give nothing but its passes' count, where ADR-0245 takes the difference on the wall time of a loop that the GPU bounds.
   Their frames with and without the interface alternate in blocks of three, the times of a block's second frame kept, rather than frame by frame as ADR-0245 writes: a frame's times come back at the next frame, so that a block reports a frame of its own kind.
+- **The video memory that uwui takes on the engine's own Vulkan is outside the engine's budget.**
+  uwui's renderer allocates by itself on the device that it is lent: `SLIME_GPU_MEMORY_BUDGET` refuses it nothing, and `Gpu`'s count leaves it out. It is small, 16 MiB of glyphs at most for each painter and what a frame's items take.
+  A program that fills the budget to the brim would meet the driver's refusal instead, which the painter answers as any lack of memory. uwui takes no allocator of its host's yet: a need to put to it.
 - **The engine draws uwui through wgpu, whose error scopes it reads at once** ([ADR-0244](adr/0244-the-engine-lends-its-device-through-a-guarded-door.md)).
-  On every backend of wgpu's own, Vulkan, Direct3D 12, Metal, GL and WebGL2, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
+  On every backend that the engine builds, Vulkan, Direct3D 12 and Metal, wgpu answers a scope before the call returns; through a browser's WebGPU it answers later, and `slime-app`'s bridge (`crates/slime-app/src/drawing.rs`) panics there: the engine runs in no browser.
   uwui itself, which calls the browser's WebGPU by `uwui_render::webgpu`, has no such fault: it gives the refusal at a later draw.
   Ends with that bridge's half, when the engine leaves wgpu ([ADR-0400](adr/0400-the-gpu-reached-directly-uwui-then-the-engine-leave-wgpu.md)).
-- **The canvas's choice of a texture on a device that refuses storage buffers to the vertex stage is not tested** ([ADR-0247](adr/0247-the-canvas-tested-on-opengl-es-through-uwui-renders-feature.md)).
-  Such a device, of OpenGL ES 3.1, counts storage buffers in the fragment stage alone; the canvas tries a layout with one in both stages in an error scope, and takes a texture when it is refused.
-  No device of CI or of the owner's machine refuses it: Vulkan, Direct3D 12 and Mesa's desktop GL accept it, and OpenGL ES 3.0 counts none.
-  Nor do GL's own storage buffers run, which desktop GL and OpenGL ES 3.1 give: the tests on GL take WebGL2's limits.
-  wgpu's GL backend on Windows is type-checked by clippy, neither built nor run; on a GPU's GL driver, it ran in M6d.4a's prototype alone.
-  Ends with the path of WebGL2 and OpenGL ES, removed before uwui's Stage 2 ([ADR-0353](adr/0353-uwuis-1-0-for-the-owners-projects-linux-windows-and-android-phones-what-waits-what-is-withdrawn.md)).
 - **No cooked image reaches an interface yet** ([ADR-0139](adr/0139-text-drawn-and-the-display-list.md)).
   uwui's images are textures that the program gives; those cooked, which the asset cache holds, come with their first user, M6c.7's asset browser.
 - **The editor's window reads the system's list of fonts as it starts** (`Fonts::with_system_fonts`, [ADR-0133](adr/0133-font-files-under-the-open-font-license.md)).
@@ -738,13 +735,14 @@ names again first, since one of them may have settled it. Once answered, it goes
   Followed as uwui [draws text on phones](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#stage-5-pluto-on-android-phones), whose fonts are found another way, then by the editor's port onto its host.
 - **CI's jobs and their limit of 20 minutes** ([ADR-0123](adr/0123-the-linux-checks-in-two-jobs.md), [ADR-0144](adr/0144-the-cooked-zones-key-in-ci.md), [ADR-0155](adr/0155-the-editors-design.md), [ADR-0175](adr/0175-the-quality-bar.md), [ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
   Each job of CI must end within 20 minutes, and every milestone adds to the checks.
-  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, five since uwui's own left, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
+  Since ADR-0228, Linux jobs run `scripts/check.sh`'s parts side by side, eight since N9, and the Windows tests run in three jobs beside `windows-release`; each builds the workspace from nothing, which no cache keeps.
   `check (headless)` has the least room: the runners' speed varies by about 40 % from one day to the next, the same code included, which would take it near its limit on the slowest day seen ([ADR-0228](adr/0228-ci-split-again-each-job-within-20-minutes.md)).
-  The cooked zone is cached, keyed on the packages that the cooker is built from: a change of the cooker's sources or packages cooks it again, which adds about 3 minutes to `check (game)`, `windows (game)` and `windows-release`.
+  The cooked zone is cached, keyed on the packages that the cooker is built from: a change of the cooker's sources or packages cooks it again, which adds about 3 minutes to `check (game)`, `check (game-vulkan)`, `windows (game)` and `windows-release`.
   `check (game)` also runs the benchmarks' counters, about 2 minutes ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)).
   `compositors (yuna)` passed it twice on 2026-12-24, by less than a minute, on a slow runner or with the zone to cook again ([`measurements.md`](measurements.md#m6d9a3a2d-the-author-kept)).
   The series' jobs, `mutter`'s apart, passed it in three runs of the ten read on 2026-12-25, by up to 3 minutes, on `main` and on two branches; the same steps take 13 minutes on a quicker runner ([`measurements.md`](measurements.md#m6d7d2b-macoss-sizes-and-several-windows)).
   On 2026-12-28 `check (headless)` passed it in four runs of ten, by up to 1.6 minutes, `check (windowed)` once, by 2.7, and `compositors (x11)` in both runs read, by up to 1.8, uwui's own checks still in them ([`measurements.md`](measurements.md#m6d11a-what-the-move-of-uwui-needs-ci-and-the-engines-build)). Without them, the first run of that day had `compositors (sway)` over it by 1.1 minutes and `compositors (mutter)` by 0.2, `check (headless)` within it by 0.6; `main`'s, after the merge, `compositors (sway)` by 1.2 ([`measurements.md`](measurements.md#m6d11b-the-engine-on-uwuis-repository)).
+  On 2026-12-31, `check (headless)` passes it on `main` and on N9's pull request, by 1 to 3 minutes, since `slime-physics`' tests take some three and a half there, and `windows (tests)`, by 3 to 5 ([`measurements.md`](measurements.md#n9-cis-jobs-with-uwui-on-the-engines-own-vulkan)).
   Each milestone records its jobs' times in [`measurements.md`](measurements.md); a job that nears its limit again brings back the choice of ADR-0228: split again, or a cache of the compiled dependencies, rejected there.
   Run over the workspace, `--ignored` would also run the measurements that other crates ignore, meant for release builds.
   How the jobs grew and were split: [`history.md`](https://github.com/Slime-Corp/SlimeEngine/blob/21a3c678541b01d74cd614354d939970b984b0a2/docs/history.md#ci-and-its-limit-of-20-minutes).

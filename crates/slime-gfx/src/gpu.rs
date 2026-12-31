@@ -65,10 +65,6 @@ pub(crate) struct Wgpu {
     pub(crate) queue: Queue,
     /// The instance that opened the device, which opens the device that replaces it.
     pub(crate) instance: wgpu::Instance,
-    /// What the adapter can do below WebGPU's full feature set, which the door lends
-    /// ([`Gpu::with_wgpu`]).
-    #[cfg(feature = "wgpu")]
-    pub(crate) downlevel: wgpu::DownlevelCapabilities,
 }
 
 /// The identity of a GPU device, which no other device that the process opens has, and which each
@@ -227,8 +223,8 @@ impl Gpu {
     /// the device does not even open ([`GfxError::RequestDevice`]).
     ///
     /// The `SLIME_GPU_BACKEND` environment variable, at `own`, draws by the engine's own Vulkan in wgpu's
-    /// place, to try it before it replaces wgpu; on Linux only, and without uwui, which panics. It takes a GPU with Vulkan 1.3, `VK_EXT_robustness2` and
-    /// the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
+    /// place, to try it before it replaces wgpu; on Linux only. It takes a GPU with Vulkan 1.3,
+    /// `VK_EXT_robustness2` and the filtering of 32-bit depths, or returns [`GfxError::Lacks`]. Its memory budget is a share of all
     /// the memory of each kind that the GPU has, of which it counts what this device alone takes, on
     /// every driver. With `SLIME_GPU_FAULT_REPORT` at `1`, the reason of a loss that the driver finds says
     /// what the GPU was doing, where the driver tells it (`VK_EXT_device_fault`).
@@ -458,8 +454,6 @@ impl Gpu {
                 device,
                 queue: Queue::new(queue),
                 instance: instance.clone(),
-                #[cfg(feature = "wgpu")]
-                downlevel: adapter.get_downlevel_capabilities(),
             }),
             adapter_name: info.name,
             software,
