@@ -21,17 +21,28 @@ const YARD: &str = "layout = 2\n\n[assets]\n\
                     [parts.north]\nscene = \"north\"\n\n[entities.well.components]\nName = \"well\"\n";
 const NORTH: &str = "layout = 2\n\n[entities.gate.components]\nName = \"gate\"\n";
 
-/// The files of the level, beside a file that is not the level's.
+/// A level of one file, as the journals of versions 1 and 2 are of, whose mark of a writing says no
+/// text: as the editor writes it, or the level is taken as changed since.
+const ALONE: &str = "layout = 2\n\n[entities.well]\ncomponents = { Name = \"well\" }\n";
+
+/// The files of a level, its own first: the ID of each, its path and its text.
+type Files = &'static [(u128, &'static str, &'static str)];
+
+const OF_TWO: Files = &[(1, "yard.scene", YARD), (2, "parts/north.scene", NORTH)];
+const OF_ONE: Files = &[(1, "yard.scene", ALONE)];
+
+/// A level's files, beside a file that is not the level's.
 struct Yard {
+    files: Files,
     folder: Folder,
 }
 
 impl Yard {
-    fn new() -> Self {
+    fn new(files: Files) -> Self {
         let folder = Folder::new();
         fs::create_dir_all(folder.0.join("yard/parts")).expect("a directory of the test's own");
-        let yard = Self { folder };
-        for (id, file, text) in [(1, "yard.scene", YARD), (2, "parts/north.scene", NORTH)] {
+        let yard = Self { files, folder };
+        for &(id, file, text) in files {
             fs::write(yard.at(file), text).expect("written");
             let metadata = slime_cook::metadata::write(AssetId::from_u128(id));
             fs::write(yard.at(&format!("{file}.meta")), metadata).expect("written");
@@ -67,39 +78,43 @@ impl Yard {
         assert_eq!(other.expect("read"), "another's");
     }
 
-    /// Whether the level's files hold what they did; one may be gone.
+    /// Whether the level's files hold what they did.
     fn untouched(&self) -> bool {
-        [("yard.scene", YARD), ("parts/north.scene", NORTH)]
-            .iter()
-            .all(|(file, text)| fs::read_to_string(self.at(file)).is_ok_and(|now| now == *text))
+        let held = |file| fs::read_to_string(self.at(file));
+        let mut files = self.files.iter();
+        files.all(|&(_, file, text)| held(file).is_ok_and(|now| now == text))
     }
 
     /// Whether the level's directory holds what it was made with, and nothing more.
     fn as_made(&self) -> bool {
-        let metadata = [(1, "yard.scene.meta"), (2, "parts/north.scene.meta")];
         let held = |directory: PathBuf| fs::read_dir(directory).expect("listed").count();
-        // The folder of the parts is the third, beside the level and its metadata file.
-        (held(self.at("")), held(self.at("parts"))) == (3, 2)
+        // Each file has its metadata file, and the folder of the parts is there, empty or not.
+        held(self.at("")) + held(self.at("parts")) == 2 * self.files.len() + 1
             && self.untouched()
-            && metadata.iter().all(|&(id, file)| {
+            && self.files.iter().all(|&(id, file, _)| {
                 let made = slime_cook::metadata::write(AssetId::from_u128(id));
-                fs::read_to_string(self.at(file)).is_ok_and(|now| now == made)
+                let now = fs::read_to_string(self.at(&format!("{file}.meta")));
+                now.is_ok_and(|now| now == made)
             })
     }
 }
 
 thread_local! {
-    /// The yard of the reads that changed nothing in it: making one takes longer than a read.
-    static KEPT: RefCell<Option<Yard>> = const { RefCell::new(None) };
+    /// The yards of the reads that changed nothing in them: making one takes longer than a read.
+    static KEPT: RefCell<Vec<Yard>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Gives `read` a yard as [`Yard::new`] makes it, whose level it may change.
-fn in_a_yard(read: impl FnOnce(&Yard) -> bool) -> bool {
-    let yard = KEPT.take().unwrap_or_else(Yard::new);
+/// Gives `read` a yard of `files` as [`Yard::new`] makes it, whose level it may change.
+fn in_a_yard(files: Files, read: impl FnOnce(&Yard) -> bool) -> bool {
+    let kept = KEPT.with_borrow_mut(|kept| {
+        let at = kept.iter().position(|yard| yard.files == files)?;
+        Some(kept.swap_remove(at))
+    });
+    let yard = kept.unwrap_or_else(|| Yard::new(files));
     let accepted = read(&yard);
     yard.left_the_rest();
     if yard.as_made() {
-        KEPT.set(Some(yard));
+        KEPT.with_borrow_mut(|kept| kept.push(yard));
     }
     accepted
 }
@@ -107,7 +122,7 @@ fn in_a_yard(read: impl FnOnce(&Yard) -> bool) -> bool {
 /// The journal of steps of every kind, undone, done again, and written; then ones of the versions
 /// before, of a level of one file.
 pub fn journals() -> Vec<Vec<u8>> {
-    let yard = Yard::new();
+    let yard = Yard::new(OF_TWO);
     let (mut world, mut editor) = yard.open();
     let person = Signature::person;
     for command in [
@@ -129,12 +144,31 @@ pub fn journals() -> Vec<Vec<u8>> {
     assert!(editor.redo(&mut world, person()).expect("done again"));
     editor.select(vec!["yard/well".parse().expect("an identity")]);
     assert!(editor.undo(&mut world, person()).expect("undone"));
-    vec![fs::read(yard.at("journal")).expect("the journal")]
+    let now = fs::read(yard.at("journal")).expect("the journal");
+    // Of a level's file that is no longer there, which a journal may be of.
+    let level =
+        format!("# level\nkey = \"yard\"\nfile = \"/nowhere/yard.scene\"\ntext = {ALONE:?}\n");
+    let command = "# command\nSetProperty = { entity = \"yard/well\", component = \"Name\", path = \"0\", value = \"a\" }\n";
+    let first = format!("{level}# written\n# do\nlabel = \"A step\"\n{command}# undo\n# redo\n");
+    let second = format!(
+        "# journal 2\n{level}# do\nlabel = \"A step\"\nat = 1798761600000\nsession = 3\n\
+         agent = \"an-agent\"\nauthor = \"agent\"\n{command}\
+         # undo\nat = 1798761601000\nauthor = \"person\"\n\
+         # select\nselection = [\"yard/well\"]\n"
+    );
+    vec![now, first.into_bytes(), second.into_bytes()]
 }
 
 /// A journal, played again on the level that it is of, then the texts that saving it would write.
 pub fn journal(bytes: &[u8]) -> bool {
-    in_a_yard(|yard| {
+    // Its first line names its version, unless it is of the first.
+    let now = format!("# journal {}\n", Editor::JOURNAL_VERSION);
+    let files = if bytes.starts_with(now.as_bytes()) {
+        OF_TWO
+    } else {
+        OF_ONE
+    };
+    in_a_yard(files, |yard| {
         let mut world = World::new();
         let (scenes, level) = (SceneLibrary::new(), yard.at("yard.scene"));
         let text = String::from_utf8_lossy(bytes);
@@ -164,7 +198,7 @@ pub fn save_records() -> Vec<Vec<u8>> {
 
 /// The record of a save, which is ended, or given up where it cannot be.
 pub fn save_record(bytes: &[u8]) -> bool {
-    in_a_yard(|yard| {
+    in_a_yard(OF_TWO, |yard| {
         let level = yard.at("yard.scene");
         let record = slime_cook::scan::saving_path(&level);
         fs::write(&record, bytes).expect("written");

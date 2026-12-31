@@ -6,6 +6,7 @@
 //! `#[path]`.
 
 use std::fs;
+use std::io::Write as _;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -32,8 +33,9 @@ pub fn try_reader(target: &str, files: &[Vec<u8>], read: impl Fn(&[u8]) -> bool)
     // A reader that nothing broke has no directory.
     for input in fs::read_dir(kept).into_iter().flatten() {
         let input = input.expect("the inputs kept are listed").path();
-        // Named first, as an input that exhausts the stack or the memory ends the test at once.
-        println!("{target}: {}", input.display());
+        // Named first, as an input that exhausts the stack or the memory ends the test at once; not by
+        // `println!`, whose text the test's harness would hold back, and lose then.
+        let _ = writeln!(std::io::stderr(), "{target}: {}", input.display());
         let bytes = fs::read(&input).expect("an input kept is read");
         read(&bytes);
     }

@@ -8,9 +8,10 @@ use slime_assets::{
     MaterialTexture, TextureEncoding, TextureFilter, TextureSampler, TextureWrap,
 };
 
-/// Whether `read` accepts `bytes`. What it reads, `write` writes and `read` reads again, to the same
-/// bytes: nothing that the reader let through is lost or refused later.
-fn read_back<T, E: std::fmt::Display>(
+/// Whether `read` accepts `bytes`. What it reads, `write` writes and `read` reads again, the same:
+/// nothing that the reader let through is lost or refused later. They are compared as texts, in which
+/// a number that is not one is equal to itself.
+fn read_back<T: std::fmt::Debug, E: std::fmt::Display>(
     bytes: &[u8],
     read: impl Fn(&[u8]) -> Result<T, E>,
     write: impl Fn(&T) -> Vec<u8>,
@@ -18,9 +19,9 @@ fn read_back<T, E: std::fmt::Display>(
     let Ok(value) = read(bytes) else {
         return false;
     };
-    let written = write(&value);
-    let again = read(&written).unwrap_or_else(|error| panic!("refused once written: {error}"));
-    assert!(write(&again) == written, "written again, it is another");
+    let again =
+        read(&write(&value)).unwrap_or_else(|error| panic!("refused once written: {error}"));
+    assert_eq!(format!("{again:?}"), format!("{value:?}"), "once written");
     true
 }
 

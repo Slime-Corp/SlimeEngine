@@ -69,13 +69,14 @@ fn lamp() -> Lamp {
     }
 }
 
-/// A lamp as the engine writes it, which the comments of a text are put back into.
+/// A lamp as the engine writes it, under a comment.
 fn lamp_text() -> String {
-    write(&registry(), LAMP, &lamp().to_value()).expect("written")
+    let text = write(&registry(), LAMP, &lamp().to_value()).expect("written");
+    format!("# A lamp.\n{text}")
 }
 
 pub fn documents() -> Vec<Vec<u8>> {
-    vec![format!("# A lamp.\n{}", lamp_text()).into_bytes()]
+    vec![lamp_text().into_bytes()]
 }
 
 /// A document as a text: a value read whole and in part, strictly and leniently, written back the
@@ -87,17 +88,17 @@ pub fn document(bytes: &[u8]) -> bool {
         if let Ok(lamp) = read(&registry, LAMP, &text, mode) {
             let written = write(&registry, LAMP, &lamp.value).expect("what was read is written");
             let again = read(&registry, LAMP, &written, Mode::Strict).expect("and read again");
-            assert_eq!(
-                write(&registry, LAMP, &again.value).expect("written again"),
-                written
-            );
+            assert_eq!(format!("{:?}", again.value), format!("{:?}", lamp.value));
         }
         if let Ok(part) = read_partial(&registry, LAMP, &text, mode) {
             let written = write_partial(&registry, LAMP, &part.value).expect("a part is written");
-            read_partial(&registry, LAMP, &written, Mode::Strict).expect("and read again");
+            let again = read_partial(&registry, LAMP, &written, Mode::Strict);
+            let again = again.expect("and read again");
+            assert_eq!(format!("{:?}", again.value), format!("{:?}", part.value));
         }
     }
-    // Its comments kept, as the editor keeps a level's, whatever the text before.
+    // Its comments kept, as the editor keeps a level's, whatever the text before,
+    // and whatever the text that they are put back into.
     let lamp = lamp_text();
     let _ = keep_comments(&text, &lamp);
     let _ = keep_comments(&lamp, &text);
