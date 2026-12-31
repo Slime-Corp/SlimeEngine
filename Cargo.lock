@@ -3075,6 +3075,7 @@ dependencies = [
  "bevy_mikktspace",
  "blake3",
  "block_compression",
+ "getrandom",
  "gltf",
  "png",
  "slime-assets",
@@ -3086,7 +3087,6 @@ dependencies = [
  "slime-tasks",
  "slime-world",
  "thiserror 2.0.24",
- "uuid",
  "uwui-kdl",
  "zune-jpeg",
 ]

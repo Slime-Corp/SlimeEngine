@@ -58,6 +58,7 @@ deny = [
     { crate = "blocking:>=1.7.0", reason = "an idle thread of its pool wakes the editor at rest; held at 1.6.2 (docs/debt.md)" },
     { crate = "glam", reason = "the engine's mathematics are slime-math's (docs/rules/engine/independence.md)" },
     { crate = "ktx2", reason = "slime-assets writes and reads KTX2 files itself (docs/rules/engine/independence.md)" },
+    { crate = "uuid", wrappers = ["accesskit", "rmcp", "zbus"], reason = "slime-cook makes the IDs of assets itself (docs/rules/engine/independence.md)" },
 ]
 
 [sources]

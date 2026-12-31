@@ -31,6 +31,9 @@ blake3 = { version = "1.8.7", features = ["pure"] }
 block_compression = { version = "0.10.1", default-features = false, features = ["bc15", "bc7"] }
 # `termination` also handles SIGTERM and SIGHUP, not only SIGINT.
 ctrlc = { version = "3.5.2", features = ["termination"] }
+# The operating system's random bytes, for the IDs that the asset pipeline's cooker gives to source
+# files, until uwui's part (docs/rules/engine/independence.md). Already built for winit and uwui.
+getrandom = "0.4.4"
 # Reads glTF files: the asset pipeline's importer (ADR-0069), and the examples' tests, which write
 # glTF files to cook. Without the `import` feature, which would bring the `image` and `base64`
 # crates: the importer reads buffers and images itself, and decodes images with `png` and
@@ -89,9 +92,6 @@ toml_edit = { version = "0.25.17", default-features = false, features = ["parse"
 # The `attributes` feature (`#[instrument]`) is left out: it pulls in a proc-macro stack.
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-# The asset pipeline's cooker only: random IDs for source files (`v4`), and the IDs derived for the
-# assets inside them (`v8`), as UUIDs (ADR-0069).
-uuid = { version = "1.28.0", features = ["v4", "v8"] }
 # Vulkan on Linux, Direct3D 12 on Windows, Metal on macOS, WGSL shaders (ADR-0016,
 # ADR-0338). OpenGL and WebGPU are left out; `vulkan` also builds on Windows, where it is not used by default.
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "vulkan", "dx12", "metal", "wgsl"] }

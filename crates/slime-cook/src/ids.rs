@@ -12,9 +12,20 @@ use crate::texture::TextureRole;
 ///
 /// # Panics
 ///
-/// If the operating system gives no random bytes, which `uuid` treats as unrecoverable.
+/// If the operating system gives no random bytes: an ID made otherwise could be another file's.
 pub fn new_asset_id() -> AssetId {
-    AssetId::from_u128(uuid::Uuid::new_v4().as_u128())
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).expect("the operating system gives random bytes");
+    uuid(4, bytes)
+}
+
+/// The UUID of `version` that holds `bytes`, but for the six bits that say what it is, as RFC 9562
+/// lays them out: the version in the high half of the seventh byte, and the variant, `10`, in the
+/// two highest bits of the ninth.
+fn uuid(version: u8, mut bytes: [u8; 16]) -> AssetId {
+    bytes[6] = version << 4 | bytes[6] & 0x0f;
+    bytes[8] = 0x80 | bytes[8] & 0x3f;
+    AssetId::from_u128(u128::from_be_bytes(bytes))
 }
 
 /// The fingerprint of what a source file holds: the same text for the same bytes, whatever version
@@ -118,7 +129,7 @@ fn derive(base: AssetId, kind: u8, tag: u8, payload: &[u8]) -> AssetId {
     let key = blake3::derive_key(CONTEXT, &material);
     let mut bytes = [0; 16];
     bytes.copy_from_slice(&key[..16]);
-    AssetId::from_u128(uuid::Uuid::new_v8(bytes).as_u128())
+    uuid(8, bytes)
 }
 
 /// The ID of the material that a glTF file's primitives without one are drawn with, glTF's
@@ -152,11 +163,37 @@ mod tests {
     }
 
     #[test]
+    fn a_uuid_is_laid_out_as_its_rfc_says() {
+        // RFC 9562, appendix B.2: the first bytes of a SHA-256, then the UUID of version 8 made of
+        // them.
+        let hash = 0x5c146b14_3c52_4afd_938a_375d0df1fbf6_u128.to_be_bytes();
+        assert_eq!(
+            uuid(8, hash).to_string(),
+            "5c146b14-3c52-8afd-938a-375d0df1fbf6"
+        );
+        // Every bit set, then none: what the version and the variant leave of the bytes.
+        assert_eq!(
+            uuid(4, [0xff; 16]).to_string(),
+            "ffffffff-ffff-4fff-bfff-ffffffffffff"
+        );
+        assert_eq!(
+            uuid(4, [0; 16]).to_string(),
+            "00000000-0000-4000-8000-000000000000"
+        );
+    }
+
+    #[test]
     fn new_ids_are_random_uuids_of_version_4() {
-        let (a, b) = (new_asset_id(), new_asset_id());
-        assert_ne!(a, b);
-        assert_eq!(version(a), 4);
-        assert_eq!(version(b), 4);
+        const FIXED: u128 = 0x0000_0000_0000_f000_c000_0000_0000_0000;
+        let ids: Vec<u128> = (0..1000).map(|_| new_asset_id().as_u128()).collect();
+        // Among a thousand, each random bit is set in one and clear in another, and the six others
+        // never change.
+        let set_in_one = ids.iter().fold(0, |bits, id| bits | id);
+        let set_in_all = ids.iter().fold(u128::MAX, |bits, id| bits & id);
+        assert_eq!(set_in_one & !FIXED, !FIXED, "{set_in_one:032x}");
+        assert_eq!(set_in_all & !FIXED, 0, "{set_in_all:032x}");
+        let kind = 0x0000_0000_0000_4000_8000_0000_0000_0000;
+        assert_eq!((set_in_one & FIXED, set_in_all & FIXED), (kind, kind));
     }
 
     #[test]
