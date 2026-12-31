@@ -815,6 +815,7 @@ mod tests {
                 half_size: Vec3::new(50.0, 1.0, 50.0),
             },
             surface: Surface::default(),
+            ..Wall::default()
         };
         let walls = Walls::new([wall]).expect("a floor");
         // A beam cut in three, which comes down by one end: its middle bears it with that end, then only its two ends do.

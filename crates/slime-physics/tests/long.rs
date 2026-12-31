@@ -158,6 +158,7 @@ fn a_crate_slides_over_a_floor_in_several_pieces() {
                 restitution: 0.0,
                 ..Surface::default()
             },
+            ..Wall::default()
         };
         let whole = Walls::new([slab(0, 500.0)]).unwrap();
         let pieces = Walls::new((-2..8).map(|rank| slab(rank, 0.5 * wide as f32))).unwrap();

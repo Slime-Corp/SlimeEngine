@@ -3,10 +3,11 @@
 //! Each line gives the scene, the library, its threads, what was timed, then in microseconds the median, the 99th percentile and the worst.
 //! A frame is lost by its worst step: the 99th percentile judges.
 //!
-//! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead.
+//! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead, and `slime-physics-reference rays` times the rays of both.
 
 #[expect(unsafe_code, reason = "Jolt is C++, called through a thin layer in C")]
 mod jolt;
+mod rays;
 mod scenes;
 
 use std::time::Instant;
@@ -157,6 +158,9 @@ fn main() {
             std::process::exit(2);
         }
         return standing(&library, 8, 10);
+    }
+    if arguments.next_if_eq("rays").is_some() {
+        return rays::run();
     }
     let library = arguments.next().unwrap_or_default();
     let threads = arguments.next().and_then(|count| count.parse().ok());

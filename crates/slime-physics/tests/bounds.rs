@@ -92,6 +92,7 @@ fn what_is_wrong_is_refused_and_changes_nothing() {
                 rotation: body.rotation,
                 shape: body.shape,
                 surface: body.surface,
+                ..Wall::default()
             };
             let walls = Walls::new([wall(Body::default()), wall(body)]);
             assert_eq!(walls.err(), Some((1, refused)), "{body:?}");

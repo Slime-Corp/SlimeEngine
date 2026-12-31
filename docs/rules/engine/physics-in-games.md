@@ -27,7 +27,7 @@ What stands above [the engine's physics](physics.md), and what a game may ask of
 
 ### What a game may ask
 
-- **The same question gets the same answers in the same order,** from one run to the next and on every system. A search by boxes alone,
+- **The same question gets the same answers in the same order,** from one run to the next and on every system, as [a ray's do already](physics-questions.md). A search by boxes alone,
   whose answers follow how the boxes were widened, is not offered to a simulation.
 - **Shapes that bodies strike can be made, changed and removed** while a game runs.
   ([ADR-0352](../../adr/0352-the-needs-that-no-stage-served-found-by-the-minutes-of-play.md))
@@ -43,4 +43,5 @@ What stands above [the engine's physics](physics.md), and what a game may ask of
 ## See also
 
 - [Physics](physics.md): the library itself, what holds a pile, what judges it
+- [Questions to physics](physics-questions.md): what a ray meets
 - [Characters](characters.md): the units, and what a surface is made of

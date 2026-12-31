@@ -4,20 +4,21 @@ The engine's own physics: bodies that fall, strike, slide and pile, a step at a 
 
 ## Status
 
-Begun. Bodies made of boxes, balls and capsules, moved by forces or never moving, on every core. What comes, in five steps, is in
-[its milestones](../../docs/plan/m7.5a.md): grounds, hulls and questions to the world, thin walls that nothing passes, joints. No
+Begun. Bodies made of boxes, balls and capsules, moved by forces or never moving, on every core; rays that say what a line meets. What comes, in five steps, is in
+[its milestones](../../docs/plan/m7.5a.md): grounds, hulls, shapes moved through the world to see what they would meet, thin walls that nothing passes, joints. No
 game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak meanwhile is in [the debt](../../docs/debt.md#physics).
 
 ## Role
 
 - Moves the bodies of a *world* by its pull, by what they strike and by what holds them, among *walls*, which nothing moves.
 - Copies a world whole, puts it back, and runs on from there to the same bits.
+- Answers what a line meets among bodies and walls, in an order that depends on where they are alone.
 - Knows neither the game's world of entities, nor the renderer, nor a file: a server and a test run it.
 
 ## Entry points
 
 ```rust
-use slime_physics::{Body, Part, Settings, Shape, Surface, Wall, Walls, World};
+use slime_physics::{Body, Filter, Part, Ray, Settings, Shape, Struck, Surface, Wall, Walls, World};
 use slime_math::{DVec3, Quat, Vec3};
 
 // A floor whose top is at the height 0, and a table dropped from two metres above it: a board on two legs.
@@ -26,6 +27,7 @@ let floor = Wall {
     rotation: Quat::IDENTITY,
     shape: Shape::Box { half_size: Vec3::new(50.0, 0.5, 50.0) },
     surface: Surface::default(),
+    ..Wall::default()
 };
 let walls = Walls::new([floor]).map_err(|(_, refused)| refused)?;
 let mut world = World::new(Settings::default())?;
@@ -52,12 +54,23 @@ let mut run = || {
 assert_eq!(run(), run());
 let height = world.body(id).unwrap().position.y;
 assert!(height.abs() < 0.001);
+// What is under a place two metres above the table: its board, whose top is 80 cm above the floor.
+let sight = world.look();
+let down = Ray { from: DVec3::new(0.0, 2.8, 0.0), way: DVec3::new(0.0, -10.0, 0.0) };
+let hit = sight.nearest(&walls, &down, &Filter::default())?.unwrap();
+assert!(matches!(hit.what, Struck::Part { body, .. } if body == id));
+assert!((hit.distance - 2.0).abs() < 0.001);
+// And under it, for a question that does not see the table.
+let filter = Filter { except: Some(id), ..Filter::default() };
+assert_eq!(sight.nearest(&walls, &down, &filter)?.unwrap().what, Struck::Wall(0));
 # Ok::<(), slime_physics::Refused>(())
 ```
 
 - `Body` and `Part`: where a body is and how it moves; what it is made of, one shape or several, each with its place in it, its mass and its surface.
-- `World`: `add`, `remove`, `set` and `body` its bodies; `parts`, `part`, `add_part`, `set_part` and `remove_part` what they are made of; `step` among some walls, or `step_on` a count of threads; `snapshot`, `restore` and `hash`.
-- `Walls`: built once, given to each step, of one world or of several.
+- `World`: `add`, `remove`, `set` and `body` its bodies; `parts`, `part`, `add_part`, `set_part` and `remove_part` what they are made of; `step` among some walls, or `step_on` a count of threads; `snapshot`, `restore` and `hash`; `look`, for a `Sight`.
+- `Walls`: built once, given to each step, of one world or of several, and to each question.
+- `Sight`: the bodies as they were when the world was looked at. `nearest`, `any` and `all` say what a `Ray` meets among them and some walls: a `Hit` names the body and its part, or the wall, the place, the
+  direction of the surface and its kind. A `Filter` says what a question sees, by `Layers`, and which body asks.
 - `Refused`: why a body, a part, a wall or a setting was not taken. The bounds of each are in its documentation.
 
 The documentation of each item holds its contracts.
@@ -84,6 +97,11 @@ bit: [the rules](../../docs/rules/engine/physics.md#on-every-core) say how.
 `state.rs`, whose names are in `slots.rs`, holds all that the next step depends on, and is what a copy takes; `Scratch`, in `step.rs`, holds the rest, which each step
 makes again. [The rules](../../docs/rules/engine/physics.md) that a change must keep say why.
 
+## How a question is answered
+
+`sight.rs` holds the bodies, looked at once after a step, in a tree of their own; the walls have theirs. The trees say which shapes may be on the way, `ray.rs` where the line enters each, and `sight.rs` which comes first.
+[The rules](../../docs/rules/engine/physics-questions.md) say what an answer owes to whom asks.
+
 ## How it is judged
 
 - `tests/calculated.rs`: what calculation gives exactly, a fall, a bounce, a slope, a blow, a spin.
@@ -91,6 +109,7 @@ makes again. [The rules](../../docs/rules/engine/physics.md) that a change must 
 - `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
 - `tests/parts.rs`: bodies of several shapes, beside the same bodies whole, holding others, and changed while they run.
 - `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
+- `tests/rays.rs`: what rays meet, beside how far from each shape they pass; where they begin; far from the origin; whatever the order in which things were added. `src/sight.rs` holds the test of the trees, beside every shape.
 - `tests/copies.rs`: a world put back as it was.
 - `tests/threads.rs`: the same bits on 1, 2, 4, 8 and 16 threads, on the scenes that Jolt runs too.
 - `tests/bounds.rs`: what is refused, and the worst that is taken.
@@ -108,9 +127,10 @@ through Nix; CMake and a C++ compiler build it. No check of the project builds t
 for variant in double single usual; do JOLT_VARIANT=$variant cargo build --release --locked --target-dir target/$variant; done
 ./measure.py                                              # the times of both, on a quiet machine, as a table
 target/double/release/slime-physics-reference standing ours  # how many heaps of five fall after they were made; `jolt` too
+target/double/release/slime-physics-reference rays           # the times of the same rays in both, and whether they meet the same
 ```
 
-`src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d), then [furniture](../../docs/measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d).
+`src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d), then [furniture](../../docs/measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d), then [rays](../../docs/measurements.md#m75a4-rays-beside-jolt-ryzen-7-7800x3d).
 
 ## Dependencies
 
@@ -119,5 +139,5 @@ target/double/release/slime-physics-reference standing ours  # how many heaps of
 ## Must not
 
 - Read in a step what another left in its scratch, or anything but the state and the walls: a world put back would run on otherwise.
-- Follow the order of a tree, of a thread or of a hash map: contacts are taken in the order of their bodies' slots, then of their parts'.
+- Follow the order of a tree, of a thread or of a hash map: contacts are taken in the order of their bodies' slots, then of their parts', and answers in that of where things are.
 - Call the system's functions of mathematics, or hold `unsafe` code.
