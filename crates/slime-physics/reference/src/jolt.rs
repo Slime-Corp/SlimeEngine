@@ -2,10 +2,10 @@
 
 use std::ffi::c_int;
 
-use slime_math::DVec3;
+use slime_math::{DVec3, Vec3};
 use slime_physics::{Part, Ray, Settings, Shape};
 
-use crate::scenes::Scene;
+use crate::scenes::{Heights, SURFACE, Scene};
 
 #[repr(C)]
 struct RawWorld([u8; 0]);
@@ -82,6 +82,22 @@ unsafe extern "C" {
         parts: *const RawPart,
         count: u32,
     );
+    fn jolt_heights(columns: u32, spacing: f32, heights: *const f32) -> *const RawGround;
+    fn jolt_mesh(
+        corners: *const f32,
+        corner_count: u32,
+        triangles: *const u32,
+        triangle_count: u32,
+    ) -> *const RawGround;
+    fn jolt_ground_size(ground: *const RawGround) -> u64;
+    fn jolt_ground_free(ground: *const RawGround);
+    fn jolt_lay(
+        world: *mut RawWorld,
+        id: u32,
+        ground: *const RawGround,
+        position: *const f64,
+        friction: f32,
+    );
     fn jolt_settle(world: *mut RawWorld);
     fn jolt_step(world: *mut RawWorld, seconds: f32);
     fn jolt_position(world: *const RawWorld, id: u32, position: *mut f64);
@@ -94,6 +110,62 @@ unsafe extern "C" {
         question: c_int,
         hits: *mut Found,
     ) -> u64;
+}
+
+#[repr(C)]
+struct RawGround([u8; 0]);
+
+/// A ground of Jolt's, in no world yet.
+pub struct Laid(*const RawGround);
+
+impl Laid {
+    pub fn of_heights(ground: &Heights) -> Self {
+        assert_eq!(ground.heights.len(), ground.columns * ground.columns);
+        let columns = ground.columns as u32;
+        // SAFETY: there are `columns` times `columns` heights, which the call only reads.
+        Self(unsafe { jolt_heights(columns, ground.spacing, ground.heights.as_ptr()) })
+    }
+
+    pub fn of_list(corners: &[Vec3], triangles: &[[u32; 3]]) -> Self {
+        let places: Vec<f32> = corners.iter().flat_map(|at| at.to_array()).collect();
+        assert!(
+            triangles
+                .as_flattened()
+                .iter()
+                .all(|&rank| (rank as usize) < corners.len())
+        );
+        // SAFETY: there are as many corners and triangles as told, of three numbers each, which the call only reads, and each rank is one of a corner.
+        Self(unsafe {
+            jolt_mesh(
+                places.as_ptr(),
+                corners.len() as u32,
+                triangles.as_ptr().cast(),
+                triangles.len() as u32,
+            )
+        })
+    }
+
+    pub fn new(ground: &Heights) -> Self {
+        if ground.is_listed {
+            let (corners, triangles) = ground.listed();
+            Self::of_list(&corners, &triangles)
+        } else {
+            Self::of_heights(ground)
+        }
+    }
+
+    /// Its bytes.
+    pub fn size(&self) -> u64 {
+        // SAFETY: the ground is alive.
+        unsafe { jolt_ground_size(self.0) }
+    }
+}
+
+impl Drop for Laid {
+    fn drop(&mut self) {
+        // SAFETY: made by the C layer, and given back once; a world that has it holds it too.
+        unsafe { jolt_ground_free(self.0) }
+    }
 }
 
 /// A part as the C layer takes it.
@@ -130,7 +202,7 @@ impl Jolt {
     pub fn new(scene: &Scene, threads: usize) -> Self {
         let settings = Settings::default();
         let pull = settings.pull.to_array();
-        let walls = scene.walls.len() as u32;
+        let walls = (scene.walls.len() + scene.grounds.len()) as u32;
         let count = walls + scene.bodies.len() as u32;
         // SAFETY: the pull is three numbers, which the call only reads.
         let world = unsafe { jolt_new(count, threads as u32, pull.as_ptr()) };
@@ -159,11 +231,19 @@ impl Jolt {
             };
             (raw_body, parts.iter().map(raw).collect::<Vec<_>>())
         });
-        for (id, (body, parts)) in still.chain(moving).enumerate() {
+        for (rank, ground) in scene.grounds.iter().enumerate() {
+            let id = (scene.walls.len() + rank) as u32;
+            let (laid, corner) = (Laid::new(ground), ground.corner().to_array());
+            // SAFETY: the world and the ground are alive, the world has room for `count` bodies and is given each identity once; the place is three
+            // numbers, which the call only reads.
+            unsafe { jolt_lay(world, id, laid.0, corner.as_ptr(), SURFACE.friction) };
+        }
+        let still = (0..).zip(still);
+        for (id, (body, parts)) in still.chain((walls..).zip(moving)) {
             let count = parts.len() as u32;
             // SAFETY: the world is alive, has room for `count` bodies, and is given each identity once; the parts are as many as told, and
             // the call only reads them.
-            unsafe { jolt_add(world, id as u32, &body, parts.as_ptr(), count) };
+            unsafe { jolt_add(world, id, &body, parts.as_ptr(), count) };
         }
         // SAFETY: the world is alive.
         unsafe { jolt_settle(world) };

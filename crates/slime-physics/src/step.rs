@@ -14,6 +14,8 @@ use crate::body::{Surface, bounded_spin, bounded_velocity};
 use crate::collide::{Chosen, Flat, Point, boxes, four_of};
 use crate::colours::{Colours, NO_CONTACT};
 use crate::contact::{Contact, Kind, Link, Touch};
+use crate::crossing::Crossing;
+use crate::footing::Footings;
 use crate::joined::{Block, Patch, Several};
 use crate::matter::Matter;
 use crate::near::{Other, Placed, REACH, Search};
@@ -55,7 +57,9 @@ pub(crate) struct Scratch {
     inverse_inertias: Vec<Mat3>,
     /// By rank of part.
     placed: Vec<Placed>,
-    /// By contact of the state's, what is there if its shapes touch or are about to.
+    footings: Footings,
+    crossing: Crossing,
+    /// By contact of the state's, what is there if its shapes touch or are about to; then by footing.
     met: Vec<Option<Met>>,
     /// How the state's contacts are cut in blocks: those between the same two bodies are in one.
     blocks: Vec<Range<usize>>,
@@ -121,6 +125,9 @@ impl Scratch {
             self.solve(team, state);
             self.keep(team, state);
             self.move_bodies(team, state);
+            if !walls.grounds().is_empty() {
+                self.crossing.end(team, state, walls);
+            }
         });
     }
 
@@ -205,7 +212,29 @@ impl Scratch {
                 }
             }
         }
+        self.stand(team, state, walls);
         self.colours.group(&self.links, state.poses.len());
+    }
+
+    /// Finds where the bodies stand on grounds, and adds it after the contacts.
+    fn stand(&mut self, team: &Team, state: &mut State, walls: &Walls) {
+        if walls.grounds().is_empty() {
+            state.footings.clear();
+            return;
+        }
+        let found = self.footings.find(team, state, walls, &self.placed);
+        state.footings.clear();
+        self.crossing.begin(state);
+        for found in found {
+            self.crossing.clear.extend(found.clear);
+            state.footings.extend(found.footings);
+            for (link, met) in found.links.into_iter().zip(found.met) {
+                self.touching.push(self.met.len() as u32);
+                self.met.push(met);
+                self.links.push(link);
+                self.met_something[link.body as usize] = true;
+            }
+        }
     }
 
     /// Fills the batches with what the contacts are as the step begins.
@@ -229,6 +258,10 @@ impl Scratch {
                 angular,
             }
         };
+        let contact_of = |rank: usize| match state.contacts.get(rank) {
+            Some(contact) => contact,
+            None => &state.footings[rank - state.contacts.len()].contact,
+        };
         team.map(groups, |(ranks, batches)| {
             for (rank, batch) in ranks.clone().zip(batches) {
                 *batch = Batch::new(walls, self.colours.kinds[rank]);
@@ -236,9 +269,10 @@ impl Scratch {
                     if place == NO_CONTACT {
                         continue;
                     }
-                    let contact = touching[place as usize] as usize;
+                    let rank_met = touching[place as usize] as usize;
+                    let contact = contact_of(rank_met);
                     let Link { body, other, .. } = links[place as usize];
-                    let met = met[contact].as_ref().expect("a contact that is there");
+                    let met = met[rank_met].as_ref().expect("a contact that is there");
                     let wall = || Side {
                         rank: walls,
                         inverse_mass: 0.0,
@@ -276,9 +310,9 @@ impl Scratch {
                             } else {
                                 0.0
                             },
-                            hold: state.contacts[contact].hold,
-                            usual: state.contacts[contact].usual,
-                            held: state.contacts[contact].rolling,
+                            hold: contact.hold,
+                            usual: contact.usual,
+                            held: contact.rolling,
                         },
                     );
                 }
@@ -383,6 +417,18 @@ impl Scratch {
         let its = self.patches.iter().zip(&self.touching_before);
         let (parts, placed) = (&state.parts, &self.placed);
         let part_of = |contact: &Contact| parts.rank(contact.part);
+        let keep_one = |contact: &mut Contact, met: &Met, place: u32| {
+            let kept = self.batches[place as usize / LANES].kept(place as usize % LANES);
+            let to_part = placed[part_of(contact)].shape.axes.transpose();
+            contact.touches = [0, 1, 2, 3].map(|rank| {
+                met.points[rank].map_or(Touch::default(), |(point, _)| {
+                    Touch::new(to_part * point.at, kept.pushes[rank])
+                })
+            });
+            contact.rolling = kept.rolling;
+            contact.hold = kept.hold;
+            contact.usual = contact.usual.after(kept.hold);
+        };
         team.map(contacts.zip(met).zip(its), |((contacts, met), its)| {
             let (patches, &before) = its;
             // Each that is there has a place, in their order.
@@ -394,21 +440,27 @@ impl Scratch {
                 let Some(&place) = places.next() else {
                     break;
                 };
-                let kept = self.batches[place as usize / LANES].kept(place as usize % LANES);
-                let to_part = placed[part_of(contact)].shape.axes.transpose();
-                contact.touches = [0, 1, 2, 3].map(|rank| {
-                    met.points[rank].map_or(Touch::default(), |(point, _)| {
-                        Touch::new(to_part * point.at, kept.pushes[rank])
-                    })
-                });
-                contact.rolling = kept.rolling;
-                contact.hold = kept.hold;
-                contact.usual = contact.usual.after(kept.hold);
+                keep_one(contact, met, place);
             }
             for patch in patches {
                 patch.share(contacts, met, placed, part_of);
             }
         });
+        // The footings are all there, after the contacts that are.
+        let before = self.touching.len() - state.footings.len();
+        let footings = state.footings.chunks_mut(BLOCK);
+        let places = self.colours.places[before..].chunks(BLOCK);
+        let met = self.met[state.contacts.len()..].chunks(BLOCK);
+        team.map(
+            footings.zip(places).zip(met),
+            |((footings, places), met)| {
+                for ((footing, &place), met) in footings.iter_mut().zip(places).zip(met) {
+                    if let Some(met) = met {
+                        keep_one(&mut footing.contact, met, place);
+                    }
+                }
+            },
+        );
     }
 
     /// Moves the bodies: those that met something by what the contacts left them, the others along their parabola.
@@ -518,7 +570,7 @@ fn meet_block(mut block: Block, state: &State, walls: &Walls) -> (Vec<(u32, Link
 }
 
 /// `at`, and `by` more. To add nothing would turn a −0 into 0.
-fn farther(at: Vec3, by: Vec3) -> Vec3 {
+pub(crate) fn farther(at: Vec3, by: Vec3) -> Vec3 {
     if by == Vec3::ZERO { at } else { at + by }
 }
 
@@ -629,10 +681,15 @@ fn closing(state: &State, here: &Placed, other: &Other) -> DVec3 {
 
 /// How far apart two shapes may be and still touch within the step.
 fn reach(state: &State, here: &Placed, other: &Other) -> f32 {
-    let seconds = state.duration as f32;
     let turns = here.turn + other.placed.map_or(0.0, |other| other.turn);
+    reach_of(state, closing(state, here, other), turns)
+}
+
+/// As [`reach`], for two that come so fast to each other, and that their spins take so far.
+pub(crate) fn reach_of(state: &State, closing: DVec3, turns: f32) -> f32 {
+    let seconds = state.duration as f32;
     let fall = state.pull.length() * seconds * seconds;
-    REACH + closing(state, here, other).as_vec3().length() * seconds + fall + turns
+    REACH + closing.as_vec3().length() * seconds + fall + turns
 }
 
 /// By place in a contact, the rank of its point among those found, and the push that it begins with.
@@ -797,7 +854,9 @@ fn spin_held(before: Quat, after: Quat, angular: Vec3, matter: &Matter, seconds:
 mod tests {
     use super::*;
     use crate::body::{Body, Part, Wall};
+    use crate::ground::Ground;
     use crate::shape::Shape;
+    use crate::triangles::Triangles;
 
     #[test]
     fn a_large_world_takes_every_thread_and_a_small_one_the_callers_alone() {
@@ -855,5 +914,119 @@ mod tests {
         state.set(0, &body, &body);
         scratch.step(&mut state, &walls, 1);
         assert!(usual(&state) > 0.5 * held, "{} of {held}", usual(&state));
+    }
+
+    #[test]
+    fn the_hash_sees_all_that_a_ground_holds_by() {
+        let heights = Triangles::from_heights(2, 10.0, &[0.0; 4]).expect("a square");
+        let ground = Ground {
+            position: DVec3::new(-5.0, 0.0, -5.0),
+            ..heights.into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a level ground");
+        let body = Body {
+            position: DVec3::Y * 0.499,
+            ..Body::default()
+        };
+        let changes: [fn(&mut State); 4] = [
+            |_| (),
+            |state| state.footings[0].normal = Vec3::X,
+            |state| state.footings[0].contact.touches[0].push += 1.0,
+            |state| state.footings.clear(),
+        ];
+        let mut hashes = changes.map(|change| {
+            let mut state = State::new(Vec3::Y * -10.0, 1.0 / 60.0);
+            state.add(&body, &[Part::default()]).expect("a crate");
+            Scratch::default().step(&mut state, &walls, 1);
+            assert_eq!(state.footings.len(), 1, "it stands on the ground");
+            change(&mut state);
+            state.hash()
+        });
+        hashes.sort_unstable();
+        assert!(hashes.windows(2).all(|two| two[0] != two[1]), "{hashes:?}");
+    }
+
+    #[test]
+    fn a_part_is_held_along_sixteen_directions_at_most() {
+        // Spikes, each of another height: a crate that is in them touches the sides of some four hundred.
+        let heights: Vec<f32> = (0..33 * 33)
+            .map(|rank: u64| (rank * rank * 7919 % 1009) as f32 * 1e-4)
+            .collect();
+        let ground = Ground {
+            position: DVec3::new(-0.8, 0.0, -0.8),
+            ..Triangles::from_heights(33, 0.05, &heights)
+                .expect("spikes")
+                .into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a ground of spikes");
+        let mut state = State::new(Vec3::Y * -10.0, 1.0 / 60.0);
+        let body = Body {
+            position: DVec3::Y * 0.5,
+            ..Body::default()
+        };
+        state.add(&body, &[Part::default()]).expect("a crate");
+        Scratch::default().step(&mut state, &walls, 1);
+        // One that four points do not hold is two footings.
+        let mut directions: Vec<_> = state.footings.iter().map(|one| one.normal).collect();
+        directions.dedup();
+        assert_eq!(directions.len(), 16);
+    }
+
+    /// Two crates side by side in one body, a little pushed aside, once they rest on ground that rises by as little as counts as level under the second; then the footing
+    /// that holds them, changed so; then how they go after a step.
+    fn go_on(change: fn(&mut State)) -> (DVec3, Vec3) {
+        let heights = [0.0, 0.0, 0.015].repeat(3);
+        let heights = Triangles::from_heights(3, 5.0, &heights).expect("a bent square");
+        let ground = Ground {
+            position: DVec3::new(-5.0, 0.0, -5.0),
+            ..heights.into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a bent ground");
+        let mut state = State::new(Vec3::new(2.0, -10.0, 0.0), 1.0 / 60.0);
+        let body = Body {
+            position: DVec3::Y * 0.5,
+            ..Body::default()
+        };
+        let parts = [-1.0, 1.0].map(|x| Part {
+            position: Vec3::X * x,
+            ..Part::default()
+        });
+        state.add(&body, &parts).expect("two crates");
+        let mut scratch = Scratch::default();
+        for _ in 0..60 {
+            scratch.step(&mut state, &walls, 1);
+        }
+        assert_eq!(state.footings.len(), 1, "one floor");
+        change(&mut state);
+        scratch.step(&mut state, &walls, 1);
+        let after = state.velocities[0];
+        (after.linear, after.angular)
+    }
+
+    #[test]
+    fn a_footing_goes_on_whichever_part_it_is_told_from() {
+        let (linear, angular) = go_on(|_| ());
+        let off = |change| {
+            let (its, others) = go_on(change);
+            (its - linear).length() as f32 + (others - angular).length()
+        };
+        let from_the_other = off(|state| {
+            let contact = &mut state.footings[0].contact;
+            contact.part = state.parts.slot(1);
+            for touch in &mut contact.touches {
+                touch.at -= Vec3::X * 2.0;
+            }
+        });
+        // That of the ground under the second crate, which is one with that under the first.
+        let along_the_other =
+            off(|state| state.footings[0].normal = Vec3::new(-0.003, 1.0, 0.0).normalize());
+        let lost = off(|state| state.footings.clear());
+        assert!(
+            from_the_other < 0.1 * lost && along_the_other < 0.1 * lost,
+            "{from_the_other}, {along_the_other}, {lost} without any"
+        );
     }
 }

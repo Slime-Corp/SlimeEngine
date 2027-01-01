@@ -12,10 +12,10 @@ use crate::collide::{PARALLEL, PREFERENCE, Point, STEP, Turned};
 
 /// The sine of an angle, about a degree, below which a capsule lies along a face, an edge or another capsule: it then touches at two points,
 /// or it would rock on one.
-const ALONG: f32 = 0.02;
+pub(crate) const ALONG: f32 = 0.02;
 
 /// The share of the radius below which the way between two cores is too short to give a direction.
-const CROSSED: f32 = 1e-3;
+pub(crate) const CROSSED: f32 = 1e-3;
 
 /// How many times at most the place where two shapes first touch is looked for nearer.
 const TOUCHES: usize = 8;
@@ -77,7 +77,7 @@ pub(crate) fn round(
 /// they pass each other, that of where they are the nearest, whose plane is clear of the whole way too. Each parts the two where the step begins.
 ///
 /// Nothing if they are farther apart than `reach`, which the length of the way never passes.
-fn foreseen<F: Copy>(
+pub(crate) fn foreseen<F: Copy>(
     facing: impl Fn(f32) -> F,
     gap: impl Fn(&F, f32) -> f32,
     is_face: impl Fn(&F) -> bool,
@@ -139,7 +139,7 @@ fn beside<F>(facing: impl Fn(f32) -> F, gap: impl Fn(&F, f32) -> f32) -> F {
 }
 
 /// At which share of the way two shapes touch, whose gap is `before` at its start and `after` at its end; 0 if they do already, or never will.
-fn touching(before: f32, after: f32) -> f32 {
+pub(crate) fn touching(before: f32, after: f32) -> f32 {
     if before > 0.0 && after < before {
         (before / (before - after)).min(1.0)
     } else {
@@ -148,7 +148,7 @@ fn touching(before: f32, after: f32) -> f32 {
 }
 
 /// Which end of a core along `half`, from −1 to 1, is the farthest along `towards`; `level` if both are as far.
-fn end(half: Vec3, towards: Vec3, level: f32) -> f32 {
+pub(crate) fn end(half: Vec3, towards: Vec3, level: f32) -> f32 {
     let along = half.dot(towards);
     if along.abs() <= ALONG * half.length() {
         level
@@ -158,7 +158,7 @@ fn end(half: Vec3, towards: Vec3, level: f32) -> f32 {
 }
 
 /// The place, in [`Round::points`], of a point that is alone there.
-fn half_of(along: f32) -> usize {
+pub(crate) fn half_of(along: f32) -> usize {
     usize::from(along > 0.0)
 }
 
@@ -387,7 +387,7 @@ fn on_box(shape: &Turned, other: &Turned, offset: Vec3, way: Vec3, reach: f32) -
 }
 
 /// Where the cores along `a` and `b`, from the first to the second of which is `offset`, are the nearest: on each, from −1 to 1.
-fn nearest(a: Vec3, b: Vec3, offset: Vec3) -> (f32, f32) {
+pub(crate) fn nearest(a: Vec3, b: Vec3, offset: Vec3) -> (f32, f32) {
     let (aa, bb, ab) = (a.dot(a), b.dot(b), a.dot(b));
     let (on_a, on_b) = (a.dot(offset), b.dot(offset));
     let of_a = |t: f32| {

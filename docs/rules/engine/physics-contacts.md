@@ -36,4 +36,5 @@ The library itself, its bits and its threads are on [the page of physics](physic
 ## See also
 
 - [Physics](physics.md): why the engine writes it, the same bits everywhere, every core, and what judges it
+- [Grounds of triangles](physics-grounds.md): which side holds, and what a body stands on
 - [Physics in games](physics-in-games.md): what stands above the library

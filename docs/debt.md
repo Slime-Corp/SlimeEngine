@@ -892,7 +892,7 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **Very slender rods touch where they are not.** Two capsules that cross at less than 0.02 rad (`ALONG`, `src/round.rs`) touch at both ends of what they share, however far aside those are: a rod of 10 m by 2 cm, 2.5 m off its balance, stays up on nothing.
   Below 0.01 rad, two that cross are pushed out a little too far: by 1.5 cm for 20, 2 m long. Between two rods of 2 km by 2 mm, the direction is lost in the roundings. No game asks for either yet.
 - **A turned crate still stops now and then where four slabs of a floor meet:** of 400 aimed near the crossing, 7 with slabs of 4 m and 72 with slabs of 50 m (`widest_gap`, `src/collide.rs`). Neither box alone says
-  both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. Followed at step 2.
+  both that they are apart and that they are level. The widest gap of the six faces, against any level face of either box, was tried: 7 at every size. A floor laid as a [ground](rules/engine/physics-grounds.md) stops none. Followed at step 2.
 - **A mass that goes down and up again lets a body creep:** what holds it lessens with its mass and is not raised with it (`State::weigh_again`). By a tenth at each step, a crate on a slope of 25 degrees goes down 3 cm in 30 s.
   No game asks for it yet.
 - **Parts that are round are not joined** (`src/joined.rs`): each foot of a table on four balls is a contact of its own, held apart. It stands, and slides a little otherwise than one foot would. No game asks for better yet.
@@ -912,7 +912,8 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **A bar hundreds of metres long and a few millimetres thick never rests,** and enters the floor by some of its thickness: 500 m by 10 by 1 mm, by half-sizes. Lengths up to fifty times the thickness are tested. Followed at step 5.
 - **A box with three unlike sides gains energy past some 30 radians a step,** 2,000 rad/s at a sixtieth. No game asks for it yet.
 - **A hundred crates put at one place are thrown apart at 100 m/s,** each contact opening at 3 m/s at most, and through a floor of a metre. Followed at step 5.
-- **On a wall two kilometres thick, a pile moves by up to 2 mm in a minute:** the way to the wall's centre is an `f32`. Followed at step 1, with grounds.
+- **On a wall two kilometres thick, a pile moves by up to 2 mm in a minute:** the way to the wall's centre is an `f32`. Triangles are seen in `f64` from the body, and one of 1,800 km holds as a small one: lay a [ground](rules/engine/physics-grounds.md)
+  there.
 - **Bodies that touch while they fall together go down a little faster than calculation says,** by 1 cm in the first second: the pull is added sub-step by sub-step.
 - **More heaps fall than in Jolt.** Of 3,200 loose heaps of five crates born apart and dropped, over eight draws, 10 have lost a crate after 10 s, 1 in Jolt 5.7.0
   (`slime-physics-reference standing`). Followed at step 5, with the pile that rocks as it is made.
@@ -925,10 +926,22 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   made ([measured](measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d)). Jolt keeps the contacts of two bodies that did not move beside each other; here each is worked out again at each step. Followed at step 4.
 - **Balls and capsules cost 2 to 6 % more since bodies may hold several shapes,** and a copy of the world 3 µs more; bodies of one box, nothing. Followed at step 4.
 - **To look at a world goes through every body,** on one thread, whatever moved: [some 0.1 ms for 2,000](measurements.md#m75a4-rays-beside-jolt-ryzen-7-7800x3d) (`World::look`), of which most is to put them in order again. Followed at step 4, with bodies at rest that cost nothing.
-- **A ray may pass between two walls laid side by side.** Their places are on a grid of 2 µm, and a turned slab's sides are where an `f32` puts them, up to a tenth of a millimetre aside for one of a kilometre: a gap as thin may be left where they meet. Followed by grounds, whose triangles share their edges.
+- **A ray may pass between two walls laid side by side.** Their places are on a grid of 2 µm, and a turned slab's sides are where an `f32` puts them, up to a tenth of a millimetre aside for one of a kilometre: a gap as thin may be left where they meet. The triangles of one [ground](rules/engine/physics-grounds.md) that share a side leave none; two grounds side by side may, as two walls.
 - **A ray that begins in the seam of two boxes goes along it and meets neither:** more than 10 µm under their top and less from their sides. A crate at rest on tiles sinks by some 40 µm, so that a ray down from a corner of it that stands over a seam meets nothing.
-  Begin it above. Followed by grounds, as above.
+  Begin it above, or lay the tiles as one ground, which has no seam.
 - **Thousands of kilometres from the origin, a ray that goes on from less than 10 µm of an edge may meet the same box again,** where its place is rounded, by up to 2 µm: 11 of 283,000 made for it at 10,000 km, 538 of 273,000 at 10 million; none at 10 km.
+- **On steep hills, a body may sink for a few steps,** by up to 14 cm at 5 m/s and 19 cm at 15, of 9,000 thrown on slopes of up to 60 degrees: most are thin rods or planks that fall across a crest or in a hollow while they spin. They come out by themselves.
+  A box wedged by two slopes as it falls may leap out of them, by 56 cm at 5 m/s. Followed at step 2.
+- **In a steep ravine, a thin thing often stops dead for a step,** its speed along the ravine lost too: wedged between two slopes less than a right angle apart, it is put where the step found it (`src/crossing.rs`). Of 1,000 arrows thrown between slopes of 60 degrees, 138 do at 5 m/s and
+  257 at 40; of swords, 3 and 26; of planks, tables and crates, 2 at most; between slopes of 45 degrees, none. To keep the speed along the line where the two slopes meet would end it. Followed at step 2.
+- **A thin rod that spins fast around itself may glide with an end under what it touches,** a ground or a slab: thrown at a ground at 5 m/s, 188 arrows of 80 cm in 1,000 stay more than a centimetre deep for six steps, and the worst for 146, by up to 35 cm.
+  It turns by radians a step: the end goes up by its speed, so nothing pushes it, and is carried around instead, for what something touches is turned by one spin for the whole step (`spin_held`, `src/step.rs`). On a ground its middle stays over; through a slab, 390 go. To turn it
+  sub-step by sub-step would change every world. Followed at step 2.
+- **A very wide body over fine triangles takes a whole step to itself:** a plate of 200 m that spins on hills of 1 m cells takes 0.3 s a step, and up to 4 s. It touches tens of thousands of triangles, of which each is looked at, then kept only if it pushes. No game has any. Followed at step 4.
+- **The bodies on a ground cost more than on a slab, and [than in Jolt](measurements.md#m75a5-grounds-beside-jolt-ryzen-7-7800x3d):** 1.6 times on hills on one thread, twice on eight, for they find what holds them again at each step (`src/footing.rs`), even at rest. 2,000 awake on hills are over the budget by 41 %.
+  Followed at step 4, with bodies at rest that cost nothing; what still moves then is to be measured again.
+- **A ray on a ground costs 13 to 45 % more than in Jolt** (`src/ground.rs`): each triangle is asked in `f64`, one after the other, so that none passes between two. A car's four still take under half of its sub-step. Followed at step 4.
+- **A list of triangles takes three times the memory that it does in Jolt,** 45 bytes a triangle for 16, and heights five times, 7.4 for 1.5: Jolt packs corners and boxes in fewer bits, and heights in 8, which moves them by up to half a millimetre in hills of 30 cm. No game asks for better yet.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 

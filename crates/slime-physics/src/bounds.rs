@@ -50,7 +50,6 @@ impl Bounds {
         }
     }
 
-    #[cfg(test)]
     pub fn overlaps(&self, other: &Self) -> bool {
         self.min.cmple(other.max).all() && other.min.cmple(self.max).all()
     }
@@ -72,28 +71,54 @@ const WIDE: usize = 4;
 const BOX: u32 = 1 << 31;
 
 /// One coordinate of a side of each child of a node, beside each other: what is done to the four at once is one instruction.
-type Sides = [f64; WIDE];
+type Sides<T = f64> = [T; WIDE];
+
+/// How a tree keeps a coordinate: in an `f64`, or in half the room, in an `f32`, for boxes whose coordinates all are one.
+pub(crate) trait Kept: Copy + Into<f64> {
+    fn keep(coordinate: f64) -> Self;
+}
+
+impl Kept for f64 {
+    fn keep(coordinate: f64) -> Self {
+        coordinate
+    }
+}
+
+impl Kept for f32 {
+    fn keep(coordinate: f64) -> Self {
+        let kept = coordinate as Self;
+        debug_assert_eq!(
+            f64::from(kept),
+            coordinate,
+            "a box would be smaller than told"
+        );
+        kept
+    }
+}
 
 /// A part of the tree: the bounds of each of its children, which hold all that is below them.
 #[derive(Clone, Copy, Debug)]
 #[repr(C, align(64))]
-struct Node {
+struct Node<T> {
     /// For each axis, the least coordinates of the children, then the greatest. Those of a child that is not there are of [`Bounds::EMPTY`].
-    sides: [[Sides; 3]; 2],
+    sides: [[Sides<T>; 3]; 2],
     children: [u32; WIDE],
 }
 
-impl Node {
-    const EMPTY: Self = Self {
-        sides: [[[f64::INFINITY; WIDE]; 3], [[f64::NEG_INFINITY; WIDE]; 3]],
-        children: [0; WIDE],
-    };
+impl<T: Kept> Node<T> {
+    fn empty() -> Self {
+        let sides = |of: f64| [[T::keep(of); WIDE]; 3];
+        Self {
+            sides: [sides(f64::INFINITY), sides(f64::NEG_INFINITY)],
+            children: [0; WIDE],
+        }
+    }
 
     fn put(&mut self, place: usize, child: u32, bounds: &Bounds) {
         self.children[place] = child;
         for (side, corner) in [bounds.min, bounds.max].into_iter().enumerate() {
             for axis in 0..3 {
-                self.sides[side][axis][place] = corner[axis];
+                self.sides[side][axis][place] = T::keep(corner[axis]);
             }
         }
     }
@@ -105,8 +130,8 @@ impl Node {
         for axis in 0..3 {
             let (min, max) = (bounds.min[axis], bounds.max[axis]);
             for (child, overlap) in overlap.iter_mut().enumerate() {
-                *overlap &= self.sides[0][axis][child] <= max;
-                *overlap &= min <= self.sides[1][axis][child];
+                *overlap &= self.sides[0][axis][child].into() <= max;
+                *overlap &= min <= self.sides[1][axis][child].into();
             }
         }
         overlap
@@ -119,9 +144,9 @@ impl Node {
 /// Computer Oriented Geodetic Data Base", 1966; for a tree of boxes, C. Lauterbach and others, "Fast BVH Construction on GPUs", 2009), and
 /// each four that follow each other make a node, then each four of these: one sort, or a few where one box is very far from the others, where to look for the best cut of each node takes several times as long.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Tree {
+pub(crate) struct Tree<T = f64> {
     /// Those that hold the boxes, then those that hold these, up to the last, which holds all.
-    nodes: Vec<Node>,
+    nodes: Vec<Node<T>>,
     /// The bounds of the nodes of the level being put together, kept only so that their memory is.
     level: Vec<Bounds>,
     /// Where each box is on the curve, then its index in the last 32 bits: one number, which sorts faster than two.
@@ -205,7 +230,14 @@ fn cut(order: &mut [u128], boxes: &[Bounds]) {
     cut(two, boxes);
 }
 
-impl Tree {
+/// The ranks of these boxes in the order in which a tree that is made to last holds them: each four, each sixteen and so on that follow each other are near.
+pub(crate) fn order_to_last(boxes: &[Bounds]) -> Vec<u32> {
+    let mut order: Vec<_> = (0..boxes.len() as u128).collect();
+    cut(&mut order, boxes);
+    order.into_iter().map(|rank| rank as u32).collect()
+}
+
+impl<T: Kept> Tree<T> {
     /// Holds these boxes in the place of what it held.
     pub fn build(&mut self, boxes: &[Bounds]) {
         self.order.clear();
@@ -222,12 +254,26 @@ impl Tree {
         self.join(boxes);
     }
 
+    /// As [`build_to_last`](Self::build_to_last), for boxes that are in order already, as [`order_to_last`] puts them.
+    pub fn build_in_order(&mut self, boxes: &[Bounds]) {
+        self.order.clear();
+        self.order.extend(0..boxes.len() as u128);
+        self.join(boxes);
+    }
+
+    /// Gives back the memory that only another build would use.
+    pub fn close(&mut self) {
+        self.nodes.shrink_to_fit();
+        self.level = Vec::new();
+        self.order = Vec::new();
+    }
+
     /// Makes the nodes, once the boxes are in order.
     fn join(&mut self, boxes: &[Bounds]) {
         self.nodes.clear();
         self.level.clear();
         for four in self.order.chunks(WIDE) {
-            let (mut node, mut all) = (Node::EMPTY, Bounds::EMPTY);
+            let (mut node, mut all) = (Node::empty(), Bounds::EMPTY);
             for (place, &rank) in four.iter().enumerate() {
                 let bounds = &boxes[rank as u32 as usize];
                 node.put(place, rank as u32 | BOX, bounds);
@@ -241,7 +287,7 @@ impl Tree {
         while self.level.len() > 1 {
             let count = self.level.len();
             for (place, start) in (0..count).step_by(WIDE).enumerate() {
-                let (mut node, mut all) = (Node::EMPTY, Bounds::EMPTY);
+                let (mut node, mut all) = (Node::empty(), Bounds::EMPTY);
                 let four = &self.level[start..(start + WIDE).min(count)];
                 for (child, bounds) in four.iter().enumerate() {
                     node.put(child, (first + start + child) as u32, bounds);
@@ -350,15 +396,15 @@ impl Through {
 
     /// How far the line goes before it is in each child of this node, 0 if it begins there, and a bit for each in which it is within `reach`.
     #[inline]
-    fn enters(&self, node: &Node, reach: f64) -> (Sides, u32) {
+    fn enters<T: Kept>(&self, node: &Node<T>, reach: f64) -> (Sides, u32) {
         let (mut enters, mut leaves) = ([0.0; WIDE], [reach; WIDE]);
         for axis in 0..3 {
             let (first, per_metre) = (self.first[axis], self.per_metre[axis]);
             let (near, far) = (&node.sides[first][axis], &node.sides[1 - first][axis]);
             let from = self.from.map(|from| from[axis]);
             for child in 0..WIDE {
-                let one = (near[child] - from[0]) * per_metre;
-                let other = (far[child] - from[1]) * per_metre;
+                let one = (near[child].into() - from[0]) * per_metre;
+                let other = (far[child].into() - from[1]) * per_metre;
                 enters[child] = if one > enters[child] {
                     one
                 } else {
@@ -406,12 +452,12 @@ mod tests {
     fn the_tree_finds_what_looking_at_every_box_finds() {
         for (count, build) in [0, 1, 4, 5, 9, 16, 17, 700].into_iter().flat_map(|count| {
             [
-                (count, Tree::build as fn(&mut Tree, &[Bounds])),
+                (count, Tree::build as fn(&mut Tree<f64>, &[Bounds])),
                 (count, Tree::build_to_last),
             ]
         }) {
             let boxes = scattered(count);
-            let mut tree = Tree::default();
+            let mut tree = Tree::<f64>::default();
             build(&mut tree, &boxes);
             for asked in scattered(50).iter().chain(&[Bounds::EMPTY]) {
                 let mut found = Vec::new();
@@ -437,7 +483,7 @@ mod tests {
                 }
             })
             .collect();
-        let mut tree = Tree::default();
+        let mut tree = Tree::<f64>::default();
         tree.build(&boxes);
         let middle = DVec3::splat(0.25);
         for (from, way, first) in [(-10.0, 1.0, 0), (5000.0, -1.0, 4095)] {
@@ -475,7 +521,7 @@ mod tests {
         let mut boxes: Vec<_> = boxes.collect();
         // How many nodes are gone through to look around each of them.
         let looked = |boxes: &[Bounds], build: fn(&mut Tree, &[Bounds])| {
-            let mut tree = Tree::default();
+            let mut tree = Tree::<f64>::default();
             build(&mut tree, boxes);
             let through = |asked: &Bounds| {
                 let nodes = tree.nodes.iter();
@@ -507,7 +553,7 @@ mod tests {
         };
         // Nine levels, of which each leaves as many to be looked at as it can.
         for count in [1000, 70_000] {
-            let mut tree = Tree::default();
+            let mut tree = Tree::<f64>::default();
             tree.build(&vec![one; count]);
             let (mut found, mut met) = (0, 0);
             tree.overlapping(&one, |_| found += 1);

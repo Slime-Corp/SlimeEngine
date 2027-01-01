@@ -11,13 +11,13 @@ mod scenes;
 use common::{Body, at, boxed};
 use scenes::Scene;
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Settings, Surface, Walls, World};
+use slime_physics::{Settings, Surface, World};
 
 const THREADS: [usize; 5] = [1, 2, 4, 8, 16];
 
 /// Runs this scene on each of these counts of threads, some parts changed every ten steps, and compares the worlds after each step.
 fn same_on(threads: &[usize], name: &str, scene: &Scene, steps: usize) {
-    let walls = Walls::new(scene.walls.iter().copied()).unwrap();
+    let walls = scene.walls();
     let mut worlds: Vec<(usize, World)> = threads
         .iter()
         .map(|&threads| {

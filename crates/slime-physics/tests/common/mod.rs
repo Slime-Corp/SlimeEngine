@@ -1,6 +1,8 @@
 //! What the tests of the crate build their worlds with.
 #![allow(dead_code, reason = "each test file uses its own part")]
 
+pub mod hills;
+
 use std::ops::{Deref, DerefMut};
 
 use slime_math::{DVec3, Quat, Vec3};
