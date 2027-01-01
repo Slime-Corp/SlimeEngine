@@ -3,7 +3,7 @@
 Concerns: `crates/slime-physics`, `docs/minutes-of-play.md`, `games/hunnawood`
 
 How bodies fall, collide and carry each other: the engine's own library, [`slime-physics`](../../../crates/slime-physics/README.md), what
-judges it. What bodies are made of and what holds them on each other is on [a page of its own](physics-contacts.md), and so are [the grounds that they stand on](physics-grounds.md), [the questions put to it](physics-questions.md) and [what games may ask of it](physics-in-games.md). It is written in [five steps](../../plan/m7.5a.md), M7.5a, and enters games with
+judges it. What bodies are made of and what holds them on each other is on [a page of its own](physics-contacts.md), and so are [hulls](physics-hulls.md), [the grounds that they stand on](physics-grounds.md), [the questions put to it](physics-questions.md) and [what games may ask of it](physics-in-games.md). It is written in [five steps](../../plan/m7.5a.md), M7.5a, and enters games with
 [M7.8](../../plan/m7.8.md): until then a game works out its own collisions.
 
 ## The library
@@ -72,6 +72,7 @@ No official suite of tests was found for physics. So, all four (owner):
 
 - [Bodies and contacts](physics-contacts.md): what a body is made of, and what holds a pile
 - [Questions to physics](physics-questions.md): what a ray meets, and in which order
+- [Hulls](physics-hulls.md): what a rock is, and what holds it
 - [Grounds of triangles](physics-grounds.md): which side holds, and what a body stands on
 - [Physics in games](physics-in-games.md): what stands above the library, and what a game may ask
 - [What the engine writes itself](independence.md), and what proves it

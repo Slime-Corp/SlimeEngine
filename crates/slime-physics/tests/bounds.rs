@@ -15,13 +15,19 @@ fn wrong() -> Vec<(Body, Refused)> {
     let mut bodies = Vec::new();
     for x in [f64::NAN, f64::INFINITY, -1.1e12] {
         let position = DVec3::new(0.0, x, 0.0);
-        bodies.push((Body { position, ..good }, Refused::Position));
+        bodies.push((
+            Body {
+                position,
+                ..good.clone()
+            },
+            Refused::Position,
+        ));
     }
     for x in [f64::NAN, f64::NEG_INFINITY, 1.1e5] {
         let linear_velocity = DVec3::new(0.0, 0.0, x);
         let body = Body {
             linear_velocity,
-            ..good
+            ..good.clone()
         };
         bodies.push((body, Refused::Velocity));
     }
@@ -29,13 +35,19 @@ fn wrong() -> Vec<(Body, Refused)> {
         let angular_velocity = Vec3::new(x, 0.0, 0.0);
         let body = Body {
             angular_velocity,
-            ..good
+            ..good.clone()
         };
         bodies.push((body, Refused::Velocity));
     }
     for rotation in [[0.0; 4], [f32::NAN, 0.0, 0.0, 1.0], [f32::INFINITY; 4]] {
         let rotation = Quat::from_array(rotation);
-        bodies.push((Body { rotation, ..good }, Refused::Rotation));
+        bodies.push((
+            Body {
+                rotation,
+                ..good.clone()
+            },
+            Refused::Rotation,
+        ));
     }
     for x in [f32::NAN, 0.0, -1.0, 0.000_9, 1001.0, f32::INFINITY] {
         for shape in [
@@ -54,7 +66,13 @@ fn wrong() -> Vec<(Body, Refused)> {
         }
     }
     for mass in [f32::NAN, 0.0, -1.0, 0.9e-6, 1.1e9, f32::INFINITY] {
-        bodies.push((Body { mass, ..good }, Refused::Mass));
+        bodies.push((
+            Body {
+                mass,
+                ..good.clone()
+            },
+            Refused::Mass,
+        ));
     }
     let surfaces = [
         (f32::NAN, 0.0, 0.0),
@@ -73,7 +91,13 @@ fn wrong() -> Vec<(Body, Refused)> {
             restitution,
             rolling,
         };
-        bodies.push((Body { surface, ..good }, Refused::Surface));
+        bodies.push((
+            Body {
+                surface,
+                ..good.clone()
+            },
+            Refused::Surface,
+        ));
     }
     bodies
 }
@@ -84,8 +108,8 @@ fn what_is_wrong_is_refused_and_changes_nothing() {
     let id = world.add(Body::default()).unwrap();
     let before = world.hash();
     for (body, refused) in wrong() {
-        assert_eq!(world.add(body), Err(refused), "{body:?}");
-        assert_eq!(world.set(id, body), Err(refused), "{body:?}");
+        assert_eq!(world.add(body.clone()), Err(refused), "{body:?}");
+        assert_eq!(world.set(id, body.clone()), Err(refused), "{body:?}");
         if !matches!(refused, Refused::Mass | Refused::Velocity) {
             let wall = |body: Body| Wall {
                 position: body.position,
@@ -94,7 +118,7 @@ fn what_is_wrong_is_refused_and_changes_nothing() {
                 surface: body.surface,
                 ..Wall::default()
             };
-            let walls = Walls::new([wall(Body::default()), wall(body)]);
+            let walls = Walls::new([wall(Body::default()), wall(body.clone())]);
             assert_eq!(walls.err(), Some((1, refused)), "{body:?}");
         }
     }
@@ -215,12 +239,12 @@ fn the_worst_that_is_taken_stays_within_bounds() {
             };
             let (body, part) = body.apart();
             // Of several parts, as unlike as the bodies, up to a kilometre from each other.
-            let mut parts = vec![part];
+            let mut parts = vec![part.clone()];
             for _ in 0..rank % 4 {
                 parts.push(Part {
                     position: vector(spread).as_vec3(),
                     rotation: Quat::from_scaled_axis(vector(3.0).as_vec3()),
-                    ..before.unwrap_or(part)
+                    ..before.clone().unwrap_or(part.clone())
                 });
             }
             before = Some(part);
@@ -231,7 +255,7 @@ fn the_worst_that_is_taken_stays_within_bounds() {
             for (_, body) in world.bodies() {
                 // What a world gives back another takes: every number is one, and within its bounds.
                 assert_eq!(
-                    other.set(judged, body),
+                    other.set(judged, body.clone()),
                     Ok(true),
                     "{seed}, {step}: {body:?}"
                 );

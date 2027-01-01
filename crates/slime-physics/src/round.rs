@@ -8,7 +8,7 @@
 
 use slime_math::Vec3;
 
-use crate::collide::{PARALLEL, PREFERENCE, Point, STEP, Turned};
+use crate::collide::{PARALLEL, PREFERENCE, Point, STEP, Turned, Whole};
 
 /// The sine of an angle, about a degree, below which a capsule lies along a face, an edge or another capsule: it then touches at two points,
 /// or it would rock on one.
@@ -42,16 +42,16 @@ pub(crate) struct Round {
 /// Where `first` touches `second`, one of which is round at least: the points whose gap is at most `reach`. The centre of `second` is `offset`
 /// from that of `first`, and `way` farther once the step is done, if nothing holds them.
 pub(crate) fn round(
-    first: &Turned,
-    second: &Turned,
+    first: Whole,
+    second: Whole,
     offset: Vec3,
     way: Vec3,
     reach: f32,
 ) -> Option<Round> {
-    let found = if second.radius == 0.0 {
-        on_box(first, second, offset, way, reach)
-    } else if first.radius == 0.0 {
-        on_box(second, first, -offset, -way, reach).map(|round| Round {
+    let found = if second.turned.radius == 0.0 {
+        on_flat(first.turned, second, offset, way, reach)
+    } else if first.turned.radius == 0.0 {
+        on_flat(second.turned, first, -offset, -way, reach).map(|round| Round {
             normal: -round.normal,
             offset: -round.offset,
             aside: Vec3::ZERO,
@@ -63,7 +63,7 @@ pub(crate) fn round(
             }),
         })
     } else {
-        on_round(first, second, offset, way, reach)
+        on_round(first.turned, second.turned, offset, way, reach)
     }?;
     found.points.iter().any(Option::is_some).then_some(found)
 }
@@ -162,21 +162,57 @@ pub(crate) fn half_of(along: f32) -> usize {
     usize::from(along > 0.0)
 }
 
-/// A core seen from the centre of a box, along the axes of this one: a segment, or a point.
+/// A core seen from the centre of a flat shape, along the axes of this one: a segment, or a point.
 #[derive(Clone, Copy, Debug)]
-struct Core {
-    centre: Vec3,
+pub(crate) struct Core {
+    pub centre: Vec3,
     /// From the centre to an end.
-    half: Vec3,
+    pub half: Vec3,
 }
 
-/// The direction in which a box pushes a core.
+/// The direction in which a flat shape pushes a core.
 #[derive(Clone, Copy, Debug)]
-struct Facing {
-    /// Along the axes of the box, out of it.
-    normal: Vec3,
+pub(crate) struct Facing {
+    /// Along the axes of the shape, out of it.
+    pub normal: Vec3,
     /// Where on the core, from −1 to 1, it is pushed.
-    along: f32,
+    pub along: f32,
+}
+
+/// What is flat and pushes a core: a box, or a hull. All is along its axes, and from its centre.
+pub(crate) trait Pushes {
+    /// How far it goes along a direction of length one.
+    fn extent(&self, way: Vec3) -> f32;
+
+    /// Whether a direction is right across one of its faces.
+    fn is_face(&self, normal: Vec3) -> bool;
+
+    /// How it pushes the core out, `radius` around it.
+    fn facing(&self, core: &Core, radius: f32) -> Facing;
+
+    /// The part of the core, from −1 to 1, that is over the face or along the edge that pushes it along `normal`, if it lies along it.
+    fn lying(&self, core: &Core, normal: Vec3) -> Option<(f32, f32)>;
+}
+
+/// A box of this half-size.
+struct Block(Vec3);
+
+impl Pushes for Block {
+    fn extent(&self, way: Vec3) -> f32 {
+        way.abs().dot(self.0)
+    }
+
+    fn is_face(&self, normal: Vec3) -> bool {
+        is_face(normal)
+    }
+
+    fn facing(&self, core: &Core, radius: f32) -> Facing {
+        core.facing(self.0, radius)
+    }
+
+    fn lying(&self, core: &Core, normal: Vec3) -> Option<(f32, f32)> {
+        core.lying(self.0, normal)
+    }
 }
 
 /// Whether a direction along the axes of a box is right across one of its faces.
@@ -185,7 +221,7 @@ fn is_face(normal: Vec3) -> bool {
 }
 
 impl Core {
-    fn at(&self, along: f32) -> Vec3 {
+    pub fn at(&self, along: f32) -> Vec3 {
         self.centre + self.half * along
     }
 
@@ -330,9 +366,27 @@ impl Core {
     }
 }
 
-/// Where a round shape touches a box, whose centre is `offset` from its own.
-fn on_box(shape: &Turned, other: &Turned, offset: Vec3, way: Vec3, reach: f32) -> Option<Round> {
-    let (size, radius) = (other.half_size, shape.radius);
+/// Where a round shape touches a flat one, whose centre is `offset` from its own.
+fn on_flat(shape: &Turned, other: Whole, offset: Vec3, way: Vec3, reach: f32) -> Option<Round> {
+    match other.solid {
+        Some(solid) => on(shape, other.turned, solid, offset, way, reach),
+        None => {
+            let block = Block(other.turned.half_size);
+            on(shape, other.turned, &block, offset, way, reach)
+        }
+    }
+}
+
+/// As [`on_flat`], for one that is turned as `other` and pushes so.
+fn on<P: Pushes>(
+    shape: &Turned,
+    other: &Turned,
+    pushes: &P,
+    offset: Vec3,
+    way: Vec3,
+    reach: f32,
+) -> Option<Round> {
+    let radius = shape.radius;
     let half = shape.axes.y_axis * shape.half_size.y;
     let to_box = other.axes.transpose();
     let core = Core {
@@ -347,12 +401,12 @@ fn on_box(shape: &Turned, other: &Turned, offset: Vec3, way: Vec3, reach: f32) -
     let gap_of = |facing: &Facing, share: f32| {
         let (normal, core) = (facing.normal, moved(share));
         let nearest = normal.dot(core.centre) - normal.dot(core.half).abs();
-        nearest - normal.abs().dot(size) - radius
+        nearest - pushes.extent(normal) - radius
     };
     let facing = foreseen(
-        |share| moved(share).facing(size, radius),
+        |share| pushes.facing(&moved(share), radius),
         gap_of,
-        |facing| is_face(facing.normal),
+        |facing| pushes.is_face(facing.normal),
         radius,
         way.length(),
         reach,
@@ -361,17 +415,16 @@ fn on_box(shape: &Turned, other: &Turned, offset: Vec3, way: Vec3, reach: f32) -
     let share = touching(gap_of(&facing, 0.0), gap_of(&facing, 1.0));
     let touch = moved(share);
     let mut points = [None; 2];
+    let extent = pushes.extent(facing.normal);
     let mut add = |place: usize, along: f32| {
-        let gap_from = |core: &Core| {
-            facing.normal.dot(core.at(along)) - facing.normal.abs().dot(size) - radius
-        };
+        let gap_from = |core: &Core| facing.normal.dot(core.at(along)) - extent - radius;
         let gap = gap_from(&core);
         points[place] = (gap <= reach).then(|| Point {
             at: half * along - normal * (radius + 0.5 * gap_from(&touch)),
             gap,
         });
     };
-    if let Some((low, high)) = touch.lying(size, facing.normal) {
+    if let Some((low, high)) = pushes.lying(&touch, facing.normal) {
         add(0, low);
         add(1, high);
     } else {
@@ -508,6 +561,13 @@ mod tests {
     use super::*;
     use crate::shape::Shape;
 
+    fn whole(turned: &Turned) -> Whole<'_> {
+        Whole {
+            turned,
+            solid: None,
+        }
+    }
+
     /// Numbers in no order, always the same.
     struct Numbers(u32);
 
@@ -591,7 +651,7 @@ mod tests {
     }
 
     fn still(first: &Turned, second: &Turned, offset: Vec3, reach: f32) -> Option<Round> {
-        round(first, second, offset, Vec3::ZERO, reach)
+        round(whole(first), whole(second), offset, Vec3::ZERO, reach)
     }
 
     fn nearest_point(round: &Round) -> f32 {
@@ -718,7 +778,8 @@ mod tests {
             while share < 1.0 && gap_at(share) > 1e-4 {
                 share += gap_at(share) / f64::from(way.length());
             }
-            let found = round(&first, &second, offset, way, 100.0).expect("within reach");
+            let found =
+                round(whole(&first), whole(&second), offset, way, 100.0).expect("within reach");
             let before = nearest_point(&found);
             let closing = -found.normal.dot(way);
             assert!(before > -STEP, "they are apart: {before}");

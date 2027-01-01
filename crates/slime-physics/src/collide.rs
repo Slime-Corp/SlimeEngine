@@ -10,6 +10,7 @@
 
 use slime_math::{Mat3, Real, Vec3, Vector3};
 
+use crate::hull::Solid;
 use crate::shape::Shape;
 
 /// How much better, in metres, a direction must be than those tried before it. Between two that are level, as when two crates are
@@ -20,7 +21,7 @@ pub(crate) const PREFERENCE: f32 = 0.001;
 pub(crate) const STEP: f32 = 0.002;
 
 /// How far a point may go in a step, in metres, and be the same one.
-const SAME: f32 = 0.005;
+pub(crate) const SAME: f32 = 0.005;
 
 /// Below this sine of the angle between two edges, they are parallel: the faces' directions say all that theirs would.
 pub(crate) const PARALLEL: f32 = 0.01;
@@ -35,6 +36,13 @@ pub(crate) struct Turned {
     pub radius: f32,
 }
 
+/// A shape, turned, and what it is made of if it is a hull.
+#[derive(Clone, Copy)]
+pub(crate) struct Whole<'a> {
+    pub turned: &'a Turned,
+    pub solid: Option<&'a Solid>,
+}
+
 /// A point where two shapes touch or are about to.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Point {
@@ -44,31 +52,42 @@ pub(crate) struct Point {
     pub gap: f32,
 }
 
-/// Where two boxes touch, all along one direction: every corner of what they share.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// Where two flat shapes touch, all along one direction: every corner of what they share.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Flat {
-    /// From the first box to the second.
+    /// From the first to the second.
     pub normal: Vec3,
-    points: [Point; 8],
-    count: usize,
+    points: Vec<Point>,
 }
 
 impl Flat {
     /// Forgets its points: those to come are along this direction.
     pub fn begin(&mut self, normal: Vec3) {
         self.normal = normal;
-        self.count = 0;
+        self.points.clear();
     }
 
     pub fn add(&mut self, at: Vec3, gap: f32, reach: f32) {
         if gap <= reach {
-            self.points[self.count] = Point { at, gap };
-            self.count += 1;
+            self.points.push(Point { at, gap });
+        }
+    }
+
+    /// Adds a point, however far.
+    pub fn push(&mut self, at: Vec3, gap: f32) {
+        self.points.push(Point { at, gap });
+    }
+
+    /// Turns all of it, told along these axes, to the world's.
+    pub fn turn(&mut self, axes: &Mat3) {
+        self.normal = *axes * self.normal;
+        for point in &mut self.points {
+            point.at = *axes * point.at;
         }
     }
 
     pub fn points(&self) -> &[Point] {
-        &self.points[..self.count]
+        &self.points
     }
 }
 
@@ -118,7 +137,7 @@ pub(crate) fn boxes(
             touching.add(at, best.gap, reach);
         }
     }
-    touching.count > 0
+    !touching.points.is_empty()
 }
 
 /// The direction along which the two boxes are the farthest apart, or overlap the least; nothing if they are farther than `reach`.
@@ -369,16 +388,37 @@ fn between_edges(
     (on_first + along_first * along_a + on_second + along_second * along_b) * 0.5
 }
 
-/// Up to four of the points where two bodies touch along one direction, by their ranks.
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct Chosen {
-    ranks: [usize; 4],
+/// Some of the points where two bodies touch along one direction, `MOST` at the most, by their ranks.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Chosen<const MOST: usize> {
+    ranks: [usize; MOST],
     count: usize,
 }
 
-impl Chosen {
+impl<const MOST: usize> Default for Chosen<MOST> {
+    fn default() -> Self {
+        Self {
+            ranks: [0; MOST],
+            count: 0,
+        }
+    }
+}
+
+impl<const MOST: usize> Chosen<MOST> {
     pub fn ranks(&self) -> &[usize] {
         &self.ranks[..self.count]
+    }
+
+    pub fn ranks_mut(&mut self) -> &mut [usize] {
+        &mut self.ranks[..self.count]
+    }
+
+    /// Adds a point, if it is not there yet and there is room for it.
+    pub fn add(&mut self, rank: usize) {
+        if self.count < self.ranks.len() && !self.ranks().contains(&rank) {
+            self.ranks[self.count] = rank;
+            self.count += 1;
+        }
     }
 }
 
@@ -387,7 +427,7 @@ pub(crate) fn four_of(
     points: &[Point],
     before: impl FnOnce() -> [Option<Vec3>; 4],
     normal: Vec3,
-) -> Chosen {
+) -> Chosen<4> {
     if points.len() <= 4 {
         return Chosen {
             ranks: [0, 1, 2, 3],
@@ -408,11 +448,8 @@ pub(crate) fn four_of(
         replace_nearest(points, &mut kept, deepest);
     }
     let mut chosen = Chosen::default();
-    for (rank, &point) in kept.iter().enumerate() {
-        if !kept[..rank].contains(&point) {
-            chosen.ranks[chosen.count] = point;
-            chosen.count += 1;
-        }
+    for point in kept {
+        chosen.add(point);
     }
     chosen
 }
@@ -456,7 +493,7 @@ pub(crate) fn holding_several(
 }
 
 /// A way that none of several boxes that have these axes is along: some of their points are in the middle of a side, and one of these could otherwise be the farthest.
-fn way_of(axes: &Mat3) -> Vec3 {
+pub(crate) fn way_of(axes: &Mat3) -> Vec3 {
     *axes * Vec3::new(-1.0, -0.38, -0.62)
 }
 
@@ -470,7 +507,7 @@ fn add_or_replace(points: &[Point], kept: &mut Vec<usize>, added: usize) {
 }
 
 /// Puts the points kept in their order around their middle, from the farthest along `way`.
-fn go_around(points: &[Point], normal: Vec3, way: Vec3, kept: &mut [usize]) {
+pub(crate) fn go_around(points: &[Point], normal: Vec3, way: Vec3, kept: &mut [usize]) {
     let Some(&start) = kept.iter().reduce(|best, rank| {
         if points[*rank].at.dot(way) > points[*best].at.dot(way) {
             rank
@@ -540,7 +577,7 @@ const AS_WIDE: f32 = 0.9;
 
 /// Four places of those that `at` gives, around as much as four may be, and twice the area that they are around: the farthest one way, the farthest from it, the farthest from
 /// their line, then the farthest out of these three. Seen across `normal`.
-fn widest_four(
+pub(crate) fn widest_four(
     at: impl Fn(usize) -> Vec3,
     count: usize,
     normal: Vec3,

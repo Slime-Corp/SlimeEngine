@@ -7861,3 +7861,37 @@ What it says:
 - **To look whether a part went into the ground** (`src/crossing.rs`) takes 1 % of a step on hills.
 - **Worlds without a ground** cost what they did, within 2 % at the usual step; the worst moves by more from one run to the next, by 9 % for balls on one thread.
 - Not measured: Jolt as it is built by default, 900 and 1,500 bodies on hills, balls and furniture on them, another processor.
+
+## M7.5a6, hulls beside Jolt, Ryzen 7 7800X3D
+
+Commit `69ba5d8a`, on 2027-01-01, by `slime-physics-reference`, with the tools and versions of [M7.5a2](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d). **The machine was not quiet:** other programs kept every core busy throughout. So what judges here is what `perf stat` counts of
+the program itself, on one thread, over a whole run: its instructions, which a load does not change, and its cycles, which it changes little. The times are told for their order of size alone. Each figure is the median of three runs, in turns with Jolt's, which has places in double precision.
+
+*Stones* is the large world of M7.5a2, 2,000 bodies in heaps of five, a third of them hulls of 8 to 31 points; *scree* is 2,000 such hulls on the hills of [M7.5a5](#m75a5-grounds-beside-jolt-ryzen-7-7800x3d); *quarry*, 2,000 of them in one great heap in a pit.
+
+| Scene | Library | Instructions, thousand millions | Cycles, thousand millions | A step as it falls, µs | A step settled, µs |
+|---|---|---|---|---|---|
+| Stones | `slime-physics` | 41.8 | 27.2 | 6,750 | 5,440 |
+| | Jolt | 22.0 | 15.5 | 7,900 | 2,860 |
+| Scree | `slime-physics` | 129.6 | 86.3 | 17,290 | 19,560 |
+| | Jolt | 22.1 | 17.1 | 11,820 | 2,820 |
+| Quarry | `slime-physics` | 173.3 | 141.5 | 29,790 | 32,150 |
+| | Jolt | 55.4 | 53.0 | 18,100 | 11,640 |
+
+Worlds without a hull, before (`4efa5319`) and after, thousand millions of instructions, then of cycles:
+
+| Scene | Before | After |
+|---|---|---|
+| Boxes | 24.9 / 12.8 | 25.2 / 13.3 |
+| A third of balls | 24.6 / 13.9 | 24.8 / 14.1 |
+| A third of stools | 39.1 / 22.8 | 40.2 / 23.7 |
+| One great heap | 32.7 / 18.3 | 33.8 / 19.6 |
+| Hills | 40.8 / 23.9 | 41.5 / 24.4 |
+
+To make a hull takes 0.1 ms from 20 points, 0.3 from 64 and some 0.1 s from 65,536, 1.9 at worst, as they are refused for being too many: of points all around the edge of a thin lens. To copy the large world takes some 23 µs where it took 18, and 35 to 55 with a third of hulls.
+
+What it says:
+
+- **Where a third of the bodies are hulls, a run takes 1.8 times the cycles that it does in Jolt;** a great heap of hulls 2.7 times, and hulls on hills 5 times. Once all rests, Jolt does nearly nothing for the pairs that did not move, and here each is looked at again.
+- **Worlds without a hull take 1 to 3.5 % more instructions,** most in one great heap: what two boxes ask is asked through the same way as what hulls do.
+- Not measured: eight threads, a quiet machine, and so the share of the budget. [M7.5a9](plan/m7.5a.md#step-1-shapes-and-queries) measures step 1 whole.

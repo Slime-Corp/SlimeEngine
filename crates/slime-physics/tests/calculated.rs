@@ -209,13 +209,13 @@ fn blow(restitution: f32, offset: DVec3) -> ([Body; 2], [Body; 2]) {
         position: offset,
         mass: 30.0,
         surface: surface(0.4, 0.0),
-        ..light
+        ..light.clone()
     };
     let heavy = Body {
         linear_velocity: DVec3::ZERO,
         ..heavy
     };
-    let ids = [light, heavy].map(|body| world.add(body).unwrap());
+    let ids = [light.clone(), heavy.clone()].map(|body| world.add(body).unwrap());
     run(&mut world, &nothing(), 60);
     ([light, heavy], ids.map(|id| world.body(id).unwrap()))
 }
@@ -287,18 +287,18 @@ fn the_axis_of_a_spinning_plate_goes_around_its_momentum() {
 fn a_plank_that_tumbles_keeps_its_momentum_and_its_energy() {
     // Spun around its middle axis, a body turns over and over by itself; around the axis that is the hardest to turn, it never does.
     let plank = spinning(Vec3::new(0.6, 0.05, 0.25), Vec3::new(0.01, 0.0, 5.0));
-    let mut wide = plank;
+    let mut wide = plank.clone();
     wide.angular_velocity = Vec3::new(0.02, 0.0, 6.0);
     wide.shape = boxed(Vec3::new(0.3, 0.5, 0.05));
-    for body in [plank, wide] {
+    for body in [plank.clone(), wide] {
         let mut world = weightless();
-        let id = world.add(body).unwrap();
-        let (_, momentum, energy) = kept(&[body]);
+        let id = world.add(body.clone()).unwrap();
+        let (_, momentum, energy) = kept(std::slice::from_ref(&body));
         let mut turned_over = false;
         for _ in 0..3_600 {
             world.step(&nothing());
             let now = world.body(id).unwrap();
-            let (_, momentum_now, energy_now) = kept(&[now]);
+            let (_, momentum_now, energy_now) = kept(std::slice::from_ref(&now));
             let lost = momentum.distance(momentum_now) / momentum.length();
             assert!(lost < 1e-5, "{lost} of the momentum lost, for {now:?}");
             assert!(

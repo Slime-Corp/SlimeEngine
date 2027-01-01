@@ -11,6 +11,7 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -52,6 +53,9 @@ struct GivenBody {
 struct GivenPart {
     // The half-size of a box, whose radius is 0; the half-length of a capsule along y, 0 for a ball.
     float position[3], rotation[4], half_size[3], radius;
+    // Of a hull, three numbers each; none for what is no hull.
+    const float *corners;
+    uint32_t corner_count;
     float mass, friction, restitution;
 };
 
@@ -118,6 +122,14 @@ World *jolt_new(uint32_t bodies, uint32_t threads, const float *pull) {
 void jolt_free(World *w) { delete w; }
 
 static Ref<ConvexShape> shape_of_part(const GivenPart *p) {
+    if (p->corner_count > 0) {
+        Array<Vec3> places;
+        for (uint32_t i = 0; i < p->corner_count; ++i) places.push_back(Vec3(p->corners[3 * i], p->corners[3 * i + 1], p->corners[3 * i + 2]));
+        // Its edges are rounded by 5 cm at most, by less where a narrow corner would go out of it: as Jolt does unless told otherwise.
+        Shape::ShapeResult made = ConvexHullShapeSettings(places).Create();
+        if (made.HasError()) std::abort();
+        return static_cast<ConvexShape *>(made.Get().GetPtr());
+    }
     if (p->radius > 0) {
         if (p->half_size[1] > 0) return new CapsuleShape(p->half_size[1], p->radius);
         return new SphereShape(p->radius);

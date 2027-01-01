@@ -7,7 +7,8 @@
 use slime_math::{DMat3, DVec3, Vec3};
 
 use crate::body::{Refused, checked_place, checked_way};
-use crate::collide::Turned;
+use crate::collide::Whole;
+use crate::hull::Solid;
 
 /// A line that has a beginning and an end, along which a [`Sight`](crate::Sight) is asked what it meets.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,7 +91,11 @@ impl Line {
     /// Where it enters this shape, for whose centre it begins at `from`; nothing if it does not, or only past its end.
     ///
     /// The surface is the shape's own: to touch it is to meet it, but for what begins there and does not go in.
-    pub fn enter(&self, shape: &Turned, from: DVec3) -> Option<Entry> {
+    pub fn enter(&self, whole: Whole, from: DVec3) -> Option<Entry> {
+        let Whole {
+            turned: shape,
+            solid,
+        } = whole;
         let farthest = shape.farthest() * (1.0 + TURNED);
         let nearest = -from.dot(self.direction);
         let near = from + self.direction * nearest;
@@ -107,7 +112,9 @@ impl Line {
         if from.length_squared() <= beside * beside {
             let (half, radius) = (shape.half_size.as_dvec3(), f64::from(shape.radius));
             let start = own * from;
-            let start = if radius == 0.0 {
+            let start = if let Some(solid) = solid {
+                start_at_hull(solid, start, direction)
+            } else if radius == 0.0 {
                 start_at_box(half, start, direction)
             } else {
                 start_at_round(half.y, radius, start, direction)
@@ -116,7 +123,9 @@ impl Line {
                 Start::Leaves => return None,
                 Start::On(normal) => Some(normal),
                 Start::Inside => None,
-                Start::Outside => return self.come_in(shape, near, nearest, own * near, direction),
+                Start::Outside => {
+                    return self.come_in(whole, near, nearest, own * near, direction);
+                }
             };
             return Some(Entry {
                 distance: 0.0,
@@ -124,7 +133,7 @@ impl Line {
                 normal,
             });
         }
-        self.come_in(shape, near, nearest, own * near, direction)
+        self.come_in(whole, near, nearest, own * near, direction)
     }
 
     /// As [`enter`](Self::enter), for a line that begins outside. It is at `near`, the nearest to the centre, once it went by `nearest`; `seen` is
@@ -132,21 +141,26 @@ impl Line {
     #[inline]
     fn come_in(
         &self,
-        shape: &Turned,
+        Whole {
+            turned: shape,
+            solid,
+        }: Whole,
         near: DVec3,
         nearest: f64,
         seen: DVec3,
         direction: DVec3,
     ) -> Option<Entry> {
         let (half, radius) = (shape.half_size.as_dvec3(), f64::from(shape.radius));
-        let (past, normal) = if radius == 0.0 {
+        let (past, normal) = if let Some(solid) = solid {
+            into_hull(solid, seen, direction)?
+        } else if radius == 0.0 {
             into_box(half, seen, direction)?
         } else {
             into_round(half.y, radius, seen, direction)?
         };
         let distance = nearest + past;
         // One that begins outside a shape without a hollow, and is not near it, has it behind for as long as the line would enter before its beginning.
-        // Near it, `start_at_box` and `start_at_round` told: what is below zero here is a rounding.
+        // Near it, `start_at_box` and the others told: what is below zero here is a rounding.
         if distance > self.length || distance < -ON_SURFACE {
             return None;
         }
@@ -204,6 +218,47 @@ fn start_at_box(half: DVec3, start: DVec3, direction: DVec3) -> Start {
     }
 }
 
+/// As [`start_at_box`], for a hull, by the planes of its faces.
+fn start_at_hull(solid: &Solid, start: DVec3, direction: DVec3) -> Start {
+    let planes = || {
+        solid.planes.iter().map(|&(normal, height)| {
+            let depth = height - normal.dot(start);
+            (normal, depth, -direction.dot(normal))
+        })
+    };
+    let (mut is_out, mut leaves) = (false, f64::INFINITY);
+    for (_, depth, inward) in planes() {
+        if depth < 0.0 {
+            if inward <= 0.0 {
+                return Start::Leaves;
+            }
+            is_out = true;
+        }
+        if inward < 0.0 {
+            leaves = leaves.min(depth / -inward);
+        }
+    }
+    if is_out {
+        return Start::Outside;
+    }
+    // Of several, the face that it heads into the most. It goes in if it is then deeper than what still counts as the surface.
+    let (mut inside, mut most, mut into) = (true, 0.0, None);
+    for (normal, depth, inward) in planes() {
+        if depth > ON_SURFACE {
+            continue;
+        }
+        inside = false;
+        if inward > most && depth + inward * leaves > ON_SURFACE {
+            (most, into) = (inward, Some(normal));
+        }
+    }
+    match into {
+        _ if inside => Start::Inside,
+        Some(normal) => Start::On(normal),
+        None => Start::Leaves,
+    }
+}
+
 /// As [`start_at_box`], for all that is within `radius` of a segment along y, `half` long on each side.
 fn start_at_round(half: f64, radius: f64, start: DVec3, direction: DVec3) -> Start {
     let away = start - DVec3::Y * start.y.clamp(-half, half);
@@ -244,6 +299,27 @@ fn into_box(half: DVec3, near: DVec3, direction: DVec3) -> Option<(f64, DVec3)> 
         leaves = leaves.min((-side * half[axis] - near[axis]) / along);
     }
     (enters <= leaves).then_some((enters, normal))
+}
+
+/// As [`into_box`], for a hull, which is between no pairs of planes, but under them all (M. Cyrus and J. Beck, "Generalized two- and three-dimensional clipping", 1978).
+fn into_hull(solid: &Solid, near: DVec3, direction: DVec3) -> Option<(f64, DVec3)> {
+    let (mut enters, mut leaves) = (f64::NEG_INFINITY, f64::INFINITY);
+    let mut into = DVec3::ZERO;
+    for &(normal, height) in &solid.planes {
+        let (left, along) = (height - normal.dot(near), normal.dot(direction));
+        if along == 0.0 {
+            if left < 0.0 {
+                return None;
+            }
+        } else if along < 0.0 {
+            if left / along > enters {
+                (enters, into) = (left / along, normal);
+            }
+        } else {
+            leaves = leaves.min(left / along);
+        }
+    }
+    (enters <= leaves).then_some((enters, into))
 }
 
 /// As [`into_box`], for all that is within `radius` of a segment along y, `half` long on each side: a cylinder without an end, then the ball at the end that

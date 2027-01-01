@@ -28,6 +28,9 @@ struct RawPart {
     half_size: [f32; 3],
     /// 0 for a box.
     radius: f32,
+    /// Those of a hull, three numbers each, and how many they are; none for what is no hull.
+    corners: *const f32,
+    corner_count: u32,
     mass: f32,
     friction: f32,
     restitution: f32,
@@ -168,8 +171,16 @@ impl Drop for Laid {
     }
 }
 
-/// A part as the C layer takes it.
-fn raw(part: &Part) -> RawPart {
+/// The corners of a part that is a hull, which its [`RawPart`] points to.
+fn corners(part: &Part) -> Vec<[f32; 3]> {
+    match &part.shape {
+        Shape::Hull(hull) => hull.corners().map(Vec3::to_array).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// A part as the C layer takes it, to be used while these are alive, which are its [`corners`].
+fn raw(part: &Part, corners: &[[f32; 3]]) -> RawPart {
     let (half_size, radius) = match part.shape {
         Shape::Box { half_size } => (half_size.to_array(), 0.0),
         Shape::Ball { radius } => ([0.0; 3], radius),
@@ -177,12 +188,15 @@ fn raw(part: &Part) -> RawPart {
             half_length,
             radius,
         } => ([0.0, half_length, 0.0], radius),
+        Shape::Hull(_) => ([0.0; 3], 0.0),
     };
     RawPart {
         position: part.position.to_array(),
         rotation: part.rotation.to_array(),
         half_size,
         radius,
+        corners: corners.as_flattened().as_ptr(),
+        corner_count: corners.len() as u32,
         mass: part.mass,
         friction: part.surface.friction,
         restitution: part.surface.restitution,
@@ -215,11 +229,11 @@ impl Jolt {
                 moves: 0,
             };
             let part = Part {
-                shape: wall.shape,
+                shape: wall.shape.clone(),
                 surface: wall.surface,
                 ..Part::default()
             };
-            (body, vec![raw(&part)])
+            (body, vec![part])
         });
         let moving = scene.bodies.iter().map(|(body, parts)| {
             let raw_body = RawBody {
@@ -229,7 +243,7 @@ impl Jolt {
                 angular: body.angular_velocity.to_array(),
                 moves: 1,
             };
-            (raw_body, parts.iter().map(raw).collect::<Vec<_>>())
+            (raw_body, parts.clone())
         });
         for (rank, ground) in scene.grounds.iter().enumerate() {
             let id = (scene.walls.len() + rank) as u32;
@@ -241,8 +255,11 @@ impl Jolt {
         let still = (0..).zip(still);
         for (id, (body, parts)) in still.chain((walls..).zip(moving)) {
             let count = parts.len() as u32;
-            // SAFETY: the world is alive, has room for `count` bodies, and is given each identity once; the parts are as many as told, and
-            // the call only reads them.
+            let corners: Vec<_> = parts.iter().map(corners).collect();
+            let of_each = parts.iter().zip(&corners);
+            let parts: Vec<_> = of_each.map(|(part, corners)| raw(part, corners)).collect();
+            // SAFETY: the world is alive, has room for `count` bodies, and is given each identity once; the parts are as many as told, and so are the
+            // corners of each, alive until the call is over, which only reads them.
             unsafe { jolt_add(world, id, &body, parts.as_ptr(), count) };
         }
         // SAFETY: the world is alive.

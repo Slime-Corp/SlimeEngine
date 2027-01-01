@@ -72,7 +72,7 @@ impl World {
     ///
     /// What is wrong with it or with one of them, by the bounds that [`Body`] and [`Part`] give; [`Refused::Empty`] without a part.
     pub fn add(&mut self, body: Body, parts: &[Part]) -> Result<BodyId, Refused> {
-        let parts: Result<Vec<_>, _> = parts.iter().map(|part| part.checked()).collect();
+        let parts: Result<Vec<_>, _> = parts.iter().cloned().map(Part::checked).collect();
         self.state.add(&body.checked()?, &parts?)
     }
 
@@ -108,14 +108,19 @@ impl World {
     pub fn parts(&self, id: BodyId) -> impl Iterator<Item = (PartId, Part)> {
         let parts = self.state.find(id).map(|body| self.state.parts_of(body));
         let parts = parts.into_iter().flatten();
-        parts.map(|rank| (self.state.part_id(rank), self.state.pieces[rank].part))
+        parts.map(|rank| {
+            (
+                self.state.part_id(rank),
+                self.state.pieces[rank].part.clone(),
+            )
+        })
     }
 
     /// A part as it was given; nothing if it was removed, alone or with its body.
     #[must_use]
     pub fn part(&self, id: PartId) -> Option<Part> {
         let rank = self.state.find_part(id)?;
-        Some(self.state.pieces[rank].part)
+        Some(self.state.pieces[rank].part.clone())
     }
 
     /// Adds a part to a body, after those that it has; nothing if the body was removed.
@@ -142,10 +147,11 @@ impl World {
     ///
     /// What is wrong with what it would be, by the bounds that [`Part`] gives: it stays as it was.
     pub fn set_part(&mut self, id: PartId, part: Part) -> Result<bool, Refused> {
+        let given = part.rotation;
         let checked = part.checked()?;
         let rank = self.state.find_part(id);
         if let Some(rank) = rank {
-            self.state.set_part(rank, checked, &part);
+            self.state.set_part(rank, checked, given);
         }
         Ok(rank.is_some())
     }
@@ -159,7 +165,7 @@ impl World {
         let Some(rank) = self.state.find_part(id) else {
             return Ok(None);
         };
-        let part = self.state.pieces[rank].part;
+        let part = self.state.pieces[rank].part.clone();
         self.state.remove_part(rank)?;
         Ok(Some(part))
     }

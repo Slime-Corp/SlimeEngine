@@ -103,7 +103,7 @@ impl Crossing {
         for _ in 0..ROUNDS {
             let known = back.out.len();
             for part in state.parts_of(body) {
-                let centre = state.pieces[part].part.position - state.matters[body].centre;
+                let centre = state.pieces[part].part.centre() - state.matters[body].centre;
                 // A step begins to the bit where the one before ended, or a part might be over a ground as the one ends, and behind it as the other begins.
                 let at =
                     |position: DVec3, rotation: Quat| position + (rotation * centre).as_dvec3();
@@ -197,7 +197,7 @@ mod tests {
         };
         let parts = [-0.3, 0.3].map(|x| Part {
             position: Vec3::X * x,
-            shape,
+            shape: shape.clone(),
             ..Part::default()
         });
         let body = Body {

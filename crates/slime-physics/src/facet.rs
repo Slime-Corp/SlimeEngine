@@ -20,6 +20,10 @@ const LEVEL: f64 = 0.005;
 /// How far past a triangle's side, in metres, what lies on it still does: two that share the side both have what is right on it, whatever is rounded.
 const SHARED: f32 = 1e-4;
 
+mod hulls;
+
+pub(crate) use hulls::{Hulled, Laying, Lies};
+
 /// A triangle, seen from the centre of a shape near it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Facet {
@@ -73,11 +77,13 @@ impl Touching {
 pub(crate) type OnCore = [Option<(f32, Point)>; 2];
 
 /// A shape near a ground, and how it goes within the step.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub(crate) struct Mover<'a> {
     pub built: &'a Built,
     /// Along the axes of the ground.
     pub shape: Turned,
+    /// What it is made of, if it is a hull.
+    pub hull: Option<Hulled<'a>>,
     pub way: Vec3,
     /// How far from it something may be and touch it within the step.
     pub reach: f32,
@@ -290,9 +296,9 @@ struct Try {
 enum Feature {
     /// The triangle.
     Facet,
-    /// The face of the box across this axis.
+    /// The face of the box across this axis, or that of this rank of a hull.
     Face(usize),
-    /// An edge of the box along this axis, and this side of the triangle.
+    /// An edge of the box along this axis, or that of this rank of a hull, and this side of the triangle.
     Edges(usize, usize),
 }
 
@@ -326,11 +332,39 @@ impl Try {
 }
 
 impl Mover<'_> {
+    /// As [`box_on`](Self::box_on), for any flat shape, which [lies](Self::lies) so along the triangle.
+    pub fn flat_on(
+        &self,
+        facet: &Facet,
+        lies: Lies,
+        laying: &mut Laying,
+        flat: &mut Flat,
+    ) -> Option<Touching> {
+        match self.hull {
+            Some(hull) => self.hull_on(hull, facet, lies, laying, flat),
+            None => self.box_on(facet, flat),
+        }
+    }
+
+    /// As [`box_over`](Self::box_over), for any flat shape.
+    pub fn flat_over(
+        &self,
+        facet: &Facet,
+        lies: Lies,
+        laying: &mut Laying,
+        flat: &mut Flat,
+    ) -> Option<Touching> {
+        match self.hull {
+            Some(hull) => self.hull_over(hull, facet, lies, laying, flat),
+            None => self.box_over(facet, flat),
+        }
+    }
+
     /// Whether a box touches this triangle, or is about to, and writes in `flat` where. What it held is lost.
     ///
     /// The two are looked at along the directions along which two boxes are, by the same method as in [`collide`](crate::collide). Where they are still apart, what tells is
     /// the direction along which they stop being so the last: it is that of the blow, where the widest gap may be that to a side that the box passes over.
-    pub fn box_on(&self, facet: &Facet, flat: &mut Flat) -> Option<Touching> {
+    fn box_on(&self, facet: &Facet, flat: &mut Flat) -> Option<Touching> {
         let (axes, half) = (self.shape.axes_array(), self.shape.half_size);
         let to_box = self.shape.axes.transpose();
         let extent = |normal: Vec3| (to_box * normal).abs().dot(half);
@@ -416,7 +450,7 @@ impl Mover<'_> {
 
     /// By what a box that is over this triangle may come down on it within the step, where it does not touch it [across](Touching::is_across): something beside may stop the box
     /// first, which then turns.
-    pub fn box_over(&self, facet: &Facet, flat: &mut Flat) -> Option<Touching> {
+    fn box_over(&self, facet: &Facet, flat: &mut Flat) -> Option<Touching> {
         flat.begin(facet.normal);
         self.lay_on(
             facet,
@@ -680,7 +714,8 @@ impl Mover<'_> {
         let least = if self.shape.radius > 0.0 {
             self.shape.radius
         } else {
-            half.min_element()
+            self.hull
+                .map_or(half.min_element(), |hull| hull.solid.thinnest)
         };
         STEP.min(0.1 * least)
     }

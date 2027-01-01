@@ -217,7 +217,7 @@ names again first, since one of them may have settled it. Once answered, it goes
   Nor does it show a window's semaphore used again too soon: it finishes each image before it shows it, so that it is never behind.
   Followed at [N10](plan/n.md#the-steps), which judges on cards.
 - **Memory may leak at each loss of the device, on the engine's own Vulkan.** On 2026-12-31, `a_thousand_losses_leave_nothing` failed once in CI, on a change that touches nothing of the drawing:
-  the last 800 losses added 4.3 MiB, for a limit of 4. Two other runs of that day, one of them of `main`, added 2.4 MiB. It climbs from one count to the next, about 3 to 5 KiB for each loss, where memory that settles would
+  the last 800 losses added 4.3 MiB, for a limit of 4. Two other runs of that day, one of them of `main`, added 2.4 MiB. On 2027-01-01, on the PC where the engine is written, it failed twice out of two, once by 14.5 MiB, where CI passes on the same code. It climbs from one count to the next, about 3 to 5 KiB for each loss, where memory that settles would
   stop. Whether the engine, uwui's renderer or lavapipe keeps it is not known: ten thousand losses, then a profile of the heap, would say. The limit stays.
 - **The shaders compiled ahead for Direct3D 12 were never drawn with** ([their rules](rules/engine/shaders.md)): DXC alone judged the DXIL.
   Followed at [N11](plan/n.md#the-steps).
@@ -948,6 +948,14 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   Followed at step 4, with bodies at rest that cost nothing; what still moves then is to be measured again.
 - **A ray on a ground costs 13 to 45 % more than in Jolt** (`src/ground.rs`): each triangle is asked in `f64`, one after the other, so that none passes between two. A car's four still take under half of its sub-step. Followed at step 4.
 - **A list of triangles takes three times the memory that it does in Jolt,** 45 bytes a triangle for 16, and heights five times, 7.4 for 1.5: Jolt packs corners and boxes in fewer bits, and heights in 8, which moves them by up to half a millimetre in hills of 30 cm. No game asks for better yet.
+- **Hulls cost more than in Jolt:** 1.8 times the cycles on one thread where a third of 2,000 bodies are hulls, 2.7 times in one great heap of them, and 5 times on hills ([measured](measurements.md#m75a6-hulls-beside-jolt-ryzen-7-7800x3d), on a loaded machine). Most of it is to find again at each step where two that did not move touch (`src/faceted.rs`, `src/facet/hulls.rs`), which Jolt keeps.
+  Worlds without a hull take 1 to 3.5 % more instructions since. The times beside Jolt on a quiet machine, and on eight threads, wait for M7.5a9.
+  Followed at step 4, with bodies at rest that cost nothing.
+- **A few stones never rest:** of 1,440 in heaps, 1 still moves after 40 s, and of 960 bodies made of several stones, 3 after 30 s; the same bodies made of boxes all rest. Of 1,920 each alone on hills, held by friction, 5 creep by 0.1 to 0.4 mm in 2 s. Followed at step 5.
+- **On hills, a hull sinks as a box does where its centre passes behind the plane of a triangle,** which then holds it no more: by up to 8 cm, of 3,000 dropped, half of which go in by less than half a millimetre. Of 3,000 thrown at a slab at 15 m/s, the deepest goes in by 9 cm, and at 40 m/s by 29;
+  none goes through, and they come out by themselves. Followed at step 2.
+- **The corners that bear are chosen for hulls alone** (`src/bearing.rs`). Boxes keep the widest four of their corners below, which are all in a plane; on hills, where a box stands on crests, to choose as for a hull may hold it better. It was not tried: it changes every world of boxes.
+- **A hull of more than 64 corners is refused, and nothing makes it simpler:** a game that takes the points of a model chooses among them itself. Followed with what makes hulls out of a model, in [physics in games](rules/engine/physics-in-games.md#not-built-yet).
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.
 

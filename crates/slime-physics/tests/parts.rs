@@ -234,7 +234,7 @@ fn a_body_on_round_feet_stands() {
             let turned = Quat::from_rotation_y(turn * std::f32::consts::FRAC_PI_2);
             parts.push(Part {
                 position: turned * Vec3::new(0.3, height, 0.3),
-                shape,
+                shape: shape.clone(),
                 mass: 1.0,
                 ..Part::default()
             });
@@ -511,13 +511,13 @@ fn what_is_left_of_a_body_goes_on_as_it_went() {
         let ids: Vec<_> = world.parts(id).map(|(id, _)| id).collect();
         let moved = Part {
             position: Vec3::new(0.9, -0.8, 0.0),
-            ..parts[2]
+            ..parts[2].clone()
         };
         for change in 0..3 {
             match change {
-                0 => assert_eq!(world.remove_part(ids[1]), Ok(Some(parts[1]))),
-                1 => assert_eq!(world.set_part(ids[2], moved), Ok(true)),
-                _ => assert!(world.add_part(id, parts[1]).unwrap().is_some()),
+                0 => assert_eq!(world.remove_part(ids[1]), Ok(Some(parts[1].clone()))),
+                1 => assert_eq!(world.set_part(ids[2], moved.clone()), Ok(true)),
+                _ => assert!(world.add_part(id, parts[1].clone()).unwrap().is_some()),
             }
             let (now, left) = of(&world);
             assert!(now.position.distance(first.position) < 1e-5, "{now:?}");
@@ -532,7 +532,10 @@ fn what_is_left_of_a_body_goes_on_as_it_went() {
             }
         }
         let (_, left) = of(&world);
-        assert_eq!(left, [parts[0], moved, parts[3], parts[1]]);
+        assert_eq!(
+            left,
+            [parts[0].clone(), moved, parts[3].clone(), parts[1].clone()]
+        );
     }
 }
 
@@ -543,7 +546,9 @@ fn a_part_removed_moved_or_added_counts_from_the_next_step() {
     let shelf = piece(Vec3::Y * 1.05, Vec3::new(0.6, 0.05, 0.6), 10.0);
     let begun = || {
         let mut world = world(60);
-        let body = world.add(Body::default(), &[foot, shelf]).unwrap();
+        let body = world
+            .add(Body::default(), &[foot.clone(), shelf.clone()])
+            .unwrap();
         let on_it = piece(Vec3::ZERO, Vec3::splat(0.2), 10.0);
         let on_it = world.add(at(0.0, 1.3, 0.0), &[on_it]).unwrap();
         run(&mut world, &ground(), 60);
@@ -561,14 +566,14 @@ fn a_part_removed_moved_or_added_counts_from_the_next_step() {
     };
     let (mut world, body, on_it, from) = begun();
     let shelf_id = world.parts(body).nth(1).unwrap().0;
-    assert_eq!(world.remove_part(shelf_id), Ok(Some(shelf)));
+    assert_eq!(world.remove_part(shelf_id), Ok(Some(shelf.clone())));
     falls(&mut world, on_it, from);
 
     let (mut world, body, on_it, from) = begun();
     let shelf_id = world.parts(body).nth(1).unwrap().0;
     let aside = Part {
         position: shelf.position + Vec3::X * 2.0,
-        ..shelf
+        ..shelf.clone()
     };
     assert_eq!(world.set_part(shelf_id, aside), Ok(true));
     falls(&mut world, on_it, from);
@@ -578,7 +583,7 @@ fn a_part_removed_moved_or_added_counts_from_the_next_step() {
     let shelf_id = world.parts(body).nth(1).unwrap().0;
     let raised = Part {
         position: shelf.position + Vec3::Y * 0.01,
-        ..shelf
+        ..shelf.clone()
     };
     assert_eq!(world.set_part(shelf_id, raised), Ok(true));
     world.step(&ground());
@@ -595,7 +600,7 @@ fn a_part_removed_moved_or_added_counts_from_the_next_step() {
     run(&mut world, &ground(), 6);
     let lower = Part {
         position: shelf.position - Vec3::Y * 0.2,
-        ..shelf
+        ..shelf.clone()
     };
     assert!(world.add_part(body, lower).unwrap().is_some());
     run(&mut world, &ground(), 60);
@@ -751,7 +756,7 @@ fn a_ball_that_swings_around_its_body_strikes_where_it_goes() {
                 ..Body::default()
             };
             if !last {
-                world.add(body, &[hub, ball]).unwrap();
+                world.add(body, &[hub.clone(), ball.clone()]).unwrap();
             }
             // One in its way, one out of its reach by a little more than what it goes aside of the straight way in a step.
             let small = Part {
@@ -759,7 +764,9 @@ fn a_ball_that_swings_around_its_body_strikes_where_it_goes() {
                 mass: 0.1,
                 ..Part::default()
             };
-            let struck = world.add(at(2.0, 0.0, 0.0), &[small]).unwrap();
+            let struck = world
+                .add(at(2.0, 0.0, 0.0), std::slice::from_ref(&small))
+                .unwrap();
             let turn = f64::from(spin) * STEP;
             let beside = -2.41 - turn * turn;
             let spared = world.add(at(beside, 0.0, 0.0), &[small]).unwrap();
@@ -793,7 +800,7 @@ fn a_body_given_from_another_origin_does_the_same() {
     let moved = Part {
         position: aside,
         rotation: turn,
-        ..plain
+        ..plain.clone()
     };
     let start = Body {
         rotation: Quat::from_rotation_x(0.4),
@@ -809,7 +816,7 @@ fn a_body_given_from_another_origin_does_the_same() {
     };
     let mut worlds = [(start, plain), (elsewhere, moved)].map(|(body, part)| {
         let mut world = world(60);
-        let id = world.add(body, &[part]).unwrap();
+        let id = world.add(body, std::slice::from_ref(&part)).unwrap();
         (world, id, part)
     });
     for step in 0..40 {
@@ -936,7 +943,7 @@ fn a_body_set_as_it_is_goes_on_as_it_was() {
         ..Body::default()
     };
     let far = piece(Vec3::new(300.0, 400.0, 100.0), Vec3::splat(0.5), 10.0);
-    let id = world.add(turning, &[far]).unwrap();
+    let id = world.add(turning, std::slice::from_ref(&far)).unwrap();
     let centre = |world: &World| {
         let body = world.body(id).unwrap();
         body.position + body.rotation.as_dquat() * far.position.as_dvec3()
@@ -957,25 +964,54 @@ fn a_part_that_is_wrong_is_refused_and_changes_nothing() {
     let mut wrong = Vec::new();
     for x in [f32::NAN, f32::INFINITY, -1_000.1] {
         let position = Vec3::new(0.0, x, 0.0);
-        wrong.push((Part { position, ..good }, Refused::Position));
+        wrong.push((
+            Part {
+                position,
+                ..good.clone()
+            },
+            Refused::Position,
+        ));
     }
     let rotation = Quat::from_array([0.0; 4]);
-    wrong.push((Part { rotation, ..good }, Refused::Rotation));
+    wrong.push((
+        Part {
+            rotation,
+            ..good.clone()
+        },
+        Refused::Rotation,
+    ));
     let shape = Shape::Ball { radius: 0.0 };
     wrong.push((Part { shape, ..good }, Refused::Size));
-    wrong.push((Part { mass: 0.0, ..good }, Refused::Mass));
+    wrong.push((
+        Part {
+            mass: 0.0,
+            ..good.clone()
+        },
+        Refused::Mass,
+    ));
     let surface = Surface {
         friction: -1.0,
         ..Surface::default()
     };
-    wrong.push((Part { surface, ..good }, Refused::Surface));
+    wrong.push((
+        Part {
+            surface,
+            ..good.clone()
+        },
+        Refused::Surface,
+    ));
     let mut world = world(60);
-    let id = world.add(Body::default(), &[good, good]).unwrap();
+    let id = world
+        .add(Body::default(), &[good.clone(), good.clone()])
+        .unwrap();
     let part = world.parts(id).next().unwrap().0;
     let before = world.hash();
     for (wrong, refused) in wrong {
-        assert_eq!(world.add(Body::default(), &[good, wrong]), Err(refused));
-        assert_eq!(world.add_part(id, wrong), Err(refused));
+        assert_eq!(
+            world.add(Body::default(), &[good.clone(), wrong.clone()]),
+            Err(refused)
+        );
+        assert_eq!(world.add_part(id, wrong.clone()), Err(refused));
         assert_eq!(world.set_part(part, wrong), Err(refused));
     }
     assert_eq!(world.add(Body::default(), &[]), Err(Refused::Empty));

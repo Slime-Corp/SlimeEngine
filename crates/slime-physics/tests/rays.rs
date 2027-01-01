@@ -5,11 +5,11 @@ mod common;
 
 use std::collections::HashMap;
 
-use common::{Random, boxed, furniture, ground, mixed, nothing};
+use common::{Random, Weighed, boxed, furniture, ground, mixed, nothing};
 use slime_math::{DQuat, DVec3, Quat, Vec3};
 use slime_physics::{
-    Body, BodyId, Filter, Hit, Layers, Part, Ray, Refused, Settings, Shape, Sight, Struck, Surface,
-    Wall, Walls, World,
+    Body, BodyId, Filter, Hit, Hull, Layers, Part, Ray, Refused, Settings, Shape, Sight, Struck,
+    Surface, Wall, Walls, World,
 };
 
 fn ray(from: DVec3, way: DVec3) -> Ray {
@@ -42,6 +42,7 @@ fn gap(wall: &Wall, place: DVec3) -> f64 {
             half_length,
             radius,
         } => (DVec3::Y * f64::from(half_length), radius),
+        Shape::Hull(_) => unimplemented!("the gap to a hull"),
     };
     let past = seen.abs() - core;
     past.max(DVec3::ZERO).length() + past.max_element().min(0.0) - f64::from(radius)
@@ -111,7 +112,7 @@ fn a_ray_meets_a_shape_where_its_surface_is() {
             way = (own + way * 10.0_f64.powf(-7.0 + random.within(6.0))).normalize();
         }
         let asked = ray(aim - way * back, way * (back + size * 3.0));
-        let walls = Walls::new([wall]).unwrap();
+        let walls = Walls::new([wall.clone()]).unwrap();
         let found = nearest(&walls, &asked);
         // The rotation of a wall is an `f32`: what is a kilometre long ends some tenths of a millimetre aside.
         let off = 1e-6 * size + 1e-9;
@@ -160,6 +161,85 @@ fn a_ray_meets_a_shape_where_its_surface_is() {
     assert!(all.iter().all(|&count| count > rounds / 20), "{all:?}");
 }
 
+/// A ray meets a hull where it goes in through the planes of its faces, worked out from its corners alone.
+#[test]
+fn a_ray_meets_a_hull_where_its_faces_are() {
+    let mut random = Random(12);
+    let (mut met, mut missed, mut inside) = (0, 0, 0);
+    let rounds = if cfg!(debug_assertions) { 60 } else { 2_000 };
+    for _ in 0..rounds {
+        let size = 10.0_f64.powf(random.within(2.0));
+        let half_size = (direction(&mut random).abs() + DVec3::splat(0.1)) * size;
+        let shape = common::stone(&mut random, half_size.as_vec3());
+        let Shape::Hull(hull) = &shape else {
+            unreachable!()
+        };
+        let weighed = Weighed::of(hull);
+        let wall = Wall {
+            position: (direction(&mut random) * 100.0).round(),
+            rotation: Quat::from_scaled_axis(direction(&mut random).as_vec3() * 3.0),
+            shape,
+            ..Wall::default()
+        };
+        let turn = wall.rotation.as_dquat().normalize();
+        let walls = Walls::new([wall.clone()]).unwrap();
+        for _ in 0..50 {
+            let aim = weighed.centre + direction(&mut random) * size * random.within(1.3);
+            let way = direction(&mut random);
+            let back = size * 3.0 * (1.0 + random.within(1.0));
+            let from = aim - way * back;
+            let asked = ray(
+                wall.position + turn * from,
+                turn * way * (back + size * 4.0),
+            );
+            // Where it goes into the last of the planes, and out of the first.
+            let (mut enters, mut leaves, mut by) = (f64::NEG_INFINITY, f64::INFINITY, DVec3::ZERO);
+            for (normal, height, _) in &weighed.faces {
+                let (slant, over) = (normal.dot(way), normal.dot(from) - height);
+                if slant < 0.0 && over / -slant > enters {
+                    (enters, by) = (over / -slant, *normal);
+                } else if slant > 0.0 {
+                    leaves = leaves.min(over / -slant);
+                }
+            }
+            // Corners that are all but in a plane are of one face: a hair of what the whole measures.
+            let off = 2e-3 * size;
+            let found = nearest(&walls, &asked);
+            if (leaves - enters).abs() < 20.0 * off || enters.abs() < off || leaves.abs() < off {
+                continue;
+            }
+            if leaves < enters || leaves < 0.0 {
+                assert_eq!(found, None, "{wall:?} {asked:?}");
+                missed += 1;
+                continue;
+            }
+            let hit = found.unwrap_or_else(|| panic!("missed: {wall:?} {asked:?}"));
+            let Some(normal) = hit.normal else {
+                assert!(enters < 0.0 && hit.distance == 0.0, "{wall:?} {asked:?}");
+                inside += 1;
+                continue;
+            };
+            let slant = -by.dot(way);
+            assert!(
+                (hit.distance - enters).abs() * slant < off,
+                "{} for {enters}: {wall:?} {asked:?}",
+                hit.distance
+            );
+            let over = weighed.over(turn.inverse() * (hit.position - wall.position));
+            assert!(over.abs() < off, "{over} m from it: {wall:?} {asked:?}");
+            let its = turn.inverse() * normal.as_dvec3();
+            let face = weighed.faces.iter().filter(|(other, height, _)| {
+                let place = turn.inverse() * (hit.position - wall.position);
+                other.dot(its) > 0.999 && (other.dot(place) - height).abs() < off
+            });
+            assert!(face.count() > 0, "no face is that way: {wall:?} {asked:?}");
+            met += 1;
+        }
+    }
+    let all = [met, missed, inside];
+    assert!(all.iter().all(|&count| count > rounds), "{all:?}");
+}
+
 /// Blocks whose faces are level, and some alike in one place but for one thing: many are as near.
 fn blocks() -> Vec<Wall> {
     let mut walls = Vec::new();
@@ -187,14 +267,14 @@ fn blocks() -> Vec<Wall> {
         position: DVec3::new(1.0, 0.5, 0.0),
         ..Wall::default()
     };
-    walls.push(there);
+    walls.push(there.clone());
     walls.push(Wall {
         rotation: Quat::from_array([0.0, 1.0, 0.0, 0.0]),
-        ..there
+        ..there.clone()
     });
     walls.push(Wall {
         layers: Layers(6),
-        ..there
+        ..there.clone()
     });
     walls
 }
@@ -202,9 +282,16 @@ fn blocks() -> Vec<Wall> {
 /// The bodies of a world with their parts, each with its rank here.
 type Given = Vec<(Body, Vec<Part>)>;
 
-/// Bodies of every shape and of several, and crates side by side.
+/// Bodies of every shape and of several, half of them of stones, and crates side by side.
 fn given() -> Given {
-    let mut bodies = furniture(20);
+    let mut random = Random(30);
+    let furniture = furniture(20).into_iter().enumerate();
+    let mut bodies: Given = furniture
+        .map(|(rank, (body, parts))| match rank % 2 {
+            0 => (body, parts),
+            _ => (body, common::in_stone(&mut random, parts)),
+        })
+        .collect();
     bodies.extend(mixed(20).into_iter().map(|body| {
         let (mut body, part) = body.apart();
         // Beside those before, some of which are the same.
@@ -298,7 +385,7 @@ fn the_answers_do_not_follow_the_order_in_which_things_were_added() {
                 names.insert(gone, rank);
             }
         }
-        let its_walls = Walls::new(wall_order.iter().map(|&rank| walls[rank])).unwrap();
+        let its_walls = Walls::new(wall_order.iter().map(|&rank| walls[rank].clone())).unwrap();
         let sight = world.look();
         let answers = asked.iter().map(|ray| {
             let all = sight.all(&its_walls, ray, &Filter::default()).unwrap();
@@ -330,7 +417,7 @@ fn things_alike_in_one_place_come_in_the_order_of_their_names() {
     for rank in [6, 3, 0] {
         world.remove(bodies.remove(rank));
     }
-    let walls = Walls::new([Wall::default(); 7]).unwrap();
+    let walls = Walls::new([(); 7].map(|()| Wall::default())).unwrap();
     let down = ray(DVec3::Y * 2.0, DVec3::Y * -2.0);
     let sight = world.look();
     let all = sight.all(&walls, &down, &Filter::default()).unwrap();
@@ -390,8 +477,13 @@ fn moved(by: DVec3) -> (World, Walls) {
         // Two alike, on either side of the body's origin: its centre of mass is there, to the last bit.
         let position = grid(body.position) + by;
         let aside = Vec3::new(0.4, 0.3, -0.7);
+        let shape = match &parts[0].shape {
+            Shape::Hull(hull) => common::both_ways(hull),
+            shape => shape.clone(),
+        };
         let parts = [aside, -aside].map(|position| Part {
             position,
+            shape: shape.clone(),
             ..parts[0]
         });
         world.add(Body { position, ..body }, &parts).unwrap();
@@ -466,7 +558,7 @@ fn what_a_ray_begins_on_and_in() {
     ];
     for shape in shapes {
         let walls = Walls::new([Wall {
-            shape,
+            shape: shape.clone(),
             ..Wall::default()
         }])
         .unwrap();
@@ -678,7 +770,7 @@ fn a_ray_goes_on_from_where_another_met_something() {
                 shape,
                 ..Wall::default()
             };
-            let walls = Walls::new([wall]).unwrap();
+            let walls = Walls::new([wall.clone()]).unwrap();
             let way = direction(&mut random);
             let from = position + direction(&mut random) * size * 0.3 - way * size * 10.0;
             let Some(hit) = nearest(&walls, &ray(from, way * size * 20.0)) else {
@@ -803,7 +895,10 @@ fn what_is_given_back_as_it_was_read_moves_nothing() {
     let run = |give_back: bool| {
         let mut world = World::new(Settings::default()).unwrap();
         let mut random = Random(14);
-        for (body, mut parts) in furniture(30) {
+        for (rank, (body, mut parts)) in furniture(30).into_iter().enumerate() {
+            if rank % 2 == 0 {
+                parts = common::in_stone(&mut random, parts);
+            }
             for part in &mut parts {
                 let axis = direction(&mut random).as_vec3();
                 part.rotation = Quat::from_axis_angle(axis, random.within(3.0) as f32);
@@ -841,7 +936,9 @@ fn what_is_turned_is_met_as_it_now_is() {
     let up = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     for whole in [false, true] {
         let mut world = World::new(Settings::default()).unwrap();
-        let id = world.add(Body::default(), &[plank]).unwrap();
+        let id = world
+            .add(Body::default(), std::slice::from_ref(&plank))
+            .unwrap();
         let height = |world: &World| {
             let down = ray(DVec3::Y * 5.0, DVec3::Y * -10.0);
             let hit = world.look().nearest(&nothing(), &down, &Filter::default());
@@ -876,7 +973,8 @@ fn of_two_as_near_the_first_is_told_by_its_place() {
             let (at, parts) = [
                 (1.0, [wide(-3.0), wide(3.0)]),
                 (0.0, [wide(-1.0), wide(1.0)]),
-            ][rank];
+            ][rank]
+                .clone();
             let body = Body {
                 position: DVec3::X * at,
                 ..Body::default()
@@ -893,6 +991,48 @@ fn of_two_as_near_the_first_is_told_by_its_place() {
         let order = [ids[0], ids[1], ids[1], ids[0]];
         assert_eq!(bodies.collect::<Vec<_>>(), order);
     }
+}
+
+/// A stone and its image in a mirror, back to back in one place, both of whose tops a ray meets at once.
+#[test]
+fn of_two_hulls_as_near_the_first_is_told_by_its_corners() {
+    let side = |way: f32, height: f32| {
+        let corners = [
+            (1.0, 0.0),
+            (-1.0, 0.5),
+            (-1.0, -0.5),
+            (0.5, 1.0),
+            (0.5, -1.0),
+        ];
+        corners.map(|(x, z)| Vec3::new(x * way, height, z))
+    };
+    let stone = |way: f32| {
+        let hull = Hull::new(&[side(way, -0.5), side(way, 0.5)].concat()).unwrap();
+        // Its centre of mass at the origin of its body.
+        let centre = common::Weighed::of(&hull).centre.as_vec3();
+        let corners: Vec<Vec3> = hull.corners().map(|corner| corner - centre).collect();
+        Shape::Hull(Hull::new(&corners).unwrap())
+    };
+    let down = ray(DVec3::Y * 2.0, DVec3::Y * -5.0);
+    let first = [[1.0, -1.0], [-1.0, 1.0]].map(|ways| {
+        let mut world = World::new(Settings::default()).unwrap();
+        let ids = ways.map(|way| {
+            let part = Part {
+                shape: stone(way),
+                ..Part::default()
+            };
+            (world.add(Body::default(), &[part]).unwrap(), way)
+        });
+        let met = world
+            .look()
+            .all(&nothing(), &down, &Filter::default())
+            .unwrap();
+        assert_eq!(met.len(), 2);
+        assert_eq!(met[0].distance, met[1].distance);
+        let is_first = |id| matches!(met[0].what, Struck::Part { body, .. } if body == id);
+        ids.into_iter().find(|&(id, _)| is_first(id)).unwrap().1
+    });
+    assert_eq!(first[0], first[1]);
 }
 
 #[test]
@@ -1034,7 +1174,7 @@ fn the_worst_rays_and_shapes_give_numbers() {
             ..Wall::default()
         };
         let asked = ray(from, way);
-        if let Some(hit) = nearest(&Walls::new([wall]).unwrap(), &asked) {
+        if let Some(hit) = nearest(&Walls::new([wall.clone()]).unwrap(), &asked) {
             assert!(hit.position.is_finite(), "{wall:?} {asked:?}");
             assert!(hit.distance >= 0.0 && hit.distance <= way.length() * (1.0 + 1e-15));
             let normal = hit.normal.map_or(1.0, |normal| normal.length());

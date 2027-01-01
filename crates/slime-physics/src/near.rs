@@ -9,8 +9,9 @@ use slime_tasks::Team;
 
 use crate::body::{Part, Surface};
 use crate::bounds::{Bounds, Tree};
-use crate::collide::Turned;
+use crate::collide::{Turned, Whole};
 use crate::contact::{Contact, WALL};
+use crate::hull::Solid;
 use crate::state::{Name, Piece, State};
 use crate::step::BLOCK;
 use crate::walls::Walls;
@@ -67,7 +68,7 @@ impl Default for Placed {
 /// Where a part is in a body turned along these axes, whose centre of mass is there from its origin: from this centre to its own, along the body's axes then
 /// along the world's, and its shape as it is turned.
 pub(crate) fn put(part: &Part, centre: Vec3, axes: &Mat3) -> (Vec3, Vec3, Turned) {
-    let from_centre = part.position - centre;
+    let from_centre = part.centre() - centre;
     // What is right at its body's centre, and turned as it is, is most of what there is: it needs neither product nor turn.
     let arm = if from_centre == Vec3::ZERO {
         NOWHERE
@@ -167,12 +168,17 @@ impl Search {
         self.left.resize(state.ranges.len(), false);
         let ranges = state.ranges.chunks_mut(BLOCK);
         let left = self.left.chunks_mut(BLOCK);
-        let blocks = ranges.zip(left).zip(placed.chunks(BLOCK));
-        let any_left = team.map(blocks, |((ranges, left), placed)| {
-            for ((range, left), placed) in ranges.iter_mut().zip(&mut *left).zip(placed) {
+        let parts = placed.chunks(BLOCK).zip(state.pieces.chunks(BLOCK));
+        let any_left = team.map(ranges.zip(left).zip(parts), |((ranges, left), parts)| {
+            let parts = parts.0.iter().zip(parts.1);
+            for ((range, left), (placed, piece)) in ranges.iter_mut().zip(&mut *left).zip(parts) {
                 let body = placed.body as usize;
                 let centre = poses[body].position + placed.arm.as_dvec3();
-                let reached = Bounds::around(centre, &placed.shape)
+                let whole = Whole {
+                    turned: &placed.shape,
+                    solid: piece.part.shape.solid(),
+                };
+                let reached = Bounds::around(centre, whole)
                     .swept(velocities[body].linear * seconds)
                     .swept(fall)
                     .grown(f64::from(REACH + placed.turn));
@@ -214,12 +220,21 @@ pub(crate) struct Other<'a> {
     pub shape: Turned,
     /// From the centre of the part to that of the other.
     pub offset: Vec3,
+    /// What it is made of, if it is a hull.
+    pub solid: Option<&'a Solid>,
     pub surface: Surface,
     /// The other as the step begins, or nothing for a wall.
     pub placed: Option<&'a Placed>,
 }
 
 impl<'a> Other<'a> {
+    pub fn whole(&self) -> Whole<'_> {
+        Whole {
+            turned: &self.shape,
+            solid: self.solid,
+        }
+    }
+
     /// From the centre of mass of its body to its own centre.
     pub fn arm(&self) -> Vec3 {
         self.placed.map_or(NOWHERE, |other| other.arm)
@@ -229,8 +244,8 @@ impl<'a> Other<'a> {
     pub fn of(
         contact: &Contact,
         here: &Placed,
-        state: &State,
-        walls: &Walls,
+        state: &'a State,
+        walls: &'a Walls,
         placed: &'a [Placed],
     ) -> Self {
         let centre = state.poses[here.body as usize].position;
@@ -248,16 +263,19 @@ impl<'a> Other<'a> {
             return Self {
                 shape: wall.shape,
                 offset: seen(wall.position, Vec3::ZERO),
+                solid: wall.whole().solid,
                 surface: wall.surface,
                 placed: None,
             };
         }
         let rank = state.parts.rank(contact.other);
         let other = &placed[rank];
+        let part = &state.pieces[rank].part;
         Self {
             shape: other.shape,
+            solid: part.shape.solid(),
             offset: seen(state.poses[other.body as usize].position, other.arm),
-            surface: state.pieces[rank].part.surface,
+            surface: part.surface,
             placed: Some(other),
         }
     }

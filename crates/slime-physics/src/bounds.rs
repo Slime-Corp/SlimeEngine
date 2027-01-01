@@ -2,7 +2,7 @@
 
 use slime_math::DVec3;
 
-use crate::collide::Turned;
+use crate::collide::Whole;
 
 /// What lies between two corners.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,9 +19,17 @@ impl Bounds {
     };
 
     /// Around a turned shape, whose centre is there.
-    pub fn around(position: DVec3, shape: &Turned) -> Self {
-        let core = (shape.axes.abs() * shape.half_size).as_dvec3();
-        let half = core + DVec3::splat(f64::from(shape.radius));
+    pub fn around(position: DVec3, shape: Whole) -> Self {
+        let Whole { turned, solid } = shape;
+        if let Some(solid) = solid {
+            let (least, most) = solid.still.ends(&turned.axes);
+            return Self {
+                min: position + least.as_dvec3(),
+                max: position + most.as_dvec3(),
+            };
+        }
+        let core = (turned.axes.abs() * turned.half_size).as_dvec3();
+        let half = core + DVec3::splat(f64::from(turned.radius));
         Self {
             min: position - half,
             max: position + half,

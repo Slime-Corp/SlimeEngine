@@ -11,10 +11,11 @@ mod common;
 
 use common::hills::Hills;
 use common::{
-    Body, Random, World, at, boxed, change_parts, furniture, heap, loaded_table, mixed, run, world,
+    Body, Random, World, at, boxed, change_parts, furniture, heap, in_stone, loaded_table, mixed,
+    run, stone, world,
 };
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Filter, Ground, Ray, Settings, Struck, Surface, Wall, Walls};
+use slime_physics::{Filter, Ground, Ray, Settings, Shape, Struck, Surface, Wall, Walls};
 
 /// A floor, and a slope that throws what falls on it aside.
 fn slope() -> Walls {
@@ -62,8 +63,9 @@ fn hills() -> Walls {
 }
 
 /// Each world once it ran: a heap that falls on a slope, crates that lean on each other, bodies that spin alone, a heap of every shape, one of bodies of
-/// several shapes, some of whose parts are changed as it falls, tables on many legs loaded on one side, bodies of every kind on hills.
-fn worlds() -> [(&'static str, World); 7] {
+/// several shapes, some of whose parts are changed as it falls, tables on many legs loaded on one side, bodies of every kind on hills, then a
+/// heap of hulls and of bodies of several on a slope, and on hills.
+fn worlds() -> [(&'static str, World); 9] {
     let walls = slope();
     let mut falling = world();
     for body in heap(60) {
@@ -141,6 +143,26 @@ fn worlds() -> [(&'static str, World); 7] {
         run(&mut hilly, &grounds, 60);
         change_parts(&mut hilly);
     }
+    let [stones, quarry] = [&walls, &grounds].map(|walls| {
+        let mut random = Random(13);
+        let mut world = world();
+        for (body, parts) in furniture(40) {
+            let parts = in_stone(&mut random, parts);
+            slime_physics::World::add(&mut world, body, &parts).unwrap();
+        }
+        for mut body in mixed(30) {
+            body.position.x -= 3.0;
+            if let Shape::Box { half_size } = body.shape {
+                body.shape = stone(&mut random, half_size);
+            }
+            world.add(body).unwrap();
+        }
+        for _ in 0..4 {
+            run(&mut world, walls, 60);
+            change_parts(&mut world);
+        }
+        world
+    });
     [
         ("falling", falling),
         ("piled", piled),
@@ -149,6 +171,8 @@ fn worlds() -> [(&'static str, World); 7] {
         ("furnished", furnished),
         ("loaded", loaded),
         ("hilly", hilly),
+        ("stones", stones),
+        ("quarry", quarry),
     ]
 }
 
@@ -179,7 +203,7 @@ fn motion(world: &World) -> u64 {
     hash
 }
 
-const GOLDEN: [(&str, u64, u64); 7] = [
+const GOLDEN: [(&str, u64, u64); 9] = [
     ("falling", 0x0053_55c8_4632_c804, 0x73a6_3bdd_7e16_1a74),
     ("piled", 0xced0_b9c2_49fd_5107, 0x3cd6_c36d_8bf0_6037),
     ("alone", 0x8c09_d634_bb00_4f1d, 0xc97e_a248_4887_3ee9),
@@ -187,6 +211,8 @@ const GOLDEN: [(&str, u64, u64); 7] = [
     ("furnished", 0xbdae_52c7_96f9_4d2f, 0x5e7f_26e2_afb4_4983),
     ("loaded", 0x2595_c721_0ee7_fa20, 0x9a15_70e4_bee6_51cc),
     ("hilly", 0x2fee_911c_e5e5_c78a, 0x574e_a23d_4a3b_06be),
+    ("stones", 0xead6_bd0b_4edb_0573, 0x2295_a8bf_8da4_2b08),
+    ("quarry", 0x5f6f_272e_d1fa_d4c3, 0x50f9_c5ee_406e_ef54),
 ];
 
 #[test]
@@ -197,18 +223,27 @@ fn worlds_run_to_the_bits_kept_here() {
     assert_eq!(found, GOLDEN, "the hashes are now:\n{}", lines.concat());
 }
 
-/// The hash of all that some rays meet in a heap of every shape that fell, and how many things that is: on a slope, then on hills.
-const RAYS: [(u64, usize); 2] = [(0x225f_756f_a92c_aaaa, 6224), (0x4026_6a2b_1144_c2ae, 6996)];
+/// The hash of all that some rays meet in a heap of every shape that fell, and how many things that is: on a slope, on hills, then there with hulls for
+/// boxes.
+const RAYS: [(u64, usize); 3] = [
+    (0x225f_756f_a92c_aaaa, 6224),
+    (0x4026_6a2b_1144_c2ae, 6996),
+    (0x3b18_4cf0_f676_6b3f, 5986),
+];
 
 #[test]
 fn rays_give_the_bits_kept_here() {
-    let found = [slope(), hills()].map(|walls| rays(&walls));
+    let found = [(slope(), false), (hills(), false), (hills(), true)]
+        .map(|(walls, are_stones)| rays(&walls, are_stones));
     assert_eq!(found, RAYS, "the hashes are now {found:#x?}");
 }
 
-fn rays(walls: &Walls) -> (u64, usize) {
-    let mut world = world();
-    for body in mixed(60) {
+fn rays(walls: &Walls, are_stones: bool) -> (u64, usize) {
+    let (mut world, mut stones) = (world(), Random(17));
+    for mut body in mixed(60) {
+        if let (Shape::Box { half_size }, true) = (&body.shape, are_stones) {
+            body.shape = stone(&mut stones, *half_size);
+        }
         world.add(body).unwrap();
     }
     run(&mut world, walls, 120);

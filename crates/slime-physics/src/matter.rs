@@ -24,14 +24,17 @@ impl Matter {
     pub fn of<'a>(parts: impl Iterator<Item = &'a Part> + Clone) -> Self {
         let mut first = parts.clone();
         match (first.next(), first.next()) {
-            (Some(alone), None) => Self {
-                mass: alone.mass,
-                inverse_mass: 1.0 / alone.mass,
-                inertia: alone.shape.inertia(alone.mass),
-                own: (alone.rotation != Quat::IDENTITY).then_some(alone.rotation),
-                centre: alone.position,
-                alone: true,
-            },
+            (Some(alone), None) => {
+                let own = alone.own_rotation();
+                Self {
+                    mass: alone.mass,
+                    inverse_mass: 1.0 / alone.mass,
+                    inertia: alone.shape.inertia(alone.mass),
+                    own: (own != Quat::IDENTITY).then_some(own),
+                    centre: alone.centre(),
+                    alone: true,
+                }
+            }
             _ => Self::of_several(parts),
         }
     }
@@ -40,15 +43,15 @@ impl Matter {
         let (mut mass, mut moment) = (0.0, DVec3::ZERO);
         for part in parts.clone() {
             mass += f64::from(part.mass);
-            moment += part.position.as_dvec3() * f64::from(part.mass);
+            moment += part.centre().as_dvec3() * f64::from(part.mass);
         }
         let centre = moment / mass;
         // Around the centre of all, each part adds what it is around its own, and its mass by the square of how far it is (Huygens and Steiner).
         let mut inertia = DMat3::ZERO;
         for part in parts {
             let own = part.shape.inertia(part.mass).as_dvec3();
-            let axes = DMat3::from_quat(part.rotation.as_dquat());
-            let away = part.position.as_dvec3() - centre;
+            let axes = DMat3::from_quat(part.own_rotation().as_dquat());
+            let away = part.centre().as_dvec3() - centre;
             let mass = f64::from(part.mass);
             let square = away.length_squared();
             let scaled = DMat3::from_cols(
@@ -121,7 +124,7 @@ const NOTHING: f64 = 1e-9;
 ///
 /// One corner after the other is brought to zero by a turn around the axis across it, which makes the others smaller (C. G. J. Jacobi, 1846; G. H. Golub
 /// and C. F. Van Loan, "Matrix Computations", 8.5).
-fn own_axes(inertia: &DMat3) -> (DVec3, Option<DQuat>) {
+pub(crate) fn own_axes(inertia: &DMat3) -> (DVec3, Option<DQuat>) {
     let columns = |matrix: &DMat3| {
         [matrix.x_axis, matrix.y_axis, matrix.z_axis].map(|column| column.to_array())
     };
@@ -230,7 +233,7 @@ mod tests {
             let moved = parts.iter().map(|part| Part {
                 position: turn * part.position + there,
                 rotation: turn,
-                ..*part
+                ..part.clone()
             });
             let matter = Matter::of(moved.collect::<Vec<_>>().iter());
             let off = matter.centre.distance(there);
@@ -247,7 +250,7 @@ mod tests {
         let moved = Part {
             position: Vec3::X,
             rotation: turn,
-            ..alone
+            ..alone.clone()
         };
         let (alone, moved) = (Matter::of([alone].iter()), Matter::of([moved].iter()));
         assert_eq!(
