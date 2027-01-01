@@ -1,7 +1,7 @@
 //! The scenes, made once for both libraries.
 
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Ground, Part, Shape, Surface, Triangles, Wall, Walls};
+use slime_physics::{Body, Ground, Hull, Part, Shape, Surface, Triangles, Wall, Walls};
 
 /// What a world is made of.
 pub struct Scene {
@@ -12,9 +12,9 @@ pub struct Scene {
     pub bodies: Vec<(Body, Vec<Part>)>,
 }
 
-pub const NAMES: [&str; 13] = [
-    "large", "level", "hills", "mesh", "balls", "stools", "modest", "handheld", "loose", "hill",
-    "shapes", "fall", "small",
+pub const NAMES: [&str; 16] = [
+    "large", "level", "hills", "mesh", "balls", "stools", "stones", "modest", "handheld", "loose",
+    "hill", "shapes", "quarry", "scree", "fall", "small",
 ];
 
 pub const SURFACE: Surface = Surface {
@@ -27,7 +27,7 @@ pub const SURFACE: Surface = Surface {
 impl Scene {
     pub fn walls(&self) -> Walls {
         let grounds = self.grounds.iter().map(Heights::ground);
-        let walls = Walls::new(self.walls.iter().copied()).expect("walls well made");
+        let walls = Walls::new(self.walls.iter().cloned()).expect("walls well made");
         walls.with_grounds(grounds).expect("grounds well made")
     }
 }
@@ -233,6 +233,26 @@ fn with_stools(mut scene: Scene) -> Scene {
     scene
 }
 
+/// The same bodies, one of so many a stone that fits in the box it was: of 24 models, as a game would have, each of 8 to 31 points on an egg.
+fn with_stones(mut scene: Scene, one_of: usize) -> Scene {
+    let model = |rank: usize| {
+        let points = (0..8 + rank).map(|point| {
+            let along = |kind| random(7, kind, 64 * rank + point);
+            let way = DVec3::new(along(0), along(1), along(2)).normalize_or(DVec3::X);
+            way.as_vec3() * SIZES[rank % 3] * 1.2
+        });
+        let hull = Hull::new(&points.collect::<Vec<_>>()).expect("points all around");
+        part(Shape::Hull(hull))
+    };
+    let models: Vec<Part> = (0..24).map(model).collect();
+    for (rank, (_, parts)) in scene.bodies.iter_mut().enumerate() {
+        if rank % one_of == one_of - 1 {
+            *parts = vec![models[rank / one_of % 24].clone()];
+        }
+    }
+    scene
+}
+
 /// The same bodies, one of three a ball and one a capsule.
 fn with_every_shape(scene: Scene) -> Scene {
     let mut scene = with_balls(scene);
@@ -332,6 +352,8 @@ pub fn named(name: &str) -> Option<Scene> {
         "balls" => with_balls(named("large")?),
         // The same, a third of the bodies stools, of five boxes each.
         "stools" => with_stools(named("large")?),
+        // The same, a third of the bodies stones.
+        "stones" => with_stones(named("large")?, 3),
         // The same world, with the bodies in motion of a game whose lowest tier is the modest one, then the handheld one.
         "modest" => Scene {
             walls: street(18_500),
@@ -353,6 +375,9 @@ pub fn named(name: &str) -> Option<Scene> {
         "hill" => hill(2_000, 16),
         // The same pit, a third of the bodies balls and a third capsules.
         "shapes" => with_every_shape(hill(2_000, 16)),
+        // The same pit, where all are stones; then these on hills.
+        "quarry" => with_stones(hill(2_000, 16), 1),
+        "scree" => with_stones(on_hills(2_000), 1),
         // All in the air at first, spinning, each leaving its place at every step.
         "fall" => {
             let mut scene = Scene {
