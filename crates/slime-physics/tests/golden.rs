@@ -211,8 +211,8 @@ const GOLDEN: [(&str, u64, u64); 9] = [
     ("furnished", 0xbdae_52c7_96f9_4d2f, 0x5e7f_26e2_afb4_4983),
     ("loaded", 0x2595_c721_0ee7_fa20, 0x9a15_70e4_bee6_51cc),
     ("hilly", 0x2fee_911c_e5e5_c78a, 0x574e_a23d_4a3b_06be),
-    ("stones", 0x1d8f_d460_af0f_593f, 0x2295_a8bf_8da4_2b08),
-    ("quarry", 0x77a0_a69f_8361_0db6, 0x50f9_c5ee_406e_ef54),
+    ("stones", 0xead6_bd0b_4edb_0573, 0x2295_a8bf_8da4_2b08),
+    ("quarry", 0x5f6f_272e_d1fa_d4c3, 0x50f9_c5ee_406e_ef54),
 ];
 
 #[test]

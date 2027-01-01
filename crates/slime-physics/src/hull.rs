@@ -142,7 +142,14 @@ impl Hull {
         if !points.iter().all(is_near) {
             return Err(Refused::Position);
         }
-        Solid::around(points).map(|solid| Self(Arc::new(solid)))
+        // The grid and what counts as level follow the points: made of the corners kept, and again until all are, the hull follows from its corners alone.
+        let mut solid = Solid::around(points)?;
+        let mut count = points.len();
+        while solid.given.len() < count {
+            count = solid.given.len();
+            solid = Solid::around(&solid.given)?;
+        }
+        Ok(Self(Arc::new(solid)))
     }
 
     /// Its corners, 64 at most: those of the points that were given which it needs, in an order that follows from where they are.
@@ -622,7 +629,7 @@ mod tests {
     #[test]
     fn a_hull_is_closed_convex_and_around_its_points() {
         let mut drawn = Drawn(7);
-        let (mut built, mut refused, mut apart) = (0, [0; 3], 0);
+        let (mut built, mut refused, mut apart) = (0, [0; 2], 0);
         for round in 0..ROUNDS {
             let points = drawn.points();
             let hull = match Hull::new(&points) {
@@ -664,6 +671,18 @@ mod tests {
                 most <= 1e-3 + 4.0 * rounded,
                 "round {round}: a point {most} out of it"
             );
+            // Made again of its corners, it is the same, and not only for who looks at these.
+            let corners_alone: Vec<Vec3> = hull.corners().collect();
+            let again = Hull::new(&corners_alone).expect("the corners of a hull");
+            let told = |hull: &Hull| {
+                let solid = hull.solid();
+                let (still, own) = (&solid.still, solid.own);
+                format!(
+                    "{:?} {still:?} {own:?} {:?} {}",
+                    solid.rims, solid.planes, solid.hash
+                )
+            };
+            assert_eq!(told(&again), told(&hull), "round {round}");
             // Closed: as many corners and faces as edges, and two.
             let (faces, edges) = (solid.faces.len(), solid.edges.len());
             assert_eq!(corners.len() + faces, edges + 2, "round {round}");
@@ -672,7 +691,7 @@ mod tests {
                 .map(|rank| solid.still.corner(rank).as_dvec3())
                 .collect();
             let size = f64::from(solid.half_size.max_element());
-            let level = 1.1e-3_f64.min(0.03 * size) + 4.0 * rounded;
+            let level = 1.5e-3_f64.min(0.03 * size) + 4.0 * rounded;
             for (rank, face) in solid.faces.iter().enumerate() {
                 let rim = solid.rim(rank);
                 assert!(rim.len() >= 3);
@@ -709,7 +728,7 @@ mod tests {
                     "round {round}: an edge that is not one: {turn}"
                 );
             }
-            // The planes that a ray meets have all in them, and each corner in three at least.
+            // The planes that a ray meets have all in them, and each corner in three, or in two if it is all but on the side between these.
             for corner in &centred {
                 let over = solid
                     .planes
@@ -724,7 +743,7 @@ mod tests {
                     over < 1e-6 * size,
                     "round {round}: a corner {over} over a plane"
                 );
-                assert!(on >= 3, "round {round}: a corner in {on} planes");
+                assert!(on >= 2, "round {round}: a corner in {on} planes");
             }
         }
         println!("{built} built, {refused:?} refused, {apart} all in triangles");

@@ -32,10 +32,10 @@ impl Drawn {
         Vec3::new(self.next(), self.next(), self.next()) * 2.0 - Vec3::ONE
     }
 
-    /// Points of every kind: rocks, balls, boxes, slabs, grids, prisms, rods, each more or less worn.
+    /// Points of every kind: rocks, balls, boxes, slabs, grids, prisms, rods, lenses, each more or less worn.
     pub fn points(&mut self) -> Vec<Vec3> {
         let count = 4 + self.among(60);
-        let kind = self.among(8);
+        let kind = self.among(9);
         let worn = [0.0, 1e-7, 1e-5, 1e-4, 1e-3, 1e-2][self.among(6)];
         let mut points: Vec<Vec3> = Vec::new();
         for rank in 0..count {
@@ -52,6 +52,9 @@ impl Drawn {
                     round + Vec3::Y * (rank % 2) as f32
                 }
                 6 => place * Vec3::new(0.02, 1.0, 0.03),
+                // A lens, sharp all around.
+                7 if rank < 2 => Vec3::Y * (rank as f32 - 0.5) * 0.02,
+                7 => (place * Vec3::new(1.0, 0.0, 1.0)).normalize_or(Vec3::X),
                 _ => place.normalize_or(Vec3::X) * place.x.abs(),
             });
         }

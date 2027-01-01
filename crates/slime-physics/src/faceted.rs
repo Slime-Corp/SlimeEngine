@@ -221,16 +221,12 @@ impl Faceted {
         )
     }
 
-    /// How far it goes along each axis of the world once turned along `axes`, from its centre: the least, then the most, no less than what an `f32` rounds off.
+    /// How far it goes along each axis of the world once turned along `axes`, from its centre: the least, then the most.
     pub fn ends(&self, axes: &Mat3) -> (Vec3, Vec3) {
         let ways = axes.transpose();
-        let ends = [ways.x_axis, ways.y_axis, ways.z_axis].map(|way| {
-            let (least, most) = (self.lowest(way), -self.lowest(-way));
-            let rounded = (most - least) * 1e-6;
-            (least - rounded, most + rounded)
-        });
-        let [x, y, z] = ends;
-        (Vec3::new(x.0, y.0, z.0), Vec3::new(x.1, y.1, z.1))
+        let least = [ways.x_axis, ways.y_axis, ways.z_axis].map(|way| self.lowest(way));
+        let most = [ways.x_axis, ways.y_axis, ways.z_axis].map(|way| -self.lowest(-way));
+        (Vec3::from_array(least), Vec3::from_array(most))
     }
 
     /// The place of a corner that is the least far along `way`.
@@ -534,11 +530,12 @@ impl Rim<f32> {
     /// against it, cut by what is over the other.
     ///
     /// A rock that strikes by one end turns, and its other end is on another face: of either shape, what [may bear](may_bear) within the step is told too, to be chosen among.
+    /// None is told deeper than `least`, by which the two would come apart.
     fn lay(
         &mut self,
         (on, solid, face): (&Faceted, &Solid, usize),
         (other, other_solid): (&Faceted, &Solid),
-        reach: f32,
+        (least, reach): (f32, f32),
         mut found: impl FnMut(Vec3, f32),
     ) {
         let Plane { normal, height, .. } = on.planes[face];
@@ -566,6 +563,7 @@ impl Rim<f32> {
         for corner in on.corners_out_of(solid, face) {
             let gap = (its.normal.dot(corner) - its.height) / slant;
             if gap <= soon && is_within(other.rim(other_solid, against), its.normal, corner) {
+                let gap = if gap < least { least } else { gap };
                 found(corner + normal * gap, gap);
             }
         }
@@ -713,7 +711,7 @@ impl Rim<f32> {
                 let normal = own.planes[face].normal;
                 flat.begin(normal);
                 let on = (own, own_solid, face);
-                self.lay(on, (others, other_solid), reach, |corner, gap| {
+                self.lay(on, (others, other_solid), (gap, reach), |corner, gap| {
                     flat.push(corner - normal * (gap * 0.5), gap);
                 });
             }
@@ -721,7 +719,7 @@ impl Rim<f32> {
                 let normal = others.planes[face].normal;
                 flat.begin(-normal);
                 let on = (others, other_solid, face);
-                self.lay(on, (own, own_solid), reach, |corner, gap| {
+                self.lay(on, (own, own_solid), (gap, reach), |corner, gap| {
                     flat.push(corner - normal * (gap * 0.5), gap);
                 });
             }
@@ -795,7 +793,7 @@ fn best_of(
 
 #[cfg(test)]
 mod tests {
-    use slime_math::DVec3;
+    use slime_math::{DVec3, Quat};
 
     use super::*;
     use crate::collide::{Point, Turned, boxes};
@@ -880,7 +878,9 @@ mod tests {
             return Shape::Box { half_size };
         }
         let away = drawn.place();
-        let points: Vec<Vec3> = drawn.rock().iter().map(|point| *point + away).collect();
+        let size = [1.0, 0.05][drawn.among(2)];
+        let points = drawn.rock().into_iter().map(|point| point * size + away);
+        let points: Vec<Vec3> = points.collect();
         Shape::Hull(Hull::new(&points).expect("a rock"))
     }
 
@@ -904,7 +904,7 @@ mod tests {
                 let gap = widest_gap(seen, [&axes[0], &axes[1]], offset) as f32;
                 offset -= way * (gap - 0.001).max(0.0);
             }
-            let deep = [0.0, 0.0, 0.01, 0.1, 0.5][drawn.among(5)];
+            let deep = [0.0, -0.015, 0.01, 0.1, 0.5][drawn.among(5)];
             offset -= way * deep;
             let (reach, exact) = (0.02, widest_gap(seen, [&axes[0], &axes[1]], offset) as f32);
             let found = comparing.touch(
@@ -946,7 +946,7 @@ mod tests {
                 .iter()
                 .fold(f32::INFINITY, |least, point| least.min(point.gap));
             assert!(
-                (deepest - gap).abs() < 3e-3 || deepest > gap,
+                deepest > gap - 3e-3,
                 "round {round}: {deepest} deep for {gap}"
             );
             for &Point { at, gap } in flat.points() {
@@ -962,6 +962,105 @@ mod tests {
         }
         println!("{touched} touch, {none} too far, {passed} pass");
         assert!(touched > ROUNDS / 3 && passed * 100 < touched);
+    }
+
+    /// Of two stones some centimetres wide, whose faces part them all but as much as their edges, what touches is told: not a face on which nothing bears.
+    #[test]
+    fn two_stones_are_held_by_what_is_near() {
+        let mut drawn = Drawn(23);
+        let (mut comparing, mut flat) = (Comparing::default(), Flat::default());
+        let (mut touched, mut aloof) = (0, 0);
+        for _ in 0..ROUNDS * 5 {
+            let stones = [(); 2].map(|()| {
+                let points = drawn.rock().into_iter().map(|point| point * 0.05);
+                Shape::Hull(Hull::new(&points.collect::<Vec<_>>()).expect("a stone"))
+            });
+            let axes = [drawn.turn(), drawn.turn()].map(Mat3::from_quat);
+            let turned = [0, 1].map(|rank| Turned::new(&stones[rank], axes[rank]));
+            let [first, second] = [0, 1].map(|rank| whole(&turned[rank], &stones[rank]));
+            let [corners, others] =
+                [0, 1].map(|rank| corners_of(&stones[rank], &axes[rank], Vec3::ZERO));
+            let apart = |way: Vec3, offset: Vec3| {
+                let along = |corner: &DVec3| way.as_dvec3().dot(*corner) as f32;
+                let high = corners.iter().map(along).fold(f32::NEG_INFINITY, f32::max);
+                let low = others.iter().map(along).fold(f32::INFINITY, f32::min);
+                way.dot(offset) + low - high
+            };
+            let way = drawn.place().normalize_or(Vec3::Y);
+            let mut offset = way;
+            for _ in 0..10 {
+                if comparing.touch(first, second, offset, 2.0, &mut flat) {
+                    offset -= way * apart(flat.normal, offset).max(0.0);
+                }
+            }
+            if comparing.touch(first, second, offset, 0.02, &mut flat) {
+                touched += 1;
+                let gaps = flat.points().iter().map(|point| point.gap);
+                let nearest = gaps.fold(f32::INFINITY, f32::min);
+                aloof += usize::from(nearest > apart(flat.normal, offset) + 3.0 * PREFERENCE);
+            }
+        }
+        println!("{aloof} of {touched} by what is not near");
+        assert!(touched > ROUNDS && aloof * 500 < touched);
+    }
+
+    /// Each corner of a rock that lies on a slab, or is about to, is one of the places where they touch, whichever of the two is asked first and by whichever face they do.
+    #[test]
+    fn every_corner_of_a_rock_near_a_slab_is_told() {
+        let mut drawn = Drawn(17);
+        let (mut comparing, mut flat) = (Comparing::default(), Flat::default());
+        let (mut told, mut by_rock) = (0, 0);
+        for round in 0..ROUNDS {
+            let rock = Shape::Hull(Hull::new(&drawn.rock()).expect("a rock"));
+            let half_size = Vec3::new(9.0, 0.5, 9.0);
+            let slab = Shape::Hull(
+                Hull::new(&CUBE.corners().map(|at| at * half_size).collect::<Vec<_>>())
+                    .expect("a slab"),
+            );
+            // On one of its faces, but for a hair.
+            let face = drawn.among(rock.solid().map_or(0, |solid| solid.faces.len()));
+            let down = rock
+                .solid()
+                .map_or(Vec3::Y, |solid| solid.faces[face].normal);
+            let hair = Quat::from_scaled_axis(drawn.place() * 0.002);
+            let axes = Mat3::from_quat(hair * Quat::from_rotation_arc(down, Vec3::NEG_Y));
+            let corners = corners_of(&rock, &axes, Vec3::ZERO);
+            let lowest = corners
+                .iter()
+                .fold(f64::INFINITY, |least, at| least.min(at.y));
+            let up = 0.5 - lowest as f32 + drawn.next() * 0.005;
+            let turned = [Turned::new(&rock, axes), Turned::new(&slab, Mat3::IDENTITY)];
+            let [rock, slab] = [whole(&turned[0], &rock), whole(&turned[1], &slab)];
+            let (first, second, offset) = if round % 2 == 0 {
+                (rock, slab, Vec3::NEG_Y * up)
+            } else {
+                (slab, rock, Vec3::Y * up)
+            };
+            assert!(comparing.touch(first, second, offset, 0.02, &mut flat));
+            by_rock += usize::from(flat.normal.y.abs() < 1.0);
+            for corner in &corners {
+                let gap = corner.y as f32 + up - 0.5;
+                if gap > 0.019 {
+                    continue;
+                }
+                // Half-way between the corner and the slab, from the centre of the first.
+                let mut at = corner.as_vec3() - Vec3::Y * (0.5 * gap);
+                if round % 2 == 1 {
+                    at += offset;
+                }
+                let found =
+                    |point: &Point| point.at.distance(at) < 2e-3 && (point.gap - gap).abs() < 1e-3;
+                assert!(
+                    flat.points().iter().any(found),
+                    "round {round}: {corner}, {gap} over the slab, is not in {flat:?}"
+                );
+                told += 1;
+            }
+        }
+        assert!(
+            told > ROUNDS * 3 && by_rock > ROUNDS / 10,
+            "{told} told, {by_rock} by the rock"
+        );
     }
 
     const ROUNDS: usize = cases(2000);

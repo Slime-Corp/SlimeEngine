@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use common::{Random, Weighed, boxed, furniture, ground, mixed, nothing};
 use slime_math::{DQuat, DVec3, Quat, Vec3};
 use slime_physics::{
-    Body, BodyId, Filter, Hit, Layers, Part, Ray, Refused, Settings, Shape, Sight, Struck, Surface,
-    Wall, Walls, World,
+    Body, BodyId, Filter, Hit, Hull, Layers, Part, Ray, Refused, Settings, Shape, Sight, Struck,
+    Surface, Wall, Walls, World,
 };
 
 fn ray(from: DVec3, way: DVec3) -> Ray {
@@ -991,6 +991,48 @@ fn of_two_as_near_the_first_is_told_by_its_place() {
         let order = [ids[0], ids[1], ids[1], ids[0]];
         assert_eq!(bodies.collect::<Vec<_>>(), order);
     }
+}
+
+/// A stone and its image in a mirror, back to back in one place, both of whose tops a ray meets at once.
+#[test]
+fn of_two_hulls_as_near_the_first_is_told_by_its_corners() {
+    let side = |way: f32, height: f32| {
+        let corners = [
+            (1.0, 0.0),
+            (-1.0, 0.5),
+            (-1.0, -0.5),
+            (0.5, 1.0),
+            (0.5, -1.0),
+        ];
+        corners.map(|(x, z)| Vec3::new(x * way, height, z))
+    };
+    let stone = |way: f32| {
+        let hull = Hull::new(&[side(way, -0.5), side(way, 0.5)].concat()).unwrap();
+        // Its centre of mass at the origin of its body.
+        let centre = common::Weighed::of(&hull).centre.as_vec3();
+        let corners: Vec<Vec3> = hull.corners().map(|corner| corner - centre).collect();
+        Shape::Hull(Hull::new(&corners).unwrap())
+    };
+    let down = ray(DVec3::Y * 2.0, DVec3::Y * -5.0);
+    let first = [[1.0, -1.0], [-1.0, 1.0]].map(|ways| {
+        let mut world = World::new(Settings::default()).unwrap();
+        let ids = ways.map(|way| {
+            let part = Part {
+                shape: stone(way),
+                ..Part::default()
+            };
+            (world.add(Body::default(), &[part]).unwrap(), way)
+        });
+        let met = world
+            .look()
+            .all(&nothing(), &down, &Filter::default())
+            .unwrap();
+        assert_eq!(met.len(), 2);
+        assert_eq!(met[0].distance, met[1].distance);
+        let is_first = |id| matches!(met[0].what, Struck::Part { body, .. } if body == id);
+        ids.into_iter().find(|&(id, _)| is_first(id)).unwrap().1
+    });
+    assert_eq!(first[0], first[1]);
 }
 
 #[test]

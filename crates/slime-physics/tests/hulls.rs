@@ -5,6 +5,8 @@
 
 mod common;
 
+use std::f64::consts::TAU;
+
 use common::hills::Hills;
 use common::{
     Body, G, Random, Weighed, at, box_of_corners, boxed, floor, ground, heap, in_stone, mixed,
@@ -65,7 +67,8 @@ fn points_that_make_no_hull_are_refused() {
     let on_a_ball = |count: u32| -> Vec<Vec3> {
         let place = |rank: u32| {
             let height = 1.0 - (2 * rank + 1) as f32 / count as f32;
-            let turn = Quat::from_rotation_y(2.399_963_2 * (rank % 1000) as f32);
+            let turn =
+                Quat::from_rotation_y((2.399_963_229_728_653 * f64::from(rank) % TAU) as f32);
             turn * Vec3::new((1.0 - height * height).sqrt(), height, 0.0)
         };
         (0..count).map(place).collect()
@@ -105,7 +108,10 @@ fn points_that_make_no_hull_are_refused() {
             with(Vec3::splat(f32::MAX)),
             Refused::Position,
         ),
+        ("one corner too many", on_a_ball(65), Refused::Count),
         ("too many corners", on_a_ball(200), Refused::Count),
+        // Told at once, though to wrap them all would take hours.
+        ("far too many", on_a_ball(1 << 16), Refused::Count),
         (
             "too many points",
             vec![Vec3::ONE; (1 << 16) + 1],
@@ -132,9 +138,13 @@ fn points_that_make_no_hull_are_refused() {
 #[test]
 fn a_hull_does_not_follow_the_order_of_its_points_nor_what_is_in_it() {
     let mut random = Random(8);
-    for round in cases(3_000) {
+    for round in cases(20_000) {
         let half_size = any_half_size(&mut random);
-        let shape = stone(&mut random, half_size);
+        let shape = if round % 4 == 0 {
+            stone(&mut random, half_size)
+        } else {
+            worn_prism(&mut random, half_size * 3.0)
+        };
         let hull = hull_of(&shape);
         let mut points: Vec<Vec3> = hull.corners().collect();
         assert_eq!(Hull::new(&points).unwrap(), *hull, "round {round}");
@@ -153,6 +163,59 @@ fn a_hull_does_not_follow_the_order_of_its_points_nor_what_is_in_it() {
         assert_eq!(again, *hull, "round {round}");
         assert!(again.corners().eq(hull.corners()), "round {round}");
     }
+}
+
+/// The corners of a prism of 3 to 12 sides, a box for 4, each moved by about a millimetre: some are left out.
+fn worn_prism(random: &mut Random, half_size: Vec3) -> Shape {
+    let sides = 3 + random.next() % 10;
+    let mut points = Vec::new();
+    for side in 0..sides {
+        let turn = Quat::from_rotation_y((TAU * side as f64 / sides as f64) as f32);
+        for height in [-1.0, 1.0, 1.0] {
+            let corner = (turn * Vec3::X + Vec3::Y * height) * half_size;
+            points.push(corner + vector(random, 1e-3).as_vec3());
+        }
+    }
+    Shape::Hull(Hull::new(&points).unwrap())
+}
+
+/// Points that differ by less than the grid on which a hull is made tells apart are one, and the same one in any order.
+#[test]
+fn points_all_but_in_one_place_make_the_same_corner() {
+    let hair = |rank: u32| f32::from_bits(1e-12_f32.to_bits() + rank);
+    let ends = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
+    let points = (0..30).map(|rank| {
+        let end = ends[rank as usize % 6];
+        end + (Vec3::ONE - end.abs()) * hair(rank)
+    });
+    let mut points: Vec<Vec3> = points.collect();
+    let hull = Hull::new(&points).unwrap();
+    assert_eq!(hull.corners().len(), 6);
+    for _ in 0..30 {
+        points.rotate_left(1);
+        assert!(Hull::new(&points).unwrap().corners().eq(hull.corners()));
+    }
+    points.reverse();
+    assert!(Hull::new(&points).unwrap().corners().eq(hull.corners()));
+}
+
+/// Worlds alike but for what a hull in them is made of have unlike hashes, though its centre of mass is at the same place.
+#[test]
+fn a_hash_tells_two_hulls_apart() {
+    let hash = |half_size: Vec3| {
+        let mut world = world();
+        let shape = box_of_corners(half_size);
+        world
+            .add(Body {
+                shape,
+                ..at(0.0, 1.0, 0.0)
+            })
+            .unwrap();
+        world.hash()
+    };
+    let half_size = Vec3::new(0.5, 0.3, 0.4);
+    assert_eq!(hash(half_size), hash(half_size));
+    assert_ne!(hash(half_size), hash(half_size + Vec3::X * 1e-6));
 }
 
 /// Spun where nothing pulls it, a stone keeps its momentum and its energy, as its corners alone tell them, and its centre of mass goes straight.

@@ -1,7 +1,8 @@
 //! The smallest convex shape around some points, as triangles.
 //!
 //! It begins as four points far from each other, and takes the one that sticks out the farthest, again and again: the triangles that this one sees go, and others join
-//! it to the rim of the hole that they leave (C. B. Barber, D. P. Dobkin and H. Huhdanpaa, "The Quickhull Algorithm for Convex Hulls", 1996).
+//! it to the rim of the hole that they leave (C. B. Barber, D. P. Dobkin and H. Huhdanpaa, "The Quickhull Algorithm for Convex Hulls", 1996). Each triangle looks for the
+//! farthest point out of it among them all, not among those left to it: what is within the whole is then never taken, and changes nothing.
 //!
 //! What breaks such a method is a rounding, by which a point sees a triangle and not the one beside it that is in the same plane. Here points are put on a grid first,
 //! some two thousand million steps wide, and on which side of a plane each is comes from whole numbers, never rounded: the shape is closed and convex whatever is given.
@@ -13,7 +14,7 @@ pub(crate) type Place = [i64; 3];
 pub(crate) const FARTHEST: i64 = 1 << 30;
 
 /// How many corners a shape may have while it is simplified; more are too many, and would take long to look at.
-const MOST_LOOKED_AT: usize = 256;
+const MOST_LOOKED_AT: usize = 128;
 
 /// A triangle of the shape, whose corners turn against the hands of a clock for who sees it from outside.
 #[derive(Clone, Debug)]
@@ -23,8 +24,7 @@ pub(crate) struct Triangle {
     /// The rank of the triangle across the side from each corner to the next.
     pub beside: [u32; 3],
     plane: Plane,
-    /// The points that are to be taken and that see it, the farthest of them, and how far that one is.
-    out: Vec<u32>,
+    /// How far out of its plane the farthest of all the points is, and which one that is; 0 if none is out of it.
     farthest: (f64, u32),
 }
 
@@ -35,6 +35,9 @@ struct Plane {
     normal: [i128; 3],
     along: i128,
     length: f64,
+    /// The same, rounded, and by how much at most that puts a side aside: many times sooner asked, it says of nearly every point that it need not be looked at.
+    rounded: [f64; 4],
+    aside: f64,
 }
 
 fn way(from: &Place, to: &Place) -> [i128; 3] {
@@ -61,11 +64,27 @@ fn length(vector: &[i128; 3]) -> f64 {
 impl Plane {
     fn of([a, b, c]: [&Place; 3]) -> Self {
         let normal = cross(&way(a, b), &way(a, c));
+        let along = dot(&normal, &a.map(i128::from));
+        let [x, y, z] = normal.map(|along| along as f64);
+        // Four products and three sums, each rounded by 2⁻⁵³ of it at most.
+        let largest = (x.abs() + y.abs() + z.abs()) * FARTHEST as f64;
         Self {
             normal,
-            along: dot(&normal, &a.map(i128::from)),
+            along,
             length: length(&normal),
+            rounded: [x, y, z, along as f64],
+            aside: largest / (1_i64 << 49) as f64,
         }
+    }
+
+    /// As [`side`](Self::side), no farther from it than `aside`.
+    fn rounded_side(&self, point: &Place) -> f64 {
+        let [x, y, z, along] = self.rounded;
+        x * point[0] as f64 + y * point[1] as f64 + z * point[2] as f64 - along
+    }
+
+    fn is_out(&self, point: &Place) -> bool {
+        self.rounded_side(point) > -self.aside && self.side(point) > 0
     }
 
     /// Above 0 for a point out of the plane, 0 for one in it: exactly.
@@ -77,16 +96,33 @@ impl Plane {
     fn over(&self, point: &Place) -> f64 {
         self.side(point) as f64 / self.length
     }
+
+    /// How far out of the plane the farthest of these points is, and which one it is; 0 if none is out of it. Of several, the first in the order of their places, which none of
+    /// the others can be around.
+    fn farthest(&self, points: &[Place]) -> (f64, u32) {
+        let sides = points.iter().map(|point| self.rounded_side(point));
+        let least = sides.fold(0.0, f64::max) - 2.0 * self.aside;
+        let (mut best, mut most) = (0, 0);
+        for (rank, point) in (0..).zip(points) {
+            if self.rounded_side(point) >= least {
+                let its = self.side(point);
+                if its > most {
+                    (best, most) = (rank, its);
+                }
+            }
+        }
+        (most as f64 / self.length, best)
+    }
 }
 
 impl Triangle {
     fn new(corners: [u32; 3], beside: [u32; 3], points: &[Place]) -> Self {
+        let plane = Plane::of(corners.map(|corner| &points[corner as usize]));
         Self {
             corners,
             beside,
-            plane: Plane::of(corners.map(|corner| &points[corner as usize])),
-            out: Vec::new(),
-            farthest: (0.0, 0),
+            plane,
+            farthest: plane.farthest(points),
         }
     }
 
@@ -103,13 +139,6 @@ impl Triangle {
     /// As its area, in no unit.
     pub fn area(&self) -> f64 {
         self.plane.length
-    }
-
-    fn take(&mut self, point: u32, over: f64) {
-        self.out.push(point);
-        if over > self.farthest.0 {
-            self.farthest = (over, point);
-        }
     }
 
     /// The distance of a point that sees it to the nearest place of it.
@@ -145,8 +174,8 @@ struct Wrapping<'a> {
     /// How far a point may stick out and be left there.
     tolerance: f64,
     triangles: Vec<Triangle>,
-    /// The points out of the plane of some triangle by less than that, which may still stick out farther beyond a sharp edge.
-    near: Vec<u32>,
+    /// The points that may stick out farther than that beyond a sharp edge, though they are out of no plane by as much: told once no other is left.
+    near: Option<Vec<u32>>,
     /// By point, the place in the rim of the side that begins there.
     rim_from: Vec<u32>,
 }
@@ -180,7 +209,12 @@ impl<'a> Wrapping<'a> {
         let along = way(at(a), at(b));
         let (c, _) = farthest(&|point| length(&cross(&along, &way(at(a), point))))?;
         let plane = Plane::of([at(a), at(b), at(c)]);
-        let (d, thick) = farthest(&|point| plane.over(point).abs())?;
+        let back = Plane::of([at(a), at(c), at(b)]);
+        let ends = [plane.farthest(points), back.farthest(points)];
+        let (thick, d) = ends[usize::from(ends[1].0 > ends[0].0)];
+        if thick <= 0.0 {
+            return None;
+        }
         let [b, c] = if plane.side(at(d)) < 0 {
             [b, c]
         } else {
@@ -193,79 +227,54 @@ impl<'a> Wrapping<'a> {
             ([a, c, d], [0, 2, 1]),
         ];
         let triangles = triangles.map(|(corners, beside)| Triangle::new(corners, beside, points));
-        let mut wrapping = Self {
+        Some(Self {
             points,
             tolerance: tolerance(thick),
             triangles: triangles.into(),
-            near: Vec::new(),
+            near: None,
             rim_from: vec![0; points.len()],
-        };
-        for point in 0..points.len() as u32 {
-            if ![a, b, c, d].contains(&point) {
-                wrapping.give(point, &[]);
-            }
-        }
-        Some(wrapping)
+        })
     }
 
-    /// Gives a point that is still to be taken to a triangle that it is out of: one of these if it can, or else any.
-    fn give(&mut self, point: u32, first: &[u32]) {
-        let place = &self.points[point as usize];
-        for &rank in first {
-            let triangle = &mut self.triangles[rank as usize];
-            let over = triangle.plane.over(place);
-            if over > self.tolerance {
-                triangle.take(point, over);
-                return;
-            }
-        }
-        let mut is_near = false;
-        for triangle in &mut self.triangles {
-            let over = triangle.plane.over(place);
-            if over > self.tolerance {
-                triangle.take(point, over);
-                return;
-            }
-            is_near |= over > 0.0;
-        }
-        if is_near {
-            self.near.push(point);
-        }
-    }
-
-    /// Takes points until none sticks out by more than the tolerance.
-    fn wrap(&mut self) {
+    /// Takes points until none sticks out by more than the tolerance; or says that there are too many corners, as soon as there are: thousands would take minutes.
+    fn wrap(&mut self) -> Result<(), Unwrapped> {
         loop {
-            let mut next = (0.0, 0, 0);
+            // A closed shape of triangles has two fewer than twice its corners, and two more.
+            if self.triangles.len() / 2 + 2 > MOST_LOOKED_AT {
+                return Err(Unwrapped::Many);
+            }
+            let mut next = (self.tolerance, None);
             for (rank, triangle) in (0..).zip(&self.triangles) {
                 let (over, point) = triangle.farthest;
                 if over > next.0 {
-                    next = (over, point, rank);
+                    next = (over, Some((point, rank)));
                 }
             }
-            if next.0 > 0.0 {
-                self.add(next.1, next.2);
+            if let Some((point, rank)) = next.1 {
+                self.add(point, rank);
                 continue;
             }
-            // Out of no plane by much, but beyond a sharp edge.
+            if self.tolerance <= 0.0 {
+                return Ok(());
+            }
+            // Out of no plane by much, but beyond a sharp edge. The shape only grows: one that does not stick out never will.
             let mut farthest = (self.tolerance, None);
-            let near = std::mem::take(&mut self.near);
-            for &point in &near {
+            let all = || (0..self.points.len() as u32).collect();
+            let mut near = self.near.take().unwrap_or_else(all);
+            near.retain(|&point| {
                 let out = out_of(&self.triangles, &self.points[point as usize], self.points);
-                if out > 0.0 {
-                    self.near.push(point);
-                }
                 if out > farthest.0 {
                     farthest = (out, Some(point));
                 }
-            }
+                out > self.tolerance
+            });
             let Some(point) = farthest.1 else {
-                return;
+                return Ok(());
             };
-            self.near.retain(|&other| other != point);
+            self.near = Some(near);
             let sees = |triangle: &Triangle| triangle.plane.side(&self.points[point as usize]) > 0;
             let Some(seen) = self.triangles.iter().position(sees) else {
-                return;
+                return Ok(());
             };
             self.add(point, seen as u32);
         }
@@ -311,10 +320,6 @@ impl<'a> Wrapping<'a> {
         for (rank, rim) in (0..).zip(&rims) {
             self.rim_from[rim.from as usize] = rank;
         }
-        let mut orphans = std::mem::take(&mut self.near);
-        for &rank in &gone {
-            orphans.append(&mut self.triangles[rank as usize].out);
-        }
         // The new ones take the places of those gone, the first first, then others: there are two more, but for two fewer by corner that the point puts inside.
         gone.sort_unstable();
         let count = self.triangles.len() as u32;
@@ -341,11 +346,6 @@ impl<'a> Wrapping<'a> {
         for &free in gone.iter().skip(rims.len()).rev() {
             self.remove(free);
         }
-        for orphan in orphans {
-            if orphan != point {
-                self.give(orphan, &slots);
-            }
-        }
     }
 
     /// Removes a triangle that none is beside any more: the last one takes its place.
@@ -369,7 +369,7 @@ impl<'a> Wrapping<'a> {
 fn out_of(triangles: &[Triangle], point: &Place, points: &[Place]) -> f64 {
     let seen = triangles
         .iter()
-        .filter(|triangle| triangle.plane.side(point) > 0);
+        .filter(|triangle| triangle.plane.is_out(point));
     let distances = seen.map(|triangle| triangle.distance(point, points));
     distances.min_by(f64::total_cmp).unwrap_or(0.0)
 }
@@ -397,7 +397,7 @@ impl Wrapped {
     fn exactly(mut corners: Vec<Place>, tolerance: f64) -> Option<Self> {
         loop {
             let mut wrapping = Wrapping::new(&corners, |_| 0.0)?;
-            wrapping.wrap();
+            wrapping.wrap().ok()?;
             let triangles = wrapping.triangles;
             let used = ranks_of(&triangles);
             if used.len() == corners.len() {
@@ -475,7 +475,7 @@ impl Wrapped {
 pub(crate) enum Unwrapped {
     /// The points are all in one plane, on one line or in one place.
     Flat,
-    /// There would be far more corners than a shape may have.
+    /// There are far more corners than a shape may have.
     Many,
 }
 
@@ -486,12 +486,54 @@ pub(crate) fn wrap(
     tolerance: impl FnOnce(f64) -> f64,
 ) -> Result<Wrapped, Unwrapped> {
     let mut wrapping = Wrapping::new(points, tolerance).ok_or(Unwrapped::Flat)?;
-    wrapping.wrap();
+    wrapping.wrap()?;
     let corners = ranks_of(&wrapping.triangles);
-    if corners.len() > MOST_LOOKED_AT {
-        return Err(Unwrapped::Many);
-    }
     let corners = corners.iter().map(|&corner| points[corner as usize]);
     let wrapped = Wrapped::exactly(corners.collect(), wrapping.tolerance).ok_or(Unwrapped::Flat)?;
     Ok(wrapped.simplified())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::drawn::{Drawn, cases};
+
+    /// Worn round things, of whose corners each hardly sticks out of its neighbours: to leave one out, then the next, and so on, would wear them down.
+    #[test]
+    fn what_is_left_out_is_near_what_is_kept() {
+        let mut drawn = Drawn(3);
+        let (mut left, mut farthest) = (0, 0.0_f64);
+        for round in 0..cases(1_000) {
+            let sides = 12 + drawn.among(52);
+            let size = f64::from(FARTHEST as f32) * 0.9;
+            // By how much each corner sticks out of the side between the two beside it, and the tolerance from a little under it to some times more.
+            let bulge = size * (1.0 - (std::f64::consts::TAU / sides as f64).cos());
+            let tolerance = bulge * (0.5 + 4.0 * f64::from(drawn.next()));
+            let mut points: Vec<Place> = (0..2 * sides)
+                .map(|rank| {
+                    let turn = std::f64::consts::TAU * (rank / 2) as f64 / sides as f64;
+                    let worn = size + bulge * 0.2 * f64::from(drawn.next());
+                    let high = if rank % 2 == 0 { 1 << 28 } else { -(1 << 28) };
+                    [(turn.cos() * worn) as i64, high, (turn.sin() * worn) as i64]
+                })
+                .collect();
+            points.sort_unstable();
+            points.dedup();
+            let Ok(wrapped) = wrap(&points, |_| tolerance) else {
+                continue;
+            };
+            left += usize::from(wrapped.corners.len() < points.len());
+            for point in &points {
+                let out = out_of(&wrapped.triangles, point, &wrapped.corners);
+                farthest = farthest.max(out / tolerance);
+                assert!(
+                    out <= 2.0 * tolerance,
+                    "round {round}: {} of it",
+                    out / tolerance
+                );
+            }
+        }
+        println!("{left} with some left out, by {farthest} of the tolerance at most");
+        assert!(left > cases(1_000) / 2);
+    }
 }
