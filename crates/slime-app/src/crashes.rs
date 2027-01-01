@@ -496,6 +496,8 @@ mod tests {
         let file = fs::File::options().write(true).open(report).expect("open");
         file.set_modified(SystemTime::UNIX_EPOCH)
             .expect("its time set");
+        // One more than are kept.
+        fs::write(directory.0.join(format!("{REPORT}2027")), b"a report").expect("written");
         remove_older_reports(&directory.0, &unended);
         assert!(report.exists(), "{}", report.display());
     }
