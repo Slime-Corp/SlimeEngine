@@ -11,7 +11,7 @@
 use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs::{self, DirBuilder, File};
-use std::io::{self, Write as _};
+use std::io::{self, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -99,14 +99,11 @@ impl RunFolder {
             HoldError::Io { source, .. } => source,
             error => io::Error::other(error.to_string()),
         })?;
-        let append = |name: &str| {
-            let path = path.join(name);
-            File::options().append(true).create_new(true).open(path)
-        };
-        let mut facts = append(FACTS)?;
+        let create = |name: &str| File::create_new(path.join(name));
+        let mut facts = create(FACTS)?;
         facts.write_all(format!("{HEADER}\n").as_bytes())?;
         let mut log = Log {
-            files: [append(LOGS[0])?, append(LOGS[1])?],
+            files: [create(LOGS[0])?, create(LOGS[1])?],
             number: 0,
             written: 0,
         };
@@ -179,7 +176,9 @@ impl Log {
     /// Begins the file of `number` again, its first line the number.
     fn begin(&mut self) -> io::Result<()> {
         let mut file = &self.files[self.number % 2];
+        // Not opened to append, as Windows then refuses to cut it.
         file.set_len(0)?;
+        file.rewind()?;
         self.written = 0;
         file.write_all(format!("{}\n", self.number).as_bytes())
     }
