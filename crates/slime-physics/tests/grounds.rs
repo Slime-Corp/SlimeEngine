@@ -1314,6 +1314,34 @@ fn no_part_of_a_body_goes_through() {
     }
 }
 
+/// A plate that nothing touches and that no ground is near, struck from above by what is heavy and fast: what a blow moves farther than was looked at ends over the ground
+/// all the same.
+#[test]
+fn what_a_blow_throws_at_a_ground_does_not_go_through() {
+    let walls = on([level(1.0)]);
+    for speed in [20.0, 60.0, 150.0] {
+        let mut world = common::weightless();
+        let plate = Body {
+            shape: boxed(Vec3::new(0.2, 0.01, 0.2)),
+            mass: 1.0,
+            ..at(0.3, 0.5, 0.2)
+        };
+        let id = world.add(plate).unwrap();
+        let ball = Body {
+            shape: Shape::Ball { radius: 0.2 },
+            mass: 1_000.0,
+            linear_velocity: DVec3::Y * -speed,
+            ..at(0.3, 0.8, 0.2)
+        };
+        world.add(ball).unwrap();
+        for step in 0..60 {
+            world.step(&walls);
+            let height = world.body(id).unwrap().position.y;
+            assert!(height > 0.0, "{height} m at step {step}, at {speed} m/s");
+        }
+    }
+}
+
 /// A knife, a book, a bottle under a crate set down on them or dropped: none is pressed through the ground.
 #[test]
 fn nothing_is_pressed_through_a_ground() {
@@ -1391,39 +1419,6 @@ fn what_strikes_a_ground_goes_on_along_it() {
             still = if is_nailed { still + 1 } else { 0 };
             assert!(still < 4, "nailed: {body:?}, then {after:?}");
             before = after.position;
-        }
-    }
-}
-
-/// However fast a body strikes a ground that leans, it is then no faster along any axis than a body may be given.
-#[test]
-fn what_strikes_a_ground_is_no_faster_than_a_body_may_be() {
-    let wide = || Triangles::from_heights(2, 1000.0, &[0.0; 4]).unwrap();
-    let mut random = Random(7);
-    for _ in 0..if cfg!(debug_assertions) { 50 } else { 1_000 } {
-        let mut any = |most: f64| {
-            let (x, y) = (random.within(most), random.within(most));
-            DVec3::new(x, y, random.within(most))
-        };
-        let rotation = Quat::from_scaled_axis(any(3.0).as_vec3());
-        let walls = on([Ground {
-            position: rotation.as_dquat() * DVec3::new(-500.0, 0.0, -500.0),
-            rotation,
-            ..wide().into()
-        }]);
-        let mut world = common::weightless();
-        let body = Body {
-            shape: boxed(Vec3::new(0.2, 0.002, 0.2)),
-            position: rotation.as_dquat() * DVec3::Y * 2.0,
-            linear_velocity: any(1e5),
-            angular_velocity: any(20.0).as_vec3(),
-            ..Body::default()
-        };
-        let id = world.add(body).unwrap();
-        for _ in 0..3 {
-            world.step(&walls);
-            let after = world.body(id).unwrap();
-            world.set(id, after).unwrap();
         }
     }
 }

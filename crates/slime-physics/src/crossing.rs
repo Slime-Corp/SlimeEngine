@@ -178,9 +178,9 @@ mod tests {
     use crate::shape::Shape;
     use crate::triangles::Triangles;
 
-    /// How far over a ground that leans two thin plates of one body are, and how fast they leave it, which were a millimetre over it and went into it by two, less than they
-    /// are thick, when nothing is told to be nearer than this.
-    fn goes_down(clear: f32) -> (f64, f64) {
+    /// How far over a ground that leans two thin plates of one body are, and how they go, which were a millimetre over it and went into it by two at this speed, less than they
+    /// are thick, when nothing is told to be nearer than this. Then the direction out of the ground.
+    fn goes_down(clear: f32, speed: DVec3) -> (f64, DVec3, DVec3) {
         let square = Triangles::from_heights(2, 2.0, &[0.0; 4]).expect("a square");
         let rotation = Quat::from_scaled_axis(Vec3::new(0.7, 0.0, 0.4));
         let up = rotation.as_dquat() * DVec3::Y;
@@ -203,7 +203,7 @@ mod tests {
         let body = Body {
             position: up * 0.001,
             rotation,
-            linear_velocity: up * -0.18,
+            linear_velocity: speed,
             ..Body::default()
         };
         state.add(&body, &parts).expect("two plates");
@@ -220,17 +220,30 @@ mod tests {
         slime_tasks::team(Priority::Frame, 1, |team| {
             crossing.end(team, &mut state, &walls, &placed);
         });
-        let after = state.poses[0].position.dot(up);
-        (after, state.velocities[0].linear.dot(up))
+        let height = state.poses[0].position.dot(up);
+        (height, state.velocities[0].linear, up)
     }
 
     #[test]
     fn what_goes_in_is_brought_back_however_slowly_it_goes() {
         // Both plates went in: it is brought back once.
-        let (height, speed) = goes_down(0.001);
+        let slow = DVec3::Y * -0.18;
+        let (height, speed, up) = goes_down(0.001, slow);
         assert!((0.0..1.1 * OVER).contains(&height), "{height}");
-        assert!(speed.abs() < 1e-6, "{speed}");
+        assert!(speed.dot(up).abs() < 1e-6, "{speed}");
+        assert!(speed.length() > 0.05, "it slides on: {speed}");
         // Nor is what goes less far than anything is near looked at, which is all that rests.
-        assert!(goes_down(0.005).0 < -0.0019);
+        assert!(goes_down(0.005, slow).0 < -0.0019);
+    }
+
+    #[test]
+    fn what_is_brought_back_is_no_faster_than_a_body_may_be() {
+        // Without what goes into a ground that leans, a speed may be faster along one of the axes.
+        for signs in 0..8 {
+            let along = |axis: i32| if signs >> axis & 1 == 0 { 1e5 } else { -1e5 };
+            let speed = DVec3::new(along(0), along(1), along(2));
+            let (_, after, _) = goes_down(0.001, speed);
+            assert!(after.abs().max_element() <= 1e5, "{speed}, then {after}");
+        }
     }
 }
