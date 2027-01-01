@@ -961,7 +961,8 @@ mod tests {
             }
         }
         println!("{touched} touch, {none} too far, {passed} pass");
-        assert!(touched > ROUNDS / 3 && passed * 100 < touched);
+        // One in a hundred, and one of the few rounds of a debug build.
+        assert!(touched > ROUNDS / 3 && passed <= touched.div_ceil(100));
     }
 
     /// Of two stones some centimetres wide, whose faces part them all but as much as their edges, what touches is told: not a face on which nothing bears.
