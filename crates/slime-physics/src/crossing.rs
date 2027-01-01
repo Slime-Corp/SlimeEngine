@@ -2,20 +2,20 @@
 //!
 //! A ground has no inside: what ends a step behind it falls for ever. What is thin does when one of its ends strikes: thrown into a spin of many turns a second, a knife has its
 //! middle under the ground before the step is over. So once the bodies have moved, the way of each part's centre is looked at as a ray is, which passes between no two triangles. One that
-//! went into a ground is brought back to where it did, and is pushed out by what holds it from the next step on.
+//! went into a ground is brought back over it, and is pushed out by what holds it from the next step on.
 
 use slime_math::{DVec3, Quat, Vec3};
 use slime_tasks::Team;
 
-use crate::contact::Link;
+use crate::body::bounded_velocity;
 use crate::near::Placed;
 use crate::ray::Line;
 use crate::sight::first_unlike;
 use crate::state::{State, Velocity};
-use crate::step::{BLOCK, Met};
+use crate::step::BLOCK;
 use crate::walls::Walls;
 
-/// How far over a ground, in metres, what went into it is brought back: more than what a place loses on its grid, ten million kilometres from the origin.
+/// How far over a ground, in metres, what went into it is brought back, and what ends nearer: more than what a place loses on its grid, ten million kilometres from the origin.
 const OVER: f64 = 1e-4;
 
 /// How many times the parts of a body are looked at, each time that one of them brought it back.
@@ -26,8 +26,8 @@ const ROUNDS: usize = 4;
 pub(crate) struct Crossing {
     /// By rank of body, where it was as the step began, and how it was turned.
     before: Vec<(DVec3, Quat)>,
-    /// By rank of body, how deep in a ground it was, in metres; without end if no ground held it, which says nothing.
-    sunk: Vec<f32>,
+    /// By rank of body, as [`Found::clear`](crate::footing::Found::clear).
+    pub clear: Vec<f32>,
 }
 
 /// How a body is brought back.
@@ -41,12 +41,8 @@ struct Back {
 }
 
 impl Crossing {
-    /// Keeps where the bodies are before they move, and how deep in the grounds what holds them there says that they are.
-    pub fn begin<'a>(
-        &mut self,
-        state: &State,
-        held: impl Iterator<Item = (&'a Link, &'a Option<Met>)>,
-    ) {
+    /// Keeps where the bodies are before they move.
+    pub fn begin(&mut self, state: &State) {
         self.before.clear();
         self.before.extend(
             state
@@ -54,17 +50,7 @@ impl Crossing {
                 .iter()
                 .map(|pose| (pose.position, pose.rotation)),
         );
-        self.sunk.clear();
-        self.sunk.resize(state.poses.len(), f32::INFINITY);
-        for (link, met) in held {
-            let sunk = &mut self.sunk[link.body as usize];
-            if *sunk == f32::INFINITY {
-                *sunk = 0.0;
-            }
-            for (point, _) in met.iter().flat_map(|met| met.points.iter().flatten()) {
-                *sunk = sunk.max(-point.gap);
-            }
-        }
+        self.clear.clear();
     }
 
     /// Brings back the bodies that went into a ground since. One that is wedged is put where the step found it, still: it was over them all there.
@@ -98,6 +84,7 @@ impl Crossing {
             for out in out {
                 *linear -= out * linear.dot(out).min(0.0);
             }
+            *linear = bounded_velocity(*linear);
         }
     }
 
@@ -124,12 +111,12 @@ impl Crossing {
                 let from = before + here.arm.as_dvec3();
                 let to = pose.position + back.way + (pose.rotation * centre).as_dvec3();
                 let way = to - from;
-                // Its centre was over the ground by as much as it is thin, but for how deep it was.
-                if way.length() + f64::from(self.sunk[body]) < f64::from(here.shape.thinnest()) {
+                // All that rests stops here.
+                if way.length() + OVER < f64::from(self.clear[body]) {
                     continue;
                 }
-                if let Some((to_ground, out)) = walls.entered(from, way) {
-                    back.way += from + to_ground - to;
+                if let Some((deep, out)) = walls.entered(from, way) {
+                    back.way += out * (deep + OVER);
                     back.out.push(out);
                 }
             }
@@ -143,8 +130,9 @@ impl Crossing {
 }
 
 impl Walls {
-    /// How far what goes this way from there may go before it is in a ground, and the direction out of that; nothing if it goes into none.
-    fn entered(&self, from: DVec3, way: DVec3) -> Option<(DVec3, DVec3)> {
+    /// How far what goes this way from there ends behind the plane of the first triangle that it goes into, and the direction out of it; nothing if it goes into none. What is
+    /// brought back so, and not to where it went in, keeps its way along the ground.
+    fn entered(&self, from: DVec3, way: DVec3) -> Option<(f64, DVec3)> {
         let length = way.length();
         if length == 0.0 {
             return None;
@@ -152,12 +140,15 @@ impl Walls {
         let line = Line {
             from,
             direction: way / length,
-            length,
+            // What ends right in a ground would begin there, and be on neither side.
+            length: length + OVER,
         };
         let mut first: Option<(f64, DVec3)> = None;
         self.along_grounds(
             &line,
-            length,
+            line.length,
+            // What is behind a ground, by however little, is left there.
+            false,
             |_| true,
             |ground, _, entry, _| {
                 let out = ground.axes * entry.normal.unwrap_or(DVec3::ZERO).normalize_or_zero();
@@ -171,15 +162,7 @@ impl Walls {
                 nearest.0
             },
         );
-        first.map(|(distance, out)| {
-            let closing = -out.dot(line.direction);
-            let short = if closing * distance > OVER {
-                OVER / closing
-            } else {
-                distance
-            };
-            (line.direction * (distance - short), out)
-        })
+        first.map(|(distance, out)| ((distance - length) * out.dot(line.direction), out))
     }
 }
 
@@ -191,14 +174,13 @@ mod tests {
     use super::*;
     use crate::body::{Body, Part};
     use crate::collide::Turned;
-    use crate::contact::Kind;
     use crate::ground::Ground;
     use crate::shape::Shape;
     use crate::triangles::Triangles;
 
     /// How far over a ground that leans two thin plates of one body are, and how fast they leave it, which were a millimetre over it and went into it by two, less than they
-    /// are thick, held by something or by nothing.
-    fn goes_down(is_held: bool) -> (f64, f64) {
+    /// are thick, when nothing is told to be nearer than this.
+    fn goes_down(clear: f32) -> (f64, f64) {
         let square = Triangles::from_heights(2, 2.0, &[0.0; 4]).expect("a square");
         let rotation = Quat::from_scaled_axis(Vec3::new(0.7, 0.0, 0.4));
         let up = rotation.as_dquat() * DVec3::Y;
@@ -231,13 +213,9 @@ mod tests {
             arm: axes * part.position,
             ..Placed::default()
         });
-        let link = Link {
-            body: 0,
-            other: None,
-            kind: Kind::Flat,
-        };
         let mut crossing = Crossing::default();
-        crossing.begin(&state, is_held.then_some((&link, &None)).into_iter());
+        crossing.begin(&state);
+        crossing.clear.push(clear);
         state.poses[0].advance(up * -0.003);
         slime_tasks::team(Priority::Frame, 1, |team| {
             crossing.end(team, &mut state, &walls, &placed);
@@ -247,12 +225,12 @@ mod tests {
     }
 
     #[test]
-    fn what_nothing_holds_is_brought_back_however_slowly_it_goes() {
+    fn what_goes_in_is_brought_back_however_slowly_it_goes() {
         // Both plates went in: it is brought back once.
-        let (height, speed) = goes_down(false);
+        let (height, speed) = goes_down(0.001);
         assert!((0.0..1.1 * OVER).contains(&height), "{height}");
         assert!(speed.abs() < 1e-6, "{speed}");
-        // What holds it brings it back itself: this is not done for all that rests.
-        assert!(goes_down(true).0 < -0.0019);
+        // Nor is what goes less far than anything is near looked at, which is all that rests.
+        assert!(goes_down(0.005).0 < -0.0019);
     }
 }

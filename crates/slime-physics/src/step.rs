@@ -124,15 +124,8 @@ impl Scratch {
             self.prepare(team, state);
             self.solve(team, state);
             self.keep(team, state);
-            let on_grounds = !walls.grounds().is_empty();
-            if on_grounds {
-                let first = self.touching.len() - state.footings.len();
-                let footings = self.met[state.contacts.len()..].iter();
-                let links = self.links[first..].iter();
-                self.crossing.begin(state, links.zip(footings));
-            }
             self.move_bodies(team, state);
-            if on_grounds {
+            if !walls.grounds().is_empty() {
                 self.crossing.end(team, state, walls, &self.placed);
             }
         });
@@ -231,7 +224,9 @@ impl Scratch {
         }
         let found = self.footings.find(team, state, walls, &self.placed);
         state.footings.clear();
+        self.crossing.begin(state);
         for found in found {
+            self.crossing.clear.extend(found.clear);
             state.footings.extend(found.footings);
             for (link, met) in found.links.into_iter().zip(found.met) {
                 self.touching.push(self.met.len() as u32);

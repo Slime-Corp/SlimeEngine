@@ -31,8 +31,10 @@ what a ray is owed on [that of questions](physics-questions.md).
 - **A triangle is no deeper in a box than along the direction by which they come apart the soonest,** even one that does not push. Without it, a box that brushes a slope from its side is pushed out of the whole of it, and leaps by half a metre. Refused, each tried: to
   leave such a triangle out, with which boxes sink between two that each count on the other.
 - **What is over a triangle and could come down on it by turning within the step touches it too,** though something beside is nearer: a fast rod would else pass its other end through.
-- **No part of a body ends a step behind a ground that it was before:** once bodies have moved, the way of each part's centre is a ray, and one that went in is brought back to where it did (`src/crossing.rs`). What holds it cannot do so alone: a knife struck by an end turns
-  by a radian within a step, and ends with its middle under. One wedged in a cleft, which leaves a side only to enter the other, is put where the step found it, still. A part that moved by less than it is thin, and that something holds, is not looked at: that is all of a pile at rest. Checked by `tests/grounds.rs`, up to 150 m/s.
+- **No part of a body ends a step behind a ground that it was before:** once bodies have moved, the way of each part's centre is a ray, and one that went in is brought back straight out of it (`src/crossing.rs`). What holds it cannot do so alone: a knife struck by an end
+  turns by a radian within a step, and ends with its middle under; one under a crate is pressed through. One wedged in a cleft, which leaves a side only to enter the other, is put where the step found it, still. Checked by `tests/grounds.rs`, up to 150 m/s and under two tonnes.
+  - Refused: to bring it back along its way, which nails to its place a rod that spins at the height of the ground. To look only at what sank by more than what holds it says, which is less than it did.
+  - Only a part whose centre went farther than the nearest plane is looked at: nothing that rests is.
 - **How narrow a triangle is changes nothing:** whether what is beside rises is measured straight away from the side that is shared, never at the far corner, which a triangle of a millimetre by ten metres puts anywhere.
 - **Level ground of triangles holds as a slab does,** within a centimetre after ten metres of sliding. Checked by `tests/grounds.rs`, whatever the size of the triangles. What it costs, and where it still gives way, is in [the debt](../../debt.md#physics).
 

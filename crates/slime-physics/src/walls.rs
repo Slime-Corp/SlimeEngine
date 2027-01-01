@@ -129,20 +129,24 @@ impl Walls {
     }
 
     /// Calls `met` with each triangle that a line enters within `reach`, of the grounds that `is_seen` says, and the rank of its ground. It gives how far is still to be looked at.
+    /// Whether a line that begins a hair under a ground begins on it is as [`Laid::see`] says.
     pub(crate) fn along_grounds<'a>(
         &'a self,
         line: &Line,
         reach: f64,
+        may_begin_on: bool,
         is_seen: impl Fn(&Laid) -> bool,
         mut met: impl FnMut(&'a Laid, u32, Entry, u32) -> f64,
     ) {
-        // One that begins a little under a ground begins on it.
+        // For what begins a little under a ground.
         let through = Through::new(line.from, line.direction, line.rounded() + UNDER);
         let mut left = reach;
         self.ground_tree.along(&through, reach, |rank| {
             let ground = &self.grounds[rank as usize];
             if is_seen(ground) {
-                left = ground.along(line, left, |entry, index| met(ground, rank, entry, index));
+                left = ground.along(line, left, may_begin_on, |entry, index| {
+                    met(ground, rank, entry, index)
+                });
             }
             left
         });

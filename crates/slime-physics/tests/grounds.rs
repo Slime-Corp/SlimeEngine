@@ -1314,6 +1314,120 @@ fn no_part_of_a_body_goes_through() {
     }
 }
 
+/// A knife, a book, a bottle under a crate set down on them or dropped: none is pressed through the ground.
+#[test]
+fn nothing_is_pressed_through_a_ground() {
+    let things = [
+        boxed(Vec3::new(0.125, 0.002, 0.015)),
+        boxed(Vec3::new(0.125, 0.01, 0.045)),
+        boxed(Vec3::new(0.15, 0.02, 0.1)),
+        Shape::Capsule {
+            half_length: 0.1,
+            radius: 0.035,
+        },
+    ];
+    let walls = on([level(1.0)]);
+    let mut random = Random(5);
+    for rank in 0..if cfg!(debug_assertions) { 24 } else { 1_200 } {
+        let shape = things[rank % 4];
+        let lies = match shape {
+            Shape::Capsule { .. } => Quat::from_rotation_z(TAU / 4.0),
+            _ => Quat::IDENTITY,
+        };
+        let high = 2.0 * lowest(shape, lies);
+        let (mass, from) = [(10.0, 0.0), (50.0, 0.0), (300.0, 3.0), (2_000.0, 0.0)][rank / 4 % 4];
+        let mut world = world();
+        let thing = Body {
+            shape,
+            rotation: lies,
+            mass: 0.5,
+            ..at(0.0, 0.5 * high, 0.0)
+        };
+        let id = world.add(thing).unwrap();
+        let crate_over = Body {
+            shape: boxed(Vec3::splat(0.25)),
+            mass,
+            rotation: Quat::from_rotation_y(random.within(3.0) as f32),
+            ..at(random.within(0.2), high + 0.25 + from, random.within(0.2))
+        };
+        world.add(crate_over).unwrap();
+        for step in 0..120 {
+            world.step(&walls);
+            let height = world.body(id).unwrap().position.y;
+            assert!(
+                height > 0.0,
+                "{height} m at step {step}: {shape:?} under {crate_over:?}"
+            );
+        }
+    }
+}
+
+/// A thin rod that strikes the ground by an end and spins goes on along it: it is never nailed where its middle came down.
+#[test]
+fn what_strikes_a_ground_goes_on_along_it() {
+    let arrow = Shape::Capsule {
+        half_length: 0.4,
+        radius: 0.004,
+    };
+    let walls = on([level(1.0)]);
+    let mut random = Random(6);
+    for rank in 0..if cfg!(debug_assertions) { 30 } else { 2_000 } {
+        let mut any = |most: f64| {
+            let (x, y) = (random.within(most), random.within(most));
+            DVec3::new(x, y, random.within(most))
+        };
+        let body = Body {
+            shape: arrow,
+            mass: 0.05,
+            rotation: Quat::from_scaled_axis(any(3.0).as_vec3()),
+            angular_velocity: any(10.0).as_vec3(),
+            linear_velocity: any(3.0) - DVec3::Y * [5.0, 17.0, 50.0][rank % 3],
+            ..at(0.0, 1.5, 0.0)
+        };
+        let (mut still, mut before) = (0, body.position);
+        for after in goes(body, &walls, 120) {
+            let is_nailed =
+                after.position.distance(before) < 1e-6 && after.angular_velocity.length() > 1.0;
+            still = if is_nailed { still + 1 } else { 0 };
+            assert!(still < 4, "nailed: {body:?}, then {after:?}");
+            before = after.position;
+        }
+    }
+}
+
+/// However fast a body strikes a ground that leans, it is then no faster along any axis than a body may be given.
+#[test]
+fn what_strikes_a_ground_is_no_faster_than_a_body_may_be() {
+    let wide = || Triangles::from_heights(2, 1000.0, &[0.0; 4]).unwrap();
+    let mut random = Random(7);
+    for _ in 0..if cfg!(debug_assertions) { 50 } else { 1_000 } {
+        let mut any = |most: f64| {
+            let (x, y) = (random.within(most), random.within(most));
+            DVec3::new(x, y, random.within(most))
+        };
+        let rotation = Quat::from_scaled_axis(any(3.0).as_vec3());
+        let walls = on([Ground {
+            position: rotation.as_dquat() * DVec3::new(-500.0, 0.0, -500.0),
+            rotation,
+            ..wide().into()
+        }]);
+        let mut world = common::weightless();
+        let body = Body {
+            shape: boxed(Vec3::new(0.2, 0.002, 0.2)),
+            position: rotation.as_dquat() * DVec3::Y * 2.0,
+            linear_velocity: any(1e5),
+            angular_velocity: any(20.0).as_vec3(),
+            ..Body::default()
+        };
+        let id = world.add(body).unwrap();
+        for _ in 0..3 {
+            world.step(&walls);
+            let after = world.body(id).unwrap();
+            world.set(id, after).unwrap();
+        }
+    }
+}
+
 /// A gate that falls astride a post: the middle of the whole is over the post, those of its legs beside it, and nothing touches.
 #[test]
 fn a_body_astride_a_post_falls_freely() {
@@ -1438,16 +1552,6 @@ fn nothing_stops_at_a_narrow_triangle() {
 /// What is under a sheet, or comes from there, is not brought over it, however slow: a ground holds what has its middle before it.
 #[test]
 fn what_is_behind_a_ground_is_left_there() {
-    // A floor, and a sheet at nine tenths of the height of the crate that stands there.
-    let sheet = Ground {
-        position: DVec3::Y * 0.9,
-        ..level(1.0)
-    };
-    let walls = common::ground().with_grounds([Ground {
-        position: sheet.position + level(1.0).position,
-        ..sheet
-    }]);
-    let walls = walls.unwrap();
     for (name, shape, rotation) in shapes() {
         let high = lowest(shape, rotation);
         let body = Body {
@@ -1456,7 +1560,16 @@ fn what_is_behind_a_ground_is_left_there() {
             linear_velocity: DVec3::X * 2.0,
             ..at(0.0, high, 0.0)
         };
-        let far = off(body, &walls, &common::ground());
-        assert!(far < 1e-6, "{name}: {far} m");
+        // A floor, and a sheet over it: nine tenths of the crate's height, or over the middle by a hair.
+        for over in [0.9, high + 4e-4, high + 1e-5] {
+            let flat = level(1.0);
+            let sheet = Ground {
+                position: flat.position + DVec3::Y * over,
+                ..flat
+            };
+            let walls = common::ground().with_grounds([sheet]).unwrap();
+            let far = off(body, &walls, &common::ground());
+            assert!(far < 1e-6, "{name} under {over} m: {far} m");
+        }
     }
 }

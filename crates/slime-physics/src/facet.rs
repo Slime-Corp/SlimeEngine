@@ -112,6 +112,11 @@ impl Facet {
         }
     }
 
+    /// How far over its plane the centre of the shape is.
+    pub fn height(&self) -> f32 {
+        self.height
+    }
+
     /// How far a place is over its plane.
     fn over(&self, place: Vec3) -> f32 {
         self.normal.dot(place) + self.height

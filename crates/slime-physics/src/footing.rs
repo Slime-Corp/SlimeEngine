@@ -52,6 +52,8 @@ pub(crate) struct Found {
     pub footings: Vec<Footing>,
     pub met: Vec<Option<Met>>,
     pub links: Vec<Link>,
+    /// For each of the bodies, how far the centre of any of its parts may go, in metres, and be in no ground.
+    pub clear: Vec<f32>,
 }
 
 /// What finds the footings, made again at each step.
@@ -130,6 +132,8 @@ struct Standing {
     before: Vec<Vec3>,
     pushes: Vec<f32>,
     kept: Vec<usize>,
+    /// Of the body being looked at, as [`Found::clear`].
+    clear: f32,
 }
 
 impl Standing {
@@ -144,11 +148,15 @@ impl Standing {
     ) {
         self.alongs.clear();
         self.points.clear();
+        self.clear = f32::INFINITY;
         for part in state.parts_of(body) {
             let first = self.alongs.len();
+            // What is not near the shape is farther from its centre than it is thin.
+            self.clear = self.clear.min(placed[part].shape.thinnest());
             self.touch(part, state, walls, &placed[part]);
             self.leave_least(first);
         }
+        self.found.clear.push(self.clear);
         if self.alongs.is_empty() {
             return;
         }
@@ -260,6 +268,7 @@ impl Standing {
     fn meet(&mut self, mover: &Mover, centre: DVec3, axes: &Mat3, any: Along, first: usize) {
         for (index, corners) in &self.near {
             let facet = Facet::new(*index, corners, centre);
+            self.clear = self.clear.min(facet.height().abs());
             let of = |touching: Touching| Along {
                 normal: *axes * touching.normal,
                 ..any

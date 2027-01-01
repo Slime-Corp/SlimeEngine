@@ -93,12 +93,14 @@ impl Laid {
         }
     }
 
-    /// The line, seen from this ground.
-    pub fn see(&self, line: &Line) -> Seen {
+    /// The line, seen from this ground. If it `may_begin_on` it, one that begins under it by less than [`UNDER`] does.
+    pub fn see(&self, line: &Line, may_begin_on: bool) -> Seen {
         let to_own = self.axes.transpose();
         let begins = to_own * (line.from - self.position);
         let direction = to_own * line.direction;
-        let on = begins_on(self.built(), begins, direction);
+        let on = may_begin_on
+            .then(|| begins_on(self.built(), begins, direction))
+            .flatten();
         let from = on.as_ref().map_or(begins, |on| on.lifted);
         let own = Line {
             from,
@@ -117,11 +119,18 @@ impl Laid {
 
     /// Calls `found` with where the line enters each triangle within `reach`. It gives how far is still to be looked at, as for
     /// [`Tree::along`](crate::bounds::Tree::along), whose answer it gives.
-    pub fn along(&self, line: &Line, reach: f64, mut found: impl FnMut(Entry, u32) -> f64) -> f64 {
-        let seen = self.see(line);
-        // What it begins on is to be found where it begins, not where it is under it: far, for one that goes nearly along it.
+    pub fn along(
+        &self,
+        line: &Line,
+        reach: f64,
+        may_begin_on: bool,
+        mut found: impl FnMut(Entry, u32) -> f64,
+    ) -> f64 {
+        let seen = self.see(line, may_begin_on);
+        // What it begins on is to be found where it begins, not where it is under it: far, for one that goes nearly along it. It begins `LIFTED` over a place from which what it
+        // is on is within twice that.
         let (margin, slack) = if seen.on.is_some() {
-            (2.0 * LIFTED, 2.0 * UNDER)
+            (4.0 * LIFTED, 2.0 * UNDER)
         } else {
             (0.0, 0.0)
         };

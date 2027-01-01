@@ -404,7 +404,7 @@ impl Sight {
             look(&seen.shape, seen.shown())
         });
         let is_seen = |ground: &Laid| ground.layers.meet(filter.layers);
-        walls.along_grounds(line, left, is_seen, |ground, rank, entry, index| {
+        walls.along_grounds(line, left, true, is_seen, |ground, rank, entry, index| {
             met(entry, shown_triangle(ground, rank, index))
         });
     }
@@ -567,7 +567,7 @@ mod tests {
             })
             .collect();
         for (rank, ground) in walls.grounds().iter().enumerate() {
-            let seen = ground.see(&line);
+            let seen = ground.see(&line, true);
             for index in 0..ground.built().count() {
                 let entry = seen.enter(&ground.built().corners(index));
                 if let Some(entry) = entry.filter(|entry| entry.distance <= line.length) {
